@@ -63,6 +63,20 @@ stages. External linking is an adapter with an explicit input/output contract.
 
 ## Changes to a seam
 
+Reachability and dead-code elimination are default, first-class capabilities in
+all normal build modes. Semantic symbols, IR values/blocks, machine symbols,
+sections, and relocations expose explicit dependency edges. The driver provides
+entry, export, runtime, initialization/finalization, foreign-interface, reflection,
+and address-escape roots under target policy. Compute deterministic fixed points;
+retain unknown effects conservatively. Removal preserves reference-required
+checking, compile-time evaluation, observable effects, and traps. The compiler
+owns this capability even when the linker also collects unused sections.
+
+Keep analysis, transformation, and explanations at separate seams. A liveness
+result identifies its artifact and roots; a transform validates it before use.
+Observations explain retention/removal without becoming semantic dependencies.
+See `docs/internal/reachability.md` for the implementation plan and milestones.
+
 Document the invariant and caller impact, update the allowlist only if needed,
 migrate all callers, and include tests at both sides. Explain why the dependency
 belongs there. Do not work around a boundary with relative paths, filesystem

@@ -4,6 +4,11 @@ Follow `AGENTS.md`. Start changes at the owning component's contract. Keep commi
 focused on one behavior or one seam migration. A review should be able to explain
 the invariant before inspecting its implementation.
 
+Reachability and dead-code elimination are default, first-class compiler
+capabilities. Review each semantic/IR/backend change for roots, dependency edges,
+effects, retention reasons, and reference-required checking. Include focused
+tests for both removal and mandatory retention when changing liveness behavior.
+
 The tracked pre-commit hook runs repository checks and the reference corpus.
 Enable it in additional clones with `git config core.hooksPath .githooks`.
 On Unix systems, also run `chmod +x .githooks/pre-commit` if needed.

@@ -30,3 +30,8 @@ locations, warnings, or ordering merely to obtain a passing comparison.
 
 Identity and version strings are injected metadata. No diagnostic includes
 implementation progress. Tracing is opt-in and separate from normal streams.
+
+Reachability and dead-code elimination are default, first-class compiler
+capabilities. They must preserve reference-required errors, warnings, source
+locations, and compile-time evaluation behavior. Root/dependency explanations
+are opt-in observations, separate from required user diagnostics.

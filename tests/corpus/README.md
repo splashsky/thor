@@ -1,5 +1,9 @@
 # Differential corpus
 
+Reachability and dead-code elimination are default, first-class compiler
+capabilities. Liveness fixtures must prove both removal of dead work and retention
+of required effects, roots, diagnostics, and compile-time evaluation.
+
 All fixtures are original, minimal programs for behavioral comparison. The
 manifest is authoritative: positive checks, static rejections, and executable
 programs with exact process expectations. Paths are package directories, so

@@ -1,6 +1,7 @@
 package lexer
 
 import "../source"
+import "../diagnostic"
 
 Token_Index :: distinct u32
 
@@ -8,4 +9,50 @@ Token_Range :: struct {
 	file: source.File_ID,
 	start: Token_Index,
 	end: Token_Index,
+}
+
+Token :: struct {
+	kind: Kind,
+	span: source.Span,
+	malformed: bool,
+}
+
+Result :: struct {
+	token_count: int,
+	diagnostic_count: int,
+	has_errors: bool,
+}
+
+Error :: enum {
+	None,
+	Invalid_Source,
+	Invalid_Token,
+	Insufficient_Buffers,
+	Too_Large,
+}
+
+@(require_results)
+measure :: proc(snapshot: source.Snapshot) -> (Result, Error) {
+	return process(snapshot, nil, nil, false)
+}
+
+@(require_results)
+scan :: proc(snapshot: source.Snapshot, tokens: []Token, messages: []diagnostic.Message) -> (Result, Error) {
+	required, error := measure(snapshot)
+	if error != .None {
+		return {}, error
+	}
+	if len(tokens) < required.token_count || len(messages) < required.diagnostic_count {
+		return required, .Insufficient_Buffers
+	}
+	return process(snapshot, tokens, messages, true)
+}
+
+@(require_results)
+spelling :: proc "contextless" (snapshot: source.Snapshot, token: Token) -> (string, Error) {
+	if source.validate_span(snapshot, token.span) != .None {
+		return "", .Invalid_Token
+	}
+	view, _ := source.view(snapshot)
+	return view.text[int(token.span.start):int(token.span.end)], .None
 }

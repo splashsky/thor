@@ -1,0 +1,372 @@
+package lexer
+
+import "../source"
+import "../diagnostic"
+import "core:unicode"
+import "core:unicode/utf8"
+
+@(private="package")
+State :: struct {
+	file: source.File_ID,
+	text: string,
+	position: int,
+	tokens: []Token,
+	messages: []diagnostic.Message,
+	result: Result,
+	error: Error,
+	publish: bool,
+}
+
+@(private="package")
+report :: proc(state: ^State, code, message, help: string, start, end: int) {
+	if state.error != .None {
+		return
+	}
+	if state.result.diagnostic_count == max(int) {
+		state.error = .Too_Large
+		return
+	}
+	if state.publish {
+		state.messages[state.result.diagnostic_count] = diagnostic.Message{
+			code = code,
+			severity = .Error,
+			primary = source.Span{state.file, u64(start), u64(end)},
+			message = message,
+			help = help,
+		}
+	}
+	state.result.diagnostic_count += 1
+	state.result.has_errors = true
+}
+
+@(private="package", require_results)
+current :: proc(state: ^State) -> rune {
+	if state.position == len(state.text) {
+		return -1
+	}
+	r, _ := utf8.decode_rune(state.text[state.position:])
+	return r
+}
+
+@(private="package", require_results)
+begins :: proc(state: ^State, text: string) -> bool {
+	return len(text) <= len(state.text) - state.position &&
+	       state.text[state.position:state.position + len(text)] == text
+}
+
+@(private="package")
+advance :: proc(state: ^State) {
+	if state.position == len(state.text) {
+		return
+	}
+	r, width := utf8.decode_rune(state.text[state.position:])
+	start := state.position
+	state.position += width
+	if r == utf8.RUNE_ERROR && width == 1 {
+		report(state, "LEX001", "The source contains an invalid UTF-8 byte.", "Save the source with valid UTF-8 encoding.", start, state.position)
+	} else if r == 0 {
+		report(state, "LEX002", "A zero byte is not allowed in source text.", "Remove the zero byte or use an escape inside a literal.", start, state.position)
+	} else if r == utf8.RUNE_BOM && start != 0 {
+		report(state, "LEX003", "A byte-order mark is only allowed at the start of the file.", "Remove this byte-order mark.", start, state.position)
+	}
+}
+
+@(private="package")
+take_ascii :: proc(state: ^State, count: int) {
+	for _ in 0..<count {
+		advance(state)
+	}
+}
+
+@(private="package", require_results)
+identifier_start :: proc(r: rune) -> bool {
+	return r == '_' || unicode.is_letter(r)
+}
+
+@(private="package", require_results)
+identifier_continue :: proc(r: rune) -> bool {
+	return identifier_start(r) || unicode.is_digit(r)
+}
+
+@(private="package", require_results)
+digit :: proc "contextless" (r: rune) -> int {
+	if r >= '0' && r <= '9' {
+		return int(r - '0')
+	}
+	if r >= 'a' && r <= 'f' {
+		return int(r - 'a') + 10
+	}
+	if r >= 'A' && r <= 'F' {
+		return int(r - 'A') + 10
+	}
+	return 16
+}
+
+@(private="package")
+digits :: proc(state: ^State, base: int) {
+	for state.position < len(state.text) && (digit(current(state)) < base || current(state) == '_') {
+		advance(state)
+	}
+}
+
+@(private="package", require_results)
+number :: proc(state: ^State) -> Kind {
+	start := state.position
+	if begins(state, "0b") || begins(state, "0o") || begins(state, "0d") ||
+	   begins(state, "0z") || begins(state, "0x") || begins(state, "0h") {
+		bit_pattern := state.text[start + 1] == 'h'
+		take_ascii(state, 2)
+		digits(state, 16)
+		if state.position == start + 2 {
+			report(state, "LEX004", "A numeric base prefix must be followed by digits.", "Add digits after the prefix.", start, state.position)
+			return .Invalid
+		}
+		if bit_pattern {
+			count := 0
+			for i in start + 2..<state.position {
+				if state.text[i] != '_' {
+					count += 1
+				}
+			}
+			if count != 4 && count != 8 && count != 16 {
+				report(state, "LEX005", "A floating-point bit pattern needs 4, 8, or 16 hexadecimal digits.", "Use the number of digits required by the floating-point width.", start, state.position)
+			}
+			return .Float
+		}
+		return .Integer
+	}
+	kind := Kind.Integer
+	if current(state) == '.' {
+		kind = .Float
+		advance(state)
+		digits(state, 10)
+	} else {
+		digits(state, 10)
+		if current(state) == '.' && !begins(state, "..") {
+			kind = .Float
+			advance(state)
+			digits(state, 10)
+		}
+	}
+	if current(state) == 'e' || current(state) == 'E' {
+		kind = .Float
+		advance(state)
+		if current(state) == '+' || current(state) == '-' {
+			advance(state)
+		}
+		digits(state, 16)
+	}
+	if current(state) == 'i' || current(state) == 'j' || current(state) == 'k' {
+		kind = .Imaginary
+		advance(state)
+	}
+	return kind
+}
+
+@(private="package")
+escape :: proc(state: ^State) {
+	start := state.position
+	advance(state)
+	if state.position == len(state.text) || current(state) == '\n' {
+		report(state, "LEX006", "The escape sequence is incomplete.", "Complete the escape before the end of the line or literal.", start, state.position)
+		return
+	}
+	count, base := 0, 16
+	switch current(state) {
+	case 'a', 'b', 'e', 'f', 'n', 'r', 't', 'v', '\\', '\'', '"':
+		advance(state)
+		return
+	case '0'..='7':
+		count, base = 3, 8
+	case 'x':
+		count = 2
+		advance(state)
+	case 'u':
+		count = 4
+		advance(state)
+	case 'U':
+		count = 8
+		advance(state)
+	case:
+		advance(state)
+		report(state, "LEX007", "This escape sequence is not recognized.", "Use a character escape or a numeric escape with the required digits.", start, state.position)
+		return
+	}
+	for _ in 0..<count {
+		if state.position == len(state.text) || digit(current(state)) >= base {
+			report(state, "LEX006", "The numeric escape does not contain the required digits.", "Use three octal digits, two hexadecimal digits, or the specified Unicode width.", start, state.position)
+			return
+		}
+		advance(state)
+	}
+}
+
+@(private="package", require_results)
+quoted :: proc(state: ^State) -> Kind {
+	start := state.position
+	before := state.result.diagnostic_count
+	quote := current(state)
+	delimiter := state.text[start:start + 1]
+	triple := quote != '\'' && len(state.text) - start >= 3 &&
+	          state.text[start] == state.text[start + 1] && state.text[start] == state.text[start + 2]
+	if triple {
+		delimiter = state.text[start:start + 3]
+	}
+	kind := Kind.String
+	if quote == '\'' {
+		kind = .Rune
+	} else if quote == '`' {
+		kind = .Raw_String
+	}
+	if triple {
+		kind = .Multiline_Raw_String if quote == '`' else .Multiline_String
+	}
+	take_ascii(state, len(delimiter))
+	characters := 0
+	closed := false
+	for state.position < len(state.text) {
+		if begins(state, delimiter) {
+			take_ascii(state, len(delimiter))
+			closed = true
+			break
+		}
+		if quote != '`' && !triple && current(state) == '\n' {
+			break
+		}
+		characters += 1
+		if quote != '`' && current(state) == '\\' {
+			escape(state)
+		} else {
+			advance(state)
+		}
+	}
+	if !closed {
+		report(state, "LEX008", "The literal has no closing delimiter.", "Close the literal with the same delimiter used to open it.", start, state.position)
+	} else if quote == '\'' && characters != 1 && state.result.diagnostic_count == before {
+		report(state, "LEX009", "A rune literal must contain exactly one character or escape.", "Use a string for more than one character.", start, state.position)
+	}
+	return kind
+}
+
+@(private="package", require_results)
+comment :: proc(state: ^State) -> Kind {
+	start := state.position
+	if begins(state, "//") {
+		kind := Kind.File_Tag if begins(state, "//+") else Kind.Line_Comment
+		for state.position < len(state.text) && current(state) != '\n' && !begins(state, "\r\n") {
+			advance(state)
+		}
+		return kind
+	}
+	take_ascii(state, 2)
+	depth := 1
+	for state.position < len(state.text) && depth > 0 {
+		if begins(state, "/*") {
+			depth += 1
+			take_ascii(state, 2)
+		} else if begins(state, "*/") {
+			depth -= 1
+			take_ascii(state, 2)
+		} else {
+			advance(state)
+		}
+	}
+	if depth > 0 {
+		report(state, "LEX010", "The block comment has no closing delimiter.", "Close every nested block comment with */.", start, state.position)
+	}
+	return .Block_Comment
+}
+
+@(private="package", require_results)
+next_kind :: proc(state: ^State) -> Kind {
+	start := state.position
+	r := current(state)
+	if r == '\n' || begins(state, "\r\n") {
+		if r == '\r' {
+			advance(state)
+		}
+		advance(state)
+		return .Newline
+	}
+	if r == ' ' || r == '\t' || r == '\r' {
+		for state.position < len(state.text) && (current(state) == ' ' || current(state) == '\t' || current(state) == '\r' && !begins(state, "\r\n")) {
+			advance(state)
+		}
+		return .Whitespace
+	}
+	if start == 0 && r == utf8.RUNE_BOM {
+		advance(state)
+		return .Byte_Order_Mark
+	}
+	if identifier_start(r) {
+		for state.position < len(state.text) && identifier_continue(current(state)) {
+			advance(state)
+		}
+		word := state.text[start:state.position]
+		if word == "notin" {
+			report(state, "LEX012", "Use 'not_in' for the membership operator.", "Replace 'notin' with 'not_in'.", start, state.position)
+		}
+		return classify_word(word)
+	}
+	if r >= '0' && r <= '9' || r == '.' && len(state.text) - start > 1 && state.text[start + 1] >= '0' && state.text[start + 1] <= '9' {
+		return number(state)
+	}
+	if r == '\'' || r == '"' || r == '`' {
+		return quoted(state)
+	}
+	if begins(state, "//") || begins(state, "/*") {
+		return comment(state)
+	}
+	for size := min(3, len(state.text) - start); size > 0; size -= 1 {
+		kind := classify_symbol(state.text[start:start + size])
+		if kind != .Invalid {
+			take_ascii(state, size)
+			return kind
+		}
+	}
+	before := state.result.diagnostic_count
+	advance(state)
+	if state.result.diagnostic_count == before {
+		report(state, "LEX011", "This character cannot begin a token.", "Remove the character or place it in a literal or comment.", start, state.position)
+	}
+	return .Invalid
+}
+
+@(private="package")
+emit :: proc(state: ^State, kind: Kind, start: int, before: int) {
+	if state.error != .None {
+		return
+	}
+	if u64(state.result.token_count) == u64(max(u32)) || state.result.token_count == max(int) {
+		state.error = .Too_Large
+		return
+	}
+	if state.publish {
+		state.tokens[state.result.token_count] = Token{
+			kind = kind,
+			span = source.Span{state.file, u64(start), u64(state.position)},
+			malformed = state.result.diagnostic_count != before,
+		}
+	}
+	state.result.token_count += 1
+}
+
+@(private="package", require_results)
+process :: proc(snapshot: source.Snapshot, tokens: []Token, messages: []diagnostic.Message, publish: bool) -> (Result, Error) {
+	view, error := source.view(snapshot)
+	if error != .None {
+		return {}, .Invalid_Source
+	}
+	state := State{file = view.file, text = view.text, tokens = tokens, messages = messages, publish = publish}
+	for state.position < len(state.text) && state.error == .None {
+		start := state.position
+		before := state.result.diagnostic_count
+		kind := next_kind(&state)
+		emit(&state, kind, start, before)
+	}
+	emit(&state, .EOF, state.position, state.result.diagnostic_count)
+	if state.error != .None {
+		return {}, state.error
+	}
+	return state.result, .None
+}

@@ -20,10 +20,12 @@
   },
   "external_imports": {
     "source": ["core:mem", "core:unicode/utf8"],
-    "diagnostic": ["core:unicode/utf8"]
+    "diagnostic": ["core:unicode/utf8"],
+    "lexer": ["core:unicode", "core:unicode/utf8"]
   },
   "test_imports": {
     "source": ["core:testing"],
-    "diagnostic": ["core:mem", "core:testing"]
+    "diagnostic": ["core:mem", "core:testing"],
+    "lexer": ["core:mem", "core:testing"]
   }
 }

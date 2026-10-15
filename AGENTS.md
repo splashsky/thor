@@ -41,6 +41,11 @@ compatibility from the corpus or from a reference-versus-reference run.
   from the compiler host. No architecture-specific policy in the front end.
 - Optimizations preserve the semantics of the typed IR. Debug/tracing facilities
   observe immutable events and do not control language behavior.
+- Reachability and dead-code elimination are default, first-class capabilities
+  in all normal build modes. Model roots, dependencies, effects, and retention
+  reasons explicitly; do not defer all liveness to a linker or optimization flag.
+  Preserve reference-required checking, diagnostics, compile-time evaluation,
+  initialization, exports, reflection, address escapes, traps, and runtime effects.
 
 ## User-visible behavior
 

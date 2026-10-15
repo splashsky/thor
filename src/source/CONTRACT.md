@@ -52,6 +52,8 @@ supplies scalar decoding. `core:testing` is a test-only dependency. Allocation
 failure injection, source ownership, newline/encoding boundaries, EOF, and
 reference-observed positions are covered by component tests.
 
+Source snapshots preserve bytes and locations for all input, including declarations later found unreachable. Reachability and dead-code elimination are default, first-class compiler capabilities; they do not authorize source mutation or premature pruning.
+
 Allowed dependencies are defined in `config/architecture.json`. Public additions
 must update this contract, declare allocation and lifetime rules, and include
 focused producer/consumer tests. Internal declarations are package-private.

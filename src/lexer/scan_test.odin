@@ -1,0 +1,257 @@
+package lexer
+
+import "../source"
+import "../diagnostic"
+import "core:mem"
+import "core:testing"
+
+@(private="package")
+check_stream :: proc(t: ^testing.T, text: string, expected: []Kind, codes: []string = nil, trivia := false) {
+	snapshot, creation_error := source.create_snapshot(1, "input", text, context.allocator)
+	if !testing.expect_value(t, creation_error, source.Error.None) {
+		return
+	}
+	defer source.destroy_snapshot(&snapshot)
+	tokens: [512]Token
+	messages: [128]diagnostic.Message
+	previous := context.allocator
+	context.allocator = mem.panic_allocator()
+	required, measurement_error := measure(snapshot)
+	result, scan_error := scan(snapshot, tokens[:], messages[:])
+	context.allocator = previous
+	if !testing.expect_value(t, measurement_error, Error.None) || !testing.expect_value(t, scan_error, Error.None) {
+		return
+	}
+	testing.expect_value(t, result, required)
+	testing.expect_value(t, result.diagnostic_count, len(codes))
+	testing.expect_value(t, result.has_errors, len(codes) > 0)
+	position: u64
+	visible := 0
+	for token in tokens[:result.token_count] {
+		testing.expect_value(t, token.span.start, position)
+		testing.expect_value(t, source.validate_span(snapshot, token.span), source.Error.None)
+		text_view, spelling_error := spelling(snapshot, token)
+		testing.expect_value(t, spelling_error, Error.None)
+		testing.expect_value(t, text_view, text[int(token.span.start):int(token.span.end)])
+		if token.kind != .EOF {
+			testing.expect(t, token.span.end > token.span.start)
+		} else {
+			testing.expect(t, !token.malformed)
+		}
+		if token.kind == .Invalid {
+			testing.expect(t, token.malformed)
+		}
+		position = token.span.end
+		if expected != nil && (trivia || !is_trivia(token.kind)) {
+			if testing.expect(t, visible < len(expected)) {
+				testing.expect_value(t, token.kind, expected[visible])
+			}
+			visible += 1
+		}
+	}
+	testing.expect_value(t, position, u64(len(text)))
+	if expected != nil {
+		testing.expect_value(t, visible, len(expected))
+	}
+	if testing.expect(t, result.token_count > 0) {
+		testing.expect_value(t, tokens[result.token_count - 1].kind, Kind.EOF)
+	}
+	for message, i in messages[:result.diagnostic_count] {
+		testing.expect(t, diagnostic.validate(message))
+		testing.expect_value(t, source.validate_span(snapshot, message.primary), source.Error.None)
+		_, start_error := source.locate(snapshot, message.primary.start)
+		_, end_error := source.locate(snapshot, message.primary.end)
+		testing.expect_value(t, start_error, source.Error.None)
+		testing.expect_value(t, end_error, source.Error.None)
+		if i < len(codes) {
+			testing.expect_value(t, message.code, codes[i])
+		}
+	}
+}
+
+@(test)
+trivia_retains_bom_crlf_comments_and_file_tags :: proc(t: ^testing.T) {
+	expected := [?]Kind{.Byte_Order_Mark, .Whitespace, .Newline, .File_Tag, .Newline, .Block_Comment, .Newline, .EOF}
+	check_stream(t, "\ufeff \t\r\n//+build linux\r\n/* outer /* inner */ end */\n", expected[:], trivia = true)
+	empty := [?]Kind{.EOF}
+	check_stream(t, "", empty[:])
+}
+
+@(test)
+keywords_identifiers_and_near_misses_remain_distinct :: proc(t: ^testing.T) {
+	expected := [?]Kind{
+		.Kw_Package, .Kw_Import, .Kw_Foreign, .Kw_Proc, .Kw_When, .Kw_If,
+		.Kw_Not_In, .Kw_Or_Return, .Kw_Matrix, .Kw_Asm,
+		.Identifier, .Identifier, .Identifier, .Identifier, .Identifier, .Identifier, .Identifier, .EOF,
+	}
+	check_stream(t, "package import foreign proc when if not_in or_return matrix asm packagex iffy true false nil int _", expected[:])
+	legacy := [?]Kind{.Kw_Not_In, .EOF}
+	codes := [?]string{"LEX012"}
+	check_stream(t, "notin", legacy[:], codes[:])
+}
+
+@(test)
+unicode_identifiers_use_letters_and_decimal_digits :: proc(t: ^testing.T) {
+	expected := [?]Kind{.Identifier, .Identifier, .Identifier, .Identifier, .Identifier, .Invalid, .EOF}
+	codes := [?]string{"LEX011"}
+	check_stream(t, "λ٢ 变量 _ x2 e\u0301", expected[:], codes[:])
+}
+
+@(test)
+symbols_use_longest_match_without_combining_declaration_colons :: proc(t: ^testing.T) {
+	expected := [?]Kind{
+		.Identifier, .Colon, .Colon, .Assign, .Identifier, .Range, .Dot, .Range_Half, .Range_Full,
+		.Undefined, .Decrement, .Arrow, .Modulo_Assign, .And_Not_Assign, .Logical_And_Assign,
+		.Logical_Or_Assign, .Shift_Left_Assign, .Shift_Right_Assign, .Double_Star, .Increment, .Backslash, .EOF,
+	}
+	check_stream(t, "a::=b ... ..< ..= --- -- -> %%= &~= &&= ||= <<= >>= ** ++ \\", expected[:])
+}
+
+@(test)
+numbers_preserve_ranges_bases_exponents_and_imaginary_suffixes :: proc(t: ^testing.T) {
+	expected := [?]Kind{
+		.Integer, .Range_Half, .Integer, .Integer, .Float, .Float, .Float, .Imaginary, .Imaginary, .Imaginary,
+		.Integer, .Integer, .Integer, .Integer, .Integer, .Float, .Float, .Float,
+		.Integer, .Float, .Float, .Float, .Float, .EOF,
+	}
+	check_stream(t, "1..<2 0x1.2 .5 1.e2 1i 2j 3k 0b10 0o17 0d12 0zAB 0xFE 0h3c00 0h3f800000 0h3ff0000000000000 1__2 1e_2 1e 1e+ 1eabcd", expected[:])
+	deferred := [?]Kind{.Integer, .Integer, .Integer, .Integer, .Integer, .EOF}
+	check_stream(t, "0b2 0o9 0dFF 0zCD 0x_", deferred[:])
+}
+
+@(test)
+quoted_literals_preserve_delimiters_and_escapes :: proc(t: ^testing.T) {
+	expected := [?]Kind{.String, .Rune, .Rune, .Raw_String, .Multiline_String, .Multiline_Raw_String, .EOF}
+	check_stream(t, "\"a\\n\\x41\\u03BB\\U0001F642\\101\\e\" 'λ' '\\n' `a\nb` \"\"\"\na\\t\nb\n\"\"\" ```\na\\xZZ\nb\n```", expected[:])
+	deferred := [?]Kind{.String, .EOF}
+	check_stream(t, "\"\\uD800\"", deferred[:])
+}
+
+@(test)
+malformed_literals_report_conditions_and_recover_at_newlines :: proc(t: ^testing.T) {
+	Example :: struct { text: string, kind: Kind, code: string }
+	examples := [?]Example{
+		{"0x", .Invalid, "LEX004"},
+		{"0h00", .Float, "LEX005"},
+		{"\"\\q\"", .String, "LEX007"},
+		{"\"\\x1\"", .String, "LEX006"},
+		{"'ab'", .Rune, "LEX009"},
+		{"''", .Rune, "LEX009"},
+		{"\"open", .String, "LEX008"},
+		{"`open", .Raw_String, "LEX008"},
+		{"\"\"\"open", .Multiline_String, "LEX008"},
+		{"```open", .Multiline_Raw_String, "LEX008"},
+		{"/* open /* nested */", .Block_Comment, "LEX010"},
+	}
+	for example in examples {
+		expected := [?]Kind{example.kind, .EOF}
+		codes := [?]string{example.code}
+		check_stream(t, example.text, expected[:], codes[:], trivia = true)
+	}
+	expected := [?]Kind{.String, .Identifier, .EOF}
+	codes := [?]string{"LEX008"}
+	check_stream(t, "\"open\nnext", expected[:], codes[:])
+}
+
+@(test)
+encoding_errors_are_detected_inside_comments_and_strings :: proc(t: ^testing.T) {
+	expected := [?]Kind{.Line_Comment, .Newline, .String, .Invalid, .Invalid, .EOF}
+	codes := [?]string{"LEX001", "LEX002", "LEX003", "LEX011"}
+	check_stream(t, "// invalid \xff\n\"\x00\"\ufeff§", expected[:], codes[:], trivia = true)
+}
+
+@(test)
+lexing_preserves_conditional_declarations_and_required_errors :: proc(t: ^testing.T) {
+	expected := [?]Kind{.Kw_When, .Identifier, .Open_Brace, .Identifier, .Colon, .Colon, .Kw_Proc, .Open_Paren, .Close_Paren, .Open_Brace, .Invalid, .Close_Brace, .Close_Brace, .EOF}
+	codes := [?]string{"LEX011"}
+	check_stream(t, "when false { dead :: proc() { § } }", expected[:], codes[:])
+}
+
+@(test)
+insufficient_buffers_leave_both_output_arrays_unchanged :: proc(t: ^testing.T) {
+	snapshot, creation_error := source.create_snapshot(1, "input", "§", context.allocator)
+	if !testing.expect_value(t, creation_error, source.Error.None) {
+		return
+	}
+	defer source.destroy_snapshot(&snapshot)
+	sentinel := Token{kind = .Identifier, span = source.Span{99, 10, 20}}
+	tokens := [?]Token{sentinel, sentinel}
+	messages := [?]diagnostic.Message{{code = "sentinel"}}
+	required, measurement_error := measure(snapshot)
+	testing.expect_value(t, measurement_error, Error.None)
+	testing.expect_value(t, required, Result{2, 1, true})
+	_, first_error := scan(snapshot, tokens[:1], messages[:])
+	testing.expect_value(t, first_error, Error.Insufficient_Buffers)
+	_, second_error := scan(snapshot, tokens[:], nil)
+	testing.expect_value(t, second_error, Error.Insufficient_Buffers)
+	testing.expect_value(t, tokens[0], sentinel)
+	testing.expect_value(t, tokens[1], sentinel)
+	testing.expect_value(t, messages[0].code, "sentinel")
+	_, invalid_source := scan(nil, tokens[:], messages[:])
+	testing.expect_value(t, invalid_source, Error.Invalid_Source)
+	testing.expect_value(t, tokens[0], sentinel)
+	_, invalid_token := spelling(snapshot, sentinel)
+	testing.expect_value(t, invalid_token, Error.Invalid_Token)
+}
+
+@(test)
+every_byte_value_has_bounded_progress_and_source_provenance :: proc(t: ^testing.T) {
+	for value in 0..<256 {
+		byte := [1]u8{u8(value)}
+		snapshot, creation_error := source.create_snapshot(1, "input", string(byte[:]), context.allocator)
+		if !testing.expect_value(t, creation_error, source.Error.None) {
+			return
+		}
+		tokens: [4]Token
+		messages: [4]diagnostic.Message
+		result, error := scan(snapshot, tokens[:], messages[:])
+		testing.expect_value(t, error, Error.None)
+		testing.expect_value(t, result.token_count, 2)
+		testing.expect_value(t, tokens[0].span, source.Span{1, 0, 1})
+		testing.expect_value(t, tokens[1].span, source.Span{1, 1, 1})
+		testing.expect_value(t, tokens[1].kind, Kind.EOF)
+		for message in messages[:result.diagnostic_count] {
+			testing.expect(t, diagnostic.validate(message))
+			testing.expect_value(t, source.validate_span(snapshot, message.primary), source.Error.None)
+		}
+		source.destroy_snapshot(&snapshot)
+	}
+}
+
+@(test)
+mixed_byte_streams_have_repeatable_counts_and_complete_partitions :: proc(t: ^testing.T) {
+	seed: u32 = 0x7a23b951
+	for _ in 0..<64 {
+		bytes: [128]u8
+		for &b in bytes {
+			seed = seed ~ (seed << 13)
+			seed = seed ~ (seed >> 17)
+			seed = seed ~ (seed << 5)
+			b = u8(seed)
+		}
+		snapshot, creation_error := source.create_snapshot(1, "input", string(bytes[:]), context.allocator)
+		if !testing.expect_value(t, creation_error, source.Error.None) {
+			return
+		}
+		tokens: [256]Token
+		messages: [256]diagnostic.Message
+		required, measurement_error := measure(snapshot)
+		result, scan_error := scan(snapshot, tokens[:], messages[:])
+		testing.expect_value(t, measurement_error, Error.None)
+		testing.expect_value(t, scan_error, Error.None)
+		testing.expect_value(t, result, required)
+		testing.expect(t, result.token_count <= len(bytes) + 1)
+		position: u64
+		for token in tokens[:result.token_count] {
+			testing.expect_value(t, token.span.start, position)
+			testing.expect_value(t, source.validate_span(snapshot, token.span), source.Error.None)
+			position = token.span.end
+		}
+		testing.expect_value(t, position, u64(len(bytes)))
+		for message in messages[:result.diagnostic_count] {
+			testing.expect(t, diagnostic.validate(message))
+			testing.expect_value(t, source.validate_span(snapshot, message.primary), source.Error.None)
+		}
+		source.destroy_snapshot(&snapshot)
+	}
+}

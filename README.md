@@ -4,6 +4,9 @@ A direct-to-machine-code compiler with behavior compatibility against the
 system reference compiler. Correctness comes first, performance second, and
 observability third. Diagnostics are designed for people.
 
+Reachability and dead-code elimination are default, first-class design requirements
+across normal build modes, with explicit roots and preservation of required effects.
+
 ## Workspace
 
 | Directory | Purpose |

@@ -1,6 +1,134 @@
 {
   "cases": [
     {
+      "id": "lexical_comments",
+      "category": "lexical",
+      "path": "cases/lexical_comments",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "lexical_identifiers",
+      "category": "lexical",
+      "path": "cases/lexical_identifiers",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "42\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "lexical_numbers",
+      "category": "lexical",
+      "path": "cases/lexical_numbers",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "50 true true\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "lexical_multiline",
+      "category": "lexical",
+      "path": "cases/lexical_multiline",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "lexical_escapes",
+      "category": "lexical",
+      "path": "cases/lexical_escapes",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "lexical_unknown_escape",
+      "category": "lexical_rejection",
+      "path": "cases/lexical_unknown_escape",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Unknown escape sequence"
+    },
+    {
+      "id": "lexical_open_comment",
+      "category": "lexical_rejection",
+      "path": "cases/lexical_open_comment",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Multi-line comment not terminated"
+    },
+    {
+      "id": "lexical_rune_width",
+      "category": "lexical_rejection",
+      "path": "cases/lexical_rune_width",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Invalid rune literal"
+    },
+    {
+      "id": "lexical_missing_digits",
+      "category": "lexical_rejection",
+      "path": "cases/lexical_missing_digits",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Invalid hexadecimal integer"
+    },
+    {
+      "id": "lexical_deferred_digit_check",
+      "category": "lexical_rejection",
+      "path": "cases/lexical_deferred_digit_check",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Invalid integer literal"
+    },
+    {
+      "id": "conditional_lexical_error",
+      "category": "reachability_checking",
+      "path": "cases/conditional_lexical_error",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Illegal character"
+    },
+    {
+      "id": "conditional_static_checking",
+      "category": "reachability_checking",
+      "path": "cases/conditional_static_checking",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
       "id": "unicode_diagnostic",
       "category": "source_locations",
       "path": "cases/unicode_diagnostic",

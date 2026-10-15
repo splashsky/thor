@@ -1,0 +1,45 @@
+# Reachability and dead-code elimination
+
+Reachability and dead-code elimination must be default, first-class compiler
+capabilities, including debug and minimally optimized builds. This is a design
+requirement, not an optional final optimization or a dependency on linker GC.
+Correctness comes first, performance second, observability third.
+
+## Planned seams
+
+1. Semantic artifacts expose stable symbols and typed dependency edges. Separate
+   reference-required checking/evaluation from emission reachability. Record
+   conditional dependencies and specialization provenance without guessed roots.
+2. The driver assembles explicit entry/export/runtime/init/fini/foreign/reflection
+   roots from build and target policy. Address escapes retain the necessary
+   targets conservatively. Root reasons are queryable values, not global flags.
+3. A dedicated analysis computes deterministic fixed points over symbol, block,
+   and value dependencies, with artifact-scoped IDs and validated input ownership.
+   Add its component contract and dependency edges before implementing it.
+4. IR describes calls, memory effects, volatile/atomic behavior, traps, control
+   flow, and necessary ordering. Transformations remove only proven dead work and
+   validate IR after changes. Unknown or externally visible effects remain live.
+5. Code generation and object emission consume explicit retained sets. Symbols,
+   sections, and relocations preserve dependencies across ABI boundaries. Linker
+   garbage collection supplements rather than replaces compiler-owned liveness.
+6. Observability explains each root and a path of retention or removal without
+   changing the result or polluting normal diagnostics and program output.
+
+## Evidence required
+
+Original minimized fixtures must distinguish dead pure work from live effects,
+unused declarations from required static errors, mutually recursive dead cycles
+from rooted cycles, and local reachability from exports/callbacks/reflection.
+Include initialization order, finalization, foreign calls, address escapes,
+conditional compilation, type metadata, traps, and bounds checks. Validate all
+normal build modes. Check generated retained symbols or bytes as well as process
+behavior; identical runtime output alone cannot prove that dead work was removed.
+
+## Current sequencing
+
+Source and diagnostic foundations are present. Lexing precedes parsing, semantics,
+typed IR, and a target/backend. Preserve lexical spans, comments, directives, and
+all declarations so reachability analysis receives correct provenance. Establish
+the analysis seam alongside semantic and IR design before emission work; do not
+postpone it to a late performance milestone. There is no working compiler CLI or
+reachability implementation yet.

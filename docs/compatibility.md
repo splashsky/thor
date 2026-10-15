@@ -57,6 +57,14 @@ review it before sharing. No report is an automatically accepted baseline.
 
 ## Coverage growth
 
+Reachability and dead-code elimination are default, first-class compiler
+capabilities in every normal build mode. Test retained effects and removed pure
+work independently. Cover entry/export roots, foreign callbacks, initialization,
+finalization, reflection, address escapes, recursion, cycles, traps, and conditional
+compilation. Match the reference's checking behavior for unreachable declarations;
+neither eagerly checking everything nor skipping all dead declarations is a safe
+substitute. Linker collection alone does not establish this capability.
+
 Grow the corpus with minimized regressions across syntax, typing, generics,
 polymorphism, context, allocators, calling conventions, foreign interfaces,
 standard-library interaction, reflection, bounds checks, traps, package loading,
