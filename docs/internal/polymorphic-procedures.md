@@ -19,8 +19,9 @@ name lookup, inference, constant evaluation, or a specialization cache.
 Procedure constraints retain 'where' and comma-separated expressions after
 results. A syntax `Procedure_Type` can carry that clause, but this is not permission
 to construct a semantic procedure type. A definition retains its separately
-counted token-only body region. Constraint headers stop before body braces;
-groups/calls/subscripts establish independent value context. Each list owns its
+counted token-only body region. Constraint headers stop before typed-literal
+suffix braces; bare composites can start operands as detailed in `record-headers.md`.
+Groups/calls/subscripts establish independent value context. Each list owns its
 newline policy, even when nested in grouping. Synthetic newlines can precede
 'where' and a defined brace body, while commas continue constraints across lines.
 
@@ -41,7 +42,7 @@ allocator, dependency allowance, shared mutable context, cache, or target policy
 was added. Published syntax remains independent of scratch reuse/destruction.
 
 Hash prefixes/tags, procedure groups, mixed unnamed-to-named list forms,
-parameterized/tagged aggregate headers, specialized constructors, and other opaque
+tagged aggregate headers, specialized constructors, and other opaque
 productions retain whole-selection handoff with prior errors and one counted
 obligation. Nested procedure bodies in defaults and constraints remain counted
 alongside the outer body. No inference, instantiation, semantic constraint checking,
@@ -88,7 +89,8 @@ self-test and reference results; candidate compatibility remains unmeasured.
 
 ## Next sequence
 
-Extend parameterized aggregate headers, unnamed fields, specialized type
+Record headers and unnamed fields are covered in `record-headers.md`.
+Extend tagged headers, complex mixed field forms, specialized type
 constructors, attributes/directives, and file/package policy before complete
 parse success. Establish owned semantic values and explicit name/type/control-
 flow checking with specialization provenance before typed IR and default

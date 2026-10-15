@@ -87,7 +87,8 @@ self-test and reference results; candidate compatibility remains unmeasured.
 
 Label attachment and branch provenance are covered in `labels.md`.
 Polymorphic signatures and constraints are covered in `polymorphic-procedures.md`.
-Extend aggregate headers/unnamed fields, specialized types,
+Record headers and unnamed fields are covered in `record-headers.md`.
+Extend tagged headers, complex mixed fields, specialized types,
 attributes/directives, and file/package policy before full parse success.
 Establish owned semantic values and name/type/control-flow checking before typed
 IR with default first-class reachability/DCE. Choose an explicit target/ABI before

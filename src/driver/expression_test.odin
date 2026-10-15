@@ -516,3 +516,45 @@ generic_constraint_and_body_literals_cross_separate_owned_grammar_artifacts :: p
 	}
 	testing.expect_value(t, values[2].digits[0], u8(0))
 }
+
+@(test)
+record_defaults_constraints_and_tags_decode_into_independent_caller_storage :: proc(t: ^testing.T) {
+	p: Expression_Pipeline
+	defer destroy_expression_pipeline(&p)
+	if !expression_pipeline(t, "struct(T:typeid, N:int=0x10) where N<0x20 {items:[N]T, value:int \"meta\\x00tag\"}", &p) {return}
+	testing.expect(t, !p.result.has_errors)
+	testing.expect_value(t, p.result.region_count, 0)
+	storage: [2][8]u8
+	values: [2]literal.Number
+	text: [16]u8
+	text_length, count, fields := 0, 0, 0
+	for node in p.nodes[:p.result.node_count] {
+		if node.kind == .Field_Declaration {fields += 1}
+		if node.kind != .Literal_Expression {continue}
+		token, _ := syntax.token(p.tree, node.tokens.start)
+		raw := p.raw[int(token.origin)]
+		testing.expect_value(t, raw.span, node.span)
+		if raw.kind == .String {
+			decoded, error := literal.decode_text(p.snapshot, raw, text[:])
+			testing.expect_value(t, error, literal.Error.None)
+			testing.expect(t, !decoded.has_errors)
+			text_length = decoded.byte_count
+		} else {
+			if !testing.expect(t, count < len(values)) {return}
+			decoded, error := literal.decode_number(p.snapshot, raw, storage[count][:])
+			testing.expect_value(t, error, literal.Error.None)
+			testing.expect(t, !decoded.has_errors)
+			values[count] = decoded.number
+			count += 1
+		}
+	}
+	destroy_expression_pipeline(&p)
+	testing.expect_value(t, count, 2)
+	testing.expect_value(t, fields, 2)
+	testing.expect_value(t, string(text[:text_length]), "meta\x00tag")
+	for index in 0..<2 {
+		testing.expect_value(t, values[index].base, u8(16))
+		testing.expect_value(t, values[index].digits[0], u8(index + 1))
+		testing.expect_value(t, values[index].digits[1], u8(0))
+	}
+}

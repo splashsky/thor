@@ -33,6 +33,14 @@ raw origins into caller storage. Discharging a body region creates a distinct
 artifact associated by source/range; it does not establish a valid specialization,
 clear prior findings, or authorize default DCE removal.
 
+Record headers retain parameter defaults, specialization syntax, and constraints;
+unnamed fields retain types without fabricated source names. The driver preserves
+their findings, nested body regions, raw origins, and independently owned decoded
+literal buffers. Required declaration/default checks and instantiated field/type/
+constraint checks remain separate from liveness and layout. Unused record syntax
+and all written initializer effects must remain available until semantic analysis
+establishes valid specializations, dependencies, and retention decisions.
+
 The body entry point consumes an exact statement-context region into separate
 caller-owned nodes/messages, which can form a distinct immutable syntax tree.
 The driver associates the original region with the new result by source identity,

@@ -57,7 +57,8 @@ Conditional statement context is covered in `conditionals.md` and loop headers
 in `loops.md`. Switch headers and case grammar are covered in `switches.md`.
 Label attachment and branch provenance are covered in `labels.md`.
 Polymorphic procedure signatures and constraints are covered in `polymorphic-procedures.md`.
-Parameterized/tagged aggregate headers, unnamed struct fields, specialized
+Record headers and unnamed fields are covered in `record-headers.md`.
+Tagged aggregate headers, complex mixed field forms, specialized
 constructors such as matrix/bit-set/bit-field, and directives still retain
 explicit counted grammar obligations. Expand these and attribute attachment,
 file/package policy, and remaining body grammar before complete parse success.

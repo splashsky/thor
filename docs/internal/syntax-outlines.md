@@ -65,7 +65,8 @@ Loop headers are covered in `loops.md`.
 Switch headers and case grammar are covered in `switches.md`.
 Label attachment and branch provenance are covered in `labels.md`.
 Polymorphic signatures and constraints are covered in `polymorphic-procedures.md`.
-Aggregate headers/unnamed fields and specialized types still require expansion.
+Record headers and unnamed fields are covered in `record-headers.md`.
+Tagged headers, complex mixed fields, and specialized types still require expansion.
 Attach attributes and directives, then validate
 conditional/foreign forms and file/package policy.
 Retain recovered nodes with a separate complete-grammar result before adding

@@ -28,21 +28,28 @@ expression_body_start :: proc(data: ^Expression_Data, frame: ^Expression_Frame) 
 	frame.first, frame.last = 0, 0
 	frame.phase = .List_Next
 	data.position += 1
+	if frame.constructor == .Struct_Type {frame.named_fields = procedure_named_list(data)}
 }
 
 @(private="package")
 expression_aggregate_header :: proc(data: ^Expression_Data, frame: ^Expression_Frame) {
-	if data.position < data.end && data.tokens[data.position].synthetic && data.position + 1 < data.end && data.tokens[data.position + 1].kind == .Open_Brace {
+	if data.position < data.end && data.tokens[data.position].synthetic && data.position + 1 < data.end && (data.tokens[data.position + 1].kind == .Open_Brace || data.tokens[data.position + 1].kind == .Kw_Where) {
 		data.position += 1
 	}
 	kind := expression_peek(data)
-	if kind == .Hash || kind == .Kw_Where || kind == .Open_Paren {
+	if kind == .Open_Paren && frame.constructor != .Enum_Type && frame.procedure.parameters == 0 {
+		frame.procedure.record_parameters = true
+		procedure_list_start(data, frame, false)
+	} else if kind == .Kw_Where && frame.constructor != .Enum_Type && frame.procedure.where_clause == 0 {
+		frame.procedure.record_parameters = true
+		procedure_where_start(data, frame)
+	} else if kind == .Hash {
 		data.handoff = true
 	} else if kind == .Open_Brace {
 		expression_body_start(data, frame)
 	} else {
 		expression_message(data, "PAR032", "The aggregate type needs a body in braces.", "Write '{' before the fields and '}' after them.")
-		children := [?]int{frame.operator, frame.middle}
+		children := [?]int{frame.operator, frame.procedure.parameters, frame.middle, frame.procedure.where_clause}
 		frame.left = expression_node(data, frame.constructor, frame.start, data.position, children[:])
 		frame.phase = .Tail
 		frame.postfix = true
@@ -76,6 +83,16 @@ expression_aggregate_operand :: proc(data: ^Expression_Data, frame: ^Expression_
 
 @(private="package")
 expression_body_complete :: proc(data: ^Expression_Data, frame: ^Expression_Frame) {
+	if frame.constructor == .Struct_Type && !frame.named_fields && frame.first != frame.last {
+		field := frame.first
+		for field != 0 {
+			prefix := data.nodes[field - 1].first
+			if prefix != 0 && data.nodes[prefix - 1].node.kind == .Operator {
+				expression_message(data, "PAR035", "An unnamed 'using' field must be the only field in the list.", "Give each field its own name and type declaration.", int(data.nodes[prefix - 1].node.tokens.start))
+			}
+			field = data.nodes[field - 1].next
+		}
+	}
 	if expression_peek(data) == .Close_Brace {
 		data.position += 1
 	} else {
@@ -83,8 +100,13 @@ expression_body_complete :: proc(data: ^Expression_Data, frame: ^Expression_Fram
 	}
 	list_kind := syntax.Kind.Element_List if frame.constructor == .Composite_Expression else syntax.Kind.Field_List
 	list := expression_list_node(data, list_kind, frame.list_start, data.position, frame.first)
-	children := [?]int{frame.left, frame.operator, frame.middle, list}
-	frame.left = expression_node(data, frame.constructor, frame.start, data.position, children[:])
+	if frame.constructor == .Composite_Expression {
+		children := [?]int{frame.left, list}
+		frame.left = expression_node(data, frame.constructor, frame.start, data.position, children[:])
+	} else {
+		children := [?]int{frame.operator, frame.procedure.parameters, frame.middle, frame.procedure.where_clause, list}
+		frame.left = expression_node(data, frame.constructor, frame.start, data.position, children[:])
+	}
 	frame.phase = .Tail
 	frame.postfix = true
 }
@@ -125,9 +147,15 @@ expression_body_append :: proc(data: ^Expression_Data, frame: ^Expression_Frame,
 expression_field_start :: proc(data: ^Expression_Data, frame: ^Expression_Frame) {
 	frame.argument_start = data.position
 	frame.spread, frame.field_type, frame.field_equal = 0, 0, 0
+	frame.argument, frame.separator = 0, 0
 	if expression_peek(data) == .Kw_Using {
 		frame.spread = expression_node(data, .Operator, data.position, data.position + 1)
 		data.position += 1
+	}
+	if !frame.named_fields {
+		frame.phase = .Field_Type
+		type_push(data, false)
+		return
 	}
 	name_start := data.position
 	first, last, name_count := 0, 0, 0
@@ -140,7 +168,7 @@ expression_field_start :: proc(data: ^Expression_Data, frame: ^Expression_Frame)
 		if expression_peek(data) != .Comma {break}
 		data.position += 1
 	}
-	if expression_peek(data) != .Colon || first == 0 {
+	if first == 0 {
 		data.handoff = true
 		return
 	}
@@ -151,8 +179,12 @@ expression_field_start :: proc(data: ^Expression_Data, frame: ^Expression_Frame)
 		expression_message(data, "PAR035", "A 'using' field must have a single name.", "Write a separate field declaration for each embedded value.", name_start)
 	}
 	frame.argument = expression_list_node(data, .Name_List, name_start, data.position, first)
-	frame.separator = expression_node(data, .Operator, data.position, data.position + 1)
-	data.position += 1
+	if expression_peek(data) == .Colon {
+		frame.separator = expression_node(data, .Operator, data.position, data.position + 1)
+		data.position += 1
+	} else {
+		expression_message(data, "PAR080", "A named structure field needs ':' before its type.", "Write 'name: type' for each named field.")
+	}
 	frame.phase = .Field_Type
 	data.returned = 0
 	if expression_peek(data) != .Assign {type_push(data, false)}
@@ -160,9 +192,16 @@ expression_field_start :: proc(data: ^Expression_Data, frame: ^Expression_Frame)
 
 @(private="package")
 expression_field_complete :: proc(data: ^Expression_Data, frame: ^Expression_Frame, value: int) {
+	if data.position == frame.argument_start {
+		expression_body_append(data, frame, 0)
+		return
+	}
 	tag := 0
 	#partial switch expression_peek(data) {
 	case .String, .Raw_String, .Multiline_String, .Multiline_Raw_String:
+		if !frame.named_fields {
+			expression_message(data, "PAR081", "An unnamed structure field cannot have a tag.", "Give the field a name before adding its tag.")
+		}
 		tag = expression_node(data, .Literal_Expression, data.position, data.position + 1)
 		data.position += 1
 	}
@@ -176,6 +215,9 @@ expression_aggregate_phase :: proc(data: ^Expression_Data, frame: ^Expression_Fr
 	#partial switch frame.phase {
 	case .Aggregate_Base:
 		frame.middle = data.returned
+		expression_aggregate_header(data, frame)
+		return true
+	case .Aggregate_Header:
 		expression_aggregate_header(data, frame)
 		return true
 	case .List_Next:
@@ -218,6 +260,7 @@ expression_aggregate_phase :: proc(data: ^Expression_Data, frame: ^Expression_Fr
 		return true
 	case .Field_Type:
 		frame.field_type = data.returned
+		if kind == .Colon && !frame.named_fields {data.handoff = true; return true}
 		if kind == .Assign {
 			expression_message(data, "PAR034", "A structure field cannot have a default value.", "Set the field value when constructing an instance.")
 			frame.field_equal = expression_node(data, .Operator, data.position, data.position + 1)

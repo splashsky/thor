@@ -114,7 +114,8 @@ generic_recovery_reports_markers_name_lists_specializations_and_constraints :: p
 		{"proc($N,M:int) {}", "PAR075"}, {"proc(N,$M:int) {}", "PAR075"},
 		{"proc()->($value:int) {}", "PAR075"}, {"proc(T:typeid/int) {}", "PAR075"},
 		{"proc(value:$T/) {}", "PAR025"},
-		{"proc(value:$T) where {}", "PAR076"}, {"proc(value:$T) where ready, {}", "PAR076"},
+		{"proc(value:$T) where ; {}", "PAR076"}, {"proc(value:$T) where ready, ; {}", "PAR076"},
+		{"proc(value:$T) where {}", "PAR077"},
 		{"proc(value:$T) where ready", "PAR077"}, {"proc(value:$T) where ready ---", "PAR077"},
 	}) {
 		f: Expression_Fixture
@@ -156,7 +157,7 @@ generic_regions_prior_errors_and_type_context_constraints_remain_obligations :: 
 		testing.expect_value(t, f2.result.region_count, 0)
 		testing.expect_value(t, f2.messages[0].code, "PAR077")
 	}
-	for text in ([?]string{"proc($T:typeid) #bounds_check {}", "proc(value:$T) where #defined(ready) {}", "proc($T:typeid, #no_alias value:^T) {}", "struct($T:typeid){value:T}"}) {
+	for text in ([?]string{"proc($T:typeid) #bounds_check {}", "proc(value:$T) where #defined(ready) {}", "proc($T:typeid, #no_alias value:^T) {}", "struct($T:typeid) #packed {value:T}"}) {
 		f3: Expression_Fixture
 		if make_expression(t, text, &f3, upstream_has_errors = true) {
 			testing.expect(t, f3.result.has_errors)

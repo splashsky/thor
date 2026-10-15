@@ -105,15 +105,23 @@ declarations.
 range includes braces. Bare literals omit the type child. Positional elements
 are direct expressions; `Element_Value` has key/index/range expression, '='
 operator, then value. `Struct_Type`, `Union_Type`, and `Enum_Type` have keyword
-operator, optional enum base type, then a brace-delimited `Field_List`. Struct
+operator, optional record `Parameter_List`, optional enum base type, optional
+record `Where_Clause`, then a brace-delimited `Field_List`. Record parameter lists
+use `Parameter_Declaration` entries, including plain or '$' names, top-level
+'typeid/type' specialization, and optional defaults. Struct
 lists contain `Field_Declaration` nodes with optional 'using' operator,
 `Name_List`, ':' operator, type, any recovered default '=' and value, and optional
 literal tag, all in written order. `Name_List` retains individual `Name` children
-and comma tokens within its range. Union lists contain type nodes. Enum lists
+and comma tokens within its range. Unnamed struct fields omit both `Name_List`
+and ':'; their type and any written 'using' prefix remain. No implicit blank
+name token is invented. Recovery can retain invalid children or omit a field
+whose type could not start. Union lists contain type nodes. Enum lists
 contain `Enum_Field` nodes with name expression and optional '=' operator/value.
 Missing children are omitted during recovery. Lists can be empty. Generic storage
 validation does not impose grammar arities, resolve names, map fields to storage,
 choose enum numbers, evaluate keys/values, or authorize implicit allocation.
+Record parameter defaults/constraints do not establish a valid specialization,
+constant value, instantiated field type, layout, or checking schedule.
 
 `Procedure_Type` has keyword operator, optional `Calling_Convention`,
 `Parameter_List`, optional arrow operator, optional `Result_List`, and optional

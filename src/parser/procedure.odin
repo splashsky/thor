@@ -11,6 +11,7 @@ Procedure_Frame :: struct {
 	where_clause, where_operator, where_start, where_first, where_last: int,
 	result_list, named, seen_variadic: bool,
 	polymorphic_names: bool,
+	record_parameters, record_names_seen, record_dollar_names: bool,
 }
 
 @(private="package", require_results)
@@ -70,10 +71,16 @@ procedure_list_complete :: proc(data: ^Expression_Data, frame: ^Expression_Frame
 	if expression_peek(data) == .Close_Paren {
 		data.position += 1
 	} else {
-		expression_message(data, "PAR037", "The signature list needs a closing ')'.", "Close the parameter or result list with ')'.")
+		expression_message(data, "PAR037", "The declaration list needs a closing ')'.", "Close the parameter or result list with ')'.")
 	}
 	list := expression_list_node(data, .Result_List if p.result_list else .Parameter_List, p.list_start, data.position, p.first)
-	if p.result_list {
+	if p.record_parameters {
+		p.parameters = list
+		if p.first == 0 || !p.named {
+			expression_message(data, "PAR078", "A record parameter list needs at least one named parameter.", "Write a named parameter, or omit the parentheses.", p.list_start)
+		}
+		frame.phase = .Aggregate_Header
+	} else if p.result_list {
 		p.results = list
 		frame.phase = .Procedure_After_Results
 	} else {
@@ -90,7 +97,9 @@ procedure_parameter_append :: proc(data: ^Expression_Data, frame: ^Expression_Fr
 		expression_message(data, "PAR039", "A default value must belong to a single parameter or result.", "Give each name its own declaration and default value.", p.item_start)
 	}
 	if p.variadic != 0 {
-		if p.name_count > 1 || p.seen_variadic || p.result_list {
+		if p.record_parameters {
+			expression_message(data, "PAR079", "A record parameter cannot be variadic.", "Declare each record parameter separately.", p.item_start)
+		} else if p.name_count > 1 || p.seen_variadic || p.result_list {
 			expression_message(data, "PAR040", "This variadic declaration is not valid in the signature.", "Use one variadic parameter with one name, and no variadic results.", p.item_start)
 		}
 		p.seen_variadic = true
@@ -100,7 +109,7 @@ procedure_parameter_append :: proc(data: ^Expression_Data, frame: ^Expression_Fr
 	tag := 0
 	#partial switch expression_peek(data) {
 	case .String, .Raw_String, .Multiline_String, .Multiline_Raw_String:
-		expression_message(data, "PAR041", "A procedure parameter or result cannot have a field tag.", "Use field tags on structure fields.")
+		expression_message(data, "PAR041", "A parameter or result cannot have a field tag.", "Use field tags on structure fields.")
 		tag = expression_node(data, .Literal_Expression, data.position, data.position + 1)
 		data.position += 1
 	}
@@ -136,7 +145,9 @@ procedure_parameter_start :: proc(data: ^Expression_Data, frame: ^Expression_Fra
 	p.prefix, p.names, p.colon, p.variadic, p.type_node, p.equal, p.name_count = 0, 0, 0, 0, 0, 0, 0
 	p.polymorphic_names = false
 	if expression_peek(data) == .Kw_Using {
-		if p.result_list {
+		if p.record_parameters {
+			expression_message(data, "PAR079", "A record parameter cannot use 'using'.", "Write the parameter name and type without 'using'.")
+		} else if p.result_list {
 			expression_message(data, "PAR044", "A result declaration cannot use 'using'.", "Write the result name and type without 'using'.")
 		}
 		p.prefix = expression_node(data, .Operator, data.position, data.position + 1)
@@ -149,7 +160,14 @@ procedure_parameter_start :: proc(data: ^Expression_Data, frame: ^Expression_Fra
 			polymorphic := expression_peek(data) == .Dollar
 			name := polymorphic_name(data, snapshot) if polymorphic else expression_node(data, .Name, data.position, data.position + 1)
 			if !polymorphic {data.position += 1}
-			if p.name_count > 0 && p.polymorphic_names != polymorphic {
+			if p.record_parameters {
+				if p.record_names_seen && p.record_dollar_names != polymorphic {
+					expression_message(data, "PAR079", "Record parameters cannot mix names with and without '$'.", "Use the same kind of name throughout the record parameter list.", int(data.nodes[name - 1].node.tokens.start))
+				}
+				if !p.record_names_seen {p.record_dollar_names = polymorphic}
+				p.record_names_seen = true
+			}
+			if !p.record_parameters && p.name_count > 0 && p.polymorphic_names != polymorphic {
 				expression_message(data, "PAR075", "A name list cannot mix parameters with and without '$'.", "Use the same kind of name throughout this declaration.", int(data.nodes[name - 1].node.tokens.start))
 			}
 			if polymorphic && p.result_list {
@@ -245,7 +263,7 @@ expression_procedure_phase :: proc(data: ^Expression_Data, frame: ^Expression_Fr
 		return true
 	case .Procedure_Parameter_Type:
 		p.type_node = data.returned
-		if p.type_node != 0 && data.nodes[p.type_node - 1].node.kind == .Typeid_Specialization && !p.polymorphic_names {
+		if !p.record_parameters && p.type_node != 0 && data.nodes[p.type_node - 1].node.kind == .Typeid_Specialization && !p.polymorphic_names {
 			expression_message(data, "PAR075", "A specialized 'typeid' parameter needs a '$' name.", "Add '$' to the parameter name.", int(data.nodes[p.type_node - 1].node.tokens.start))
 		}
 		if p.variadic != 0 {

@@ -62,10 +62,10 @@ procedure_where_value :: proc(data: ^Expression_Data, frame: ^Expression_Frame) 
 	frame.phase = .Procedure_Constraint
 	data.returned = 0
 	kind := expression_peek(data)
-	if kind == .Open_Brace || kind == .Undefined || kind == .EOF || kind == .Close_Paren || kind == .Close_Brace || kind == .Semicolon || kind == .Kw_Case {
+	if kind == .Undefined || kind == .EOF || kind == .Close_Paren || kind == .Close_Brace || kind == .Semicolon || kind == .Kw_Case {
 		expression_message(data, "PAR076", "The 'where' clause needs a constraint expression.", "Write a condition after 'where' and after every separating comma.")
 	} else {
-		expression_push(data, 1, false, false, header_context = true, stop_in = true)
+		expression_push(data, 1, false, false, header_context = true, stop_in = true, constraint_operand = true)
 	}
 }
 
@@ -102,7 +102,7 @@ expression_polymorphic_phase :: proc(data: ^Expression_Data, frame: ^Expression_
 			if p.where_first != 0 {list = expression_list_node(data, .Expression_List, p.where_start + 1, data.position, p.where_first)}
 			children := [?]int{p.where_operator, list}
 			p.where_clause = expression_node(data, .Where_Clause, p.where_start, data.position, children[:])
-			frame.phase = .Procedure_After_Results
+			frame.phase = .Aggregate_Header if p.record_parameters else .Procedure_After_Results
 		}
 		return true
 	}

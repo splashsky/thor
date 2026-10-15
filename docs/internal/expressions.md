@@ -30,7 +30,7 @@ and typed assertions are covered in `types.md`; basic aggregate types and compos
 literals are covered in `aggregates.md`. Procedure signatures with separately
 counted body regions are covered in `procedures.md`; polymorphic signatures and
 constraints are covered in `polymorphic-procedures.md`. Tagged procedure
-forms, parameterized/tagged aggregate headers, unnamed struct fields, and specialized types still require
+forms, tagged aggregate headers, complex mixed field forms, and specialized types still require
 expansion. Encountering those
 productions retains the entire selected range with `region_count = 1`, no expression
 ID, and no provisional operator diagnostic. Upstream errors remain set. This
@@ -73,7 +73,8 @@ Loop headers are covered in `loops.md`.
 Switch headers and case grammar are covered in `switches.md`.
 Label attachment and branch provenance are covered in `labels.md`.
 Polymorphic signatures and constraints are covered in `polymorphic-procedures.md`.
-Add aggregate headers/unnamed fields, specialized types, and attributes/directives. Keep grammar
+Record headers and unnamed fields are covered in `record-headers.md`.
+Add tagged headers, complex mixed fields, specialized types, and attributes/directives. Keep grammar
 obligations and recovery separate from complete parse success. Establish owned
 semantic values and name/type checking before typed IR, default first-class
 reachability analysis, and emission under an explicit target/ABI.

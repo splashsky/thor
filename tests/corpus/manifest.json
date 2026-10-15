@@ -1,6 +1,352 @@
 {
   "cases": [
     {
+      "id": "record_unnamed_using",
+      "category": "record_rejection",
+      "path": "cases/record_unnamed_using",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot apply 'using' to more than one of the same type",
+      "diagnostic_position": {
+        "offset": 70,
+        "line": 4,
+        "column": 32
+      }
+    },
+    {
+      "id": "record_type_arguments",
+      "category": "parameterized_records",
+      "path": "cases/record_type_arguments",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "3 4 text 5 true 6\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "record_defaults",
+      "category": "parameterized_records",
+      "path": "cases/record_defaults",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "2 5 3 8 3 11\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "record_constants",
+      "category": "parameterized_records",
+      "path": "cases/record_constants",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "6 7\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "record_constraints",
+      "category": "parameterized_records",
+      "path": "cases/record_constraints",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "4 5 true\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "record_unnamed_effects",
+      "category": "parameterized_records",
+      "path": "cases/record_unnamed_effects",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "first\nsecond\nFields{_ = 3, _ = 4}\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "record_unused_templates",
+      "category": "parameterized_records",
+      "path": "cases/record_unused_templates",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "ok\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "record_empty_parameters",
+      "category": "record_rejection",
+      "path": "cases/record_empty_parameters",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected at least 1 polymorphic parameter",
+      "diagnostic_position": {
+        "offset": 28,
+        "line": 3,
+        "column": 15
+      }
+    },
+    {
+      "id": "record_unnamed_parameters",
+      "category": "record_rejection",
+      "path": "cases/record_unnamed_parameters",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected at least 1 polymorphic parametric",
+      "diagnostic_position": {
+        "offset": 27,
+        "line": 3,
+        "column": 14
+      }
+    },
+    {
+      "id": "record_mixed_parameters",
+      "category": "record_rejection",
+      "path": "cases/record_mixed_parameters",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Mixture of polymorphic $ names and normal identifiers",
+      "diagnostic_position": {
+        "offset": 40,
+        "line": 3,
+        "column": 27
+      }
+    },
+    {
+      "id": "record_using_parameter",
+      "category": "record_rejection",
+      "path": "cases/record_using_parameter",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'using' is not allowed within this field list",
+      "diagnostic_position": {
+        "offset": 35,
+        "line": 3,
+        "column": 22
+      }
+    },
+    {
+      "id": "record_parameter_tag",
+      "category": "record_rejection",
+      "path": "cases/record_parameter_tag",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Field tags are only allowed within structures",
+      "diagnostic_position": {
+        "offset": 38,
+        "line": 3,
+        "column": 25
+      }
+    },
+    {
+      "id": "record_where_empty",
+      "category": "record_rejection",
+      "path": "cases/record_where_empty",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected an operand",
+      "diagnostic_position": {
+        "offset": 45,
+        "line": 3,
+        "column": 32
+      }
+    },
+    {
+      "id": "record_where_plain",
+      "category": "record_rejection",
+      "path": "cases/record_where_plain",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'where' clauses can only be used on structures with polymorphic parameters",
+      "diagnostic_position": {
+        "offset": 34,
+        "line": 3,
+        "column": 21
+      }
+    },
+    {
+      "id": "record_where_false",
+      "category": "record_rejection",
+      "path": "cases/record_where_false",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'where' clause evaluated to false",
+      "diagnostic_position": {
+        "offset": 42,
+        "line": 3,
+        "column": 29
+      }
+    },
+    {
+      "id": "record_field_called",
+      "category": "record_rejection",
+      "path": "cases/record_field_called",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Undeclared name: missing_symbol",
+      "diagnostic_position": {
+        "offset": 47,
+        "line": 3,
+        "column": 34
+      }
+    },
+    {
+      "id": "record_field_unused_syntax",
+      "category": "record_rejection",
+      "path": "cases/record_field_unused_syntax",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected a type, got '}'",
+      "diagnostic_position": {
+        "offset": 49,
+        "line": 3,
+        "column": 36
+      }
+    },
+    {
+      "id": "record_constant_dynamic",
+      "category": "record_rejection",
+      "path": "cases/record_constant_dynamic",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected a constant value for this polymorphic type argument",
+      "diagnostic_position": {
+        "offset": 85,
+        "line": 4,
+        "column": 33
+      }
+    },
+    {
+      "id": "record_specialization_mismatch",
+      "category": "record_rejection",
+      "path": "cases/record_specialization_mismatch",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert type 'string' to the specialization 'int'",
+      "diagnostic_position": {
+        "offset": 78,
+        "line": 4,
+        "column": 25
+      }
+    },
+    {
+      "id": "record_unnamed_tag",
+      "category": "record_rejection",
+      "path": "cases/record_unnamed_tag",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected '}', got 'string'",
+      "diagnostic_position": {
+        "offset": 33,
+        "line": 3,
+        "column": 20
+      }
+    },
+    {
+      "id": "record_named_missing_colon",
+      "category": "record_rejection",
+      "path": "cases/record_named_missing_colon",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected ':' after field list, got '}'",
+      "diagnostic_position": {
+        "offset": 47,
+        "line": 3,
+        "column": 34
+      }
+    },
+    {
+      "id": "record_default_dynamic",
+      "category": "record_rejection",
+      "path": "cases/record_default_dynamic",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Default parameter must be a constant",
+      "diagnostic_position": {
+        "offset": 86,
+        "line": 4,
+        "column": 24
+      }
+    },
+    {
       "id": "generic_inference",
       "category": "polymorphic_procedures",
       "path": "cases/generic_inference",

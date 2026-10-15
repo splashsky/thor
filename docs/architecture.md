@@ -64,6 +64,11 @@ Semantic analysis distinguishes declaration checking from checks required at
 instantiation and records specialization provenance/dependencies before default
 liveness. Unused template bodies cannot be treated as universally checked or
 universally exempt from checking; source syntax and required diagnostics remain.
+Record headers retain parameter declarations/defaults and constraints through
+that same list grammar with explicit record-specific rules. Unnamed fields keep
+written types and prefixes without invented name tokens. Semantic instantiation
+establishes field types, layout, checking provenance, and specialization edges;
+syntax storage and default liveness cannot infer those from apparent usage.
 Statement-body entry points consume those exact regions into distinct owned
 syntax artifacts. Blocks, declaration/assignment lists, exits, and defer structure
 preserve scopes and written order. Consumers associate artifacts by source/range

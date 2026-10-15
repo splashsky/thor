@@ -85,7 +85,8 @@ reference and self-test results; candidate compatibility remains unmeasured.
 Switch headers and case grammar are covered in `switches.md`.
 Label attachment and branch roles are covered in `labels.md`.
 Polymorphic signatures and constraints are covered in `polymorphic-procedures.md`.
-Extend aggregate headers/unnamed fields, specialized
+Record headers and unnamed fields are covered in `record-headers.md`.
+Extend tagged headers, complex mixed fields, specialized
 types, attributes/directives, and file/package policy before full parse success.
 Establish owned semantic values, name/type/control-flow checking, typed IR with
 default first-class reachability/DCE, and an explicit target/ABI before direct

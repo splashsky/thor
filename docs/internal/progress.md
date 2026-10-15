@@ -152,10 +152,23 @@ defined bodies remain separately counted obligations. Recovery, deep/generated
 inputs, buffer atomicity, immutable syntax, and owned literal values cross the
 parser/syntax/driver seams. Reference cases distinguish declaration-time checks
 from checks required after instantiation, including unused templates and false
-constraints. See `polymorphic-procedures.md` for scope and evidence. Verification
-passes 18 component checks, 202 compiler tests, 23 tooling tests, and 268 reference
+constraints. See `polymorphic-procedures.md` for scope and evidence. This milestone
+passed 18 component checks, 202 compiler tests, 23 tooling tests, and 268 reference
 cases. Default first-class reachability/DCE must preserve required checking at
 the correct time and retain specialization dependencies before removal.
+
+Record headers now retain plain/'$' parameter lists, specialization syntax,
+defaults, and constraints with explicit record-specific list rules. Unnamed
+fields retain written types without fabricated names or colons. Bare composite
+constraint operands remain distinct from suffix/body braces. Recovery advances
+after invalid types; deep/generated inputs, atomic publication, immutable trees,
+nested body regions, and independent decoded literal buffers cross the seams.
+Reference cases distinguish declaration/default checks from instantiated field/
+constraint checks and preserve unnamed-field initializer effects. See
+`record-headers.md` for scope and evidence. Verification passes 18 component checks,
+213 compiler tests, 23 tooling tests, and 290 reference cases. Default first-class
+reachability/DCE must preserve required checking timing, specialization edges,
+all initializer effects, and explicit layout obligations before removal.
 
 Source snapshots own copied names/bytes and line indexes behind opaque handles.
 They validate bounds and map offsets to scalar and byte columns, including EOF,
@@ -173,7 +186,7 @@ Reference and self-test reports validate corpus expectations and harness behavio
 only. Candidate compatibility remains unmeasured until a distinct compiler is
 supplied. The corpus is a seed, not exhaustive evidence of language compliance.
 
-Next extend parameterized aggregate headers, unnamed fields, and specialized types.
+Next extend specialized type constructors, tagged headers, and complex mixed fields.
 Attach attributes/directives with focused grammar and recovery tests before
 semantics and typed IR.
 Choose and document the first explicit target/ABI before encoding machine code.

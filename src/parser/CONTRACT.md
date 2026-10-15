@@ -141,7 +141,7 @@ left; conditional alternatives associate right. Precedence follows seven levels,
 with unary above binary. Synthetic separators may be ignored within parentheses
 and immediately after unary `!`; explicit semicolons remain significant.
 
-Tagged procedure forms, parameterized/tagged aggregate headers,
+Tagged procedure forms, tagged aggregate headers,
 specialized type constructors/directives, and other
 operand grammar are retained as a single `Region` for the entire
 selection. Such a handoff publishes no expression ID, sets `region_count = 1`, and
@@ -248,13 +248,13 @@ allocation, import dependency, or global grammar context is introduced. The exis
 range, sizing, lifetime, error/region, cancellation, and atomic publication rules
 apply unchanged. Nested aggregates and composites use iterative frames.
 
-Struct bodies record named fields, comma-separated name lists, optional `using`,
+Struct bodies record named or unnamed fields, comma-separated name lists, optional `using`,
 types, and optional string tags. A trailing name comma before ':' and a `using`
 declaration with multiple names are source errors. Field defaults are retained
 with an error rather than evaluated or discarded. Union bodies record type
 variants. Enum bodies record an optional base type and implicit or explicit case
-values. Parameterized/tagged/where headers, unnamed struct field forms, and nested
-grammar obligations hand off the whole selection as a counted region. Handoffs
+values. Tagged headers, mixed complex unnamed-to-named field lists, and nested
+opaque grammar productions hand off the whole selection as a counted region. Handoffs
 retain prior errors and discard provisional grammar findings, as above.
 
 Composite elements retain positional expressions or key/'='/value syntax. Keys
@@ -275,6 +275,35 @@ synthetic separator before their opening body brace. Findings `PAR030` through
 `PAR035` cover list separators/closers, aggregate bodies, trailing name commas,
 field defaults, and multiple `using` names. Missing operands/types reuse existing
 findings. Recovery preserves storage containment without invented tokens.
+
+Struct/union headers retain optional parenthesized `Parameter_List` and optional
+`Where_Clause` before their braced field/variant list. They share the signature
+list machinery with explicit record context; results/conventions are absent.
+Names, types, defaults, and 'typeid/type' specialization remain syntax, with no
+constant evaluation or binding. All record parameters must use one name style,
+plain or '$', across the full list. A top-level specialized 'typeid' can belong
+to a plain record parameter. `PAR078` reports empty/wholly unnamed parameter
+lists; `PAR079` reports mixed name styles, 'using', and variadic record parameters.
+Existing list/default/tag and blank-name findings apply. Each list owns newline
+policy; a synthetic newline can precede 'where' or the aggregate body.
+
+An entirely unnamed struct field list retains each type in `Field_Declaration`
+without a fabricated name or colon. Initial identifier lists followed by ':'
+remain named declarations, so 'struct{int,x:int}' has two written names.
+After named declarations begin, a missing ':' produces `PAR080`. An unnamed
+field tag produces `PAR081`; unnamed 'using' requires a single field (`PAR035`).
+If a type cannot start without consuming a token, recovery advances over an
+invalid child or completes at a delimiter; it never repeats an empty field.
+Mixed complex type-to-name productions retain the whole-selection handoff.
+
+Record constraints use the same ordered expression list as procedure constraints.
+Header braces cannot become typed-literal suffixes, but a bare composite can
+start a constraint operand; this also applies to procedure constraints. Nested
+contexts retain independent brace/newline rules. Constraint type/truth/constness,
+non-parameterized constraints, argument mapping/defaults, instantiated fields,
+checking timing, type identity, layout, and liveness require semantic validation.
+No owner, API, dependency, allocation point, scratch bound, or publication rule
+changes. Parameter/default/constraint bodies retain their separate region counts.
 
 Field/element order, all values and branches, source spans, and raw token origins
 remain explicit. Parsing does not authorize initialization/evaluation order,
@@ -370,7 +399,8 @@ validity require separate checking. Patterns do not create resolved types.
 keyword and comma-separated expression list. It belongs to the syntax signature;
 its presence on `Procedure_Type` does not authorize a semantic procedure type.
 A defined procedure body remains a separately counted region. A constraint header
-stops before an unparenthesized body brace and top-level membership operators;
+stops before typed-literal suffix braces and top-level membership operators;
+bare composite literals can start constraint operands, independently of body braces;
 groups/calls/subscripts establish nested value contexts. Each constraint owns
 newline policy independently of enclosing grouping. A comma continues a constraint
 list; a missing expression after 'where' or a comma produces `PAR076`.
@@ -379,8 +409,8 @@ Synthetic newlines can precede 'where' and a defined body. Procedure types and
 undefined-body markers cannot carry constraints; `PAR077` reports these and absent
 defined bodies. Signature/type result, source-error state, literal validity,
 remaining body regions, and semantic success remain distinct. Nested literal
-bodies in defaults/constraints remain counted; opaque tags/directives or aggregate
-headers still hand off the whole selection and preserve prior errors.
+bodies in defaults/constraints remain counted; opaque tags/directives or tagged
+aggregate headers still hand off the whole selection and preserve prior errors.
 
 Every written signature, constraint, and body remains available. Required syntax
 and declaration checking must be distinguished from reference-required checking
