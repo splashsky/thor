@@ -40,16 +40,16 @@ selector suffixes. The installed compiler was probed directly; the
 [official parser](https://github.com/odin-lang/Odin/blob/master/src/parser.cpp)
 provides primary grammar context. No upstream code or fixtures were copied.
 
-Verification passes all 18 component packages, 83 compiler tests, 23 tooling tests,
-and 90 reference cases. Raw results remain under ignored `artifacts/` paths.
+The postfix milestone passed all 18 component packages, 83 compiler tests, 23 tooling
+tests, and 90 reference cases. Raw results remain under ignored `artifacts/` paths.
 Reference runs verify fixture expectations; they do not measure a candidate's
 compatibility. A compiler CLI and complete grammar/semantic checking remain absent.
 
 ## Next sequence
 
-Type/cast/typed-assertion, procedure, and composite-literal grammar still retain
-an explicit counted region for the entire selected expression. Those obligations
-must be resolved before compilation can succeed. Implement these forms next,
+Type constructors, casts, and typed assertions now have explicit syntax; see
+`types.md`. Aggregate/procedure/composite and specialized type forms still retain
+an explicit counted region for the entire selected expression. Resolve those forms,
 then expression lists, statement bodies, attributes/directives, package policy,
 and a complete parse-success boundary. Resolve names/types, own semantic values,
 and establish typed IR before default first-class reachability/DCE and direct

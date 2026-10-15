@@ -43,6 +43,14 @@ Expression_Result :: struct {
 	has_errors: bool,
 }
 
+Type_Result :: struct {
+	node_count: int,
+	diagnostic_count: int,
+	region_count: int,
+	type_node: syntax.Node_ID,
+	has_errors: bool,
+}
+
 Expression_Error :: enum {
 	None,
 	Invalid_Source,

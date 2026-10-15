@@ -55,6 +55,14 @@ iterative parsing, atomic outputs, and source/raw origins. Recovery remains vali
 across immutable syntax storage. Reference fixtures record argument and subscript
 effects, early exits, and malformed forms. See `postfix.md` for scope and evidence.
 
+The type entry point now reuses the grammar workspace and publication contract for
+pointers, slices, arrays, dynamic capacities, maps, distinct forms, and named or
+type-producing expressions. Cast/transmute and typed assertions retain destination
+syntax and unary/postfix binding without evaluating values. Frame-local newline
+contexts distinguish annotations, bounds, groups, and destination parentheses.
+Tests cover 2,000 pointer types, 1,000 casts, malformed inputs in both entry modes,
+and declaration type-region provenance. See `types.md` for scope and evidence.
+
 Source snapshots own copied names/bytes and line indexes behind opaque handles.
 They validate bounds and map offsets to scalar and byte columns, including EOF,
 CRLF, BOM, combining marks, and malformed bytes. Allocation-failure injection
@@ -71,8 +79,8 @@ Reference and self-test reports validate corpus expectations and harness behavio
 only. Candidate compatibility remains unmeasured until a distinct compiler is
 supplied. The corpus is a seed, not exhaustive evidence of language compliance.
 
-Next expand type/cast/typed-assertion and composite/procedure expression grammar,
-then expression lists and statement bodies. Attach attributes/directives with
+Next expand aggregate/procedure/composite grammar and specialized type forms, then
+expression lists and statement bodies. Attach attributes/directives with
 focused grammar and recovery tests before semantics and typed IR.
 Choose and document the first explicit target/ABI before encoding machine code.
 Extend the corpus with each semantic addition. Keep accepted public contracts

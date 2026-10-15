@@ -18,6 +18,8 @@ Expression_Phase :: enum {
 	Operand, Tail, Unary, Group, Binary, Middle, Last,
 	Call_Next, Call_Argument, Call_Value,
 	Index_Start, Index_First, Index_Last,
+	Type_Element, Type_Header, Type_Capacity, Type_Map_Key,
+	Cast_Type, Cast_Value, Assert_Type,
 }
 
 @(private="package")
@@ -26,7 +28,8 @@ Expression_Frame :: struct {
 	minimum: int,
 	start, left, operator, middle, separator: int,
 	list_start, first, last, argument, argument_start, spread: int,
-	allow_newlines, allow_ranges, postfix, seen_spread: bool,
+	allow_newlines, allow_ranges, postfix, seen_spread, type_context: bool,
+	constructor: syntax.Kind,
 }
 
 @(private="package")
@@ -38,7 +41,7 @@ Expression_Data :: struct {
 	messages: []diagnostic.Message,
 	tokens: []Input_Token,
 	position, end, used, depth, returned, root: int,
-	allow_ranges, handoff: bool,
+	allow_ranges, handoff, type_context: bool,
 	result: Expression_Result,
 }
 
@@ -155,8 +158,8 @@ expression_node :: proc(data: ^Expression_Data, kind: syntax.Kind, start, end: i
 }
 
 @(private="package")
-expression_push :: proc(data: ^Expression_Data, minimum: int, allow_newlines, allow_ranges: bool) {
-	data.frames[data.depth] = Expression_Frame{minimum = minimum, start = data.position, allow_newlines = allow_newlines, allow_ranges = allow_ranges}
+expression_push :: proc(data: ^Expression_Data, minimum: int, allow_newlines, allow_ranges: bool, type_context := false) {
+	data.frames[data.depth] = Expression_Frame{minimum = minimum, start = data.position, allow_newlines = allow_newlines, allow_ranges = allow_ranges, type_context = type_context}
 	data.depth += 1
 }
 
@@ -173,17 +176,24 @@ expression_peek :: proc "contextless" (data: ^Expression_Data) -> lexer.Kind {
 
 @(private="package")
 expression_parse :: proc(data: ^Expression_Data) {
-	expression_push(data, 1, false, data.allow_ranges)
+	expression_push(data, 8 if data.type_context else 1, false, data.allow_ranges, data.type_context)
 	for data.depth > 0 && !data.handoff {
 		frame := &data.frames[data.depth - 1]
 		if expression_skips_newlines(frame) {
 			for data.position < data.end && data.tokens[data.position].synthetic {data.position += 1}
 		}
 		kind := expression_peek(data)
+		if expression_type_phase(data, frame, kind) {continue}
 		if expression_postfix_phase(data, frame, kind) {continue}
 		#partial switch frame.phase {
 		case .Operand:
 			frame.start = data.position
+			if expression_type_operand(data, frame, kind) {continue}
+			if frame.type_context && ((expression_unary(kind) && kind != .Multiply) || kind == .Dot) {
+				expression_message(data, "PAR025", "A type is needed here.", "Write a type name or a type constructor.")
+				expression_finish(data, 0)
+				continue
+			}
 			if expression_unary(kind) {
 				frame.operator = expression_node(data, .Operator, data.position, data.position + 1)
 				frame.phase = .Unary
@@ -210,7 +220,11 @@ expression_parse :: proc(data: ^Expression_Data) {
 				frame.left = expression_node(data, .Implicit_Selector_Expression, frame.start, data.position, children[:])
 				frame.phase = .Tail
 			} else if kind == .EOF || kind == .Close_Paren || kind == .Close_Bracket || kind == .Close_Brace || kind == .Comma || kind == .Colon || kind == .Semicolon || kind == .Kw_Else {
-				expression_message(data, "PAR013", "An expression needs an operand here.", "Write a value, name, or parenthesized expression.")
+				if frame.type_context {
+					expression_message(data, "PAR025", "A type is needed here.", "Write a type name or a type constructor.")
+				} else {
+					expression_message(data, "PAR013", "An expression needs an operand here.", "Write a value, name, or parenthesized expression.")
+				}
 				expression_finish(data, 0)
 			} else if kind == .Increment || kind == .Decrement {
 				expression_message(data, "PAR017", "Increment and decrement operators cannot be used in expressions.", "Use an assignment to change the value.")
@@ -284,8 +298,8 @@ expression_parse :: proc(data: ^Expression_Data) {
 	}
 }
 
-@(require_results)
-measure_expression :: proc(snapshot: source.Snapshot, tokens: []Input_Token, range: syntax.Token_Range, workspace: Expression_Workspace, upstream_has_errors, allow_ranges: bool) -> (Expression_Result, Expression_Error) {
+@(private="package", require_results)
+measure_grammar :: proc(snapshot: source.Snapshot, tokens: []Input_Token, range: syntax.Token_Range, workspace: Expression_Workspace, upstream_has_errors, allow_ranges, type_context: bool) -> (Expression_Result, Expression_Error) {
 	validation := syntax.validate_tokens(snapshot, tokens)
 	if validation == .Invalid_Source {return {}, .Invalid_Source}
 	if validation != .None {return {}, .Invalid_Stream}
@@ -298,6 +312,7 @@ measure_expression :: proc(snapshot: source.Snapshot, tokens: []Input_Token, ran
 	data.position, data.end = int(range.start), int(range.end)
 	data.used, data.depth, data.returned, data.root = 0, 0, 0, 0
 	data.allow_ranges, data.handoff = allow_ranges, false
+	data.type_context = type_context
 	data.result = Expression_Result{has_errors = upstream_has_errors}
 	for token in tokens[int(range.start):int(range.end)] {data.result.has_errors = data.result.has_errors || token.kind == .Invalid}
 	inherited_errors := data.result.has_errors
@@ -310,20 +325,24 @@ measure_expression :: proc(snapshot: source.Snapshot, tokens: []Input_Token, ran
 		expression = expression_node(data, .Region, int(range.start), int(range.end))
 	} else {
 		if data.position < data.end {
-			expression_message(data, "PAR014", "Unexpected tokens follow the expression.", "Separate values with a comma, or remove the extra tokens.")
+			if type_context {
+				expression_message(data, "PAR026", "Unexpected tokens follow the type.", "Remove the extra tokens, or group a type-producing expression in parentheses.")
+			} else {
+				expression_message(data, "PAR014", "Unexpected tokens follow the expression.", "Separate values with a comma, or remove the extra tokens.")
+			}
 			tail = expression_node(data, .Invalid, data.position, data.end)
 		}
 		if expression != 0 {data.result.expression = 3}
 	}
 	children := [?]int{expression, tail}
-	data.root = expression_node(data, .Value_Region, int(range.start), int(range.end), children[:])
+	data.root = expression_node(data, .Type_Region if type_context else .Value_Region, int(range.start), int(range.end), children[:])
 	data.result.node_count = data.used + 1
 	return data.result, .None
 }
 
-@(require_results)
-parse_expression :: proc(snapshot: source.Snapshot, tokens: []Input_Token, range: syntax.Token_Range, workspace: Expression_Workspace, upstream_has_errors, allow_ranges: bool, nodes: []syntax.Node, messages: []diagnostic.Message) -> (Expression_Result, Expression_Error) {
-	required, error := measure_expression(snapshot, tokens, range, workspace, upstream_has_errors, allow_ranges)
+@(private="package", require_results)
+parse_grammar :: proc(snapshot: source.Snapshot, tokens: []Input_Token, range: syntax.Token_Range, workspace: Expression_Workspace, upstream_has_errors, allow_ranges, type_context: bool, nodes: []syntax.Node, messages: []diagnostic.Message) -> (Expression_Result, Expression_Error) {
+	required, error := measure_grammar(snapshot, tokens, range, workspace, upstream_has_errors, allow_ranges, type_context)
 	if error != .None {return required, error}
 	if len(nodes) < required.node_count || len(messages) < required.diagnostic_count {return required, .Insufficient_Buffers}
 	data := (^Expression_Data)(workspace)
@@ -348,4 +367,14 @@ parse_expression :: proc(snapshot: source.Snapshot, tokens: []Input_Token, range
 	}
 	copy(messages, data.messages[:required.diagnostic_count])
 	return required, .None
+}
+
+@(require_results)
+measure_expression :: proc(snapshot: source.Snapshot, tokens: []Input_Token, range: syntax.Token_Range, workspace: Expression_Workspace, upstream_has_errors, allow_ranges: bool) -> (Expression_Result, Expression_Error) {
+	return measure_grammar(snapshot, tokens, range, workspace, upstream_has_errors, allow_ranges, false)
+}
+
+@(require_results)
+parse_expression :: proc(snapshot: source.Snapshot, tokens: []Input_Token, range: syntax.Token_Range, workspace: Expression_Workspace, upstream_has_errors, allow_ranges: bool, nodes: []syntax.Node, messages: []diagnostic.Message) -> (Expression_Result, Expression_Error) {
+	return parse_grammar(snapshot, tokens, range, workspace, upstream_has_errors, allow_ranges, false, nodes, messages)
 }

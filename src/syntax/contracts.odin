@@ -57,6 +57,17 @@ Kind :: enum {
 	Or_Return_Expression,
 	Or_Branch_Expression,
 	Type_Assertion_Expression,
+	Pointer_Type,
+	Multi_Pointer_Type,
+	Slice_Type,
+	Array_Type,
+	Dynamic_Array_Type,
+	Fixed_Dynamic_Array_Type,
+	Map_Type,
+	Distinct_Type,
+	Type_Parameters,
+	Type_Argument,
+	Cast_Expression,
 	Invalid,
 }
 

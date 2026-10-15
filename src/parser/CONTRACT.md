@@ -141,8 +141,8 @@ left; conditional alternatives associate right. Precedence follows seven levels,
 with unary above binary. Synthetic separators may be ignored within parentheses
 and immediately after unary `!`; explicit semicolons remain significant.
 
-Typed assertions `.(...)`, type/procedure/composite forms, and other operand
-grammar are retained as a single `Region` for the entire
+Procedure/aggregate forms, specialized type constructors/directives, and other
+operand grammar are retained as a single `Region` for the entire
 selection. Such a handoff publishes no expression ID, sets `region_count = 1`, and
 discards provisional operator findings while preserving upstream errors. This is
 a grammar obligation, never acceptance or a source rejection. A region consumer
@@ -191,6 +191,53 @@ argument/base/index order. It records the structure required by semantic effects
 and control-flow analysis. Findings `PAR018` through `PAR024` identify selectors,
 call separators/closers, subscript closers/forms, spread ordering, and control
 parentheses. Postfix increment/decrement uses the existing `PAR017` finding.
+
+## Types, casts, and typed assertions
+
+`Type_Result`, `measure_type`, and `parse_type` provide a type-context entry point
+over the same complete normalized stream, selected half-open range, and explicit
+`Expression_Workspace`. They reuse `Expression_Error` for identical resource and
+input failures. `Type_Result` carries exact node/message counts, `region_count`,
+`type_node`, and `has_errors`; the required prior-error boolean is never cleared.
+The sizing, lifetime, allocation-free calls, cancellation, exclusive workspace
+access, and failure-atomic publication rules of expression parsing apply unchanged.
+Short outputs return exact counts; API failures leave both output arrays unchanged.
+Successful publication changes only returned prefixes. The same workspace can be
+reused across entry points without retaining borrowed source/token pointers.
+
+Node one remains the full-file wrapper; node two is the selected `Type_Region`.
+`type_node` is the first parsed child (ID three), or zero for an empty/recovered
+selection with no type node or a grammar handoff. Remaining productions retain the
+whole range as a counted region, preserving upstream errors. Success requires zero
+regions, no source errors, and separate literal/name/type validation. A type node
+or storage owner alone never authorizes semantic use.
+
+Grammar includes named/qualified and type-producing call syntax, parentheses,
+pointer `^T`, multi-pointer `[^]T`, slice `[]T`, array `[count]T`/`[?]T`, dynamic
+array `[dynamic]T`, capacity `[dynamic; count]T`, map `map[key]value`, and distinct
+forms. Bounds remain expressions; inferred lengths, capacity constness, map key
+validity, names, actual type identity, and layout belong to semantics. Literal or
+parenthesized expression nodes in a type position do not prove they denote types.
+Type context stops before unparenthesized binary operators. Implicit selectors
+cannot start a type production. No built-in type name is recognized by spelling.
+
+Type/context grammar is frame-local. Element types inherit their enclosing newline
+policy. Array bounds in value operands allow synthetic newlines, while bounds in
+annotations require grouping to do so. Cast/assertion destinations establish their
+own type context and closing-parenthesis policy; a nested grouped expression can
+establish its own newline policy. An explicit semicolon precedes dynamic capacity;
+a comma or synthetic separator produces a source finding. In type context an
+absent dynamic capacity or map key may remain absent syntax for semantic checking;
+this does not establish a valid map type or fix a capacity/layout policy.
+
+`cast(type) value` and `transmute(type) value` retain operator, parenthesized
+destination, and operand. They bind as unary expressions and never convert values.
+Typed assertions retain operand, dot, and a parenthesized type argument. Existing
+optional-result control-parenthesis checks also apply to typed assertions. All
+constructor parameters and operands remain in written order, including recovered
+structure. Missing children are omitted instead of creating invalid spans.
+Findings `PAR025` through `PAR029` distinguish missing types, trailing type tokens,
+brackets, explicit capacity separators, and destination parentheses.
 
 Reachability and dead-code elimination are default, first-class compiler capabilities. Parsing preserves source structure and reference-required errors independently of later liveness decisions.
 

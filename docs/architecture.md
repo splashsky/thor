@@ -45,6 +45,9 @@ caller-owned buffers; no grammar dependency on literal value policy is needed.
 Call argument lists, postfix control nodes, and subscript bounds preserve source
 order and provenance. Per-frame grammar context isolates call newline rules and
 subscript range rules; no shared mutable grammar mode crosses nested expressions.
+The type entry point shares this explicit workspace and immutable publication seam.
+Type constructor parameters, cast destinations, and typed assertions retain syntax
+without deciding type identity, constant bounds, conversions, or target layouts.
 
 ## Boundary discipline
 

@@ -30,7 +30,7 @@ destroy_expression_fixture :: proc(f: ^Expression_Fixture) {
 }
 
 @(private="package", require_results)
-make_expression :: proc(t: ^testing.T, text: string, f: ^Expression_Fixture, allow_ranges := false, upstream_has_errors := false) -> bool {
+make_expression :: proc(t: ^testing.T, text: string, f: ^Expression_Fixture, allow_ranges := false, upstream_has_errors := false, type_context := false) -> bool {
 	snapshot, source_error := source.create_snapshot(1, "input", text, context.allocator)
 	if !testing.expect_value(t, source_error, source.Error.None) {return false}
 	f.snapshot = snapshot
@@ -57,7 +57,15 @@ make_expression :: proc(t: ^testing.T, text: string, f: ^Expression_Fixture, all
 	f.workspace = workspace
 	previous := context.allocator
 	context.allocator = mem.panic_allocator()
-	required, count_error := measure_expression(snapshot, f.tokens, f.range, workspace, upstream_has_errors || input.has_errors, allow_ranges)
+	required: Expression_Result
+	count_error: Expression_Error
+	if type_context {
+		type_result, type_error := measure_type(snapshot, f.tokens, f.range, workspace, upstream_has_errors || input.has_errors)
+		required = {type_result.node_count, type_result.diagnostic_count, type_result.region_count, type_result.type_node, type_result.has_errors}
+		count_error = type_error
+	} else {
+		required, count_error = measure_expression(snapshot, f.tokens, f.range, workspace, upstream_has_errors || input.has_errors, allow_ranges)
+	}
 	context.allocator = previous
 	if !testing.expect_value(t, count_error, Expression_Error.None) {return false}
 	f.nodes = make([]syntax.Node, required.node_count + 1)
@@ -65,7 +73,15 @@ make_expression :: proc(t: ^testing.T, text: string, f: ^Expression_Fixture, all
 	f.nodes[required.node_count].kind = .Invalid
 	f.messages[required.diagnostic_count].code = "sentinel"
 	context.allocator = mem.panic_allocator()
-	result, parse_error := parse_expression(snapshot, f.tokens, f.range, workspace, upstream_has_errors || input.has_errors, allow_ranges, f.nodes, f.messages)
+	result: Expression_Result
+	parse_error: Expression_Error
+	if type_context {
+		type_result, type_error := parse_type(snapshot, f.tokens, f.range, workspace, upstream_has_errors || input.has_errors, f.nodes, f.messages)
+		result = {type_result.node_count, type_result.diagnostic_count, type_result.region_count, type_result.type_node, type_result.has_errors}
+		parse_error = type_error
+	} else {
+		result, parse_error = parse_expression(snapshot, f.tokens, f.range, workspace, upstream_has_errors || input.has_errors, allow_ranges, f.nodes, f.messages)
+	}
 	context.allocator = previous
 	if !testing.expect_value(t, parse_error, Expression_Error.None) {return false}
 	f.result = result
@@ -167,7 +183,7 @@ conditional_alternatives_associate_right_and_retain_written_order :: proc(t: ^te
 
 @(test)
 grammar_regions_require_validation_and_do_not_claim_expression_success :: proc(t: ^testing.T) {
-	for text in ([?]string{"value.(Type)", "proc() { return }", "cast(int) value", "Point{1, 2}", "[2]int{1, 2}"}) {
+	for text in ([?]string{"value.(struct {x: int})", "proc() { return }", "cast(proc()) value", "Point{1, 2}", "[2]int{1, 2}"}) {
 		f: Expression_Fixture
 		if make_expression(t, text, &f) {
 			testing.expect_value(t, f.result.region_count, 1)

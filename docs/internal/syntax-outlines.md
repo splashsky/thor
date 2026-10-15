@@ -57,8 +57,9 @@ claim or exception to full diagnostic comparison is introduced.
 
 Operator expression parsing and driver-level caller-owned literal decoding now
 consume selected ranges; see `expressions.md`. Postfix/call/index grammar is detailed
-in `postfix.md`; type/composite grammar, expression lists, and statement/body regions
-still require expansion. Attach attributes and directives, then validate
+in `postfix.md`, and basic type/cast/assertion grammar in `types.md`. Aggregate,
+procedure, composite, and specialized type grammar, expression lists, and statement
+bodies still require expansion. Attach attributes and directives, then validate
 conditional/foreign forms and file/package policy.
 Retain recovered nodes with a separate complete-grammar result before adding
 semantic name/type checking. Preserve all syntax until explicit semantic liveness

@@ -6,7 +6,7 @@ import "../syntax"
 @(private="package", require_results)
 expression_skips_newlines :: proc "contextless" (frame: ^Expression_Frame) -> bool {
 	#partial switch frame.phase {
-	case .Call_Next, .Call_Argument, .Call_Value: return false
+	case .Call_Next, .Call_Argument, .Call_Value, .Cast_Type, .Assert_Type: return false
 	case .Index_Start, .Index_First, .Index_Last: return true
 	}
 	return frame.allow_newlines
@@ -29,7 +29,11 @@ expression_postfix_tail :: proc(data: ^Expression_Data, frame: ^Expression_Frame
 		data.position += 1
 		next := expression_peek(data)
 		if kind == .Dot && next == .Open_Paren {
-			data.handoff = true
+			frame.operator = op
+			frame.list_start = data.position
+			data.position += 1
+			frame.phase = .Assert_Type
+			expression_push(data, 8, false, false, true)
 			return true
 		}
 		name := 0

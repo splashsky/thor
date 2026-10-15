@@ -25,8 +25,9 @@ Ranges require explicit enclosing-grammar permission. Operator nodes retain the
 written token; conditional written order is not an evaluation order.
 
 Postfix calls, selectors, subscripts, dereferences, inferred assertions, and control
-forms now have explicit syntax; see `postfix.md`. Type/cast/typed-assertion,
-procedure and composite literal grammar still require expansion. Encountering their
+forms now have explicit syntax; see `postfix.md`. Basic type constructors, casts,
+and typed assertions are covered in `types.md`. Aggregate/procedure/composite and
+specialized type grammar still require expansion. Encountering their
 productions retains the entire selected range with `region_count = 1`, no expression
 ID, and no provisional operator diagnostic. Upstream errors remain set. This
 handoff cannot authorize compilation; grammar consumers must reduce obligations
@@ -60,7 +61,8 @@ structured findings, with no CLI presentation compatibility claim or exception.
 ## Next sequence
 
 Postfix/call/index and named/spread-argument grammar are established in `postfix.md`.
-Add type/cast/typed-assertion and composite/procedure literal grammar, then
+Basic type/cast/typed-assertion grammar is established in `types.md`.
+Add aggregate/procedure/composite and specialized type grammar, then
 expression lists, statements, and attribute/directive attachment. Keep grammar
 obligations and recovery separate from complete parse success. Establish owned
 semantic values and name/type checking before typed IR, default first-class

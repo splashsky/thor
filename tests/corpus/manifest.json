@@ -1,6 +1,131 @@
 {
   "cases": [
     {
+      "id": "type_implicit_selector",
+      "category": "type_rejection",
+      "path": "cases/type_implicit_selector",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Missing variable type or initialization"
+    },
+    {
+      "id": "type_containers",
+      "category": "types",
+      "path": "cases/type_containers",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {"stdin": "", "arguments": [], "stdout": "7 4 3 9 6 5 11\n", "stderr": "", "exit": 0}
+    },
+    {
+      "id": "type_casts",
+      "category": "types",
+      "path": "cases/type_casts",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {"stdin": "", "arguments": [], "stdout": "value 3\n1.5 1065353216 true\n", "stderr": "", "exit": 0}
+    },
+    {
+      "id": "type_assertions",
+      "category": "types",
+      "path": "cases/type_assertions",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {"stdin": "", "arguments": [], "stdout": "42 true 9 true\n", "stderr": "", "exit": 0}
+    },
+    {
+      "id": "type_lines",
+      "category": "types",
+      "path": "cases/type_lines",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {"stdin": "", "arguments": [], "stdout": "7 true 2\n", "stderr": "", "exit": 0}
+    },
+    {
+      "id": "type_empty_capacity",
+      "category": "types",
+      "path": "cases/type_empty_capacity",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "type_missing_element",
+      "category": "type_rejection",
+      "path": "cases/type_missing_element",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Expected a type, got ';'"
+    },
+    {
+      "id": "type_missing_bracket",
+      "category": "type_rejection",
+      "path": "cases/type_missing_bracket",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Expected ']', got 'identifier'"
+    },
+    {
+      "id": "type_dynamic_separator",
+      "category": "type_rejection",
+      "path": "cases/type_dynamic_separator",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Expected a semicolon, got a ,"
+    },
+    {
+      "id": "type_annotation_newline",
+      "category": "type_rejection",
+      "path": "cases/type_annotation_newline",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Expected a type, got newline"
+    },
+    {
+      "id": "cast_missing_type",
+      "category": "type_rejection",
+      "path": "cases/cast_missing_type",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Expected a type, got ')'"
+    },
+    {
+      "id": "cast_missing_operand",
+      "category": "type_rejection",
+      "path": "cases/cast_missing_operand",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Expected an operand"
+    },
+    {
+      "id": "assertion_missing_type",
+      "category": "type_rejection",
+      "path": "cases/assertion_missing_type",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Expected a type, got ')'"
+    },
+    {
+      "id": "assertion_type_newline",
+      "category": "type_rejection",
+      "path": "cases/assertion_type_newline",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Expected ')', got 'newline'"
+    },
+    {
       "id": "postfix_calls",
       "category": "expressions",
       "path": "cases/postfix_calls",

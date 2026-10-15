@@ -79,10 +79,27 @@ separator operator (':' or ','), then upper/column expression, omitting absent
 bounds. Absence and separator position retain bound roles without sentinel nodes.
 `Dereference_Expression` and `Or_Return_Expression` have operand then operator.
 `Or_Branch_Expression` adds an optional label name. `Type_Assertion_Expression`
-records operand, '.' operator, and '?' operator for an inferred assertion.
+records operand, '.' operator, and either '?' operator for an inferred assertion
+or a `Type_Argument` for a typed assertion.
 All layouts allow missing children during recovery and require producer findings.
 These nodes preserve effects/control provenance; they do not resolve calls,
 reorder arguments, check types, or authorize dead-code elimination.
+
+`Pointer_Type` and `Distinct_Type` have prefix operator then element/type child.
+`Multi_Pointer_Type`, `Slice_Type`, `Array_Type`, `Dynamic_Array_Type`, and
+`Fixed_Dynamic_Array_Type` have `Type_Parameters` then element type. The parameter
+range includes brackets and contains any pointer/inference/dynamic marker,
+explicit capacity separator, and bound/capacity expression, in written order.
+`Map_Type` has 'map' operator, bracketed `Type_Parameters` containing the key, then
+value type. Missing parameter/element children can remain absent during recovery.
+`Type_Argument` includes destination parentheses and its parsed child.
+`Cast_Expression` has cast/transmute operator, `Type_Argument`, then operand.
+Named and type-producing expressions retain existing identifier/selector/call
+node vocabulary; only semantic resolution decides whether they denote types.
+`Type_Region` can contain parsed type children as well as token-only obligations;
+consumers retain the parser's separate error/region result. These nodes retain
+source provenance and do not select sizes, evaluate bounds, convert bits, or prune
+declarations.
 
 Reachability and dead-code elimination are default, first-class compiler capabilities. Syntax preserves declarations and source provenance; semantic liveness is represented explicitly downstream, never inferred by deleting syntax.
 
