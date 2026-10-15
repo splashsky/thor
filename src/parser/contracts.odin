@@ -32,3 +32,27 @@ Outline_Error :: enum {
 	Insufficient_Buffers,
 	Too_Large,
 }
+
+Expression_Workspace :: distinct rawptr
+
+Expression_Result :: struct {
+	node_count: int,
+	diagnostic_count: int,
+	region_count: int,
+	expression: syntax.Node_ID,
+	has_errors: bool,
+}
+
+Expression_Error :: enum {
+	None,
+	Invalid_Source,
+	Invalid_Stream,
+	Invalid_Range,
+	Invalid_Capacity,
+	Invalid_Allocator,
+	Allocation_Failed,
+	Invalid_Workspace,
+	Insufficient_Workspace,
+	Insufficient_Buffers,
+	Too_Large,
+}

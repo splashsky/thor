@@ -37,6 +37,12 @@ buffers; regions retain tokens for grammar validation. Storage validity, structu
 findings, full grammar validation, and semantic validity are distinct obligations.
 The driver retains source/raw artifacts for text, trivia, and token provenance.
 
+Operator expression parsing uses an explicitly allocated reusable scratch owner,
+then publishes preorder syntax through caller buffers. Its grammar-region count,
+source-error state, and literal/semantic validation obligations remain separate.
+The driver uses leaf token origins to compose exact literal decoding into distinct
+caller-owned buffers; no grammar dependency on literal value policy is needed.
+
 ## Boundary discipline
 
 Each package's `CONTRACT.md` identifies its public surface and its producer /

@@ -52,6 +52,21 @@ artifact: its existence proves neither grammatical nor semantic correctness.
 `Invalid` can carry recovered syntax. Source-error authorization belongs to the
 producer's separate result and diagnostics, never to a nonzero node ID.
 
+Expression nodes preserve written operand order. `Identifier_Expression` and
+`Literal_Expression` are leaves; their tokens retain raw origins and spelling.
+`Operator` holds exactly the operator token selected by the parser.
+`Unary_Expression` has operator then operand; `Binary_Expression`,
+`Or_Else_Expression`, and `Range_Expression` have left operand, operator, then right
+operand. `Parenthesized_Expression` retains its child and enclosing token range.
+`Implicit_Selector_Expression` has dot operator then name. `Conditional_Expression`
+has first expression, operator, middle expression, separator operator, and final
+expression in source order. Inspect operator kinds to distinguish condition/value
+roles for `?`, `if`, and `when`; written order is not an evaluation schedule.
+Recovery may omit missing children, so consumers retain the producer's findings.
+Storage validation checks generic topology/ranges, not these grammar arities.
+Expression nodes perform no type checking, literal decoding, folding, or liveness
+decisions. An opaque region still carries a grammar-validation obligation.
+
 Reachability and dead-code elimination are default, first-class compiler capabilities. Syntax preserves declarations and source provenance; semantic liveness is represented explicitly downstream, never inferred by deleting syntax.
 
 Allowed dependencies are defined in `config/architecture.json`. Public additions

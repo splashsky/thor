@@ -86,6 +86,75 @@ Raw trivia is still accessible through source/raw origins. Findings `PAR002` thr
 `PAR012` identify package/import/declaration/delimiter constraints; emission order
 is deterministic and driver publication uses the diagnostic ordering contract.
 
+## Operator expressions
+
+`Expression_Workspace` is an opaque, exclusively mutable scratch owner.
+`create_expression_workspace(token_capacity, allocator)` requires positive capacity,
+checks u32/host-size arithmetic before allocation, and allocates four buffers through
+the explicit allocator. Failure returns nil and releases partial state, including
+silent allocation failures. `destroy_expression_workspace` frees through the stored
+allocator and zeros the handle; nil pointers/handles are safe. Handles must not be
+forged, copied for independent ownership, or used after destruction. `core:mem`
+is allowlisted solely for this explicit scratch lifecycle. No context allocator is
+used by parsing, measurement, or destruction.
+
+`measure_expression` and `parse_expression` borrow the authentic complete normalized
+stream and snapshot, selecting exactly one expression with a half-open
+`syntax.Token_Range`. The selected range excludes EOF; an empty range is allowed
+and produces an operand finding. Indices and raw origins remain full-stream indices,
+not indices relative to the selection. Select individual expressions before calling
+this API on declaration value lists. Scratch capacity must cover at least the range
+length (and at least one token for construction). The two required booleans carry
+upstream source errors and whether the enclosing grammar permits range operators.
+Do not clear prior error state. This is explicit grammar context, never target policy.
+
+`Expression_Result` carries exact node/message counts, the count of regions requiring
+another grammar consumer, the expression ID (zero when no expression is published),
+and source-error state. `Expression_Error` separates invalid source/stream/range,
+capacity/allocator/handle errors, allocation failure, insufficient workspace/output,
+and size overflow. Source findings are `Expression_Error.None` with `has_errors`.
+Neither a false error flag nor a nonzero expression ID alone authorizes success:
+consumers also require zero remaining grammar regions and separate literal/semantic
+validation. An API failure never becomes a source diagnostic.
+
+Measurement mutates only scratch, retaining no borrowed token/source pointers after
+the call. Publication measures and checks all capacities before writing; short
+outputs return exact counts and leave both arrays unchanged. Successful publication
+changes only returned prefixes. Output never aliases scratch; reuse or destruction
+cannot change published nodes/messages. Inputs, outputs, and scratch must not alias
+and remain immutable for calls. Cancellation is between calls. Calls on a workspace
+require exclusive access; distinct workspaces are independent. No allocation, I/O,
+callbacks, globals, target selection, or host recursive nesting occurs in parsing.
+
+Output uses the storage preorder contract: node one is a file wrapper covering the
+whole source/stream, node two is the selected value region, and its first expression
+child is node three when present. The file wrapper preserves other tokens without
+asserting their grammar validity. Nodes can be copied into `syntax.create_tree` and
+queried independently of scratch. Recovered trees omit missing operands rather than
+inventing source bytes; an `Invalid` tail retains unexpected remaining tokens.
+
+Operator grammar covers identifier/context/typeid and literal leaves, implicit
+selectors, grouping, unary `+ - ~ & ! ** * auto_cast`, binary arithmetic/bitwise,
+comparison/membership/logical operators, `or_else`, contextual `..<`/`..=`, and
+`? :`, `if else`, and `when else` conditional forms. Binary operators associate
+left; conditional alternatives associate right. Precedence follows seven levels,
+with unary above binary. Synthetic separators may be ignored within parentheses
+and immediately after unary `!`; explicit semicolons remain significant.
+
+Calls, selectors, indexing, postfix control operators, type/procedure/composite
+forms, and other operand grammar are retained as a single `Region` for the entire
+selection. Such a handoff publishes no expression ID, sets `region_count = 1`, and
+discards provisional operator findings while preserving upstream errors. This is
+a grammar obligation, never acceptance or a source rejection. A region consumer
+must validate it before semantic use. Findings `PAR013` through `PAR017` identify
+missing operands, trailing tokens, group/conditional separators, and invalid
+increment/decrement expressions, in deterministic emission order.
+
+Literal leaves retain kind, exact source spans, and raw origins; they do not decode,
+round, resolve, evaluate, or prune values. The driver composes the separate literal
+seam with caller-owned buffers. Conditional and fallback nodes retain all operands
+and branches in written order.
+
 Reachability and dead-code elimination are default, first-class compiler capabilities. Parsing preserves source structure and reference-required errors independently of later liveness decisions.
 
 Allowed dependencies are defined in `config/architecture.json`. Public additions

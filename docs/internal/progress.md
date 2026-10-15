@@ -37,6 +37,16 @@ reachability/DCE. Expression/type/statement grammar is not yet parsed: region
 presence or a structurally clean outline cannot authorize compilation. See
 `syntax-outlines.md` for validation, scope, and the next grammar milestone.
 
+Operator expression parsing now expands selected value ranges into preorder nodes
+with explicit precedence/associativity, grouping, unary operators, implicit
+selectors, contextual ranges, conditional forms, and `or_else`. Reusable opaque
+scratch keeps parsing iterative and allocation-free, including 2,000 nested groups
+or unary operators. Buffer/allocator failure and 512 generated token streams have
+focused checks. Other expression grammar remains an explicit counted region, never
+an acceptance signal or an unsupported-feature source error. Driver composition
+tests verify raw-origin literal decoding, caller-owned digits/text lifetimes, and
+value errors after grammar success. See `expressions.md` for scope and sequencing.
+
 Source snapshots own copied names/bytes and line indexes behind opaque handles.
 They validate bounds and map offsets to scalar and byte columns, including EOF,
 CRLF, BOM, combining marks, and malformed bytes. Allocation-failure injection
@@ -53,8 +63,9 @@ Reference and self-test reports validate corpus expectations and harness behavio
 only. Candidate compatibility remains unmeasured until a distinct compiler is
 supplied. The corpus is a seed, not exhaustive evidence of language compliance.
 
-Next parse expression/type/statement regions and attach attributes/directives with
-focused grammar and recovery tests before semantics and typed IR.
+Next expand postfix/call/index and type/composite expression grammar, then expression
+lists and statement bodies. Attach attributes/directives with focused grammar and
+recovery tests before semantics and typed IR.
 Choose and document the first explicit target/ABI before encoding machine code.
 Extend the corpus with each semantic addition. Keep accepted public contracts
 narrow; add procedures when their ownership and failure semantics are testable.

@@ -4,6 +4,16 @@
 
 The caller owns all request strings/slices for the entire compilation call. The driver validates configuration, sequences stages, owns session cleanup, and aggregates ordered diagnostics. It injects platform and observation capabilities. Source errors, configuration failures, internal failures, and cancellation remain distinguishable. No behavior is delegated to the reference compiler. No stage may import this composition root.
 
+Expression composition retains lexer/normalizer findings, structural results,
+expression `region_count`, and literal value findings as separate obligations.
+An expression leaf's normalized token refers to its authentic raw token through
+`origin`; literal decoding uses that raw token while the snapshot is alive.
+Decoded bytes/digits belong to distinct caller buffers, retained with source spans
+for as long as value descriptors are used. Source/syntax/workspace cleanup cannot
+invalidate those buffers. Grammar validity never substitutes for literal value or
+semantic validation. Test-only `core:testing` exercises these cross-stage contracts
+without adding dependencies between the grammar and literal components.
+
 Reachability and dead-code elimination are default, first-class compiler capabilities in every normal build mode. The driver supplies explicit roots and sequences validated analyses before emission; debug output and optimization level cannot silently disable semantic liveness.
 
 Allowed dependencies are defined in `config/architecture.json`. Public additions

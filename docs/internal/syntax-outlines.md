@@ -55,8 +55,10 @@ claim or exception to full diagnostic comparison is introduced.
 
 ## Next sequence
 
-Add expression parsing with explicit precedence/associativity and owned literal
-value integration. Expand type and statement/body regions; attach attributes and
+Operator expression parsing and driver-level caller-owned literal decoding now
+consume selected ranges; see `expressions.md`. Postfix/call/index and type/composite
+grammar still require expansion, as do expression lists and statement/body regions.
+Attach attributes and
 directives, then validate conditional/foreign forms and file/package policy.
 Retain recovered nodes with a separate complete-grammar result before adding
 semantic name/type checking. Preserve all syntax until explicit semantic liveness

@@ -1,6 +1,96 @@
 {
   "cases": [
     {
+      "id": "expression_precedence",
+      "category": "expressions",
+      "path": "cases/expression_precedence",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {"stdin": "", "arguments": [], "stdout": "7 12 64 17 2\ntrue 9 255\n", "stderr": "", "exit": 0}
+    },
+    {
+      "id": "expression_conditionals",
+      "category": "expressions",
+      "path": "cases/expression_conditionals",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {"stdin": "", "arguments": [], "stdout": "20\n20\n20\n", "stderr": "", "exit": 0}
+    },
+    {
+      "id": "expression_lines",
+      "category": "expressions",
+      "path": "cases/expression_lines",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {"stdin": "", "arguments": [], "stdout": "3 true\n", "stderr": "", "exit": 0}
+    },
+    {
+      "id": "expression_membership",
+      "category": "expressions",
+      "path": "cases/expression_membership",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {"stdin": "", "arguments": [], "stdout": "true true false\n", "stderr": "", "exit": 0}
+    },
+    {
+      "id": "expression_effects",
+      "category": "reachability",
+      "path": "cases/expression_effects",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {"stdin": "", "arguments": [], "stdout": "effect 5\neffect 1\neffect 3\n7 5 1 3\n", "stderr": "", "exit": 0}
+    },
+    {
+      "id": "expression_missing_operand",
+      "category": "expression_rejection",
+      "path": "cases/expression_missing_operand",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Expected an operand"
+    },
+    {
+      "id": "expression_missing_else",
+      "category": "expression_rejection",
+      "path": "cases/expression_missing_else",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Expected 'else'"
+    },
+    {
+      "id": "expression_missing_colon",
+      "category": "expression_rejection",
+      "path": "cases/expression_missing_colon",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Expected ':'"
+    },
+    {
+      "id": "expression_adjacent_values",
+      "category": "expression_rejection",
+      "path": "cases/expression_adjacent_values",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Expected ';', got integer"
+    },
+    {
+      "id": "expression_increment",
+      "category": "expression_rejection",
+      "path": "cases/expression_increment",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Unary '++' operator is not supported"
+    },
+    {
       "id": "declaration_shapes",
       "category": "declarations",
       "path": "cases/declaration_shapes",

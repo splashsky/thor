@@ -34,6 +34,16 @@ Kind :: enum {
 	Type_Region,
 	Value_Region,
 	Region,
+	Operator,
+	Identifier_Expression,
+	Literal_Expression,
+	Unary_Expression,
+	Binary_Expression,
+	Parenthesized_Expression,
+	Conditional_Expression,
+	Implicit_Selector_Expression,
+	Or_Else_Expression,
+	Range_Expression,
 	Invalid,
 }
 
