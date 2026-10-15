@@ -34,8 +34,8 @@ bodies, trailing name commas, defaults, and multiple `using` names. Existing
 operand/type findings handle missing children. Recovery never invents tokens.
 
 Parameterized/tagged/where aggregate headers, unnamed struct field forms,
-procedure syntax, directives, and specialized types still hand off the entire
-selection as a counted region. Provisional grammar diagnostics are discarded on
+polymorphic/tagged procedure syntax, directives, and specialized types still hand
+off the entire selection as a counted region. Provisional grammar diagnostics are discarded on
 handoff, while prior source errors remain set. No node handle or clean storage
 artifact can authorize compilation until all grammar and semantic obligations are
 resolved. Names, duplicate fields/cases, mixed keyed/positional elements, implicit
@@ -65,15 +65,16 @@ storage layout.
 Local reference probes establish fixture behavior; the
 [official parser](https://github.com/odin-lang/Odin/blob/master/src/parser.cpp)
 provides primary grammar context. No upstream implementation or fixtures were
-copied. This milestone passes 18 component checks, 108 compiler tests, 23 tooling
+copied. This milestone passed 18 component checks, 108 compiler tests, 23 tooling
 tests, and 117 reference corpus cases. Raw evidence remains in ignored artifacts.
 Reference runs validate fixture expectations, not candidate compatibility. No
 compiler CLI or end-to-end candidate compatibility measurement exists.
 
 ## Next sequence
 
-Parse procedure signatures and bodies with explicit parameter/result ownership
-and statement/control-flow grammar. Extend aggregate headers, unnamed field forms,
+Procedure signatures and separate counted body regions are covered in
+`procedures.md`. Add statement/control-flow grammar with explicit ownership.
+Extend aggregate headers, unnamed field forms,
 specialized type constructors, polymorphism, attributes, and directives before
 claiming full parse success. Then establish owned semantic values, name/type and
 file-policy checking, typed IR with default first-class reachability/DCE, and an

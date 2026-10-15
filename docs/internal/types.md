@@ -51,8 +51,9 @@ and 104 reference cases. Raw evidence stays under ignored `artifacts/` paths.
 ## Next sequence
 
 Basic aggregate bodies and composite literals are covered in `aggregates.md`.
-Procedure type/literal bodies, parameterized/tagged aggregate headers, unnamed
-struct fields, specialized constructors such as matrix/bit-set/bit-field,
+Procedure signatures and counted body regions are covered in `procedures.md`.
+Statement/body grammar, polymorphic signatures, parameterized/tagged aggregate
+headers, unnamed struct fields, specialized constructors such as matrix/bit-set/bit-field,
 polymorphic forms, and directives still retain
 explicit counted grammar obligations. Implement those before expression lists,
 statement bodies, attribute attachment, package policy, and complete parse success.

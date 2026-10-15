@@ -1,0 +1,288 @@
+package parser
+
+import "../lexer"
+
+@(private="package")
+Procedure_Frame :: struct {
+	operator, convention, parameters, arrow, results: int,
+	list_start, first, last, item_start, name_count: int,
+	prefix, names, colon, variadic, type_node, equal: int,
+	result_list, named, seen_variadic: bool,
+}
+
+@(private="package", require_results)
+procedure_named_list :: proc "contextless" (data: ^Expression_Data) -> bool {
+	i := data.position
+	if i < data.end && data.tokens[i].kind == .Kw_Using {i += 1}
+	for i < data.end && data.tokens[i].kind == .Identifier {
+		i += 1
+		if i == data.end {return false}
+		if data.tokens[i].kind == .Colon {return true}
+		if data.tokens[i].kind != .Comma {return false}
+		i += 1
+		if i < data.end && data.tokens[i].kind == .Colon {return true}
+	}
+	return false
+}
+
+@(private="package")
+procedure_list_start :: proc(data: ^Expression_Data, frame: ^Expression_Frame, results: bool) {
+	p := &frame.procedure
+	p.list_start = data.position
+	p.first, p.last = 0, 0
+	p.result_list, p.seen_variadic = results, false
+	data.position += 1
+	p.named = procedure_named_list(data)
+	frame.phase = .Procedure_Next
+}
+
+@(private="package", require_results)
+expression_procedure_operand :: proc(data: ^Expression_Data, frame: ^Expression_Frame, kind: lexer.Kind) -> bool {
+	if kind != .Kw_Proc {return false}
+	p := &frame.procedure
+	p.operator = expression_node(data, .Operator, data.position, data.position + 1)
+	data.position += 1
+	#partial switch expression_peek(data) {
+	case .Open_Brace:
+		data.handoff = true
+		return true
+	case .String, .Raw_String, .Multiline_String, .Multiline_Raw_String:
+		p.convention = expression_node(data, .Calling_Convention, data.position, data.position + 1)
+		data.position += 1
+	}
+	if expression_peek(data) == .Open_Paren {
+		procedure_list_start(data, frame, false)
+	} else {
+		expression_message(data, "PAR036", "The procedure signature needs a parameter list.", "Write parameters in parentheses, or use '()' for no parameters.")
+		frame.phase = .Procedure_After_Results
+	}
+	return true
+}
+
+@(private="package")
+procedure_list_complete :: proc(data: ^Expression_Data, frame: ^Expression_Frame) {
+	p := &frame.procedure
+	if expression_peek(data) == .Close_Paren {
+		data.position += 1
+	} else {
+		expression_message(data, "PAR037", "The signature list needs a closing ')'.", "Close the parameter or result list with ')'.")
+	}
+	list := expression_list_node(data, .Result_List if p.result_list else .Parameter_List, p.list_start, data.position, p.first)
+	if p.result_list {
+		p.results = list
+		frame.phase = .Procedure_After_Results
+	} else {
+		p.parameters = list
+		frame.phase = .Procedure_After_Parameters
+	}
+}
+
+@(private="package")
+procedure_parameter_append :: proc(data: ^Expression_Data, frame: ^Expression_Frame, value: int) {
+	p := &frame.procedure
+	if data.position == p.item_start && data.position < data.end {data.position += 1}
+	if p.name_count > 1 && value != 0 {
+		expression_message(data, "PAR039", "A default value must belong to a single parameter or result.", "Give each name its own declaration and default value.", p.item_start)
+	}
+	if p.variadic != 0 {
+		if p.name_count > 1 || p.seen_variadic || p.result_list {
+			expression_message(data, "PAR040", "This variadic declaration is not valid in the signature.", "Use one variadic parameter with one name, and no variadic results.", p.item_start)
+		}
+		p.seen_variadic = true
+	} else if p.seen_variadic && value == 0 {
+		expression_message(data, "PAR040", "A parameter after a variadic parameter needs a default value.", "Move the parameter before the variadic parameter, or give it a default value.", p.item_start)
+	}
+	tag := 0
+	#partial switch expression_peek(data) {
+	case .String, .Raw_String, .Multiline_String, .Multiline_Raw_String:
+		expression_message(data, "PAR041", "A procedure parameter or result cannot have a field tag.", "Use field tags on structure fields.")
+		tag = expression_node(data, .Literal_Expression, data.position, data.position + 1)
+		data.position += 1
+	}
+	children := [?]int{p.prefix, p.names, p.colon, p.type_node, p.equal, value, tag}
+	item := expression_node(data, .Parameter_Declaration, p.item_start, data.position, children[:])
+	if p.last == 0 {p.first = item} else {data.nodes[p.last - 1].next = item}
+	p.last = item
+	kind := expression_peek(data)
+	if kind == .Comma {
+		data.position += 1
+		frame.phase = .Procedure_Next
+	} else if kind == .Close_Paren || kind == .EOF || kind == .Close_Bracket || kind == .Close_Brace || kind == .Arrow || kind == .Open_Brace {
+		procedure_list_complete(data, frame)
+	} else if kind == .Semicolon {
+		point := data.position
+		data.position += 1
+		if !data.tokens[point].synthetic || expression_peek(data) != .Close_Paren {
+			expression_message(data, "PAR038", "Parameters and results need a comma between them.", "Add a comma after the preceding parameter or result.", point)
+		}
+		frame.phase = .Procedure_Next
+	} else if kind == .Colon || kind == .Hash || kind == .Dollar || kind == .At || kind == .Kw_Where {
+		data.handoff = true
+	} else {
+		expression_message(data, "PAR038", "The signature list needs a comma between declarations.", "Separate parameter or result declarations with a comma.")
+		frame.phase = .Procedure_Next
+	}
+}
+
+@(private="package")
+procedure_parameter_start :: proc(data: ^Expression_Data, frame: ^Expression_Frame) {
+	p := &frame.procedure
+	p.item_start = data.position
+	p.prefix, p.names, p.colon, p.variadic, p.type_node, p.equal, p.name_count = 0, 0, 0, 0, 0, 0, 0
+	if expression_peek(data) == .Kw_Using {
+		if p.result_list {
+			expression_message(data, "PAR044", "A result declaration cannot use 'using'.", "Write the result name and type without 'using'.")
+		}
+		p.prefix = expression_node(data, .Operator, data.position, data.position + 1)
+		data.position += 1
+	}
+	if p.named {
+		start := data.position
+		first, last := 0, 0
+		for expression_peek(data) == .Identifier {
+			name := expression_node(data, .Name, data.position, data.position + 1)
+			if last == 0 {first = name} else {data.nodes[last - 1].next = name}
+			last = name
+			p.name_count += 1
+			data.position += 1
+			if expression_peek(data) != .Comma {break}
+			data.position += 1
+		}
+		if first == 0 {data.handoff = true; return}
+		if data.tokens[data.position - 1].kind == .Comma {
+			expression_message(data, "PAR033", "A field name list cannot end with a comma before ':'.", "Remove the comma before ':'.", data.position - 1)
+		}
+		p.names = expression_list_node(data, .Name_List, start, data.position, first)
+		if p.prefix != 0 && p.name_count > 1 {
+			expression_message(data, "PAR035", "A 'using' field must have a single name.", "Write a separate declaration for each embedded value.", start)
+		}
+		if expression_peek(data) == .Colon {
+			p.colon = expression_node(data, .Operator, data.position, data.position + 1)
+			data.position += 1
+		} else {
+			expression_message(data, "PAR038", "Named parameters and results need ':' before their type or default value.", "Write 'name: type' or 'name := value'.")
+		}
+	}
+	if expression_peek(data) == .Range {
+		p.variadic = expression_node(data, .Operator, data.position, data.position + 1)
+		data.position += 1
+	}
+	frame.phase = .Procedure_Parameter_Type
+	data.returned = 0
+	if !p.named || expression_peek(data) != .Assign {type_push(data, false)}
+}
+
+@(private="package")
+procedure_signature_complete :: proc(data: ^Expression_Data, frame: ^Expression_Frame) {
+	p := &frame.procedure
+	children := [?]int{p.operator, p.convention, p.parameters, p.arrow, p.results}
+	frame.left = expression_node(data, .Procedure_Type, frame.start, data.position, children[:])
+	if !frame.type_context {
+		if data.position + 1 < data.end && data.tokens[data.position].synthetic && (data.tokens[data.position + 1].kind == .Open_Brace || data.tokens[data.position + 1].kind == .Undefined) {
+			data.position += 1
+		}
+		body := 0
+		if expression_peek(data) == .Undefined {
+			body = expression_node(data, .Operator, data.position, data.position + 1)
+			data.position += 1
+		} else if expression_peek(data) == .Open_Brace {
+			start := data.position
+			depth := 0
+			for data.position < data.end {
+				kind := data.tokens[data.position].kind
+				if kind == .Open_Brace {depth += 1}
+				if kind == .Close_Brace {depth -= 1}
+				data.position += 1
+				if depth == 0 {break}
+			}
+			if depth != 0 {
+				expression_message(data, "PAR043", "The procedure body needs a closing '}'.", "Close the body with '}'.")
+			}
+			body = expression_node(data, .Region, start, data.position)
+			data.result.region_count += 1
+		}
+		if body != 0 {
+			parts := [?]int{frame.left, body}
+			frame.left = expression_node(data, .Procedure_Expression, frame.start, data.position, parts[:])
+		}
+	}
+	frame.phase = .Tail
+	frame.postfix = true
+}
+
+@(private="package", require_results)
+expression_procedure_phase :: proc(data: ^Expression_Data, frame: ^Expression_Frame, kind: lexer.Kind) -> bool {
+	p := &frame.procedure
+	#partial switch frame.phase {
+	case .Procedure_Next:
+		if kind == .Close_Paren || kind == .EOF || kind == .Close_Bracket || kind == .Close_Brace || kind == .Open_Brace || kind == .Arrow {
+			procedure_list_complete(data, frame)
+		} else if kind == .Comma || kind == .Semicolon || kind == .Colon || kind == .Kw_Else {
+			expression_message(data, "PAR025", "A parameter or result declaration is needed here.", "Write a type or named declaration between separators.")
+			data.position += 1
+		} else {
+			procedure_parameter_start(data, frame)
+		}
+		return true
+	case .Procedure_Parameter_Type:
+		p.type_node = data.returned
+		if p.variadic != 0 {
+			children := [?]int{p.variadic, p.type_node}
+			start := int(data.nodes[p.variadic - 1].node.tokens.start)
+			p.type_node = expression_node(data, .Variadic_Type, start, data.position, children[:])
+		}
+		if kind == .Assign {
+			if !p.named {
+				expression_message(data, "PAR042", "A default value needs a named parameter or result.", "Write 'name: type = value' or 'name := value'.")
+			}
+			p.equal = expression_node(data, .Operator, data.position, data.position + 1)
+			data.position += 1
+			frame.phase = .Procedure_Default
+			expression_push(data, 1, false, false)
+		} else {
+			procedure_parameter_append(data, frame, 0)
+		}
+		return true
+	case .Procedure_Default:
+		procedure_parameter_append(data, frame, data.returned)
+		return true
+	case .Procedure_After_Parameters:
+		if kind == .Arrow {
+			p.arrow = expression_node(data, .Operator, data.position, data.position + 1)
+			data.position += 1
+			next := expression_peek(data)
+			if next == .Open_Paren {
+				procedure_list_start(data, frame, true)
+			} else if next == .Not {
+				marker := expression_node(data, .Operator, data.position, data.position + 1)
+				data.position += 1
+				children := [?]int{marker}
+				p.results = expression_node(data, .Result_List, data.position - 1, data.position, children[:])
+				frame.phase = .Procedure_After_Results
+			} else {
+				p.item_start = data.position
+				frame.phase = .Procedure_Single_Result
+				type_push(data, false)
+			}
+		} else {
+			frame.phase = .Procedure_After_Results
+		}
+		return true
+	case .Procedure_Single_Result:
+		if p.item_start < data.position {
+			children := [?]int{data.returned}
+			item := expression_node(data, .Parameter_Declaration, p.item_start, data.position, children[:])
+			p.results = expression_list_node(data, .Result_List, p.item_start, data.position, item)
+		}
+		frame.phase = .Procedure_After_Results
+		return true
+	case .Procedure_After_Results:
+		if kind == .Hash || kind == .Kw_Where || kind == .Kw_Do {
+			data.handoff = true
+		} else {
+			procedure_signature_complete(data, frame)
+		}
+		return true
+	}
+	return false
+}

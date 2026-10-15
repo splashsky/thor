@@ -78,6 +78,13 @@ Kind :: enum {
 	Field_Declaration,
 	Name_List,
 	Enum_Field,
+	Procedure_Type,
+	Procedure_Expression,
+	Calling_Convention,
+	Parameter_List,
+	Result_List,
+	Parameter_Declaration,
+	Variadic_Type,
 	Invalid,
 }
 

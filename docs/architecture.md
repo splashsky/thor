@@ -52,6 +52,12 @@ Aggregate fields and composite elements share the iterative grammar workspace an
 immutable publication seam. Local list context preserves comma/newline rules;
 named fields, tags, variants, enum bases, and keyed/range elements retain source
 order without imposing semantic initialization order or allocation policy.
+Procedure signatures use that same workspace and ownership contract. Parameter
+and result lists retain names, types, defaults, variadic markers, and raw calling
+convention strings. Procedure body regions carry separate counted statement
+grammar obligations alongside the parsed signature; a nonzero expression handle
+cannot discharge those obligations. Convention/ABI and file policy remain explicit
+validation inputs, independent of syntax storage and literal buffer ownership.
 
 ## Boundary discipline
 

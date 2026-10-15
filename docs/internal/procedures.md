@@ -1,0 +1,79 @@
+# Procedure signatures and body obligations
+
+Reachability and dead-code elimination are default, first-class compiler
+capabilities in every normal build mode. Signatures, default values, conventions,
+and all body tokens retain source order and raw provenance. Parsing does not
+remove bodies, evaluate defaults, choose ABI defaults, or infer effects, roots,
+control flow, or liveness. Semantic analysis must preserve reference-required
+checking and expose dependencies, effects/traps, and retention reasons before
+default liveness transformation or direct machine emission.
+
+## Implemented boundary
+
+Procedure types and signature structure now use the existing iterative grammar
+workspace. Named/multiple-name and unnamed parameters, typed/inferred defaults,
+single-name 'using' parameters, variadic types, optional convention strings,
+single/multiple/named/empty results, result defaults, and diverging markers retain
+explicit syntax. Default values and convention strings compose with the separate
+literal seam. No new allocator, owner, production dependency, implicit ABI policy,
+or global grammar mode was introduced. Parsing and measurement allocate nothing;
+all four explicit workspace allocations retain failure-injection coverage.
+
+List-local comma/newline rules remain independent of outer grouping. Types retain
+annotation newline rules, and defaults establish their own value-expression
+context. Default values need a single name; variadic parameters cannot repeat or
+be results; following parameters need defaults. Results cannot use 'using', and
+procedure fields cannot have structure tags. `PAR036` through `PAR044` identify
+signature lists, delimiters, separators/colons, defaults, variadics, tags, body
+extent, and result-prefix constraints. Existing name-list findings are reused.
+
+Procedure literals preserve a parsed signature and a token-only body `Region`.
+Only brace extent is scanned, including nested braces; statement grammar and
+other delimiter checks remain separate. Empty bodies still count as obligations.
+The expression/type result can now have a nonzero handle and positive region
+count. Multiple literals contribute independent regions. A body region requires
+statement/body grammar; parsing its braces as a composite value is not validation.
+Signature errors and prior findings remain visible alongside body regions.
+A '---' marker is explicit syntax with separate foreign-definition checking.
+
+Polymorphic signatures, hash prefixes/tags, 'where' clauses, procedure groups,
+and mixed unnamed-to-named field forms still hand off the entire selection. That
+handoff discards provisional nodes/findings and replaces any body regions with
+one counted region while preserving prior errors. Body presence never conceals a
+known signature error or authorizes semantic use. Constness, name/type checking,
+convention validity, file policy, foreign declarations, return checking, and
+argument mapping remain semantic/driver obligations.
+
+## Evidence
+
+Focused tests cover signature layouts, missing/recovered children, default and
+variadic rules, newline contexts, explicit body/marker roles, independent region
+counts, inherited errors, whole-selection handoff, output failure atomicity,
+workspace reuse/destruction, and declaration regions with full-stream/raw origins.
+Stress checks include 2,000 nested result procedure types, 2,000 unnamed parameters,
+2,000 nested body braces, and 1,024 generated streams in both entry modes. All
+published results cross immutable syntax storage validation. Driver tests decode
+escaped convention spelling and exact default digits into caller-owned buffers
+that survive source/tree/workspace release; an invalid token-only body remains a
+counted obligation despite clean signature grammar.
+
+Twenty original corpus additions cover function values, named/default arguments,
+variadics with following defaults, result defaults, convention equivalence, and
+file-policy-controlled 'using' parameters, plus focused intended rejections.
+Fourteen rejected fixtures bind the intended message to its exact byte offset and
+line/column; the unterminated body checks its EOF diagnostic without a position
+constraint. Local reference probes establish behavior. The
+[official parser](https://github.com/odin-lang/Odin/blob/master/src/parser.cpp)
+provides primary grammar context; no upstream code or fixtures were copied.
+This milestone passes 18 component checks, 125 compiler tests, 23 tooling tests,
+and 137 reference cases. Evidence stays under ignored artifacts. No compiler CLI
+or candidate-versus-reference compatibility measurement exists.
+
+## Next sequence
+
+Add a statement/body grammar seam that consumes body ranges and preserves scopes,
+declarations, expression lists, control flow, and exits without guessing liveness.
+Extend polymorphic signatures, attributes/directives, aggregate headers/unnamed
+fields, specialized types, and file/package policy before full parse success.
+Then establish owned semantic values and name/type checking, typed IR with default
+first-class reachability/DCE, and explicit target/ABI input before direct encoding.

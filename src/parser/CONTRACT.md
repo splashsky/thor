@@ -141,7 +141,8 @@ left; conditional alternatives associate right. Precedence follows seven levels,
 with unary above binary. Synthetic separators may be ignored within parentheses
 and immediately after unary `!`; explicit semicolons remain significant.
 
-Procedure forms, parameterized/tagged aggregate headers, specialized type constructors/directives, and other
+Polymorphic/tagged procedure forms, parameterized/tagged aggregate headers,
+specialized type constructors/directives, and other
 operand grammar are retained as a single `Region` for the entire
 selection. Such a handoff publishes no expression ID, sets `region_count = 1`, and
 discards provisional operator findings while preserving upstream errors. This is
@@ -281,6 +282,63 @@ implicit allocation, file feature policy, uniqueness, mixing positional/keyed
 elements, range bounds, enum numbering, type identity, layout, or reachability.
 The driver must validate file policy; semantic checking owns value/type rules and
 effects. A clean grammar result alone cannot authorize execution or elimination.
+
+## Procedure signatures and body regions
+
+Expression and type entry points share procedure signature grammar and the same
+workspace, allocation-free calls, range validation, failure-atomic publication,
+ownership, cancellation, and source/API error rules. No allocator, dependency,
+owner, or target default is added. Signatures are iterative even when procedure
+types nest in parameters, results, arrays, or aggregate fields.
+
+Signatures record the keyword, optional string calling convention, parameter
+list, optional arrow, and result list. Parameters and parenthesized results may
+have named declarations or unnamed type entries. Named declarations retain name
+lists, ':' and optional type, '=' and default expression. Inferred defaults use
+the same absent-type representation. Parameter 'using' prefixes and '..' variadic
+types remain explicit. Results may be a single unparenthesized type, an empty or
+populated parenthesized list, or the '!' diverging marker. No omitted name,
+default convention, implicit result value, or type is invented.
+
+Each signature list owns its comma/newline policy. A trailing comma or final
+synthetic separator before ')' is allowed; newlines between entries require
+commas even inside outer grouping. Type grammar retains its annotation newline
+rules. Default expressions establish their own value/newline context. An arrow
+must follow the parameter list without an inserted separator. Value-context
+procedure bodies or '---' markers may start after a synthetic separator;
+type-context signatures stop before a body or marker. Calling-convention strings
+retain raw origins for the literal seam; parsing neither decodes strings nor
+selects, validates, or defaults an ABI.
+
+Default values require a single name. Variadics require one parameter name when
+named, cannot repeat, and cannot appear as results; parameters following a
+variadic require defaults. Results cannot use 'using'. Structure-only tags are
+retained with an error. Missing parameter lists, closing delimiters, declaration
+separators/colons, and these constraints produce `PAR036` through `PAR044` findings;
+trailing name commas and multiple 'using' names reuse `PAR033` and `PAR035`.
+Name/type validity, constness, calling-convention validity, file feature policy,
+foreign body requirements, and argument/result mapping require separate checking.
+
+Value-context signatures with a brace body publish `Procedure_Expression` with
+signature and token-only `Region` children. The region includes its braces and
+all body tokens. Only brace extent is scanned; an absent closing brace produces
+`PAR043`. Statement grammar and non-brace delimiters remain obligations of a body
+consumer. Even an empty body is a counted region. A '---' body marker is an
+explicit operator child, with no statement region. The marker does not authorize
+the foreign/definition rules that permit it.
+
+`region_count` counts published unresolved `Region` nodes, excluding the outer
+file/selection wrappers. An expression or type handle may be nonzero while this
+count is positive. Several procedure literals can contribute several body
+regions. Signature findings and prior errors survive body-region publication.
+A body region must be discharged by statement/body grammar, never by interpreting
+its braces as a composite value. Polymorphic fields, hash prefixes/tags, 'where'
+clauses, procedure groups, mixed unnamed-to-named field forms, and other opaque
+productions still hand off the whole selected expression/type. That handoff
+replaces all provisional nodes/regions/findings with one region and preserves
+prior errors. Every semantic consumer requires zero remaining regions and no
+source/value/type errors. Source order and all body tokens remain available for
+explicit effect, dependency, root, and reachability analysis.
 
 Reachability and dead-code elimination are default, first-class compiler capabilities. Parsing preserves source structure and reference-required errors independently of later liveness decisions.
 

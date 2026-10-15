@@ -14,6 +14,15 @@ invalidate those buffers. Grammar validity never substitutes for literal value o
 semantic validation. Test-only `core:testing` exercises these cross-stage contracts
 without adding dependencies between the grammar and literal components.
 
+Procedure signatures can publish a nonzero expression/type handle with counted
+token-only body regions. The driver retains signature findings and every body
+obligation; only statement/body grammar can discharge those regions. A clean
+signature never authorizes compilation of its body. Calling-convention strings
+and parameter defaults retain raw origins for separate literal decoding into
+caller-owned storage. ABI/convention validity, file feature policy, constness,
+foreign body requirements, and result/control-flow checks remain distinct
+obligations before semantic use or liveness analysis.
+
 Reachability and dead-code elimination are default, first-class compiler capabilities in every normal build mode. The driver supplies explicit roots and sequences validated analyses before emission; debug output and optimization level cannot silently disable semantic liveness.
 
 Allowed dependencies are defined in `config/architecture.json`. Public additions

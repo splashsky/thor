@@ -115,6 +115,26 @@ Missing children are omitted during recovery. Lists can be empty. Generic storag
 validation does not impose grammar arities, resolve names, map fields to storage,
 choose enum numbers, evaluate keys/values, or authorize implicit allocation.
 
+`Procedure_Type` has keyword operator, optional `Calling_Convention`,
+`Parameter_List`, optional arrow operator, and optional `Result_List`, in source
+order. `Calling_Convention` contains one raw string token; its value/ABI requires
+separate decoding/resolution. Parenthesized lists include their delimiters.
+An unparenthesized single result list covers its type declaration; a diverging
+result list contains the '!' operator. Absent results and empty '()' results
+remain distinct. Lists contain `Parameter_Declaration` entries with optional
+'using' operator, optional `Name_List`, optional ':' operator, optional type,
+optional '=' operator/default value, and any recovered tag. Unnamed entries have
+no invented name child. `Variadic_Type` has '..' operator then element type.
+
+`Procedure_Expression` has a `Procedure_Type` child followed by a brace-delimited
+token-only `Region` body or a '---' operator. A body region is a statement-grammar
+obligation even when empty; generic storage validity and expression parsing of
+brace literals cannot discharge it. Region counts and findings remain with the
+producer result. These nodes do not validate conventions, choose ABI defaults,
+evaluate defaults, infer return values, resolve foreign/file policy, prune bodies,
+or prove control-flow validity. All signature/recovery layouts preserve written
+order and may omit missing children.
+
 Reachability and dead-code elimination are default, first-class compiler capabilities. Syntax preserves declarations and source provenance; semantic liveness is represented explicitly downstream, never inferred by deleting syntax.
 
 Allowed dependencies are defined in `config/architecture.json`. Public additions

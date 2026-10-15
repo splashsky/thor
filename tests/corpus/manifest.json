@@ -1,6 +1,316 @@
 {
   "cases": [
     {
+      "id": "procedure_signatures",
+      "category": "procedures",
+      "path": "cases/procedure_signatures",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "20 true 6 true 21 true\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "procedure_variadic_defaults",
+      "category": "procedures",
+      "path": "cases/procedure_variadic_defaults",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "39 5 12\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "procedure_result_defaults",
+      "category": "procedures",
+      "path": "cases/procedure_result_defaults",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "7 true\n9\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "procedure_convention",
+      "category": "procedures",
+      "path": "cases/procedure_convention",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "5\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "procedure_using_enabled",
+      "category": "procedures",
+      "path": "cases/procedure_using_enabled",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "7\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "procedure_default_names",
+      "category": "procedure_rejection",
+      "path": "cases/procedure_default_names",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Default parameters can only be applied to single values",
+      "diagnostic_position": {
+        "offset": 53,
+        "line": 3,
+        "column": 40
+      }
+    },
+    {
+      "id": "procedure_variadic_order",
+      "category": "procedure_rejection",
+      "path": "cases/procedure_variadic_order",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Extra parameter after ellipsis without a default value",
+      "diagnostic_position": {
+        "offset": 56,
+        "line": 3,
+        "column": 43
+      }
+    },
+    {
+      "id": "procedure_variadic_names",
+      "category": "procedure_rejection",
+      "path": "cases/procedure_variadic_names",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Variadic parameters can only have one field name",
+      "diagnostic_position": {
+        "offset": 46,
+        "line": 3,
+        "column": 33
+      }
+    },
+    {
+      "id": "procedure_variadic_results",
+      "category": "procedure_rejection",
+      "path": "cases/procedure_variadic_results",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected a type, got '..'",
+      "diagnostic_position": {
+        "offset": 37,
+        "line": 3,
+        "column": 24
+      }
+    },
+    {
+      "id": "procedure_field_tag",
+      "category": "procedure_rejection",
+      "path": "cases/procedure_field_tag",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Field tags are only allowed within structures",
+      "diagnostic_position": {
+        "offset": 42,
+        "line": 3,
+        "column": 29
+      }
+    },
+    {
+      "id": "procedure_parameter_comma",
+      "category": "procedure_rejection",
+      "path": "cases/procedure_parameter_comma",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected a comma, got a newline",
+      "diagnostic_position": {
+        "offset": 41,
+        "line": 3,
+        "column": 28
+      }
+    },
+    {
+      "id": "procedure_default_constant",
+      "category": "procedure_rejection",
+      "path": "cases/procedure_default_constant",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Default parameter must be a constant, got calculate()",
+      "diagnostic_position": {
+        "offset": 82,
+        "line": 4,
+        "column": 31
+      }
+    },
+    {
+      "id": "procedure_unknown_convention",
+      "category": "procedure_rejection",
+      "path": "cases/procedure_unknown_convention",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Unknown procedure calling convention",
+      "diagnostic_position": {
+        "offset": 31,
+        "line": 3,
+        "column": 18
+      }
+    },
+    {
+      "id": "procedure_body_required",
+      "category": "procedure_rejection",
+      "path": "cases/procedure_body_required",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Only a foreign procedure cannot have a body",
+      "diagnostic_position": {
+        "offset": 14,
+        "line": 3,
+        "column": 1
+      }
+    },
+    {
+      "id": "procedure_using_policy",
+      "category": "procedure_rejection",
+      "path": "cases/procedure_using_policy",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'using' has been disallowed",
+      "diagnostic_position": {
+        "offset": 62,
+        "line": 4,
+        "column": 24
+      }
+    },
+    {
+      "id": "procedure_using_results",
+      "category": "procedure_rejection",
+      "path": "cases/procedure_using_results",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'using' is not allowed within this field list",
+      "diagnostic_position": {
+        "offset": 48,
+        "line": 3,
+        "column": 35
+      }
+    },
+    {
+      "id": "procedure_missing_parameters",
+      "category": "procedure_rejection",
+      "path": "cases/procedure_missing_parameters",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected '(', got 'identifier'",
+      "diagnostic_position": {
+        "offset": 31,
+        "line": 3,
+        "column": 18
+      }
+    },
+    {
+      "id": "procedure_parameter_close",
+      "category": "procedure_rejection",
+      "path": "cases/procedure_parameter_close",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected ')' after parameter list, got '}'",
+      "diagnostic_position": {
+        "offset": 42,
+        "line": 3,
+        "column": 29
+      }
+    },
+    {
+      "id": "procedure_unnamed_default",
+      "category": "procedure_rejection",
+      "path": "cases/procedure_unnamed_default",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected ')' after parameter list, got '='",
+      "diagnostic_position": {
+        "offset": 35,
+        "line": 3,
+        "column": 22
+      }
+    },
+    {
+      "id": "procedure_body_close",
+      "category": "procedure_rejection",
+      "path": "cases/procedure_body_close",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected '}', got 'EOF'"
+    },
+    {
       "id": "aggregate_records",
       "category": "aggregates",
       "path": "cases/aggregate_records",

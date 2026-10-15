@@ -119,3 +119,59 @@ literal_value_errors_prevent_success_after_expression_grammar_succeeds :: proc(t
 	testing.expect_value(t, value.diagnostic.code, "LIT001")
 	testing.expect_value(t, value.diagnostic.primary, node.span)
 }
+
+@(test)
+procedure_conventions_and_defaults_decode_through_authentic_raw_origins :: proc(t: ^testing.T) {
+	p: Expression_Pipeline
+	defer destroy_expression_pipeline(&p)
+	if !expression_pipeline(t, "proc \"c\\x64ecl\" (x: int = 0x20) -> int {return x}", &p) {return}
+	testing.expect(t, !p.result.has_errors)
+	testing.expect_value(t, p.result.region_count, 1)
+	text: [16]u8
+	digits: [16]u8
+	number: literal.Number
+	text_count, number_count := 0, 0
+	for node in p.nodes[:p.result.node_count] {
+		if node.kind != .Calling_Convention && node.kind != .Literal_Expression {continue}
+		token, _ := syntax.token(p.tree, node.tokens.start)
+		raw := p.raw[int(token.origin)]
+		testing.expect_value(t, raw.span, node.span)
+		if node.kind == .Calling_Convention {
+			decoded, error := literal.decode_text(p.snapshot, raw, text[:])
+			testing.expect_value(t, error, literal.Error.None)
+			testing.expect(t, !decoded.has_errors)
+			text_count = decoded.byte_count
+		} else {
+			decoded, error := literal.decode_number(p.snapshot, raw, digits[:])
+			testing.expect_value(t, error, literal.Error.None)
+			testing.expect(t, !decoded.has_errors)
+			number = decoded.number
+			number_count += 1
+		}
+	}
+	destroy_expression_pipeline(&p)
+	testing.expect_value(t, string(text[:text_count]), "cdecl")
+	testing.expect_value(t, number_count, 1)
+	testing.expect_value(t, number.base, u8(16))
+	testing.expect_value(t, len(number.digits), 2)
+	testing.expect_value(t, number.digits[0], u8(2))
+	testing.expect_value(t, number.digits[1], u8(0))
+}
+
+@(test)
+procedure_body_regions_prevent_signature_success_from_authorizing_compilation :: proc(t: ^testing.T) {
+	p: Expression_Pipeline
+	defer destroy_expression_pipeline(&p)
+	if !expression_pipeline(t, "proc() -> int {return 0b2 + }", &p) {return}
+	testing.expect(t, !p.result.has_errors)
+	testing.expect_value(t, p.result.region_count, 1)
+	testing.expect(t, p.result.expression != 0)
+	root, _ := syntax.node(p.tree, p.result.expression)
+	testing.expect_value(t, root.kind, syntax.Kind.Procedure_Expression)
+	signature, _ := syntax.first_child(p.tree, p.result.expression)
+	body, _ := syntax.next_sibling(p.tree, signature)
+	node, _ := syntax.node(p.tree, body)
+	testing.expect_value(t, node.kind, syntax.Kind.Region)
+	child, _ := syntax.first_child(p.tree, body)
+	testing.expect_value(t, child, syntax.Node_ID(0))
+}
