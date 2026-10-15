@@ -1,0 +1,266 @@
+"""Run independent corpus expectations and differential compiler comparisons."""
+
+from __future__ import annotations
+
+import argparse
+from datetime import datetime, timezone
+import hashlib
+import os
+from pathlib import Path
+import platform
+import re
+import shutil
+import sys
+import uuid
+
+from common import (ROOT, ToolError, capture, command, digest, executable, load_config,
+                    read_json, reference_executable, stream, write_json)
+
+
+def load_cases(path: Path, suffix: str) -> list[dict]:
+    manifest = read_json(path)
+    if not isinstance(manifest, dict) or set(manifest) != {"cases"} or not isinstance(manifest["cases"], list):
+        raise ToolError("Corpus manifest must contain a cases array.")
+    seen = set()
+    cases = manifest["cases"]
+    if not cases:
+        raise ToolError("The corpus must contain at least one case.")
+    for case in cases:
+        required = {"id", "category", "path", "mode", "compile_exit", "flags"}
+        optional = {"diagnostic_contains", "runtime"}
+        if not isinstance(case, dict) or not required <= case.keys() or case.keys() - required - optional:
+            raise ToolError("Every corpus case needs explicit identity, category, path, mode, exit, and flags.")
+        name = case["id"]
+        if not isinstance(name, str) or not re.fullmatch(r"[a-z][a-z0-9_]*", name) or name in seen:
+            raise ToolError(f"Invalid or duplicate corpus ID: {name!r}.")
+        seen.add(name)
+        if not isinstance(case["category"], str) or not case["category"]:
+            raise ToolError(f"Case '{name}' needs a category.")
+        if case["mode"] not in ("check", "run") or type(case["compile_exit"]) is not int or case["compile_exit"] not in (0, 1):
+            raise ToolError(f"Case '{name}' needs mode check/run and compiler exit 0/1.")
+        if not isinstance(case["flags"], list) or not all(isinstance(f, str) and f.startswith("-") for f in case["flags"]):
+            raise ToolError(f"Case '{name}' flags must be explicit option strings.")
+        if not isinstance(case["path"], str):
+            raise ToolError(f"Case '{name}' needs a relative package path.")
+        package = (path.parent / case["path"]).resolve()
+        if not package.is_relative_to(path.parent.resolve()) or not package.is_dir():
+            raise ToolError(f"Case '{name}' package must be a directory within the corpus.")
+        files = list(package.rglob("*"))
+        if any(f.is_symlink() for f in files) or not any(f.suffix == suffix for f in files):
+            raise ToolError(f"Case '{name}' must contain source files and no symbolic links.")
+        fragment = case.get("diagnostic_contains")
+        if case["compile_exit"] == 1 and (not isinstance(fragment, str) or not fragment):
+            raise ToolError(f"Rejected case '{name}' needs its intended diagnostic fragment.")
+        if fragment is not None and not isinstance(fragment, str):
+            raise ToolError(f"Case '{name}' diagnostic fragment must be text.")
+        runtime = case.get("runtime")
+        if case["mode"] == "run":
+            keys = {"stdin", "arguments", "stdout", "stderr", "exit"}
+            if case["compile_exit"] != 0 or not isinstance(runtime, dict) or set(runtime) != keys:
+                raise ToolError(f"Runtime case '{name}' needs successful compilation and explicit process expectations.")
+            if not all(isinstance(runtime[k], str) for k in ("stdin", "stdout", "stderr")):
+                raise ToolError(f"Runtime case '{name}' streams must be UTF-8 text.")
+            if not isinstance(runtime["arguments"], list) or not all(isinstance(v, str) for v in runtime["arguments"]):
+                raise ToolError(f"Runtime case '{name}' arguments must be strings.")
+            if type(runtime["exit"]) is not int or not 0 <= runtime["exit"] <= 255:
+                raise ToolError(f"Runtime case '{name}' exit must be between 0 and 255.")
+        elif runtime is not None:
+            raise ToolError(f"Check case '{name}' cannot have runtime expectations.")
+    return cases
+
+
+def tree_digest(directory: Path) -> str:
+    state = hashlib.sha256()
+    for path in sorted(p for p in directory.rglob("*") if p.is_file()):
+        name = path.relative_to(directory).as_posix().encode("utf-8")
+        content = path.read_bytes()
+        state.update(len(name).to_bytes(8, "big"))
+        state.update(name)
+        state.update(len(content).to_bytes(8, "big"))
+        state.update(content)
+    return state.hexdigest()
+
+
+def normalized(data: bytes, roots: list[tuple[Path, bytes]]) -> bytes:
+    replacements = []
+    for root, marker in roots:
+        path = str(root)
+        for variant in {path, path.replace("\\", "/"), path.replace("/", "\\")}:
+            replacements.append((variant.encode("utf-8"), marker))
+    for original, replacement in sorted(replacements, key=lambda pair: len(pair[0]), reverse=True):
+        data = data.replace(original, replacement)
+    return data
+
+
+def expectations(case: dict, result: dict) -> list[str]:
+    failures = []
+    compiled = result["compile"]
+    if compiled["error"]:
+        failures.append(compiled["error"])
+    if compiled["exit_code"] != case["compile_exit"]:
+        failures.append(f"Compilation exited with {compiled['exit_code']}; expected {case['compile_exit']}.")
+    fragment = case.get("diagnostic_contains")
+    if fragment and fragment.encode("utf-8") not in stream(compiled, "stderr"):
+        failures.append(f"Compilation did not report the expected diagnostic fragment: {fragment!r}.")
+    if result.get("artifact_error"):
+        failures.append(result["artifact_error"])
+    runtime = result.get("run")
+    if case["mode"] == "run":
+        if runtime is None:
+            failures.append("The expected program could not be executed.")
+        else:
+            if runtime["error"]:
+                failures.append(runtime["error"])
+            expected = case["runtime"]
+            if runtime["exit_code"] != expected["exit"]:
+                failures.append(f"Program exited with {runtime['exit_code']}; expected {expected['exit']}.")
+            for name in ("stdout", "stderr"):
+                if stream(runtime, name) != expected[name].encode("utf-8"):
+                    failures.append(f"Program {name} differs from the independent expectation.")
+    return failures
+
+
+def differences(reference: dict, candidate: dict, source: Path) -> list[str]:
+    failures = []
+    for stage in ("compile", "run"):
+        left, right = reference.get(stage), candidate.get(stage)
+        if left is None or right is None:
+            if left is not right:
+                failures.append(f"Only one compiler produced a {stage} result.")
+            continue
+        if left["exit_code"] != right["exit_code"]:
+            failures.append(f"{stage.capitalize()} exit codes differ.")
+        for channel in ("stdout", "stderr"):
+            a, b = stream(left, channel), stream(right, channel)
+            if stage == "compile":
+                a = normalized(a, [(source, b"<source>"), (Path(reference["output_dir"]), b"<output>")])
+                b = normalized(b, [(source, b"<source>"), (Path(candidate["output_dir"]), b"<output>")])
+            if a != b:
+                failures.append(f"{stage.capitalize()} {channel} differs. Inspect raw process records.")
+    return failures
+
+
+def run_case(case: dict, *, tool: Path, protocol: dict, source: Path,
+             output_dir: Path, config: dict, env: dict[str, str]) -> dict:
+    output_dir.mkdir(parents=True)
+    output = output_dir / ("program.exe" if os.name == "nt" else "program")
+    kind = "build_arguments" if case["mode"] == "run" else "check_arguments"
+    argv = [str(tool)] + command(protocol[kind], source=source, output=output, flags=case["flags"])
+    result = {"output_dir": str(output_dir), "compile": capture(
+        argv, cwd=source, env=env, timeout=config["timeouts"]["compile_seconds"])}
+    compiled = result["compile"]
+    if case["mode"] == "run" and compiled["exit_code"] == 0 and not compiled["error"]:
+        if not output.is_file():
+            result["artifact_error"] = "Compilation reported success but did not create the requested executable."
+        else:
+            runtime = case["runtime"]
+            result["run"] = capture([str(output)] + runtime["arguments"], cwd=source, env=env,
+                                    timeout=config["timeouts"]["run_seconds"], stdin=runtime["stdin"].encode("utf-8"))
+    return result
+
+
+def fingerprint(tool: Path, protocol: dict, config: dict, env: dict[str, str]) -> dict:
+    record = capture([str(tool)] + protocol["version_arguments"], cwd=ROOT, env=env,
+                     timeout=config["timeouts"]["compile_seconds"])
+    if record["error"] or record["exit_code"] != 0:
+        raise ToolError(f"Cannot obtain compiler metadata from '{tool}': {record['error'] or record['exit_code']}")
+    return {"path": str(tool), "sha256": digest(tool), "version": record}
+
+
+def run(args: argparse.Namespace) -> int:
+    config = load_config()
+    manifest_path = ROOT / "tests/corpus/manifest.json"
+    cases = load_cases(manifest_path, config["source_suffix"])
+    if args.case:
+        selected = set(args.case)
+        unknown = selected - {c["id"] for c in cases}
+        if unknown:
+            raise ToolError(f"Unknown corpus cases: {', '.join(sorted(unknown))}.")
+        cases = [c for c in cases if c["id"] in selected]
+    reference = reference_executable(config, args.reference)
+    candidate = None
+    if args.mode == "compare":
+        if not args.candidate:
+            raise ToolError("Supply --candidate <executable> for a comparison.")
+        candidate = executable(args.candidate)
+        if digest(candidate) == digest(reference):
+            raise ToolError("The candidate is the reference binary. Use self-test for harness validation.")
+    elif args.candidate:
+        raise ToolError("--candidate is valid only in compare mode.")
+    elif args.mode == "self-test":
+        candidate = reference
+    env = os.environ.copy()
+    env.update(config["environment"])
+    run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:8]
+    directory = ROOT / "artifacts/corpus" / run_id
+    directory.mkdir(parents=True)
+    report = {
+        "mode": args.mode, "purpose": "harness validation" if args.mode == "self-test" else args.mode,
+        "platform": platform.platform(), "machine": platform.machine(),
+        "manifest_sha256": digest(manifest_path), "configuration_sha256": digest(ROOT / "config/toolchain.json"),
+        "environment_overrides": config["environment"],
+        "environment_sha256": hashlib.sha256(repr(sorted(env.items())).encode("utf-8")).hexdigest(),
+        "cases": [], "passed": False,
+    }
+    report_path = directory / "report.json"
+    # Write an initial report so metadata/process failures still leave a useful location.
+    write_json(report_path, report)
+    try:
+        report["reference"] = fingerprint(reference, config["reference"], config, env)
+        candidate_protocol = config["reference"] if args.mode == "self-test" else config["candidate"]
+        if candidate:
+            report["candidate"] = fingerprint(candidate, candidate_protocol, config, env)
+        for case in cases:
+            case_dir = directory / case["id"]
+            source = case_dir / "source"
+            shutil.copytree(manifest_path.parent / case["path"], source)
+            original_digest = tree_digest(source)
+            record = {"id": case["id"], "category": case["category"], "input_sha256": original_digest}
+            reference_result = run_case(case, tool=reference, protocol=config["reference"], source=source,
+                                        output_dir=case_dir / "reference", config=config, env=env)
+            record["reference"] = reference_result
+            failures = [f"reference: {message}" for message in expectations(case, reference_result)]
+            if tree_digest(source) != original_digest:
+                raise ToolError(f"Reference changed fixture inputs for '{case['id']}'.")
+            if candidate:
+                candidate_result = run_case(case, tool=candidate, protocol=candidate_protocol, source=source,
+                                           output_dir=case_dir / "candidate", config=config, env=env)
+                record["candidate"] = candidate_result
+                failures += [f"candidate: {message}" for message in expectations(case, candidate_result)]
+                failures += differences(reference_result, candidate_result, source)
+                if tree_digest(source) != original_digest:
+                    failures.append("Candidate changed fixture inputs.")
+            record["failures"] = failures
+            record["passed"] = not failures
+            write_json(case_dir / "result.json", record)
+            report["cases"].append({"id": case["id"], "passed": not failures, "failures": failures})
+            write_json(report_path, report)
+            print(f"{'PASS' if not failures else 'FAIL'} {case['id']}", flush=True)
+            for message in failures:
+                print(f"  {message}", flush=True)
+        report["passed"] = all(c["passed"] for c in report["cases"])
+    except (ToolError, OSError) as error:
+        report["error"] = str(error)
+        raise
+    finally:
+        write_json(report_path, report)
+        print(f"Report: {report_path}", flush=True)
+    print(f"{sum(c['passed'] for c in report['cases'])}/{len(cases)} cases passed ({report['purpose']}).")
+    return 0 if report["passed"] else 1
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("mode", choices=("reference", "self-test", "compare"))
+    parser.add_argument("--reference", help="Reference compiler executable path or PATH name")
+    parser.add_argument("--candidate", help="Candidate compiler executable path or PATH name")
+    parser.add_argument("--case", action="append", help="Run a case ID; repeat to select several")
+    try:
+        return run(parser.parse_args())
+    except (ToolError, OSError) as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

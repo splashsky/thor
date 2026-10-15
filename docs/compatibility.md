@@ -1,0 +1,61 @@
+# Behavior compatibility
+
+The selected system Odin compiler is the executable oracle. Compatibility is
+relative to its measured binary/version, host, selected target, libraries,
+flags, and process environment. It is not a claim about every historical or
+future release. Upstream documentation provides context:
+[language overview](https://odin-lang.org/docs/overview/),
+[test runner](https://odin-lang.org/docs/testing/).
+
+The goal is 1:1 observable behavior: lexical and syntactic acceptance, static
+semantics, compile-time evaluation, diagnostics, data layout, ABI, runtime
+behavior, package resolution, CLI behavior, and target-specific code generation.
+Executable byte identity and equal compilation time are not semantic requirements.
+Undefined or environment-dependent behavior must be isolated and documented,
+never silently used as a portable oracle.
+
+## Corpus protocol
+
+`tests/corpus/manifest.json` contains explicit IDs, categories, package paths,
+mode (`check` or `run`), compiler exit code, compiler flags, and runtime input /
+arguments / expected byte streams / exit code. Negative cases include a required
+diagnostic fragment to confirm the intended failure. Fixtures are original work.
+There are no expected failures or silent skips. Adding targets requires explicit
+target metadata and fixtures; the initial corpus uses the compiler's host target.
+
+The runner validates the entire manifest before invoking tools. It copies each
+package into an isolated workspace once, then compiles the same immutable source
+with both tools into separate output directories. Runtime programs run from the
+same source directory with the same stdin, arguments, and environment. Inputs
+are deterministic, single-process, and do not access external state.
+
+The reference must satisfy independently authored expectations. A matching
+candidate cannot excuse a broken reference fixture. Both compilers' statuses,
+stdout, and stderr are compared; runtime statuses and streams are byte-exact.
+Compiler streams normalize only the run's source/output directory paths, including
+slash variants. No line-ending, whitespace, color, timing, or message filtering
+is applied. Raw streams are retained in base64 alongside normalized comparisons.
+Different diagnostic styles fail comparison visibly.
+
+Timeouts, missing tools/artifacts, unexpected exceptions, and compiler crashes
+are failures. Negative compiler exits are explicit (normally 1), so a crash is
+not treated as rejection. A successful build without an executable is a failure.
+`compare` rejects a candidate with the same binary digest as the reference.
+`self-test` intentionally uses the same tool twice and labels reports accordingly.
+
+Each run has a unique artifact directory with JSON process records and a report.
+Records include raw byte streams, statuses, duration, cwd, complete argv, input
+digest, compiler binary SHA-256, measured version, platform, machine, and
+environment digest. The full inherited environment is not stored because it can
+contain credentials. Explicit nonsecret overrides are recorded. Reports identify
+the manifest and toolchain configuration by digest. Keep evidence local and
+review it before sharing. No report is an automatically accepted baseline.
+
+## Coverage growth
+
+Grow the corpus with minimized regressions across syntax, typing, generics,
+polymorphism, context, allocators, calling conventions, foreign interfaces,
+standard-library interaction, reflection, bounds checks, traps, package loading,
+linkage, and CLI behavior. Add target matrices and randomized differential tests
+with recorded seeds as their protocols become explicit. Keep ABI/layout fixtures
+separate from portable semantics. See internal notes for implementation progress.

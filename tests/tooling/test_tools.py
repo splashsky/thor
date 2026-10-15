@@ -1,0 +1,204 @@
+"""Regressions for trustworthy differential evidence and strict package seams."""
+
+from __future__ import annotations
+
+import base64
+import argparse
+from copy import deepcopy
+import json
+import os
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
+
+import architecture
+import corpus
+from common import ROOT, ToolError, capture, command, executable, load_config, stream
+
+
+def process_record(*, code=0, stdout=b"", stderr=b"", error=None):
+    return {"exit_code": code, "error": error,
+            "stdout_base64": base64.b64encode(stdout).decode("ascii"),
+            "stderr_base64": base64.b64encode(stderr).decode("ascii")}
+
+
+class BoundaryTests(unittest.TestCase):
+    def test_nested_comments_and_literals_do_not_hide_real_imports(self):
+        text = '/* outer /* import "bad:a" */ end */\nvalue :: "import \\"bad:b\\""\nimport alias "../source"'
+        self.assertEqual(architecture.imports(text), ["../source"])
+
+    def test_conditional_imports_are_checked(self):
+        self.assertEqual(architecture.imports('when ENABLED { import "../source" }'), ["../source"])
+
+    def test_grouped_imports_fail_closed(self):
+        with self.assertRaises(ToolError):
+            architecture.imports('import ("../source")')
+
+    def test_escaped_paths_fail_closed(self):
+        with self.assertRaises(ToolError):
+            architecture.imports('import "..\\source"')
+
+    def test_cycles_and_unknown_components_fail(self):
+        for graph in ({"a": ["b"], "b": ["a"]}, {"a": ["missing"]}):
+            with self.subTest(graph=graph), self.assertRaises(ToolError):
+                architecture.validate_graph(graph)
+
+    def test_undeclared_and_noncanonical_imports_fail(self):
+        suffix = load_config()["source_suffix"]
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "config").mkdir()
+            (root / "config/architecture.json").write_text(json.dumps({
+                "components": {"a": [], "b": []}, "external_imports": {}}), encoding="utf-8")
+            for name in ("a", "b"):
+                directory = root / "src" / name
+                directory.mkdir(parents=True)
+                (directory / "CONTRACT.md").write_text("Contract\n", encoding="utf-8")
+                (directory / f"file{suffix}").write_text(f"package {name}\n", encoding="utf-8")
+            self.assertEqual(architecture.check(root), 2)
+            for imported in ("../b", "../b/../b", "core:os", "./../b"):
+                (root / "src/a" / f"file{suffix}").write_text(f'package a\nimport "{imported}"', encoding="utf-8")
+                with self.subTest(imported=imported), self.assertRaises(ToolError):
+                    architecture.check(root)
+
+
+class ProcessTests(unittest.TestCase):
+    def test_malformed_toolchain_configuration_is_actionable(self):
+        original = load_config()
+        for key in ("executable", "package_check_arguments"):
+            invalid = deepcopy(original)
+            del invalid["reference"][key]
+            with self.subTest(key=key), patch("common.read_json", return_value=invalid), self.assertRaises(ToolError):
+                load_config()
+        invalid = deepcopy(original)
+        invalid["candidate"]["build_arguments"] = ["build", "{source}", "{flags}"]
+        with patch("common.read_json", return_value=invalid), self.assertRaisesRegex(ToolError, "output path"):
+            load_config()
+
+    def test_raw_bytes_stdin_and_nonzero_exit_are_preserved(self):
+        code = "import sys; data=sys.stdin.buffer.read(); sys.stdout.buffer.write(data); sys.stderr.buffer.write(bytes([255,0])); sys.exit(7)"
+        result = capture([sys.executable, "-c", code], cwd=ROOT, env=os.environ.copy(), timeout=5, stdin=b"a\r\nb\x00")
+        self.assertIsNone(result["error"])
+        self.assertEqual(result["exit_code"], 7)
+        self.assertEqual(stream(result, "stdout"), b"a\r\nb\x00")
+        self.assertEqual(stream(result, "stderr"), b"\xff\x00")
+
+    def test_timeout_is_a_tool_failure(self):
+        result = capture([sys.executable, "-c", "import time; time.sleep(5)"],
+                         cwd=ROOT, env=os.environ.copy(), timeout=0.1)
+        self.assertIsNotNone(result["error"])
+        self.assertNotEqual(result["exit_code"], 0)
+
+    def test_missing_executable_is_actionable(self):
+        with self.assertRaises(ToolError):
+            executable(str(ROOT / "build/absent-tool"))
+
+    def test_launcher_fingerprint_resolves_underlying_binary(self):
+        with tempfile.TemporaryDirectory() as temp:
+            launcher = Path(temp) / "launcher.exe"
+            target = Path(temp) / "target.exe"
+            launcher.write_bytes(b"launcher")
+            target.write_bytes(b"compiler")
+            launcher.with_suffix(".shim").write_text(f'path = "{target}"\n', encoding="utf-8")
+            with patch("common.shutil.which", return_value=str(launcher)):
+                self.assertEqual(executable("selected-tool"), target.resolve())
+
+    def test_command_expands_arguments_without_a_shell(self):
+        args = command(["build", "{source}", "-out:{output}", "{flags}"],
+                       source=Path("path with spaces"), output=Path("out"), flags=["-define:VALUE=$(value)"])
+        self.assertEqual(args, ["build", "path with spaces", "-out:out", "-define:VALUE=$(value)"])
+        with self.assertRaises(ToolError):
+            command(["{unknown}"], source=ROOT, output=ROOT, flags=[])
+
+
+class ComparisonTests(unittest.TestCase):
+    def setUp(self):
+        self.case = {"mode": "run", "compile_exit": 0,
+                     "runtime": {"stdout": "answer\n", "stderr": "", "exit": 0}}
+        self.result = {"output_dir": str(ROOT / "build/reference"), "compile": process_record(),
+                       "run": process_record(stdout=b"answer\n")}
+
+    def test_reference_must_satisfy_independent_expectations(self):
+        wrong = deepcopy(self.result)
+        wrong["run"] = process_record(stdout=b"wrong\n")
+        self.assertTrue(corpus.expectations(self.case, wrong))
+        self.assertFalse(corpus.differences(wrong, wrong, ROOT))
+
+    def test_runtime_streams_and_exit_are_exact(self):
+        for record in (process_record(stdout=b"answer\r\n"), process_record(stdout=b"answer\n", code=3),
+                       process_record(stdout=b"answer\n", stderr=b"extra")):
+            other = deepcopy(self.result)
+            other["run"] = record
+            with self.subTest(record=record):
+                self.assertTrue(corpus.expectations(self.case, other))
+                self.assertTrue(corpus.differences(self.result, other, ROOT))
+
+    def test_compile_paths_normalize_but_wording_does_not(self):
+        other = deepcopy(self.result)
+        other["output_dir"] = str(ROOT / "build/candidate")
+        self.result["compile"] = process_record(stderr=(self.result["output_dir"] + ": warning\n").encode())
+        other["compile"] = process_record(stderr=(other["output_dir"] + ": warning\n").encode())
+        self.assertFalse(corpus.differences(self.result, other, ROOT))
+        other["compile"] = process_record(stderr=(other["output_dir"] + ": error\n").encode())
+        self.assertTrue(corpus.differences(self.result, other, ROOT))
+
+    def test_matching_timeouts_are_still_failures(self):
+        other = deepcopy(self.result)
+        other["compile"] = process_record(code=1, error="deadline exceeded")
+        self.assertTrue(corpus.expectations(self.case, other))
+
+    def test_crash_is_not_a_valid_rejection(self):
+        case = {"mode": "check", "compile_exit": 1, "diagnostic_contains": "intended"}
+        for code in (-11, 3221225477):
+            result = {"compile": process_record(code=code, stderr=b"intended")}
+            with self.subTest(code=code):
+                self.assertTrue(corpus.expectations(case, result))
+        result = {"compile": process_record(code=1, stderr=b"unrelated")}
+        self.assertTrue(corpus.expectations(case, result))
+
+    def test_success_without_artifact_fails(self):
+        result = {"compile": process_record(), "artifact_error": "missing output"}
+        self.assertTrue(corpus.expectations(self.case, result))
+
+    def test_case_validation_rejects_duplicates_and_traversal(self):
+        manifest = ROOT / "tests/corpus/manifest.json"
+        cases = corpus.load_cases(manifest, load_config()["source_suffix"])
+        self.assertGreater(len(cases), 1)
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "manifest.json"
+            package = path.parent / "fixture"
+            package.mkdir()
+            suffix = load_config()["source_suffix"]
+            (package / f"main{suffix}").write_text("package main\n", encoding="utf-8")
+            valid = {**cases[0], "path": "fixture"}
+            for invalid, message in (([valid, valid], "duplicate"), ([{**valid, "path": "../"}], "within the corpus"),
+                                     ([{**valid, "mode": "unexpected"}], "mode check/run"),
+                                     ([{**valid, "compile_exit": 999}], "compiler exit")):
+                path.write_text(json.dumps({"cases": invalid}), encoding="utf-8")
+                with self.subTest(invalid=invalid), self.assertRaisesRegex(ToolError, message):
+                    corpus.load_cases(path, suffix)
+
+    def test_compliance_mode_rejects_the_reference_binary(self):
+        args = argparse.Namespace(mode="compare", candidate=sys.executable, reference=None, case=None)
+        with patch("corpus.reference_executable", return_value=Path(sys.executable)), self.assertRaisesRegex(ToolError, "self-test"):
+            corpus.run(args)
+
+    def test_source_digest_covers_names_and_contents(self):
+        with tempfile.TemporaryDirectory() as temp:
+            directory = Path(temp)
+            first = directory / "first"
+            first.write_bytes(b"one")
+            before = corpus.tree_digest(directory)
+            first.rename(directory / "second")
+            self.assertNotEqual(before, corpus.tree_digest(directory))
+            renamed = corpus.tree_digest(directory)
+            (directory / "second").write_bytes(b"two")
+            self.assertNotEqual(renamed, corpus.tree_digest(directory))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,22 @@
+{
+  "components": {
+    "identity": [],
+    "source": [],
+    "diagnostic": ["source"],
+    "lexer": ["source", "diagnostic"],
+    "syntax": ["source", "lexer"],
+    "parser": ["source", "diagnostic", "lexer", "syntax"],
+    "target": [],
+    "semantic": ["source", "diagnostic", "syntax", "target"],
+    "ir": ["source", "target"],
+    "lower": ["diagnostic", "semantic", "ir", "target"],
+    "machine": ["target"],
+    "codegen": ["diagnostic", "ir", "target", "machine"],
+    "object": ["diagnostic", "machine", "target"],
+    "linker": ["diagnostic", "target", "platform"],
+    "platform": [],
+    "observe": [],
+    "driver": ["identity", "source", "diagnostic", "lexer", "syntax", "parser", "semantic", "ir", "lower", "target", "machine", "codegen", "object", "linker", "platform", "observe"]
+  },
+  "external_imports": {}
+}

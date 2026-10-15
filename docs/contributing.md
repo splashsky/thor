@@ -1,0 +1,31 @@
+# Contributing
+
+Follow `AGENTS.md`. Start changes at the owning component's contract. Keep commits
+focused on one behavior or one seam migration. A review should be able to explain
+the invariant before inspecting its implementation.
+
+The tracked pre-commit hook runs repository checks and the reference corpus.
+Enable it in additional clones with `git config core.hooksPath .githooks`.
+On Unix systems, also run `chmod +x .githooks/pre-commit` if needed.
+The hook verifies the working tree; stage the verified files before committing
+and do not use partial staging to substitute unverified content.
+
+Run `python tools/check.py`, then `python tools/corpus.py reference`. Run the
+candidate comparison for behavior changes and retain the report. Changes to
+the runner must include a regression that would fail with the old behavior.
+Do not weaken independent expectations to accommodate a compiler disagreement.
+
+Add fixtures in a named package directory and register them in the manifest.
+Keep each program small and deterministic. Use exact expected streams and exit
+codes. For negative cases, specify a fragment unique to the intended diagnostic.
+Record provenance for any imported fixture; the repository does not assume an
+upstream project's license grants unrestricted fixture redistribution.
+
+Configure executable paths locally with CLI overrides or environment variables.
+Edit protocol argument arrays in `config/toolchain.json` for a different CLI;
+arguments are passed without a shell. A standalone `{flags}` entry expands the
+case's explicit flags. Other placeholders are `{source}` and `{output}`.
+
+Do not commit artifacts, generated compiler output, personal paths, or environment
+secrets. Implementation notes, milestone lists, and progress belong exclusively
+in `docs/internal/`.

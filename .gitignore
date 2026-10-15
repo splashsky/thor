@@ -1,0 +1,10 @@
+/build/
+/artifacts/
+__pycache__/
+*.py[cod]
+*.exe
+*.pdb
+*.obj
+*.o
+.DS_Store
+Thumbs.db

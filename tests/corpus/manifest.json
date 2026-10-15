@@ -1,0 +1,365 @@
+{
+  "cases": [
+    {
+      "id": "empty",
+      "category": "acceptance",
+      "path": "cases/empty",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "constants",
+      "category": "compile_time",
+      "path": "cases/constants",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "arithmetic",
+      "category": "integers",
+      "path": "cases/arithmetic",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "-3 -2 3 -24\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "control_flow",
+      "category": "control_flow",
+      "path": "cases/control_flow",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "matched\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "defer_order",
+      "category": "control_flow",
+      "path": "cases/defer_order",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "body\nsecond\nfirst\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "arrays_slices",
+      "category": "collections",
+      "path": "cases/arrays_slices",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "9 2 6\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "dynamic_array",
+      "category": "collections",
+      "path": "cases/dynamic_array",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "3 10\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "map_lookup",
+      "category": "collections",
+      "path": "cases/map_lookup",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "42 true 0 false\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "struct_pointer",
+      "category": "types",
+      "path": "cases/struct_pointer",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "11 8\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "union_assertion",
+      "category": "types",
+      "path": "cases/union_assertion",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "7 true\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "enum_bitset",
+      "category": "types",
+      "path": "cases/enum_bitset",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "true false\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "polymorphic",
+      "category": "procedures",
+      "path": "cases/polymorphic",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "42 value\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "procedure_arguments",
+      "category": "procedures",
+      "path": "cases/procedure_arguments",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "7 12 7 10\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "unicode",
+      "category": "strings",
+      "path": "cases/unicode",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "7 3\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "floating_point",
+      "category": "numbers",
+      "path": "cases/floating_point",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "3.75 3.38\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "runtime_arguments",
+      "category": "process",
+      "path": "cases/runtime_arguments",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [
+          "alpha",
+          "two words"
+        ],
+        "stdout": "2\nalpha\ntwo words\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "runtime_input",
+      "category": "process",
+      "path": "cases/runtime_input",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "input bytes\n",
+        "arguments": [],
+        "stdout": "input bytes\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "runtime_exit",
+      "category": "process",
+      "path": "cases/runtime_exit",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "",
+        "stderr": "requested exit\n",
+        "exit": 7
+      }
+    },
+    {
+      "id": "multi_file",
+      "category": "packages",
+      "path": "cases/multi_file",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "42\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "local_import",
+      "category": "packages",
+      "path": "cases/local_import",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "42\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "unknown_identifier",
+      "category": "rejection",
+      "path": "cases/unknown_identifier",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [],
+      "diagnostic_contains": "missing_symbol"
+    },
+    {
+      "id": "type_mismatch",
+      "category": "rejection",
+      "path": "cases/type_mismatch",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [],
+      "diagnostic_contains": "Cannot convert"
+    },
+    {
+      "id": "duplicate_declaration",
+      "category": "rejection",
+      "path": "cases/duplicate_declaration",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [],
+      "diagnostic_contains": "Redeclaration"
+    },
+    {
+      "id": "missing_return",
+      "category": "rejection",
+      "path": "cases/missing_return",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [],
+      "diagnostic_contains": "return"
+    },
+    {
+      "id": "constant_assertion",
+      "category": "rejection",
+      "path": "cases/constant_assertion",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [],
+      "diagnostic_contains": "assert"
+    },
+    {
+      "id": "invalid_syntax",
+      "category": "rejection",
+      "path": "cases/invalid_syntax",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [],
+      "diagnostic_contains": "Expected"
+    },
+    {
+      "id": "constant_overflow",
+      "category": "rejection",
+      "path": "cases/constant_overflow",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [],
+      "diagnostic_contains": "256"
+    },
+    {
+      "id": "distinct_types",
+      "category": "rejection",
+      "path": "cases/distinct_types",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [],
+      "diagnostic_contains": "Cannot assign"
+    }
+  ]
+}

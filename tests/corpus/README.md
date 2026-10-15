@@ -1,0 +1,17 @@
+# Differential corpus
+
+All fixtures are original, minimal programs for behavioral comparison. The
+manifest is authoritative: positive checks, static rejections, and executable
+programs with exact process expectations. Paths are package directories, so
+multi-file and local-import cases exercise package compilation too.
+
+Run `python tools/corpus.py reference` to validate expectations independently.
+Run `python tools/corpus.py self-test` to validate both harness paths with the
+reference. Run `python tools/corpus.py compare --candidate <path>` for a distinct
+compiler. Use repeated `--case <id>` arguments for a focused regression.
+
+Text expectations encode UTF-8 bytes, including final line endings. Programs
+must emit the same bytes on the selected host; no runtime normalization applies.
+Compiler diagnostic fragments identify the intended negative condition; complete
+compiler streams still participate in differential comparison. See
+`docs/compatibility.md` for normalization and evidence rules.
