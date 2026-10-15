@@ -63,6 +63,11 @@ syntax artifacts. Blocks, declaration/assignment lists, exits, and defer structu
 preserve scopes and written order. Consumers associate artifacts by source/range
 and keep nested grammar obligations and semantic checking explicit; syntax does
 not infer execution order or remove statements after exits.
+Conditional headers use frame-local brace context while groups/calls/subscripts
+establish their own expression context. Initializers, conditions, braced or 'do'
+bodies, and every written alternative retain explicit roles. Semantic analysis
+determines runtime branch scopes and selected 'when' declaration visibility;
+syntax storage and default DCE cannot select branches or erase required checking.
 
 ## Boundary discipline
 

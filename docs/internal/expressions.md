@@ -67,7 +67,8 @@ Postfix/call/index and named/spread-argument grammar are established in `postfix
 Basic type/cast/typed-assertion grammar is established in `types.md`.
 Basic aggregate/composite grammar is established in `aggregates.md`, and procedure
 signatures/body obligations in `procedures.md`. Basic statement bodies and expression
-lists are covered in `bodies.md`. Add control-flow statements, polymorphic signatures,
+lists are covered in `bodies.md`, and conditional headers in `conditionals.md`.
+Add loops/switches/labels, polymorphic signatures,
 aggregate headers/unnamed fields, specialized types, and attributes/directives. Keep grammar
 obligations and recovery separate from complete parse success. Establish owned
 semantic values and name/type checking before typed IR, default first-class

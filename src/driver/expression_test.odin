@@ -241,3 +241,65 @@ body_grammar_carries_nested_procedure_obligations_forward :: proc(t: ^testing.T)
 	for node in nodes[:result.node_count] {if node.kind == .Region {count += 1}}
 	testing.expect_value(t, count, result.region_count)
 }
+
+@(test)
+conditional_literals_keep_raw_origins_and_caller_owned_digits_across_artifacts :: proc(t: ^testing.T) {
+	p: Expression_Pipeline
+	defer destroy_expression_pipeline(&p)
+	if !expression_pipeline(t, "proc(){if value:=0x20; value>0 {first:=1} else {second:=2}}", &p) {return}
+	signature, _ := syntax.first_child(p.tree, p.result.expression)
+	region, _ := syntax.next_sibling(p.tree, signature)
+	selected, _ := syntax.node(p.tree, region)
+	file, _ := syntax.node(p.tree, 1)
+	nodes: [128]syntax.Node
+	messages: [16]diagnostic.Message
+	result, error := parser.parse_body(p.snapshot, p.tokens[:int(file.tokens.end)], selected.tokens, p.workspace, false, nodes[:], messages[:])
+	if !testing.expect_value(t, error, parser.Expression_Error.None) {return}
+	testing.expect(t, !result.has_errors)
+	testing.expect_value(t, result.region_count, 0)
+	tree, tree_error := syntax.create_tree(p.snapshot, p.tokens[:int(file.tokens.end)], nodes[:result.node_count], context.allocator)
+	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&tree)
+	storage: [4][8]u8
+	values: [4]literal.Number
+	count := 0
+	for node in nodes[:result.node_count] {
+		if node.kind != .Literal_Expression {continue}
+		if !testing.expect(t, count < len(values)) {return}
+		token, _ := syntax.token(tree, node.tokens.start)
+		raw := p.raw[int(token.origin)]
+		testing.expect_value(t, raw.span, node.span)
+		decoded, value_error := literal.decode_number(p.snapshot, raw, storage[count][:])
+		testing.expect_value(t, value_error, literal.Error.None)
+		testing.expect(t, !decoded.has_errors)
+		values[count] = decoded.number
+		count += 1
+	}
+	syntax.destroy_tree(&tree)
+	destroy_expression_pipeline(&p)
+	testing.expect_value(t, count, 4)
+	testing.expect_value(t, values[0].base, u8(16))
+	testing.expect_value(t, values[0].digits[0], u8(2))
+	testing.expect_value(t, values[0].digits[1], u8(0))
+	for i in 1..<4 {testing.expect_value(t, values[i].digits[0], u8(i - 1))}
+}
+
+@(test)
+compile_time_conditional_syntax_keeps_obligations_from_every_written_branch :: proc(t: ^testing.T) {
+	p: Expression_Pipeline
+	defer destroy_expression_pipeline(&p)
+	if !expression_pipeline(t, "proc(){when false {first::proc(){}} else {second::proc(){}}}", &p) {return}
+	signature, _ := syntax.first_child(p.tree, p.result.expression)
+	region, _ := syntax.next_sibling(p.tree, signature)
+	selected, _ := syntax.node(p.tree, region)
+	file, _ := syntax.node(p.tree, 1)
+	nodes: [128]syntax.Node
+	messages: [16]diagnostic.Message
+	result, error := parser.parse_body(p.snapshot, p.tokens[:int(file.tokens.end)], selected.tokens, p.workspace, false, nodes[:], messages[:])
+	testing.expect_value(t, error, parser.Expression_Error.None)
+	testing.expect(t, !result.has_errors)
+	testing.expect_value(t, result.region_count, 2)
+	count := 0
+	for node in nodes[:result.node_count] {if node.kind == .Region {count += 1}}
+	testing.expect_value(t, count, 2)
+}

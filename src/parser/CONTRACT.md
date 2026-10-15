@@ -396,7 +396,7 @@ constants require one written value per name. Mutable declarations can retain a
 single multi-valued initializer. Empty, return, and nested defer statements are
 invalid direct operands of 'defer'; deferred declarations require semantic checks.
 
-Conditional/loop/switch and labeled statements, attributes/directives, foreign or
+Loop/switch and labeled statements, attributes/directives, foreign or
 import forms, and other opaque productions hand off the entire body as one counted
 `Region`, without a body handle or provisional grammar findings. Prior errors
 remain set. Nested procedure literals keep their own counted body regions while
@@ -408,6 +408,54 @@ reference-required unreachable-code diagnostics belong to separate checking.
 Defer syntax records registration structure without selecting evaluation timing,
 execution order, or retention policy. Every downstream liveness transform must
 preserve required checking and observable behavior.
+
+## Conditional statements
+
+The body entry point also records 'if'/'when', matching 'else if'/'else when'
+chains, braced alternatives, and single-statement 'do' bodies. It shares the same
+workspace, input/range validation, allocation-free calls, failure-atomic outputs,
+lifetimes, cancellation, and explicit error/region obligations. No owner, import
+allowance, target policy, or public procedure is added. Branch nesting and chains
+use iterative frames; a source snapshot is borrowed through the call for line
+queries and is never retained by scratch.
+
+'if' can have an initializing simple statement separated from its condition by
+an explicit ';', including an empty initializer. The header retains declaration,
+assignment, or expression-statement syntax. 'when' has only a condition. A missing
+separator cannot turn an assignment or declaration into a boolean expression.
+Conditions retain all expressions and written alternatives without resolving
+types, evaluating constants, selecting branches, or authorizing semantic use.
+
+Header context stops an unparenthesized typed literal suffix before a branch
+brace. Unary/binary/conditional operands inherit that context; grouping, calls,
+subscripts, and literal elements establish their own value context. Cast operands
+retain header context while destination types retain their separate type context.
+Initializer values follow header brace rules too. Returning from those nested
+expressions restores header policy through frame ownership, never a global mode.
+
+A synthetic separator before a braced body or 'else' is accepted under the
+default grammar policy. A synthetic separator used between initializer and
+condition is an error. An explicit ';' after a braced branch detaches a following
+'else'. A 'do' body must start on the same source line as the condition's first
+token, or the 'else' token for an alternative, and must contain one non-empty
+statement rather than a block. Its statement retains its own terminator rules.
+Nested conditionals associate alternatives through their statement structure.
+Style/disallow-do flags require separate configured-policy validation.
+
+Findings `PAR055` through `PAR060` identify missing/invalid conditions, missing
+bodies, explicit initializer separators, invalid alternatives, line constraints,
+and invalid 'do' bodies. Missing operands and malformed inner statements retain
+their existing findings. Recovery preserves written syntax and may omit children
+or retain a non-expression statement in an invalid condition position. Opaque
+header/branch productions still hand off the entire selected body as one region;
+nested procedure-body regions remain counted across every written branch.
+
+'if' initializer visibility, runtime branch scopes, and the enclosing-scope
+visibility of selected 'when' declarations require semantic checking. A written
+block is not by itself a scope-policy decision. Every branch remains syntax for
+required checking: inactive 'when' syntax is checked, while its semantic checking
+differs from a runtime 'if' branch. Constant evaluation, branch selection, effect
+ordering, style policy, and liveness remain separate explicit stages.
 
 Reachability and dead-code elimination are default, first-class compiler capabilities. Parsing preserves source structure and reference-required errors independently of later liveness decisions.
 

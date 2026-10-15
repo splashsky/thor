@@ -1,6 +1,289 @@
 {
   "cases": [
     {
+      "id": "conditional_header_effects",
+      "category": "conditional_statements",
+      "path": "cases/conditional_header_effects",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "mark 2\nmark 3\n5\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "conditional_header_literals",
+      "category": "conditional_statements",
+      "path": "cases/conditional_header_literals",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "group\nargument\ninitializer\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "conditional_when_visibility",
+      "category": "conditional_statements",
+      "path": "cases/conditional_when_visibility",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "7 8\nselected\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "conditional_do_branches",
+      "category": "conditional_statements",
+      "path": "cases/conditional_do_branches",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "6\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "conditional_statement_lines",
+      "category": "conditional_statements",
+      "path": "cases/conditional_statement_lines",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "second\nselected\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "conditional_statement_condition",
+      "category": "conditional_statement_rejection",
+      "path": "cases/conditional_statement_condition",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected 'boolean expression', found a simple statement",
+      "diagnostic_position": {
+        "offset": 49,
+        "line": 4,
+        "column": 19
+      }
+    },
+    {
+      "id": "conditional_initializer_newline",
+      "category": "conditional_statement_rejection",
+      "path": "cases/conditional_initializer_newline",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected ';', got newline",
+      "diagnostic_position": {
+        "offset": 45,
+        "line": 4,
+        "column": 15
+      }
+    },
+    {
+      "id": "conditional_missing_body",
+      "category": "conditional_statement_rejection",
+      "path": "cases/conditional_missing_body",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected '{', got 'return'",
+      "diagnostic_position": {
+        "offset": 40,
+        "line": 4,
+        "column": 10
+      }
+    },
+    {
+      "id": "conditional_else_keyword",
+      "category": "conditional_statement_rejection",
+      "path": "cases/conditional_else_keyword",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected if statement block statement",
+      "diagnostic_position": {
+        "offset": 48,
+        "line": 4,
+        "column": 18
+      }
+    },
+    {
+      "id": "conditional_do_newline",
+      "category": "conditional_statement_rejection",
+      "path": "cases/conditional_do_newline",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "must be on the same line as the if statement",
+      "diagnostic_position": {
+        "offset": 44,
+        "line": 5,
+        "column": 2
+      }
+    },
+    {
+      "id": "conditional_else_do_newline",
+      "category": "conditional_statement_rejection",
+      "path": "cases/conditional_else_do_newline",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "must be on the same line as 'else'",
+      "diagnostic_position": {
+        "offset": 52,
+        "line": 5,
+        "column": 2
+      }
+    },
+    {
+      "id": "conditional_do_block",
+      "category": "conditional_statement_rejection",
+      "path": "cases/conditional_do_block",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected a normal statement rather than a block statement",
+      "diagnostic_position": {
+        "offset": 43,
+        "line": 4,
+        "column": 13
+      }
+    },
+    {
+      "id": "conditional_else_semicolon",
+      "category": "conditional_statement_rejection",
+      "path": "cases/conditional_else_semicolon",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'else' unattached to an 'if' statement",
+      "diagnostic_position": {
+        "offset": 44,
+        "line": 4,
+        "column": 14
+      }
+    },
+    {
+      "id": "conditional_when_initializer",
+      "category": "conditional_statement_rejection",
+      "path": "cases/conditional_when_initializer",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected '{', got ':'",
+      "diagnostic_position": {
+        "offset": 43,
+        "line": 4,
+        "column": 13
+      }
+    },
+    {
+      "id": "conditional_initializer_scope",
+      "category": "conditional_statement_rejection",
+      "path": "cases/conditional_initializer_scope",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Undeclared name: value",
+      "diagnostic_position": {
+        "offset": 92,
+        "line": 5,
+        "column": 6
+      }
+    },
+    {
+      "id": "conditional_if_checking",
+      "category": "conditional_statement_rejection",
+      "path": "cases/conditional_if_checking",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Undeclared name: missing_symbol",
+      "diagnostic_position": {
+        "offset": 42,
+        "line": 4,
+        "column": 12
+      }
+    },
+    {
+      "id": "conditional_when_syntax",
+      "category": "conditional_statement_rejection",
+      "path": "cases/conditional_when_syntax",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected an operand",
+      "diagnostic_position": {
+        "offset": 52,
+        "line": 4,
+        "column": 22
+      }
+    },
+    {
+      "id": "conditional_missing_condition",
+      "category": "conditional_statement_rejection",
+      "path": "cases/conditional_missing_condition",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected an operand",
+      "diagnostic_position": {
+        "offset": 35,
+        "line": 4,
+        "column": 5
+      }
+    },
+    {
       "id": "body_scope_values",
       "category": "bodies",
       "path": "cases/body_scope_values",

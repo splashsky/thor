@@ -94,9 +94,20 @@ source/range provenance without patching tree-local handles. Nested procedure
 bodies remain counted obligations. Deep nesting, generated inputs, recovery,
 capacity failures, ownership, and literal decoding cross the public seams.
 See `bodies.md` for scope and reference effects/checking evidence.
-Verification passes 18 component checks, 141 compiler tests, 23 tooling tests,
+The body milestone passed 18 component checks, 141 compiler tests, 23 tooling tests,
 and 158 reference cases. Default first-class reachability/DCE must preserve
 unreachable-code diagnostics, deferred effects, and return-value timing.
+
+Conditional statements now retain 'if' initializers, conditions, matching chains,
+braced/'do' bodies, and every written branch. Frame-local header context prevents
+branch braces from becoming literal suffixes while nested value contexts remain
+independent. Recovery and deep/generated inputs cross immutable syntax storage;
+driver tests preserve literal ownership and nested body obligations. Reference
+cases distinguish effects, scope visibility, and inactive-branch checking.
+See `conditionals.md` for exact scope and required semantic distinctions.
+Verification passes 18 component checks, 154 compiler tests, 23 tooling tests,
+and 176 reference cases. Default first-class reachability/DCE must preserve
+runtime 'if' checking and selected 'when' semantics independently of syntax retention.
 
 Source snapshots own copied names/bytes and line indexes behind opaque handles.
 They validate bounds and map offsets to scalar and byte columns, including EOF,
@@ -114,7 +125,7 @@ Reference and self-test reports validate corpus expectations and harness behavio
 only. Candidate compatibility remains unmeasured until a distinct compiler is
 supplied. The corpus is a seed, not exhaustive evidence of language compliance.
 
-Next add conditional, loop, switch, and labeled statements, then extend
+Next add loop, switch, and labeled statements, then extend
 polymorphic signatures, aggregate headers and unnamed fields, and specialized types.
 Attach attributes/directives with focused grammar and recovery tests before
 semantics and typed IR.

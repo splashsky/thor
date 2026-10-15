@@ -60,7 +60,8 @@ consume selected ranges; see `expressions.md`. Postfix/call/index grammar is det
 in `postfix.md`, basic type/cast/assertion grammar in `types.md`, and basic
 aggregate/composite grammar in `aggregates.md`, and procedure signatures/body
 obligations in `procedures.md`. Basic statement bodies and expression lists are
-covered in `bodies.md`. Control-flow statements, polymorphic signatures, aggregate
+covered in `bodies.md`, and conditional headers in `conditionals.md`.
+Loops/switches/labels, polymorphic signatures, aggregate
 headers/unnamed fields, and specialized types still require expansion.
 Attach attributes and directives, then validate
 conditional/foreign forms and file/package policy.

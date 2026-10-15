@@ -72,7 +72,8 @@ or candidate-versus-reference compatibility measurement exists.
 ## Next sequence
 
 Basic statement/body grammar and explicit region consumption are covered in
-`bodies.md`. Add conditional, loop, switch, and labeled statements without guessing
+`bodies.md`; conditional statement context is covered in `conditionals.md`.
+Add loop, switch, and labeled statements without guessing
 liveness or dropping required checking.
 Extend polymorphic signatures, attributes/directives, aggregate headers/unnamed
 fields, specialized types, and file/package policy before full parse success.

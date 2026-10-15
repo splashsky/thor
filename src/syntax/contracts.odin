@@ -96,6 +96,10 @@ Kind :: enum {
 	Branch_Statement,
 	Defer_Statement,
 	Using_Statement,
+	If_Statement,
+	When_Statement,
+	Condition,
+	Do_Body,
 	Invalid,
 }
 

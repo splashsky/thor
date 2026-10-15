@@ -42,7 +42,7 @@ return, and nested defer operands are syntax errors. Deferred declarations,
 unreachable statements, unused expressions, labels, assignability, type rules,
 feature policy, and effect scheduling require semantic/driver checking.
 
-Conditional/loop/switch and labeled statements, attributes/directives, foreign
+Loop/switch and labeled statements, attributes/directives, foreign
 and import constructs, and other opaque grammar still retain the entire selected
 body as one counted region. Whole-selection handoff discards provisional nodes
 and findings while preserving prior source errors. No clean result or nonzero body
@@ -74,13 +74,14 @@ Do not derive evaluation or checking policy solely from syntax child order.
 Local probes establish reference expectations; the
 [official parser](https://github.com/odin-lang/Odin/blob/master/src/parser.cpp)
 provides primary grammar context. Implementation and fixtures are original.
-This milestone passes 18 component checks, 141 compiler tests, 23 tooling tests,
+This milestone passed 18 component checks, 141 compiler tests, 23 tooling tests,
 and 158 reference cases. Raw evidence stays under ignored artifacts. No compiler
 CLI or candidate-versus-reference compatibility measurement exists.
 
 ## Next sequence
 
-Add conditional, loop, switch, and labeled statement grammar with explicit scope,
+Conditional statements and their header contexts are covered in `conditionals.md`.
+Add loop, switch, and labeled statement grammar with explicit scope,
 header-expression context, and exit structure. Extend polymorphic signatures,
 aggregate headers/unnamed fields, specialized types, attributes/directives, and
 file/package policy before full parse success. Establish owned semantic values,

@@ -25,12 +25,14 @@ Statement_Frame :: struct {
 	prefix, names, colon, type_node, operator, left: int,
 	name_count, list_start, list_first, list_last, list_count, item_start: int,
 	role: Statement_List_Role,
+	header: bool,
 }
 
 @(private="package")
-statement_push :: proc(data: ^Expression_Data) {
+statement_push :: proc(data: ^Expression_Data, header := false) {
 	expression_push(data, 0, false, false)
 	data.frames[data.depth - 1].phase = .Statement_Start
+	data.frames[data.depth - 1].statement.header = header
 }
 
 @(private="package", require_results)
@@ -62,7 +64,8 @@ statement_operand :: proc "contextless" (kind: lexer.Kind) -> bool {
 }
 
 @(private="package")
-statement_complete :: proc(data: ^Expression_Data, node: int) {
+statement_complete :: proc(data: ^Expression_Data, frame: ^Expression_Frame, node: int) {
+	if frame.statement.header {expression_finish(data, node); return}
 	kind := expression_peek(data)
 	if kind == .Semicolon {
 		data.position += 1
@@ -78,7 +81,7 @@ statement_list_start :: proc(data: ^Expression_Data, frame: ^Expression_Frame, r
 	s.role, s.list_start, s.item_start = role, data.position, data.position
 	s.list_first, s.list_last, s.list_count = 0, 0, 0
 	frame.phase = .Statement_List
-	expression_push(data, 1, false, false)
+	expression_push(data, 1, false, false, header_context = s.header)
 }
 
 @(private="package")
@@ -94,7 +97,7 @@ statement_declaration_complete :: proc(data: ^Expression_Data, frame: ^Expressio
 	}
 	children := [?]int{s.prefix, s.names, s.colon, s.type_node, s.operator, values}
 	node := expression_node(data, .Local_Declaration, frame.start, data.position, children[:])
-	statement_complete(data, node)
+	statement_complete(data, frame, node)
 }
 
 @(private="package")
@@ -116,7 +119,7 @@ statement_initializer :: proc(data: ^Expression_Data, frame: ^Expression_Frame) 
 @(private="package")
 statement_declaration_start :: proc(data: ^Expression_Data, frame: ^Expression_Frame, list: int) {
 	s := &frame.statement
-	if data.position + 1 < data.end {
+	if !s.header && data.position + 1 < data.end {
 		next := data.tokens[data.position + 1].kind
 		if next == .Open_Brace || next == .Kw_If || next == .Kw_For || next == .Kw_Switch {
 			data.handoff = true
@@ -169,18 +172,18 @@ statement_list_complete :: proc(data: ^Expression_Data, frame: ^Expression_Frame
 			}
 			children := [?]int{s.prefix, list}
 			node := expression_node(data, .Using_Statement if s.role == .Using else .Expression_Statement, frame.start, data.position, children[:])
-			statement_complete(data, node)
+			statement_complete(data, frame, node)
 		}
 	case .Right:
 		children := [?]int{s.left, s.operator, list}
 		node := expression_node(data, .Assignment_Statement, frame.start, data.position, children[:])
-		statement_complete(data, node)
+		statement_complete(data, frame, node)
 	case .Values:
 		statement_declaration_complete(data, frame, list)
 	case .Return:
 		children := [?]int{s.operator, list}
 		node := expression_node(data, .Return_Statement, frame.start, data.position, children[:])
-		statement_complete(data, node)
+		statement_complete(data, frame, node)
 	}
 }
 
@@ -189,6 +192,10 @@ expression_statement_phase :: proc(data: ^Expression_Data, frame: ^Expression_Fr
 	s := &frame.statement
 	#partial switch frame.phase {
 	case .Statement_Start:
+		if s.header {
+			statement_list_start(data, frame, .Left)
+			return true
+		}
 		#partial switch kind {
 		case .Open_Brace:
 			data.position += 1
@@ -207,7 +214,7 @@ expression_statement_phase :: proc(data: ^Expression_Data, frame: ^Expression_Fr
 			if statement_end(expression_peek(data)) {
 				children := [?]int{s.operator}
 				node := expression_node(data, .Return_Statement, frame.start, data.position, children[:])
-				statement_complete(data, node)
+				statement_complete(data, frame, node)
 			} else {
 				statement_list_start(data, frame, .Return)
 			}
@@ -221,8 +228,10 @@ expression_statement_phase :: proc(data: ^Expression_Data, frame: ^Expression_Fr
 			}
 			children := [?]int{op, label}
 			node := expression_node(data, .Branch_Statement, frame.start, data.position, children[:])
-			statement_complete(data, node)
-		case .Kw_If, .Kw_When, .Kw_For, .Kw_Switch, .Kw_Foreign, .Kw_Import, .Hash, .At, .Dollar:
+			statement_complete(data, frame, node)
+		case .Kw_If, .Kw_When:
+			conditional_start(data, frame, kind)
+		case .Kw_For, .Kw_Switch, .Kw_Foreign, .Kw_Import, .Hash, .At, .Dollar:
 			data.handoff = true
 		case .EOF, .Close_Brace:
 			expression_message(data, "PAR051", "A deferred statement is needed here.", "Write a statement or block after 'defer'.")
@@ -232,7 +241,7 @@ expression_statement_phase :: proc(data: ^Expression_Data, frame: ^Expression_Fr
 				expression_message(data, "PAR054", "This token cannot start a statement.", "Write a declaration, assignment, call, block, or control statement.")
 				data.position += 1
 				node := expression_node(data, .Invalid, frame.start, data.position)
-				statement_complete(data, node)
+				statement_complete(data, frame, node)
 				return true
 			}
 			role := Statement_List_Role.Left
@@ -284,7 +293,7 @@ expression_statement_phase :: proc(data: ^Expression_Data, frame: ^Expression_Fr
 				statement_list_complete(data, frame)
 			} else {
 				s.item_start = data.position
-				expression_push(data, 1, false, false)
+				expression_push(data, 1, false, false, header_context = s.header)
 			}
 		} else {
 			statement_list_complete(data, frame)

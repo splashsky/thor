@@ -34,6 +34,13 @@ success. Decoded body literals retain caller storage independently of every tree
 workspace, and source lifetime. Statements after exits remain available for
 reference-required diagnostics and later explicit reachability analysis.
 
+Conditional body artifacts retain all written branches and nested grammar
+obligations. A literal condition is not permission for the driver to discard a
+branch. Required syntax checking, 'if' semantic checking, selected 'when' semantic
+checking/visibility, configured style policy, and subsequent liveness remain
+separate obligations. Header and branch literals decode through raw origins into
+caller storage independently of artifact/source/scratch cleanup.
+
 Reachability and dead-code elimination are default, first-class compiler capabilities in every normal build mode. The driver supplies explicit roots and sequences validated analyses before emission; debug output and optimization level cannot silently disable semantic liveness.
 
 Allowed dependencies are defined in `config/architecture.json`. Public additions

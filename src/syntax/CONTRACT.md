@@ -138,7 +138,8 @@ order and may omit missing children.
 `Body_Region` is the selected statement-body wrapper, analogous to `Type_Region`
 and `Value_Region`; it is not counted as an unresolved `Region` by itself.
 `Block_Statement` includes braces and ordered statement children. Nested blocks
-remain distinct scope boundaries. `Empty_Statement` retains an explicit separator.
+retain written boundaries; semantic context determines scope policy, including
+selected 'when' declarations. `Empty_Statement` retains an explicit separator.
 `Expression_List` contains expressions in written order and retains comma tokens.
 `Expression_Statement` has an expression list; `Assignment_Statement` has left
 list, assignment operator, then right list. Compound operators retain their token.
@@ -158,6 +159,19 @@ or authorize removing any statement. Published findings, counted nested body
 regions, literal validity, and semantic obligations remain separate from storage
 and node presence. Body results belong to distinct immutable artifacts; consumer
 association with an original region does not make their IDs interchangeable.
+
+`If_Statement` has keyword operator, optional initializer statement and semicolon
+operator, `Condition`, then body, optional 'else' operator, and optional alternative
+body or nested `If_Statement`. `When_Statement` has the same branch layout without
+initializer/separator, and chains only to another `When_Statement`. `Condition`
+has one expression child for valid input. Recovery can retain multiple expressions
+or a non-expression statement in the condition position, with producer findings.
+Bodies are written `Block_Statement` nodes or `Do_Body` nodes. `Do_Body` has 'do'
+operator and one statement child; its range may include that statement's separator.
+No braces, defaults, or condition values are invented. Omitted alternatives stay
+absent. Nodes preserve every written branch and its role; they do not resolve
+initializer visibility, determine runtime or compile-time scope, evaluate/select
+branches, schedule effects, or prune unreachable syntax.
 
 Reachability and dead-code elimination are default, first-class compiler capabilities. Syntax preserves declarations and source provenance; semantic liveness is represented explicitly downstream, never inferred by deleting syntax.
 

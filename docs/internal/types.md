@@ -53,7 +53,8 @@ and 104 reference cases. Raw evidence stays under ignored `artifacts/` paths.
 Basic aggregate bodies and composite literals are covered in `aggregates.md`.
 Procedure signatures and counted body regions are covered in `procedures.md`.
 Basic statement bodies and expression lists are covered in `bodies.md`.
-Control-flow statements, polymorphic signatures, parameterized/tagged aggregate
+Conditional statement context is covered in `conditionals.md`. Loops, switches,
+labels, polymorphic signatures, parameterized/tagged aggregate
 headers, unnamed struct fields, specialized constructors such as matrix/bit-set/bit-field,
 polymorphic forms, and directives still retain
 explicit counted grammar obligations. Expand these and attribute attachment,
