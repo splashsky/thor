@@ -111,12 +111,14 @@ def check(root: Path = ROOT) -> int:
     policy = read_json(root / "config/architecture.json")
     graph = policy["components"]
     external = policy["external_imports"]
+    test_imports = policy.get("test_imports", {})
     validate_graph(graph)
-    if not isinstance(external, dict) or set(external) - set(graph):
-        raise ToolError("External imports must be keyed by declared components.")
-    for name, allowed in external.items():
-        if not isinstance(allowed, list) or not all(isinstance(v, str) for v in allowed):
-            raise ToolError(f"External imports for '{name}' must be a string array.")
+    for kind, groups in (("External", external), ("Test", test_imports)):
+        if not isinstance(groups, dict) or set(groups) - set(graph):
+            raise ToolError(f"{kind} imports must be keyed by declared components.")
+        for name, allowed in groups.items():
+            if not isinstance(allowed, list) or not all(isinstance(v, str) for v in allowed):
+                raise ToolError(f"{kind} imports for '{name}' must be a string array.")
     suffix = load_config()["source_suffix"]
     source_root = root / "src"
     directories = {p.name for p in source_root.iterdir() if p.is_dir()}
@@ -138,12 +140,15 @@ def check(root: Path = ROOT) -> int:
             declarations = tokens(content)
             if declarations[:2] != [("identifier", "package"), ("identifier", name)]:
                 raise ToolError(f"{path.relative_to(root)} must declare package '{name}'.")
+            allowed_external = external.get(name, [])
+            if path.name.endswith(f"_test{suffix}"):
+                allowed_external = allowed_external + test_imports.get(name, [])
             for imported in imports(content):
                 if imported.startswith("../"):
                     dependency = imported[3:]
                     if imported != f"../{dependency}" or dependency not in graph[name]:
                         raise ToolError(f"{path.relative_to(root)} imports undeclared component '{imported}'.")
-                elif imported not in external.get(name, []):
+                elif imported not in allowed_external:
                     raise ToolError(f"{path.relative_to(root)} imports undeclared external path '{imported}'.")
     for path in source_root.rglob(f"*{suffix}"):
         if path.relative_to(source_root).parts[0] not in graph:

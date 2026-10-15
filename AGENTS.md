@@ -23,6 +23,8 @@ compatibility from the corpus or from a reference-versus-reference run.
 - Depend on another component's documented public values and procedures only.
   Mark implementation declarations package-private. Never expose internal
   storage, mutable globals, arenas, caches, or concrete implementation types.
+  Test entry procedures retain the visibility required by the test protocol;
+  test helpers remain package-private and are not component public APIs.
 - Specify units, valid ranges, lifetimes, ownership, allocation, cancellation,
   failure behavior, and determinism at every seam. A contract change includes
   its consumers, tests, and documentation in the same change.

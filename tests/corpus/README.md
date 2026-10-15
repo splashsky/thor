@@ -15,3 +15,7 @@ must emit the same bytes on the selected host; no runtime normalization applies.
 Compiler diagnostic fragments identify the intended negative condition; complete
 compiler streams still participate in differential comparison. See
 `docs/compatibility.md` for normalization and evidence rules.
+
+Source-location cases request structured errors and assert byte offsets plus
+one-based lines and scalar columns on the same diagnostic as the intended message.
+They distinguish Unicode scalar columns from byte columns and terminal tab stops.

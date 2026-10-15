@@ -51,7 +51,7 @@ def load_config() -> dict:
         for name in ("reference", "candidate"):
             keys = ["version_arguments", "check_arguments", "build_arguments"]
             if name == "reference":
-                keys.append("package_check_arguments")
+                keys.extend(("package_check_arguments", "test_arguments"))
             for key in keys:
                 values = config[name][key]
                 if not isinstance(values, list) or not values or not all(isinstance(v, str) for v in values):

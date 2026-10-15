@@ -18,5 +18,12 @@
     "observe": [],
     "driver": ["identity", "source", "diagnostic", "lexer", "syntax", "parser", "semantic", "ir", "lower", "target", "machine", "codegen", "object", "linker", "platform", "observe"]
   },
-  "external_imports": {}
+  "external_imports": {
+    "source": ["core:mem", "core:unicode/utf8"],
+    "diagnostic": ["core:unicode/utf8"]
+  },
+  "test_imports": {
+    "source": ["core:testing"],
+    "diagnostic": ["core:mem", "core:testing"]
+  }
 }

@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 from datetime import datetime, timezone
 import hashlib
+import json
 import os
 from pathlib import Path
 import platform
@@ -27,7 +28,7 @@ def load_cases(path: Path, suffix: str) -> list[dict]:
         raise ToolError("The corpus must contain at least one case.")
     for case in cases:
         required = {"id", "category", "path", "mode", "compile_exit", "flags"}
-        optional = {"diagnostic_contains", "runtime"}
+        optional = {"diagnostic_contains", "diagnostic_position", "runtime"}
         if not isinstance(case, dict) or not required <= case.keys() or case.keys() - required - optional:
             raise ToolError("Every corpus case needs explicit identity, category, path, mode, exit, and flags.")
         name = case["id"]
@@ -53,6 +54,12 @@ def load_cases(path: Path, suffix: str) -> list[dict]:
             raise ToolError(f"Rejected case '{name}' needs its intended diagnostic fragment.")
         if fragment is not None and not isinstance(fragment, str):
             raise ToolError(f"Case '{name}' diagnostic fragment must be text.")
+        position = case.get("diagnostic_position")
+        if position is not None:
+            if case["compile_exit"] != 1 or not isinstance(position, dict) or set(position) != {"offset", "line", "column"}:
+                raise ToolError(f"Case '{name}' diagnostic_position requires a rejected program and offset, line, and column.")
+            if any(type(v) is not int or v < (0 if k == "offset" else 1) for k, v in position.items()):
+                raise ToolError(f"Case '{name}' diagnostic_position requires a nonnegative offset and positive line/column.")
         runtime = case.get("runtime")
         if case["mode"] == "run":
             keys = {"stdin", "arguments", "stdout", "stderr", "exit"}
@@ -100,8 +107,26 @@ def expectations(case: dict, result: dict) -> list[str]:
     if compiled["exit_code"] != case["compile_exit"]:
         failures.append(f"Compilation exited with {compiled['exit_code']}; expected {case['compile_exit']}.")
     fragment = case.get("diagnostic_contains")
-    if fragment and fragment.encode("utf-8") not in stream(compiled, "stderr"):
+    if fragment and case.get("diagnostic_position") is None and fragment.encode("utf-8") not in stream(compiled, "stderr"):
         failures.append(f"Compilation did not report the expected diagnostic fragment: {fragment!r}.")
+    if case.get("diagnostic_position") is not None:
+        try:
+            payload = json.loads(stream(compiled, "stderr"))
+            diagnostics = payload.get("errors", []) if isinstance(payload, dict) else []
+            if not isinstance(diagnostics, list):
+                diagnostics = []
+            matches = any(
+                isinstance(item, dict) and isinstance(item.get("pos"), dict)
+                and all(type(item["pos"].get(k)) is int and item["pos"][k] == v
+                        for k, v in case["diagnostic_position"].items())
+                and isinstance(item.get("msgs"), list)
+                and any(isinstance(text, str) and fragment in text for text in item["msgs"])
+                for item in diagnostics
+            )
+            if not matches:
+                failures.append("The intended diagnostic has a different source offset, line, or column.")
+        except (ValueError, UnicodeDecodeError):
+            failures.append("Expected structured compiler diagnostics on stderr. Check the case's compiler flags.")
     if result.get("artifact_error"):
         failures.append(result["artifact_error"])
     runtime = result.get("run")

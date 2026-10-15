@@ -1,6 +1,26 @@
 {
   "cases": [
     {
+      "id": "unicode_diagnostic",
+      "category": "source_locations",
+      "path": "cases/unicode_diagnostic",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Undeclared name: missing",
+      "diagnostic_position": {"offset": 44, "line": 2, "column": 28}
+    },
+    {
+      "id": "tab_diagnostic",
+      "category": "source_locations",
+      "path": "cases/tab_diagnostic",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Undeclared name: missing",
+      "diagnostic_position": {"offset": 30, "line": 2, "column": 18}
+    },
+    {
       "id": "empty",
       "category": "acceptance",
       "path": "cases/empty",

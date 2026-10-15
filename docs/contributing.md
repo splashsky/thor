@@ -13,6 +13,10 @@ and do not use partial staging to substitute unverified content.
 Run `python tools/check.py`, then `python tools/corpus.py reference`. Run the
 candidate comparison for behavior changes and retain the report. Changes to
 the runner must include a regression that would fail with the old behavior.
+Component test files live inside their package with an `_test` suffix before
+the configured source extension. Repository checks discover and execute them
+with strict style, vetting, and warnings treated as errors. Test-only dependencies
+belong in `test_imports`; do not add them to production allowlists.
 Do not weaken independent expectations to accommodate a compiler disagreement.
 
 Add fixtures in a named package directory and register them in the manifest.

@@ -20,6 +20,10 @@ never silently used as a portable oracle.
 mode (`check` or `run`), compiler exit code, compiler flags, and runtime input /
 arguments / expected byte streams / exit code. Negative cases include a required
 diagnostic fragment to confirm the intended failure. Fixtures are original work.
+Cases may also specify `diagnostic_position` with byte `offset` and one-based
+`line`/`column`. These cases explicitly request structured compiler errors;
+the intended diagnostic must carry the expected coordinates. This does not
+replace full stream comparison or change its normalization policy.
 There are no expected failures or silent skips. Adding targets requires explicit
 target metadata and fixtures; the initial corpus uses the compiler's host target.
 

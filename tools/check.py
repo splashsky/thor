@@ -8,7 +8,7 @@ import subprocess
 import sys
 
 import architecture
-from common import ROOT, ToolError, capture, command, load_config, read_json, reference_executable, stream
+from common import ROOT, ToolError, capture, command, load_config, read_json, reference_executable, stream, write_json
 
 
 def main() -> int:
@@ -36,6 +36,18 @@ def main() -> int:
                         print(data.decode("utf-8", errors="replace"), file=sys.stderr)
                 raise ToolError(result["error"] or f"Component '{name}' failed compiler checking.")
             print(f"PASS component {name}", flush=True)
+            directory = ROOT / "src" / name
+            if any(directory.glob(f"*_test{config['source_suffix']}")):
+                output = ROOT / "build/tests" / (name + (".exe" if os.name == "nt" else ""))
+                output.parent.mkdir(parents=True, exist_ok=True)
+                test_argv = [str(tool)] + command(config["reference"]["test_arguments"], source=directory, output=output, flags=[])
+                result = capture(test_argv, cwd=ROOT, env=env, timeout=config["timeouts"]["compile_seconds"])
+                write_json(ROOT / "artifacts/checks" / f"{name}.json", result)
+                if result["error"] or result["exit_code"] != 0:
+                    for channel in ("stdout", "stderr"):
+                        print(stream(result, channel).decode("utf-8", errors="replace"), file=sys.stderr)
+                    raise ToolError(result["error"] or f"Component '{name}' failed its tests.")
+                print(f"PASS tests {name}", flush=True)
         print("Repository checks passed.")
         return 0
     except (ToolError, OSError, KeyError) as error:

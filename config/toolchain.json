@@ -5,7 +5,8 @@
     "version_arguments": ["version"],
     "check_arguments": ["check", "{source}", "{flags}"],
     "build_arguments": ["build", "{source}", "-out:{output}", "{flags}"],
-    "package_check_arguments": ["check", "{source}", "-no-entry-point", "-vet", "-strict-style", "-warnings-as-errors"]
+    "package_check_arguments": ["check", "{source}", "-no-entry-point", "-vet", "-strict-style", "-warnings-as-errors"],
+    "test_arguments": ["test", "{source}", "-out:{output}", "-vet", "-strict-style", "-warnings-as-errors"]
   },
   "candidate": {
     "version_arguments": ["version"],

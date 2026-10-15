@@ -22,3 +22,16 @@ Message :: struct {
 	notes: []string,
 	help: string,
 }
+
+Entry :: struct {
+	message: Message,
+	sequence: u64,
+}
+
+Render_Error :: enum {
+	None,
+	Invalid_Message,
+	Invalid_Source,
+	Insufficient_Buffer,
+	Output_Too_Large,
+}

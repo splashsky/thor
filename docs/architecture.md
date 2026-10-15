@@ -31,9 +31,16 @@ consumer obligations. `config/architecture.json` is a reviewed directed acyclic
 graph. `python tools/architecture.py` scans all component source files, rejects
 undeclared imports and import forms it cannot validate, and detects cycles.
 External imports are separately allowlisted by component with exact paths.
+Test-only external imports have a separate `test_imports` allowlist and apply
+only to files ending in the configured source suffix preceded by `_test`.
 Compiler checking verifies declarations in every component, even if no other
 package imports them. Policy tooling checks structure; ownership and semantic
 contracts also require review and focused tests.
+
+Component tests live beside their implementation and run through the configured
+test protocol as part of `python tools/check.py`. They use documented component
+APIs and preserve the same dependency graph. Generated test binaries stay under
+`build/tests/`; raw process evidence goes to `artifacts/checks/`.
 
 The contract declarations define vocabulary without committing stage
 algorithms or a universal result/allocator abstraction. Add a procedure at its

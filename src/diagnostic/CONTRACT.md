@@ -1,8 +1,57 @@
 # diagnostic contract
 
-`Severity`, `Label`, and `Message` are the structured diagnostic surface.
+## Public values
 
-The producer owns all strings and slices through consumption by the diagnostic sink; consumers treat them as immutable and copy before retaining them. Stable codes express a condition, not wording. Source spans follow the source contract. Empty help means no known correction. An empty primary span with file zero is permitted only for a non-source driver finding. Rendering and stream writes are driver/platform responsibilities. See docs/diagnostics.md for deterministic ordering and human-first language.
+`Severity`, `Label`, and `Message` carry structured findings. `Entry` adds a
+session-scoped emission `sequence` for ordering. `Render_Error` distinguishes
+invalid messages, invalid source references, insufficient output capacity, and
+integer size overflow from success (`None`).
+
+The producer owns every string and slice through sink consumption; consumers
+borrow them read-only and copy before retention. Codes are stable condition
+identifiers, with nonempty ASCII letters/digits/underscore/hyphen/dot spelling.
+The main message and each note/label message must be nonempty. Help is optional.
+No identity, version, implementation progress, or terminal styling is inserted.
+
+Source spans follow the source contract. An all-zero primary span denotes a
+non-source driver finding. Labels always identify source spans. The driver keeps
+all referenced snapshots alive and immutable throughout consumption/rendering.
+
+## Operations
+
+| Operation | Contract |
+| --- | --- |
+| `validate` | Checks severity, code, nonempty messages, and structural span rules without resolving snapshots |
+| `compare` | Returns -1/0/1 by file input order, start byte, severity (error/warning/info), code, then emission sequence |
+| `measure_text` | Validates message and resolves all source locations, returning exact UTF-8 output byte count or zero and an error |
+| `render_text` | Writes into a caller-owned byte buffer after a validation/measurement pass; returns bytes written or required capacity on `Insufficient_Buffer` |
+
+`compare` requires validated entries. File IDs follow source input order; the
+driver assigns unique emission sequences within each batch. Source-less findings
+sort before source findings. No pointer addresses or hash iteration affect order.
+The comparator does not mutate or sort the caller's collection.
+
+The text format is `name(line:column): severity [code]: message` followed by a
+newline. Driver findings omit the location. Labels follow on indented lines with
+their locations, then `note:` and `help:` lines in producer order. Names are
+provided metadata, not filesystem lookups. All ranges, including ends, must
+resolve to the stated snapshot and scalar boundaries; missing or ambiguous file
+IDs fail. Newline, terminal control, directional formatting, and malformed UTF-8
+bytes in text are escaped as uppercase `\\xHH` bytes. Ordinary Unicode is retained.
+Rendering is plain text and does not emit color or access a stream.
+
+Rendering and measurement perform no allocations, require no context, and have
+no I/O. The output buffer must not alias message strings, slices, or source
+storage. Inputs remain immutable through both passes. Validation errors and
+insufficient capacity leave the entire output buffer unchanged. Success writes
+only its returned prefix. Callers own publication to stderr or a structured sink;
+the driver explicitly selects presentation policy. There are no callbacks or
+mid-call cancellation points. See `docs/diagnostics.md` for ordering and wording.
+
+`core:unicode/utf8` decodes text for safe escaping. Test-only `core:mem` verifies
+that rendering never uses the context allocator, and `core:testing` supplies
+assertions. Cross-package tests exercise source resolution and allocator-free
+rendering, invalid input, buffer sizing, severity, ordering, and escaping.
 
 Allowed dependencies are defined in `config/architecture.json`. Public additions
 must update this contract, declare allocation and lifetime rules, and include

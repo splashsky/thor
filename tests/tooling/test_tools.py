@@ -65,11 +65,29 @@ class BoundaryTests(unittest.TestCase):
                 with self.subTest(imported=imported), self.assertRaises(ToolError):
                     architecture.check(root)
 
+    def test_test_imports_do_not_apply_to_production_files(self):
+        suffix = load_config()["source_suffix"]
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "config").mkdir()
+            (root / "config/architecture.json").write_text(json.dumps({
+                "components": {"a": []}, "external_imports": {},
+                "test_imports": {"a": ["core:testing"]}}), encoding="utf-8")
+            directory = root / "src/a"
+            directory.mkdir(parents=True)
+            (directory / "CONTRACT.md").write_text("Contract\n", encoding="utf-8")
+            test_file = directory / f"a_test{suffix}"
+            test_file.write_text('package a\nimport "core:testing"', encoding="utf-8")
+            self.assertEqual(architecture.check(root), 1)
+            test_file.rename(directory / f"a{suffix}")
+            with self.assertRaisesRegex(ToolError, "undeclared external"):
+                architecture.check(root)
+
 
 class ProcessTests(unittest.TestCase):
     def test_malformed_toolchain_configuration_is_actionable(self):
         original = load_config()
-        for key in ("executable", "package_check_arguments"):
+        for key in ("executable", "package_check_arguments", "test_arguments"):
             invalid = deepcopy(original)
             del invalid["reference"][key]
             with self.subTest(key=key), patch("common.read_json", return_value=invalid), self.assertRaises(ToolError):
@@ -127,6 +145,27 @@ class ComparisonTests(unittest.TestCase):
         wrong["run"] = process_record(stdout=b"wrong\n")
         self.assertTrue(corpus.expectations(self.case, wrong))
         self.assertFalse(corpus.differences(wrong, wrong, ROOT))
+
+    def test_structured_diagnostic_expectations_bind_position_to_message(self):
+        case = {"mode": "check", "compile_exit": 1, "diagnostic_contains": "intended",
+                "diagnostic_position": {"offset": 12, "line": 2, "column": 3}}
+        payload = {"errors": [{"pos": {"offset": 12, "line": 2, "column": 3}, "msgs": ["intended error"]}]}
+        result = {"compile": process_record(code=1, stderr=json.dumps(payload).encode())}
+        self.assertFalse(corpus.expectations(case, result))
+        quoted_case = {**case, "diagnostic_contains": 'intended "λ"'}
+        quoted_payload = deepcopy(payload)
+        quoted_payload["errors"][0]["msgs"] = ['intended "λ"']
+        quoted_result = {"compile": process_record(code=1, stderr=json.dumps(quoted_payload).encode())}
+        self.assertFalse(corpus.expectations(quoted_case, quoted_result))
+        payload["errors"][0]["pos"]["column"] = 4
+        result["compile"] = process_record(code=1, stderr=json.dumps(payload).encode())
+        self.assertTrue(corpus.expectations(case, result))
+        payload["errors"].append({"pos": case["diagnostic_position"], "msgs": ["unrelated"]})
+        result["compile"] = process_record(code=1, stderr=json.dumps(payload).encode())
+        self.assertTrue(corpus.expectations(case, result))
+        for invalid in (b"intended", b'{"errors": null}', b"[]"):
+            result["compile"] = process_record(code=1, stderr=invalid)
+            self.assertTrue(corpus.expectations(case, result))
 
     def test_runtime_streams_and_exit_are_exact(self):
         for record in (process_record(stdout=b"answer\r\n"), process_record(stdout=b"answer\n", code=3),
