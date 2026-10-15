@@ -167,7 +167,7 @@ conditional_alternatives_associate_right_and_retain_written_order :: proc(t: ^te
 
 @(test)
 grammar_regions_require_validation_and_do_not_claim_expression_success :: proc(t: ^testing.T) {
-	for text in ([?]string{"f(1 + 2)", "items[index]", "value.member", "proc() { return }", "cast(int) value", "Point{1, 2}", "[2]int{1, 2}"}) {
+	for text in ([?]string{"value.(Type)", "proc() { return }", "cast(int) value", "Point{1, 2}", "[2]int{1, 2}"}) {
 		f: Expression_Fixture
 		if make_expression(t, text, &f) {
 			testing.expect_value(t, f.result.region_count, 1)

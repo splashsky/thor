@@ -141,8 +141,8 @@ left; conditional alternatives associate right. Precedence follows seven levels,
 with unary above binary. Synthetic separators may be ignored within parentheses
 and immediately after unary `!`; explicit semicolons remain significant.
 
-Calls, selectors, indexing, postfix control operators, type/procedure/composite
-forms, and other operand grammar are retained as a single `Region` for the entire
+Typed assertions `.(...)`, type/procedure/composite forms, and other operand
+grammar are retained as a single `Region` for the entire
 selection. Such a handoff publishes no expression ID, sets `region_count = 1`, and
 discards provisional operator findings while preserving upstream errors. This is
 a grammar obligation, never acceptance or a source rejection. A region consumer
@@ -154,6 +154,43 @@ Literal leaves retain kind, exact source spans, and raw origins; they do not dec
 round, resolve, evaluate, or prune values. The driver composes the separate literal
 seam with caller-owned buffers. Conditional and fallback nodes retain all operands
 and branches in written order.
+
+## Postfix expressions
+
+The expression seam also records calls, dot/arrow selectors, dereferences,
+index/slice/matrix subscripts, inferred type assertions `.?`, and postfix
+`or_return`/`or_break`/`or_continue` with optional branch labels. These use the same
+workspace, atomic publication, provenance, and explicit error/region obligations.
+No public allocator, import dependency, or owner is added. Postfix grammar has
+precedence above unary/binary operators. Implicit selectors require parentheses
+before a postfix operation, matching their separate operand production.
+
+Call argument lists retain positional expressions, named argument name/value
+syntax, and prefix `..` spread wrappers in written order. Commas separate arguments;
+one trailing comma is allowed. A final synthetic separator before ')' is allowed,
+but a synthetic separator between arguments requires a comma, even when the call
+appears within outer parentheses. Calls reset newline policy for argument grammar;
+parenthesized argument subexpressions establish their own newline policy.
+Explicit semicolons remain significant. Repeated empty arguments, missing closing
+delimiters, arguments after a spread, and a spread before a named field name are
+source findings. Name validity, callee resolution, argument/parameter mapping,
+type rules, and variadic arity/conversion belong to semantic checking.
+
+Subscripts allow an index, optional lower/upper slice bounds separated by ':', or
+both matrix coordinates separated by a comma. Each subscript uses local newline
+and range context: synthetic separators may be ignored, but range operators cannot
+replace ':'. The enclosing range context is restored automatically through frame
+ownership. Omitted slice bounds remain absent children, distinguishable by their
+positions relative to the separator. Missing index/matrix coordinates are errors.
+Storage remains valid through recovery without invented tokens or source bytes.
+
+Applying a selector, call, subscript, dereference, or inferred assertion directly
+to an `or_return`/`or_break`/`or_continue` result requires parentheses. Control nodes
+and all operands remain explicit; the parser neither decides exits nor evaluates
+argument/base/index order. It records the structure required by semantic effects
+and control-flow analysis. Findings `PAR018` through `PAR024` identify selectors,
+call separators/closers, subscript closers/forms, spread ordering, and control
+parentheses. Postfix increment/decrement uses the existing `PAR017` finding.
 
 Reachability and dead-code elimination are default, first-class compiler capabilities. Parsing preserves source structure and reference-required errors independently of later liveness decisions.
 

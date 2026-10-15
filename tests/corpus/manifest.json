@@ -1,6 +1,123 @@
 {
   "cases": [
     {
+      "id": "postfix_calls",
+      "category": "expressions",
+      "path": "cases/postfix_calls",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {"stdin": "", "arguments": [], "stdout": "argument 2\nargument 1\n12\n9 6\n", "stderr": "", "exit": 0}
+    },
+    {
+      "id": "postfix_subscripts",
+      "category": "expressions",
+      "path": "cases/postfix_subscripts",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {"stdin": "", "arguments": [], "stdout": "2 4 3 2 2 3\nbase\nindex\n20\n", "stderr": "", "exit": 0}
+    },
+    {
+      "id": "postfix_control",
+      "category": "reachability",
+      "path": "cases/postfix_control",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {"stdin": "", "arguments": [], "stdout": "7 9\n42 true 0 false\nbreak 0\ncontinue 0\ncontinue 2\n", "stderr": "", "exit": 0}
+    },
+    {
+      "id": "postfix_arrow",
+      "category": "expressions",
+      "path": "cases/postfix_arrow",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {"stdin": "", "arguments": [], "stdout": "12\n", "stderr": "", "exit": 0}
+    },
+    {
+      "id": "postfix_call_newline",
+      "category": "expression_rejection",
+      "path": "cases/postfix_call_newline",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Expected a comma, got a newline"
+    },
+    {
+      "id": "postfix_missing_selector",
+      "category": "expression_rejection",
+      "path": "cases/postfix_missing_selector",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Expected a selector"
+    },
+    {
+      "id": "postfix_empty_index",
+      "category": "expression_rejection",
+      "path": "cases/postfix_empty_index",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Expected an operand, got ]"
+    },
+    {
+      "id": "postfix_range_slice",
+      "category": "expression_rejection",
+      "path": "cases/postfix_range_slice",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Expected a colon, not a range"
+    },
+    {
+      "id": "postfix_missing_matrix_index",
+      "category": "expression_rejection",
+      "path": "cases/postfix_missing_matrix_index",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Matrix index expressions require both row and column indices"
+    },
+    {
+      "id": "postfix_spread_order",
+      "category": "expression_rejection",
+      "path": "cases/postfix_spread_order",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Positional arguments are not allowed after '..'"
+    },
+    {
+      "id": "postfix_repeated_spread",
+      "category": "expression_rejection",
+      "path": "cases/postfix_repeated_spread",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Positional arguments are not allowed after '..'"
+    },
+    {
+      "id": "postfix_control_parentheses",
+      "category": "expression_rejection",
+      "path": "cases/postfix_control_parentheses",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'or_return' use within selector expression is not wrapped in parentheses"
+    },
+    {
+      "id": "postfix_implicit_selector_suffix",
+      "category": "expression_rejection",
+      "path": "cases/postfix_implicit_selector_suffix",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Expected ';', got ("
+    },
+    {
       "id": "expression_precedence",
       "category": "expressions",
       "path": "cases/expression_precedence",

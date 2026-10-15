@@ -67,6 +67,23 @@ Storage validation checks generic topology/ranges, not these grammar arities.
 Expression nodes perform no type checking, literal decoding, folding, or liveness
 decisions. An opaque region still carries a grammar-validation obligation.
 
+`Selector_Expression` has base, dot/arrow operator, then name. The operator
+distinguishes ordinary selection from arrow-call syntax without resolving a
+receiver. `Call_Expression` has callee and `Argument_List`; the list range includes
+parentheses and retains argument children in source order. `Named_Argument` has
+name expression, '=' operator, then value. `Spread_Argument` has '..' operator then
+value. Commas and closing delimiters remain in token ranges. Lists can be empty.
+`Index_Expression`, `Slice_Expression`, and `Matrix_Index_Expression` have base and
+`Subscript`. The subscript includes brackets and has lower/index expression,
+separator operator (':' or ','), then upper/column expression, omitting absent
+bounds. Absence and separator position retain bound roles without sentinel nodes.
+`Dereference_Expression` and `Or_Return_Expression` have operand then operator.
+`Or_Branch_Expression` adds an optional label name. `Type_Assertion_Expression`
+records operand, '.' operator, and '?' operator for an inferred assertion.
+All layouts allow missing children during recovery and require producer findings.
+These nodes preserve effects/control provenance; they do not resolve calls,
+reorder arguments, check types, or authorize dead-code elimination.
+
 Reachability and dead-code elimination are default, first-class compiler capabilities. Syntax preserves declarations and source provenance; semantic liveness is represented explicitly downstream, never inferred by deleting syntax.
 
 Allowed dependencies are defined in `config/architecture.json`. Public additions

@@ -53,7 +53,7 @@ expression_pipeline :: proc(t: ^testing.T, text: string, p: ^Expression_Pipeline
 exact_literal_digits_use_caller_storage_and_keep_raw_provenance :: proc(t: ^testing.T) {
 	p: Expression_Pipeline
 	defer destroy_expression_pipeline(&p)
-	if !expression_pipeline(t, "0x20 /* gap */ + 1.25e-3", &p) {return}
+	if !expression_pipeline(t, "combine(0x20 /* gap */ + 1.25e-3)", &p) {return}
 	testing.expect(t, !p.result.has_errors)
 	testing.expect_value(t, p.result.region_count, 0)
 	storage: [2][64]u8
@@ -83,7 +83,7 @@ exact_literal_digits_use_caller_storage_and_keep_raw_provenance :: proc(t: ^test
 	testing.expect_value(t, values[1].fraction_digits, u64(2))
 	testing.expect(t, values[1].exponent_negative)
 	testing.expect_value(t, values[1].exponent_digits[0], u8(3))
-	testing.expect_value(t, spans[0], source.Span{1, 0, 4})
+	testing.expect_value(t, spans[0], source.Span{1, 8, 12})
 	testing.expect(t, spans[1].start > spans[0].end)
 }
 

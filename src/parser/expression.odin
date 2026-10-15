@@ -14,13 +14,19 @@ Expression_Node :: struct {
 }
 
 @(private="package")
-Expression_Phase :: enum {Operand, Tail, Unary, Group, Binary, Middle, Last}
+Expression_Phase :: enum {
+	Operand, Tail, Unary, Group, Binary, Middle, Last,
+	Call_Next, Call_Argument, Call_Value,
+	Index_Start, Index_First, Index_Last,
+}
 
 @(private="package")
 Expression_Frame :: struct {
 	phase: Expression_Phase,
 	minimum: int,
 	start, left, operator, middle, separator: int,
+	list_start, first, last, argument, argument_start, spread: int,
+	allow_newlines, allow_ranges, postfix, seen_spread: bool,
 }
 
 @(private="package")
@@ -31,7 +37,7 @@ Expression_Data :: struct {
 	frames: []Expression_Frame,
 	messages: []diagnostic.Message,
 	tokens: []Input_Token,
-	position, end, used, depth, groups, returned, root: int,
+	position, end, used, depth, returned, root: int,
 	allow_ranges, handoff: bool,
 	result: Expression_Result,
 }
@@ -115,9 +121,10 @@ expression_literal :: proc "contextless" (kind: lexer.Kind) -> bool {
 }
 
 @(private="package")
-expression_message :: proc(data: ^Expression_Data, code, message, help: string) {
+expression_message :: proc(data: ^Expression_Data, code, message, help: string, at := -1) {
+	index := data.position if at < 0 else at
 	data.messages[data.result.diagnostic_count] = diagnostic.Message{
-		code = code, severity = .Error, primary = data.tokens[data.position].span,
+		code = code, severity = .Error, primary = data.tokens[index].span,
 		message = message, help = help,
 	}
 	data.result.diagnostic_count += 1
@@ -148,8 +155,8 @@ expression_node :: proc(data: ^Expression_Data, kind: syntax.Kind, start, end: i
 }
 
 @(private="package")
-expression_push :: proc(data: ^Expression_Data, minimum: int) {
-	data.frames[data.depth] = Expression_Frame{minimum = minimum, start = data.position}
+expression_push :: proc(data: ^Expression_Data, minimum: int, allow_newlines, allow_ranges: bool) {
+	data.frames[data.depth] = Expression_Frame{minimum = minimum, start = data.position, allow_newlines = allow_newlines, allow_ranges = allow_ranges}
 	data.depth += 1
 }
 
@@ -166,14 +173,15 @@ expression_peek :: proc "contextless" (data: ^Expression_Data) -> lexer.Kind {
 
 @(private="package")
 expression_parse :: proc(data: ^Expression_Data) {
-	expression_push(data, 1)
+	expression_push(data, 1, false, data.allow_ranges)
 	for data.depth > 0 && !data.handoff {
-		if data.groups > 0 {
+		frame := &data.frames[data.depth - 1]
+		if expression_skips_newlines(frame) {
 			for data.position < data.end && data.tokens[data.position].synthetic {data.position += 1}
 		}
-		frame := &data.frames[data.depth - 1]
 		kind := expression_peek(data)
-		switch frame.phase {
+		if expression_postfix_phase(data, frame, kind) {continue}
+		#partial switch frame.phase {
 		case .Operand:
 			frame.start = data.position
 			if expression_unary(kind) {
@@ -183,17 +191,17 @@ expression_parse :: proc(data: ^Expression_Data) {
 				if kind == .Not {
 					for data.position < data.end && data.tokens[data.position].synthetic {data.position += 1}
 				}
-				expression_push(data, 8)
+				expression_push(data, 8, frame.allow_newlines, frame.allow_ranges)
 			} else if kind == .Open_Paren {
 				data.position += 1
-				data.groups += 1
 				frame.phase = .Group
-				expression_push(data, 1)
+				expression_push(data, 1, true, frame.allow_ranges)
 			} else if expression_literal(kind) || kind == .Identifier || kind == .Kw_Context || kind == .Kw_Typeid {
 				node_kind := syntax.Kind.Literal_Expression if expression_literal(kind) else syntax.Kind.Identifier_Expression
 				frame.left = expression_node(data, node_kind, data.position, data.position + 1)
 				data.position += 1
 				frame.phase = .Tail
+				frame.postfix = true
 			} else if kind == .Dot && data.position + 1 < data.end && data.tokens[data.position + 1].kind == .Identifier {
 				op := expression_node(data, .Operator, data.position, data.position + 1)
 				name := expression_node(data, .Name, data.position + 1, data.position + 2)
@@ -207,6 +215,9 @@ expression_parse :: proc(data: ^Expression_Data) {
 			} else if kind == .Increment || kind == .Decrement {
 				expression_message(data, "PAR017", "Increment and decrement operators cannot be used in expressions.", "Use an assignment to change the value.")
 				data.position += 1
+			} else if kind == .Assign || kind == .Range {
+				expression_message(data, "PAR013", "An expression needs an operand here.", "Write a value, name, or parenthesized expression.")
+				data.position += 1
 			} else {
 				data.handoff = true
 			}
@@ -214,16 +225,17 @@ expression_parse :: proc(data: ^Expression_Data) {
 			children := [?]int{frame.operator, data.returned}
 			frame.left = expression_node(data, .Unary_Expression, frame.start, data.position, children[:])
 			frame.phase = .Tail
+			frame.postfix = false
 		case .Group:
 			if kind == .Close_Paren {
 				data.position += 1
 			} else {
 				expression_message(data, "PAR015", "The parenthesized expression needs a closing ')'.", "Close the expression with ')'.")
 			}
-			data.groups -= 1
 			children := [?]int{data.returned}
 			frame.left = expression_node(data, .Parenthesized_Expression, frame.start, data.position, children[:])
 			frame.phase = .Tail
+			frame.postfix = true
 		case .Binary:
 			op := data.tokens[int(data.nodes[frame.operator - 1].node.tokens.start)].kind
 			node_kind := syntax.Kind.Binary_Expression
@@ -232,6 +244,7 @@ expression_parse :: proc(data: ^Expression_Data) {
 			children := [?]int{frame.left, frame.operator, data.returned}
 			frame.left = expression_node(data, node_kind, frame.start, data.position, children[:])
 			frame.phase = .Tail
+			frame.postfix = false
 		case .Middle:
 			frame.middle = data.returned
 			op := data.tokens[int(data.nodes[frame.operator - 1].node.tokens.start)].kind
@@ -243,24 +256,26 @@ expression_parse :: proc(data: ^Expression_Data) {
 				expression_message(data, "PAR016", "The conditional expression needs its alternative separator.", "Use ':' after a '?' branch, or 'else' after an 'if' or 'when' condition.")
 			}
 			frame.phase = .Last
-			expression_push(data, 1)
+			expression_push(data, 1, frame.allow_newlines, frame.allow_ranges)
 		case .Last:
 			children := [?]int{frame.left, frame.operator, frame.middle, frame.separator, data.returned}
 			frame.left = expression_node(data, .Conditional_Expression, frame.start, data.position, children[:])
 			frame.phase = .Tail
+			frame.postfix = false
 		case .Tail:
-			precedence := expression_precedence(kind, data.allow_ranges)
+			if frame.postfix && expression_postfix_tail(data, frame, kind) {continue}
+			precedence := expression_precedence(kind, frame.allow_ranges)
 			if precedence >= frame.minimum {
 				frame.operator = expression_node(data, .Operator, data.position, data.position + 1)
 				data.position += 1
 				if kind == .Question || kind == .Kw_If || kind == .Kw_When {
 					frame.phase = .Middle
-					expression_push(data, 1)
+					expression_push(data, 1, frame.allow_newlines, frame.allow_ranges)
 				} else {
 					frame.phase = .Binary
-					expression_push(data, precedence + 1)
+					expression_push(data, precedence + 1, frame.allow_newlines, frame.allow_ranges)
 				}
-			} else if kind == .Dot || kind == .Open_Paren || kind == .Open_Bracket || kind == .Open_Brace || kind == .Pointer || kind == .Arrow || kind == .Kw_Or_Return || kind == .Kw_Or_Break || kind == .Kw_Or_Continue || kind == .Hash {
+			} else if kind == .Open_Brace || kind == .Hash {
 				data.handoff = true
 			} else {
 				expression_finish(data, frame.left)
@@ -281,7 +296,7 @@ measure_expression :: proc(snapshot: source.Snapshot, tokens: []Input_Token, ran
 	data.tokens = tokens
 	defer data.tokens = nil
 	data.position, data.end = int(range.start), int(range.end)
-	data.used, data.depth, data.groups, data.returned, data.root = 0, 0, 0, 0, 0
+	data.used, data.depth, data.returned, data.root = 0, 0, 0, 0
 	data.allow_ranges, data.handoff = allow_ranges, false
 	data.result = Expression_Result{has_errors = upstream_has_errors}
 	for token in tokens[int(range.start):int(range.end)] {data.result.has_errors = data.result.has_errors || token.kind == .Invalid}

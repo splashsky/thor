@@ -33,8 +33,8 @@ and expose allocation-free value queries and child/sibling traversal. Outlines
 record package/import/name/type/value structure, preserve other regions and raw
 origins, report deterministic structural errors, and propagate upstream errors.
 All declarations and conditional bodies remain available for default, first-class
-reachability/DCE. Expression/type/statement grammar is not yet parsed: region
-presence or a structurally clean outline cannot authorize compilation. See
+reachability/DCE. Outlining alone does not parse expression/type/statement grammar:
+region presence or a structurally clean outline cannot authorize compilation. See
 `syntax-outlines.md` for validation, scope, and the next grammar milestone.
 
 Operator expression parsing now expands selected value ranges into preorder nodes
@@ -46,6 +46,14 @@ focused checks. Other expression grammar remains an explicit counted region, nev
 an acceptance signal or an unsupported-feature source error. Driver composition
 tests verify raw-origin literal decoding, caller-owned digits/text lifetimes, and
 value errors after grammar success. See `expressions.md` for scope and sequencing.
+
+Postfix parsing now covers calls with positional/named/prefix-spread arguments,
+dot/arrow selectors, index/slice/matrix subscripts, dereferences, inferred
+assertions, and optional-result return/break/continue forms. Private frame context
+isolates call newline rules and subscript range restrictions while preserving
+iterative parsing, atomic outputs, and source/raw origins. Recovery remains valid
+across immutable syntax storage. Reference fixtures record argument and subscript
+effects, early exits, and malformed forms. See `postfix.md` for scope and evidence.
 
 Source snapshots own copied names/bytes and line indexes behind opaque handles.
 They validate bounds and map offsets to scalar and byte columns, including EOF,
@@ -63,9 +71,9 @@ Reference and self-test reports validate corpus expectations and harness behavio
 only. Candidate compatibility remains unmeasured until a distinct compiler is
 supplied. The corpus is a seed, not exhaustive evidence of language compliance.
 
-Next expand postfix/call/index and type/composite expression grammar, then expression
-lists and statement bodies. Attach attributes/directives with focused grammar and
-recovery tests before semantics and typed IR.
+Next expand type/cast/typed-assertion and composite/procedure expression grammar,
+then expression lists and statement bodies. Attach attributes/directives with
+focused grammar and recovery tests before semantics and typed IR.
 Choose and document the first explicit target/ABI before encoding machine code.
 Extend the corpus with each semantic addition. Keep accepted public contracts
 narrow; add procedures when their ownership and failure semantics are testable.

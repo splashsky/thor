@@ -24,8 +24,9 @@ follow installed reference observations. Explicit semicolons retain their meanin
 Ranges require explicit enclosing-grammar permission. Operator nodes retain the
 written token; conditional written order is not an evaluation order.
 
-Calls, member selectors, index/slice operations, postfix control forms, type/cast,
-procedure and composite literal grammar are not yet expanded. Encountering their
+Postfix calls, selectors, subscripts, dereferences, inferred assertions, and control
+forms now have explicit syntax; see `postfix.md`. Type/cast/typed-assertion,
+procedure and composite literal grammar still require expansion. Encountering their
 productions retains the entire selected range with `region_count = 1`, no expression
 ID, and no provisional operator diagnostic. Upstream errors remain set. This
 handoff cannot authorize compilation; grammar consumers must reduce obligations
@@ -46,8 +47,8 @@ workspace failure at every allocation, declaration-region origins, 2,000 nested
 groups/unary operators, and 512 deterministic mixed-token samples. Corpus additions
 exercise observable operator grouping, conditional association, newline rules,
 membership, rejected grammar, and conditional/fallback effect preservation.
-Verification passes 18 component packages, 74 compiler tests, 23 tooling tests,
-and 77 reference cases. Evidence remains under ignored `artifacts/` paths.
+The operator milestone passed 18 component packages, 74 compiler tests, 23 tooling
+tests, and 77 reference cases. Evidence remains under ignored `artifacts/` paths.
 
 Installed reference probes define the fixture expectations. The
 [official operator documentation](https://odin-lang.org/docs/overview/#operator-precedence)
@@ -58,8 +59,8 @@ structured findings, with no CLI presentation compatibility claim or exception.
 
 ## Next sequence
 
-Expand postfix/call/index grammar, named/variadic arguments, type assertions, and
-postfix control forms. Add type/cast and composite/procedure literal grammar, then
+Postfix/call/index and named/spread-argument grammar are established in `postfix.md`.
+Add type/cast/typed-assertion and composite/procedure literal grammar, then
 expression lists, statements, and attribute/directive attachment. Keep grammar
 obligations and recovery separate from complete parse success. Establish owned
 semantic values and name/type checking before typed IR, default first-class

@@ -42,6 +42,9 @@ then publishes preorder syntax through caller buffers. Its grammar-region count,
 source-error state, and literal/semantic validation obligations remain separate.
 The driver uses leaf token origins to compose exact literal decoding into distinct
 caller-owned buffers; no grammar dependency on literal value policy is needed.
+Call argument lists, postfix control nodes, and subscript bounds preserve source
+order and provenance. Per-frame grammar context isolates call newline rules and
+subscript range rules; no shared mutable grammar mode crosses nested expressions.
 
 ## Boundary discipline
 
