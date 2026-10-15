@@ -58,6 +58,15 @@ and default liveness. A literal header or a written default does not authorize
 discarding other cases. Switch and case literals decode through raw origins into
 caller-owned buffers independently of artifact, source, and scratch lifetimes.
 
+Labeled body artifacts retain declaration/attachment and branch-reference
+provenance without binding names or creating control-flow edges. Label namespace,
+scope/procedure boundaries, forward visibility, duplicate/blank names, use as a
+value, break/continue applicability, and deferred effects require semantic
+validation before lowering or default liveness. Nested body obligations remain
+counted across labeled constructs. Immutable name/token queries survive source
+and workspace release; resolving their bytes/raw origins still requires those
+owners. Decoded literals retain independent caller-owned storage.
+
 Reachability and dead-code elimination are default, first-class compiler capabilities in every normal build mode. The driver supplies explicit roots and sequences validated analyses before emission; debug output and optimization level cannot silently disable semantic liveness.
 
 Allowed dependencies are defined in `config/architecture.json`. Public additions

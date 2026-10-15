@@ -35,7 +35,7 @@ the condition starts later; their child must be non-empty and not a block.
 inner operands and 'do' reuse existing findings. Recovery preserves storage
 invariants without turning malformed syntax into success.
 
-Labels, directives (including reverse/unroll), foreign/import forms,
+Directives (including reverse/unroll), foreign/import forms,
 and other opaque productions retain whole-body handoff. Prior errors survive;
 provisional nodes/findings are discarded and one grammar obligation remains.
 Parsed loop artifacts can retain additional nested procedure-body obligations.
@@ -83,7 +83,7 @@ reference and self-test results; candidate compatibility remains unmeasured.
 ## Next sequence
 
 Switch headers and case grammar are covered in `switches.md`.
-Add labeled statements with explicit attachment and branch roles.
+Label attachment and branch roles are covered in `labels.md`.
 Extend polymorphic signatures, aggregate headers/unnamed fields, specialized
 types, attributes/directives, and file/package policy before full parse success.
 Establish owned semantic values, name/type/control-flow checking, typed IR with

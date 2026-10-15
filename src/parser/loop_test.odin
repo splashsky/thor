@@ -144,7 +144,7 @@ loops_keep_nested_procedure_obligations_and_opaque_body_handoffs :: proc(t: ^tes
 	testing.expect_value(t, f.result.diagnostic_count, 0)
 	testing.expect_value(t, f.result.region_count, 2)
 	testing.expect(t, f.result.expression != 0)
-	for text in ([?]string{"{for #defined(ready) {}}", "{for x in values {#partial switch x {}}}", "{for i:=0;; {#bounds_check effect()}}", "{outer: for {break outer}}", "{#reverse for x in values {}}"}) {
+	for text in ([?]string{"{for #defined(ready) {}}", "{for x in values {#partial switch x {}}}", "{for i:=0;; {#bounds_check effect()}}", "{outer: for {#bounds_check effect(); break outer}}", "{#reverse for x in values {}}"}) {
 		f2: Expression_Fixture
 		if make_expression(t, text, &f2, upstream_has_errors = true, body_context = true) {
 			testing.expect(t, f2.result.has_errors)

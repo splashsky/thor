@@ -40,7 +40,7 @@ focused union-operand regression also fixes an aggregate recovery loop: a failed
 type operand must consume an invalid token or complete a frame, never repeatedly
 revisit the same token until diagnostic capacity is exhausted.
 
-Opaque labeled/directive, foreign/import, and other productions still hand off
+Opaque directive, foreign/import, and other productions still hand off
 the whole selected body, preserving prior errors and one counted obligation.
 Parsed switches can retain multiple nested procedure-body regions across all
 written cases. No semantic switch analysis, lowering, compiler CLI, or liveness
@@ -85,7 +85,7 @@ self-test and reference results; candidate compatibility remains unmeasured.
 
 ## Next sequence
 
-Add labeled statements with explicit attachment and branch provenance. Extend
+Label attachment and branch provenance are covered in `labels.md`. Extend
 polymorphic signatures, aggregate headers/unnamed fields, specialized types,
 attributes/directives, and file/package policy before full parse success.
 Establish owned semantic values and name/type/control-flow checking before typed

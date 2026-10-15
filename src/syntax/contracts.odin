@@ -110,6 +110,8 @@ Kind :: enum {
 	Switch_Body,
 	Case_Clause,
 	Case_Body,
+	Label_Declaration,
+	Labeled_Statement,
 	Invalid,
 }
 

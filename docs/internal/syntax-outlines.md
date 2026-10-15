@@ -63,7 +63,8 @@ obligations in `procedures.md`. Basic statement bodies and expression lists are
 covered in `bodies.md`, and conditional headers in `conditionals.md`.
 Loop headers are covered in `loops.md`.
 Switch headers and case grammar are covered in `switches.md`.
-Labels, polymorphic signatures, aggregate
+Label attachment and branch provenance are covered in `labels.md`.
+Polymorphic signatures, aggregate
 headers/unnamed fields, and specialized types still require expansion.
 Attach attributes and directives, then validate
 conditional/foreign forms and file/package policy.

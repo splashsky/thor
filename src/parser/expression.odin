@@ -25,7 +25,7 @@ Expression_Phase :: enum {
 	Procedure_Next, Procedure_Parameter_Type, Procedure_Default,
 	Procedure_After_Parameters, Procedure_Single_Result, Procedure_After_Results,
 	Statement_Start, Statement_Block_Next, Statement_Block_Append,
-	Statement_List, Statement_Declaration_Type, Statement_Defer,
+	Statement_List, Statement_Declaration_Type, Statement_Defer, Statement_Label,
 	Conditional_Initial, Conditional_Value, Conditional_Then, Conditional_Else,
 	Loop_Initial, Loop_Condition, Loop_Post, Loop_Iteration, Loop_Body,
 	Statement_Iteration,

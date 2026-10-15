@@ -213,6 +213,21 @@ check duplicates/type coverage, schedule fallthrough/defer effects, skip unmatch
 case checking, or prove liveness. Storage validity and zero remaining regions are
 separate obligations from source, literal, and semantic validity.
 
+`Label_Declaration` has a `Name` leaf and ':' operator for valid input.
+`Labeled_Statement` has that declaration followed by the attached block, 'if',
+'for', range loop, value switch, or type switch. Its attachment is the whole
+construct, including an 'if' alternative chain. The label wrapper has no implicit
+scope, branch edge, or retention effect. Definitions and branch-name references
+are independent source nodes; matching spelling does not establish a target.
+Ranges retain the declaration and attached construct, including any terminator
+consumed inside a 'do' child. Outer statement separators remain normalized tokens.
+Recovery can retain a non-name expression/list, a 'using' prefix, an invalid
+attachment, or omitted children with producer findings. These nodes do not bind
+names, validate blank/duplicate labels, resolve scope/procedure boundaries or
+forward references, determine break/continue applicability, schedule defers, or
+authorize removing syntax. Nested grammar obligations and required semantic
+checking remain independent of labels and apparent exits.
+
 Reachability and dead-code elimination are default, first-class compiler capabilities. Syntax preserves declarations and source provenance; semantic liveness is represented explicitly downstream, never inferred by deleting syntax.
 
 Allowed dependencies are defined in `config/architecture.json`. Public additions

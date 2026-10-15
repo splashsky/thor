@@ -77,6 +77,10 @@ Switch syntax keeps value/type headers, case values/defaults, and unbraced case
 bodies distinct. Recovery completes nested grammar frames at case boundaries;
 semantic analysis establishes binding scopes, coverage, required case checking,
 evaluation, and fallthrough/defer/loop edges before branch selection or default DCE.
+Labels retain separate declaration and whole-construct attachment nodes, with
+independent branch-name provenance. Syntax creates no name table or target edges;
+semantic analysis resolves namespaces, scope/procedure boundaries, applicability,
+and deferred effects before lowering and default reachability transformation.
 
 ## Boundary discipline
 

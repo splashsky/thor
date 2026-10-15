@@ -55,7 +55,8 @@ Procedure signatures and counted body regions are covered in `procedures.md`.
 Basic statement bodies and expression lists are covered in `bodies.md`.
 Conditional statement context is covered in `conditionals.md` and loop headers
 in `loops.md`. Switch headers and case grammar are covered in `switches.md`.
-Labels, polymorphic signatures, parameterized/tagged aggregate
+Label attachment and branch provenance are covered in `labels.md`.
+Polymorphic signatures, parameterized/tagged aggregate
 headers, unnamed struct fields, specialized constructors such as matrix/bit-set/bit-field,
 polymorphic forms, and directives still retain
 explicit counted grammar obligations. Expand these and attribute attachment,

@@ -1,6 +1,384 @@
 {
   "cases": [
     {
+      "id": "label_block_if_exits",
+      "category": "labeled_statements",
+      "path": "cases/label_block_if_exits",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "block\nleave block\nafter block\n1\nleave if\nafter if\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "label_nested_loops",
+      "category": "labeled_statements",
+      "path": "cases/label_nested_loops",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "0 0\n1 0\ntail 1\n2 0\ndone\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "label_range_exit",
+      "category": "labeled_statements",
+      "path": "cases/label_range_exit",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "3 0\n4 1\ndone\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "label_switch_exits",
+      "category": "labeled_statements",
+      "path": "cases/label_switch_exits",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "case\nleave switch\n7\nleave type\ndone\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "label_statement_lines",
+      "category": "labeled_statements",
+      "path": "cases/label_statement_lines",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "loop\nif\nblock\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "label_optional_branches",
+      "category": "labeled_statements",
+      "path": "cases/label_optional_branches",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "read 0\n0\nread 1\n1\nread 2\nread 0\nkeep 0\nread 1\nkeep 1\nread 2\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "label_name_group",
+      "category": "labeled_statement_rejection",
+      "path": "cases/label_name_group",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A label's name must be an identifier",
+      "diagnostic_position": {
+        "offset": 32,
+        "line": 4,
+        "column": 2
+      }
+    },
+    {
+      "id": "label_name_number",
+      "category": "labeled_statement_rejection",
+      "path": "cases/label_name_number",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A label's name must be an identifier",
+      "diagnostic_position": {
+        "offset": 32,
+        "line": 4,
+        "column": 2
+      }
+    },
+    {
+      "id": "label_name_selector",
+      "category": "labeled_statement_rejection",
+      "path": "cases/label_name_selector",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A label's name must be an identifier",
+      "diagnostic_position": {
+        "offset": 32,
+        "line": 4,
+        "column": 2
+      }
+    },
+    {
+      "id": "label_name_blank",
+      "category": "labeled_statement_rejection",
+      "path": "cases/label_name_blank",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A label's name cannot be a blank identifier",
+      "diagnostic_position": {
+        "offset": 32,
+        "line": 4,
+        "column": 2
+      }
+    },
+    {
+      "id": "label_multiple",
+      "category": "labeled_statement_rejection",
+      "path": "cases/label_multiple",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected ';', got for",
+      "diagnostic_position": {
+        "offset": 37,
+        "line": 4,
+        "column": 7
+      }
+    },
+    {
+      "id": "label_using",
+      "category": "labeled_statement_rejection",
+      "path": "cases/label_using",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Illegal use of 'using' statement",
+      "diagnostic_position": {
+        "offset": 32,
+        "line": 4,
+        "column": 2
+      }
+    },
+    {
+      "id": "label_when",
+      "category": "labeled_statement_rejection",
+      "path": "cases/label_when",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected ';', got when",
+      "diagnostic_position": {
+        "offset": 37,
+        "line": 4,
+        "column": 7
+      }
+    },
+    {
+      "id": "label_missing_separator",
+      "category": "labeled_statement_rejection",
+      "path": "cases/label_missing_separator",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected ';', got identifier",
+      "diagnostic_position": {
+        "offset": 71,
+        "line": 6,
+        "column": 20
+      }
+    },
+    {
+      "id": "label_name_newline",
+      "category": "labeled_statement_rejection",
+      "path": "cases/label_name_newline",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected a statement, got ':'",
+      "diagnostic_position": {
+        "offset": 38,
+        "line": 5,
+        "column": 2
+      }
+    },
+    {
+      "id": "label_duplicate",
+      "category": "labeled_statement_rejection",
+      "path": "cases/label_duplicate",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Duplicate label with the name 'exit'",
+      "diagnostic_position": {
+        "offset": 52,
+        "line": 5,
+        "column": 2
+      }
+    },
+    {
+      "id": "label_nested_duplicate",
+      "category": "labeled_statement_rejection",
+      "path": "cases/label_nested_duplicate",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Duplicate label with the name 'exit'",
+      "diagnostic_position": {
+        "offset": 42,
+        "line": 5,
+        "column": 3
+      }
+    },
+    {
+      "id": "label_after_scope",
+      "category": "labeled_statement_rejection",
+      "path": "cases/label_after_scope",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Undeclared name: exit",
+      "diagnostic_position": {
+        "offset": 62,
+        "line": 5,
+        "column": 8
+      }
+    },
+    {
+      "id": "label_continue_block",
+      "category": "labeled_statement_rejection",
+      "path": "cases/label_continue_block",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Label 'exit' can only be used with 'break'",
+      "diagnostic_position": {
+        "offset": 48,
+        "line": 4,
+        "column": 18
+      }
+    },
+    {
+      "id": "label_continue_if",
+      "category": "labeled_statement_rejection",
+      "path": "cases/label_continue_if",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Label 'exit' can only be used with 'break'",
+      "diagnostic_position": {
+        "offset": 56,
+        "line": 4,
+        "column": 26
+      }
+    },
+    {
+      "id": "label_continue_switch",
+      "category": "labeled_statement_rejection",
+      "path": "cases/label_continue_switch",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Label 'exit' can only be used with 'break'",
+      "diagnostic_position": {
+        "offset": 63,
+        "line": 4,
+        "column": 33
+      }
+    },
+    {
+      "id": "label_as_value",
+      "category": "labeled_statement_rejection",
+      "path": "cases/label_as_value",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'exit' is a label and cannot be used as an expression",
+      "diagnostic_position": {
+        "offset": 43,
+        "line": 4,
+        "column": 13
+      }
+    },
+    {
+      "id": "label_forward",
+      "category": "labeled_statement_rejection",
+      "path": "cases/label_forward",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Undeclared name: exit",
+      "diagnostic_position": {
+        "offset": 64,
+        "line": 5,
+        "column": 18
+      }
+    },
+    {
+      "id": "label_procedure_scope",
+      "category": "labeled_statement_rejection",
+      "path": "cases/label_procedure_scope",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Undeclared name: exit",
+      "diagnostic_position": {
+        "offset": 70,
+        "line": 5,
+        "column": 27
+      }
+    },
+    {
       "id": "switch_case_type_operand",
       "category": "switch_statement_rejection",
       "path": "cases/switch_case_type_operand",

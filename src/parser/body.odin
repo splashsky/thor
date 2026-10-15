@@ -129,8 +129,8 @@ statement_declaration_start :: proc(data: ^Expression_Data, frame: ^Expression_F
 	s := &frame.statement
 	if !s.header && data.position + 1 < data.end {
 		next := data.tokens[data.position + 1].kind
-		if next == .Open_Brace || next == .Kw_If || next == .Kw_For || next == .Kw_Switch {
-			data.handoff = true
+		if label_attachment(next) || label_invalid_attachment(next) {
+			label_start(data, frame, list, next)
 			return
 		}
 	}
@@ -324,6 +324,15 @@ expression_statement_phase :: proc(data: ^Expression_Data, frame: ^Expression_Fr
 	case .Statement_Declaration_Type:
 		s.type_node = data.returned
 		statement_initializer(data, frame)
+		return true
+	case .Statement_Label:
+		children := [?]int{s.names, data.returned}
+		node := expression_node(data, .Labeled_Statement, frame.start, data.position, children[:])
+		if expression_peek(data) != .Semicolon && data.position > frame.start && data.tokens[data.position - 1].kind == .Semicolon {
+			expression_finish(data, node)
+		} else {
+			statement_complete(data, frame, node)
+		}
 		return true
 	case .Statement_Defer:
 		child := data.returned

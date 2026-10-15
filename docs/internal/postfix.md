@@ -55,7 +55,8 @@ specialized types still retain an explicit counted region for the entire selecte
 expression. Basic statement bodies/expression lists are covered in `bodies.md`.
 Conditional headers are covered in `conditionals.md` and loop headers in
 `loops.md`. Switch headers/cases are covered in `switches.md`.
-Resolve the remaining type/header forms, labels, attributes/directives, and package
+Label attachment and branch provenance are covered in `labels.md`.
+Resolve the remaining type/header forms, attributes/directives, and package
 policy before a complete parse-success boundary. Resolve names/types, own semantic values,
 and establish typed IR before default first-class reachability/DCE and direct
 machine encoding under an explicit target/ABI. Keep source errors, resource/API

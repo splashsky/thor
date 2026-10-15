@@ -128,10 +128,22 @@ blocks and ensures failed type operands make progress. Deep/generated input chec
 immutable publication, nested obligations, and owned literal buffers cross the
 parser/syntax/driver seams. Reference cases record case/default evaluation,
 fallthrough/defer/loop effects, scope, coverage-related constraints, and checking
-of unmatched cases. See `switches.md` for scope and evidence. Verification passes
+of unmatched cases. See `switches.md` for scope and evidence. The switch milestone passed
 18 component checks, 178 compiler tests, 23 tooling tests, and 221 reference cases.
 Default first-class reachability/DCE must preserve required checking, case effects,
 and validated branch edges before selection or removal.
+
+Labeled statements now retain explicit declarations, whole-construct attachments,
+and independent branch-name provenance for blocks, 'if', loops, and switches.
+Context keeps declaration/header roles distinct; recovery retains invalid names,
+prefixes, and attachments with findings. Deep/generated input checks, output
+atomicity, immutable queries, literal buffers, and nested obligations cross the
+parser/syntax/driver seams. Reference cases record nested exits, deferred effects,
+'do' separators, optional-result branches, and label scope/namespace constraints.
+See `labels.md` for scope and evidence. Verification passes 18 component checks,
+190 compiler tests, 23 tooling tests, and 245 reference cases. Default first-class
+reachability/DCE must preserve required name/target checking, branch edges, and
+deferred effects before retention or removal.
 
 Source snapshots own copied names/bytes and line indexes behind opaque handles.
 They validate bounds and map offsets to scalar and byte columns, including EOF,
@@ -149,8 +161,8 @@ Reference and self-test reports validate corpus expectations and harness behavio
 only. Candidate compatibility remains unmeasured until a distinct compiler is
 supplied. The corpus is a seed, not exhaustive evidence of language compliance.
 
-Next add labeled statements, then extend
-polymorphic signatures, aggregate headers and unnamed fields, and specialized types.
+Next extend polymorphic procedure signatures and constraints, aggregate headers
+and unnamed fields, and specialized types.
 Attach attributes/directives with focused grammar and recovery tests before
 semantics and typed IR.
 Choose and document the first explicit target/ABI before encoding machine code.

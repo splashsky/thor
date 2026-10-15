@@ -75,8 +75,7 @@ Basic statement/body grammar and explicit region consumption are covered in
 `bodies.md`; conditional statement context is covered in `conditionals.md`.
 Loop headers are covered in `loops.md`.
 Switch headers and case grammar are covered in `switches.md`.
-Add labeled statements without guessing
-liveness or dropping required checking.
+Label attachment and branch provenance are covered in `labels.md`.
 Extend polymorphic signatures, attributes/directives, aggregate headers/unnamed
 fields, specialized types, and file/package policy before full parse success.
 Then establish owned semantic values and name/type checking, typed IR with default

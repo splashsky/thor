@@ -70,7 +70,8 @@ signatures/body obligations in `procedures.md`. Basic statement bodies and expre
 lists are covered in `bodies.md`, and conditional headers in `conditionals.md`.
 Loop headers are covered in `loops.md`.
 Switch headers and case grammar are covered in `switches.md`.
-Add labels, polymorphic signatures,
+Label attachment and branch provenance are covered in `labels.md`.
+Add polymorphic signatures,
 aggregate headers/unnamed fields, specialized types, and attributes/directives. Keep grammar
 obligations and recovery separate from complete parse success. Establish owned
 semantic values and name/type checking before typed IR, default first-class

@@ -396,7 +396,7 @@ constants require one written value per name. Mutable declarations can retain a
 single multi-valued initializer. Empty, return, and nested defer statements are
 invalid direct operands of 'defer'; deferred declarations require semantic checks.
 
-Labeled statements, attributes/directives, foreign or
+Attributes/directives, foreign or
 import forms, and other opaque productions hand off the entire body as one counted
 `Region`, without a body handle or provisional grammar findings. Prior errors
 remain set. Nested procedure literals keep their own counted body regions while
@@ -545,6 +545,47 @@ case/default checks, binding validity/counts, type coverage, case scopes, branch
 targets, fallthrough restrictions, checking of unmatched cases, evaluation order,
 defer effects, and liveness require separate validation. Written child order and
 a literal switch value do not authorize branch selection, hoisting, or removal.
+
+## Labeled statements
+
+The body entry point records labels on blocks, 'if', both 'for' forms, and value/
+type switches. `Label_Declaration` retains the name and ':'; `Labeled_Statement`
+retains that declaration and the entire attached construct, including alternatives.
+Definitions and branch-name leaves keep separate source spans and raw origins.
+The parser does not resolve targets or infer control flow from matching spellings.
+Declaration/type/header contexts remain distinct; a colon alone does not declare
+a label, and labels are not interpreted in simple-statement headers.
+
+The shared workspace keeps its four explicit allocations, sizing limits, input
+lifetimes, exclusive access, allocation-free calls, deterministic recovery,
+cancellation between calls, and failure-atomic output contract. No public owner,
+procedure, allocator, import allowance, global name table, or target policy is
+added. Iterative statement frames retain attachment without mutating a published
+tree. Temporary single-expression list storage is replaced before publication;
+every written expression child remains available even for an invalid label name.
+
+A label name must be one plain identifier. Multiple names, non-identifier name
+expressions, 'using' prefixes, and known invalid control attachments produce
+`PAR072`/`PAR073` findings while preserving recovered structure. Recovery can retain
+an expression/list or prefix in a label declaration and a rejected attachment.
+Blank-name validity, duplicate names, scope, visibility, branch targets, and label
+use as a value require separate semantic checking. No name is bound or invented.
+
+Newlines after ':' preserve attachment; a newline between the name and ':' ends
+the preceding statement. A labeled construct needs an ordinary statement
+separator after it, even when an unlabeled block/control statement can be followed
+directly by another statement. A separator already consumed by its 'do' child
+satisfies this requirement. Missing separators reuse `PAR048`. An explicit next
+separator is consumed before checking a previously consumed separator, matching
+ordinary terminator policy without inventing an empty statement.
+
+Opaque directives after labels or inside attachments still hand off the whole
+body selection, preserving prior errors and one counted grammar obligation.
+Nested procedure-body regions remain counted. Literal-false branches, statements
+after labeled exits, and matching branch spellings never authorize pruning or
+semantic success. Label namespaces, procedure boundaries, forward visibility,
+break/continue applicability, deferred effects, and branch retention must be
+validated before lowering and default reachability/DCE transformation.
 
 Reachability and dead-code elimination are default, first-class compiler capabilities. Parsing preserves source structure and reference-required errors independently of later liveness decisions.
 
