@@ -1,8 +1,6 @@
 # parser contract
 
-`Unit` identifies the root of a parse artifact.
-
-Input is an immutable lexical artifact plus its source snapshot; output syntax is owned by a separate parse artifact. A successful unit has a nonzero root. Error recovery must remain distinguishable from successful parsing, preserve source locations, and produce deterministic diagnostics. Recovery cannot authorize semantic success. No semantic lookup or target policy.
+Input is an immutable lexical artifact plus its source snapshot; output syntax is owned by a separate parse artifact. Error recovery must remain distinguishable from valid input, preserve source locations, and produce deterministic diagnostics. A nonzero root cannot authorize semantic success. No semantic lookup or target policy.
 
 ## Input normalization
 
@@ -41,6 +39,52 @@ owned by the lexer caller instead of being duplicated. A source error is not an
 API failure: `Input_Error.None` alone never authorizes success. The driver combines
 and orders findings before rendering. Test-only memory/testing imports verify
 allocation freedom, cross-component origins, and failure atomicity.
+
+## Declaration outlines
+
+`Input_Token` aliases `syntax.Token`, the storage vocabulary for normalized input.
+`measure_outline` and `outline` borrow the authentic normalized token stream and
+snapshot, plus caller-owned scratch `[]syntax.Token_Index` of at least token count.
+Both validate through `syntax.validate_tokens` before using input. Scratch is
+disposable and may change even when output capacity is insufficient; it must not
+alias source, input, nodes, or messages. No allocation, I/O, callbacks, target policy,
+or recursive nesting is involved. Calls are deterministic and cancellation is
+between calls. Counts are limited to `(max(u32)-1)/4` tokens and `(max(int)-1)/4`
+tokens to bound node/diagnostic arithmetic before writing.
+
+The required `upstream_has_errors` argument carries the OR of lexer, normalization,
+and other prior source-error results. It must not be cleared. `Outline_Result`
+reports exact node/diagnostic counts and structural `has_errors`, including upstream
+errors and invalid tokens. `Outline_Error` distinguishes invalid source/stream,
+short workspace, short outputs, and size overflow. Source findings are successful
+API calls with `has_errors = true`. A false flag means only that these structural
+checks found no errors; it never authorizes full grammar or semantic success.
+
+Measurement writes only scratch. `outline` first measures and checks capacities;
+API failure leaves node/message arrays untouched. Short outputs return exact
+required counts. Success writes only returned prefixes; inputs and arrays remain
+caller-owned. Output nodes use depth-first IDs starting at one and can be copied
+into `syntax.create_tree`, including recovered outlines. The caller owns the error
+result and diagnostics independently of that tree. Original findings are not copied
+or rendered by this stage.
+
+Outlining checks the initial package clause/name/separator, optional import alias
+and quoted path, prohibited `using import`, name-list declaration prefixes,
+type/value separator presence, and matching delimiters. It retains file tags,
+all named declarations, and other file-level regions. Expression/type/body regions
+retain their tokens; their grammar requires separate validation. Attributes,
+directives, conditional and foreign constructs remain regions. Import path values
+and package-wide consistency are separate from structural import recognition.
+No reference compilation is invoked. Recovered nodes do not imply valid syntax.
+
+Balanced top-level semicolons synchronize items. A synthetic separator followed by
+an opening brace remains within a region, retaining next-line body structure.
+Mismatched closing delimiters consume one opening delimiter; unmatched openings
+are reported at EOF. Unterminated groups may retain the remaining file as one
+region. No declarations or bytes are removed according to presumed reachability.
+Raw trivia is still accessible through source/raw origins. Findings `PAR002` through
+`PAR012` identify package/import/declaration/delimiter constraints; emission order
+is deterministic and driver publication uses the diagnostic ordering contract.
 
 Reachability and dead-code elimination are default, first-class compiler capabilities. Parsing preserves source structure and reference-required errors independently of later liveness decisions.
 

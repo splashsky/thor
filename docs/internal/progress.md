@@ -27,6 +27,16 @@ Value diagnostics, raw/multiline newline rules, exact indentation, surrogate
 replacement, and header comment/tag behavior have focused tests and corpus cases.
 See `parser-input.md` for scope and remaining parsing work.
 
+Immutable syntax storage and structural declaration outlining are implemented.
+Trees copy tokens/nodes behind opaque ownership, validate preorder/containment,
+and expose allocation-free value queries and child/sibling traversal. Outlines
+record package/import/name/type/value structure, preserve other regions and raw
+origins, report deterministic structural errors, and propagate upstream errors.
+All declarations and conditional bodies remain available for default, first-class
+reachability/DCE. Expression/type/statement grammar is not yet parsed: region
+presence or a structurally clean outline cannot authorize compilation. See
+`syntax-outlines.md` for validation, scope, and the next grammar milestone.
+
 Source snapshots own copied names/bytes and line indexes behind opaque handles.
 They validate bounds and map offsets to scalar and byte columns, including EOF,
 CRLF, BOM, combining marks, and malformed bytes. Allocation-failure injection
@@ -43,8 +53,8 @@ Reference and self-test reports validate corpus expectations and harness behavio
 only. Candidate compatibility remains unmeasured until a distinct compiler is
 supplied. The corpus is a seed, not exhaustive evidence of language compliance.
 
-Next establish source-preserving syntax storage and compilation-unit/declaration
-parsing with focused tests before semantics and typed IR.
+Next parse expression/type/statement regions and attach attributes/directives with
+focused grammar and recovery tests before semantics and typed IR.
 Choose and document the first explicit target/ABI before encoding machine code.
 Extend the corpus with each semantic addition. Keep accepted public contracts
 narrow; add procedures when their ownership and failure semantics are testable.

@@ -1,6 +1,105 @@
 {
   "cases": [
     {
+      "id": "declaration_shapes",
+      "category": "declarations",
+      "path": "cases/declaration_shapes",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {"stdin": "", "arguments": [], "stdout": "1 2 0 3 4\n", "stderr": "", "exit": 0}
+    },
+    {
+      "id": "import_raw_alias",
+      "category": "declarations",
+      "path": "cases/import_raw_alias",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {"stdin": "", "arguments": [], "stdout": "ok\n", "stderr": "", "exit": 0}
+    },
+    {
+      "id": "package_missing",
+      "category": "declaration_rejection",
+      "path": "cases/package_missing",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Expected a package declaration at the beginning of the file"
+    },
+    {
+      "id": "package_blank",
+      "category": "declaration_rejection",
+      "path": "cases/package_blank",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid package name '_'"
+    },
+    {
+      "id": "package_repeated",
+      "category": "declaration_rejection",
+      "path": "cases/package_repeated",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Expected a statement, got 'package'"
+    },
+    {
+      "id": "import_missing_path",
+      "category": "declaration_rejection",
+      "path": "cases/import_missing_path",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Expected 'string' after import"
+    },
+    {
+      "id": "import_using",
+      "category": "declaration_rejection",
+      "path": "cases/import_using",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'using import' is not allowed"
+    },
+    {
+      "id": "import_trailing_tokens",
+      "category": "declaration_rejection",
+      "path": "cases/import_trailing_tokens",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Expected ';', got identifier"
+    },
+    {
+      "id": "declaration_missing_type",
+      "category": "declaration_rejection",
+      "path": "cases/declaration_missing_type",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Missing variable type or initialization"
+    },
+    {
+      "id": "declaration_missing_value",
+      "category": "declaration_rejection",
+      "path": "cases/declaration_missing_value",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Expected an operand"
+    },
+    {
+      "id": "delimiter_mismatch",
+      "category": "declaration_rejection",
+      "path": "cases/delimiter_mismatch",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Expected ')', got ']'"
+    },
+    {
       "id": "normalize_continuation",
       "category": "normalization",
       "path": "cases/normalize_continuation",

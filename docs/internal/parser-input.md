@@ -35,8 +35,10 @@ still does not exist, so these are not end-to-end compatibility measurements.
 
 ## Next sequence
 
-Implement source-preserving syntax storage and compilation-unit/declaration parsing
-over normalized input. Wire literal values through explicit syntax/semantic ownership
+Source-preserving syntax storage and structural declaration outlining now consume
+normalized input; see `syntax-outlines.md`. Expand regions into expression/type/body
+grammar without treating a clean outline as grammar success.
+Wire literal values through explicit syntax/semantic ownership
 instead of pointers into temporary decode buffers. Keep recovery distinguishable
 from success. Then establish name/type checking and typed IR with the reachability
 analysis contract before backend emission. See `reachability.md` for required

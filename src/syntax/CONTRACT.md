@@ -1,8 +1,56 @@
 # syntax contract
 
-`Node_ID` and `Node_Ref` identify syntax in an immutable parse artifact.
+`Tree` is an opaque owner of immutable copied `Token` and `Node` records.
+`create_tree(snapshot, tokens, nodes, allocator)` validates before allocating and
+returns an owner only on success. `destroy_tree` frees through the stored explicit
+allocator and zeros the handle; nil handles/pointers are safe. Never forge a handle
+or use aliases after destruction. Mutation/destruction requires exclusive ownership;
+cancellation is between calls. Source text and raw trivia remain with their source
+and lexical owners, not the tree. Those owners are required only when consumers
+resolve source bytes or raw token origins; tree value queries do not borrow them.
 
-Node zero is invalid. IDs are scoped to a parse artifact; consumers must retain its owner. Spans are source byte ranges and preserve original locations. Syntax describes written structure, never resolved types or backend layout. Trees and trivia are owned by the parse artifact; mutation must complete before publication.
+`Node_ID` is one-based within a tree; zero is invalid and root is one.
+`Node_Ref` pairs an ID with a source span. IDs from different trees are never
+interchangeable. `Token_Index` is a zero-based normalized token index, distinct from
+the raw `lexer.Token_Index` carried by `Token.origin`. `Token_Range` uses half-open
+token indices. `Token` carries kind, byte span, raw origin, and synthetic marker;
+`parser.Input_Token` is an alias of this shared immutable vocabulary. This dependency
+keeps the storage seam independent of parser algorithms and prevents duplicate
+token representations. `Kind` and `Node` describe file structure, parent, source
+span, and token range, never resolved types, values, layouts, or semantic liveness.
+
+`validate_tokens` allocates nothing. It checks source identity/bounds, ordered
+nonoverlapping spans, nondecreasing raw origins, one terminal empty EOF at source
+length, and normalized token forms. Only synthetic semicolons have empty non-EOF
+spans. Trivia other than file tags and all backslashes are excluded. Authentic
+normalizer output is required; validation does not re-lex spellings, authenticate
+origins, or prove that no input tokens were omitted. Source and arrays are borrowed
+and unchanged during validation/creation; they must not alias output storage.
+
+Nodes must appear in depth-first preorder with parents before children. Root covers
+the entire source and all tokens including EOF. Other nodes exclude EOF and have
+source spans derived from their token endpoints (empty ranges use the start point).
+Parents contain children; sibling ranges are ordered and nonoverlapping. Creation
+rejects invalid kinds, topology, ranges, and allocation-size overflow. Counts fit
+u32 IDs and host allocation sizes. `Error` separates invalid source/tokens/nodes,
+allocator and allocation failures, size overflow, and invalid query handles/indices.
+Every failure returns a nil tree and releases partial allocations. The `core:mem`
+dependency supplies only explicit allocation and cleanup; no context allocator or
+external services are used implicitly.
+
+`node` and `token` return records by value. `first_child` and `next_sibling` return
+zero at the end of traversal, or a distinct query error for an invalid owner/ID.
+Queries allocate nothing and expose no mutable slices or internal storage.
+Traversal order is source/preorder, independent of allocator or scheduling.
+Immutable queries may run concurrently while the owner remains alive. Consumers
+retain their owning tree with all IDs.
+
+`Package_Clause`, `Import_Declaration`, `Value_Declaration`, and `Name` record
+declaration structure. `Type_Region`, `Value_Region`, and `Region` retain token
+ranges whose grammar must be validated before semantic use. A tree is a storage
+artifact: its existence proves neither grammatical nor semantic correctness.
+`Invalid` can carry recovered syntax. Source-error authorization belongs to the
+producer's separate result and diagnostics, never to a nonzero node ID.
 
 Reachability and dead-code elimination are default, first-class compiler capabilities. Syntax preserves declarations and source provenance; semantic liveness is represented explicitly downstream, never inferred by deleting syntax.
 

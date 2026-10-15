@@ -30,6 +30,13 @@ Parser input normalization owns synthesized semicolons and continuation validati
 while retaining raw token origins. Neither seam evaluates types, chooses targets,
 or makes semantic liveness decisions.
 
+`syntax` owns immutable copies of normalized tokens and preorder nodes behind an
+opaque tree handle. It validates storage invariants and exposes values and ordered
+child/sibling handles. `parser` outlines file/declaration structure into caller
+buffers; regions retain tokens for grammar validation. Storage validity, structural
+findings, full grammar validation, and semantic validity are distinct obligations.
+The driver retains source/raw artifacts for text, trivia, and token provenance.
+
 ## Boundary discipline
 
 Each package's `CONTRACT.md` identifies its public surface and its producer /

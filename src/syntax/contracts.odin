@@ -1,10 +1,58 @@
 package syntax
 
 import "../source"
+import "../lexer"
 
 Node_ID :: distinct u32
 
 Node_Ref :: struct {
 	id: Node_ID,
 	span: source.Span,
+}
+
+Tree :: distinct rawptr
+Token_Index :: distinct u32
+
+Token_Range :: struct {
+	start, end: Token_Index,
+}
+
+Token :: struct {
+	kind: lexer.Kind,
+	span: source.Span,
+	origin: lexer.Token_Index,
+	synthetic: bool,
+}
+
+Kind :: enum {
+	File,
+	File_Tag,
+	Package_Clause,
+	Import_Declaration,
+	Value_Declaration,
+	Name,
+	Type_Region,
+	Value_Region,
+	Region,
+	Invalid,
+}
+
+Node :: struct {
+	kind: Kind,
+	parent: Node_ID,
+	span: source.Span,
+	tokens: Token_Range,
+}
+
+Error :: enum {
+	None,
+	Invalid_Source,
+	Invalid_Tokens,
+	Invalid_Nodes,
+	Invalid_Allocator,
+	Allocation_Failed,
+	Too_Large,
+	Invalid_Tree,
+	Invalid_Node,
+	Invalid_Token,
 }
