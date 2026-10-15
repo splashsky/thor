@@ -18,6 +18,15 @@ lexical diagnostics. Lexer tests cover all byte values, repeatable mixed inputs,
 buffer failure atomicity, and allocation freedom. See `lexing.md` for scope and
 the parser/literal-decoding sequence.
 
+Parser input normalization and exact literal decoding are implemented. Normalized
+tokens preserve raw origins and synthesized separator provenance, with continuation
+checks and atomic output sizing. A dedicated literal component owns text/rune
+values and target-independent base/coefficient/exponent descriptors. Its numeric
+representation avoids host integer/float rounding and retains caller-owned digits.
+Value diagnostics, raw/multiline newline rules, exact indentation, surrogate
+replacement, and header comment/tag behavior have focused tests and corpus cases.
+See `parser-input.md` for scope and remaining parsing work.
+
 Source snapshots own copied names/bytes and line indexes behind opaque handles.
 They validate bounds and map offsets to scalar and byte columns, including EOF,
 CRLF, BOM, combining marks, and malformed bytes. Allocation-failure injection
@@ -34,8 +43,8 @@ Reference and self-test reports validate corpus expectations and harness behavio
 only. Candidate compatibility remains unmeasured until a distinct compiler is
 supplied. The corpus is a seed, not exhaustive evidence of language compliance.
 
-Next establish parser input normalization, literal decoding, and parsing with
-focused tests before semantics and typed IR.
+Next establish source-preserving syntax storage and compilation-unit/declaration
+parsing with focused tests before semantics and typed IR.
 Choose and document the first explicit target/ABI before encoding machine code.
 Extend the corpus with each semantic addition. Keep accepted public contracts
 narrow; add procedures when their ownership and failure semantics are testable.

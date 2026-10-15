@@ -1,0 +1,272 @@
+package literal
+
+import "../source"
+import "../lexer"
+import "../diagnostic"
+import "core:unicode/utf8"
+
+@(private="package")
+Bytes :: struct {
+	output: []u8,
+	count: int,
+	publish: bool,
+}
+
+@(private="package")
+put :: proc(writer: ^Bytes, value: u8) {
+	if writer.publish {
+		writer.output[writer.count] = value
+	}
+	writer.count += 1
+}
+
+@(private="package")
+put_rune :: proc(writer: ^Bytes, value: rune) {
+	bytes, count := utf8.encode_rune(value)
+	for b in bytes[:count] {
+		put(writer, b)
+	}
+}
+
+@(private="package", require_results)
+issue :: proc(token: lexer.Token, code, message, help: string) -> diagnostic.Message {
+	return diagnostic.Message{code = code, severity = .Error, primary = token.span, message = message, help = help}
+}
+
+@(private="package", require_results)
+token_text :: proc(snapshot: source.Snapshot, token: lexer.Token) -> (string, Error) {
+	_, source_error := source.view(snapshot)
+	if source_error != .None {
+		return "", .Invalid_Source
+	}
+	text, spelling_error := lexer.spelling(snapshot, token)
+	if spelling_error != .None || token.malformed || len(text) == 0 {
+		return "", .Invalid_Token
+	}
+	return text, .None
+}
+
+@(private="package", require_results)
+digit_value :: proc "contextless" (c: u8) -> u8 {
+	if c >= '0' && c <= '9' {
+		return c - '0'
+	}
+	if c >= 'a' && c <= 'f' {
+		return c - 'a' + 10
+	}
+	if c >= 'A' && c <= 'F' {
+		return c - 'A' + 10
+	}
+	return 255
+}
+
+@(private="package", require_results)
+escape_value :: proc(text: string, position: ^int) -> (value: rune, byte_escape: bool, ok: bool) {
+	position^ += 1
+	if position^ == len(text) {
+		return
+	}
+	c := text[position^]
+	position^ += 1
+	count := 0
+	base: u32 = 16
+	switch c {
+	case 'a': return 7, false, true
+	case 'b': return 8, false, true
+	case 'e': return 27, false, true
+	case 'f': return 12, false, true
+	case 'n': return 10, false, true
+	case 'r': return 13, false, true
+	case 't': return 9, false, true
+	case 'v': return 11, false, true
+	case '\\', '\'', '"': return rune(c), false, true
+	case '0'..='7':
+		position^ -= 1
+		count, base, byte_escape = 3, 8, true
+	case 'x': count, byte_escape = 2, true
+	case 'u': count = 4
+	case 'U': count = 8
+	case: return
+	}
+	if count > len(text) - position^ {
+		return
+	}
+	result: u32
+	for _ in 0..<count {
+		digit := u32(digit_value(text[position^]))
+		if digit >= base {
+			return
+		}
+		result = result * base + digit
+		position^ += 1
+	}
+	if byte_escape && result > 255 || result > u32(utf8.MAX_RUNE) {
+		return
+	}
+	if result >= 0xd800 && result <= 0xdfff {
+		result = u32(utf8.RUNE_ERROR)
+	}
+	return rune(result), byte_escape, true
+}
+
+@(private="package", require_results)
+decode_segment :: proc(writer: ^Bytes, text: string, quoted: bool, drop_cr: bool) -> bool {
+	for position := 0; position < len(text); {
+		if drop_cr && text[position] == '\r' {
+			position += 1
+			continue
+		}
+		if quoted && text[position] == '\\' {
+			value, byte_escape, ok := escape_value(text, &position)
+			if !ok {
+				return false
+			}
+			if byte_escape {
+				put(writer, u8(value))
+			} else {
+				put_rune(writer, value)
+			}
+		} else {
+			put(writer, text[position])
+			position += 1
+		}
+	}
+	return true
+}
+
+@(private="package", require_results)
+horizontal :: proc "contextless" (c: u8) -> bool {
+	return c == ' ' || c == '\t'
+}
+
+@(private="package", require_results)
+multiline :: proc(writer: ^Bytes, token: lexer.Token, inner: string, quoted: bool) -> diagnostic.Message {
+	first := 0
+	for first < len(inner) && inner[first] != '\n' {
+		if !horizontal(inner[first]) && !(inner[first] == '\r' && first + 1 < len(inner) && inner[first + 1] == '\n') {
+			return issue(token, "LIT004", "A multiline literal must begin on the line after its opening delimiter.", "Move the contents to the next line.")
+		}
+		first += 1
+	}
+	if first == len(inner) {
+		return issue(token, "LIT004", "A multiline literal requires a line break after its opening delimiter.", "Place the contents and closing delimiter on separate lines.")
+	}
+	first += 1
+	closing := len(inner)
+	for closing > 0 && inner[closing - 1] != '\n' {
+		closing -= 1
+	}
+	indent := inner[closing:]
+	for c in indent {
+		if c != ' ' && c != '\t' {
+			return issue(token, "LIT005", "The closing delimiter must be on its own line.", "Place only indentation before the closing delimiter.")
+		}
+	}
+	end := closing
+	if end > first {
+		end -= 1
+		if end > first && inner[end - 1] == '\r' {
+			end -= 1
+		}
+	}
+	for start := first; start < end; {
+		line_end := start
+		for line_end < end && inner[line_end] != '\n' {
+			line_end += 1
+		}
+		content_end := line_end
+		if line_end < end && content_end > start && inner[content_end - 1] == '\r' {
+			content_end -= 1
+		}
+		blank := true
+		for i in start..<content_end {
+			if !horizontal(inner[i]) {
+				blank = false
+				break
+			}
+		}
+		if !blank {
+			if len(indent) > content_end - start || inner[start:start + len(indent)] != indent {
+				return issue(token, "LIT006", "This line does not match the closing delimiter's indentation.", "Use the closing delimiter's exact spaces and tabs at the start of this line.")
+			}
+			if !decode_segment(writer, inner[start + len(indent):content_end], quoted, false) {
+				return issue(token, "LIT003", "The literal contains an invalid escape value.", "Use a byte value up to 255 or a Unicode value up to U+10FFFF.")
+			}
+		}
+		if line_end < end {
+			put(writer, '\n')
+		}
+		start = line_end + 1
+	}
+	return {}
+}
+
+@(private="package", require_results)
+text_process :: proc(snapshot: source.Snapshot, token: lexer.Token, output: []u8, publish: bool) -> (Text_Result, Error) {
+	text, error := token_text(snapshot, token)
+	if error != .None {
+		return {}, error
+	}
+	quote: u8
+	width := 1
+	#partial switch token.kind {
+	case .String, .Rune: quote = '"' if token.kind == .String else '\''
+	case .Raw_String: quote = '`'
+	case .Multiline_String: quote, width = '"', 3
+	case .Multiline_Raw_String: quote, width = '`', 3
+	case: return {}, .Invalid_Token
+	}
+	if len(text) < 2 * width {
+		return {}, .Invalid_Token
+	}
+	for i in 0..<width {
+		if text[i] != quote || text[len(text) - 1 - i] != quote {
+			return {}, .Invalid_Token
+		}
+	}
+	inner := text[width:len(text) - width]
+	writer := Bytes{output = output, publish = publish}
+	result: Text_Result
+	if token.kind == .Rune {
+		position := 0
+		ok := len(inner) > 0
+		value: rune
+		if ok && inner[0] == '\\' {
+			value, _, ok = escape_value(inner, &position)
+		} else if ok {
+			value, position = utf8.decode_rune(inner)
+		}
+		if !ok || position != len(inner) {
+			result.diagnostic = issue(token, "LIT003", "The rune does not contain a valid character value.", "Use one character or a valid numeric escape.")
+		} else {
+			result.rune_value = value
+			put_rune(&writer, value)
+		}
+	} else if width == 3 {
+		result.diagnostic = multiline(&writer, token, inner, quote == '"')
+	} else if !decode_segment(&writer, inner, quote == '"', quote == '`') {
+		result.diagnostic = issue(token, "LIT003", "The literal contains an invalid escape value.", "Use a byte value up to 255 or a Unicode value up to U+10FFFF.")
+	}
+	result.has_errors = len(result.diagnostic.code) > 0
+	if !result.has_errors {
+		result.byte_count = writer.count
+	}
+	return result, .None
+}
+
+@(require_results)
+measure_text :: proc(snapshot: source.Snapshot, token: lexer.Token) -> (Text_Result, Error) {
+	return text_process(snapshot, token, nil, false)
+}
+
+@(require_results)
+decode_text :: proc(snapshot: source.Snapshot, token: lexer.Token, output: []u8) -> (Text_Result, Error) {
+	required, error := measure_text(snapshot, token)
+	if error != .None || required.has_errors {
+		return required, error
+	}
+	if len(output) < required.byte_count {
+		return required, .Insufficient_Buffer
+	}
+	return text_process(snapshot, token, output, true)
+}

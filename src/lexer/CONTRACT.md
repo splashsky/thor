@@ -35,8 +35,9 @@ overlap. EOF is the empty span at byte length. A leading BOM is retained as triv
 LF and CRLF form newline tokens; a bare CR is whitespace. Line comments stop
 before newline bytes. Block comments retain nested delimiters and interior lines.
 No comments, directives, conditional declarations, or lexical errors are removed
-based on semantic reachability. `#` and `@` remain explicit symbols; `//+` comments
-are file-tag tokens. No directive or build-tag interpretation occurs here.
+based on semantic reachability. `@` and ordinary `#` remain explicit symbols;
+`#!` starts a line comment and `#+` a file-tag token ending at a slash or newline.
+`//+` is an ordinary line comment. No directive/build-tag interpretation occurs here.
 
 Numeric scanning preserves base-prefixed digit runs, decimal fractions/exponents,
 bit-pattern floats, and decimal imaginary suffixes. It follows token boundaries,

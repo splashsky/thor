@@ -1,6 +1,174 @@
 {
   "cases": [
     {
+      "id": "normalize_continuation",
+      "category": "normalization",
+      "path": "cases/normalize_continuation",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "3\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "normalize_block_comment",
+      "category": "normalization",
+      "path": "cases/normalize_block_comment",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "3\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "normalize_invalid_continuation",
+      "category": "normalization_rejection",
+      "path": "cases/normalize_invalid_continuation",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected a newline after"
+    },
+    {
+      "id": "normalize_continuation_comment",
+      "category": "normalization_rejection",
+      "path": "cases/normalize_continuation_comment",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected a newline after"
+    },
+    {
+      "id": "header_comment_forms",
+      "category": "lexical",
+      "path": "cases/header_comment_forms",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "literal_surrogates",
+      "category": "literal_values",
+      "path": "cases/literal_surrogates",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "3 65533 true\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "literal_multiline_values",
+      "category": "literal_values",
+      "path": "cases/literal_multiline_values",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "true true\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "literal_unicode_overflow",
+      "category": "literal_rejection",
+      "path": "cases/literal_unicode_overflow",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Invalid string literal"
+    },
+    {
+      "id": "literal_octal_overflow",
+      "category": "literal_rejection",
+      "path": "cases/literal_octal_overflow",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Invalid string literal"
+    },
+    {
+      "id": "literal_multiline_opening",
+      "category": "literal_rejection",
+      "path": "cases/literal_multiline_opening",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "must begin on the line after"
+    },
+    {
+      "id": "literal_multiline_indentation",
+      "category": "literal_rejection",
+      "path": "cases/literal_multiline_indentation",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "indentation of this line does not match"
+    },
+    {
+      "id": "literal_based_fraction",
+      "category": "literal_rejection",
+      "path": "cases/literal_based_fraction",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "got float"
+    },
+    {
+      "id": "literal_decimal_scaling",
+      "category": "literal_values",
+      "path": "cases/literal_decimal_scaling",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "true true\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "literal_raw_lines",
+      "category": "literal_values",
+      "path": "cases/literal_raw_lines",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
       "id": "lexical_comments",
       "category": "lexical",
       "path": "cases/lexical_comments",

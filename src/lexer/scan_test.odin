@@ -72,9 +72,15 @@ check_stream :: proc(t: ^testing.T, text: string, expected: []Kind, codes: []str
 @(test)
 trivia_retains_bom_crlf_comments_and_file_tags :: proc(t: ^testing.T) {
 	expected := [?]Kind{.Byte_Order_Mark, .Whitespace, .Newline, .File_Tag, .Newline, .Block_Comment, .Newline, .EOF}
-	check_stream(t, "\ufeff \t\r\n//+build linux\r\n/* outer /* inner */ end */\n", expected[:], trivia = true)
+	check_stream(t, "\ufeff \t\r\n#+build linux\r\n/* outer /* inner */ end */\n", expected[:], trivia = true)
 	empty := [?]Kind{.EOF}
 	check_stream(t, "", empty[:])
+}
+
+@(test)
+hash_comments_tags_and_slash_comments_are_distinct :: proc(t: ^testing.T) {
+	expected := [?]Kind{.Line_Comment, .Newline, .File_Tag, .Line_Comment, .Newline, .Line_Comment, .EOF}
+	check_stream(t, "#!/usr/bin/env compiler\n#+vet !tabs // comment\n//+build ignored", expected[:], trivia = true)
 }
 
 @(test)

@@ -4,6 +4,7 @@
     "source": [],
     "diagnostic": ["source"],
     "lexer": ["source", "diagnostic"],
+    "literal": ["source", "lexer", "diagnostic"],
     "syntax": ["source", "lexer"],
     "parser": ["source", "diagnostic", "lexer", "syntax"],
     "target": [],
@@ -16,16 +17,19 @@
     "linker": ["diagnostic", "target", "platform"],
     "platform": [],
     "observe": [],
-    "driver": ["identity", "source", "diagnostic", "lexer", "syntax", "parser", "semantic", "ir", "lower", "target", "machine", "codegen", "object", "linker", "platform", "observe"]
+    "driver": ["identity", "source", "diagnostic", "lexer", "literal", "syntax", "parser", "semantic", "ir", "lower", "target", "machine", "codegen", "object", "linker", "platform", "observe"]
   },
   "external_imports": {
     "source": ["core:mem", "core:unicode/utf8"],
     "diagnostic": ["core:unicode/utf8"],
-    "lexer": ["core:unicode", "core:unicode/utf8"]
+    "lexer": ["core:unicode", "core:unicode/utf8"],
+    "literal": ["core:unicode/utf8"]
   },
   "test_imports": {
     "source": ["core:testing"],
     "diagnostic": ["core:mem", "core:testing"],
-    "lexer": ["core:mem", "core:testing"]
+    "lexer": ["core:mem", "core:testing"],
+    "literal": ["core:mem", "core:testing"],
+    "parser": ["core:mem", "core:testing"]
   }
 }

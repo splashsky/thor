@@ -24,6 +24,12 @@ optional events, and `platform` supplies injected filesystem/process services.
 root. No stage imports it. There is no universal utility package or global
 compiler context.
 
+`literal` is a source/lexer/diagnostic seam for exact target-independent spelling
+decoding. Its caller-owned text and numeric descriptors avoid host-number rounding.
+Parser input normalization owns synthesized semicolons and continuation validation
+while retaining raw token origins. Neither seam evaluates types, chooses targets,
+or makes semantic liveness decisions.
+
 ## Boundary discipline
 
 Each package's `CONTRACT.md` identifies its public surface and its producer /

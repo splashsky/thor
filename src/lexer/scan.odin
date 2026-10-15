@@ -251,12 +251,11 @@ quoted :: proc(state: ^State) -> Kind {
 @(private="package", require_results)
 comment :: proc(state: ^State) -> Kind {
 	start := state.position
-	if begins(state, "//") {
-		kind := Kind.File_Tag if begins(state, "//+") else Kind.Line_Comment
+	if begins(state, "//") || begins(state, "#!") {
 		for state.position < len(state.text) && current(state) != '\n' && !begins(state, "\r\n") {
 			advance(state)
 		}
-		return kind
+		return .Line_Comment
 	}
 	take_ascii(state, 2)
 	depth := 1
@@ -314,7 +313,13 @@ next_kind :: proc(state: ^State) -> Kind {
 	if r == '\'' || r == '"' || r == '`' {
 		return quoted(state)
 	}
-	if begins(state, "//") || begins(state, "/*") {
+	if begins(state, "#+") {
+		for state.position < len(state.text) && current(state) != '\n' && current(state) != '/' && !begins(state, "\r\n") {
+			advance(state)
+		}
+		return .File_Tag
+	}
+	if begins(state, "//") || begins(state, "/*") || begins(state, "#!") {
 		return comment(state)
 	}
 	for size := min(3, len(state.text) - start); size > 0; size -= 1 {

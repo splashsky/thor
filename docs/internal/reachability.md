@@ -37,8 +37,9 @@ behavior; identical runtime output alone cannot prove that dead work was removed
 
 ## Current sequencing
 
-Source and diagnostic foundations are present. Lexing precedes parsing, semantics,
-typed IR, and a target/backend. Preserve lexical spans, comments, directives, and
+Source, diagnostics, raw lexing, parser input normalization, and exact literal
+decoding are present. Compilation-unit parsing precedes semantics, typed IR, and
+a target/backend. Preserve lexical spans, comments, directives, and
 all declarations so reachability analysis receives correct provenance. Establish
 the analysis seam alongside semantic and IR design before emission work; do not
 postpone it to a late performance milestone. There is no working compiler CLI or

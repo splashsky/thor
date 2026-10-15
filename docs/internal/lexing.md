@@ -31,8 +31,9 @@ runtime values; unit tests exercise our raw token/ownership contract.
 ## Remaining sequence
 
 The raw token stream does not synthesize semicolons or apply continuation rules.
-The next milestone is parser input normalization, literal decoding, and parsing
-compilation units/declarations with source-preserving recovery. Preserve these as
+Parser input normalization and literal decoding are implemented as separate seams;
+see `parser-input.md`. The next milestone is parsing compilation units/declarations
+with source-preserving recovery. Preserve these as
 explicit tested seams instead of adding typing or liveness guesses to lexing.
 
 There is no compiler CLI or end-to-end compatibility claim. Reference and harness

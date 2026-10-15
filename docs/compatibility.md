@@ -41,6 +41,10 @@ slash variants. No line-ending, whitespace, color, timing, or message filtering
 is applied. Raw streams are retained in base64 alongside normalized comparisons.
 Different diagnostic styles fail comparison visibly.
 
+Source byte fixtures use a binary Git attribute when actual CR/CRLF bytes are the
+subject of the test. Their source suffix remains configured normally; the attribute
+preserves test bytes across checkouts instead of normalizing them.
+
 Timeouts, missing tools/artifacts, unexpected exceptions, and compiler crashes
 are failures. Negative compiler exits are explicit (normally 1), so a crash is
 not treated as rejection. A successful build without an executable is a failure.
