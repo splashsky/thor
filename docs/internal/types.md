@@ -45,13 +45,15 @@ union assertions, accepted newline contexts, empty dynamic capacity, and intende
 type/cast/assertion rejections. Reference observations were probed locally; the
 [official parser](https://github.com/odin-lang/Odin/blob/master/src/parser.cpp)
 provides primary grammar context. All implementation and fixtures are original.
-Verification passes 18 component packages, 94 compiler tests, 23 tooling tests,
+At this milestone, verification passed 18 component packages, 94 compiler tests, 23 tooling tests,
 and 104 reference cases. Raw evidence stays under ignored `artifacts/` paths.
 
 ## Next sequence
 
-Aggregate and procedure type/literal bodies, composites, specialized constructors
-such as matrix/bit-set/bit-field, polymorphic forms, and directives still retain
+Basic aggregate bodies and composite literals are covered in `aggregates.md`.
+Procedure type/literal bodies, parameterized/tagged aggregate headers, unnamed
+struct fields, specialized constructors such as matrix/bit-set/bit-field,
+polymorphic forms, and directives still retain
 explicit counted grammar obligations. Implement those before expression lists,
 statement bodies, attribute attachment, package policy, and complete parse success.
 Then establish owned semantic values, name/type checking, typed IR with default

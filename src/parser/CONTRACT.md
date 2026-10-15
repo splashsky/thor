@@ -141,7 +141,7 @@ left; conditional alternatives associate right. Precedence follows seven levels,
 with unary above binary. Synthetic separators may be ignored within parentheses
 and immediately after unary `!`; explicit semicolons remain significant.
 
-Procedure/aggregate forms, specialized type constructors/directives, and other
+Procedure forms, parameterized/tagged aggregate headers, specialized type constructors/directives, and other
 operand grammar are retained as a single `Region` for the entire
 selection. Such a handoff publishes no expression ID, sets `region_count = 1`, and
 discards provisional operator findings while preserving upstream errors. This is
@@ -238,6 +238,49 @@ constructor parameters and operands remain in written order, including recovered
 structure. Missing children are omitted instead of creating invalid spans.
 Findings `PAR025` through `PAR029` distinguish missing types, trailing type tokens,
 brackets, explicit capacity separators, and destination parentheses.
+
+## Aggregate types and composite literals
+
+The same workspace and entry points parse basic struct, union, and enum types,
+typed composite suffixes, and bare brace literals in value positions. No new owner,
+allocation, import dependency, or global grammar context is introduced. The existing
+range, sizing, lifetime, error/region, cancellation, and atomic publication rules
+apply unchanged. Nested aggregates and composites use iterative frames.
+
+Struct bodies record named fields, comma-separated name lists, optional `using`,
+types, and optional string tags. A trailing name comma before ':' and a `using`
+declaration with multiple names are source errors. Field defaults are retained
+with an error rather than evaluated or discarded. Union bodies record type
+variants. Enum bodies record an optional base type and implicit or explicit case
+values. Parameterized/tagged/where headers, unnamed struct field forms, and nested
+grammar obligations hand off the whole selection as a counted region. Handoffs
+retain prior errors and discard provisional grammar findings, as above.
+
+Composite elements retain positional expressions or key/'='/value syntax. Keys
+can be names, map-key expressions, indices, or ranges; names and values are not
+resolved. Typed suffixes attach to the complete type expression before following
+postfix operators. Type-context frames stop before a literal body, so the element
+type in '[2]int{1, 2}' remains 'int'. Bare braces cannot start a type production.
+Grouping preserves the eligibility of a typed literal base; arbitrary value,
+pointer, context, and implicit-selector operands do not become literal types.
+
+Every field/element list owns its newline policy even inside an outer group.
+Commas separate entries, with one trailing comma allowed. A synthetic separator
+immediately before '}' is allowed; other newlines and explicit semicolons require
+a comma. Groups inside an element establish their own newline context. Composite
+element expressions permit ranges independently of the enclosing expression;
+subscripts still enforce their own range restriction. Enum base types permit a
+synthetic separator before their opening body brace. Findings `PAR030` through
+`PAR035` cover list separators/closers, aggregate bodies, trailing name commas,
+field defaults, and multiple `using` names. Missing operands/types reuse existing
+findings. Recovery preserves storage containment without invented tokens.
+
+Field/element order, all values and branches, source spans, and raw token origins
+remain explicit. Parsing does not authorize initialization/evaluation order,
+implicit allocation, file feature policy, uniqueness, mixing positional/keyed
+elements, range bounds, enum numbering, type identity, layout, or reachability.
+The driver must validate file policy; semantic checking owns value/type rules and
+effects. A clean grammar result alone cannot authorize execution or elimination.
 
 Reachability and dead-code elimination are default, first-class compiler capabilities. Parsing preserves source structure and reference-required errors independently of later liveness decisions.
 

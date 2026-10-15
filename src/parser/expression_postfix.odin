@@ -7,6 +7,7 @@ import "../syntax"
 expression_skips_newlines :: proc "contextless" (frame: ^Expression_Frame) -> bool {
 	#partial switch frame.phase {
 	case .Call_Next, .Call_Argument, .Call_Value, .Cast_Type, .Assert_Type: return false
+	case .Aggregate_Base, .List_Next, .List_Item, .List_Value, .Field_Type, .Field_Default: return false
 	case .Index_Start, .Index_First, .Index_Last: return true
 	}
 	return frame.allow_newlines

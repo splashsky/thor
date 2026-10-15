@@ -48,7 +48,9 @@ compatibility. A compiler CLI and complete grammar/semantic checking remain abse
 ## Next sequence
 
 Type constructors, casts, and typed assertions now have explicit syntax; see
-`types.md`. Aggregate/procedure/composite and specialized type forms still retain
+`types.md`. Basic aggregates/composites are covered in `aggregates.md`. Procedure
+forms, parameterized/tagged aggregate headers, unnamed struct fields, and
+specialized types still retain
 an explicit counted region for the entire selected expression. Resolve those forms,
 then expression lists, statement bodies, attributes/directives, package policy,
 and a complete parse-success boundary. Resolve names/types, own semantic values,

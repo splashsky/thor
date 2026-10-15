@@ -101,6 +101,20 @@ consumers retain the parser's separate error/region result. These nodes retain
 source provenance and do not select sizes, evaluate bounds, convert bits, or prune
 declarations.
 
+`Composite_Expression` has an optional type child then an `Element_List` whose
+range includes braces. Bare literals omit the type child. Positional elements
+are direct expressions; `Element_Value` has key/index/range expression, '='
+operator, then value. `Struct_Type`, `Union_Type`, and `Enum_Type` have keyword
+operator, optional enum base type, then a brace-delimited `Field_List`. Struct
+lists contain `Field_Declaration` nodes with optional 'using' operator,
+`Name_List`, ':' operator, type, any recovered default '=' and value, and optional
+literal tag, all in written order. `Name_List` retains individual `Name` children
+and comma tokens within its range. Union lists contain type nodes. Enum lists
+contain `Enum_Field` nodes with name expression and optional '=' operator/value.
+Missing children are omitted during recovery. Lists can be empty. Generic storage
+validation does not impose grammar arities, resolve names, map fields to storage,
+choose enum numbers, evaluate keys/values, or authorize implicit allocation.
+
 Reachability and dead-code elimination are default, first-class compiler capabilities. Syntax preserves declarations and source provenance; semantic liveness is represented explicitly downstream, never inferred by deleting syntax.
 
 Allowed dependencies are defined in `config/architecture.json`. Public additions

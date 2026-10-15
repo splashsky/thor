@@ -1,6 +1,131 @@
 {
   "cases": [
     {
+      "id": "aggregate_records",
+      "category": "aggregates",
+      "path": "cases/aggregate_records",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {"stdin": "", "arguments": [], "stdout": "5 4 sample true\n", "stderr": "", "exit": 0}
+    },
+    {
+      "id": "aggregate_enum_union",
+      "category": "aggregates",
+      "path": "cases/aggregate_enum_union",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {"stdin": "", "arguments": [], "stdout": "5 true 1\n9 true\n", "stderr": "", "exit": 0}
+    },
+    {
+      "id": "composite_indexed_ranges",
+      "category": "composites",
+      "path": "cases/composite_indexed_ranges",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {"stdin": "", "arguments": [], "stdout": "1 0 7 7 9 9\n3 0 5 3 3\n", "stderr": "", "exit": 0}
+    },
+    {
+      "id": "composite_effect_order",
+      "category": "composites",
+      "path": "cases/composite_effect_order",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {"stdin": "", "arguments": [], "stdout": "value 2\nvalue 1\nvalue 3\nvalue 4\nvalue 5\nvalue 6\nvalue 7\nvalue 8\nvalue 9\n1 2 4 4 3 5 7 9\n", "stderr": "", "exit": 0}
+    },
+    {
+      "id": "composite_lines",
+      "category": "composites",
+      "path": "cases/composite_lines",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {"stdin": "", "arguments": [], "stdout": "1 2 true 3\n", "stderr": "", "exit": 0}
+    },
+    {
+      "id": "composite_missing_comma",
+      "category": "composite_rejection",
+      "path": "cases/composite_missing_comma",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Expected a comma, got a newline",
+      "diagnostic_position": {"offset": 45, "line": 4, "column": 15}
+    },
+    {
+      "id": "aggregate_missing_comma",
+      "category": "aggregate_rejection",
+      "path": "cases/aggregate_missing_comma",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Expected a comma, got a newline",
+      "diagnostic_position": {"offset": 40, "line": 4, "column": 8}
+    },
+    {
+      "id": "aggregate_field_default",
+      "category": "aggregate_rejection",
+      "path": "cases/aggregate_field_default",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Default parameters are only allowed for procedures",
+      "diagnostic_position": {"offset": 42, "line": 3, "column": 29}
+    },
+    {
+      "id": "aggregate_using_names",
+      "category": "aggregate_rejection",
+      "path": "cases/aggregate_using_names",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot apply 'using' to more than one of the same type",
+      "diagnostic_position": {"offset": 76, "line": 4, "column": 38}
+    },
+    {
+      "id": "aggregate_name_comma",
+      "category": "aggregate_rejection",
+      "path": "cases/aggregate_name_comma",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Trailing comma before a colon is not allowed",
+      "diagnostic_position": {"offset": 33, "line": 3, "column": 20}
+    },
+    {
+      "id": "composite_pointer_base",
+      "category": "composite_rejection",
+      "path": "cases/composite_pointer_base",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Expected ';', got {",
+      "diagnostic_position": {"offset": 43, "line": 4, "column": 13}
+    },
+    {
+      "id": "composite_mixed_elements",
+      "category": "composite_rejection",
+      "path": "cases/composite_mixed_elements",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Mixture of 'field = value' and value elements",
+      "diagnostic_position": {"offset": 75, "line": 6, "column": 16}
+    },
+    {
+      "id": "composite_dynamic_policy",
+      "category": "composite_rejection",
+      "path": "cases/composite_dynamic_policy",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Compound literals of dynamic types are disabled by default",
+      "diagnostic_position": {"offset": 41, "line": 4, "column": 11}
+    },
+    {
       "id": "type_implicit_selector",
       "category": "type_rejection",
       "path": "cases/type_implicit_selector",

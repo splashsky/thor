@@ -63,6 +63,18 @@ contexts distinguish annotations, bounds, groups, and destination parentheses.
 Tests cover 2,000 pointer types, 1,000 casts, malformed inputs in both entry modes,
 and declaration type-region provenance. See `types.md` for scope and evidence.
 
+Basic struct/union/enum grammar and typed/bare composite literals now share the
+iterative grammar workspace. Named fields, tags, variants, enum bases/cases, and
+keyed/indexed/range elements retain source order and raw origins. Each list owns
+comma/newline policy; type frames stop before literal bodies. Focused recovery,
+capacity, ownership, provenance, deep-nesting, and generated-input tests cross the
+immutable storage seam. The reference corpus records layout, initializer effects,
+range values, file allocation policy, and intended rejections with source
+positions. See `aggregates.md` for exact scope and remaining grammar obligations.
+Verification passes 18 component checks, 108 compiler tests, 23 tooling tests,
+and 117 reference cases. Default first-class reachability/DCE still requires
+semantic roots, dependency graphs, and effect/trap preservation before removal.
+
 Source snapshots own copied names/bytes and line indexes behind opaque handles.
 They validate bounds and map offsets to scalar and byte columns, including EOF,
 CRLF, BOM, combining marks, and malformed bytes. Allocation-failure injection
@@ -79,7 +91,8 @@ Reference and self-test reports validate corpus expectations and harness behavio
 only. Candidate compatibility remains unmeasured until a distinct compiler is
 supplied. The corpus is a seed, not exhaustive evidence of language compliance.
 
-Next expand aggregate/procedure/composite grammar and specialized type forms, then
+Next expand procedure signatures/bodies, aggregate headers and unnamed fields,
+and specialized type forms, then
 expression lists and statement bodies. Attach attributes/directives with
 focused grammar and recovery tests before semantics and typed IR.
 Choose and document the first explicit target/ABI before encoding machine code.

@@ -48,6 +48,10 @@ subscript range rules; no shared mutable grammar mode crosses nested expressions
 The type entry point shares this explicit workspace and immutable publication seam.
 Type constructor parameters, cast destinations, and typed assertions retain syntax
 without deciding type identity, constant bounds, conversions, or target layouts.
+Aggregate fields and composite elements share the iterative grammar workspace and
+immutable publication seam. Local list context preserves comma/newline rules;
+named fields, tags, variants, enum bases, and keyed/range elements retain source
+order without imposing semantic initialization order or allocation policy.
 
 ## Boundary discipline
 

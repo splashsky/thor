@@ -68,6 +68,16 @@ Kind :: enum {
 	Type_Parameters,
 	Type_Argument,
 	Cast_Expression,
+	Composite_Expression,
+	Element_List,
+	Element_Value,
+	Struct_Type,
+	Union_Type,
+	Enum_Type,
+	Field_List,
+	Field_Declaration,
+	Name_List,
+	Enum_Field,
 	Invalid,
 }
 

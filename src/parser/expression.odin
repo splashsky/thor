@@ -20,6 +20,8 @@ Expression_Phase :: enum {
 	Index_Start, Index_First, Index_Last,
 	Type_Element, Type_Header, Type_Capacity, Type_Map_Key,
 	Cast_Type, Cast_Value, Assert_Type,
+	Aggregate_Base, List_Next, List_Item, List_Value,
+	Field_Type, Field_Default,
 }
 
 @(private="package")
@@ -30,6 +32,7 @@ Expression_Frame :: struct {
 	list_start, first, last, argument, argument_start, spread: int,
 	allow_newlines, allow_ranges, postfix, seen_spread, type_context: bool,
 	constructor: syntax.Kind,
+	field_type, field_equal: int,
 }
 
 @(private="package")
@@ -183,11 +186,13 @@ expression_parse :: proc(data: ^Expression_Data) {
 			for data.position < data.end && data.tokens[data.position].synthetic {data.position += 1}
 		}
 		kind := expression_peek(data)
+		if expression_aggregate_phase(data, frame, kind) {continue}
 		if expression_type_phase(data, frame, kind) {continue}
 		if expression_postfix_phase(data, frame, kind) {continue}
 		#partial switch frame.phase {
 		case .Operand:
 			frame.start = data.position
+			if expression_aggregate_operand(data, frame, kind) {continue}
 			if expression_type_operand(data, frame, kind) {continue}
 			if frame.type_context && ((expression_unary(kind) && kind != .Multiply) || kind == .Dot) {
 				expression_message(data, "PAR025", "A type is needed here.", "Write a type name or a type constructor.")
@@ -277,6 +282,12 @@ expression_parse :: proc(data: ^Expression_Data) {
 			frame.phase = .Tail
 			frame.postfix = false
 		case .Tail:
+			if kind == .Open_Brace && !frame.type_context && frame.postfix && expression_literal_type(data, frame.left) {
+				frame.constructor = .Composite_Expression
+				frame.operator, frame.middle = 0, 0
+				expression_body_start(data, frame)
+				continue
+			}
 			if frame.postfix && expression_postfix_tail(data, frame, kind) {continue}
 			precedence := expression_precedence(kind, frame.allow_ranges)
 			if precedence >= frame.minimum {
@@ -289,7 +300,7 @@ expression_parse :: proc(data: ^Expression_Data) {
 					frame.phase = .Binary
 					expression_push(data, precedence + 1, frame.allow_newlines, frame.allow_ranges)
 				}
-			} else if kind == .Open_Brace || kind == .Hash {
+			} else if kind == .Hash {
 				data.handoff = true
 			} else {
 				expression_finish(data, frame.left)
