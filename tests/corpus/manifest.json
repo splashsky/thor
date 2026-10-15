@@ -1,6 +1,336 @@
 {
   "cases": [
     {
+      "id": "loop_header_effects",
+      "category": "loop_statements",
+      "path": "cases/loop_header_effects",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "init 0\nlimit 3\nbody 0\npost 1\nlimit 3\nbody 1\npost 1\nlimit 3\nbody 2\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "loop_range_values",
+      "category": "loop_statements",
+      "path": "cases/loop_range_values",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "start\nend\nhalf 1\nend\nhalf 2\nend\nfull 1\nfull 2\nfull 3\n13 0\n14 1\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "loop_iteration_storage",
+      "category": "loop_statements",
+      "path": "cases/loop_iteration_storage",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "values\n3 0\n4 1\n11 13\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "loop_defer_control",
+      "category": "loop_statements",
+      "path": "cases/loop_defer_control",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "body 0\nleave 0\npost 0\nbody 1\nleave 1\ndone\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "loop_forms",
+      "category": "loop_statements",
+      "path": "cases/loop_forms",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "2\nmember\nstep 0\nstep 1\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "loop_statement_lines",
+      "category": "loop_statements",
+      "path": "cases/loop_statement_lines",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "0\n1\n3\n4\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "loop_initializer_only",
+      "category": "loop_statement_rejection",
+      "path": "cases/loop_initializer_only",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "without an explicit condition nor post statement is not allowed",
+      "diagnostic_position": {
+        "offset": 36,
+        "line": 4,
+        "column": 6
+      }
+    },
+    {
+      "id": "loop_missing_separator",
+      "category": "loop_statement_rejection",
+      "path": "cases/loop_missing_separator",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected ';', got {",
+      "diagnostic_position": {
+        "offset": 50,
+        "line": 4,
+        "column": 20
+      }
+    },
+    {
+      "id": "loop_initializer_newline",
+      "category": "loop_statement_rejection",
+      "path": "cases/loop_initializer_newline",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected ';', got newline",
+      "diagnostic_position": {
+        "offset": 42,
+        "line": 4,
+        "column": 12
+      }
+    },
+    {
+      "id": "loop_condition_newline",
+      "category": "loop_statement_rejection",
+      "path": "cases/loop_condition_newline",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected ';', got newline",
+      "diagnostic_position": {
+        "offset": 49,
+        "line": 4,
+        "column": 19
+      }
+    },
+    {
+      "id": "loop_statement_condition",
+      "category": "loop_statement_rejection",
+      "path": "cases/loop_statement_condition",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected 'boolean expression', found a simple statement",
+      "diagnostic_position": {
+        "offset": 72,
+        "line": 5,
+        "column": 26
+      }
+    },
+    {
+      "id": "loop_missing_binding",
+      "category": "loop_statement_rejection",
+      "path": "cases/loop_missing_binding",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Prefer 'for _ in' over 'for in'",
+      "diagnostic_position": {
+        "offset": 36,
+        "line": 4,
+        "column": 6
+      }
+    },
+    {
+      "id": "loop_binding_count",
+      "category": "loop_statement_rejection",
+      "path": "cases/loop_binding_count",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected a maximum of 2 identifiers, got 3",
+      "diagnostic_position": {
+        "offset": 42,
+        "line": 4,
+        "column": 12
+      }
+    },
+    {
+      "id": "loop_post_declaration",
+      "category": "loop_statement_rejection",
+      "path": "cases/loop_post_declaration",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'for' statement post statement must be a simple statement",
+      "diagnostic_position": {
+        "offset": 51,
+        "line": 4,
+        "column": 21
+      }
+    },
+    {
+      "id": "loop_do_line",
+      "category": "loop_statement_rejection",
+      "path": "cases/loop_do_line",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "must be on the same line as the for statement",
+      "diagnostic_position": {
+        "offset": 45,
+        "line": 5,
+        "column": 10
+      }
+    },
+    {
+      "id": "loop_do_block",
+      "category": "loop_statement_rejection",
+      "path": "cases/loop_do_block",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected a normal statement rather than a block statement",
+      "diagnostic_position": {
+        "offset": 44,
+        "line": 4,
+        "column": 14
+      }
+    },
+    {
+      "id": "loop_missing_body",
+      "category": "loop_statement_rejection",
+      "path": "cases/loop_missing_body",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected '{', got 'return'",
+      "diagnostic_position": {
+        "offset": 41,
+        "line": 4,
+        "column": 11
+      }
+    },
+    {
+      "id": "loop_false_checking",
+      "category": "loop_statement_rejection",
+      "path": "cases/loop_false_checking",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Undeclared name: missing_symbol",
+      "diagnostic_position": {
+        "offset": 43,
+        "line": 4,
+        "column": 13
+      }
+    },
+    {
+      "id": "loop_initializer_scope",
+      "category": "loop_statement_rejection",
+      "path": "cases/loop_initializer_scope",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Undeclared name: i",
+      "diagnostic_position": {
+        "offset": 66,
+        "line": 5,
+        "column": 6
+      }
+    },
+    {
+      "id": "loop_membership_binding",
+      "category": "loop_statement_rejection",
+      "path": "cases/loop_membership_binding",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "shadows a previous declaration which might be ambiguous",
+      "diagnostic_position": {
+        "offset": 68,
+        "line": 6,
+        "column": 6
+      }
+    },
+    {
+      "id": "loop_not_in_header",
+      "category": "loop_statement_rejection",
+      "path": "cases/loop_not_in_header",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected '{', got 'not_in'",
+      "diagnostic_position": {
+        "offset": 70,
+        "line": 6,
+        "column": 8
+      }
+    },
+    {
       "id": "conditional_header_effects",
       "category": "conditional_statements",
       "path": "cases/conditional_header_effects",

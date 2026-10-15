@@ -100,6 +100,9 @@ Kind :: enum {
 	When_Statement,
 	Condition,
 	Do_Body,
+	For_Statement,
+	Range_For_Statement,
+	Iteration_Clause,
 	Invalid,
 }
 

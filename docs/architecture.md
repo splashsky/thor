@@ -68,6 +68,11 @@ establish their own expression context. Initializers, conditions, braced or 'do'
 bodies, and every written alternative retain explicit roles. Semantic analysis
 determines runtime branch scopes and selected 'when' declaration visibility;
 syntax storage and default DCE cannot select branches or erase required checking.
+Loop headers retain initializer, condition, post, binding, and iteration input
+roles. Per-frame membership context distinguishes iteration from grouped value
+expressions. Semantic analysis establishes scopes, checking obligations, numeric
+bound and collection evaluation, and defer/continue/post/break edges before
+lowering or default liveness; written node order is not an effect schedule.
 
 ## Boundary discipline
 

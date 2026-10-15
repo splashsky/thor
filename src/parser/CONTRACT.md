@@ -396,7 +396,7 @@ constants require one written value per name. Mutable declarations can retain a
 single multi-valued initializer. Empty, return, and nested defer statements are
 invalid direct operands of 'defer'; deferred declarations require semantic checks.
 
-Loop/switch and labeled statements, attributes/directives, foreign or
+Switch and labeled statements, attributes/directives, foreign or
 import forms, and other opaque productions hand off the entire body as one counted
 `Region`, without a body handle or provisional grammar findings. Prior errors
 remain set. Nested procedure literals keep their own counted body regions while
@@ -456,6 +456,50 @@ block is not by itself a scope-policy decision. Every branch remains syntax for
 required checking: inactive 'when' syntax is checked, while its semantic checking
 differs from a runtime 'if' branch. Constant evaluation, branch selection, effect
 ordering, style policy, and liveness remain separate explicit stages.
+
+## Loop statements
+
+The body entry point records 'for' with an absent or written condition, a
+three-part header, or an 'in' iteration clause. Iteration can follow an optional
+simple-statement initializer and explicit ';'. Initializers, conditions, post
+statements, binding expression lists, 'in', iterable/range expressions, separators,
+and bodies have distinct roles in source order. No implicit condition or value is
+invented. Braced and single-statement 'do' bodies retain all written statements,
+including statements following exits and nested procedure-body obligations.
+
+Loop frames reuse the same explicit workspace, capacity limits, failure-atomic
+outputs, borrowed source/token lifetimes, allocation-free measurement/parsing,
+determinism, exclusive scratch access, and cancellation between calls. No public
+owner, procedure, import allowance, hidden mode, or allocator is added. Frame-local
+header context stops literal suffixes before body braces. At the header level,
+'in' separates bindings from iteration input; 'not_in' cannot replace it. Unary,
+binary, conditional, and cast operands inherit this context. Groups, calls, and
+subscripts establish their own value context, allowing membership expressions
+within them. An iteration input permits '..<' and '..=' ranges. Range permission
+does not override nested subscript grammar.
+
+Three-part headers require two explicit semicolons, including empty condition or
+post slots. A written initializer cannot be followed by both an absent condition
+and an absent post statement. Synthetic separators can precede braced bodies, but
+cannot replace header separators. A loop 'do' body must start on the same source
+line as 'for' and contain one non-empty statement rather than a block. Its child
+retains ordinary statement terminator rules. Configured style/disallow-do policy
+is validated separately.
+
+Findings `PAR061` through `PAR065` identify absent iteration bindings, header
+separator constraints, invalid condition statements, initializer-only headers,
+and absent bodies. Inner operand/list and 'do' findings retain their existing
+codes. Recovery can omit missing children or retain invalid condition statements
+and binding expressions with findings; storage validity never implies source
+validity. Opaque headers/bodies hand off the whole body selection; nested procedure
+regions remain counted even with otherwise parsed loop grammar.
+
+Binding validity/count, shadowing, scope, iterable types, post-statement validity,
+assignability, branch targets, effects, and unreachable-code checking require
+separate semantic validation. All written loop syntax remains available even for
+literal-false conditions. Numeric bound evaluation, collection evaluation, defer
+timing, continue/post edges, break exits, and traps must be established before
+lowering or liveness transformation; syntax child order is not an effect schedule.
 
 Reachability and dead-code elimination are default, first-class compiler capabilities. Parsing preserves source structure and reference-required errors independently of later liveness decisions.
 

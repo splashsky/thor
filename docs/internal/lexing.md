@@ -35,7 +35,8 @@ Parser input normalization and literal decoding are implemented as separate seam
 see `parser-input.md`. Structural declaration outlines and selected expression/type
 grammar now consume normalized tokens; see `syntax-outlines.md`, `expressions.md`,
 `postfix.md`, `types.md`, `aggregates.md`, `procedures.md`, and `bodies.md`.
-Conditional header context is covered in `conditionals.md`. Expand remaining
+Conditional header context is covered in `conditionals.md` and loop headers
+in `loops.md`. Expand remaining
 control-flow statements and type/header forms with source-preserving
 recovery. Preserve these as
 explicit tested seams instead of adding typing or liveness guesses to lexing.

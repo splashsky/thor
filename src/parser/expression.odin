@@ -27,6 +27,8 @@ Expression_Phase :: enum {
 	Statement_Start, Statement_Block_Next, Statement_Block_Append,
 	Statement_List, Statement_Declaration_Type, Statement_Defer,
 	Conditional_Initial, Conditional_Value, Conditional_Then, Conditional_Else,
+	Loop_Initial, Loop_Condition, Loop_Post, Loop_Iteration, Loop_Body,
+	Statement_Iteration,
 }
 
 @(private="package")
@@ -35,12 +37,13 @@ Expression_Frame :: struct {
 	minimum: int,
 	start, left, operator, middle, separator: int,
 	list_start, first, last, argument, argument_start, spread: int,
-	allow_newlines, allow_ranges, postfix, seen_spread, type_context, header_context: bool,
+	allow_newlines, allow_ranges, postfix, seen_spread, type_context, header_context, stop_in: bool,
 	constructor: syntax.Kind,
 	field_type, field_equal: int,
 	procedure: Procedure_Frame,
 	statement: Statement_Frame,
 	conditional: Conditional_Frame,
+	loop: Loop_Frame,
 }
 
 @(private="package")
@@ -169,8 +172,8 @@ expression_node :: proc(data: ^Expression_Data, kind: syntax.Kind, start, end: i
 }
 
 @(private="package")
-expression_push :: proc(data: ^Expression_Data, minimum: int, allow_newlines, allow_ranges: bool, type_context := false, header_context := false) {
-	data.frames[data.depth] = Expression_Frame{minimum = minimum, start = data.position, allow_newlines = allow_newlines, allow_ranges = allow_ranges, type_context = type_context, header_context = header_context}
+expression_push :: proc(data: ^Expression_Data, minimum: int, allow_newlines, allow_ranges: bool, type_context := false, header_context := false, stop_in := false) {
+	data.frames[data.depth] = Expression_Frame{minimum = minimum, start = data.position, allow_newlines = allow_newlines, allow_ranges = allow_ranges, type_context = type_context, header_context = header_context, stop_in = stop_in}
 	data.depth += 1
 }
 
@@ -202,6 +205,7 @@ expression_parse :: proc(data: ^Expression_Data, snapshot: source.Snapshot) {
 			for data.position < data.end && data.tokens[data.position].synthetic {data.position += 1}
 		}
 		kind := expression_peek(data)
+		if expression_loop_phase(data, frame, kind, snapshot) {continue}
 		if expression_conditional_phase(data, frame, kind, snapshot) {continue}
 		if expression_statement_phase(data, frame, kind) {continue}
 		if expression_procedure_phase(data, frame, kind) {continue}
@@ -231,7 +235,7 @@ expression_parse :: proc(data: ^Expression_Data, snapshot: source.Snapshot) {
 				if kind == .Not {
 					for data.position < data.end && data.tokens[data.position].synthetic {data.position += 1}
 				}
-				expression_push(data, 8, frame.allow_newlines, frame.allow_ranges, header_context = frame.header_context)
+				expression_push(data, 8, frame.allow_newlines, frame.allow_ranges, header_context = frame.header_context, stop_in = frame.stop_in)
 			} else if kind == .Open_Paren {
 				data.position += 1
 				frame.phase = .Group
@@ -300,7 +304,7 @@ expression_parse :: proc(data: ^Expression_Data, snapshot: source.Snapshot) {
 				expression_message(data, "PAR016", "The conditional expression needs its alternative separator.", "Use ':' after a '?' branch, or 'else' after an 'if' or 'when' condition.")
 			}
 			frame.phase = .Last
-			expression_push(data, 1, frame.allow_newlines, frame.allow_ranges, header_context = frame.header_context)
+			expression_push(data, 1, frame.allow_newlines, frame.allow_ranges, header_context = frame.header_context, stop_in = frame.stop_in)
 		case .Last:
 			children := [?]int{frame.left, frame.operator, frame.middle, frame.separator, data.returned}
 			frame.left = expression_node(data, .Conditional_Expression, frame.start, data.position, children[:])
@@ -315,15 +319,16 @@ expression_parse :: proc(data: ^Expression_Data, snapshot: source.Snapshot) {
 			}
 			if frame.postfix && expression_postfix_tail(data, frame, kind) {continue}
 			precedence := expression_precedence(kind, frame.allow_ranges)
+			if frame.stop_in && (kind == .Kw_In || kind == .Kw_Not_In) {precedence = 0}
 			if precedence >= frame.minimum {
 				frame.operator = expression_node(data, .Operator, data.position, data.position + 1)
 				data.position += 1
 				if kind == .Question || kind == .Kw_If || kind == .Kw_When {
 					frame.phase = .Middle
-					expression_push(data, 1, frame.allow_newlines, frame.allow_ranges, header_context = frame.header_context)
+					expression_push(data, 1, frame.allow_newlines, frame.allow_ranges, header_context = frame.header_context, stop_in = frame.stop_in)
 				} else {
 					frame.phase = .Binary
-					expression_push(data, precedence + 1, frame.allow_newlines, frame.allow_ranges, header_context = frame.header_context)
+					expression_push(data, precedence + 1, frame.allow_newlines, frame.allow_ranges, header_context = frame.header_context, stop_in = frame.stop_in)
 				}
 			} else if kind == .Hash {
 				data.handoff = true

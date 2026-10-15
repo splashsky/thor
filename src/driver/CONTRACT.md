@@ -41,6 +41,14 @@ checking/visibility, configured style policy, and subsequent liveness remain
 separate obligations. Header and branch literals decode through raw origins into
 caller storage independently of artifact/source/scratch cleanup.
 
+Loop body artifacts retain initializer, condition, post, iteration input/bindings,
+and body roles without assigning an evaluation schedule. Nested procedure regions
+and literal errors remain independent obligations. Numeric-range bound checking,
+collection evaluation, defer/continue/post/break effects, branch targets, binding
+scope/shadowing, and literal-false body checking require semantic validation before
+lowering and default liveness. Decoded loop literals retain caller-owned buffers
+independently of body artifacts, source snapshots, and grammar workspace reuse.
+
 Reachability and dead-code elimination are default, first-class compiler capabilities in every normal build mode. The driver supplies explicit roots and sequences validated analyses before emission; debug output and optimization level cannot silently disable semantic liveness.
 
 Allowed dependencies are defined in `config/architecture.json`. Public additions

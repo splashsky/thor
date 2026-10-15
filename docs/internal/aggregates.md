@@ -75,7 +75,8 @@ compiler CLI or end-to-end candidate compatibility measurement exists.
 Procedure signatures and separate counted body regions are covered in
 `procedures.md`; basic statement bodies and region consumption are covered in
 `bodies.md`; conditional headers are covered in `conditionals.md`.
-Add loop, switch, and labeled statements with explicit ownership.
+Loop headers are covered in `loops.md`.
+Add switch and labeled statements with explicit ownership.
 Extend aggregate headers, unnamed field forms,
 specialized type constructors, polymorphism, attributes, and directives before
 claiming full parse success. Then establish owned semantic values, name/type and

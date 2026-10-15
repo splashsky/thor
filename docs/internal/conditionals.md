@@ -34,7 +34,7 @@ snapshot through the call without retaining it in scratch. `PAR055` through
 Configured style and disallow-do policy remain driver obligations.
 
 All written branches remain syntax, including nested procedure-body regions.
-Opaque loop/switch/labeled and directive productions still cause whole-body
+Opaque switch/labeled and directive productions still cause whole-body
 handoff, retaining prior errors and one counted grammar obligation. A nonzero
 handle, clean syntax storage, or literal condition never authorizes semantic use
 or branch removal. Runtime branch scopes differ from selected 'when' declaration
@@ -69,7 +69,8 @@ candidate-versus-reference compatibility measurement exists.
 
 ## Next sequence
 
-Add loops, switches, and labels with explicit header, scope, and exit structure.
+Loop headers and body grammar are covered in `loops.md`.
+Add switches and labels with explicit header, scope, and exit structure.
 Extend polymorphic signatures, aggregate headers/unnamed fields, specialized
 types, attributes/directives, and file/package policy before full parse success.
 Establish owned semantic values and name/type/control-flow checking before typed

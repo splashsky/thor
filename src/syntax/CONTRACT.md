@@ -173,6 +173,24 @@ absent. Nodes preserve every written branch and its role; they do not resolve
 initializer visibility, determine runtime or compile-time scope, evaluate/select
 branches, schedule effects, or prune unreachable syntax.
 
+`For_Statement` has 'for' operator, optional initializer statement and first ';'
+operator, optional `Condition`, optional second ';' operator, optional post
+statement, and body. Absent header slots have no invented expression. A condition
+has the conditional grammar's expression layout; recovery may retain an invalid
+statement in its position with findings. Written separators distinguish empty
+three-part slots from a condition-only or headerless loop.
+
+`Range_For_Statement` has 'for' operator, optional initializer and ';' operator,
+`Iteration_Clause`, and body. `Iteration_Clause` has a binding `Expression_List`,
+'in' operator, and one input expression, which may be a `Range_Expression`.
+Bindings preserve unary address markers and original expressions for separate
+semantic validation, without converting them to declarations or inventing names.
+Recovery can omit missing bindings/input or other children with producer findings.
+Both loop forms use `Block_Statement` or `Do_Body` bodies and retain all written
+statements and nested regions. These layouts do not resolve scopes/targets,
+validate binding types/counts/shadowing or post statements, schedule bound or
+collection evaluation, infer loop execution, or remove any syntax.
+
 Reachability and dead-code elimination are default, first-class compiler capabilities. Syntax preserves declarations and source provenance; semantic liveness is represented explicitly downstream, never inferred by deleting syntax.
 
 Allowed dependencies are defined in `config/architecture.json`. Public additions

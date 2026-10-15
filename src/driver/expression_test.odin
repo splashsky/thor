@@ -303,3 +303,52 @@ compile_time_conditional_syntax_keeps_obligations_from_every_written_branch :: p
 	for node in nodes[:result.node_count] {if node.kind == .Region {count += 1}}
 	testing.expect_value(t, count, 2)
 }
+
+@(test)
+loop_header_and_range_literals_keep_owned_digits_and_nested_body_obligations :: proc(t: ^testing.T) {
+	p: Expression_Pipeline
+	defer destroy_expression_pipeline(&p)
+	if !expression_pipeline(t, "proc(){for i:=0x20; i<0x22; i+=1 {nested::proc(){}; for x in 2..<4 {}}}", &p) {return}
+	signature, _ := syntax.first_child(p.tree, p.result.expression)
+	region, _ := syntax.next_sibling(p.tree, signature)
+	selected, _ := syntax.node(p.tree, region)
+	file, _ := syntax.node(p.tree, 1)
+	nodes: [128]syntax.Node
+	messages: [16]diagnostic.Message
+	result, error := parser.parse_body(p.snapshot, p.tokens[:int(file.tokens.end)], selected.tokens, p.workspace, false, nodes[:], messages[:])
+	if !testing.expect_value(t, error, parser.Expression_Error.None) {return}
+	testing.expect(t, !result.has_errors)
+	testing.expect_value(t, result.region_count, 1)
+	tree, tree_error := syntax.create_tree(p.snapshot, p.tokens[:int(file.tokens.end)], nodes[:result.node_count], context.allocator)
+	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&tree)
+	storage: [5][8]u8
+	values: [5]literal.Number
+	count, loops, regions := 0, 0, 0
+	for node in nodes[:result.node_count] {
+		if node.kind == .For_Statement || node.kind == .Range_For_Statement {loops += 1}
+		if node.kind == .Region {regions += 1}
+		if node.kind != .Literal_Expression {continue}
+		if !testing.expect(t, count < len(values)) {return}
+		token, _ := syntax.token(tree, node.tokens.start)
+		raw := p.raw[int(token.origin)]
+		testing.expect_value(t, raw.span, node.span)
+		decoded, value_error := literal.decode_number(p.snapshot, raw, storage[count][:])
+		testing.expect_value(t, value_error, literal.Error.None)
+		testing.expect(t, !decoded.has_errors)
+		values[count] = decoded.number
+		count += 1
+	}
+	syntax.destroy_tree(&tree)
+	destroy_expression_pipeline(&p)
+	testing.expect_value(t, count, 5)
+	testing.expect_value(t, loops, 2)
+	testing.expect_value(t, regions, 1)
+	testing.expect_value(t, values[0].base, u8(16))
+	testing.expect_value(t, values[0].digits[0], u8(2))
+	testing.expect_value(t, values[0].digits[1], u8(0))
+	testing.expect_value(t, values[1].base, u8(16))
+	testing.expect_value(t, values[1].digits[0], u8(2))
+	testing.expect_value(t, values[1].digits[1], u8(2))
+	for digit, i in ([?]u8{1, 2, 4}) {testing.expect_value(t, values[i + 2].digits[0], digit)}
+}

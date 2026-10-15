@@ -42,7 +42,7 @@ return, and nested defer operands are syntax errors. Deferred declarations,
 unreachable statements, unused expressions, labels, assignability, type rules,
 feature policy, and effect scheduling require semantic/driver checking.
 
-Loop/switch and labeled statements, attributes/directives, foreign
+Switch and labeled statements, attributes/directives, foreign
 and import constructs, and other opaque grammar still retain the entire selected
 body as one counted region. Whole-selection handoff discards provisional nodes
 and findings while preserving prior source errors. No clean result or nonzero body
@@ -81,7 +81,8 @@ CLI or candidate-versus-reference compatibility measurement exists.
 ## Next sequence
 
 Conditional statements and their header contexts are covered in `conditionals.md`.
-Add loop, switch, and labeled statement grammar with explicit scope,
+Loop headers and body grammar are covered in `loops.md`.
+Add switch and labeled statement grammar with explicit scope,
 header-expression context, and exit structure. Extend polymorphic signatures,
 aggregate headers/unnamed fields, specialized types, attributes/directives, and
 file/package policy before full parse success. Establish owned semantic values,

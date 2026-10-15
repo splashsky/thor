@@ -105,9 +105,21 @@ independent. Recovery and deep/generated inputs cross immutable syntax storage;
 driver tests preserve literal ownership and nested body obligations. Reference
 cases distinguish effects, scope visibility, and inactive-branch checking.
 See `conditionals.md` for exact scope and required semantic distinctions.
-Verification passes 18 component checks, 154 compiler tests, 23 tooling tests,
+The conditional milestone passed 18 component checks, 154 compiler tests, 23 tooling tests,
 and 176 reference cases. Default first-class reachability/DCE must preserve
 runtime 'if' checking and selected 'when' semantics independently of syntax retention.
+
+Loop statements now retain headerless/condition, three-part, and iteration forms,
+including iteration initializers, explicit separators, and braced/'do' bodies.
+Frame-local membership context distinguishes iteration bindings from nested value
+expressions. Recovery, deep/generated inputs, buffer atomicity, and raw-origin
+literal ownership cross immutable syntax and driver seams. Reference cases record
+header/defer/continue/post/break effects, repeated numeric upper-bound evaluation,
+collection input evaluation, binding rules, and checking of literal-false bodies.
+See `loops.md` for scope and semantic obligations. Verification passes 18 component
+checks, 165 compiler tests, 23 tooling tests, and 197 reference cases. Default
+first-class reachability/DCE must preserve required checking, bound effects, and
+validated loop control flow before removing any syntax or typed operations.
 
 Source snapshots own copied names/bytes and line indexes behind opaque handles.
 They validate bounds and map offsets to scalar and byte columns, including EOF,
@@ -125,7 +137,7 @@ Reference and self-test reports validate corpus expectations and harness behavio
 only. Candidate compatibility remains unmeasured until a distinct compiler is
 supplied. The corpus is a seed, not exhaustive evidence of language compliance.
 
-Next add loop, switch, and labeled statements, then extend
+Next add switch and labeled statements, then extend
 polymorphic signatures, aggregate headers and unnamed fields, and specialized types.
 Attach attributes/directives with focused grammar and recovery tests before
 semantics and typed IR.
