@@ -396,7 +396,7 @@ constants require one written value per name. Mutable declarations can retain a
 single multi-valued initializer. Empty, return, and nested defer statements are
 invalid direct operands of 'defer'; deferred declarations require semantic checks.
 
-Switch and labeled statements, attributes/directives, foreign or
+Labeled statements, attributes/directives, foreign or
 import forms, and other opaque productions hand off the entire body as one counted
 `Region`, without a body handle or provisional grammar findings. Prior errors
 remain set. Nested procedure literals keep their own counted body regions while
@@ -500,6 +500,51 @@ separate semantic validation. All written loop syntax remains available even for
 literal-false conditions. Numeric bound evaluation, collection evaluation, defer
 timing, continue/post edges, break exits, and traps must be established before
 lowering or liveness transformation; syntax child order is not an effect schedule.
+
+## Switch statements
+
+The body entry point records value and type switches, headerless value switches,
+value-switch initializers separated by explicit ';', and ordered case clauses.
+Each case retains its keyword, optional comma-separated values, ':' operator, and
+ordered statements. An absent value list denotes written default syntax; an empty
+case has no invented statement or body node. Switch braces and case-body roles
+are distinct from ordinary block syntax. Every case remains present, including
+unmatched cases, duplicate-looking cases/defaults, and statements after exits.
+
+The same four-allocation workspace, sizing limits, read-only borrowed inputs,
+exclusive scratch access, caller-owned outputs, atomic failures, determinism,
+allocation-free calls, and cancellation between calls apply. No owner, public
+procedure, import allowance, target policy, or global grammar mode is added.
+Value headers retain optional initializer/separator and `Switch_Value` roles.
+'name in value' retains a distinct type-switch binding/input clause; it does not
+follow a value-switch initializer. An empty leading initializer is invalid.
+Header brace/membership context follows the loop header rules, while groups,
+calls, and subscripts establish nested value contexts. Value cases permit ranges
+and composites; type cases do not permit top-level range operators. Type-case
+expressions remain syntax until semantic checking establishes that they denote
+types. Case grammar does not recognize built-in types by spelling.
+
+Synthetic separators can precede switch braces but cannot replace initializer
+separators or appear between case values and ':'. A comma continues a case value
+list across a newline; a trailing comma still requires an operand. Case statements
+retain ordinary separator rules. A switch requires braces rather than 'do'.
+Findings `PAR066` through `PAR071` identify invalid switch-value statements,
+missing type bindings, missing case colons, absent bodies, statements outside
+case clauses, and missing closing braces. Initializer and inner-grammar errors
+reuse their existing codes. Case keywords synchronize recovery across incomplete
+expressions, lists, calls, signatures, and blocks without making malformed input
+valid. Empty missing bodies may be omitted; rejected case-range tails can remain
+`Invalid` children in their case value list. Recovery must advance a token or
+complete a frame, including when a type operand fails without consuming input.
+
+Opaque header/case/body productions still hand off the entire body selection,
+discarding provisional findings and preserving prior errors. Nested procedure
+regions remain counted across every written case. Distinct grammar, storage,
+literal, and semantic obligations remain necessary before compilation. Duplicate
+case/default checks, binding validity/counts, type coverage, case scopes, branch
+targets, fallthrough restrictions, checking of unmatched cases, evaluation order,
+defer effects, and liveness require separate validation. Written child order and
+a literal switch value do not authorize branch selection, hoisting, or removal.
 
 Reachability and dead-code elimination are default, first-class compiler capabilities. Parsing preserves source structure and reference-required errors independently of later liveness decisions.
 

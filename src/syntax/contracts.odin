@@ -103,6 +103,13 @@ Kind :: enum {
 	For_Statement,
 	Range_For_Statement,
 	Iteration_Clause,
+	Switch_Statement,
+	Type_Switch_Statement,
+	Switch_Value,
+	Type_Switch_Clause,
+	Switch_Body,
+	Case_Clause,
+	Case_Body,
 	Invalid,
 }
 

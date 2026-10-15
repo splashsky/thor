@@ -49,6 +49,15 @@ scope/shadowing, and literal-false body checking require semantic validation bef
 lowering and default liveness. Decoded loop literals retain caller-owned buffers
 independently of body artifacts, source snapshots, and grammar workspace reuse.
 
+Switch artifacts retain all headers, bindings, cases/defaults, and written branch
+statements. The driver keeps nested procedure-body regions and literal findings
+independent of the outer body's grammar result. Duplicate/default/type-coverage
+checks, unmatched-case checking, binding/scope rules, branch targets, case-value
+evaluation, and fallthrough/defer/loop effects must be validated before lowering
+and default liveness. A literal header or a written default does not authorize
+discarding other cases. Switch and case literals decode through raw origins into
+caller-owned buffers independently of artifact, source, and scratch lifetimes.
+
 Reachability and dead-code elimination are default, first-class compiler capabilities in every normal build mode. The driver supplies explicit roots and sequences validated analyses before emission; debug output and optimization level cannot silently disable semantic liveness.
 
 Allowed dependencies are defined in `config/architecture.json`. Public additions

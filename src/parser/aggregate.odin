@@ -91,16 +91,22 @@ expression_body_complete :: proc(data: ^Expression_Data, frame: ^Expression_Fram
 
 @(private="package")
 expression_body_append :: proc(data: ^Expression_Data, frame: ^Expression_Frame, item: int) {
-	if item != 0 {
-		if frame.last == 0 {frame.first = item} else {data.nodes[frame.last - 1].next = item}
-		data.nodes[item - 1].next = 0
-		frame.last = item
-	}
+	value := item
 	kind := expression_peek(data)
+	if value == 0 && data.position == frame.argument_start && kind != .EOF && kind != .Close_Brace && kind != .Close_Paren && kind != .Close_Bracket && kind != .Kw_Case && kind != .Comma && kind != .Semicolon {
+		value = expression_node(data, .Invalid, data.position, data.position + 1)
+		data.position += 1
+	}
+	if value != 0 {
+		if frame.last == 0 {frame.first = value} else {data.nodes[frame.last - 1].next = value}
+		data.nodes[value - 1].next = 0
+		frame.last = value
+	}
+	kind = expression_peek(data)
 	if kind == .Comma {
 		data.position += 1
 		frame.phase = .List_Next
-	} else if kind == .Close_Brace || kind == .EOF || kind == .Close_Paren || kind == .Close_Bracket {
+	} else if kind == .Close_Brace || kind == .EOF || kind == .Close_Paren || kind == .Close_Bracket || kind == .Kw_Case {
 		expression_body_complete(data, frame)
 	} else if kind == .Semicolon {
 		point := data.position
@@ -173,7 +179,7 @@ expression_aggregate_phase :: proc(data: ^Expression_Data, frame: ^Expression_Fr
 		expression_aggregate_header(data, frame)
 		return true
 	case .List_Next:
-		if kind == .Close_Brace || kind == .EOF || kind == .Close_Paren || kind == .Close_Bracket {
+		if kind == .Close_Brace || kind == .EOF || kind == .Close_Paren || kind == .Close_Bracket || kind == .Kw_Case {
 			expression_body_complete(data, frame)
 		} else if kind == .Hash || kind == .At || kind == .Dollar || kind == .Kw_Where {
 			data.handoff = true

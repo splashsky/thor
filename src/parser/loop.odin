@@ -15,12 +15,6 @@ loop_body_token :: proc "contextless" (kind: lexer.Kind) -> bool {
 }
 
 @(private="package", require_results)
-loop_separator :: proc "contextless" (data: ^Expression_Data) -> bool {
-	if expression_peek(data) != .Semicolon {return false}
-	return !data.tokens[data.position].synthetic || data.position + 1 >= data.end || data.tokens[data.position + 1].kind != .Open_Brace
-}
-
-@(private="package", require_results)
 loop_condition :: proc(data: ^Expression_Data, node: int) -> int {
 	if node == 0 {return 0}
 	if data.nodes[node - 1].node.kind != .Expression_Statement {
@@ -118,7 +112,7 @@ expression_loop_phase :: proc(data: ^Expression_Data, frame: ^Expression_Frame, 
 		if initial != 0 && data.nodes[initial - 1].node.kind == .Iteration_Clause {
 			l.iteration = initial
 			loop_body_start(data, frame, snapshot)
-		} else if loop_separator(data) {
+		} else if statement_header_separator(data) {
 			l.initializer = initial
 			if data.tokens[data.position].synthetic {
 				expression_message(data, "PAR062", "The loop initializer needs an explicit ';' after it.", "Write ';' between the initializer and condition.")

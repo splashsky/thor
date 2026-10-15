@@ -29,6 +29,8 @@ Expression_Phase :: enum {
 	Conditional_Initial, Conditional_Value, Conditional_Then, Conditional_Else,
 	Loop_Initial, Loop_Condition, Loop_Post, Loop_Iteration, Loop_Body,
 	Statement_Iteration,
+	Switch_Initial, Switch_Value, Switch_Binding_Value,
+	Switch_Next, Switch_Case_Value, Switch_Body_Next, Switch_Body_Append, Switch_Recovery,
 }
 
 @(private="package")
@@ -44,6 +46,7 @@ Expression_Frame :: struct {
 	statement: Statement_Frame,
 	conditional: Conditional_Frame,
 	loop: Loop_Frame,
+	switch_statement: Switch_Frame,
 }
 
 @(private="package")
@@ -205,6 +208,7 @@ expression_parse :: proc(data: ^Expression_Data, snapshot: source.Snapshot) {
 			for data.position < data.end && data.tokens[data.position].synthetic {data.position += 1}
 		}
 		kind := expression_peek(data)
+		if expression_switch_phase(data, frame, kind) {continue}
 		if expression_loop_phase(data, frame, kind, snapshot) {continue}
 		if expression_conditional_phase(data, frame, kind, snapshot) {continue}
 		if expression_statement_phase(data, frame, kind) {continue}
@@ -253,7 +257,7 @@ expression_parse :: proc(data: ^Expression_Data, snapshot: source.Snapshot) {
 				data.position += 2
 				frame.left = expression_node(data, .Implicit_Selector_Expression, frame.start, data.position, children[:])
 				frame.phase = .Tail
-			} else if kind == .EOF || kind == .Close_Paren || kind == .Close_Bracket || kind == .Close_Brace || kind == .Comma || kind == .Colon || kind == .Semicolon || kind == .Kw_Else {
+			} else if kind == .EOF || kind == .Close_Paren || kind == .Close_Bracket || kind == .Close_Brace || kind == .Comma || kind == .Colon || kind == .Semicolon || kind == .Kw_Else || kind == .Kw_Case {
 				if frame.type_context {
 					expression_message(data, "PAR025", "A type is needed here.", "Write a type name or a type constructor.")
 				} else {

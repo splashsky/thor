@@ -116,10 +116,22 @@ expressions. Recovery, deep/generated inputs, buffer atomicity, and raw-origin
 literal ownership cross immutable syntax and driver seams. Reference cases record
 header/defer/continue/post/break effects, repeated numeric upper-bound evaluation,
 collection input evaluation, binding rules, and checking of literal-false bodies.
-See `loops.md` for scope and semantic obligations. Verification passes 18 component
+See `loops.md` for scope and semantic obligations. The loop milestone passed 18 component
 checks, 165 compiler tests, 23 tooling tests, and 197 reference cases. Default
 first-class reachability/DCE must preserve required checking, bound effects, and
 validated loop control flow before removing any syntax or typed operations.
+
+Switch grammar now records value/type headers, value initializers, ordered cases,
+defaults, case values, and unbraced bodies without selecting branches. Recovery
+preserves case delimiters across incomplete expressions/calls/aggregates/signatures/
+blocks and ensures failed type operands make progress. Deep/generated input checks,
+immutable publication, nested obligations, and owned literal buffers cross the
+parser/syntax/driver seams. Reference cases record case/default evaluation,
+fallthrough/defer/loop effects, scope, coverage-related constraints, and checking
+of unmatched cases. See `switches.md` for scope and evidence. Verification passes
+18 component checks, 178 compiler tests, 23 tooling tests, and 221 reference cases.
+Default first-class reachability/DCE must preserve required checking, case effects,
+and validated branch edges before selection or removal.
 
 Source snapshots own copied names/bytes and line indexes behind opaque handles.
 They validate bounds and map offsets to scalar and byte columns, including EOF,
@@ -137,7 +149,7 @@ Reference and self-test reports validate corpus expectations and harness behavio
 only. Candidate compatibility remains unmeasured until a distinct compiler is
 supplied. The corpus is a seed, not exhaustive evidence of language compliance.
 
-Next add switch and labeled statements, then extend
+Next add labeled statements, then extend
 polymorphic signatures, aggregate headers and unnamed fields, and specialized types.
 Attach attributes/directives with focused grammar and recovery tests before
 semantics and typed IR.

@@ -147,7 +147,7 @@ expression_call_append :: proc(data: ^Expression_Data, frame: ^Expression_Frame,
 	if kind == .Comma {
 		data.position += 1
 		frame.phase = .Call_Next
-	} else if kind == .Close_Paren || kind == .EOF || kind == .Close_Bracket || kind == .Close_Brace {
+	} else if kind == .Close_Paren || kind == .EOF || kind == .Close_Bracket || kind == .Close_Brace || kind == .Kw_Case {
 		expression_call_complete(data, frame)
 	} else if kind == .Semicolon && data.tokens[data.position].synthetic {
 		point := data.position
@@ -197,7 +197,7 @@ expression_index_complete :: proc(data: ^Expression_Data, frame: ^Expression_Fra
 expression_postfix_phase :: proc(data: ^Expression_Data, frame: ^Expression_Frame, kind: lexer.Kind) -> bool {
 	#partial switch frame.phase {
 	case .Call_Next:
-		if kind == .Close_Paren || kind == .EOF || kind == .Close_Bracket || kind == .Close_Brace {
+		if kind == .Close_Paren || kind == .EOF || kind == .Close_Bracket || kind == .Close_Brace || kind == .Kw_Case {
 			expression_call_complete(data, frame)
 		} else if kind == .Comma || kind == .Semicolon || kind == .Colon || kind == .Kw_Else {
 			expression_message(data, "PAR013", "An argument needs an expression here.", "Write an argument between separators.")

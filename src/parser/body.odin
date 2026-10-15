@@ -28,6 +28,12 @@ Statement_Frame :: struct {
 	header, iteration, loop_header: bool,
 }
 
+@(private="package", require_results)
+statement_header_separator :: proc "contextless" (data: ^Expression_Data) -> bool {
+	if expression_peek(data) != .Semicolon {return false}
+	return !data.tokens[data.position].synthetic || data.position + 1 >= data.end || data.tokens[data.position + 1].kind != .Open_Brace
+}
+
 @(private="package")
 statement_push :: proc(data: ^Expression_Data, header := false, iteration := false, loop_header := false) {
 	expression_push(data, 0, false, false)
@@ -219,7 +225,7 @@ expression_statement_phase :: proc(data: ^Expression_Data, frame: ^Expression_Fr
 		case .Kw_Return:
 			s.operator = expression_node(data, .Operator, data.position, data.position + 1)
 			data.position += 1
-			if statement_end(expression_peek(data)) {
+			if statement_end(expression_peek(data)) || expression_peek(data) == .Kw_Case {
 				children := [?]int{s.operator}
 				node := expression_node(data, .Return_Statement, frame.start, data.position, children[:])
 				statement_complete(data, frame, node)
@@ -241,7 +247,9 @@ expression_statement_phase :: proc(data: ^Expression_Data, frame: ^Expression_Fr
 			conditional_start(data, frame, kind)
 		case .Kw_For:
 			loop_start(data, frame)
-		case .Kw_Switch, .Kw_Foreign, .Kw_Import, .Hash, .At, .Dollar:
+		case .Kw_Switch:
+			switch_start(data, frame)
+		case .Kw_Foreign, .Kw_Import, .Hash, .At, .Dollar:
 			data.handoff = true
 		case .EOF, .Close_Brace:
 			expression_message(data, "PAR051", "A deferred statement is needed here.", "Write a statement or block after 'defer'.")
@@ -264,7 +272,7 @@ expression_statement_phase :: proc(data: ^Expression_Data, frame: ^Expression_Fr
 		}
 		return true
 	case .Statement_Block_Next:
-		if kind == .Close_Brace || kind == .EOF {
+		if kind == .Close_Brace || kind == .EOF || kind == .Kw_Case {
 			if kind == .Close_Brace {data.position += 1} else {
 				expression_message(data, "PAR047", "The statement body needs a closing '}'.", "Close the block with '}'.")
 			}
@@ -287,7 +295,7 @@ expression_statement_phase :: proc(data: ^Expression_Data, frame: ^Expression_Fr
 		return true
 	case .Statement_List:
 		item := data.returned
-		if data.position == s.item_start && data.position < data.end && !statement_end(kind) {
+		if data.position == s.item_start && data.position < data.end && !statement_end(kind) && kind != .Kw_Case {
 			item = expression_node(data, .Invalid, data.position, data.position + 1)
 			data.position += 1
 		}

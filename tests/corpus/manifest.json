@@ -1,6 +1,378 @@
 {
   "cases": [
     {
+      "id": "switch_case_type_operand",
+      "category": "switch_statement_rejection",
+      "path": "cases/switch_case_type_operand",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Expected a type, got '!'",
+      "diagnostic_position": {"offset": 70, "line": 6, "column": 19}
+    },
+    {
+      "id": "switch_value_effects",
+      "category": "switch_statements",
+      "path": "cases/switch_value_effects",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "init 2\nvalue 2\nfirst 1\nsecond 2\nmatch\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "switch_ranges_values",
+      "category": "switch_statements",
+      "path": "cases/switch_ranges_values",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "inclusive\npoint\nmember\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "switch_type_values",
+      "category": "switch_statements",
+      "path": "cases/switch_type_values",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "input\n8\nhello\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "switch_fallthrough_defer",
+      "category": "switch_statements",
+      "path": "cases/switch_fallthrough_defer",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "one\nleave one\ntwo\nleave two\nlast\ndone\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "switch_loop_branches",
+      "category": "switch_statements",
+      "path": "cases/switch_loop_branches",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "leave 0\nleave 1\nafter 1\nbody 2\nafter 2\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "switch_statement_lines",
+      "category": "switch_statements",
+      "path": "cases/switch_statement_lines",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "2\n3\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "switch_empty_initializer",
+      "category": "switch_statement_rejection",
+      "path": "cases/switch_empty_initializer",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected an operand",
+      "diagnostic_position": {
+        "offset": 39,
+        "line": 4,
+        "column": 9
+      }
+    },
+    {
+      "id": "switch_initializer_newline",
+      "category": "switch_statement_rejection",
+      "path": "cases/switch_initializer_newline",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected ';', got newline",
+      "diagnostic_position": {
+        "offset": 49,
+        "line": 4,
+        "column": 19
+      }
+    },
+    {
+      "id": "switch_statement_value",
+      "category": "switch_statement_rejection",
+      "path": "cases/switch_statement_value",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected 'switch expression', found a simple statement",
+      "diagnostic_position": {
+        "offset": 77,
+        "line": 5,
+        "column": 35
+      }
+    },
+    {
+      "id": "switch_missing_body",
+      "category": "switch_statement_rejection",
+      "path": "cases/switch_missing_body",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected '{', got 'do'",
+      "diagnostic_position": {
+        "offset": 41,
+        "line": 4,
+        "column": 11
+      }
+    },
+    {
+      "id": "switch_missing_colon",
+      "category": "switch_statement_rejection",
+      "path": "cases/switch_missing_colon",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected ':', got 'return'",
+      "diagnostic_position": {
+        "offset": 49,
+        "line": 4,
+        "column": 19
+      }
+    },
+    {
+      "id": "switch_case_newline",
+      "category": "switch_statement_rejection",
+      "path": "cases/switch_case_newline",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected ':', got 'newline'",
+      "diagnostic_position": {
+        "offset": 48,
+        "line": 4,
+        "column": 18
+      }
+    },
+    {
+      "id": "switch_case_trailing_comma",
+      "category": "switch_statement_rejection",
+      "path": "cases/switch_case_trailing_comma",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected an operand",
+      "diagnostic_position": {
+        "offset": 49,
+        "line": 4,
+        "column": 19
+      }
+    },
+    {
+      "id": "switch_outside_case",
+      "category": "switch_statement_rejection",
+      "path": "cases/switch_outside_case",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected '}', got 'identifier'",
+      "diagnostic_position": {
+        "offset": 45,
+        "line": 5,
+        "column": 3
+      }
+    },
+    {
+      "id": "switch_duplicate_case",
+      "category": "switch_statement_rejection",
+      "path": "cases/switch_duplicate_case",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Duplicate case '1'",
+      "diagnostic_position": {
+        "offset": 65,
+        "line": 6,
+        "column": 7
+      }
+    },
+    {
+      "id": "switch_duplicate_default",
+      "category": "switch_statement_rejection",
+      "path": "cases/switch_duplicate_default",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "multiple default clauses",
+      "diagnostic_position": {
+        "offset": 58,
+        "line": 6,
+        "column": 2
+      }
+    },
+    {
+      "id": "switch_unmatched_checking",
+      "category": "switch_statement_rejection",
+      "path": "cases/switch_unmatched_checking",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Undeclared name: missing_symbol",
+      "diagnostic_position": {
+        "offset": 50,
+        "line": 4,
+        "column": 20
+      }
+    },
+    {
+      "id": "switch_case_scope",
+      "category": "switch_statement_rejection",
+      "path": "cases/switch_case_scope",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Undeclared name: value",
+      "diagnostic_position": {
+        "offset": 87,
+        "line": 6,
+        "column": 14
+      }
+    },
+    {
+      "id": "switch_type_binding_missing",
+      "category": "switch_statement_rejection",
+      "path": "cases/switch_type_binding_missing",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Prefer 'switch _ in' over 'switch in'",
+      "diagnostic_position": {
+        "offset": 71,
+        "line": 5,
+        "column": 9
+      }
+    },
+    {
+      "id": "switch_type_binding_count",
+      "category": "switch_statement_rejection",
+      "path": "cases/switch_type_binding_count",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected 1 name before 'in'",
+      "diagnostic_position": {
+        "offset": 76,
+        "line": 5,
+        "column": 14
+      }
+    },
+    {
+      "id": "switch_type_range",
+      "category": "switch_statement_rejection",
+      "path": "cases/switch_type_range",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected ':', got '..<'",
+      "diagnostic_position": {
+        "offset": 93,
+        "line": 5,
+        "column": 31
+      }
+    },
+    {
+      "id": "switch_type_fallthrough",
+      "category": "switch_statement_rejection",
+      "path": "cases/switch_type_fallthrough",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'fallthrough' statement not allowed within a type switch statement",
+      "diagnostic_position": {
+        "offset": 110,
+        "line": 6,
+        "column": 23
+      }
+    },
+    {
+      "id": "switch_type_initializer",
+      "category": "switch_statement_rejection",
+      "path": "cases/switch_type_initializer",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected '{', got 'in'",
+      "diagnostic_position": {
+        "offset": 89,
+        "line": 5,
+        "column": 27
+      }
+    },
+    {
       "id": "loop_header_effects",
       "category": "loop_statements",
       "path": "cases/loop_header_effects",

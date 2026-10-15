@@ -102,6 +102,7 @@ make_expression :: proc(t: ^testing.T, text: string, f: ^Expression_Fixture, all
 	}
 	tree, tree_error := syntax.create_tree(snapshot, f.tokens, f.nodes[:result.node_count], context.allocator)
 	f.tree = tree
+	if tree_error != .None {testing.expect(t, false, text)}
 	return testing.expect_value(t, tree_error, syntax.Error.None)
 }
 

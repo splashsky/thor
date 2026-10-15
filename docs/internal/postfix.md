@@ -54,8 +54,8 @@ parameterized/tagged aggregate headers, unnamed struct fields, and
 specialized types still retain an explicit counted region for the entire selected
 expression. Basic statement bodies/expression lists are covered in `bodies.md`.
 Conditional headers are covered in `conditionals.md` and loop headers in
-`loops.md`. Resolve the remaining type/header forms,
-switches/labels, attributes/directives, and package
+`loops.md`. Switch headers/cases are covered in `switches.md`.
+Resolve the remaining type/header forms, labels, attributes/directives, and package
 policy before a complete parse-success boundary. Resolve names/types, own semantic values,
 and establish typed IR before default first-class reachability/DCE and direct
 machine encoding under an explicit target/ABI. Keep source errors, resource/API

@@ -76,7 +76,8 @@ Procedure signatures and separate counted body regions are covered in
 `procedures.md`; basic statement bodies and region consumption are covered in
 `bodies.md`; conditional headers are covered in `conditionals.md`.
 Loop headers are covered in `loops.md`.
-Add switch and labeled statements with explicit ownership.
+Switch headers and case grammar are covered in `switches.md`.
+Add labeled statements with explicit ownership.
 Extend aggregate headers, unnamed field forms,
 specialized type constructors, polymorphism, attributes, and directives before
 claiming full parse success. Then establish owned semantic values, name/type and

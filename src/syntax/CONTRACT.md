@@ -191,6 +191,28 @@ statements and nested regions. These layouts do not resolve scopes/targets,
 validate binding types/counts/shadowing or post statements, schedule bound or
 collection evaluation, infer loop execution, or remove any syntax.
 
+`Switch_Statement` has 'switch' operator, optional initializer statement and ';'
+operator, optional `Switch_Value`, and `Switch_Body`. `Switch_Value` has one
+expression child for valid input. Headerless switches have no invented true value.
+`Type_Switch_Statement` has keyword operator, `Type_Switch_Clause`, and body.
+The clause has binding `Expression_List`, 'in' operator, and input expression;
+recovery can omit missing children without inventing bindings. Binding expressions
+remain available for separate validity/count and scope checks.
+
+`Switch_Body` includes braces and ordered `Case_Clause` children. A case has 'case'
+operator, optional value `Expression_List`, ':' operator, and optional `Case_Body`.
+An absent value list with a written colon denotes default syntax. Empty cases omit
+the body; a nonempty `Case_Body` contains ordered unbraced statements. Its range
+can include statement separators. Case values retain range/composite/type syntax
+and source origins without resolving types, evaluating values, or imposing an
+effect schedule. Recovery can retain invalid case-value tails, non-expression
+headers, statements directly under a switch body, or omitted children with
+producer findings. No absent brace, colon, value, or statement is invented.
+These layouts do not select cases, resolve binding/case scopes or branch targets,
+check duplicates/type coverage, schedule fallthrough/defer effects, skip unmatched
+case checking, or prove liveness. Storage validity and zero remaining regions are
+separate obligations from source, literal, and semantic validity.
+
 Reachability and dead-code elimination are default, first-class compiler capabilities. Syntax preserves declarations and source provenance; semantic liveness is represented explicitly downstream, never inferred by deleting syntax.
 
 Allowed dependencies are defined in `config/architecture.json`. Public additions

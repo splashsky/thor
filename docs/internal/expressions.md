@@ -69,7 +69,8 @@ Basic aggregate/composite grammar is established in `aggregates.md`, and procedu
 signatures/body obligations in `procedures.md`. Basic statement bodies and expression
 lists are covered in `bodies.md`, and conditional headers in `conditionals.md`.
 Loop headers are covered in `loops.md`.
-Add switches/labels, polymorphic signatures,
+Switch headers and case grammar are covered in `switches.md`.
+Add labels, polymorphic signatures,
 aggregate headers/unnamed fields, specialized types, and attributes/directives. Keep grammar
 obligations and recovery separate from complete parse success. Establish owned
 semantic values and name/type checking before typed IR, default first-class

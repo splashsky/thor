@@ -73,6 +73,10 @@ roles. Per-frame membership context distinguishes iteration from grouped value
 expressions. Semantic analysis establishes scopes, checking obligations, numeric
 bound and collection evaluation, and defer/continue/post/break edges before
 lowering or default liveness; written node order is not an effect schedule.
+Switch syntax keeps value/type headers, case values/defaults, and unbraced case
+bodies distinct. Recovery completes nested grammar frames at case boundaries;
+semantic analysis establishes binding scopes, coverage, required case checking,
+evaluation, and fallthrough/defer/loop edges before branch selection or default DCE.
 
 ## Boundary discipline
 

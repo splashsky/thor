@@ -107,7 +107,7 @@ procedure_parameter_append :: proc(data: ^Expression_Data, frame: ^Expression_Fr
 	if kind == .Comma {
 		data.position += 1
 		frame.phase = .Procedure_Next
-	} else if kind == .Close_Paren || kind == .EOF || kind == .Close_Bracket || kind == .Close_Brace || kind == .Arrow || kind == .Open_Brace {
+	} else if kind == .Close_Paren || kind == .EOF || kind == .Close_Bracket || kind == .Close_Brace || kind == .Arrow || kind == .Open_Brace || kind == .Kw_Case {
 		procedure_list_complete(data, frame)
 	} else if kind == .Semicolon {
 		point := data.position
@@ -215,7 +215,7 @@ expression_procedure_phase :: proc(data: ^Expression_Data, frame: ^Expression_Fr
 	p := &frame.procedure
 	#partial switch frame.phase {
 	case .Procedure_Next:
-		if kind == .Close_Paren || kind == .EOF || kind == .Close_Bracket || kind == .Close_Brace || kind == .Open_Brace || kind == .Arrow {
+		if kind == .Close_Paren || kind == .EOF || kind == .Close_Bracket || kind == .Close_Brace || kind == .Open_Brace || kind == .Arrow || kind == .Kw_Case {
 			procedure_list_complete(data, frame)
 		} else if kind == .Comma || kind == .Semicolon || kind == .Colon || kind == .Kw_Else {
 			expression_message(data, "PAR025", "A parameter or result declaration is needed here.", "Write a type or named declaration between separators.")
