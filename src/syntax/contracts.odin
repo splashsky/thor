@@ -85,6 +85,17 @@ Kind :: enum {
 	Result_List,
 	Parameter_Declaration,
 	Variadic_Type,
+	Body_Region,
+	Block_Statement,
+	Empty_Statement,
+	Expression_Statement,
+	Expression_List,
+	Assignment_Statement,
+	Local_Declaration,
+	Return_Statement,
+	Branch_Statement,
+	Defer_Statement,
+	Using_Statement,
 	Invalid,
 }
 

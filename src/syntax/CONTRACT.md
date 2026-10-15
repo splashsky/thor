@@ -135,6 +135,30 @@ evaluate defaults, infer return values, resolve foreign/file policy, prune bodie
 or prove control-flow validity. All signature/recovery layouts preserve written
 order and may omit missing children.
 
+`Body_Region` is the selected statement-body wrapper, analogous to `Type_Region`
+and `Value_Region`; it is not counted as an unresolved `Region` by itself.
+`Block_Statement` includes braces and ordered statement children. Nested blocks
+remain distinct scope boundaries. `Empty_Statement` retains an explicit separator.
+`Expression_List` contains expressions in written order and retains comma tokens.
+`Expression_Statement` has an expression list; `Assignment_Statement` has left
+list, assignment operator, then right list. Compound operators retain their token.
+`Local_Declaration` has optional 'using' operator, `Name_List`, ':' operator,
+optional type, optional ':'/'=' initializer operator, and optional value list.
+Valid names are `Name` leaves; recovery can retain invalid name expressions and
+missing children with producer findings. This layout is distinct from the file
+outliner's `Value_Declaration` layout.
+
+`Return_Statement` has keyword operator and optional value list. `Branch_Statement`
+has break/continue/fallthrough operator and optional label name where allowed.
+`Using_Statement` has keyword operator and expression list. `Defer_Statement` has
+keyword operator and a statement/block child; its range can include the child's
+separator. These nodes do not resolve scopes/labels, map multi-valued results,
+enforce assignability or arity, check unreachable/unused code, schedule effects,
+or authorize removing any statement. Published findings, counted nested body
+regions, literal validity, and semantic obligations remain separate from storage
+and node presence. Body results belong to distinct immutable artifacts; consumer
+association with an original region does not make their IDs interchangeable.
+
 Reachability and dead-code elimination are default, first-class compiler capabilities. Syntax preserves declarations and source provenance; semantic liveness is represented explicitly downstream, never inferred by deleting syntax.
 
 Allowed dependencies are defined in `config/architecture.json`. Public additions

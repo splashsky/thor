@@ -175,3 +175,69 @@ procedure_body_regions_prevent_signature_success_from_authorizing_compilation ::
 	child, _ := syntax.first_child(p.tree, body)
 	testing.expect_value(t, child, syntax.Node_ID(0))
 }
+
+@(test)
+body_grammar_consumes_a_procedure_region_into_a_distinct_owned_tree :: proc(t: ^testing.T) {
+	p: Expression_Pipeline
+	defer destroy_expression_pipeline(&p)
+	if !expression_pipeline(t, "proc() -> int {value := 0x20; defer observe(value); return value}", &p) {return}
+	signature, _ := syntax.first_child(p.tree, p.result.expression)
+	region, _ := syntax.next_sibling(p.tree, signature)
+	region_node, _ := syntax.node(p.tree, region)
+	tokens_count := 0
+	for i in 0..<len(p.tokens) {
+		if p.tokens[i].kind == .EOF {tokens_count = i + 1; break}
+	}
+	nodes: [128]syntax.Node
+	messages: [16]diagnostic.Message
+	result, error := parser.parse_body(p.snapshot, p.tokens[:tokens_count], region_node.tokens, p.workspace, p.result.has_errors, nodes[:], messages[:])
+	if !testing.expect_value(t, error, parser.Expression_Error.None) {return}
+	testing.expect(t, !result.has_errors)
+	testing.expect_value(t, result.region_count, 0)
+	tree, tree_error := syntax.create_tree(p.snapshot, p.tokens[:tokens_count], nodes[:result.node_count], context.allocator)
+	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&tree)
+	root, _ := syntax.node(tree, result.body)
+	testing.expect_value(t, root.kind, syntax.Kind.Block_Statement)
+	testing.expect_value(t, root.span, region_node.span)
+	storage: [8]u8
+	value: literal.Number
+	for node in nodes[:result.node_count] {
+		if node.kind != .Literal_Expression {continue}
+		token, _ := syntax.token(tree, node.tokens.start)
+		raw := p.raw[int(token.origin)]
+		testing.expect_value(t, raw.span, node.span)
+		decoded, value_error := literal.decode_number(p.snapshot, raw, storage[:])
+		testing.expect_value(t, value_error, literal.Error.None)
+		testing.expect(t, !decoded.has_errors)
+		value = decoded.number
+	}
+	syntax.destroy_tree(&tree)
+	destroy_expression_pipeline(&p)
+	testing.expect_value(t, value.base, u8(16))
+	testing.expect_value(t, value.digits[0], u8(2))
+	testing.expect_value(t, value.digits[1], u8(0))
+	testing.expect_value(t, p.result.region_count, 1)
+}
+
+@(test)
+body_grammar_carries_nested_procedure_obligations_forward :: proc(t: ^testing.T) {
+	p: Expression_Pipeline
+	defer destroy_expression_pipeline(&p)
+	if !expression_pipeline(t, "proc() {nested :: proc() {return 0b2 + }; nested()}", &p) {return}
+	signature, _ := syntax.first_child(p.tree, p.result.expression)
+	region, _ := syntax.next_sibling(p.tree, signature)
+	region_node, _ := syntax.node(p.tree, region)
+	tokens_count := 0
+	for i in 0..<len(p.tokens) {if p.tokens[i].kind == .EOF {tokens_count = i + 1; break}}
+	nodes: [128]syntax.Node
+	messages: [16]diagnostic.Message
+	result, error := parser.parse_body(p.snapshot, p.tokens[:tokens_count], region_node.tokens, p.workspace, p.result.has_errors, nodes[:], messages[:])
+	testing.expect_value(t, error, parser.Expression_Error.None)
+	testing.expect(t, !result.has_errors)
+	testing.expect_value(t, result.region_count, 1)
+	testing.expect(t, result.body != 0)
+	count := 0
+	for node in nodes[:result.node_count] {if node.kind == .Region {count += 1}}
+	testing.expect_value(t, count, result.region_count)
+}

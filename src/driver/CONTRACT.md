@@ -23,6 +23,17 @@ caller-owned storage. ABI/convention validity, file feature policy, constness,
 foreign body requirements, and result/control-flow checks remain distinct
 obligations before semantic use or liveness analysis.
 
+The body entry point consumes an exact statement-context region into separate
+caller-owned nodes/messages, which can form a distinct immutable syntax tree.
+The driver associates the original region with the new result by source identity,
+full-stream token range, and span. It never interchanges tree-local IDs or mutates
+the source artifact/result. A discharged outer region can expose nested procedure
+regions that must remain counted. Body source findings, literal values, semantic
+scope/arity/effect checks, and remaining grammar obligations all participate in
+success. Decoded body literals retain caller storage independently of every tree,
+workspace, and source lifetime. Statements after exits remain available for
+reference-required diagnostics and later explicit reachability analysis.
+
 Reachability and dead-code elimination are default, first-class compiler capabilities in every normal build mode. The driver supplies explicit roots and sequences validated analyses before emission; debug output and optimization level cannot silently disable semantic liveness.
 
 Allowed dependencies are defined in `config/architecture.json`. Public additions

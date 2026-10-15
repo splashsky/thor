@@ -37,7 +37,8 @@ still does not exist, so these are not end-to-end compatibility measurements.
 
 Source-preserving syntax storage and structural declaration outlining now consume
 normalized input; see `syntax-outlines.md`. Expand regions into expression/type/body
-grammar without treating a clean outline as grammar success.
+grammar without treating a clean outline as grammar success. Basic statement bodies
+now consume exact regions through a separate entry point; see `bodies.md`.
 Wire literal values through explicit syntax/semantic ownership
 instead of pointers into temporary decode buffers. Keep recovery distinguishable
 from success. Then establish name/type checking and typed IR with the reachability

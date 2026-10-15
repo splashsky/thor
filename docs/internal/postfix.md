@@ -51,10 +51,10 @@ Type constructors, casts, and typed assertions now have explicit syntax; see
 `types.md`. Basic aggregates/composites are covered in `aggregates.md`, and procedure
 signatures/body obligations in `procedures.md`. Polymorphic/tagged procedure forms,
 parameterized/tagged aggregate headers, unnamed struct fields, and
-specialized types still retain
-an explicit counted region for the entire selected expression. Resolve those forms,
-then expression lists, statement bodies, attributes/directives, package policy,
-and a complete parse-success boundary. Resolve names/types, own semantic values,
+specialized types still retain an explicit counted region for the entire selected
+expression. Basic statement bodies/expression lists are covered in `bodies.md`.
+Resolve those forms, control-flow statements, attributes/directives, and package
+policy before a complete parse-success boundary. Resolve names/types, own semantic values,
 and establish typed IR before default first-class reachability/DCE and direct
 machine encoding under an explicit target/ABI. Keep source errors, resource/API
 failure, recovery, and remaining grammar obligations distinguishable throughout.

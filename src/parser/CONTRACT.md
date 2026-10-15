@@ -340,6 +340,75 @@ prior errors. Every semantic consumer requires zero remaining regions and no
 source/value/type errors. Source order and all body tokens remain available for
 explicit effect, dependency, root, and reachability analysis.
 
+## Statement bodies
+
+`Body_Result`, `measure_body`, and `parse_body` consume exactly one braced
+statement-body range from the authentic full normalized stream and snapshot.
+`Body_Result` carries exact node/message counts, unresolved `region_count`, a
+`body` node handle, and `has_errors`. `Expression_Error` distinguishes the same
+source/stream/range, resource, allocator, and capacity failures as other grammar
+entry points. Source findings are successful API calls with `has_errors = true`.
+The prior-error boolean must carry every earlier source failure and is never
+cleared. A clean grammar result does not prove semantic or literal validity.
+
+These entry points reuse `Expression_Workspace` and its explicit four-allocation
+lifecycle. Capacity covers at least the selected token count, with positive
+construction capacity even for an empty selection. All sizing, u32/host limits,
+borrowed read-only inputs, caller ownership, nonaliasing, lifetime, deterministic
+ordering, allocation-free calls, exclusive scratch access, cancellation between
+calls, and failure-atomic publication rules above apply unchanged. Insufficient
+outputs return required counts and write neither output; success changes only
+returned prefixes. Measurement retains no source/token pointers. Workspace reuse
+across expression, type, and body entry points cannot change published output.
+
+Node one remains the full file wrapper; node two is `Body_Region` covering the
+selection. `body` is node three when a parsed block is present, or zero for an
+empty/recovered selection without a body or a whole-selection grammar handoff.
+Output can be copied into a distinct immutable syntax tree; IDs are scoped to
+that artifact. Selected body spans and normalized indices retain full-stream
+coordinates and raw origins. The source tree/region/result is never mutated or
+implicitly spliced. A consumer associates the resulting body artifact with the
+original obligation using source identity and exact token/span range.
+
+Blocks retain ordered statements and nested block boundaries. Explicit empty
+statements remain nodes; redundant synthetic separators remain tokens. Simple
+statements record expression lists, plain/compound assignments, local declarations
+with names, optional type and ':'/'=' initializer, 'using' statements/declarations,
+returns, break/continue with optional labels, fallthrough, and deferred statements
+or blocks. Local declarations use distinct syntax from file outlines. Recovered
+name lists can retain invalid name expressions with a source finding. No operand,
+scope, declaration, or statement is removed according to presumed reachability.
+
+Each simple statement requires a semicolon/newline separator, closing body brace,
+or selection end. A block can be followed directly by another statement. Expression
+lists preserve written order and comma tokens. Return values allow a final comma
+before a semicolon or closing brace; declaration and assignment lists require an
+operand after every comma. Newlines after 'return' end the statement. Grouped,
+call, subscript, and composite expressions retain their own newline/range policy;
+body context does not override it. Type annotations use type-context grammar.
+
+Findings `PAR045` through `PAR054` identify opening/closing body braces, missing
+declaration type/value, statement separators, extra expression lists, declaration
+name/value counts, invalid deferred forms, invalid declaration names, trailing
+body tokens, and invalid statement starts. Missing operands and increment forms
+reuse existing findings. Declarations cannot provide more values than names;
+constants require one written value per name. Mutable declarations can retain a
+single multi-valued initializer. Empty, return, and nested defer statements are
+invalid direct operands of 'defer'; deferred declarations require semantic checks.
+
+Conditional/loop/switch and labeled statements, attributes/directives, foreign or
+import forms, and other opaque productions hand off the entire body as one counted
+`Region`, without a body handle or provisional grammar findings. Prior errors
+remain set. Nested procedure literals keep their own counted body regions while
+other statements can remain parsed. Zero unresolved regions, no source errors,
+literal validation, and semantic validation are all required before semantic use.
+Branch targets, result/assignment arity, assignability, unused expressions, types,
+constant evaluation, feature policy, deferred-declaration rules, effects, and
+reference-required unreachable-code diagnostics belong to separate checking.
+Defer syntax records registration structure without selecting evaluation timing,
+execution order, or retention policy. Every downstream liveness transform must
+preserve required checking and observable behavior.
+
 Reachability and dead-code elimination are default, first-class compiler capabilities. Parsing preserves source structure and reference-required errors independently of later liveness decisions.
 
 Allowed dependencies are defined in `config/architecture.json`. Public additions

@@ -59,9 +59,10 @@ Operator expression parsing and driver-level caller-owned literal decoding now
 consume selected ranges; see `expressions.md`. Postfix/call/index grammar is detailed
 in `postfix.md`, basic type/cast/assertion grammar in `types.md`, and basic
 aggregate/composite grammar in `aggregates.md`, and procedure signatures/body
-obligations in `procedures.md`. Statement/body grammar, polymorphic signatures,
-aggregate headers/unnamed fields, specialized types, expression lists, and statement
-bodies still require expansion. Attach attributes and directives, then validate
+obligations in `procedures.md`. Basic statement bodies and expression lists are
+covered in `bodies.md`. Control-flow statements, polymorphic signatures, aggregate
+headers/unnamed fields, and specialized types still require expansion.
+Attach attributes and directives, then validate
 conditional/foreign forms and file/package policy.
 Retain recovered nodes with a separate complete-grammar result before adding
 semantic name/type checking. Preserve all syntax until explicit semantic liveness

@@ -34,8 +34,9 @@ The raw token stream does not synthesize semicolons or apply continuation rules.
 Parser input normalization and literal decoding are implemented as separate seams;
 see `parser-input.md`. Structural declaration outlines and selected expression/type
 grammar now consume normalized tokens; see `syntax-outlines.md`, `expressions.md`,
-`postfix.md`, `types.md`, `aggregates.md`, and `procedures.md`. Expand statement/body
-grammar and remaining type/header forms with source-preserving recovery. Preserve these as
+`postfix.md`, `types.md`, `aggregates.md`, `procedures.md`, and `bodies.md`.
+Expand control-flow statements and remaining type/header forms with source-preserving
+recovery. Preserve these as
 explicit tested seams instead of adding typing or liveness guesses to lexing.
 
 There is no compiler CLI or end-to-end compatibility claim. Reference and harness

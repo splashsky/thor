@@ -65,14 +65,15 @@ line/column; the unterminated body checks its EOF diagnostic without a position
 constraint. Local reference probes establish behavior. The
 [official parser](https://github.com/odin-lang/Odin/blob/master/src/parser.cpp)
 provides primary grammar context; no upstream code or fixtures were copied.
-This milestone passes 18 component checks, 125 compiler tests, 23 tooling tests,
+This milestone passed 18 component checks, 125 compiler tests, 23 tooling tests,
 and 137 reference cases. Evidence stays under ignored artifacts. No compiler CLI
 or candidate-versus-reference compatibility measurement exists.
 
 ## Next sequence
 
-Add a statement/body grammar seam that consumes body ranges and preserves scopes,
-declarations, expression lists, control flow, and exits without guessing liveness.
+Basic statement/body grammar and explicit region consumption are covered in
+`bodies.md`. Add conditional, loop, switch, and labeled statements without guessing
+liveness or dropping required checking.
 Extend polymorphic signatures, attributes/directives, aggregate headers/unnamed
 fields, specialized types, and file/package policy before full parse success.
 Then establish owned semantic values and name/type checking, typed IR with default

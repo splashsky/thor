@@ -1,6 +1,337 @@
 {
   "cases": [
     {
+      "id": "body_scope_values",
+      "category": "bodies",
+      "path": "cases/body_scope_values",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "inner 7\nouter 3 2 4 5\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "body_assignment_effects",
+      "category": "bodies",
+      "path": "cases/body_assignment_effects",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "index 0\nindex 1\nvalue 3\nvalue 4\nindex 0\nvalue 5\n8 4\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "body_defer_values",
+      "category": "bodies",
+      "path": "cases/body_defer_values",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "inner 2\nbody 2\nblock 12\ndeferred 12\nresult 2\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "body_using_scope",
+      "category": "bodies",
+      "path": "cases/body_using_scope",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "3 4\n5 5\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "body_return_lines",
+      "category": "bodies",
+      "path": "cases/body_return_lines",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "1 2\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "body_statement_separator",
+      "category": "body_rejection",
+      "path": "cases/body_statement_separator",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected ';', got identifier",
+      "diagnostic_position": {
+        "offset": 38,
+        "line": 4,
+        "column": 8
+      }
+    },
+    {
+      "id": "body_expression_list",
+      "category": "body_rejection",
+      "path": "cases/body_expression_list",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected 1 expression",
+      "diagnostic_position": {
+        "offset": 50,
+        "line": 5,
+        "column": 6
+      }
+    },
+    {
+      "id": "body_declaration_values",
+      "category": "body_rejection",
+      "path": "cases/body_declaration_values",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Too many values on the right hand side of the declaration",
+      "diagnostic_position": {
+        "offset": 41,
+        "line": 4,
+        "column": 11
+      }
+    },
+    {
+      "id": "body_constant_values",
+      "category": "body_rejection",
+      "path": "cases/body_constant_values",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "All constant declarations must be defined",
+      "diagnostic_position": {
+        "offset": 41,
+        "line": 4,
+        "column": 11
+      }
+    },
+    {
+      "id": "body_declaration_name",
+      "category": "body_rejection",
+      "path": "cases/body_declaration_name",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A variable declaration must be an identifier",
+      "diagnostic_position": {
+        "offset": 60,
+        "line": 5,
+        "column": 2
+      }
+    },
+    {
+      "id": "body_defer_return",
+      "category": "body_rejection",
+      "path": "cases/body_defer_return",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "You cannot defer a return statement",
+      "diagnostic_position": {
+        "offset": 32,
+        "line": 4,
+        "column": 2
+      }
+    },
+    {
+      "id": "body_defer_nested",
+      "category": "body_rejection",
+      "path": "cases/body_defer_nested",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "You cannot defer a defer statement",
+      "diagnostic_position": {
+        "offset": 32,
+        "line": 4,
+        "column": 2
+      }
+    },
+    {
+      "id": "body_defer_empty",
+      "category": "body_rejection",
+      "path": "cases/body_defer_empty",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Empty statement after defer",
+      "diagnostic_position": {
+        "offset": 32,
+        "line": 4,
+        "column": 2
+      }
+    },
+    {
+      "id": "body_assignment_missing",
+      "category": "body_rejection",
+      "path": "cases/body_assignment_missing",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected an operand",
+      "diagnostic_position": {
+        "offset": 44,
+        "line": 5,
+        "column": 6
+      }
+    },
+    {
+      "id": "body_assignment_trailing_comma",
+      "category": "body_rejection",
+      "path": "cases/body_assignment_trailing_comma",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected an operand",
+      "diagnostic_position": {
+        "offset": 46,
+        "line": 5,
+        "column": 8
+      }
+    },
+    {
+      "id": "body_type_statement",
+      "category": "body_rejection",
+      "path": "cases/body_type_statement",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected a statement, got '['",
+      "diagnostic_position": {
+        "offset": 32,
+        "line": 4,
+        "column": 2
+      }
+    },
+    {
+      "id": "body_fallthrough_label",
+      "category": "body_rejection",
+      "path": "cases/body_fallthrough_label",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected ';', got identifier",
+      "diagnostic_position": {
+        "offset": 43,
+        "line": 4,
+        "column": 13
+      }
+    },
+    {
+      "id": "body_defer_declaration",
+      "category": "body_rejection",
+      "path": "cases/body_defer_declaration",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "You cannot defer a declaration",
+      "diagnostic_position": {
+        "offset": 32,
+        "line": 4,
+        "column": 2
+      }
+    },
+    {
+      "id": "body_compound_arity",
+      "category": "body_rejection",
+      "path": "cases/body_compound_arity",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "requires single-valued operands",
+      "diagnostic_position": {
+        "offset": 51,
+        "line": 5,
+        "column": 7
+      }
+    },
+    {
+      "id": "body_unreachable_statement",
+      "category": "body_rejection",
+      "path": "cases/body_unreachable_statement",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Statements after this 'return' are never executed",
+      "diagnostic_position": {
+        "offset": 53,
+        "line": 6,
+        "column": 2
+      }
+    },
+    {
+      "id": "body_declaration_missing",
+      "category": "body_rejection",
+      "path": "cases/body_declaration_missing",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Missing variable type or initialization",
+      "diagnostic_position": {
+        "offset": 39,
+        "line": 4,
+        "column": 9
+      }
+    },
+    {
       "id": "procedure_signatures",
       "category": "procedures",
       "path": "cases/procedure_signatures",

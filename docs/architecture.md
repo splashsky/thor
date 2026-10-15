@@ -58,6 +58,11 @@ convention strings. Procedure body regions carry separate counted statement
 grammar obligations alongside the parsed signature; a nonzero expression handle
 cannot discharge those obligations. Convention/ABI and file policy remain explicit
 validation inputs, independent of syntax storage and literal buffer ownership.
+Statement-body entry points consume those exact regions into distinct owned
+syntax artifacts. Blocks, declaration/assignment lists, exits, and defer structure
+preserve scopes and written order. Consumers associate artifacts by source/range
+and keep nested grammar obligations and semantic checking explicit; syntax does
+not infer execution order or remove statements after exits.
 
 ## Boundary discipline
 

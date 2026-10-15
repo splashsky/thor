@@ -73,7 +73,8 @@ compiler CLI or end-to-end candidate compatibility measurement exists.
 ## Next sequence
 
 Procedure signatures and separate counted body regions are covered in
-`procedures.md`. Add statement/control-flow grammar with explicit ownership.
+`procedures.md`; basic statement bodies and region consumption are covered in
+`bodies.md`. Add conditional, loop, switch, and labeled statements with explicit ownership.
 Extend aggregate headers, unnamed field forms,
 specialized type constructors, polymorphism, attributes, and directives before
 claiming full parse success. Then establish owned semantic values, name/type and

@@ -38,7 +38,9 @@ behavior; identical runtime output alone cannot prove that dead work was removed
 ## Current sequencing
 
 Source, diagnostics, raw lexing, parser input normalization, and exact literal
-decoding are present. Compilation-unit parsing precedes semantics, typed IR, and
+decoding are present. Selected expression/type and basic statement-body grammar
+preserve scopes, exits, defer structure, and source order; see `bodies.md`.
+Complete compilation-unit parsing precedes semantics, typed IR, and
 a target/backend. Preserve lexical spans, comments, directives, and
 all declarations so reachability analysis receives correct provenance. Establish
 the analysis seam alongside semantic and IR design before emission work; do not
