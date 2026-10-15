@@ -116,8 +116,9 @@ validation does not impose grammar arities, resolve names, map fields to storage
 choose enum numbers, evaluate keys/values, or authorize implicit allocation.
 
 `Procedure_Type` has keyword operator, optional `Calling_Convention`,
-`Parameter_List`, optional arrow operator, and optional `Result_List`, in source
-order. `Calling_Convention` contains one raw string token; its value/ABI requires
+`Parameter_List`, optional arrow operator, optional `Result_List`, and optional
+`Where_Clause`, in source order. `Calling_Convention` contains one raw string token;
+its value/ABI requires
 separate decoding/resolution. Parenthesized lists include their delimiters.
 An unparenthesized single result list covers its type declaration; a diverging
 result list contains the '!' operator. Absent results and empty '()' results
@@ -125,6 +126,23 @@ remain distinct. Lists contain `Parameter_Declaration` entries with optional
 'using' operator, optional `Name_List`, optional ':' operator, optional type,
 optional '=' operator/default value, and any recovered tag. Unnamed entries have
 no invented name child. `Variadic_Type` has '..' operator then element type.
+
+`Polymorphic_Name` contains '$' operator then name, and can appear in a parameter
+`Name_List`. `Polymorphic_Type` contains '$', name, optional '/' operator, and
+optional specialization syntax. The same pattern structure is retained in array
+bounds and other pattern positions; the node does not prove a resolved type or
+constant value. `Typeid_Specialization` contains a 'typeid' leaf, '/' operator,
+and destination syntax at the parameter declaration boundary. Recovery can retain
+invalid names and omit missing children with producer findings.
+
+`Where_Clause` contains 'where' operator and an optional `Expression_List` of
+constraints. The list is present for valid constraints and retains commas and
+source order; recovery can omit missing expressions. It is signature syntax even
+when stored under `Procedure_Type`: semantic procedure types cannot use that node
+without separate validation. These layouts do not bind names, infer arguments,
+evaluate conditions, validate defaults or constness, choose specializations,
+instantiate/check bodies, or establish liveness. Nested body regions and findings
+remain independent obligations.
 
 `Procedure_Expression` has a `Procedure_Type` child followed by a brace-delimited
 token-only `Region` body or a '---' operator. A body region is a statement-grammar

@@ -141,7 +141,7 @@ left; conditional alternatives associate right. Precedence follows seven levels,
 with unary above binary. Synthetic separators may be ignored within parentheses
 and immediately after unary `!`; explicit semicolons remain significant.
 
-Polymorphic/tagged procedure forms, parameterized/tagged aggregate headers,
+Tagged procedure forms, parameterized/tagged aggregate headers,
 specialized type constructors/directives, and other
 operand grammar are retained as a single `Region` for the entire
 selection. Such a handoff publishes no expression ID, sets `region_count = 1`, and
@@ -332,13 +332,63 @@ file/selection wrappers. An expression or type handle may be nonzero while this
 count is positive. Several procedure literals can contribute several body
 regions. Signature findings and prior errors survive body-region publication.
 A body region must be discharged by statement/body grammar, never by interpreting
-its braces as a composite value. Polymorphic fields, hash prefixes/tags, 'where'
-clauses, procedure groups, mixed unnamed-to-named field forms, and other opaque
+its braces as a composite value. Hash prefixes/tags,
+procedure groups, mixed unnamed-to-named field forms, and other opaque
 productions still hand off the whole selected expression/type. That handoff
 replaces all provisional nodes/regions/findings with one region and preserves
 prior errors. Every semantic consumer requires zero remaining regions and no
 source/value/type errors. Source order and all body tokens remain available for
 explicit effect, dependency, root, and reachability analysis.
+
+## Polymorphic signatures and constraints
+
+Expression/type grammar records '$name' patterns, optional '/type' specialization,
+compile-time parameter names, and procedure 'where' clauses. Parameter name lists
+retain distinct '$' markers and names; type patterns retain markers, names, slash,
+and destination syntax. Bounds such as '[$N]$T' retain patterns without evaluating
+sizes or deciding whether a binding denotes a value or type. A top-level parameter
+'typeid/type' has distinct specialization syntax and requires polymorphic names.
+The keyword is recognized by token kind, never by built-in name lookup.
+
+These forms share the existing workspace, four explicit allocations, sizing
+limits, read-only source/token borrows, exclusive access, allocation-free calls,
+determinism, cancellation, and failure-atomic publication rules. Source snapshots
+are queried during the call for blank-name checks and never retained in scratch.
+No public owner/procedure, allocator, dependency allowance, global binding table,
+specialization cache, target policy, or semantic context is added. Nested
+specializations/signatures and constraint expressions use iterative frames.
+
+Parameter '$' names and '$' type patterns have different node roles. Missing or
+blank names produce `PAR074`. Mixed plain/polymorphic name lists, polymorphic result
+names, and a specialized 'typeid' without polymorphic names produce `PAR075`.
+Recovery retains invalid name tokens where possible and omits missing children.
+Name validity/uniqueness, compile-time parameter defaults and values, binding
+inference, constraint constness, specialization compatibility, and instantiation
+validity require separate checking. Patterns do not create resolved types.
+
+`Where_Clause` follows the signature results in source order and retains its
+keyword and comma-separated expression list. It belongs to the syntax signature;
+its presence on `Procedure_Type` does not authorize a semantic procedure type.
+A defined procedure body remains a separately counted region. A constraint header
+stops before an unparenthesized body brace and top-level membership operators;
+groups/calls/subscripts establish nested value contexts. Each constraint owns
+newline policy independently of enclosing grouping. A comma continues a constraint
+list; a missing expression after 'where' or a comma produces `PAR076`.
+
+Synthetic newlines can precede 'where' and a defined body. Procedure types and
+undefined-body markers cannot carry constraints; `PAR077` reports these and absent
+defined bodies. Signature/type result, source-error state, literal validity,
+remaining body regions, and semantic success remain distinct. Nested literal
+bodies in defaults/constraints remain counted; opaque tags/directives or aggregate
+headers still hand off the whole selection and preserve prior errors.
+
+Every written signature, constraint, and body remains available. Required syntax
+and declaration checking must be distinguished from reference-required checking
+at instantiation. An unused generic body cannot be assumed to require the same
+name/type checks as an instantiated body. Conversely, absence of an instance does
+not authorize skipping syntax or declaration diagnostics. Semantic specialization
+must record arguments, constraint/checking provenance, effects, and dependency
+edges explicitly before lowering or default reachability/DCE transformation.
 
 ## Statement bodies
 

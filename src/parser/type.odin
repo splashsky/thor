@@ -18,8 +18,9 @@ parse_type :: proc(snapshot: source.Snapshot, tokens: []Input_Token, range: synt
 }
 
 @(private="package")
-type_push :: proc(data: ^Expression_Data, allow_newlines: bool) {
+type_push :: proc(data: ^Expression_Data, allow_newlines: bool, typeid_specialization := false) {
 	expression_push(data, 8, allow_newlines, false, true)
+	data.frames[data.depth - 1].typeid_specialization = typeid_specialization
 }
 
 @(private="package")

@@ -72,7 +72,8 @@ candidate-versus-reference compatibility measurement exists.
 Loop headers and body grammar are covered in `loops.md`.
 Switch headers and case grammar are covered in `switches.md`.
 Label attachment and branch provenance are covered in `labels.md`.
-Extend polymorphic signatures, aggregate headers/unnamed fields, specialized
+Polymorphic signatures and constraints are covered in `polymorphic-procedures.md`.
+Extend aggregate headers/unnamed fields, specialized
 types, attributes/directives, and file/package policy before full parse success.
 Establish owned semantic values and name/type/control-flow checking before typed
 IR with default first-class reachability/DCE and direct encoding under an explicit

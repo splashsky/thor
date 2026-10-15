@@ -1,6 +1,368 @@
 {
   "cases": [
     {
+      "id": "generic_inference",
+      "category": "polymorphic_procedures",
+      "path": "cases/generic_inference",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "3 1.5 text\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "generic_constants",
+      "category": "polymorphic_procedures",
+      "path": "cases/generic_constants",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "value\n6 9\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "generic_type_arguments",
+      "category": "polymorphic_procedures",
+      "path": "cases/generic_type_arguments",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "3 text\n4 5\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "generic_type_patterns",
+      "category": "polymorphic_procedures",
+      "path": "cases/generic_type_patterns",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "3 12 4\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "generic_constraints",
+      "category": "polymorphic_procedures",
+      "path": "cases/generic_constraints",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "6 1.25 12\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "generic_unused_templates",
+      "category": "polymorphic_procedures",
+      "path": "cases/generic_unused_templates",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "ok\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "generic_name_mixed",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/generic_name_mixed",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Mixture of polymorphic and non-polymorphic identifiers",
+      "diagnostic_position": {
+        "offset": 35,
+        "line": 3,
+        "column": 22
+      }
+    },
+    {
+      "id": "generic_pattern_blank",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/generic_pattern_blank",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Invalid polymorphic type definition with a blank identifier",
+      "diagnostic_position": {
+        "offset": 39,
+        "line": 3,
+        "column": 26
+      }
+    },
+    {
+      "id": "generic_name_blank",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/generic_name_blank",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Invalid polymorphic type definition with a blank identifier",
+      "diagnostic_position": {
+        "offset": 32,
+        "line": 3,
+        "column": 19
+      }
+    },
+    {
+      "id": "generic_pattern_missing",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/generic_pattern_missing",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected 'identifier', got ')'",
+      "diagnostic_position": {
+        "offset": 39,
+        "line": 3,
+        "column": 26
+      }
+    },
+    {
+      "id": "generic_typeid_nonpoly",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/generic_typeid_nonpoly",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Specialization of typeid is not allowed without polymorphic names",
+      "diagnostic_position": {
+        "offset": 34,
+        "line": 3,
+        "column": 21
+      }
+    },
+    {
+      "id": "generic_result_name",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/generic_result_name",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected a non-polymorphic identifier",
+      "diagnostic_position": {
+        "offset": 37,
+        "line": 3,
+        "column": 24
+      }
+    },
+    {
+      "id": "generic_where_type",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/generic_where_type",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'where' clauses are not allowed on procedure types",
+      "diagnostic_position": {
+        "offset": 43,
+        "line": 3,
+        "column": 30
+      }
+    },
+    {
+      "id": "generic_where_empty",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/generic_where_empty",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected an operand",
+      "diagnostic_position": {
+        "offset": 54,
+        "line": 3,
+        "column": 41
+      }
+    },
+    {
+      "id": "generic_where_trailing",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/generic_where_trailing",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected an operand",
+      "diagnostic_position": {
+        "offset": 64,
+        "line": 3,
+        "column": 51
+      }
+    },
+    {
+      "id": "generic_where_false",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/generic_where_false",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'where' clause evaluated to false",
+      "diagnostic_position": {
+        "offset": 53,
+        "line": 3,
+        "column": 40
+      }
+    },
+    {
+      "id": "generic_where_dynamic",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/generic_where_dynamic",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'where' clauses expect a constant boolean evaluation",
+      "diagnostic_position": {
+        "offset": 53,
+        "line": 3,
+        "column": 40
+      }
+    },
+    {
+      "id": "generic_constant_default",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/generic_constant_default",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Constant parameters cannot have a default value",
+      "diagnostic_position": {
+        "offset": 41,
+        "line": 3,
+        "column": 28
+      }
+    },
+    {
+      "id": "generic_body_called",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/generic_body_called",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Undeclared name: missing_symbol",
+      "diagnostic_position": {
+        "offset": 55,
+        "line": 3,
+        "column": 42
+      }
+    },
+    {
+      "id": "generic_body_unused_syntax",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/generic_body_unused_syntax",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected an operand",
+      "diagnostic_position": {
+        "offset": 62,
+        "line": 3,
+        "column": 49
+      }
+    },
+    {
+      "id": "generic_specialization_mismatch",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/generic_specialization_mismatch",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert type 'string' to the specialization 'int'",
+      "diagnostic_position": {
+        "offset": 106,
+        "line": 4,
+        "column": 30
+      }
+    },
+    {
+      "id": "generic_constant_dynamic",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/generic_constant_dynamic",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected a constant value for this polymorphic name parameter",
+      "diagnostic_position": {
+        "offset": 113,
+        "line": 4,
+        "column": 39
+      }
+    },
+    {
+      "id": "generic_where_undefined",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/generic_where_undefined",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'where' clauses are not allowed on procedure literals without a defined body",
+      "diagnostic_position": {
+        "offset": 42,
+        "line": 3,
+        "column": 29
+      }
+    },
+    {
       "id": "label_block_if_exits",
       "category": "labeled_statements",
       "path": "cases/label_block_if_exits",

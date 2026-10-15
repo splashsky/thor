@@ -140,10 +140,22 @@ prefixes, and attachments with findings. Deep/generated input checks, output
 atomicity, immutable queries, literal buffers, and nested obligations cross the
 parser/syntax/driver seams. Reference cases record nested exits, deferred effects,
 'do' separators, optional-result branches, and label scope/namespace constraints.
-See `labels.md` for scope and evidence. Verification passes 18 component checks,
+See `labels.md` for scope and evidence. The label milestone passed 18 component checks,
 190 compiler tests, 23 tooling tests, and 245 reference cases. Default first-class
 reachability/DCE must preserve required name/target checking, branch edges, and
 deferred effects before retention or removal.
+
+Polymorphic procedure syntax now retains type/bound patterns, compile-time names,
+specialization syntax, and ordered 'where' constraints through the same iterative
+workspace. Constraint context remains independent of nested value expressions;
+defined bodies remain separately counted obligations. Recovery, deep/generated
+inputs, buffer atomicity, immutable syntax, and owned literal values cross the
+parser/syntax/driver seams. Reference cases distinguish declaration-time checks
+from checks required after instantiation, including unused templates and false
+constraints. See `polymorphic-procedures.md` for scope and evidence. Verification
+passes 18 component checks, 202 compiler tests, 23 tooling tests, and 268 reference
+cases. Default first-class reachability/DCE must preserve required checking at
+the correct time and retain specialization dependencies before removal.
 
 Source snapshots own copied names/bytes and line indexes behind opaque handles.
 They validate bounds and map offsets to scalar and byte columns, including EOF,
@@ -161,8 +173,7 @@ Reference and self-test reports validate corpus expectations and harness behavio
 only. Candidate compatibility remains unmeasured until a distinct compiler is
 supplied. The corpus is a seed, not exhaustive evidence of language compliance.
 
-Next extend polymorphic procedure signatures and constraints, aggregate headers
-and unnamed fields, and specialized types.
+Next extend parameterized aggregate headers, unnamed fields, and specialized types.
 Attach attributes/directives with focused grammar and recovery tests before
 semantics and typed IR.
 Choose and document the first explicit target/ABI before encoding machine code.

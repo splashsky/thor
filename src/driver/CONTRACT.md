@@ -23,6 +23,16 @@ caller-owned storage. ABI/convention validity, file feature policy, constness,
 foreign body requirements, and result/control-flow checks remain distinct
 obligations before semantic use or liveness analysis.
 
+Polymorphic names/patterns, typeid specializations, and constraint lists retain
+source roles without resolved bindings or instances. The driver preserves every
+body region and separates syntax/declaration diagnostics from checks required
+when a generic procedure is instantiated. Required checking cannot be inferred
+from liveness alone, and unused bodies must not automatically receive every
+instantiation-dependent semantic check. Constraint/default literals decode through
+raw origins into caller storage. Discharging a body region creates a distinct
+artifact associated by source/range; it does not establish a valid specialization,
+clear prior findings, or authorize default DCE removal.
+
 The body entry point consumes an exact statement-context region into separate
 caller-owned nodes/messages, which can form a distinct immutable syntax tree.
 The driver associates the original region with the new result by source identity,

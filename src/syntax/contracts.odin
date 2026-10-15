@@ -112,6 +112,10 @@ Kind :: enum {
 	Case_Body,
 	Label_Declaration,
 	Labeled_Statement,
+	Polymorphic_Name,
+	Polymorphic_Type,
+	Typeid_Specialization,
+	Where_Clause,
 	Invalid,
 }
 

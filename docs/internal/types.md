@@ -56,9 +56,9 @@ Basic statement bodies and expression lists are covered in `bodies.md`.
 Conditional statement context is covered in `conditionals.md` and loop headers
 in `loops.md`. Switch headers and case grammar are covered in `switches.md`.
 Label attachment and branch provenance are covered in `labels.md`.
-Polymorphic signatures, parameterized/tagged aggregate
-headers, unnamed struct fields, specialized constructors such as matrix/bit-set/bit-field,
-polymorphic forms, and directives still retain
+Polymorphic procedure signatures and constraints are covered in `polymorphic-procedures.md`.
+Parameterized/tagged aggregate headers, unnamed struct fields, specialized
+constructors such as matrix/bit-set/bit-field, and directives still retain
 explicit counted grammar obligations. Expand these and attribute attachment,
 file/package policy, and remaining body grammar before complete parse success.
 Then establish owned semantic values, name/type checking, typed IR with default

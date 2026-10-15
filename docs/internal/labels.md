@@ -85,7 +85,8 @@ self-test and reference results; candidate compatibility remains unmeasured.
 
 ## Next sequence
 
-Extend polymorphic procedure signatures and constraints, aggregate headers/
+Polymorphic procedure signatures and constraints are covered in `polymorphic-procedures.md`.
+Extend aggregate headers/
 unnamed fields, specialized types, attributes/directives, and file/package policy
 before full parse success. Establish owned semantic values and name/type/control-
 flow checking before typed IR with default first-class reachability/DCE. Choose

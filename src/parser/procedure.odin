@@ -1,20 +1,25 @@
 package parser
 
 import "../lexer"
+import "../source"
 
 @(private="package")
 Procedure_Frame :: struct {
 	operator, convention, parameters, arrow, results: int,
 	list_start, first, last, item_start, name_count: int,
 	prefix, names, colon, variadic, type_node, equal: int,
+	where_clause, where_operator, where_start, where_first, where_last: int,
 	result_list, named, seen_variadic: bool,
+	polymorphic_names: bool,
 }
 
 @(private="package", require_results)
 procedure_named_list :: proc "contextless" (data: ^Expression_Data) -> bool {
 	i := data.position
 	if i < data.end && data.tokens[i].kind == .Kw_Using {i += 1}
-	for i < data.end && data.tokens[i].kind == .Identifier {
+	for i < data.end {
+		if data.tokens[i].kind == .Dollar {i += 1}
+		if i == data.end || data.tokens[i].kind != .Identifier {return false}
 		i += 1
 		if i == data.end {return false}
 		if data.tokens[i].kind == .Colon {return true}
@@ -125,10 +130,11 @@ procedure_parameter_append :: proc(data: ^Expression_Data, frame: ^Expression_Fr
 }
 
 @(private="package")
-procedure_parameter_start :: proc(data: ^Expression_Data, frame: ^Expression_Frame) {
+procedure_parameter_start :: proc(data: ^Expression_Data, frame: ^Expression_Frame, snapshot: source.Snapshot) {
 	p := &frame.procedure
 	p.item_start = data.position
 	p.prefix, p.names, p.colon, p.variadic, p.type_node, p.equal, p.name_count = 0, 0, 0, 0, 0, 0, 0
+	p.polymorphic_names = false
 	if expression_peek(data) == .Kw_Using {
 		if p.result_list {
 			expression_message(data, "PAR044", "A result declaration cannot use 'using'.", "Write the result name and type without 'using'.")
@@ -139,12 +145,20 @@ procedure_parameter_start :: proc(data: ^Expression_Data, frame: ^Expression_Fra
 	if p.named {
 		start := data.position
 		first, last := 0, 0
-		for expression_peek(data) == .Identifier {
-			name := expression_node(data, .Name, data.position, data.position + 1)
+		for expression_peek(data) == .Identifier || expression_peek(data) == .Dollar {
+			polymorphic := expression_peek(data) == .Dollar
+			name := polymorphic_name(data, snapshot) if polymorphic else expression_node(data, .Name, data.position, data.position + 1)
+			if !polymorphic {data.position += 1}
+			if p.name_count > 0 && p.polymorphic_names != polymorphic {
+				expression_message(data, "PAR075", "A name list cannot mix parameters with and without '$'.", "Use the same kind of name throughout this declaration.", int(data.nodes[name - 1].node.tokens.start))
+			}
+			if polymorphic && p.result_list {
+				expression_message(data, "PAR075", "A result name cannot start with '$'.", "Write a plain result name before ':'.", int(data.nodes[name - 1].node.tokens.start))
+			}
+			p.polymorphic_names = p.polymorphic_names || polymorphic
 			if last == 0 {first = name} else {data.nodes[last - 1].next = name}
 			last = name
 			p.name_count += 1
-			data.position += 1
 			if expression_peek(data) != .Comma {break}
 			data.position += 1
 		}
@@ -169,19 +183,22 @@ procedure_parameter_start :: proc(data: ^Expression_Data, frame: ^Expression_Fra
 	}
 	frame.phase = .Procedure_Parameter_Type
 	data.returned = 0
-	if !p.named || expression_peek(data) != .Assign {type_push(data, false)}
+	if !p.named || expression_peek(data) != .Assign {type_push(data, false, !p.result_list)}
 }
 
 @(private="package")
 procedure_signature_complete :: proc(data: ^Expression_Data, frame: ^Expression_Frame) {
 	p := &frame.procedure
-	children := [?]int{p.operator, p.convention, p.parameters, p.arrow, p.results}
+	children := [?]int{p.operator, p.convention, p.parameters, p.arrow, p.results, p.where_clause}
 	frame.left = expression_node(data, .Procedure_Type, frame.start, data.position, children[:])
 	if !frame.type_context {
 		if data.position + 1 < data.end && data.tokens[data.position].synthetic && (data.tokens[data.position + 1].kind == .Open_Brace || data.tokens[data.position + 1].kind == .Undefined) {
 			data.position += 1
 		}
 		body := 0
+		if p.where_clause != 0 && expression_peek(data) != .Open_Brace {
+			expression_message(data, "PAR077", "A procedure with 'where' constraints needs a defined body in braces.", "Write a body in braces after the constraints.", int(data.nodes[p.where_operator - 1].node.tokens.start))
+		}
 		if expression_peek(data) == .Undefined {
 			body = expression_node(data, .Operator, data.position, data.position + 1)
 			data.position += 1
@@ -205,13 +222,15 @@ procedure_signature_complete :: proc(data: ^Expression_Data, frame: ^Expression_
 			parts := [?]int{frame.left, body}
 			frame.left = expression_node(data, .Procedure_Expression, frame.start, data.position, parts[:])
 		}
+	} else if p.where_clause != 0 {
+		expression_message(data, "PAR077", "A procedure type cannot have 'where' constraints.", "Put the constraints on a procedure definition with a body.", int(data.nodes[p.where_operator - 1].node.tokens.start))
 	}
 	frame.phase = .Tail
 	frame.postfix = true
 }
 
 @(private="package", require_results)
-expression_procedure_phase :: proc(data: ^Expression_Data, frame: ^Expression_Frame, kind: lexer.Kind) -> bool {
+expression_procedure_phase :: proc(data: ^Expression_Data, frame: ^Expression_Frame, kind: lexer.Kind, snapshot: source.Snapshot) -> bool {
 	p := &frame.procedure
 	#partial switch frame.phase {
 	case .Procedure_Next:
@@ -221,11 +240,14 @@ expression_procedure_phase :: proc(data: ^Expression_Data, frame: ^Expression_Fr
 			expression_message(data, "PAR025", "A parameter or result declaration is needed here.", "Write a type or named declaration between separators.")
 			data.position += 1
 		} else {
-			procedure_parameter_start(data, frame)
+			procedure_parameter_start(data, frame, snapshot)
 		}
 		return true
 	case .Procedure_Parameter_Type:
 		p.type_node = data.returned
+		if p.type_node != 0 && data.nodes[p.type_node - 1].node.kind == .Typeid_Specialization && !p.polymorphic_names {
+			expression_message(data, "PAR075", "A specialized 'typeid' parameter needs a '$' name.", "Add '$' to the parameter name.", int(data.nodes[p.type_node - 1].node.tokens.start))
+		}
 		if p.variadic != 0 {
 			children := [?]int{p.variadic, p.type_node}
 			start := int(data.nodes[p.variadic - 1].node.tokens.start)
@@ -277,7 +299,10 @@ expression_procedure_phase :: proc(data: ^Expression_Data, frame: ^Expression_Fr
 		frame.phase = .Procedure_After_Results
 		return true
 	case .Procedure_After_Results:
-		if kind == .Hash || kind == .Kw_Where || kind == .Kw_Do {
+		if kind == .Semicolon && data.tokens[data.position].synthetic && data.position + 1 < data.end && data.tokens[data.position + 1].kind == .Kw_Where {data.position += 1}
+		if expression_peek(data) == .Kw_Where && p.where_clause == 0 {
+			procedure_where_start(data, frame)
+		} else if expression_peek(data) == .Hash || expression_peek(data) == .Kw_Do {
 			data.handoff = true
 		} else {
 			procedure_signature_complete(data, frame)

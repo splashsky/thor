@@ -459,3 +459,60 @@ labeled_body_artifacts_keep_names_origins_owned_literals_and_nested_regions :: p
 	}
 	testing.expect_value(t, values[2].digits[0], u8(1))
 }
+
+@(test)
+generic_constraint_and_body_literals_cross_separate_owned_grammar_artifacts :: proc(t: ^testing.T) {
+	p: Expression_Pipeline
+	defer destroy_expression_pipeline(&p)
+	if !expression_pipeline(t, "proc($N:int, value:$T)->T where N>0x10, N<0x20 {return 0}", &p) {return}
+	testing.expect(t, !p.result.has_errors)
+	testing.expect_value(t, p.result.region_count, 1)
+	signature, _ := syntax.first_child(p.tree, p.result.expression)
+	region, _ := syntax.next_sibling(p.tree, signature)
+	selected, _ := syntax.node(p.tree, region)
+	file, _ := syntax.node(p.tree, 1)
+	nodes: [128]syntax.Node
+	messages: [16]diagnostic.Message
+	body, error := parser.parse_body(p.snapshot, p.tokens[:int(file.tokens.end)], selected.tokens, p.workspace, p.result.has_errors, nodes[:], messages[:])
+	if !testing.expect_value(t, error, parser.Expression_Error.None) {return}
+	testing.expect(t, !body.has_errors)
+	testing.expect_value(t, body.region_count, 0)
+	tree, tree_error := syntax.create_tree(p.snapshot, p.tokens[:int(file.tokens.end)], nodes[:body.node_count], context.allocator)
+	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&tree)
+	parsed, _ := syntax.node(tree, body.body)
+	testing.expect_value(t, parsed.span, selected.span)
+	testing.expect_value(t, parsed.tokens, selected.tokens)
+	storage: [3][8]u8
+	values: [3]literal.Number
+	count, clauses, names := 0, 0, 0
+	for owner in ([?]syntax.Tree{p.tree, tree}) {
+		length := p.result.node_count if owner == p.tree else body.node_count
+		for index in 0..<length {
+			node, _ := syntax.node(owner, syntax.Node_ID(index + 1))
+			if node.kind == .Where_Clause {clauses += 1}
+			if node.kind == .Polymorphic_Name {names += 1}
+			if node.kind != .Literal_Expression {continue}
+			if !testing.expect(t, count < len(values)) {return}
+			token, _ := syntax.token(owner, node.tokens.start)
+			raw := p.raw[int(token.origin)]
+			testing.expect_value(t, raw.span, node.span)
+			decoded, value_error := literal.decode_number(p.snapshot, raw, storage[count][:])
+			testing.expect_value(t, value_error, literal.Error.None)
+			testing.expect(t, !decoded.has_errors)
+			values[count] = decoded.number
+			count += 1
+		}
+	}
+	syntax.destroy_tree(&tree)
+	destroy_expression_pipeline(&p)
+	testing.expect_value(t, count, 3)
+	testing.expect_value(t, clauses, 1)
+	testing.expect_value(t, names, 1)
+	for index in 0..<2 {
+		testing.expect_value(t, values[index].base, u8(16))
+		testing.expect_value(t, values[index].digits[0], u8(index + 1))
+		testing.expect_value(t, values[index].digits[1], u8(0))
+	}
+	testing.expect_value(t, values[2].digits[0], u8(0))
+}

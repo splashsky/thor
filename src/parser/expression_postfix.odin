@@ -9,7 +9,8 @@ expression_skips_newlines :: proc "contextless" (frame: ^Expression_Frame) -> bo
 	case .Call_Next, .Call_Argument, .Call_Value, .Cast_Type, .Assert_Type: return false
 	case .Aggregate_Base, .List_Next, .List_Item, .List_Value, .Field_Type, .Field_Default: return false
 	case .Procedure_Next, .Procedure_Parameter_Type, .Procedure_Default,
-	     .Procedure_After_Parameters, .Procedure_Single_Result, .Procedure_After_Results: return false
+	     .Procedure_After_Parameters, .Procedure_Single_Result, .Procedure_After_Results,
+	     .Procedure_Constraint: return false
 	case .Index_Start, .Index_First, .Index_Last: return true
 	}
 	return frame.allow_newlines

@@ -115,7 +115,7 @@ type_syntax_does_not_resolve_names_or_apply_semantic_type_rules :: proc(t: ^test
 		}
 		destroy_expression_fixture(&f)
 	}
-	for text in ([?]string{"struct($T: typeid) {x: T}", "proc($T: typeid)", "union #no_nil {int, string}", "#soa []Record"}) {
+	for text in ([?]string{"struct($T: typeid) {x: T}", "proc($T: typeid) #bounds_check", "union #no_nil {int, string}", "#soa []Record"}) {
 		f: Expression_Fixture
 		if make_expression(t, text, &f, type_context = true) {
 			testing.expect_value(t, f.result.region_count, 1)

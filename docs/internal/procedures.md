@@ -36,7 +36,7 @@ statement/body grammar; parsing its braces as a composite value is not validatio
 Signature errors and prior findings remain visible alongside body regions.
 A '---' marker is explicit syntax with separate foreign-definition checking.
 
-Polymorphic signatures, hash prefixes/tags, 'where' clauses, procedure groups,
+Hash prefixes/tags, procedure groups,
 and mixed unnamed-to-named field forms still hand off the entire selection. That
 handoff discards provisional nodes/findings and replaces any body regions with
 one counted region while preserving prior errors. Body presence never conceals a
@@ -76,7 +76,8 @@ Basic statement/body grammar and explicit region consumption are covered in
 Loop headers are covered in `loops.md`.
 Switch headers and case grammar are covered in `switches.md`.
 Label attachment and branch provenance are covered in `labels.md`.
-Extend polymorphic signatures, attributes/directives, aggregate headers/unnamed
+Polymorphic signatures and constraints are covered in `polymorphic-procedures.md`.
+Extend attributes/directives, aggregate headers/unnamed
 fields, specialized types, and file/package policy before full parse success.
 Then establish owned semantic values and name/type checking, typed IR with default
 first-class reachability/DCE, and explicit target/ABI input before direct encoding.

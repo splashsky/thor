@@ -28,7 +28,8 @@ Postfix calls, selectors, subscripts, dereferences, inferred assertions, and con
 forms now have explicit syntax; see `postfix.md`. Basic type constructors, casts,
 and typed assertions are covered in `types.md`; basic aggregate types and composite
 literals are covered in `aggregates.md`. Procedure signatures with separately
-counted body regions are covered in `procedures.md`. Polymorphic/tagged procedure
+counted body regions are covered in `procedures.md`; polymorphic signatures and
+constraints are covered in `polymorphic-procedures.md`. Tagged procedure
 forms, parameterized/tagged aggregate headers, unnamed struct fields, and specialized types still require
 expansion. Encountering those
 productions retains the entire selected range with `region_count = 1`, no expression
@@ -71,8 +72,8 @@ lists are covered in `bodies.md`, and conditional headers in `conditionals.md`.
 Loop headers are covered in `loops.md`.
 Switch headers and case grammar are covered in `switches.md`.
 Label attachment and branch provenance are covered in `labels.md`.
-Add polymorphic signatures,
-aggregate headers/unnamed fields, specialized types, and attributes/directives. Keep grammar
+Polymorphic signatures and constraints are covered in `polymorphic-procedures.md`.
+Add aggregate headers/unnamed fields, specialized types, and attributes/directives. Keep grammar
 obligations and recovery separate from complete parse success. Establish owned
 semantic values and name/type checking before typed IR, default first-class
 reachability analysis, and emission under an explicit target/ABI.

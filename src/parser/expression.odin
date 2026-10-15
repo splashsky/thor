@@ -24,6 +24,7 @@ Expression_Phase :: enum {
 	Field_Type, Field_Default,
 	Procedure_Next, Procedure_Parameter_Type, Procedure_Default,
 	Procedure_After_Parameters, Procedure_Single_Result, Procedure_After_Results,
+	Polymorphic_Specialization, Procedure_Constraint,
 	Statement_Start, Statement_Block_Next, Statement_Block_Append,
 	Statement_List, Statement_Declaration_Type, Statement_Defer, Statement_Label,
 	Conditional_Initial, Conditional_Value, Conditional_Then, Conditional_Else,
@@ -40,6 +41,7 @@ Expression_Frame :: struct {
 	start, left, operator, middle, separator: int,
 	list_start, first, last, argument, argument_start, spread: int,
 	allow_newlines, allow_ranges, postfix, seen_spread, type_context, header_context, stop_in: bool,
+	typeid_specialization: bool,
 	constructor: syntax.Kind,
 	field_type, field_equal: int,
 	procedure: Procedure_Frame,
@@ -208,17 +210,19 @@ expression_parse :: proc(data: ^Expression_Data, snapshot: source.Snapshot) {
 			for data.position < data.end && data.tokens[data.position].synthetic {data.position += 1}
 		}
 		kind := expression_peek(data)
+		if expression_polymorphic_phase(data, frame, kind) {continue}
 		if expression_switch_phase(data, frame, kind) {continue}
 		if expression_loop_phase(data, frame, kind, snapshot) {continue}
 		if expression_conditional_phase(data, frame, kind, snapshot) {continue}
 		if expression_statement_phase(data, frame, kind) {continue}
-		if expression_procedure_phase(data, frame, kind) {continue}
+		if expression_procedure_phase(data, frame, kind, snapshot) {continue}
 		if expression_aggregate_phase(data, frame, kind) {continue}
 		if expression_type_phase(data, frame, kind) {continue}
 		if expression_postfix_phase(data, frame, kind) {continue}
 		#partial switch frame.phase {
 		case .Operand:
 			frame.start = data.position
+			if expression_polymorphic_operand(data, frame, kind, snapshot) {continue}
 			if frame.header_context && kind == .Open_Brace {
 				expression_message(data, "PAR013", "The expression needs an operand before the branch body.", "Write a value before '{'.")
 				expression_finish(data, 0)

@@ -34,7 +34,7 @@ bodies, trailing name commas, defaults, and multiple `using` names. Existing
 operand/type findings handle missing children. Recovery never invents tokens.
 
 Parameterized/tagged/where aggregate headers, unnamed struct field forms,
-polymorphic/tagged procedure syntax, directives, and specialized types still hand
+tagged procedure syntax, directives, and specialized types still hand
 off the entire selection as a counted region. Provisional grammar diagnostics are discarded on
 handoff, while prior source errors remain set. No node handle or clean storage
 artifact can authorize compilation until all grammar and semantic obligations are
@@ -78,8 +78,9 @@ Procedure signatures and separate counted body regions are covered in
 Loop headers are covered in `loops.md`.
 Switch headers and case grammar are covered in `switches.md`.
 Label attachment and branch provenance are covered in `labels.md`.
+Polymorphic procedure signatures and constraints are covered in `polymorphic-procedures.md`.
 Extend aggregate headers, unnamed field forms,
-specialized type constructors, polymorphism, attributes, and directives before
+specialized type constructors, attributes, and directives before
 claiming full parse success. Then establish owned semantic values, name/type and
 file-policy checking, typed IR with default first-class reachability/DCE, and an
 explicit target/ABI before direct machine encoding.

@@ -58,6 +58,12 @@ convention strings. Procedure body regions carry separate counted statement
 grammar obligations alongside the parsed signature; a nonzero expression handle
 cannot discharge those obligations. Convention/ABI and file policy remain explicit
 validation inputs, independent of syntax storage and literal buffer ownership.
+Polymorphic signature syntax keeps compile-time names, type/bound patterns,
+specialization syntax, and constraints explicit without binding or evaluation.
+Semantic analysis distinguishes declaration checking from checks required at
+instantiation and records specialization provenance/dependencies before default
+liveness. Unused template bodies cannot be treated as universally checked or
+universally exempt from checking; source syntax and required diagnostics remain.
 Statement-body entry points consume those exact regions into distinct owned
 syntax artifacts. Blocks, declaration/assignment lists, exits, and defer structure
 preserve scopes and written order. Consumers associate artifacts by source/range
