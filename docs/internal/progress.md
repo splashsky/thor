@@ -1,5 +1,9 @@
 # Internal implementation notes
 
+See [Frontend remaining work](frontend-todos.md) for the ordered checklist from
+the remaining grammar obligations through semantic checking, default reachability/
+DCE, and the validated typed IR handoff.
+
 Reachability and dead-code elimination must be default, first-class compiler
 capabilities in every normal build mode. Correctness remains first: explicit
 roots, dependency graphs, effect/trap preservation, and reference-required checking
