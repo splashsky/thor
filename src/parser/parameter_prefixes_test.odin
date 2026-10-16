@@ -129,12 +129,12 @@ prefix_newlines_remain_local_to_signature_entries :: proc(t: ^testing.T) {
 }
 
 @(test)
-prefix_type_directives_and_mixed_name_prefixes_remain_explicit_obligations :: proc(t: ^testing.T) {
+prefix_type_directives_and_defaults_remain_explicit_obligations :: proc(t: ^testing.T) {
 	for text in ([?]string{
 		"proc(#soa []T)", "proc(#type int)", "proc(#row_major matrix[2,3]f32)",
 		"proc(#no_alias p:#soa []T)", "proc(#const n:int=#location)",
 		"proc(#no_alias #no_alias p:#simd [4]f32)",
-		"proc(a,#no_alias b:^int)", "proc() #bounds_check {} + #location",
+		"proc(a,#no_alias b:^int,x:int=#location)", "proc() #bounds_check {} + #location",
 	}) {
 		f: Expression_Fixture
 		if make_expression(t, text, &f, upstream_has_errors = true) {

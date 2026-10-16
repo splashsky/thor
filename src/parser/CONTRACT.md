@@ -448,7 +448,7 @@ count is positive. Several procedure literals can contribute several body
 regions. Signature findings and prior errors survive body-region publication.
 A body region must be discharged by statement/body grammar, never by interpreting
 its braces as a composite value. Type directives,
-procedure groups, mixed name-prefix/unnamed-to-named field forms, and other opaque
+procedure groups, mixed unnamed-to-named field forms, and other opaque
 productions still hand off the whole selected expression/type. That handoff
 replaces all provisional nodes/regions/findings with one region and preserves
 prior errors. Every semantic consumer requires zero remaining regions and no
@@ -462,7 +462,8 @@ names or an unnamed type. Each `Parameter_Prefix` contains either a single 'usin
 operator or '#' operator and written name. Hash prefixes include 'no_alias',
 'no_capture', 'c_vararg', 'const', 'any_int', 'subtype', 'by_ptr', and 'no_broadcast'.
 The 'subtype' spelling is a recognized but disallowed prefix in signature lists.
-Results and record parameters reject all hash prefixes; 'using' retains its
+Leading hash prefixes are rejected on result and record parameter declarations;
+'using' retains its
 existing result/record and single-name rules. Parameters sharing one declaration
 can use a leading hash prefix without the 'using' single-name restriction.
 
@@ -476,9 +477,8 @@ Synthetic newlines after a prefix are permitted independently of outer grouping.
 Commas between declarations, explicit semicolons, and default/type operand rules
 keep their existing local context. Prefixes never consume an argument production.
 Type directives ('simd', 'type', 'row_major', 'column_major', 'sparse', and 'soa')
-remain distinct grammar obligations, including when preceded by prefixes. Prefix
-syntax on a later name in a shared-name declaration retains whole-selection
-handoff. Handoff discards provisional findings and preserves prior source errors.
+remain distinct grammar obligations, including when preceded by prefixes. Handoff
+discards provisional findings and preserves prior source errors.
 
 The same four-allocation workspace, call-only source views, immutable borrowed
 input, bounded iterative scratch, deterministic recovery, allocation-free calls,
@@ -492,6 +492,40 @@ types, declaration checking, and instantiation timing require semantic validatio
 Written prefixes cannot authorize alias, no-capture, purity, retention, or removal
 assumptions. Reference-required checking, effects, traps, and address escapes must
 remain explicit before default reachability/DCE and direct machine emission.
+
+## Shared signature names
+
+The first named declaration in a parameter/result or record-parameter list can
+retain prefixes before later shared names. Leading prefixes remain declaration
+children; a later prefixed binding is a `Prefixed_Name` within `Name_List`, with
+its own prefix list and plain/polymorphic name. Ordinary names keep their existing
+layout. Source order, commas, exact names, and raw origins are preserved without
+flattening metadata into declaration policy or inventing bindings.
+
+Prefix recognition and repetition checking apply independently to each written
+block. List permissions and 'using' name-count restrictions apply to leading
+declaration prefixes; later shared-name prefixes in the first declaration do not
+receive those permission checks. Their written presence does not establish policy
+for the declaration or its bindings. Semantic analysis resolves applicability
+under the selected reference behavior. Source placement is required information.
+
+`PAR103` identifies a missing binding after a shared-name prefix. `PAR104` identifies
+a later-name prefix in a subsequent declaration of the same list, with guidance
+to move it before the first name or write a separate declaration. Recovery retains
+the wrapper and prefix, including an omitted binding child when absent. Existing
+unknown/repeated-prefix, polymorphic-name, and trailing-comma findings remain.
+An unnamed 'using' parameter must be its list's only entry; `PAR035` reports this
+independently of explicit file feature policy. No shared-name default, variadic,
+specialization, or result restriction is relaxed.
+
+The same bounded iterative workspace, four allocations, call-only input borrows,
+allocation-free measurement/publication, immutable owned output, atomic capacities,
+deterministic recovery, and cancellation between calls apply. Private prefix
+parsing returns explicit list/kind values rather than changing declaration state.
+Body regions and opaque type/default grammar remain independent obligations.
+Complex non-name/type mixtures retain counted grammar obligations. Prefix scope,
+required declaration/instantiation checking, literal validity, effects/traps,
+address escapes, and default liveness remain separate semantic responsibilities.
 
 ## Procedure suffix tags
 

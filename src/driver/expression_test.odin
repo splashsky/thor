@@ -603,7 +603,7 @@ specialized_bounds_widths_and_tags_retain_raw_origins_and_owned_literal_buffers 
 parameter_prefixes_defaults_and_bodies_cross_independent_owned_artifacts :: proc(t: ^testing.T) {
 	p: Expression_Pipeline
 	defer destroy_expression_pipeline(&p)
-	if !expression_pipeline(t, "proc(#by_ptr #const n:int=0x10, callback:proc(#no_alias ^int))->int #bounds_check {return 0x20}", &p) {return}
+	if !expression_pipeline(t, "proc(#by_ptr n,#const m:int, callback:proc(#no_alias ^int), extra:int=0x10)->int #bounds_check {return 0x20}", &p) {return}
 	testing.expect(t, !p.result.has_errors)
 	testing.expect_value(t, p.result.region_count, 1)
 	signature, _ := syntax.first_child(p.tree, p.result.expression)
@@ -624,12 +624,23 @@ parameter_prefixes_defaults_and_bodies_cross_independent_owned_artifacts :: proc
 	testing.expect_value(t, parsed.tokens, selected.tokens)
 	storage: [2][8]u8
 	values: [2]literal.Number
-	count, prefixes, lists := 0, 0, 0
+	count, prefixes, lists, wrappers := 0, 0, 0, 0
 	for owner in ([?]syntax.Tree{p.tree, tree}) {
 		length := p.result.node_count if owner == p.tree else body.node_count
 		for index in 0..<length {
 			node, _ := syntax.node(owner, syntax.Node_ID(index + 1))
 			if node.kind == .Parameter_Prefix_List {lists += 1}
+			if node.kind == .Prefixed_Name {
+				prefix, _ := syntax.first_child(owner, syntax.Node_ID(index + 1))
+				binding, _ := syntax.next_sibling(owner, prefix)
+				leaf, _ := syntax.node(owner, binding)
+				token, _ := syntax.token(owner, leaf.tokens.start)
+				raw := p.raw[int(token.origin)]
+				testing.expect_value(t, raw.span, leaf.span)
+				view, _ := source.view(p.snapshot)
+				testing.expect_value(t, view.text[int(raw.span.start):int(raw.span.end)], "m")
+				wrappers += 1
+			}
 			if node.kind == .Parameter_Prefix {
 				testing.expect(t, owner == p.tree)
 				hash, _ := syntax.first_child(owner, syntax.Node_ID(index + 1))
@@ -660,7 +671,8 @@ parameter_prefixes_defaults_and_bodies_cross_independent_owned_artifacts :: proc
 	retained, _ := syntax.node(tree, body.body)
 	testing.expect_value(t, retained, parsed)
 	syntax.destroy_tree(&tree)
-	testing.expect_value(t, lists, 2)
+	testing.expect_value(t, wrappers, 1)
+	testing.expect_value(t, lists, 3)
 	testing.expect_value(t, prefixes, 3)
 	testing.expect_value(t, count, 2)
 	for index in 0..<2 {

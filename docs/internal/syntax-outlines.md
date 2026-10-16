@@ -70,6 +70,7 @@ Matrix/bit-set/bit-field syntax is covered in `specialized-types.md`.
 Aggregate header tags are covered in `aggregate-tags.md`.
 Procedure suffix tags are covered in `procedure-tags.md`.
 Procedure parameter prefixes are covered in `parameter-prefixes.md`.
+Shared signature names and prefix placement are covered in `shared-names.md`.
 Type directives and complex mixed fields still require expansion.
 Attach attributes and directives, then validate
 conditional/foreign forms and file/package policy.

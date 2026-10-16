@@ -24,10 +24,9 @@ parameter_prefix_kind :: proc "contextless" (name: string) -> Parameter_Prefix_K
 	return .Unknown
 }
 
-@(private="package")
-procedure_prefixes :: proc(data: ^Expression_Data, frame: ^Expression_Frame, snapshot: source.Snapshot) {
-	p := &frame.procedure
-	p.prefix_kinds = {}
+@(private="package", require_results)
+procedure_prefixes :: proc(data: ^Expression_Data, snapshot: source.Snapshot, result_list, record_parameters: bool, check_permission := true) -> (int, bit_set[Parameter_Prefix_Kind]) {
+	kinds: bit_set[Parameter_Prefix_Kind]
 	start := data.position
 	first, last := 0, 0
 	repeated: bit_set[Parameter_Prefix_Kind]
@@ -39,7 +38,7 @@ procedure_prefixes :: proc(data: ^Expression_Data, frame: ^Expression_Frame, sna
 			view, _ := source.view(snapshot)
 			span := data.tokens[data.position + 1].span
 			kind = parameter_prefix_kind(view.text[int(span.start):int(span.end)])
-			if kind == .Type_Directive {data.handoff = true; return}
+			if kind == .Type_Directive {data.handoff = true; return 0, {}}
 		}
 		operator := expression_node(data, .Operator, point, point + 1)
 		data.position += 1
@@ -56,17 +55,17 @@ procedure_prefixes :: proc(data: ^Expression_Data, frame: ^Expression_Frame, sna
 			}
 		}
 		if kind != .Unknown {
-			seen := kind in p.prefix_kinds
+			seen := kind in kinds
 			if seen && kind not_in repeated {
 				expression_message(data, "PAR102", "This declaration repeats a parameter prefix.", "Remove the repeated prefix.", point)
 				repeated += {kind}
 			}
-			p.prefix_kinds += {kind}
-			if !seen && is_using && p.record_parameters {
+			kinds += {kind}
+			if check_permission && !seen && is_using && record_parameters {
 				expression_message(data, "PAR079", "A record parameter cannot use 'using'.", "Write the parameter name and type without 'using'.", point)
-			} else if !seen && is_using && p.result_list {
+			} else if check_permission && !seen && is_using && result_list {
 				expression_message(data, "PAR044", "A result declaration cannot use 'using'.", "Write the result name and type without 'using'.", point)
-			} else if !seen && !is_using && (p.result_list || p.record_parameters || kind == .Subtype) {
+			} else if check_permission && !seen && !is_using && (result_list || record_parameters || kind == .Subtype) {
 				expression_message(data, "PAR101", "This prefix is not allowed in this declaration list.", "Remove the prefix from this declaration.", point)
 			}
 		}
@@ -76,5 +75,24 @@ procedure_prefixes :: proc(data: ^Expression_Data, frame: ^Expression_Frame, sna
 		last = entry
 		for data.position < data.end && data.tokens[data.position].synthetic {data.position += 1}
 	}
-	if first != 0 {p.prefix = expression_list_node(data, .Parameter_Prefix_List, start, data.position, first)}
+	if first == 0 {return 0, kinds}
+	return expression_list_node(data, .Parameter_Prefix_List, start, data.position, first), kinds
+}
+
+@(private="package")
+procedure_unnamed_prefixes :: proc(data: ^Expression_Data, frame: ^Expression_Frame) {
+	p := &frame.procedure
+	if p.named || p.first == p.last {return}
+	for item := p.first; item != 0; item = data.nodes[item - 1].next {
+		prefix := data.nodes[item - 1].first
+		if prefix == 0 || data.nodes[prefix - 1].node.kind != .Parameter_Prefix_List {continue}
+		for entry := data.nodes[prefix - 1].first; entry != 0; entry = data.nodes[entry - 1].next {
+			operator := data.nodes[entry - 1].first
+			point := int(data.nodes[operator - 1].node.tokens.start)
+			if data.tokens[point].kind == .Kw_Using {
+				expression_message(data, "PAR035", "An unnamed 'using' parameter must be the only parameter in its list.", "Give each parameter its own name and type declaration.", point)
+				break
+			}
+		}
+	}
 }

@@ -80,6 +80,7 @@ compatibility remains unmeasured; no compiler CLI or emitter is supplied here.
 ## Next sequence
 
 Procedure parameter prefixes are covered in `parameter-prefixes.md`.
+Shared signature names and prefix placement are covered in `shared-names.md`.
 Extend attributes/directives, complex mixed field forms, and
 file/package policy before complete parse success. Then establish owned semantic
 values, name/type and checking-policy resolution, specialization dependencies,

@@ -222,6 +222,19 @@ checks, 255 compiler tests, 25 tooling tests, and 402 reference cases. Default
 first-class reachability/DCE must preserve required diagnostics, checking
 provenance, explicit policy/ABI obligations, effects/traps, and address escapes.
 
+Shared signature names now retain later prefix lists in explicit binding wrappers,
+separately from leading declaration prefixes and ordinary names. Private prefix
+parsing returns explicit values; list-local repetition, permission placement,
+missing bindings, subsequent-declaration restrictions, and unnamed 'using' checks
+preserve reference behavior without establishing semantic policy. Deep/generated
+recovery, atomic publication, immutable artifacts, binding/metadata raw origins,
+and independent default/body digits cross the seams. Reference cases distinguish
+leading constant/alias checks from ignored later prefixes and required generic
+checking timing. See `shared-names.md` for scope and evidence. Verification passes
+18 component checks, 263 compiler tests, 25 tooling tests, and 426 reference cases.
+Default first-class reachability/DCE must preserve applicability/checking provenance,
+required diagnostics, effects/traps, and address escapes before removal.
+
 Source snapshots own copied names/bytes and line indexes behind opaque handles.
 They validate bounds and map offsets to scalar and byte columns, including EOF,
 CRLF, BOM, combining marks, and malformed bytes. Allocation-failure injection
@@ -238,7 +251,7 @@ Reference and self-test reports validate corpus expectations and harness behavio
 only. Candidate compatibility remains unmeasured until a distinct compiler is
 supplied. The corpus is a seed, not exhaustive evidence of language compliance.
 
-Next extend attributes/directives and complex mixed field/name-prefix forms with
+Next extend attributes/directives and complex mixed field/type forms with
 focused grammar and recovery tests before semantics and typed IR.
 Choose and document the first explicit target/ABI before encoding machine code.
 Extend the corpus with each semantic addition. Keep accepted public contracts

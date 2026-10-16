@@ -61,6 +61,7 @@ Matrix/bit-set/bit-field syntax is covered in `specialized-types.md`.
 Aggregate header tags are covered in `aggregate-tags.md`.
 Procedure suffix tags are covered in `procedure-tags.md`.
 Procedure parameter prefixes are covered in `parameter-prefixes.md`.
+Shared signature names and prefix placement are covered in `shared-names.md`.
 Resolve the remaining type/header forms, attributes/directives, and package
 policy before a complete parse-success boundary. Resolve names/types, own semantic values,
 and establish typed IR before default first-class reachability/DCE and direct

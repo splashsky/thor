@@ -172,6 +172,15 @@ are stored. Prefix presence does not validate aliasing, escape/capture rules,
 constant arguments/defaults, conversions, broadcasting, ABI, C variadic calls,
 file policy, required checking timing, effects/traps, or liveness.
 
+A signature `Name_List` can include `Prefixed_Name` alongside ordinary `Name` and
+`Polymorphic_Name` children. The wrapper has `Parameter_Prefix_List` then a plain
+or polymorphic binding name. Recovery can omit the binding with producer findings.
+The wrapper range starts at its prefix and ends at the binding; comma separators
+remain in the containing list. Leading declaration prefixes keep their separate
+declaration-child position. Metadata names are distinct from binding names and
+cannot be discovered by flattening every `Name` leaf into a name list. Prefix
+applicability, list permissions, and semantic effects are not encoded as flags.
+
 `Polymorphic_Name` contains '$' operator then name, and can appear in a parameter
 `Name_List`. `Polymorphic_Type` contains '$', name, optional '/' operator, and
 optional specialization syntax. The same pattern structure is retained in array

@@ -67,6 +67,10 @@ Parameter prefixes retain ordered entries before names or unnamed types, includi
 remain distinct grammar obligations. Semantic validation establishes each policy
 and required checking timing before lowering or default liveness; metadata spelling
 does not prove purity, no-capture, address-escape roots, or removal permission.
+Shared-name wrappers preserve later binding metadata separately from leading
+declaration prefixes and binding names. Prefix parsing returns explicit private
+values; semantic policy resolution uses source placement and required checking
+provenance rather than flattening all written prefixes into optimization flags.
 Polymorphic signature syntax keeps compile-time names, type/bound patterns,
 specialization syntax, and constraints explicit without binding or evaluation.
 Semantic analysis distinguishes declaration checking from checks required at

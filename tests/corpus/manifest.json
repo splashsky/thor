@@ -1,6 +1,348 @@
 {
   "cases": [
     {
+      "id": "shared_name_later_const_runtime",
+      "category": "shared_names",
+      "path": "cases/shared_name_later_const_runtime",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "7 1\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "shared_name_leading_const_runtime",
+      "category": "shared_names",
+      "path": "cases/shared_name_leading_const_runtime",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "7\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "shared_name_later_alias_runtime",
+      "category": "shared_names",
+      "path": "cases/shared_name_later_alias_runtime",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "10 1\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "shared_name_record_runtime",
+      "category": "shared_names",
+      "path": "cases/shared_name_record_runtime",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "2 3 5\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "shared_name_result_runtime",
+      "category": "shared_names",
+      "path": "cases/shared_name_result_runtime",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "1 2\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "shared_name_using_runtime",
+      "category": "shared_names",
+      "path": "cases/shared_name_using_runtime",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "7\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "shared_name_second_no_capture",
+      "category": "shared_names",
+      "path": "cases/shared_name_second_no_capture",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "shared_name_second_subtype",
+      "category": "shared_names",
+      "path": "cases/shared_name_second_subtype",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "shared_name_poly_second",
+      "category": "shared_names",
+      "path": "cases/shared_name_poly_second",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "shared_name_newline_second",
+      "category": "shared_names",
+      "path": "cases/shared_name_newline_second",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "shared_name_separate_blocks",
+      "category": "shared_names",
+      "path": "cases/shared_name_separate_blocks",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "shared_name_nested_unused",
+      "category": "shared_names",
+      "path": "cases/shared_name_nested_unused",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "shared_name_first_no_alias",
+      "category": "shared_name_error",
+      "path": "cases/shared_name_first_no_alias",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#no_alias' can only be applied to pointer-like type parameters",
+      "diagnostic_position": {
+        "offset": 31,
+        "line": 2,
+        "column": 19
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "shared_name_first_const",
+      "category": "shared_name_error",
+      "path": "cases/shared_name_first_const",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected a constant value for the argument 'a'",
+      "diagnostic_position": {
+        "offset": 56,
+        "line": 2,
+        "column": 44
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "shared_name_second_unknown",
+      "category": "shared_name_error",
+      "path": "cases/shared_name_second_unknown",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Unknown prefix kind '#unknown'",
+      "diagnostic_position": {
+        "offset": 24,
+        "line": 2,
+        "column": 12
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "shared_name_second_duplicate",
+      "category": "shared_name_error",
+      "path": "cases/shared_name_second_duplicate",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Multiple '#by_ptr' in this field list",
+      "diagnostic_position": {
+        "offset": 39,
+        "line": 2,
+        "column": 27
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "shared_name_subsequent_group",
+      "category": "shared_name_error",
+      "path": "cases/shared_name_subsequent_group",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected 'identifier', got '#'",
+      "diagnostic_position": {
+        "offset": 29,
+        "line": 2,
+        "column": 17
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "shared_name_poly_mixed",
+      "category": "shared_name_error",
+      "path": "cases/shared_name_poly_mixed",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Mixture of polymorphic and non-polymorphic identifiers",
+      "diagnostic_position": {
+        "offset": 30,
+        "line": 2,
+        "column": 18
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "shared_name_missing_name",
+      "category": "shared_name_error",
+      "path": "cases/shared_name_missing_name",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected a type, got ':'",
+      "diagnostic_position": {
+        "offset": 31,
+        "line": 2,
+        "column": 19
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "shared_name_trailing_comma",
+      "category": "shared_name_error",
+      "path": "cases/shared_name_trailing_comma",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Trailing comma before a colon is not allowed",
+      "diagnostic_position": {
+        "offset": 32,
+        "line": 2,
+        "column": 20
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "shared_name_unnamed_using",
+      "category": "shared_name_error",
+      "path": "cases/shared_name_unnamed_using",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot apply 'using' to more than one of the same type",
+      "diagnostic_position": {
+        "offset": 32,
+        "line": 2,
+        "column": 20
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "shared_name_named_then_unnamed",
+      "category": "shared_name_error",
+      "path": "cases/shared_name_named_then_unnamed",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected ':' after field list, got ')'",
+      "diagnostic_position": {
+        "offset": 30,
+        "line": 2,
+        "column": 18
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "shared_name_unnamed_then_named",
+      "category": "shared_name_error",
+      "path": "cases/shared_name_unnamed_then_named",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected an identifier",
+      "diagnostic_position": {
+        "offset": 21,
+        "line": 2,
+        "column": 9
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "shared_name_nested_called",
+      "category": "shared_name_error",
+      "path": "cases/shared_name_nested_called",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#no_alias' can only be applied to pointer-like type parameters",
+      "diagnostic_position": {
+        "offset": 49,
+        "line": 2,
+        "column": 37
+      },
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "param_prefix_no_alias_runtime",
       "category": "parameter_prefixes",
       "path": "cases/param_prefix_no_alias_runtime",

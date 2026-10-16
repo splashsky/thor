@@ -87,6 +87,7 @@ self-test and reference results; candidate compatibility remains unmeasured.
 Aggregate header tags are covered in `aggregate-tags.md`.
 Procedure suffix tags are covered in `procedure-tags.md`.
 Procedure parameter prefixes are covered in `parameter-prefixes.md`.
+Shared signature names and prefix placement are covered in `shared-names.md`.
 Extend attributes/directives, complex mixed field forms, and
 file/package policy before complete parse success. Establish owned semantic
 values and explicit name/type/control-flow checking with specialization provenance

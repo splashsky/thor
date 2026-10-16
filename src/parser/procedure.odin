@@ -17,18 +17,19 @@ Procedure_Frame :: struct {
 }
 
 @(private="package", require_results)
+procedure_prefix_end :: proc "contextless" (data: ^Expression_Data, start: int) -> int {
+	i := start
+	for i < data.end {
+		if data.tokens[i].kind == .Kw_Using {i += 1} else if data.tokens[i].kind == .Hash && i + 1 < data.end {i += 2} else {break}
+		for i < data.end && data.tokens[i].synthetic {i += 1}
+	}
+	return i
+}
+
+@(private="package", require_results)
 procedure_named_list :: proc "contextless" (data: ^Expression_Data, parameter_prefixes := false) -> bool {
-	i := data.position
-	if parameter_prefixes {
-		for i < data.end {
-			if data.tokens[i].kind == .Kw_Using {
-				i += 1
-			} else if data.tokens[i].kind == .Hash && i + 1 < data.end {
-				i += 2
-			} else {break}
-			for i < data.end && data.tokens[i].synthetic {i += 1}
-		}
-	} else if i < data.end && data.tokens[i].kind == .Kw_Using {i += 1}
+	i := procedure_prefix_end(data, data.position) if parameter_prefixes else data.position
+	if !parameter_prefixes && i < data.end && data.tokens[i].kind == .Kw_Using {i += 1}
 	for i < data.end {
 		if data.tokens[i].kind == .Dollar {i += 1}
 		if i == data.end || data.tokens[i].kind != .Identifier {return false}
@@ -37,6 +38,9 @@ procedure_named_list :: proc "contextless" (data: ^Expression_Data, parameter_pr
 		if data.tokens[i].kind == .Colon {return true}
 		if data.tokens[i].kind != .Comma {return false}
 		i += 1
+		if parameter_prefixes {
+			i = procedure_prefix_end(data, i)
+		}
 		if i < data.end && data.tokens[i].kind == .Colon {return true}
 	}
 	return false
@@ -79,6 +83,7 @@ expression_procedure_operand :: proc(data: ^Expression_Data, frame: ^Expression_
 @(private="package")
 procedure_list_complete :: proc(data: ^Expression_Data, frame: ^Expression_Frame) {
 	p := &frame.procedure
+	procedure_unnamed_prefixes(data, frame)
 	if expression_peek(data) == .Close_Paren {
 		data.position += 1
 	} else {
@@ -155,12 +160,29 @@ procedure_parameter_start :: proc(data: ^Expression_Data, frame: ^Expression_Fra
 	p.item_start = data.position
 	p.prefix, p.names, p.colon, p.variadic, p.type_node, p.equal, p.name_count = 0, 0, 0, 0, 0, 0, 0
 	p.polymorphic_names = false
-	procedure_prefixes(data, frame, snapshot)
+	p.prefix, p.prefix_kinds = procedure_prefixes(data, snapshot, p.result_list, p.record_parameters)
 	if data.handoff {return}
 	if p.named {
 		start := data.position
 		first, last := 0, 0
-		for expression_peek(data) == .Identifier || expression_peek(data) == .Dollar {
+		for expression_peek(data) == .Identifier || expression_peek(data) == .Dollar || expression_peek(data) == .Hash || expression_peek(data) == .Kw_Using {
+			prefix_start := data.position
+			prefix := 0
+			if expression_peek(data) == .Hash || expression_peek(data) == .Kw_Using {
+				prefix, _ = procedure_prefixes(data, snapshot, p.result_list, p.record_parameters, check_permission = false)
+				if data.handoff {return}
+				if p.first != 0 {
+					expression_message(data, "PAR104", "A prefix on a shared name must precede this declaration's first name.", "Move the prefix before the first name, or write a separate declaration.", prefix_start)
+				}
+			}
+			if expression_peek(data) != .Identifier && expression_peek(data) != .Dollar {
+				expression_message(data, "PAR103", "A prefix in this name list needs a name after it.", "Write the parameter or result name after the prefix.")
+				children := [?]int{prefix}
+				entry := expression_node(data, .Prefixed_Name, prefix_start, data.position, children[:])
+				if last == 0 {first = entry} else {data.nodes[last - 1].next = entry}
+				last = entry
+				break
+			}
 			polymorphic := expression_peek(data) == .Dollar
 			name := polymorphic_name(data, snapshot) if polymorphic else expression_node(data, .Name, data.position, data.position + 1)
 			if !polymorphic {data.position += 1}
@@ -178,6 +200,10 @@ procedure_parameter_start :: proc(data: ^Expression_Data, frame: ^Expression_Fra
 				expression_message(data, "PAR075", "A result name cannot start with '$'.", "Write a plain result name before ':'.", int(data.nodes[name - 1].node.tokens.start))
 			}
 			p.polymorphic_names = p.polymorphic_names || polymorphic
+			if prefix != 0 {
+				children := [?]int{prefix, name}
+				name = expression_node(data, .Prefixed_Name, prefix_start, data.position, children[:])
+			}
 			if last == 0 {first = name} else {data.nodes[last - 1].next = name}
 			last = name
 			p.name_count += 1

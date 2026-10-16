@@ -14,8 +14,8 @@ The grammar recognizes no-alias, no-capture, C variadic, constant-argument,
 integer-conversion, subtype, by-pointer, and no-broadcast spellings. It does not
 reduce entries to semantic flags or supply target/ABI defaults.
 
-The subtype spelling is rejected in signature lists. Result lists and record
-parameters reject hash prefixes; existing 'using' result/record/single-name rules
+The subtype spelling is rejected on signature declarations. Result and record
+parameter declarations reject leading hash prefixes; existing 'using' result/record/single-name rules
 remain. Leading hash prefixes can apply to multiple names in one declaration.
 `PAR099` through `PAR102` distinguish missing identifiers, unknown names, invalid
 list permission, and repetitions. Repetition and permission findings are bounded
@@ -25,8 +25,8 @@ restriction codes remain stable; file feature policy is still a driver obligatio
 Synthetic newlines after prefixes are allowed independently of outer grouping.
 Declaration separators, default expressions, and type grammar retain their own
 contexts. Type directives remain whole-selection obligations, including after a
-recognized prefix. Prefixes on later shared names and mixed named/unnamed forms
-also remain explicit obligations; the reference accepts some of these forms.
+recognized prefix. Later shared-name prefixes are covered in `shared-names.md`.
+Complex mixed named/unnamed forms remain explicit grammar obligations.
 No provisional prefix finding survives whole-selection handoff; prior errors do.
 Old handoff regressions now contain actual opaque type/default directives.
 
@@ -87,7 +87,8 @@ supplied by this milestone.
 
 ## Next sequence
 
-Extend attribute/directive attachment and complex mixed field/name-prefix forms,
+Shared signature names and prefix placement are covered in `shared-names.md`.
+Extend attribute/directive attachment and complex mixed field/type forms,
 then file/package policy before complete parse success. Establish owned semantic
 values, explicit name/type/policy resolution, specialization provenance, typed IR
 with default first-class reachability/DCE, and explicit target/ABI input before

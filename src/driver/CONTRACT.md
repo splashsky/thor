@@ -33,6 +33,14 @@ C variadic rules, and required checking timing. Prefix spelling cannot establish
 purity, no-capture, address-escape roots, or DCE removal permission. Decoded defaults
 and body literals remain in caller storage after artifact/source/scratch cleanup.
 
+Shared-name prefix wrappers retain the distinction between declaration-leading
+prefixes, later binding metadata, and the binding itself. Consumers traverse the
+documented wrapper roles instead of flattening all name leaves or propagating
+every prefix to semantic flags. The selected reference can ignore a later-name
+prefix in the first declaration while rejecting it in a subsequent declaration.
+Preserve source findings, applicability/checking provenance, independent body
+regions, and literal ownership before lowering or default reachability/DCE.
+
 Polymorphic names/patterns, typeid specializations, and constraint lists retain
 source roles without resolved bindings or instances. The driver preserves every
 body region and separates syntax/declaration diagnostics from checks required
