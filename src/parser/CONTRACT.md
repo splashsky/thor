@@ -527,6 +527,39 @@ instantiation/selection timing, evaluation order, and effects/traps before lower
 or default reachability/DCE. A disabled bounds check does not waive literal errors,
 compile-time assertions, applicability findings, or unrelated semantic checks.
 
+## Call-policy directives
+
+`#force_inline`, `#force_no_inline`, and `#must_tail` retain hash `Operator`,
+policy `Name`, and attachment through `Call_Policy_Statement` or
+`Call_Policy_Expression`. Statement entry consumes exactly one following statement
+with the enclosing placement context; its terminator belongs to that child.
+Expression/type operand entry consumes a full value expression at precedence one
+on the same source line, without inheriting the enclosing newline permission.
+No newline or empty statement can serve as a valid attachment.
+
+The attachment must be a procedure call or procedure literal. Parenthesized,
+checking, and partial wrappers are transparent when locating that operand, as is
+the left spine of binary, fallback, range, optional-result, dereference,
+selector, subscript, and assertion expressions; trailing operators after the call
+remain part of the operand. Stacked call-policy wrappers retain every written
+entry and its order. Only the opposite inlining pair conflicts; repeated or mixed
+policies are otherwise ordered syntax without an eager duplication finding.
+
+`PAR133` identifies missing, empty, newline, non-call, or non-literal attachments.
+`PAR134` identifies opposite inlining policies on the same call. Other hash
+productions and opaque children retain whole-selection handoff, discard provisional
+findings, preserve upstream errors, and remain counted.
+
+The existing four-allocation iterative scratch, capacity bounds, call-only borrows,
+exact measurement, failure-atomic node/message publication, deterministic recovery,
+allocation-free calls, and cancellation rules apply. No public API, allocator,
+import allowance, global policy, calling-convention validation, tail-position
+analysis, or inlining decision is added. Nested procedure bodies remain counted
+independent regions. Semantic checking owns convention validity, tail-call
+applicability, call resolution, and evaluation timing; spelling alone grants no
+optimization, retention, or removal permission before lowering or default
+reachability/DCE.
+
 ## Basic directive operands and calls
 
 Expression and type entries retain '#file', '#directory', '#line', '#procedure',

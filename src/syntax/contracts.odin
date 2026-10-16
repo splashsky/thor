@@ -148,6 +148,8 @@ Kind :: enum {
 	Control_Directive_Statement,
 	Partial_Expression,
 	Unroll_For_Statement,
+	Call_Policy_Statement,
+	Call_Policy_Expression,
 	Invalid,
 }
 

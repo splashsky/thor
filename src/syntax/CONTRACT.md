@@ -113,6 +113,13 @@ context without resolved coverage, collection capability, initialization values,
 checking flags, control-flow edges, or retention/removal permission. Nested bodies
 and independent artifacts do not share policy state.
 
+`Call_Policy_Statement` has hash `Operator`, policy `Name`, then attached
+statement. `Call_Policy_Expression` has hash, name, then value expression. All
+written wrappers retain order and provenance; recovery can omit an attachment
+with producer findings. Separate kinds preserve entry context without resolved
+inlining decisions, calling-convention validity, tail-call applicability, or
+retention/removal permission.
+
 `Unroll_For_Statement` has hash `Operator`, directive `Name`, optional
 `Argument_List`, 'for' operator, optional binding `Name_List`, 'in' operator,
 iteration input, and body. Its argument list is independent of call syntax;

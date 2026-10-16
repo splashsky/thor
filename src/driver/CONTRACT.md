@@ -49,6 +49,14 @@ control flow, and a reverse loop cannot erase input/body checking or dictate an
 effect schedule from spelling alone. Preserve unmatched continuation, input/index/
 initializer effects, labels, defer order, traps, and roots before default DCE.
 
+Call-policy directives retain hash/name/call provenance as statement or value
+wrappers with exact source/span/full-stream association. Decoded call literals
+use authentic origins into independent caller buffers that survive source/tree/
+scratch cleanup; literal findings remain independent of grammar success. Semantic
+checking resolves convention validity, tail-call applicability, call identity,
+and evaluation timing. Directive spelling alone decides no inlining, retention,
+effect, or removal permission before lowering or default DCE.
+
 Unroll bodies retain argument, binding, input, body, and nested-region roles as a
 distinct iteration artifact. The driver associates it with its original body range
 without sharing tree-local IDs or inferring an expansion schedule. Argument/bound/

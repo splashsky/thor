@@ -39,6 +39,7 @@ Expression_Phase :: enum {
 	Statement_Directive_Call,
 	Checking_Value, Checking_Statement,
 	Control_Statement, Partial_Value,
+	Call_Policy_Value, Call_Policy_Statement,
 	Unroll_Argument_Next, Unroll_Argument, Unroll_Argument_Value, Unroll_Input, Unroll_Body,
 	Switch_Initial, Switch_Value, Switch_Binding_Value,
 	Switch_Next, Switch_Case_Value, Switch_Body_Next, Switch_Body_Append, Switch_Recovery,
@@ -67,6 +68,7 @@ Expression_Frame :: struct {
 	type_directive: Type_Directive_Frame,
 	checking: Checking_Frame,
 	control: Control_Directive_Frame,
+	call_policy: Call_Policy_Frame,
 	unroll: Unroll_Frame,
 }
 
@@ -252,6 +254,7 @@ expression_parse :: proc(data: ^Expression_Data, snapshot: source.Snapshot) {
 		if expression_unroll_phase(data, frame, kind, snapshot) {continue}
 		if expression_control_directive_phase(data, frame, kind, snapshot) {continue}
 		if expression_checking_phase(data, frame, kind, snapshot) {continue}
+		if expression_call_policy_phase(data, frame, kind, snapshot) {continue}
 		if expression_basic_directive_statement(data, frame, kind, snapshot) {continue}
 		if expression_statement_phase(data, frame, kind, snapshot) {continue}
 		if expression_procedure_phase(data, frame, kind, snapshot) {continue}
@@ -283,6 +286,7 @@ expression_parse :: proc(data: ^Expression_Data, snapshot: source.Snapshot) {
 			if expression_basic_directive_operand(data, frame, kind, snapshot) {continue}
 			if expression_checking_operand(data, frame, kind, snapshot) {continue}
 			if expression_control_directive_operand(data, frame, kind, snapshot) {continue}
+		if expression_call_policy_operand(data, frame, kind, snapshot) {continue}
 			if frame.type_context && ((expression_unary(kind) && kind != .Multiply) || kind == .Dot) {
 				expression_message(data, "PAR025", "A type is needed here.", "Write a type name or a type constructor.")
 				expression_finish(data, 0)

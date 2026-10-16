@@ -11644,6 +11644,137 @@
       "compile_exit": 1,
       "flags": [],
       "diagnostic_contains": "Cannot assign"
+    },
+    {
+      "id": "call_policy_force_inline_call",
+      "category": "call_policy",
+      "path": "cases/call_policy_force_inline_call",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "call_policy_force_no_inline_call",
+      "category": "call_policy",
+      "path": "cases/call_policy_force_no_inline_call",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "call_policy_must_tail_call",
+      "category": "call_policy",
+      "path": "cases/call_policy_must_tail_call",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "call_policy_proc_literal",
+      "category": "call_policy",
+      "path": "cases/call_policy_proc_literal",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "call_policy_grouped_trailing",
+      "category": "call_policy",
+      "path": "cases/call_policy_grouped_trailing",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "call_policy_stacked_duplicates",
+      "category": "call_policy",
+      "path": "cases/call_policy_stacked_duplicates",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "call_policy_force_inline_runtime",
+      "category": "call_policy",
+      "path": "cases/call_policy_force_inline_runtime",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "42\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "call_policy_bare_directive",
+      "category": "call_policy_error",
+      "path": "cases/call_policy_bare_directive",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected an operand",
+      "diagnostic_position": {
+        "offset": 44,
+        "line": 3,
+        "column": 15
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "call_policy_directive_newline",
+      "category": "call_policy_error",
+      "path": "cases/call_policy_directive_newline",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected an operand",
+      "diagnostic_position": {
+        "offset": 92,
+        "line": 4,
+        "column": 15
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "call_policy_directive_non_call",
+      "category": "call_policy_error",
+      "path": "cases/call_policy_directive_non_call",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "force_inline must be followed by a procedure literal or call, got identifier",
+      "diagnostic_position": {
+        "offset": 53,
+        "line": 4,
+        "column": 16
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "call_policy_directive_conflict",
+      "category": "call_policy_error",
+      "path": "cases/call_policy_directive_conflict",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot apply both '#force_inline' and '#force_no_inline' to a procedure call",
+      "diagnostic_position": {
+        "offset": 110,
+        "line": 4,
+        "column": 33
+      },
+      "diagnostic_severity": "error"
     }
   ]
 }

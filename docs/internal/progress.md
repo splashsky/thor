@@ -352,6 +352,19 @@ unmeasured. Default first-class reachability/DCE must retain required empty-loop
 checking, explicit expansion/instantiation provenance, one-time input evaluation,
 values/indices, branch restrictions, per-iteration defer effects, traps, and roots.
 
+Call-policy directives now retain '#force_inline', '#force_no_inline', and
+'#must_tail' as ordered statement/value wrappers around procedure calls and
+procedure literals; see `call-policies.md`. Same-line binding, grouped and
+trailing operands, stacked repeats and mixed policies, missing/empty/newline/
+non-call attachments, and the opposite-inlining conflict carry eager findings,
+while convention and tail-call applicability stay deferred to semantic checking.
+Seven parser tests and one driver test add layout, binding, conflict, atomicity,
+ownership, deep-nesting, and generated-input coverage; eleven original corpus
+additions bring verification to 18 component packages, 358 compiler tests,
+25 tooling tests, and 853 reference cases. Default
+first-class reachability/DCE must preserve required checking, call effects,
+and explicit roots independently of policy spelling.
+
 Source snapshots own copied names/bytes and line indexes behind opaque handles.
 They validate bounds and map offsets to scalar and byte columns, including EOF,
 CRLF, BOM, combining marks, and malformed bytes. Allocation-failure injection
@@ -368,7 +381,7 @@ Reference and self-test reports validate corpus expectations and harness behavio
 only. Candidate compatibility remains unmeasured until a distinct compiler is
 supplied. The corpus is a seed, not exhaustive evidence of language compliance.
 
-Next extend call-policy directives, file declaration grammar,
+Next extend procedure groups, file declaration grammar,
 and complex mixed field/type forms with
 focused grammar and recovery tests before semantics and typed IR.
 Choose and document the first explicit target/ABI before encoding machine code.

@@ -46,9 +46,13 @@ extend it with each semantic addition.
 
 ## 1. Finish grammar and full-unit authorization
 
-- [ ] Parse call-policy directives (`#force_inline`, `#force_no_inline`,
+- [x] Parse call-policy directives (`#force_inline`, `#force_no_inline`,
   `#must_tail`). Probe binding, attachment, combinations, newline boundaries,
   recovery, and eager versus deferred checking before defining node roles.
+  Done in `call-policies.md`: ordered statement/value wrappers, same-line
+  call/literal binding, accepted repeats and mixes, eager `PAR133`/`PAR134`
+  findings, deferred convention/tail-call checking, driver literal composition,
+  and eleven corpus regressions.
 - [ ] Parse procedure groups (`proc { ... }`) and their allowed entries and
   constraints, retaining source order for later overload resolution.
 - [ ] Complete mixed shared-name/named/unnamed field, parameter, result, type,
