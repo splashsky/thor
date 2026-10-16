@@ -201,7 +201,13 @@ overflow to signed infinity, and `SEM009`/`SEM010` violations with
 documented wording deltas. String slice done: raw-byte constants,
 concatenation, byte-wise comparison folding, and string unification
 with quoted value rendering. Twenty-two operator tests; semantic suite
-71/71. Selectors, indexing, casts, calls, and statements stay open.
+71/71. Selection slice done in `select-checking.md` and
+`src/semantic/select.odin`: struct fields with one-level dereference
+and `using` promotion plus external privacy, and indexing over arrays,
+slices, strings, pointers to arrays, and maps with constant bounds and
+key conversion (`SEM011`/`SEM012`). Six selection tests; semantic suite
+77/77. Slice expressions, swizzles, casts, calls, and statements stay
+open.
 
 - [ ] Check expression types, operators, implicit conversions, selectors,
   addressability, dereference, index/slice/matrix operations, casts/transmutes,

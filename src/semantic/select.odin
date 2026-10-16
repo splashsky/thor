@@ -1,0 +1,500 @@
+package semantic
+
+import "../diagnostic"
+import "../source"
+import "../target"
+import "core:mem"
+
+// Field selection and indexing over resolved operands (see
+// select-checking.md). Selection resolves struct fields through one
+// pointer dereference and `using` promotion; indexing covers arrays,
+// slices, strings, pointers to arrays, and maps with constant bounds
+// checking. Construction failures return Errors; language violations
+// report SEM011 (selection) and SEM012 (index) into caller buffers.
+// Result types without names render as builtin spellings where known
+// and "the operand type" otherwise: there is no type printer yet.
+
+// Selects a named field from a struct value. One pointer level
+// dereferences automatically; deeper pointers, unions, and every other
+// type report the missing field. `using` members promote in edge order,
+// and direct members win over promoted ones. The external flag marks
+// bases from another package, where private fields stay hidden.
+@(require_results)
+check_select :: proc(artifact: Artifact, base: Operand, field: string, external: bool, span: source.Span, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (result: Operand, diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	_ = scratch
+	side, side_error := classify(artifact, base, description)
+	if side_error != .None {
+		return {}, state.diagnostics, side_error
+	}
+	info, found := select_target(artifact, side)
+	if !found {
+		emit_has_no_field(&state, span, field)
+		return {}, drained(&state)
+	}
+	data, data_error := artifact_data(artifact)
+	if data_error != .None {
+		return {}, state.diagnostics, data_error
+	}
+	member := find_field(data, info.members, field, external)
+	if member == 0 {
+		emit_has_no_field(&state, span, field)
+		return {}, drained(&state)
+	}
+	return Operand{type = data.symbols[int(member) - 1].type}, drained(&state)
+}
+
+// Indexes an array, slice, string, pointer to array, or map. Constant
+// indices convert toward `int` and check negativity always and bounds
+// against known array lengths; strings and slices defer bounds to the
+// runtime the way the reference does. Map keys convert toward the key
+// type when untyped and must equal it when typed.
+@(require_results)
+check_index :: proc(artifact: Artifact, base, index: Operand, span: source.Span, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (result: Operand, diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	base_side, base_error := classify(artifact, base, description)
+	if base_error != .None {
+		return {}, state.diagnostics, base_error
+	}
+	index_side, index_error := classify(artifact, index, description)
+	if index_error != .None {
+		return {}, state.diagnostics, index_error
+	}
+	indexed, target_error := index_target(artifact, base_side)
+	if target_error != .None {
+		return {}, state.diagnostics, target_error
+	}
+	if indexed.kind == .Map {
+		return check_map_index(artifact, indexed, index_side, span, description, scratch, &state)
+	}
+	if indexed.kind == .Invalid {
+		emit_cannot_index(&state, span)
+		return {}, drained(&state)
+	}
+	if !check_index_value(artifact, indexed, index_side, span, description, scratch, &state) {
+		return {}, drained(&state)
+	}
+	return Operand{type = indexed.elem}, drained(&state)
+}
+
+// Selectable struct behind one optional pointer dereference. Anything
+// else, including a pointer to a pointer, is not selectable.
+@(private="package", require_results)
+select_target :: proc(artifact: Artifact, side: Side) -> (Type_Info, bool) {
+	if side.type == 0 {
+		return {}, false
+	}
+	canonical, canonical_error := type_identity(artifact, side.type)
+	if canonical_error != .None {
+		return {}, false
+	}
+	info, info_error := type_info(artifact, canonical)
+	if info_error != .None {
+		return {}, false
+	}
+	if info.kind == .Pointer {
+		element, element_error := type_identity(artifact, info.elem_a)
+		if element_error != .None {
+			return {}, false
+		}
+		pointed, pointed_error := type_info(artifact, element)
+		if pointed_error != .None {
+			return {}, false
+		}
+		if pointed.kind != .Struct {
+			return {}, false
+		}
+		return pointed, true
+	}
+	if info.kind != .Struct {
+		return {}, false
+	}
+	return info, true
+}
+
+// First field with the name in a member scope, promoting through
+// `using` edges in order when no direct member matches. Edges point
+// to earlier scopes, so the recursion always terminates. External
+// selection skips private members the way scope lookup does.
+@(private="package", require_results)
+find_field :: proc "contextless" (data: ^Artifact_Data, scope: Scope_ID, name: string, external: bool) -> Symbol_ID {
+	if scope == 0 {
+		return 0
+	}
+	if direct := scope_member(data, scope, name, external); direct != 0 {
+		return direct
+	}
+	for edge in data.usings {
+		if edge.scope != scope {
+			continue
+		}
+		if promoted := find_field(data, edge.target, name, external); promoted != 0 {
+			return promoted
+		}
+	}
+	return 0
+}
+
+// Indexable base behind one optional pointer-to-array dereference:
+// arrays carry their length, slices and strings do not, and maps
+// check keys separately. Invalid marks anything else.
+Index_Target :: struct {
+	kind:   Type_Kind,
+	elem:   Type_ID,
+	key:    Type_ID,
+	length: u64,
+	has_length: bool,
+}
+
+@(private="package", require_results)
+index_target :: proc(artifact: Artifact, side: Side) -> (Index_Target, Error) {
+	if side.type == 0 {
+		if side.class == .Untyped_String && side.has_text {
+			eight, eight_error := artifact_integer(artifact, false, 8)
+			if eight_error != .None {
+				return {}, eight_error
+			}
+			return Index_Target{kind = .String, elem = eight}, .None
+		}
+		return Index_Target{kind = .Invalid}, .None
+	}
+	canonical, canonical_error := type_identity(artifact, side.type)
+	if canonical_error != .None {
+		return {}, canonical_error
+	}
+	info, info_error := type_info(artifact, canonical)
+	if info_error != .None {
+		return {}, info_error
+	}
+	if info.kind == .Pointer {
+		element, element_error := type_identity(artifact, info.elem_a)
+		if element_error != .None {
+			return {}, element_error
+		}
+		pointed, pointed_error := type_info(artifact, element)
+		if pointed_error != .None {
+			return {}, pointed_error
+		}
+		if pointed.kind != .Array {
+			return Index_Target{kind = .Invalid}, .None
+		}
+		return Index_Target{kind = .Array, elem = pointed.elem_a, length = pointed.count, has_length = true}, .None
+	}
+	#partial switch info.kind {
+	case .Array:
+		return Index_Target{kind = .Array, elem = info.elem_a, length = info.count, has_length = true}, .None
+	case .Slice:
+		return Index_Target{kind = .Slice, elem = info.elem_a}, .None
+	case .String:
+		eight, eight_error := artifact_integer(artifact, false, 8)
+		if eight_error != .None {
+			return {}, eight_error
+		}
+		return Index_Target{kind = .String, elem = eight}, .None
+	case .Map:
+		return Index_Target{kind = .Map, elem = info.elem_b, key = info.elem_a}, .None
+	}
+	return Index_Target{kind = .Invalid}, .None
+}
+
+// Converts an index toward pointer-sized `int` and checks it against a
+// known length. Untyped floats truncate, every other non-integer fails
+// as non-integer, and huge untyped values fail conversion. Non-constant
+// indices check without bounds.
+@(private="package", require_results)
+check_index_value :: proc(artifact: Artifact, indexed: Index_Target, side: Side, span: source.Span, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> bool {
+	switch side.class {
+	case .Untyped_Int:
+		if !side.has_text {
+			return true
+		}
+		_, value_error := const_to_integer(side.text, true, 0, description, scratch)
+		if value_error == .Overflow {
+			emit_convert(state, span, side.text, "int", "untyped integer")
+			return false
+		}
+		if value_error != .None {
+			return false
+		}
+		return check_index_bounds(side.text, indexed, state, span, scratch)
+	case .Untyped_Float:
+		if !side.has_text {
+			return true
+		}
+		rendered := make([]u8, len(side.text) + 8, scratch)
+		if rendered == nil {
+			state.exhausted = true
+			return false
+		}
+		shown, shown_error := const_render_truncation(side.text, rendered)
+		if shown_error != .None {
+			return false
+		}
+		emit_truncated_index(state, span, shown)
+		return false
+	case .Untyped_Bool, .Untyped_String:
+		if !side.has_text {
+			return true
+		}
+		value, value_ok := convert_value(side, scratch)
+		if !value_ok {
+			state.exhausted = true
+			return false
+		}
+		emit_convert(state, span, value, "int", domain_name(side))
+		return false
+	case .Integer:
+		if !side.has_text {
+			return true
+		}
+		return check_index_bounds(side.text, indexed, state, span, scratch)
+	case .Float, .Bool, .String, .Enum, .Bit_Set, .Other, .Invalid:
+		emit_must_be_integer(state, span)
+		return false
+	}
+	return false
+}
+
+// Negativity fails for every base; bounds fail only against known
+// array lengths, since slices and strings trap at runtime.
+@(private="package", require_results)
+check_index_bounds :: proc(text: string, indexed: Index_Target, state: ^name_check_state, span: source.Span, scratch: mem.Allocator) -> bool {
+	_ = scratch
+	if len(text) > 0 && text[0] == '-' {
+		emit_negative_index(state, span, text)
+		return false
+	}
+	if indexed.has_length {
+		digits: [32]u8
+		length_text := render_u64(indexed.length, digits[:])
+		order, order_error := const_cmp(text, length_text, scratch)
+		if order_error != .None {
+			return false
+		}
+		if order >= 0 {
+			emit_out_of_bounds(state, span, text, length_text)
+			return false
+		}
+	}
+	return true
+}
+
+// Map keys convert toward the key type when untyped and must equal it
+// when typed, following the reference's conversion-then-assign rule.
+@(private="package", require_results)
+check_map_index :: proc(artifact: Artifact, indexed: Index_Target, side: Side, span: source.Span, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (Operand, int, Error) {
+	key, key_error := type_identity(artifact, indexed.key)
+	if key_error != .None {
+		return {}, state.diagnostics, key_error
+	}
+	info, info_error := type_info(artifact, key)
+	if info_error != .None {
+		return {}, state.diagnostics, info_error
+	}
+	if side.type == 0 {
+		#partial switch info.kind {
+		case .Integer:
+			return check_map_int_key(side, span, description, scratch, state, indexed)
+		case .String:
+			if side.class != .Untyped_String {
+				value, value_ok := convert_value(side, scratch)
+				if !value_ok {
+					state.exhausted = true
+					return {}, drained(state)
+				}
+				emit_convert(state, span, value, "string", domain_name(side))
+				return {}, drained(state)
+			}
+		case .Boolean:
+			if side.class != .Untyped_Bool {
+				emit_convert(state, span, side.text, "bool", domain_name(side))
+				return {}, drained(state)
+			}
+		case:
+			emit_convert(state, span, side.text, key_domain_name(artifact, info, description), domain_name(side))
+			return {}, drained(state)
+		}
+		return Operand{type = indexed.elem}, drained(state)
+	}
+	equal, equal_error := types_equal(artifact, side.type, key)
+	if equal_error != .None {
+		return {}, state.diagnostics, equal_error
+	}
+	if !equal {
+		emit_map_key_mismatch(state, span)
+		return {}, drained(state)
+	}
+	return Operand{type = indexed.elem}, drained(state)
+}
+
+// Untyped map keys over integer keys: integers constrain to `int`
+// range first, floats truncate, and the rest convert by name.
+@(private="package", require_results)
+check_map_int_key :: proc(side: Side, span: source.Span, description: target.Description, scratch: mem.Allocator, state: ^name_check_state, indexed: Index_Target) -> (Operand, int, Error) {
+	switch side.class {
+	case .Untyped_Int:
+		if !side.has_text {
+			return Operand{type = indexed.elem}, drained(state)
+		}
+		_, value_error := const_to_integer(side.text, true, 0, description, scratch)
+		if value_error == .Overflow {
+			emit_convert(state, span, side.text, "int", "untyped integer")
+			return {}, drained(state)
+		}
+		if value_error != .None {
+			return {}, state.diagnostics, value_error
+		}
+		return Operand{type = indexed.elem}, drained(state)
+	case .Untyped_Float:
+		if !side.has_text {
+			return Operand{type = indexed.elem}, drained(state)
+		}
+		rendered := make([]u8, len(side.text) + 8, scratch)
+		if rendered == nil {
+			state.exhausted = true
+			return {}, drained(state)
+		}
+		shown, shown_error := const_render_truncation(side.text, rendered)
+		if shown_error != .None {
+			return {}, state.diagnostics, shown_error
+		}
+		emit_truncated_index(state, span, shown)
+		return {}, drained(state)
+	case .Untyped_Bool, .Untyped_String, .Integer, .Float, .Bool, .String, .Enum, .Bit_Set, .Other, .Invalid:
+		value, value_ok := convert_value(side, scratch)
+		if !value_ok {
+			state.exhausted = true
+			return {}, drained(state)
+		}
+		emit_convert(state, span, value, "int", domain_name(side))
+		return {}, drained(state)
+	}
+	return Operand{type = indexed.elem}, drained(state)
+}
+
+// SEM011 emitters: selection violations.
+@(private="package")
+emit_has_no_field :: proc(state: ^name_check_state, span: source.Span, field: string) {
+	message, message_ok := compose_message(state, "Type has no field '", field, "'.")
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM011", .Error, span, message, nil, nil, "Select a declared field."})
+}
+
+// SEM012 emitters: indexing violations.
+@(private="package")
+emit_cannot_index :: proc(state: ^name_check_state, span: source.Span) {
+	message, message_ok := compose_message(state, "Cannot index a value of this type.", "", "")
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM012", .Error, span, message, nil, nil, "Index an array, slice, string, or map."})
+}
+
+@(private="package")
+emit_map_key_mismatch :: proc(state: ^name_check_state, span: source.Span) {
+	message, message_ok := compose_message(state, "Map index key does not match the key type.", "", "")
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM012", .Error, span, message, nil, nil, "Convert the key to the map key type explicitly."})
+}
+
+@(private="package")
+emit_must_be_integer :: proc(state: ^name_check_state, span: source.Span) {
+	message, message_ok := compose_message(state, "Index must be an integer.", "", "")
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM012", .Error, span, message, nil, nil, "Use an integer index."})
+}
+
+@(private="package")
+emit_negative_index :: proc(state: ^name_check_state, span: source.Span, value: string) {
+	message, message_ok := compose_message(state, "Index '", value, "' cannot be negative.")
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM012", .Error, span, message, nil, nil, "Use a non-negative index."})
+}
+
+@(private="package")
+emit_out_of_bounds :: proc(state: ^name_check_state, span: source.Span, value, length: string) {
+	message, message_ok := compose_out_of_bounds(state, value, length)
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM012", .Error, span, message, nil, nil, "Use an index inside the bounds."})
+}
+
+@(private="package")
+emit_truncated_index :: proc(state: ^name_check_state, span: source.Span, shown: string) {
+	message, message_ok := compose_message(state, "'", shown, "' truncated to 'int'.")
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM012", .Error, span, message, nil, nil, "Use an integer index."})
+}
+
+@(private="package", require_results)
+compose_out_of_bounds :: proc(state: ^name_check_state, value, length: string) -> (string, bool) {
+	before := "Index '"
+	middle := "' is out of bounds range 0..<"
+	after := "."
+	need := len(before) + len(value) + len(middle) + len(length) + len(after)
+	if state.text_used + need > len(state.text) {
+		return "", false
+	}
+	at := state.text_used
+	copy(state.text[at:], before)
+	at += len(before)
+	copy(state.text[at:], value)
+	at += len(value)
+	copy(state.text[at:], middle)
+	at += len(middle)
+	copy(state.text[at:], length)
+	at += len(length)
+	copy(state.text[at:], after)
+	at += len(after)
+	state.text_used = at
+	return string(state.text[at - need:at]), true
+}
+
+// Diagnostic spelling of a map key type: builtins by name, anything
+// else as the operand type.
+@(private="package", require_results)
+key_domain_name :: proc(artifact: Artifact, info: Type_Info, description: target.Description) -> string {
+	switch info.kind {
+	case .Integer:
+		width, width_error := integer_width(info, description)
+		if width_error != .None {
+			return "the operand type"
+		}
+		return integer_name(info.signed, width)
+	case .Float:
+		switch info.bits {
+		case 16:
+			return "f16"
+		case 32:
+			return "f32"
+		case 64:
+			return "f64"
+		}
+		return "the operand type"
+	case .Boolean:
+		return "bool"
+	case .String:
+		return "string"
+	case .Enum, .Bit_Set, .Pointer, .Slice, .Array, .Map, .Struct, .Union, .Proc, .Void, .Alias, .Distinct, .Invalid:
+		return "the operand type"
+	}
+	return "the operand type"
+}
