@@ -555,3 +555,14 @@ aggregates and signatures per a new reference probe, while aliases remain
 transparent. Two more semantic tests bring verification to 18 component
 packages, 475 compiler tests, and 25 tooling tests. Exact constants come
 next.
+
+Exact constants evaluate over canonical text with bigint scratch
+arithmetic; see `exact-constants.md`. Creation composes literal digit
+values without re-lexing; add/sub/mul/div promote and normalize while quo
+truncates, rem takes the dividend sign, mod floors, and shifts are
+arithmetic with guarded counts. Comparisons cross-multiply exactly;
+conversions constrain integers to target widths with overflow errors,
+report rationals as truncation in the reference shape, and round floats
+to nearest even with subnormals. Eight more semantic tests bring
+verification to 18 component packages, 483 compiler tests, and 25 tooling
+tests. Aggregate and member checking comes next.

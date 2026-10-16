@@ -27,7 +27,7 @@
     "syntax": ["core:mem"],
     "parser": ["core:mem"],
     "platform": ["core:io", "core:os"],
-    "semantic": ["core:mem"]
+    "semantic": ["core:mem", "core:math/big"]
   },
   "test_imports": {
     "source": ["core:testing"],

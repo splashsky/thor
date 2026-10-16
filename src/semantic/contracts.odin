@@ -52,7 +52,9 @@ Type_Kind :: enum {
 
 Constant_Kind :: enum {
 	Empty,
-	Unsigned,
+	Integer,
+	Rational,
+	Float_Bits,
 }
 
 Check_Status :: enum {
@@ -107,4 +109,10 @@ Error :: enum {
 	Dangling_Reference,
 	Unresolved,
 	Exhausted,
+	Invalid_Value,
+	Division_By_Zero,
+	Negative_Shift,
+	Overflow,
+	Truncates,
+	Too_Small,
 }

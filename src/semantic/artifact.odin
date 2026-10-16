@@ -49,9 +49,12 @@ Type_Info :: struct {
 }
 
 Constant :: struct {
-	type: Type_ID,
-	kind: Constant_Kind,
-	bits: u64,
+	type:        Type_ID,
+	kind:        Constant_Kind,
+	text_off:    u32,
+	text_len:    u32,
+	float_width: u16,
+	payload:     u64,
 }
 
 Checked :: struct {
@@ -182,7 +185,8 @@ artifact_symbol :: proc(artifact: Artifact, name: string, scope: Scope_ID, kind:
 	if scope == 0 || u64(scope) > u64(len(data.scopes)) {
 		return 0, .Invalid_Scope
 	}
-	if type == 0 || u64(type) > u64(len(data.types)) {
+	// Type 0 means not yet inferred; checking assigns a type before lowering.
+	if type != 0 && u64(type) > u64(len(data.types)) {
 		return 0, .Invalid_Type
 	}
 	if u64(len(data.symbols)) >= u64(max(u32)) || u64(len(data.pool)) + u64(len(name)) > u64(max(u32)) {
@@ -221,13 +225,56 @@ append_type :: proc(data: ^Artifact_Data, info: Type_Info) -> (Type_ID, Error) {
 	return Type_ID(len(data.types)), .None
 }
 
+// Records an integer or rational constant from canonical text. Canonical
+// integers are `-?[0-9]+` without leading zeros (`-0` is not canonical);
+// canonical rationals are `num/den` of two canonical integers with a
+// positive denominator other than 0 or 1. Type 0 means unconstrained; the
+// checker assigns a type before lowering. Canonicality of values (such as
+// reduced fractions) is the producer's contract; see constant.odin.
 @(require_results)
-artifact_constant :: proc(artifact: Artifact, type: Type_ID, kind: Constant_Kind, bits: u64) -> (Constant_ID, Error) {
+artifact_constant_integer :: proc(artifact: Artifact, type: Type_ID, text: string) -> (Constant_ID, Error) {
+	return artifact_constant_text(artifact, type, .Integer, text)
+}
+
+@(require_results)
+artifact_constant_rational :: proc(artifact: Artifact, type: Type_ID, text: string) -> (Constant_ID, Error) {
+	return artifact_constant_text(artifact, type, .Rational, text)
+}
+
+@(private="package", require_results)
+artifact_constant_text :: proc(artifact: Artifact, type: Type_ID, kind: Constant_Kind, text: string) -> (Constant_ID, Error) {
 	data, data_error := artifact_writable(artifact)
 	if data_error != .None {
 		return 0, data_error
 	}
-	if kind > .Unsigned {
+	if type != 0 && u64(type) > u64(len(data.types)) {
+		return 0, .Invalid_Type
+	}
+	if !valid_constant_text(kind, text) {
+		return 0, .Invalid_Value
+	}
+	if u64(len(data.constants)) >= u64(max(u32)) || u64(len(data.pool)) + u64(len(text)) > u64(max(u32)) {
+		return 0, .Too_Large
+	}
+	if reserve(&data.pool, len(data.pool) + len(text)) != nil || reserve(&data.constants, len(data.constants) + 1) != nil {
+		return 0, .Allocation_Failed
+	}
+	off := u32(len(data.pool))
+	append(&data.pool, text)
+	append(&data.constants, Constant{type = type, kind = kind, text_off = off, text_len = u32(len(text))})
+	return Constant_ID(len(data.constants)), .None
+}
+
+// Records a floating-point bit pattern with its width. Widths are 16, 32,
+// or 64 from 4, 8, or 16 hexadecimal digits; the type is always explicit,
+// never unconstrained.
+@(require_results)
+artifact_constant_bits :: proc(artifact: Artifact, type: Type_ID, width: u16, payload: u64) -> (Constant_ID, Error) {
+	data, data_error := artifact_writable(artifact)
+	if data_error != .None {
+		return 0, data_error
+	}
+	if width != 16 && width != 32 && width != 64 {
 		return 0, .Invalid_Kind
 	}
 	if type == 0 || u64(type) > u64(len(data.types)) {
@@ -239,8 +286,65 @@ artifact_constant :: proc(artifact: Artifact, type: Type_ID, kind: Constant_Kind
 	if reserve(&data.constants, len(data.constants) + 1) != nil {
 		return 0, .Allocation_Failed
 	}
-	append(&data.constants, Constant{type, kind, bits})
+	append(&data.constants, Constant{type = type, kind = .Float_Bits, float_width = width, payload = payload})
 	return Constant_ID(len(data.constants)), .None
+}
+
+@(private="package", require_results)
+valid_constant_text :: proc(kind: Constant_Kind, text: string) -> bool {
+	if kind == .Integer {
+		return valid_canonical_int(text)
+	}
+	if kind == .Rational {
+		slash := -1
+		for i in 0..<len(text) {
+			if text[i] == '/' {
+				if slash >= 0 {
+					return false
+				}
+				slash = i
+			}
+		}
+		if slash <= 0 || slash == len(text) - 1 {
+			return false
+		}
+		num := text[:slash]
+		den := text[slash + 1:]
+		if !valid_canonical_int(num) || !valid_canonical_int(den) {
+			return false
+		}
+		if den == "0" || den == "1" || den[0] == '-' || num == "0" {
+			return false
+		}
+		return true
+	}
+	return false
+}
+
+@(private="package", require_results)
+valid_canonical_int :: proc(text: string) -> bool {
+	if len(text) == 0 {
+		return false
+	}
+	digits := text
+	if digits[0] == '-' {
+		if len(digits) == 1 {
+			return false
+		}
+		digits = digits[1:]
+	}
+	for i in 0..<len(digits) {
+		if digits[i] < '0' || digits[i] > '9' {
+			return false
+		}
+	}
+	if len(digits) > 1 && digits[0] == '0' {
+		return false
+	}
+	if text == "-0" {
+		return false
+	}
+	return true
 }
 
 @(require_results)
@@ -305,6 +409,28 @@ symbol_name :: proc "contextless" (artifact: Artifact, id: Symbol_ID) -> (string
 		return "", .Dangling_Reference
 	}
 	return string(data.pool[symbol.name_off:symbol.name_off + symbol.name_len]), .None
+}
+
+// Materializes an integer or rational constant's canonical text from the
+// pool. The view borrows the pool and stays valid until the next append
+// or destroy.
+@(require_results)
+constant_text :: proc "contextless" (artifact: Artifact, id: Constant_ID) -> (string, Error) {
+	data, data_error := artifact_data(artifact)
+	if data_error != .None {
+		return "", data_error
+	}
+	if id == 0 || u64(id) > u64(len(data.constants)) {
+		return "", .Invalid_Constant
+	}
+	constant := data.constants[int(id) - 1]
+	if constant.kind != .Integer && constant.kind != .Rational {
+		return "", .Invalid_Kind
+	}
+	if u64(constant.text_off) + u64(constant.text_len) > u64(len(data.pool)) {
+		return "", .Dangling_Reference
+	}
+	return string(data.pool[constant.text_off:constant.text_off + constant.text_len]), .None
 }
 
 @(require_results)
@@ -389,7 +515,8 @@ validate_artifact :: proc "contextless" (data: ^Artifact_Data) -> Error {
 		if symbol.scope == 0 || u64(symbol.scope) > u64(len(data.scopes)) {
 			return .Dangling_Reference
 		}
-		if symbol.type == 0 || u64(symbol.type) > u64(len(data.types)) {
+		// Type 0 means not yet inferred; see artifact_symbol.
+		if symbol.type != 0 && u64(symbol.type) > u64(len(data.types)) {
 			return .Dangling_Reference
 		}
 		if u64(symbol.name_off) + u64(symbol.name_len) > u64(len(data.pool)) {
@@ -400,10 +527,24 @@ validate_artifact :: proc "contextless" (data: ^Artifact_Data) -> Error {
 		return error
 	}
 	for constant in data.constants {
-		if constant.kind > .Unsigned {
+		if constant.kind < .Empty || constant.kind > .Float_Bits {
 			return .Invalid_Kind
 		}
-		if constant.type == 0 || u64(constant.type) > u64(len(data.types)) {
+		switch constant.kind {
+		case .Empty:
+			if constant.text_len != 0 {
+				return .Dangling_Reference
+			}
+		case .Integer, .Rational:
+			if u64(constant.text_off) + u64(constant.text_len) > u64(len(data.pool)) {
+				return .Dangling_Reference
+			}
+		case .Float_Bits:
+			if constant.float_width != 16 && constant.float_width != 32 && constant.float_width != 64 {
+				return .Invalid_Kind
+			}
+		}
+		if constant.type != 0 && u64(constant.type) > u64(len(data.types)) {
 			return .Dangling_Reference
 		}
 	}

@@ -1,0 +1,182 @@
+package semantic
+
+import "../target"
+import "core:testing"
+
+@(private="package")
+const_buffer :: struct {
+	text: [256]u8,
+}
+
+@(test)
+integers_parse_from_all_bases :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	buffer: const_buffer
+	hex_digits := [4]u8{1, 0, 15, 15}
+	hex, hex_error := const_integer_from_parts(16, hex_digits[:], false, buffer.text[:], scratch)
+	testing.expect_value(t, hex_error, Error.None)
+	testing.expect_value(t, hex, "4351")
+	binary_digits := [8]u8{1, 0, 1, 0, 1, 0, 1, 0}
+	binary, _ := const_integer_from_parts(2, binary_digits[:], false, buffer.text[:], scratch)
+	testing.expect_value(t, binary, "170")
+	octal_digits := [3]u8{7, 0, 7}
+	octal, _ := const_integer_from_parts(8, octal_digits[:], false, buffer.text[:], scratch)
+	testing.expect_value(t, octal, "455")
+	negative_digits := [2]u8{4, 2}
+	negative, _ := const_integer_from_parts(10, negative_digits[:], true, buffer.text[:], scratch)
+	testing.expect_value(t, negative, "-42")
+	_, bad_base := const_integer_from_parts(3, binary_digits[:], false, buffer.text[:], scratch)
+	testing.expect_value(t, bad_base, Error.Invalid_Value)
+	_, bad_digit := const_integer_from_parts(10, hex_digits[:], false, buffer.text[:], scratch)
+	testing.expect_value(t, bad_digit, Error.Invalid_Value)
+	_, empty := const_integer_from_parts(10, nil, false, buffer.text[:], scratch)
+	testing.expect_value(t, empty, Error.Invalid_Value)
+}
+
+@(test)
+rationals_normalize_exactly :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	buffer: const_buffer
+	quarter, _ := const_rational_from_parts([]u8{1}, 1, false, nil, false, buffer.text[:], scratch)
+	testing.expect_value(t, quarter, "1/10")
+	sum, _ := const_add("1/10", "1/5", buffer.text[:], scratch)
+	testing.expect_value(t, sum, "3/10")
+	rational_sum, _ := const_add("1/10", "1/5", buffer.text[:], scratch)
+	testing.expect_value(t, rational_sum, "3/10")
+	exact, _ := const_add(rational_sum, "0", buffer.text[:], scratch)
+	testing.expect_value(t, exact, "3/10")
+	whole, _ := const_add("1/2", "1/2", buffer.text[:], scratch)
+	testing.expect_value(t, whole, "1")
+	zero, _ := const_add("1/2", "-1/2", buffer.text[:], scratch)
+	testing.expect_value(t, zero, "0")
+	product, _ := const_mul("3/2", "4/3", buffer.text[:], scratch)
+	testing.expect_value(t, product, "2")
+	quotient, _ := const_div("15/4", "1/2", buffer.text[:], scratch)
+	testing.expect_value(t, quotient, "15/2")
+	_, divide_by_zero := const_div("1", "0", buffer.text[:], scratch)
+	testing.expect_value(t, divide_by_zero, Error.Division_By_Zero)
+}
+
+@(test)
+integer_division_truncates :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	buffer: const_buffer
+	quo, _ := const_quo("7", "2", buffer.text[:], scratch)
+	testing.expect_value(t, quo, "3")
+	neg_quo, _ := const_quo("-7", "2", buffer.text[:], scratch)
+	testing.expect_value(t, neg_quo, "-3")
+	rem, _ := const_rem("-17", "5", buffer.text[:], scratch)
+	testing.expect_value(t, rem, "-2")
+	floor_mod, _ := const_mod("-17", "5", buffer.text[:], scratch)
+	testing.expect_value(t, floor_mod, "3")
+	_, zero_div := const_quo("1", "0", buffer.text[:], scratch)
+	testing.expect_value(t, zero_div, Error.Division_By_Zero)
+	_, rational_quo := const_quo("15/2", "2", buffer.text[:], scratch)
+	testing.expect_value(t, rational_quo, Error.Invalid_Value)
+	_, rational_rem := const_rem("15/2", "2", buffer.text[:], scratch)
+	testing.expect_value(t, rational_rem, Error.Invalid_Value)
+}
+
+@(test)
+shifts_are_arithmetic_with_guarded_counts :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	buffer: const_buffer
+	left, _ := const_shl("1", "200", buffer.text[:], scratch)
+	testing.expect_value(t, left, "1606938044258990275541962092341162602522202993782792835301376")
+	right, _ := const_shr("-8", "1", buffer.text[:], scratch)
+	testing.expect_value(t, right, "-4")
+	_, negative_shift := const_shl("1", "-1", buffer.text[:], scratch)
+	testing.expect_value(t, negative_shift, Error.Negative_Shift)
+	_, huge_shift := const_shl("1", "99999999999999999999999", buffer.text[:], scratch)
+	testing.expect_value(t, huge_shift, Error.Invalid_Value)
+	_, rational_shift := const_shl("3/2", "1", buffer.text[:], scratch)
+	testing.expect_value(t, rational_shift, Error.Invalid_Value)
+}
+
+@(test)
+comparisons_are_exact_across_kinds :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	// One live value per buffer: every call overwrites its output.
+	a: const_buffer
+	b: const_buffer
+	c: const_buffer
+	d: const_buffer
+	tenth, _ := const_rational_from_parts([]u8{1}, 1, false, nil, false, a.text[:], scratch)
+	fifth, _ := const_rational_from_parts([]u8{2}, 1, false, nil, false, b.text[:], scratch)
+	three_tenths, _ := const_add(tenth, fifth, c.text[:], scratch)
+	three, _ := const_rational_from_parts([]u8{3}, 1, false, nil, false, d.text[:], scratch)
+	ordering, _ := const_cmp(three_tenths, three, scratch)
+	testing.expect_value(t, ordering, 0)
+	less, _ := const_cmp("2", "3/2", scratch)
+	testing.expect_value(t, less, 1)
+	greater, _ := const_cmp("-5", "-4", scratch)
+	testing.expect_value(t, greater, -1)
+}
+
+@(test)
+conversions_fail_closed_on_range :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	description := target.Description{pointer_bits = 64}
+	fits, fits_error := const_to_integer("255", false, 8, description, scratch)
+	testing.expect_value(t, fits_error, Error.None)
+	testing.expect_value(t, fits, u64(255))
+	_, too_big := const_to_integer("256", false, 8, description, scratch)
+	testing.expect_value(t, too_big, Error.Overflow)
+	neg, neg_error := const_to_integer("-17", true, 64, description, scratch)
+	testing.expect_value(t, neg_error, Error.None)
+	testing.expect_value(t, neg, u64(18446744073709551599))
+	_, neg_unsigned := const_to_integer("-1", false, 8, description, scratch)
+	testing.expect_value(t, neg_unsigned, Error.Overflow)
+	_, truncates := const_to_integer("39/10", true, 64, description, scratch)
+	testing.expect_value(t, truncates, Error.Truncates)
+	render_buffer: [64]u8
+	rendered, _ := const_render_truncation("39/10", render_buffer[:])
+	testing.expect_value(t, rendered, "39.0/10")
+	_, bad_target := const_to_integer("1", true, 0, target.Description{}, scratch)
+	testing.expect_value(t, bad_target, Error.Invalid_Kind)
+}
+
+@(test)
+float_conversion_rounds_to_even :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	halfway, halfway_error := const_to_float("16777217", 32, scratch)
+	testing.expect_value(t, halfway_error, Error.None)
+	testing.expect_value(t, halfway, u64(0x4b800000))
+	tenth, _ := const_to_float("1/10", 64, scratch)
+	testing.expect_value(t, tenth, u64(0x3fb999999999999a))
+	_, overflow := const_to_float("1000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000", 64, scratch)
+	testing.expect_value(t, overflow, Error.Overflow)
+	underflow, underflow_error := const_to_float("1/100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000", 64, scratch)
+	testing.expect_value(t, underflow_error, Error.None)
+	testing.expect_value(t, underflow, u64(0))
+	subnormal, _ := const_to_float("1/100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000", 64, scratch)
+	testing.expect(t, subnormal != 0, "subnormals survive conversion")
+}
+
+@(test)
+artifact_records_canonical_constants :: proc(t: ^testing.T) {
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	integer, integer_error := artifact_constant_integer(artifact, 0, "42")
+	testing.expect_value(t, integer_error, Error.None)
+	rational, rational_error := artifact_constant_rational(artifact, 0, "39/10")
+	testing.expect_value(t, rational_error, Error.None)
+	_, bits_error := artifact_constant_bits(artifact, 0, 32, 0)
+	testing.expect_value(t, bits_error, Error.Invalid_Type)
+	if integer == 0 || rational == 0 {
+		return
+	}
+	integer_text, _ := constant_text(artifact, integer)
+	testing.expect_value(t, integer_text, "42")
+	rational_text, _ := constant_text(artifact, rational)
+	testing.expect_value(t, rational_text, "39/10")
+	_, leading_zero := artifact_constant_integer(artifact, 0, "007")
+	testing.expect_value(t, leading_zero, Error.Invalid_Value)
+	_, negative_zero := artifact_constant_integer(artifact, 0, "-0")
+	testing.expect_value(t, negative_zero, Error.Invalid_Value)
+	_, unit_denominator := artifact_constant_rational(artifact, 0, "3/1")
+	testing.expect_value(t, unit_denominator, Error.Invalid_Value)
+	_, zero_denominator := artifact_constant_rational(artifact, 0, "3/0")
+	testing.expect_value(t, zero_denominator, Error.Invalid_Value)
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}

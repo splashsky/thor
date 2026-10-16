@@ -170,10 +170,16 @@ vocabulary only when ownership, consumers, and failure behavior can be tested.
   member scopes and procedure signatures with opaque conventions. Enums,
   bit sets, and assignability belong to constants, aggregate checking,
   and language checking.
-- [ ] Implement exact constants and contextual untyped-value conversion, including
+- [x] Implement exact constants and contextual untyped-value conversion, including
   precision, rounding, overflow, shifts, division, comparisons, and diagnostics.
   Compose decoded literal values through the driver or a reviewed seam extension;
   do not duplicate decoding or use host arithmetic as language policy.
+  Done in `exact-constants.md` and `src/semantic/constant.odin`: canonical
+  text values with bigint scratch arithmetic, reference-probed division,
+  modulo, shift, comparison, and conversion rules, plus truncation rendering
+  and bit-pattern storage, with eight focused tests. Conversion diagnostics
+  assemble at checking time; imaginary, string, and address constants stay
+  open.
 - [ ] Implement aggregate/member checking, dimensions/counts, enum values,
   bit-set/bit-field rules, layout/alignment tags, and specialized storage policies.
   Test target-dependent results without inferring the compiler host's layout.

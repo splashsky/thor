@@ -46,6 +46,16 @@ checking; procedure types carry parameter and result scopes with opaque
 conventions. Separately declared aggregates and signatures compare
 nominally while aliases stay transparent.
 
+Constants evaluate exactly over canonical text: arbitrary-precision
+integers and normalized rationals with truncated division, floored
+modulo, arithmetic shifts, and exact cross-kind comparisons. `big` values
+live in explicit scratch allocators for one call and never escape;
+truncation, overflow, and rounding policy comes from reference probes,
+never the host. Conversions constrain integers to target widths with
+overflow errors, report rationals as truncation, and round floats to
+nearest even with subnormals. Creation composes literal digit values
+without re-lexing.
+
 Allowed dependencies are defined in `config/architecture.json`. Public additions
 must update this contract, declare allocation and lifetime rules, and include
 focused producer/consumer tests. Internal declarations are package-private.
