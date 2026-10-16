@@ -1,0 +1,201 @@
+package semantic
+
+import "../diagnostic"
+import "core:testing"
+
+@(private="package")
+lookup_scope :: proc(t: ^testing.T, artifact: Artifact, parent: Scope_ID, kind: Scope_Kind) -> Scope_ID {
+	id, error := artifact_scope(artifact, parent, kind)
+	if !testing.expect_value(t, error, Error.None) {
+		return 0
+	}
+	return id
+}
+
+@(private="package")
+lookup_symbol :: proc(t: ^testing.T, artifact: Artifact, name: string, scope: Scope_ID, kind: Symbol_Kind, type: Type_ID, private: bool) -> Symbol_ID {
+	id, error := artifact_symbol(artifact, name, scope, kind, type, private, {})
+	if !testing.expect_value(t, error, Error.None) {
+		return 0
+	}
+	return id
+}
+
+@(private="package")
+lookup_case :: struct {
+	messages: [8]diagnostic.Message,
+	labels:   [8]diagnostic.Label,
+	text:     [512]u8,
+}
+
+@(test)
+lookup_walks_scopes_with_shadowing :: proc(t: ^testing.T) {
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	root := lookup_scope(t, artifact, 0, .Package)
+	inner := lookup_scope(t, artifact, root, .Procedure)
+	integer, _ := artifact_integer(artifact, true, 0)
+	outer := lookup_symbol(t, artifact, "x", root, .Variable, integer, false)
+	shadow := lookup_symbol(t, artifact, "x", inner, .Variable, integer, false)
+	if root == 0 || inner == 0 || outer == 0 || shadow == 0 {
+		return
+	}
+	found, lookup_error := lookup_name(artifact, inner, "x")
+	testing.expect_value(t, lookup_error, Error.None)
+	testing.expect_value(t, found, shadow)
+	found, _ = lookup_name(artifact, inner, "missing")
+	testing.expect_value(t, found, Symbol_ID(0))
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+lookup_is_order_independent_and_blank_safe :: proc(t: ^testing.T) {
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	root := lookup_scope(t, artifact, 0, .Package)
+	integer, _ := artifact_integer(artifact, true, 0)
+	later := lookup_symbol(t, artifact, "later", root, .Variable, integer, false)
+	blank := lookup_symbol(t, artifact, "_", root, .Variable, integer, false)
+	if root == 0 || later == 0 || blank == 0 {
+		return
+	}
+	found, lookup_error := lookup_name(artifact, root, "later")
+	testing.expect_value(t, lookup_error, Error.None)
+	testing.expect_value(t, found, later)
+	missed, miss_error := lookup_name(artifact, root, "_")
+	testing.expect_value(t, miss_error, Error.Unresolved)
+	testing.expect_value(t, missed, Symbol_ID(0))
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+direct_duplicates_report_sem001 :: proc(t: ^testing.T) {
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	root := lookup_scope(t, artifact, 0, .Package)
+	integer, _ := artifact_integer(artifact, true, 0)
+	first := lookup_symbol(t, artifact, "x", root, .Variable, integer, false)
+	second := lookup_symbol(t, artifact, "x", root, .Variable, integer, false)
+	blank_a := lookup_symbol(t, artifact, "_", root, .Variable, integer, false)
+	blank_b := lookup_symbol(t, artifact, "_", root, .Variable, integer, false)
+	if first == 0 || second == 0 || blank_a == 0 || blank_b == 0 {
+		return
+	}
+	c: lookup_case
+	count, check_error := validate_names(artifact, c.messages[:], c.labels[:], c.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, count, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM001")
+	testing.expect(t, len(c.messages[0].labels) == 1, "redeclaration names its previous declaration")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+using_edge_resolves_foreign_members :: proc(t: ^testing.T) {
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	root := lookup_scope(t, artifact, 0, .Package)
+	provider := lookup_scope(t, artifact, root, .Block)
+	viewer := lookup_scope(t, artifact, root, .Procedure)
+	integer, _ := artifact_integer(artifact, true, 0)
+	value := lookup_symbol(t, artifact, "v", provider, .Variable, integer, false)
+	hidden := lookup_symbol(t, artifact, "hidden", provider, .Variable, integer, true)
+	imported := lookup_symbol(t, artifact, "inner", viewer, .Import_Name, integer, false)
+	if root == 0 || provider == 0 || viewer == 0 || value == 0 || hidden == 0 || imported == 0 {
+		return
+	}
+	testing.expect_value(t, artifact_using(artifact, viewer, provider, imported, {}), Error.None)
+	found, lookup_error := lookup_name(artifact, viewer, "v")
+	testing.expect_value(t, lookup_error, Error.None)
+	testing.expect_value(t, found, value)
+	missed, miss_error := lookup_name(artifact, viewer, "hidden")
+	testing.expect_value(t, miss_error, Error.Unresolved)
+	testing.expect_value(t, missed, Symbol_ID(0))
+	c: lookup_case
+	count, check_error := validate_names(artifact, c.messages[:], c.labels[:], c.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, count, 0)
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+direct_against_using_reports_sem002 :: proc(t: ^testing.T) {
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	root := lookup_scope(t, artifact, 0, .Package)
+	body := lookup_scope(t, artifact, root, .Procedure)
+	integer, _ := artifact_integer(artifact, true, 0)
+	provided := lookup_symbol(t, artifact, "v", root, .Variable, integer, false)
+	local := lookup_symbol(t, artifact, "v", body, .Variable, integer, false)
+	imported := lookup_symbol(t, artifact, "inner", body, .Import_Name, integer, false)
+	if provided == 0 || local == 0 || imported == 0 {
+		return
+	}
+	testing.expect_value(t, artifact_using(artifact, body, root, imported, {}), Error.None)
+	c: lookup_case
+	count, check_error := validate_names(artifact, c.messages[:], c.labels[:], c.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, count, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM002")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+two_usings_collide_with_sem003 :: proc(t: ^testing.T) {
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	first_root := lookup_scope(t, artifact, 0, .Package)
+	second_root := lookup_scope(t, artifact, 0, .Package)
+	body := lookup_scope(t, artifact, first_root, .Procedure)
+	integer, _ := artifact_integer(artifact, true, 0)
+	first_v := lookup_symbol(t, artifact, "v", first_root, .Variable, integer, false)
+	second_v := lookup_symbol(t, artifact, "v", second_root, .Variable, integer, false)
+	first_import := lookup_symbol(t, artifact, "inner", body, .Import_Name, integer, false)
+	second_import := lookup_symbol(t, artifact, "inner2", body, .Import_Name, integer, false)
+	if first_v == 0 || second_v == 0 || first_import == 0 || second_import == 0 {
+		return
+	}
+	testing.expect_value(t, artifact_using(artifact, body, first_root, first_import, {}), Error.None)
+	testing.expect_value(t, artifact_using(artifact, body, second_root, second_import, {}), Error.None)
+	c: lookup_case
+	count, check_error := validate_names(artifact, c.messages[:], c.labels[:], c.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, count, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM003")
+	testing.expect(t, len(c.messages[0].labels) == 2, "namespace collision names both providers")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+using_edges_reject_bad_targets :: proc(t: ^testing.T) {
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	root := lookup_scope(t, artifact, 0, .Package)
+	body := lookup_scope(t, artifact, root, .Procedure)
+	if root == 0 || body == 0 {
+		return
+	}
+	testing.expect_value(t, artifact_using(artifact, body, 99, 0, {}), Error.Invalid_Scope)
+	testing.expect_value(t, artifact_using(artifact, 99, root, 0, {}), Error.Invalid_Scope)
+	testing.expect_value(t, artifact_using(artifact, root, body, 0, {}), Error.Invalid_Scope)
+	testing.expect_value(t, artifact_using(artifact, body, body, 0, {}), Error.Invalid_Scope)
+	testing.expect_value(t, artifact_using(artifact, body, root, 99, {}), Error.Invalid_Symbol)
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+name_validation_reports_exhaustion :: proc(t: ^testing.T) {
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	root := lookup_scope(t, artifact, 0, .Package)
+	integer, _ := artifact_integer(artifact, true, 0)
+	first := lookup_symbol(t, artifact, "x", root, .Variable, integer, false)
+	second := lookup_symbol(t, artifact, "x", root, .Variable, integer, false)
+	if first == 0 || second == 0 {
+		return
+	}
+	c: lookup_case
+	count, check_error := validate_names(artifact, c.messages[:0], c.labels[:], c.text[:])
+	testing.expect_value(t, check_error, Error.Exhausted)
+	testing.expect_value(t, count, 0)
+}

@@ -4,8 +4,104 @@ import "../source"
 
 Type_ID :: distinct u32
 Symbol_ID :: distinct u32
+Scope_ID :: distinct u32
+Constant_ID :: distinct u32
+Checked_ID :: distinct u32
+Obligation_ID :: distinct u32
 
 Expression :: struct {
 	type: Type_ID,
 	span: source.Span,
+}
+
+Scope_Kind :: enum {
+	Invalid,
+	Package,
+	Procedure,
+	Block,
+}
+
+Symbol_Kind :: enum {
+	Invalid,
+	Variable,
+	Constant,
+	Procedure,
+	Type_Name,
+	Import_Name,
+}
+
+// Structural type vocabulary. Aggregates and procedure types arrive with
+// member and signature storage; this set covers builtins, transparent and
+// opaque name bindings, and single- or double-operand composites.
+Type_Kind :: enum {
+	Invalid,
+	Void,
+	Boolean,
+	Integer,
+	Float,
+	Alias,
+	Distinct,
+	Pointer,
+	Slice,
+	Array,
+	Map,
+}
+
+Constant_Kind :: enum {
+	Empty,
+	Unsigned,
+}
+
+Check_Status :: enum {
+	Checked,
+	Has_Errors,
+}
+
+// What circumstances require a check, and therefore when. Ordinary checks
+// run when encountered even if unreferenced; generic bodies wait for
+// instantiation; selected branches check while inactive branches are only
+// recorded; foreign declarations need signature/path checks under body
+// rules of their own. Unused declarations are not a separate kind: any
+// obligation with referenced=false still requires its check.
+Obligation_Kind :: enum {
+	Invalid,
+	Ordinary,
+	Generic,
+	Instantiation,
+	Selected,
+	Inactive,
+	Foreign,
+}
+
+// Where an obligation comes from. Source_Text is written code;
+// Instantiation_Site names the generic through symbol with the call site in
+// span; Selection_Branch carries the branch index in detail;
+// Import_Edge carries the importing file's symbol; Configuration carries a
+// driver-assigned key in detail.
+Provenance_Kind :: enum {
+	Invalid,
+	Source_Text,
+	Instantiation_Site,
+	Selection_Branch,
+	Import_Edge,
+	Configuration,
+}
+
+Error :: enum {
+	None,
+	Invalid_Allocator,
+	Allocation_Failed,
+	Too_Large,
+	Invalid_Artifact,
+	Published,
+	Invalid_Scope,
+	Invalid_Symbol,
+	Invalid_Type,
+	Invalid_Constant,
+	Invalid_Checked,
+	Invalid_Obligation,
+	Invalid_Kind,
+	Dangling_Reference,
+	Unresolved,
+	Exhausted,
 }

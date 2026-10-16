@@ -6,6 +6,42 @@ Zero IDs are invalid. IDs are scoped to the semantic artifact and must not be co
 
 Reachability and dead-code elimination are default, first-class compiler capabilities. Semantic artifacts must expose stable symbol dependencies, root reasons, conditional dependencies, and address escapes while preserving the reference's checking and compile-time evaluation rules.
 
+One checked package owns one `Artifact`: an opaque handle over
+allocator-owned scope, symbol, type, constant, and checked-expression
+tables with artifact-scoped IDs where zero is invalid. Names copy into an
+artifact text pool and are referenced by offset; no parser scratch or
+mutable syntax storage is retained. References must already exist when
+recorded, so cycles are impossible by construction. Allocation failure
+fails one append closed and leaves the recorded prefix valid. Publishing
+seals the artifact after re-checking ID ranges, kind validity, reference
+ordering, and pool bounds; only published artifacts enter lowering.
+
+Checking obligations record what must be checked, in append order, with
+the context that decides when: ordinary, generic, instantiation, selected,
+inactive, and foreign. Table order is the diagnostic order and never
+depends on roots or reference flags; unreferenced obligations still require
+their checks. Provenance travels inline with each obligation, naming source
+text, instantiation sites, selection branches, import edges, or
+configuration. Sealed artifacts reject further obligations.
+
+Name lookup walks the scope chain inside out with order-independent
+tables: direct members, then `using` edges in order, then the parent
+scope. Blank names never resolve or collide. Members arriving through an
+edge that names an import symbol are foreign and skip private members.
+Using targets must be declared earlier, so cycles are impossible by
+construction. `validate_names` reports SEM001 direct redeclarations,
+SEM002 direct-against-using collisions, and SEM003 using-against-using
+collisions with previous locations as labels; import aliases stay with
+assembly. Lookup resolves only valid programs and never silences a
+collision.
+
+Types build structural identity over fresh IDs with no interning.
+`type_identity` resolves transparent aliases to canonical IDs while
+`types_equal` compares canonical structure, so identical composites match
+and distinct bindings never do. Operands must already exist, so type-ID
+cycles are impossible by construction. Pointer-sized integers resolve
+against an explicit target description, never the host.
+
 Allowed dependencies are defined in `config/architecture.json`. Public additions
 must update this contract, declare allocation and lifetime rules, and include
 focused producer/consumer tests. Internal declarations are package-private.

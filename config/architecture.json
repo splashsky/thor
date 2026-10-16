@@ -26,7 +26,8 @@
     "literal": ["core:unicode/utf8"],
     "syntax": ["core:mem"],
     "parser": ["core:mem"],
-    "platform": ["core:io", "core:os"]
+    "platform": ["core:io", "core:os"],
+    "semantic": ["core:mem"]
   },
   "test_imports": {
     "source": ["core:testing"],
@@ -36,6 +37,7 @@
     "syntax": ["core:testing"],
     "parser": ["core:testing"],
     "driver": ["core:os", "core:testing"],
-    "platform": ["core:os", "core:testing"]
+    "platform": ["core:os", "core:testing"],
+    "semantic": ["core:mem", "core:testing"]
   }
 }

@@ -137,19 +137,36 @@ extend it with each semantic addition.
 Follow the [semantic contract](../../src/semantic/CONTRACT.md). Extend its small
 vocabulary only when ownership, consumers, and failure behavior can be tested.
 
-- [ ] Define immutable owned semantic artifacts with artifact-scoped symbol,
+- [x] Define immutable owned semantic artifacts with artifact-scoped symbol,
   scope, type, constant, and checked-expression IDs. Specify allocation, queries,
   lifetimes, invalid IDs, partial failure, and publication validation; retain no
   borrowed parser scratch or mutable syntax storage.
-- [ ] Define explicit checking obligations and provenance for ordinary, generic,
+  Done in `semantic-liveness-seam.md` (seam proposal) and
+  `src/semantic/artifact.odin`: opaque allocator-owned tables, offset-based
+  name pooling, exist-before-reference ordering, fail-closed appends, and
+  sealing publication validation, with ten focused tests.
+- [x] Define explicit checking obligations and provenance for ordinary, generic,
   instantiated, selected/inactive, foreign, and unused declarations. Preserve
   reference checking timing and diagnostic order independently of emitted roots.
-- [ ] Implement declaration collection and name lookup: package/local scopes,
+  Done in `src/semantic/obligation.odin`: ordered obligations with inline
+  provenance and a referenced flag that never gates checking, validated at
+  publish, with five focused tests. Unused declarations are obligations with
+  referenced=false, not a separate kind.
+- [x] Implement declaration collection and name lookup: package/local scopes,
   forward references, shadowing, duplicate names, blank identifiers, import
   visibility, `using`, selectors, and illegal declaration/dependency cycles.
+  Done in `name-lookup.md` and `src/semantic/lookup.odin`: scope-chain
+  lookup with shadowing and order independence, `using` edges with
+  earlier-target ordering and foreign-private filtering, and `validate_names`
+  reporting SEM001/SEM002/SEM003 with previous-location labels, with eight
+  focused tests. Selector visibility and value dependency cycles belong to
+  checking; transitive `using` stays open.
 - [ ] Implement semantic type identity and construction: built-in types, aliases,
   distinct types, pointers, collections, aggregates, procedure types, and recursive
   types. Keep target representation queries behind the explicit target contract.
+  In progress in `type-identity.md`: builtins, aliases, distinct bindings,
+  pointers, slices, arrays, and maps with canonical identity and structural
+  equality. Aggregates and procedure types still need member/signature storage.
 - [ ] Implement exact constants and contextual untyped-value conversion, including
   precision, rounding, overflow, shifts, division, comparisons, and diagnostics.
   Compose decoded literal values through the driver or a reviewed seam extension;

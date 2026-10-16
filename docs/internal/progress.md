@@ -502,3 +502,46 @@ Milestone 4. Ten driver tests bring verification to 18 component
 packages, 446 compiler tests, 25 tooling tests, and 886 reference cases.
 Feature/style policies beyond build tags and backslash separator policy
 stay open.
+
+The semantic/liveness seam is designed before either side is implemented;
+see `semantic-liveness-seam.md`. One package owns one opaque artifact with
+artifact-scoped IDs; checking obligations, provenance, and liveness
+evidence stay separate by construction; `lower` owns the only
+semantic-to-IR translation against a published error-free artifact plus an
+explicit retained set. The artifact foundation in
+`src/semantic/artifact.odin` owns scope, symbol, type, constant, and
+checked-expression tables with offset-based name pooling, exist-before-
+reference ordering, fail-closed appends, and sealing publication
+validation. Ten semantic tests bring verification to 18 component
+packages, 456 compiler tests, and 25 tooling tests. Collection, lookup,
+type identity, and constants build on these ownership rules next.
+
+Checking obligations and provenance are explicit artifact records; see the
+seam proposal. `artifact_obligation` files ordinary, generic,
+instantiation, selected, inactive, and foreign checks in source order with
+inline provenance (source text, instantiation site, selection branch,
+import edge, configuration) and a referenced flag that never gates
+checking. Table order is the diagnostic order, independent of roots. Five
+more semantic tests bring verification to 18 component packages, 461
+compiler tests, and 25 tooling tests. Declaration collection and name
+lookup come next on the same ownership rules.
+
+Declaration collection and name lookup resolve over the artifact; see
+`name-lookup.md`. `lookup_name` walks scopes inside out with shadowing and
+order-independent tables while blank names never resolve. `using` edges
+contribute one level in edge order with earlier-target ordering (cycles
+impossible by construction) and foreign-private filtering from reference
+probes: collisions are never silent, so `validate_names` reports `SEM001`
+direct, `SEM002` direct-against-using, and `SEM003` using-against-using
+with previous locations as labels. Eight more semantic tests bring
+verification to 18 component packages, 469 compiler tests, and 25 tooling
+tests. Type identity and construction come next.
+
+Type identity covers builtins, aliases, distinct bindings, pointers,
+slices, arrays, and maps; see `type-identity.md`. Constructors mint fresh
+IDs with exist-before-reference ordering; `type_identity` resolves alias
+chains while `types_equal` compares canonical structure. Pointer-sized
+integers resolve against the explicit target description. Four more
+semantic tests bring verification to 18 component packages, 473 compiler
+tests, and 25 tooling tests. Aggregates and procedure types need
+member/signature storage next.

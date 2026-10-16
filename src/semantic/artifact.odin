@@ -1,0 +1,417 @@
+package semantic
+
+import "../source"
+import "core:mem"
+
+// One checked package owns one artifact: allocator-owned tables with
+// artifact-scoped IDs. Zero is invalid for every ID and IDs never cross
+// artifacts. Names copy into an artifact text pool and symbols keep
+// offsets, so stored names survive pool growth; materialized name views
+// borrow the pool and stay valid until the next append or destroy. No
+// parser scratch or mutable syntax storage is retained. References must
+// already exist when recorded — a scope parent, symbol scope, symbol type,
+// constant type, or expression type is always an earlier entry — so cycles
+// are impossible by construction. Allocation failure fails one append
+// closed and leaves the recorded prefix valid. Publishing seals the
+// artifact and re-checks every invariant; only published artifacts enter
+// lowering. The required build order is scopes, then types, then symbols,
+// constants, and checked expressions.
+
+Artifact :: distinct rawptr
+
+Scope :: struct {
+	parent: Scope_ID,
+	kind:   Scope_Kind,
+}
+
+Symbol :: struct {
+	name_off: u32,
+	name_len: u32,
+	scope:    Scope_ID,
+	kind:     Symbol_Kind,
+	type:     Type_ID,
+	private:  bool,
+	span:     source.Span,
+}
+
+Type_Info :: struct {
+	kind:   Type_Kind,
+	elem_a: Type_ID,
+	elem_b: Type_ID,
+	bits:   u16,
+	signed: bool,
+	count:  u64,
+}
+
+Constant :: struct {
+	type: Type_ID,
+	kind: Constant_Kind,
+	bits: u64,
+}
+
+Checked :: struct {
+	expression: Expression,
+	status:     Check_Status,
+}
+
+@(private="package")
+Artifact_Data :: struct {
+	allocator: mem.Allocator,
+	scopes:    [dynamic]Scope,
+	symbols:   [dynamic]Symbol,
+	types:     [dynamic]Type_Info,
+	constants:   [dynamic]Constant,
+	checked:     [dynamic]Checked,
+	obligations: [dynamic]Obligation,
+	usings:      [dynamic]Using_Edge,
+	pool:        [dynamic]u8,
+	published:   bool,
+}
+
+@(require_results)
+create_artifact :: proc(allocator: mem.Allocator) -> (Artifact, Error) {
+	if allocator.procedure == nil {
+		return nil, .Invalid_Allocator
+	}
+	data, data_error := new(Artifact_Data, allocator)
+	if data_error != nil || data == nil {
+		return nil, .Allocation_Failed
+	}
+	data.allocator = allocator
+	artifact := Artifact(data)
+	succeeded := false
+	defer if !succeeded {
+		destroy_artifact(&artifact)
+	}
+	scopes, scopes_error := make([dynamic]Scope, 0, 8, allocator)
+	symbols, symbols_error := make([dynamic]Symbol, 0, 8, allocator)
+	types, types_error := make([dynamic]Type_Info, 0, 8, allocator)
+	constants, constants_error := make([dynamic]Constant, 0, 8, allocator)
+	checked, checked_error := make([dynamic]Checked, 0, 8, allocator)
+	obligations, obligations_error := make([dynamic]Obligation, 0, 8, allocator)
+	usings, usings_error := make([dynamic]Using_Edge, 0, 4, allocator)
+	pool, pool_error := make([dynamic]u8, 0, 64, allocator)
+	if scopes_error != nil || symbols_error != nil || types_error != nil || constants_error != nil || checked_error != nil || obligations_error != nil || usings_error != nil || pool_error != nil {
+		return nil, .Allocation_Failed
+	}
+	data.scopes = scopes
+	data.symbols = symbols
+	data.types = types
+	data.constants = constants
+	data.checked = checked
+	data.obligations = obligations
+	data.usings = usings
+	data.pool = pool
+	succeeded = true
+	return artifact, .None
+}
+
+destroy_artifact :: proc(artifact: ^Artifact) {
+	if artifact == nil || artifact^ == nil {
+		return
+	}
+	data := (^Artifact_Data)(artifact^)
+	allocator := data.allocator
+	delete(data.scopes)
+	delete(data.symbols)
+	delete(data.types)
+	delete(data.constants)
+	delete(data.checked)
+	delete(data.obligations)
+	delete(data.usings)
+	delete(data.pool)
+	free(data, allocator)
+	artifact^ = nil
+}
+
+// Seals the artifact after re-checking every invariant: ID ranges, kind
+// validity, reference ordering, and name-pool bounds. Idempotent: a sealed
+// artifact publishes again cleanly.
+@(require_results)
+publish_artifact :: proc(artifact: Artifact) -> Error {
+	data, data_error := artifact_data(artifact)
+	if data_error != .None {
+		return data_error
+	}
+	if data.published {
+		return .None
+	}
+	if error := validate_artifact(data); error != .None {
+		return error
+	}
+	data.published = true
+	return .None
+}
+
+@(require_results)
+artifact_scope :: proc(artifact: Artifact, parent: Scope_ID, kind: Scope_Kind) -> (Scope_ID, Error) {
+	data, data_error := artifact_writable(artifact)
+	if data_error != .None {
+		return 0, data_error
+	}
+	if kind <= .Invalid || kind > .Block {
+		return 0, .Invalid_Kind
+	}
+	if parent != 0 && u64(parent) > u64(len(data.scopes)) {
+		return 0, .Invalid_Scope
+	}
+	if u64(len(data.scopes)) >= u64(max(u32)) {
+		return 0, .Too_Large
+	}
+	if reserve(&data.scopes, len(data.scopes) + 1) != nil {
+		return 0, .Allocation_Failed
+	}
+	append(&data.scopes, Scope{parent, kind})
+	return Scope_ID(len(data.scopes)), .None
+}
+
+@(require_results)
+artifact_symbol :: proc(artifact: Artifact, name: string, scope: Scope_ID, kind: Symbol_Kind, type: Type_ID, private: bool, span: source.Span) -> (Symbol_ID, Error) {
+	data, data_error := artifact_writable(artifact)
+	if data_error != .None {
+		return 0, data_error
+	}
+	if kind <= .Invalid || kind > .Import_Name {
+		return 0, .Invalid_Kind
+	}
+	if scope == 0 || u64(scope) > u64(len(data.scopes)) {
+		return 0, .Invalid_Scope
+	}
+	if type == 0 || u64(type) > u64(len(data.types)) {
+		return 0, .Invalid_Type
+	}
+	if u64(len(data.symbols)) >= u64(max(u32)) || u64(len(data.pool)) + u64(len(name)) > u64(max(u32)) {
+		return 0, .Too_Large
+	}
+	if reserve(&data.pool, len(data.pool) + len(name)) != nil || reserve(&data.symbols, len(data.symbols) + 1) != nil {
+		return 0, .Allocation_Failed
+	}
+	off := u32(len(data.pool))
+	append(&data.pool, name)
+	append(&data.symbols, Symbol{off, u32(len(name)), scope, kind, type, private, span})
+	return Symbol_ID(len(data.symbols)), .None
+}
+
+@(require_results)
+artifact_type :: proc(artifact: Artifact, kind: Type_Kind) -> (Type_ID, Error) {
+	data, data_error := artifact_writable(artifact)
+	if data_error != .None {
+		return 0, data_error
+	}
+	if kind != .Void && kind != .Boolean {
+		return 0, .Invalid_Kind
+	}
+	return append_type(data, Type_Info{kind = kind})
+}
+
+@(private="package", require_results)
+append_type :: proc(data: ^Artifact_Data, info: Type_Info) -> (Type_ID, Error) {
+	if u64(len(data.types)) >= u64(max(u32)) {
+		return 0, .Too_Large
+	}
+	if reserve(&data.types, len(data.types) + 1) != nil {
+		return 0, .Allocation_Failed
+	}
+	append(&data.types, info)
+	return Type_ID(len(data.types)), .None
+}
+
+@(require_results)
+artifact_constant :: proc(artifact: Artifact, type: Type_ID, kind: Constant_Kind, bits: u64) -> (Constant_ID, Error) {
+	data, data_error := artifact_writable(artifact)
+	if data_error != .None {
+		return 0, data_error
+	}
+	if kind > .Unsigned {
+		return 0, .Invalid_Kind
+	}
+	if type == 0 || u64(type) > u64(len(data.types)) {
+		return 0, .Invalid_Type
+	}
+	if u64(len(data.constants)) >= u64(max(u32)) {
+		return 0, .Too_Large
+	}
+	if reserve(&data.constants, len(data.constants) + 1) != nil {
+		return 0, .Allocation_Failed
+	}
+	append(&data.constants, Constant{type, kind, bits})
+	return Constant_ID(len(data.constants)), .None
+}
+
+@(require_results)
+artifact_checked :: proc(artifact: Artifact, expression: Expression, status: Check_Status) -> (Checked_ID, Error) {
+	data, data_error := artifact_writable(artifact)
+	if data_error != .None {
+		return 0, data_error
+	}
+	if status > .Has_Errors {
+		return 0, .Invalid_Kind
+	}
+	if expression.type == 0 || u64(expression.type) > u64(len(data.types)) {
+		return 0, .Invalid_Type
+	}
+	if u64(len(data.checked)) >= u64(max(u32)) {
+		return 0, .Too_Large
+	}
+	if reserve(&data.checked, len(data.checked) + 1) != nil {
+		return 0, .Allocation_Failed
+	}
+	append(&data.checked, Checked{expression, status})
+	return Checked_ID(len(data.checked)), .None
+}
+
+@(require_results)
+scope_info :: proc "contextless" (artifact: Artifact, id: Scope_ID) -> (Scope, Error) {
+	data, data_error := artifact_data(artifact)
+	if data_error != .None {
+		return {}, data_error
+	}
+	if id == 0 || u64(id) > u64(len(data.scopes)) {
+		return {}, .Invalid_Scope
+	}
+	return data.scopes[int(id) - 1], .None
+}
+
+@(require_results)
+symbol_info :: proc "contextless" (artifact: Artifact, id: Symbol_ID) -> (Symbol, Error) {
+	data, data_error := artifact_data(artifact)
+	if data_error != .None {
+		return {}, data_error
+	}
+	if id == 0 || u64(id) > u64(len(data.symbols)) {
+		return {}, .Invalid_Symbol
+	}
+	return data.symbols[int(id) - 1], .None
+}
+
+// Materializes the symbol's name from the text pool. The view borrows the
+// pool and stays valid until the next append or destroy.
+@(require_results)
+symbol_name :: proc "contextless" (artifact: Artifact, id: Symbol_ID) -> (string, Error) {
+	data, data_error := artifact_data(artifact)
+	if data_error != .None {
+		return "", data_error
+	}
+	if id == 0 || u64(id) > u64(len(data.symbols)) {
+		return "", .Invalid_Symbol
+	}
+	symbol := data.symbols[int(id) - 1]
+	if u64(symbol.name_off) + u64(symbol.name_len) > u64(len(data.pool)) {
+		return "", .Dangling_Reference
+	}
+	return string(data.pool[symbol.name_off:symbol.name_off + symbol.name_len]), .None
+}
+
+@(require_results)
+type_info :: proc "contextless" (artifact: Artifact, id: Type_ID) -> (Type_Info, Error) {
+	data, data_error := artifact_data(artifact)
+	if data_error != .None {
+		return {}, data_error
+	}
+	if id == 0 || u64(id) > u64(len(data.types)) {
+		return {}, .Invalid_Type
+	}
+	return data.types[int(id) - 1], .None
+}
+
+@(require_results)
+constant_info :: proc "contextless" (artifact: Artifact, id: Constant_ID) -> (Constant, Error) {
+	data, data_error := artifact_data(artifact)
+	if data_error != .None {
+		return {}, data_error
+	}
+	if id == 0 || u64(id) > u64(len(data.constants)) {
+		return {}, .Invalid_Constant
+	}
+	return data.constants[int(id) - 1], .None
+}
+
+@(require_results)
+checked_info :: proc "contextless" (artifact: Artifact, id: Checked_ID) -> (Checked, Error) {
+	data, data_error := artifact_data(artifact)
+	if data_error != .None {
+		return {}, data_error
+	}
+	if id == 0 || u64(id) > u64(len(data.checked)) {
+		return {}, .Invalid_Checked
+	}
+	return data.checked[int(id) - 1], .None
+}
+
+@(private="package", require_results)
+artifact_data :: proc "contextless" (artifact: Artifact) -> (^Artifact_Data, Error) {
+	if artifact == nil {
+		return nil, .Invalid_Artifact
+	}
+	return (^Artifact_Data)(artifact), .None
+}
+
+@(private="package", require_results)
+artifact_writable :: proc "contextless" (artifact: Artifact) -> (^Artifact_Data, Error) {
+	data, data_error := artifact_data(artifact)
+	if data_error != .None {
+		return nil, data_error
+	}
+	if data.published {
+		return nil, .Published
+	}
+	return data, .None
+}
+
+@(private="package", require_results)
+validate_artifact :: proc "contextless" (data: ^Artifact_Data) -> Error {
+	if u64(len(data.scopes)) > u64(max(u32)) ||
+	   u64(len(data.symbols)) > u64(max(u32)) ||
+	   u64(len(data.types)) > u64(max(u32)) ||
+	   u64(len(data.constants)) > u64(max(u32)) ||
+	   u64(len(data.checked)) > u64(max(u32)) ||
+	   u64(len(data.pool)) > u64(max(u32)) {
+		return .Too_Large
+	}
+	for scope, i in data.scopes {
+		id := u64(i) + 1
+		if scope.kind <= .Invalid || scope.kind > .Block {
+			return .Invalid_Kind
+		}
+		if scope.parent != 0 && (u64(scope.parent) >= id || u64(scope.parent) > u64(len(data.scopes))) {
+			return .Dangling_Reference
+		}
+	}
+	for symbol in data.symbols {
+		if symbol.kind <= .Invalid || symbol.kind > .Import_Name {
+			return .Invalid_Kind
+		}
+		if symbol.scope == 0 || u64(symbol.scope) > u64(len(data.scopes)) {
+			return .Dangling_Reference
+		}
+		if symbol.type == 0 || u64(symbol.type) > u64(len(data.types)) {
+			return .Dangling_Reference
+		}
+		if u64(symbol.name_off) + u64(symbol.name_len) > u64(len(data.pool)) {
+			return .Dangling_Reference
+		}
+	}
+	if error := validate_types(data); error != .None {
+		return error
+	}
+	for constant in data.constants {
+		if constant.kind > .Unsigned {
+			return .Invalid_Kind
+		}
+		if constant.type == 0 || u64(constant.type) > u64(len(data.types)) {
+			return .Dangling_Reference
+		}
+	}
+	for checked in data.checked {
+		if checked.status > .Has_Errors {
+			return .Invalid_Kind
+		}
+		if checked.expression.type == 0 || u64(checked.expression.type) > u64(len(data.types)) {
+			return .Dangling_Reference
+		}
+	}
+	if error := validate_obligations(data); error != .None {
+		return error
+	}
+	return validate_usings(data)
+}

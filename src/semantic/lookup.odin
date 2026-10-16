@@ -1,0 +1,419 @@
+package semantic
+
+import "../diagnostic"
+import "../source"
+
+// Declaration collection and name lookup over one artifact. Lookup walks
+// the scope chain from the inside out with forward references working
+// naturally: the tables scan whole, so declaration order never matters.
+// Blank `_` never resolves and never collides. A direct member always wins
+// its own scope; `using` edges contribute their target's direct members
+// one level deep, in edge order, with no transitive walk. Members arriving
+// through an edge that names an import symbol are foreign: private members
+// stay invisible there, matching the reference's `Undeclared name` for
+// `@(private)` through `using`. Collisions are never silent shadowing —
+// direct duplicates, direct-against-using, and using-against-using all
+// report — so lookup itself resolves only valid programs: direct first,
+// then edges in order, then the parent scope. Using targets must be
+// declared earlier than the scope that names them, which makes using
+// cycles impossible by construction under the artifact's ordering
+// discipline. Identical edges repeat idempotently and never collide with
+// themselves. Declaration dependency cycles through values need evaluation
+// and belong to checking, not to name resolution.
+
+Using_Edge :: struct {
+	scope:  Scope_ID,
+	target: Scope_ID,
+	symbol: Symbol_ID,
+	span:   source.Span,
+}
+
+@(require_results)
+artifact_using :: proc(artifact: Artifact, scope, target: Scope_ID, symbol: Symbol_ID, span: source.Span) -> Error {
+	data, data_error := artifact_writable(artifact)
+	if data_error != .None {
+		return data_error
+	}
+	if scope == 0 || u64(scope) > u64(len(data.scopes)) {
+		return .Invalid_Scope
+	}
+	if target == 0 || u64(target) > u64(len(data.scopes)) || u64(target) >= u64(scope) {
+		return .Invalid_Scope
+	}
+	if symbol != 0 && u64(symbol) > u64(len(data.symbols)) {
+		return .Invalid_Symbol
+	}
+	if u64(len(data.usings)) >= u64(max(u32)) {
+		return .Too_Large
+	}
+	if reserve(&data.usings, len(data.usings) + 1) != nil {
+		return .Allocation_Failed
+	}
+	append(&data.usings, Using_Edge{scope, target, symbol, span})
+	return .None
+}
+
+// Resolves a name from a scope outward. Returns the winning symbol or
+// Unresolved; ambiguity and redeclaration never resolve silently and are
+// reported by validate_names instead.
+@(require_results)
+lookup_name :: proc "contextless" (artifact: Artifact, scope: Scope_ID, name: string) -> (Symbol_ID, Error) {
+	data, data_error := artifact_data(artifact)
+	if data_error != .None {
+		return 0, data_error
+	}
+	if is_blank(name) {
+		return 0, .Unresolved
+	}
+	current := scope
+	for current != 0 {
+		if u64(current) > u64(len(data.scopes)) {
+			return 0, .Invalid_Scope
+		}
+		if direct := scope_member(data, current, name, false); direct != 0 {
+			return direct, .None
+		}
+		for edge in data.usings {
+			if edge.scope != current {
+				continue
+			}
+			if imported := scope_member(data, edge.target, name, edge.symbol != 0); imported != 0 {
+				return imported, .None
+			}
+		}
+		current = data.scopes[int(current) - 1].parent
+	}
+	return 0, .Unresolved
+}
+
+// Reports SEM001 direct redeclarations, SEM002 direct-against-using
+// collisions, and SEM003 using-against-using collisions in scope and source
+// order. Import aliases never collide here; assembly already owns PKG002
+// and PKG003. Message text composes into the caller text pool and previous
+// locations ride along as labels. Exhausted caller buffers stop the pass
+// with the recorded count and Exhausted rather than dropping findings.
+@(require_results)
+validate_names :: proc(artifact: Artifact, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	data, data_error := artifact_data(artifact)
+	if data_error != .None {
+		return 0, data_error
+	}
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	for scope_id in 1..=len(data.scopes) {
+		if state.exhausted {
+			break
+		}
+		check_scope_names(data, &state, Scope_ID(scope_id))
+		if state.exhausted {
+			break
+		}
+		check_scope_usings(data, &state, Scope_ID(scope_id))
+	}
+	if state.exhausted {
+		return state.diagnostics, .Exhausted
+	}
+	return state.diagnostics, .None
+}
+
+@(private="package", require_results)
+is_blank :: proc "contextless" (name: string) -> bool {
+	return name == "_"
+}
+
+// First non-blank member of one scope in table order. Foreign collection
+// skips private members; same-artifact collection keeps them.
+@(private="package", require_results)
+scope_member :: proc "contextless" (data: ^Artifact_Data, scope: Scope_ID, name: string, external: bool) -> Symbol_ID {
+	for symbol, i in data.symbols {
+		if symbol.scope != scope {
+			continue
+		}
+		member := member_name(data, symbol)
+		if member == "" || member != name {
+			continue
+		}
+		if external && symbol.private {
+			continue
+		}
+		return Symbol_ID(i + 1)
+	}
+	return 0
+}
+
+@(private="package")
+name_check_state :: struct {
+	messages:    []diagnostic.Message,
+	labels:      []diagnostic.Label,
+	text:        []u8,
+	diagnostics: int,
+	labels_used: int,
+	text_used:   int,
+	exhausted:   bool,
+}
+
+@(private="package")
+check_scope_names :: proc(data: ^Artifact_Data, state: ^name_check_state, scope: Scope_ID) {
+	for symbol, i in data.symbols {
+		if state.exhausted {
+			return
+		}
+		if symbol.scope != scope || symbol.kind == .Import_Name {
+			continue
+		}
+		name := member_name(data, symbol)
+		if name == "" {
+			continue
+		}
+		for j in 0..<i {
+			previous := data.symbols[j]
+			if previous.scope != scope || previous.kind == .Import_Name {
+				continue
+			}
+			if member_name(data, previous) == name {
+				emit_redeclaration(state, "SEM001", symbol.span, previous.span, "Previously declared here.", name, "Give each declaration in a scope a distinct name.")
+				break
+			}
+		}
+	}
+}
+
+@(private="package")
+check_scope_usings :: proc(data: ^Artifact_Data, state: ^name_check_state, scope: Scope_ID) {
+	for symbol, i in data.symbols {
+		if state.exhausted {
+			return
+		}
+		if symbol.scope != scope || symbol.kind == .Import_Name {
+			continue
+		}
+		name := member_name(data, symbol)
+		if name == "" || !is_first_named(data, scope, name, i, false) {
+			continue
+		}
+		for edge in data.usings {
+			if edge.scope != scope {
+				continue
+			}
+			provided := using_member(data, edge, name)
+			if provided == 0 {
+				continue
+			}
+			emit_redeclaration(state, "SEM002", symbol.span, data.symbols[int(provided) - 1].span, "Provided by 'using' here.", name, "Remove the local declaration or drop the 'using' import.")
+			break
+		}
+	}
+	for ei in 0..<len(data.usings) {
+		if state.exhausted {
+			return
+		}
+		edge := data.usings[ei]
+		if edge.scope != scope {
+			continue
+		}
+		for si in 0..<len(data.symbols) {
+			member := data.symbols[si]
+			if member.scope != edge.target {
+				continue
+			}
+			name := member_name(data, member)
+			if name == "" || !is_first_named(data, edge.target, name, si, true) {
+				continue
+			}
+			if edge.symbol != 0 && member.private {
+				continue
+			}
+			if direct_named(data, scope, name) {
+				continue
+			}
+			for fi in 0..<ei {
+				other := data.usings[fi]
+				if other.scope != scope {
+					continue
+				}
+				if other.target == edge.target && other.symbol == edge.symbol {
+					continue
+				}
+				first := using_member(data, other, name)
+				if first == 0 {
+					continue
+				}
+				emit_namespace_collision(data, state, edge, first, Symbol_ID(si + 1), name)
+				break
+			}
+		}
+	}
+}
+
+// Whether index i is the first symbol in its scope carrying this name.
+// Foreign collection sees only public members; direct scans see all.
+@(private="package", require_results)
+is_first_named :: proc "contextless" (data: ^Artifact_Data, scope: Scope_ID, name: string, index: int, external: bool) -> bool {
+	for j in 0..<index {
+		previous := data.symbols[j]
+		if previous.scope != scope {
+			continue
+		}
+		if external && previous.private {
+			continue
+		}
+		if member_name(data, previous) == name {
+			return false
+		}
+	}
+	return true
+}
+
+// Whether any non-import direct member carries this name.
+@(private="package", require_results)
+direct_named :: proc "contextless" (data: ^Artifact_Data, scope: Scope_ID, name: string) -> bool {
+	for symbol in data.symbols {
+		if symbol.scope != scope || symbol.kind == .Import_Name {
+			continue
+		}
+		if member_name(data, symbol) == name {
+			return true
+		}
+	}
+	return false
+}
+
+// First visible member of a using target in table order. Edges that name
+// an import symbol see only public members.
+@(private="package", require_results)
+using_member :: proc "contextless" (data: ^Artifact_Data, edge: Using_Edge, name: string) -> Symbol_ID {
+	return scope_member(data, edge.target, name, edge.symbol != 0)
+}
+
+@(private="package", require_results)
+member_name :: proc "contextless" (data: ^Artifact_Data, symbol: Symbol) -> string {
+	if u64(symbol.name_off) + u64(symbol.name_len) > u64(len(data.pool)) {
+		return ""
+	}
+	name := string(data.pool[symbol.name_off:symbol.name_off + symbol.name_len])
+	if is_blank(name) {
+		return ""
+	}
+	return name
+}
+
+@(private="package")
+emit_redeclaration :: proc(state: ^name_check_state, code: string, primary, previous: source.Span, label_text, name, help: string) {
+	message, message_ok := compose_message(state, "Redeclaration of '", name, "' in this scope.")
+	label, label_ok := reserve_label(state)
+	if !message_ok || !label_ok {
+		state.exhausted = true
+		return
+	}
+	state.labels[label] = diagnostic.Label{previous, label_text}
+	append_message(state, diagnostic.Message{code, .Error, primary, message, state.labels[label:label + 1], nil, help})
+}
+
+@(private="package")
+emit_namespace_collision :: proc(data: ^Artifact_Data, state: ^name_check_state, later: Using_Edge, first, second: Symbol_ID, name: string) {
+	using_name := ""
+	if later.symbol != 0 {
+		using_name, _ = symbol_name_raw(data, later.symbol)
+	}
+	message, message_ok := compose_collision(state, name, using_name)
+	first_label, first_ok := reserve_label(state)
+	second_label, second_ok := reserve_label(state)
+	if !message_ok || !first_ok || !second_ok {
+		state.exhausted = true
+		return
+	}
+	state.labels[first_label] = diagnostic.Label{data.symbols[int(first) - 1].span, "First provided here."}
+	state.labels[second_label] = diagnostic.Label{data.symbols[int(second) - 1].span, "Then provided here."}
+	append_message(state, diagnostic.Message{"SEM003", .Error, later.span, message, state.labels[first_label:second_label + 1], nil, "Qualify one side or drop a 'using' import."})
+}
+
+@(private="package", require_results)
+compose_message :: proc(state: ^name_check_state, before, name, after: string) -> (string, bool) {
+	need := len(before) + len(name) + len(after)
+	if state.text_used + need > len(state.text) {
+		return "", false
+	}
+	at := state.text_used
+	copy(state.text[at:], before)
+	at += len(before)
+	copy(state.text[at:], name)
+	at += len(name)
+	copy(state.text[at:], after)
+	at += len(after)
+	state.text_used = at
+	return string(state.text[at - need:at]), true
+}
+
+@(private="package", require_results)
+compose_collision :: proc(state: ^name_check_state, name, using_name: string) -> (string, bool) {
+	before := "Namespace collision for '"
+	middle := "' while 'using' '"
+	after := "'."
+	need := len(before) + len(name) + len(middle) + len(using_name) + len(after)
+	if state.text_used + need > len(state.text) {
+		return "", false
+	}
+	at := state.text_used
+	copy(state.text[at:], before)
+	at += len(before)
+	copy(state.text[at:], name)
+	at += len(name)
+	copy(state.text[at:], middle)
+	at += len(middle)
+	copy(state.text[at:], using_name)
+	at += len(using_name)
+	copy(state.text[at:], after)
+	at += len(after)
+	state.text_used = at
+	return string(state.text[at - need:at]), true
+}
+
+@(private="package", require_results)
+reserve_label :: proc(state: ^name_check_state) -> (int, bool) {
+	if state.labels_used >= len(state.labels) {
+		return 0, false
+	}
+	slot := state.labels_used
+	state.labels_used += 1
+	return slot, true
+}
+
+@(private="package")
+append_message :: proc(state: ^name_check_state, message: diagnostic.Message) {
+	if state.diagnostics >= len(state.messages) {
+		state.exhausted = true
+		return
+	}
+	state.messages[state.diagnostics] = message
+	state.diagnostics += 1
+}
+
+@(private="package", require_results)
+symbol_name_raw :: proc "contextless" (data: ^Artifact_Data, id: Symbol_ID) -> (string, bool) {
+	if id == 0 || u64(id) > u64(len(data.symbols)) {
+		return "", false
+	}
+	symbol := data.symbols[int(id) - 1]
+	if u64(symbol.name_off) + u64(symbol.name_len) > u64(len(data.pool)) {
+		return "", false
+	}
+	return string(data.pool[symbol.name_off:symbol.name_off + symbol.name_len]), true
+}
+
+@(private="package", require_results)
+validate_usings :: proc "contextless" (data: ^Artifact_Data) -> Error {
+	if u64(len(data.usings)) > u64(max(u32)) {
+		return .Too_Large
+	}
+	for edge in data.usings {
+		if edge.scope == 0 || u64(edge.scope) > u64(len(data.scopes)) {
+			return .Dangling_Reference
+		}
+		if edge.target == 0 || u64(edge.target) > u64(len(data.scopes)) || u64(edge.target) >= u64(edge.scope) {
+			return .Dangling_Reference
+		}
+		if edge.symbol != 0 && u64(edge.symbol) > u64(len(data.symbols)) {
+			return .Dangling_Reference
+		}
+	}
+	return .None
+}
