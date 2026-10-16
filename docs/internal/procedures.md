@@ -36,13 +36,15 @@ statement/body grammar; parsing its braces as a composite value is not validatio
 Signature errors and prior findings remain visible alongside body regions.
 A '---' marker is explicit syntax with separate foreign-definition checking.
 
-Type directives, procedure groups,
-and mixed unnamed-to-named field forms still hand off the entire selection. That
-handoff discards provisional nodes/findings and replaces any body regions with
-one counted region while preserving prior errors. Body presence never conceals a
-known signature error or authorizes semantic use. Constness, name/type checking,
-convention validity, file policy, foreign declarations, return checking, and
-argument mapping remain semantic/driver obligations.
+Type directives and mixed unnamed-to-named field forms still hand off the
+entire selection. That handoff discards provisional nodes/findings and replaces
+any body regions with one counted region while preserving prior errors. Body
+presence never conceals a known signature error or authorizes semantic use.
+Value-context procedure groups now parse into ordered `Procedure_Group` nodes;
+see `procedure-groups.md`. Only type-context groups keep the handoff.
+Constness, name/type checking, convention validity, file feature policy,
+foreign declarations, return checking, overload resolution, and argument
+mapping remain semantic/driver obligations.
 
 ## Evidence
 

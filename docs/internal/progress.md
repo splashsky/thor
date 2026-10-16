@@ -365,6 +365,16 @@ additions bring verification to 18 component packages, 358 compiler tests,
 first-class reachability/DCE must preserve required checking, call effects,
 and explicit roots independently of policy spelling.
 
+Value-context `proc` followed by same-line braces now parses into ordered
+`Procedure_Group` nodes; see `procedure-groups.md`. Entries keep source order
+for later overload resolution, with strict comma separation, trailing-comma and
+trailing-newline tolerance, and eager empty/separator/entry findings; duplicate
+and membership checks stay deferred to semantic analysis. Seven parser tests
+and one driver test add layout, provenance, atomicity, deep-input, and
+generated-input coverage; nine original corpus additions bring verification
+to 18 component packages, 367 compiler tests, 25 tooling tests, and 862
+reference cases.
+
 Source snapshots own copied names/bytes and line indexes behind opaque handles.
 They validate bounds and map offsets to scalar and byte columns, including EOF,
 CRLF, BOM, combining marks, and malformed bytes. Allocation-failure injection
@@ -381,8 +391,8 @@ Reference and self-test reports validate corpus expectations and harness behavio
 only. Candidate compatibility remains unmeasured until a distinct compiler is
 supplied. The corpus is a seed, not exhaustive evidence of language compliance.
 
-Next extend procedure groups, file declaration grammar,
-and complex mixed field/type forms with
+Next extend mixed field forms, file declaration grammar,
+and the remaining keyword/directive inventory with
 focused grammar and recovery tests before semantics and typed IR.
 Choose and document the first explicit target/ABI before encoding machine code.
 Extend the corpus with each semantic addition. Keep accepted public contracts

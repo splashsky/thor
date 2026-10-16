@@ -28,6 +28,7 @@ Expression_Phase :: enum {
 	Field_Type, Field_Default,
 	Procedure_Next, Procedure_Parameter_Type, Procedure_Default,
 	Procedure_After_Parameters, Procedure_Single_Result, Procedure_After_Results,
+	Procedure_Group_Next, Procedure_Group_Entry,
 	Polymorphic_Specialization, Procedure_Constraint,
 	Statement_Start, Statement_Block_Next, Statement_Block_Append,
 	Statement_List, Statement_Declaration_Type, Statement_Defer, Statement_Label,

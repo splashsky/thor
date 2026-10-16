@@ -11775,6 +11775,121 @@
         "column": 33
       },
       "diagnostic_severity": "error"
+    },
+    {
+      "id": "proc_group_call",
+      "category": "procedure_groups",
+      "path": "cases/proc_group_call",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "proc_group_trailing_comma",
+      "category": "procedure_groups",
+      "path": "cases/proc_group_trailing_comma",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "proc_group_multiline",
+      "category": "procedure_groups",
+      "path": "cases/proc_group_multiline",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "proc_group_selector",
+      "category": "procedure_groups",
+      "path": "cases/proc_group_selector",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "proc_group_overload_runtime",
+      "category": "procedure_groups",
+      "path": "cases/proc_group_overload_runtime",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "12 3\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "proc_group_empty",
+      "category": "procedure_group_error",
+      "path": "cases/proc_group_empty",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected a least 1 argument in a procedure group",
+      "diagnostic_position": {
+        "offset": 20,
+        "line": 2,
+        "column": 8
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "proc_group_call_entry",
+      "category": "procedure_group_error",
+      "path": "cases/proc_group_call_entry",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected a valid entity name in procedure group, got call expression",
+      "diagnostic_position": {
+        "offset": 69,
+        "line": 3,
+        "column": 13
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "proc_group_non_proc",
+      "category": "procedure_group_error",
+      "path": "cases/proc_group_non_proc",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected a procedure, got int",
+      "diagnostic_position": {
+        "offset": 32,
+        "line": 3,
+        "column": 13
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "proc_group_duplicate",
+      "category": "procedure_group_error",
+      "path": "cases/proc_group_duplicate",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Previous use of `add_int` in procedure group",
+      "diagnostic_position": {
+        "offset": 78,
+        "line": 3,
+        "column": 22
+      },
+      "diagnostic_severity": "error"
     }
   ]
 }

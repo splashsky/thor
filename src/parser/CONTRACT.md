@@ -303,7 +303,7 @@ left; conditional alternatives associate right. Precedence follows seven levels,
 with unary above binary. Synthetic separators may be ignored within parentheses
 and immediately after unary `!`; explicit semicolons remain significant.
 
-Other directive forms, procedure groups, and opaque
+Other directive forms and opaque
 operand grammar are retained as a single `Region` for the entire
 selection. Such a handoff publishes no expression ID, sets `region_count = 1`, and
 discards provisional operator findings while preserving upstream errors. This is
@@ -844,13 +844,43 @@ file/selection wrappers. An expression or type handle may be nonzero while this
 count is positive. Several procedure literals can contribute several body
 regions. Signature findings and prior errors survive body-region publication.
 A body region must be discharged by statement/body grammar, never by interpreting
-its braces as a composite value. Other directives,
-procedure groups, mixed unnamed-to-named field forms, and other opaque
-productions still hand off the whole selected expression/type. That handoff
+its braces as a composite value. Other directives, mixed unnamed-to-named field
+forms, and other opaque productions still hand off the whole selected
+expression/type. That handoff
 replaces all provisional nodes/regions/findings with one region and preserves
 prior errors. Every semantic consumer requires zero remaining regions and no
 source/value/type errors. Source order and all body tokens remain available for
 explicit effect, dependency, root, and reachability analysis.
+
+## Procedure groups
+
+A value-context `proc` followed by `{` on the same line opens a procedure group
+instead of a signature. The group retains the `proc` operator and its ordered
+entry expressions in source order under one `Procedure_Group` node; no separate
+list wrapper, separator node, overload order, or resolution result is invented.
+Entries are ordinary value expressions without range permission, so member
+access and calls remain visible for classification. Identifier and selector
+entries are valid members; grouped names stay transparent. A newline between
+`proc` and `{` keeps ordinary signature grammar, and type-context groups retain
+the whole-selection handoff with prior errors preserved.
+
+Each entry list owns its comma/newline policy. A trailing comma or final
+synthetic separator before `}` is allowed; entries on separate lines still
+require commas. `PAR135` identifies empty groups, missing entries, missing
+closers, and separator violations; `PAR136` identifies entries that are not
+procedure names. Duplicate entries remain visible without an eager finding;
+overload identity, membership validity, and declaration/instantiation checking
+timing are separate semantic obligations. Recovery retains every written entry
+and never invents members or source bytes.
+
+The existing four-allocation iterative scratch, capacity bounds, call-only
+borrows, exact measurement, failure-atomic node/message publication,
+deterministic recovery, allocation-free calls, and cancellation rules apply.
+No public API, allocator, import allowance, overload policy, or target default
+is added. Nested procedure bodies remain counted independent regions. Semantic
+analysis owns group resolution, ambiguity, and call mapping before lowering;
+spelling alone grants no retention or removal permission under default
+reachability/DCE.
 
 ## Parameter prefixes
 

@@ -182,6 +182,12 @@ storage. Constant evaluation, permitted types, packing/layout, instantiated chec
 and required declaration checks remain separate from default liveness; initializer
 effects and invalid unused ordinary types cannot be discarded by apparent usage.
 
+Procedure groups retain the `proc` operator and ordered entry expressions with
+exact source/span/full-stream association and authentic raw origins. Overload
+identity, membership validity, call mapping, and declaration/instantiation
+checking timing remain separate semantic obligations; spelling alone grants no
+retention or removal permission before lowering or default DCE.
+
 Type directives retain ordered hash/name/operand wrappers, with '#type' as a
 distinct helper boundary. They remain separate from parameter prefixes and from
 resolved layout/ABI policy. The driver keeps constructor findings, nested body

@@ -53,8 +53,12 @@ extend it with each semantic addition.
   call/literal binding, accepted repeats and mixes, eager `PAR133`/`PAR134`
   findings, deferred convention/tail-call checking, driver literal composition,
   and eleven corpus regressions.
-- [ ] Parse procedure groups (`proc { ... }`) and their allowed entries and
+- [x] Parse procedure groups (`proc { ... }`) and their allowed entries and
   constraints, retaining source order for later overload resolution.
+  Done in `procedure-groups.md`: ordered `Procedure_Group` nodes, same-line
+  braces, identifier/selector entries, strict comma policy, eager
+  `PAR135`/`PAR136` findings, deferred membership/duplicate checking, driver
+  provenance, and nine corpus regressions.
 - [ ] Complete mixed shared-name/named/unnamed field, parameter, result, type,
   and default-value forms. Resolve the whole-group attribute handoffs caused by
   ambiguous commas or constraints without guessing declaration boundaries.

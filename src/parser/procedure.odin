@@ -65,7 +65,14 @@ expression_procedure_operand :: proc(data: ^Expression_Data, frame: ^Expression_
 	data.position += 1
 	#partial switch expression_peek(data) {
 	case .Open_Brace:
-		data.handoff = true
+		if frame.type_context {
+			data.handoff = true
+			return true
+		}
+		p.list_start = data.position
+		p.first, p.last = 0, 0
+		data.position += 1
+		frame.phase = .Procedure_Group_Next
 		return true
 	case .String, .Raw_String, .Multiline_String, .Multiline_Raw_String:
 		p.convention = expression_node(data, .Calling_Convention, data.position, data.position + 1)
@@ -289,6 +296,8 @@ procedure_signature_complete :: proc(data: ^Expression_Data, frame: ^Expression_
 expression_procedure_phase :: proc(data: ^Expression_Data, frame: ^Expression_Frame, kind: lexer.Kind, snapshot: source.Snapshot) -> bool {
 	p := &frame.procedure
 	#partial switch frame.phase {
+	case .Procedure_Group_Next, .Procedure_Group_Entry:
+		return expression_procedure_group_phase(data, frame, kind)
 	case .Procedure_Next:
 		if kind == .Close_Paren || kind == .EOF || kind == .Close_Bracket || kind == .Close_Brace || kind == .Open_Brace || kind == .Arrow || kind == .Kw_Case {
 			procedure_list_complete(data, frame)

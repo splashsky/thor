@@ -65,7 +65,9 @@ require different checks on the same written directive.
 Call argument lists, postfix control nodes, and subscript bounds preserve source
 order and provenance. Call-policy directives wrap calls and procedure literals
 as ordered statement/value nodes with same-line binding and eager
-attachment/conflict findings; convention and tail-call checks stay semantic. Per-frame grammar context isolates call newline rules and
+attachment/conflict findings; convention and tail-call checks stay semantic.
+Procedure groups retain the `proc` operator and ordered name entries with
+strict comma policy; overload identity and duplicate checks stay semantic. Per-frame grammar context isolates call newline rules and
 subscript range rules; no shared mutable grammar mode crosses nested expressions.
 The type entry point shares this explicit workspace and immutable publication seam.
 Type constructor parameters, cast destinations, and typed assertions retain syntax

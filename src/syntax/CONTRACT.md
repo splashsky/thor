@@ -292,6 +292,12 @@ Optional-result validity, check-policy scope, foreign marker permission, require
 checking timing, effects/traps, and retention are separate semantic obligations.
 Names and hashes retain exact source spans, token ranges, and raw origins.
 
+`Procedure_Group` has the `proc` operator followed by its entry expressions in
+written order. Entries keep their expression roles without resolved membership,
+overload order, or call targets. Recovery can omit missing entries or retain
+invalid ones with producer findings. These nodes do not resolve overloads, map
+calls, or authorize removing entries.
+
 `Body_Region` is the selected statement-body wrapper, analogous to `Type_Region`
 and `Value_Region`; it is not counted as an unresolved `Region` by itself.
 `Block_Statement` includes braces and ordered statement children. Nested blocks

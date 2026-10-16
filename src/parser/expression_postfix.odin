@@ -12,6 +12,7 @@ expression_skips_newlines :: proc "contextless" (frame: ^Expression_Frame) -> bo
 	case .Aggregate_Tag_Start, .Aggregate_Tag_Value: return false
 	case .Procedure_Next, .Procedure_Parameter_Type, .Procedure_Default,
 	     .Procedure_After_Parameters, .Procedure_Single_Result, .Procedure_After_Results,
+	     .Procedure_Group_Next, .Procedure_Group_Entry,
 	     .Procedure_Constraint: return false
 	case .Index_Start, .Index_First, .Index_Last: return true
 	}

@@ -80,6 +80,7 @@ Kind :: enum {
 	Enum_Field,
 	Procedure_Type,
 	Procedure_Expression,
+	Procedure_Group,
 	Calling_Convention,
 	Parameter_List,
 	Result_List,
