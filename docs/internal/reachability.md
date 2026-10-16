@@ -50,6 +50,14 @@ non-declarations, including an unchecked active call. See `foreign-bodies.md`.
 Retain placement and foreign selection provenance before creating checking,
 effect, or symbol/library edges; apparent syntax alone cannot decide them.
 
+Type-directive fixtures distinguish constructor checks required even in unused
+generic bodies or inactive branches from element checks deferred to instantiation.
+See `type-directives.md`. Nested directives can replace inner layout policy;
+preserve written order and checking provenance until semantic resolution. Runtime
+cases preserve SIMD values, SoA initializer effects, matrix storage order, and
+sparse enum-indexed values. Layout syntax alone establishes neither roots nor
+permission to remove checks, initialization, traps, or observable storage behavior.
+
 ## Current sequencing
 
 Source, diagnostics, raw lexing, parser input normalization, and exact literal

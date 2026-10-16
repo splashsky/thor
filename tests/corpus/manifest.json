@@ -1,6 +1,601 @@
 {
   "cases": [
     {
+      "id": "type_directive_helper",
+      "category": "type_directives",
+      "path": "cases/type_directive_helper",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "type_directive_simd",
+      "category": "type_directives",
+      "path": "cases/type_directive_simd",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "type_directive_soa",
+      "category": "type_directives",
+      "path": "cases/type_directive_soa",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "type_directive_soa_slice",
+      "category": "type_directives",
+      "path": "cases/type_directive_soa_slice",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "type_directive_soa_dynamic",
+      "category": "type_directives",
+      "path": "cases/type_directive_soa_dynamic",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "type_directive_row",
+      "category": "type_directives",
+      "path": "cases/type_directive_row",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "type_directive_column",
+      "category": "type_directives",
+      "path": "cases/type_directive_column",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "type_directive_sparse",
+      "category": "type_directives",
+      "path": "cases/type_directive_sparse",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "type_directive_outer_soa",
+      "category": "type_directives",
+      "path": "cases/type_directive_outer_soa",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "type_directive_outer_row",
+      "category": "type_directives",
+      "path": "cases/type_directive_outer_row",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "type_directive_helper_simd",
+      "category": "type_directives",
+      "path": "cases/type_directive_helper_simd",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "type_directive_simd_parenthesized",
+      "category": "type_directives",
+      "path": "cases/type_directive_simd_parenthesized",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "type_directive_group_newline",
+      "category": "type_directives",
+      "path": "cases/type_directive_group_newline",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "type_directive_nested_operand_newline",
+      "category": "type_directives",
+      "path": "cases/type_directive_nested_operand_newline",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "type_directive_generic_element_unused",
+      "category": "type_directives",
+      "path": "cases/type_directive_generic_element_unused",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "type_directive_unnamed",
+      "category": "type_directives",
+      "path": "cases/type_directive_unnamed",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "type_directive_directive_result",
+      "category": "type_directives",
+      "path": "cases/type_directive_directive_result",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "type_directive_repeated",
+      "category": "type_directives",
+      "path": "cases/type_directive_repeated",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "type_directive_simd_runtime",
+      "category": "type_directives",
+      "path": "cases/type_directive_simd_runtime",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "2 8\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "type_directive_soa_runtime",
+      "category": "type_directives",
+      "path": "cases/type_directive_soa_runtime",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "1 4 1234\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "type_directive_matrix_runtime",
+      "category": "type_directives",
+      "path": "cases/type_directive_matrix_runtime",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "2 4 4 5\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "type_directive_sparse_runtime",
+      "category": "type_directives",
+      "path": "cases/type_directive_sparse_runtime",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "7 9\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "type_directive_simd_slice",
+      "category": "type_directive_error",
+      "path": "cases/type_directive_simd_slice",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Invalid tag applied to array, got #simd",
+      "diagnostic_position": {
+        "offset": 16,
+        "line": 2,
+        "column": 4
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "type_directive_sparse_slice",
+      "category": "type_directive_error",
+      "path": "cases/type_directive_sparse_slice",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Invalid tag applied to array, got #sparse",
+      "diagnostic_position": {
+        "offset": 16,
+        "line": 2,
+        "column": 4
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "type_directive_simd_dynamic",
+      "category": "type_directive_error",
+      "path": "cases/type_directive_simd_dynamic",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected a fixed array type after #simd",
+      "diagnostic_position": {
+        "offset": 22,
+        "line": 2,
+        "column": 10
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "type_directive_soa_multi",
+      "category": "type_directive_error",
+      "path": "cases/type_directive_soa_multi",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected an array or pointer type after #soa",
+      "diagnostic_position": {
+        "offset": 38,
+        "line": 3,
+        "column": 9
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "type_directive_simd_named",
+      "category": "type_directive_error",
+      "path": "cases/type_directive_simd_named",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected a fixed array type after #simd",
+      "diagnostic_position": {
+        "offset": 32,
+        "line": 3,
+        "column": 10
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "type_directive_row_named",
+      "category": "type_directive_error",
+      "path": "cases/type_directive_row_named",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected a matrix type after #row_major",
+      "diagnostic_position": {
+        "offset": 45,
+        "line": 3,
+        "column": 15
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "type_directive_row_array",
+      "category": "type_directive_error",
+      "path": "cases/type_directive_row_array",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected a matrix type after #row_major",
+      "diagnostic_position": {
+        "offset": 27,
+        "line": 2,
+        "column": 15
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "type_directive_soa_named",
+      "category": "type_directive_error",
+      "path": "cases/type_directive_soa_named",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected an array or pointer type after #soa",
+      "diagnostic_position": {
+        "offset": 46,
+        "line": 4,
+        "column": 9
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "type_directive_sparse_named",
+      "category": "type_directive_error",
+      "path": "cases/type_directive_sparse_named",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected an enumerated array type after #sparse",
+      "diagnostic_position": {
+        "offset": 47,
+        "line": 4,
+        "column": 12
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "type_directive_outer_simd",
+      "category": "type_directive_error",
+      "path": "cases/type_directive_outer_simd",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Invalid element type for #simd",
+      "diagnostic_position": {
+        "offset": 47,
+        "line": 3,
+        "column": 18
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "type_directive_simd_helper",
+      "category": "type_directive_error",
+      "path": "cases/type_directive_simd_helper",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected a fixed array type after #simd",
+      "diagnostic_position": {
+        "offset": 22,
+        "line": 2,
+        "column": 10
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "type_directive_soa_capacity",
+      "category": "type_directive_error",
+      "path": "cases/type_directive_soa_capacity",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Invalid tag applied to fixed capacity dynamic array",
+      "diagnostic_position": {
+        "offset": 33,
+        "line": 3,
+        "column": 4
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "type_directive_newline",
+      "category": "type_directive_error",
+      "path": "cases/type_directive_newline",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected a type, got newline",
+      "diagnostic_position": {
+        "offset": 21,
+        "line": 2,
+        "column": 9
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "type_directive_generic_invalid_constructor",
+      "category": "type_directive_error",
+      "path": "cases/type_directive_generic_invalid_constructor",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected a fixed array type after #simd",
+      "diagnostic_position": {
+        "offset": 36,
+        "line": 2,
+        "column": 24
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "type_directive_generic_element_called",
+      "category": "type_directive_error",
+      "path": "cases/type_directive_generic_element_called",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Invalid element type for #simd",
+      "diagnostic_position": {
+        "offset": 39,
+        "line": 2,
+        "column": 27
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "type_directive_inactive_constructor",
+      "category": "type_directive_error",
+      "path": "cases/type_directive_inactive_constructor",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected a fixed array type after #simd",
+      "diagnostic_position": {
+        "offset": 34,
+        "line": 2,
+        "column": 22
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "type_directive_helper_value",
+      "category": "type_directive_error",
+      "path": "cases/type_directive_helper_value",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#type 17' is not a type",
+      "diagnostic_position": {
+        "offset": 16,
+        "line": 2,
+        "column": 4
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "type_directive_helper_literal",
+      "category": "type_directive_error",
+      "path": "cases/type_directive_helper_literal",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected ';', got {",
+      "diagnostic_position": {
+        "offset": 28,
+        "line": 2,
+        "column": 16
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "type_directive_group_element_newline",
+      "category": "type_directive_error",
+      "path": "cases/type_directive_group_element_newline",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected a type, got newline",
+      "diagnostic_position": {
+        "offset": 26,
+        "line": 2,
+        "column": 14
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "type_directive_nested_prefix_newline",
+      "category": "type_directive_error",
+      "path": "cases/type_directive_nested_prefix_newline",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected a type, got newline",
+      "diagnostic_position": {
+        "offset": 28,
+        "line": 2,
+        "column": 16
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "type_directive_named_shape",
+      "category": "type_directive_error",
+      "path": "cases/type_directive_named_shape",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected a fixed array type after #simd",
+      "diagnostic_position": {
+        "offset": 29,
+        "line": 2,
+        "column": 17
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "type_directive_row_helper",
+      "category": "type_directive_error",
+      "path": "cases/type_directive_row_helper",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected a matrix type after #row_major",
+      "diagnostic_position": {
+        "offset": 27,
+        "line": 2,
+        "column": 15
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "type_directive_soa_pointer",
+      "category": "type_directive_error",
+      "path": "cases/type_directive_soa_pointer",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "#soa pointers require an #soa record type as the element",
+      "diagnostic_position": {
+        "offset": 35,
+        "line": 3,
+        "column": 4
+      },
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "foreign_body_local_nested_bindings",
       "category": "foreign_bodies",
       "path": "cases/foreign_body_local_nested_bindings",

@@ -289,6 +289,19 @@ scope and evidence. Verification passes 18 component checks, 300 compiler tests,
 must preserve explicit checking/selection/placement provenance, symbol/library
 dependencies, roots, effects/traps, and address escapes before removal.
 
+Type directives now retain '#type', '#simd', '#soa', '#row_major', '#column_major',
+and '#sparse' with ordered hash/name/operand roles; see `type-directives.md`.
+Helper types form distinct boundaries, constructor-shape findings remain eager,
+and semantic policy replacement/layout/element checks retain separate obligations.
+Parameter prefixes, local newline rules, composite suffixes, nested body regions,
+literal ownership, opaque handoffs, and failure-atomic publication remain explicit.
+Eight parser and two driver tests add deep/generated stress and independent
+artifact/value lifetime evidence. Forty-five original corpus additions bring
+verification to 18 component packages, 310 compiler tests, 25 tooling tests, and
+604 reference cases. Candidate compatibility remains unmeasured. Default first-class
+reachability/DCE must preserve constructor-versus-instantiation checking provenance,
+nested policy order, initializer effects, storage behavior, traps, and roots.
+
 Source snapshots own copied names/bytes and line indexes behind opaque handles.
 They validate bounds and map offsets to scalar and byte columns, including EOF,
 CRLF, BOM, combining marks, and malformed bytes. Allocation-failure injection
@@ -305,7 +318,8 @@ Reference and self-test reports validate corpus expectations and harness behavio
 only. Candidate compatibility remains unmeasured until a distinct compiler is
 supplied. The corpus is a seed, not exhaustive evidence of language compliance.
 
-Next extend directives, file declaration grammar, and complex mixed field/type forms with
+Next extend general expression/statement directives, file declaration grammar,
+and complex mixed field/type forms with
 focused grammar and recovery tests before semantics and typed IR.
 Choose and document the first explicit target/ABI before encoding machine code.
 Extend the corpus with each semantic addition. Keep accepted public contracts

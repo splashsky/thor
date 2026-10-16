@@ -94,8 +94,8 @@ shared_name_prefix_blocks_do_not_merge_duplicate_sets_or_prior_error_state :: pr
 @(test)
 shared_name_opaque_types_and_defaults_preserve_whole_selection_obligations :: proc(t: ^testing.T) {
 	for text in ([?]string{
-		"proc(a,#no_alias b:#soa []T)", "proc(a,#no_alias #no_alias b:int,x:int=#location)",
-		"proc(a,#soa b:int)", "proc(a,#no_alias b:int) #bounds_check {} + #location",
+		"proc(a,#no_alias b:#soa #location []T)", "proc(a,#no_alias #no_alias b:int,x:int=#location)",
+		"proc(a,#soa #location b:int)", "proc(a,#no_alias b:int) #bounds_check {} + #location",
 		"proc([]int,a:int)", "struct{[]int,x:int}",
 	}) {
 		f: Expression_Fixture

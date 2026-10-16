@@ -64,8 +64,9 @@ Procedure suffix tags are covered in `procedure-tags.md`.
 Procedure parameter prefixes are covered in `parameter-prefixes.md`.
 Shared signature names and prefix placement are covered in `shared-names.md`.
 Local declaration attributes are covered in `local-attributes.md`.
-Type directives, complex mixed field forms, and directives still retain
-explicit counted grammar obligations. Expand these and attribute attachment,
+Type directives are covered in `type-directives.md`. Complex mixed field forms
+and other directives still retain explicit counted grammar obligations.
+Expand these and attribute attachment,
 file/package policy, and remaining body grammar before complete parse success.
 Then establish owned semantic values, name/type checking, typed IR with default
 first-class reachability/DCE, and an explicit target/ABI for direct encoding.

@@ -129,6 +129,19 @@ storage. Constant evaluation, permitted types, packing/layout, instantiated chec
 and required declaration checks remain separate from default liveness; initializer
 effects and invalid unused ordinary types cannot be discarded by apparent usage.
 
+Type directives retain ordered hash/name/operand wrappers, with '#type' as a
+distinct helper boundary. They remain separate from parameter prefixes and from
+resolved layout/ABI policy. The driver keeps constructor findings, nested body
+regions, and literal-value findings independent. Bounds decode through authentic
+raw origins into caller buffers that survive source/tree/scratch cleanup. Semantic
+checking resolves nested policy replacement, constructor applicability, element
+types, dimensions, and instantiation timing with an explicit target. Required
+constructor checks cannot be skipped because a generic body or branch is unused;
+element checks can depend on instantiation. Initializer evaluation and storage
+order, effects/traps, address escapes, and roots require explicit semantic evidence
+before lowering or default reachability/DCE. Written tags supply no retention or
+removal permission.
+
 Aggregate header tags retain names, arguments, source order, and syntax warnings.
 The driver publishes every warning even when grammar has no errors, preserves
 prior errors independently, and applies explicit warning promotion/presentation

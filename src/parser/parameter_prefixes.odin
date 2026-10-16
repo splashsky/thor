@@ -10,6 +10,7 @@ Parameter_Prefix_Kind :: enum {
 
 @(private="package", require_results)
 parameter_prefix_kind :: proc "contextless" (name: string) -> Parameter_Prefix_Kind {
+	if type_directive_kind(name) != .Unknown {return .Type_Directive}
 	switch name {
 	case "no_alias": return .No_Alias
 	case "no_capture": return .No_Capture
@@ -19,7 +20,6 @@ parameter_prefix_kind :: proc "contextless" (name: string) -> Parameter_Prefix_K
 	case "subtype": return .Subtype
 	case "by_ptr": return .By_Ptr
 	case "no_broadcast": return .No_Broadcast
-	case "simd", "type", "row_major", "column_major", "sparse", "soa": return .Type_Directive
 	}
 	return .Unknown
 }
@@ -38,7 +38,10 @@ procedure_prefixes :: proc(data: ^Expression_Data, snapshot: source.Snapshot, re
 			view, _ := source.view(snapshot)
 			span := data.tokens[data.position + 1].span
 			kind = parameter_prefix_kind(view.text[int(span.start):int(span.end)])
-			if kind == .Type_Directive {data.handoff = true; return 0, {}}
+			if kind == .Type_Directive {
+				if !check_permission {data.handoff = true; return 0, {}}
+				break
+			}
 		}
 		operator := expression_node(data, .Operator, point, point + 1)
 		data.position += 1

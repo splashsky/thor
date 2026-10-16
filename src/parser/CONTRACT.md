@@ -303,7 +303,7 @@ left; conditional alternatives associate right. Precedence follows seven levels,
 with unary above binary. Synthetic separators may be ignored within parentheses
 and immediately after unary `!`; explicit semicolons remain significant.
 
-Type directives, procedure groups, and other opaque
+Other directives, procedure groups, and opaque
 operand grammar are retained as a single `Region` for the entire
 selection. Such a handoff publishes no expression ID, sets `region_count = 1`, and
 discards provisional operator findings while preserving upstream errors. This is
@@ -400,6 +400,50 @@ constructor parameters and operands remain in written order, including recovered
 structure. Missing children are omitted instead of creating invalid spans.
 Findings `PAR025` through `PAR029` distinguish missing types, trailing type tokens,
 brackets, explicit capacity separators, and destination parentheses.
+
+## Type directives
+
+Expression and type entries recognize '#type', '#simd', '#soa', '#row_major',
+'#column_major', and '#sparse' in type-operand positions. They share the existing
+workspace, ownership, count bounds, cancellation, allocation-free calls, exact
+measurement, atomic publication, and prior-error rules. No public API, allocation
+point, dependency, global mode, target selection, or resolved type value is added.
+Each directive retains '#' operator, name, and written type operand. '#type'
+produces `Helper_Type`; the others produce `Type_Directive`. Nested directives
+retain written order and provenance rather than mutating a constructor's flags.
+
+Operands use annotation type context with ranges disabled. If the enclosing value
+group permits newlines, a synthetic separator after the directive's name can be
+skipped before entering that context. Constructor elements and nested directive
+operands then keep annotation newline rules; nested parentheses establish their
+own independent value/newline context. A directive's child stops before a following
+composite literal. Decorated array/matrix types can form typed literals through
+ordinary suffix grammar; a helper type cannot form that suffix directly.
+
+Constructor syntax is checked without name/type resolution. Parentheses and other
+decorator nodes are transparent for this check, while `Helper_Type` is a distinct
+boundary. '#simd' and '#sparse' require array/slice syntax; '#soa' additionally
+permits dynamic/fixed-capacity dynamic arrays and single pointers, but not multi
+pointers. Matrix-order directives require matrix syntax. Named aliases do not
+satisfy these syntactic requirements. `PAR120` identifies a constructor mismatch;
+missing operands retain `PAR025` and existing inner findings. Slice and capacity
+applicability, enum domains, SIMD elements/counts, pointer element policy, helper
+type validity, layout, and required checking timing remain semantic obligations.
+
+Directives remain separate from parameter prefixes. Leading list recognition stops
+before a type directive and lets type grammar consume it, including after actual
+prefixes. Mixed later-name/type productions retain explicit handoff. Union and
+value lists delegate hash operands to expression/type grammar; unknown hash
+productions still hand off the whole selection, discarding provisional findings
+while retaining prior errors. Opaque bit-field header/field directives retain their
+own obligations. Nested procedure bodies remain separately counted.
+
+Repeated and nested policy spellings do not authorize combined semantic flags.
+The reference can replace an inner array/matrix decoration with an outer one;
+semantic resolution must preserve that processing and checking provenance. Eager
+constructor checks remain required in inactive/generic bodies, while element and
+layout checks can depend on instantiation or branch selection. No directive proves
+purity, retention, ABI, effects, roots, or permission for default reachability/DCE.
 
 ## Matrix, bit-set, and bit-field syntax
 
@@ -606,7 +650,7 @@ file/selection wrappers. An expression or type handle may be nonzero while this
 count is positive. Several procedure literals can contribute several body
 regions. Signature findings and prior errors survive body-region publication.
 A body region must be discharged by statement/body grammar, never by interpreting
-its braces as a composite value. Type directives,
+its braces as a composite value. Other directives,
 procedure groups, mixed unnamed-to-named field forms, and other opaque
 productions still hand off the whole selected expression/type. That handoff
 replaces all provisional nodes/regions/findings with one region and preserves
@@ -636,8 +680,9 @@ Synthetic newlines after a prefix are permitted independently of outer grouping.
 Commas between declarations, explicit semicolons, and default/type operand rules
 keep their existing local context. Prefixes never consume an argument production.
 Type directives ('simd', 'type', 'row_major', 'column_major', 'sparse', and 'soa')
-remain distinct grammar obligations, including when preceded by prefixes. Handoff
-discards provisional findings and preserves prior source errors.
+remain distinct from prefixes and enter type grammar, including when preceded by
+prefixes. Mixed later-name/type forms and opaque operands retain explicit handoff,
+which discards provisional findings and preserves prior source errors.
 
 The same four-allocation workspace, call-only source views, immutable borrowed
 input, bounded iterative scratch, deterministic recovery, allocation-free calls,
@@ -708,8 +753,8 @@ tag newlines before a constraint clause has been written. A completed constraint
 expression stops before a top-level '#', but newline before a tag after constraints
 remains significant even inside outer grouping. Grouped/call constraint operands
 retain their own contexts. Single result element/specialization types inherit the
-suffix boundary; a directive starting a type or constraint remains a grammar
-obligation rather than being mistaken for a suffix tag or missing operand.
+suffix boundary. Recognized type directives enter their type grammar rather than
+being mistaken for suffix tags; other directives retain grammar obligations.
 
 The same four-allocation workspace, immutable borrowed inputs, call-only source
 views, bounded iterative scratch, deterministic recovery, allocation-free calls,

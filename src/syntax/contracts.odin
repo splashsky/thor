@@ -140,6 +140,8 @@ Kind :: enum {
 	Foreign_Body_Region,
 	Foreign_Declaration_Block,
 	Foreign_Value_Declaration,
+	Type_Directive,
+	Helper_Type,
 	Invalid,
 }
 

@@ -10,6 +10,8 @@ expression_literal_type :: proc "contextless" (data: ^Expression_Data, node: int
 		#partial switch data.nodes[current - 1].node.kind {
 		case .Parenthesized_Expression:
 			current = data.nodes[current - 1].first
+		case .Type_Directive:
+			current = type_directive_value(data, current)
 		case .Identifier_Expression:
 			return data.tokens[int(data.nodes[current - 1].node.tokens.start)].kind == .Identifier
 		case .Selector_Expression, .Call_Expression,
@@ -234,7 +236,7 @@ expression_aggregate_phase :: proc(data: ^Expression_Data, frame: ^Expression_Fr
 	case .List_Next:
 		if kind == .Close_Brace || kind == .EOF || kind == .Close_Paren || kind == .Close_Bracket || kind == .Kw_Case {
 			expression_body_complete(data, frame)
-		} else if kind == .Hash || kind == .At || kind == .Dollar || kind == .Kw_Where {
+		} else if (kind == .Hash && frame.constructor == .Bit_Field_Type) || kind == .At || kind == .Dollar || kind == .Kw_Where {
 			data.handoff = true
 		} else if kind == .Comma || kind == .Semicolon || kind == .Colon || kind == .Kw_Else {
 			expression_message(data, "PAR013", "A field or element is needed here.", "Write a field or element between separators.")

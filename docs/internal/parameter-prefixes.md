@@ -24,8 +24,10 @@ restriction codes remain stable; file feature policy is still a driver obligatio
 
 Synthetic newlines after prefixes are allowed independently of outer grouping.
 Declaration separators, default expressions, and type grammar retain their own
-contexts. Type directives remain whole-selection obligations, including after a
-recognized prefix. Later shared-name prefixes are covered in `shared-names.md`.
+contexts. Recognized type directives enter type grammar, including after a
+recognized prefix; see `type-directives.md`. Opaque operands and mixed later-name/
+type forms retain whole-selection obligations. Later shared-name prefixes are
+covered in `shared-names.md`.
 Complex mixed named/unnamed forms remain explicit grammar obligations.
 No provisional prefix finding survives whole-selection handoff; prior errors do.
 Old handoff regressions now contain actual opaque type/default directives.

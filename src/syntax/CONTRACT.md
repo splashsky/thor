@@ -79,6 +79,15 @@ Enclosing file/procedure placement is retained in the parser result, and library
 association in driver-owned provenance, not inferred from node shape or names.
 Nested procedure-body regions remain independent ordinary-body obligations.
 
+`Type_Directive` and `Helper_Type` contain the hash `Operator`, directive `Name`,
+and type operand in that order. '#type' uses `Helper_Type`; other recognized type
+directives use `Type_Directive`. Nested wrappers preserve every written policy and
+its source order rather than flattening them into layout flags. Parentheses and
+type-directive wrappers preserve distinct roles; a helper type is not a transparent
+constructor wrapper. Missing operands can be absent with producer findings.
+Tokens retain their full-stream ranges and authentic raw origins. Storage validity
+does not establish a valid type, resolved policy, target layout, or liveness proof.
+
 Expression nodes preserve written operand order. `Identifier_Expression` and
 `Literal_Expression` are leaves; their tokens retain raw origins and spelling.
 `Operator` holds exactly the operator token selected by the parser.

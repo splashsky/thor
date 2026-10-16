@@ -76,8 +76,9 @@ Local declaration attributes are covered in `local-attributes.md`.
 File declaration attribute attachment is covered in `file-attributes.md`.
 Foreign header/path grammar and body obligations are covered in `foreign-declarations.md`.
 Foreign body placement, declarations and conditional roles are covered in `foreign-bodies.md`.
-Type directives and complex mixed fields still require expansion.
-Attach directives, then validate
+Type directives are covered in `type-directives.md`.
+Other directives and complex mixed fields still require expansion.
+Attach remaining directives, then validate
 conditional/foreign forms and file/package policy.
 Retain recovered nodes with a separate complete-grammar result before adding
 semantic name/type checking. Preserve all syntax until explicit semantic liveness

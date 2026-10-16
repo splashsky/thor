@@ -78,7 +78,9 @@ checking-policy scope before lowering; default liveness preserves required check
 effects, and traps independently of the written policy names.
 Parameter prefixes retain ordered entries before names or unnamed types, including
 'using', without reducing syntax to aliasing/capture/ABI flags. Type directives
-remain distinct grammar obligations. Semantic validation establishes each policy
+have separate hash/name/operand wrappers, with '#type' as a helper boundary.
+Nested written policies retain their order for semantic replacement rules rather
+than accumulating guessed layout flags. Semantic validation establishes each policy
 and required checking timing before lowering or default liveness; metadata spelling
 does not prove purity, no-capture, address-escape roots, or removal permission.
 Shared-name wrappers preserve later binding metadata separately from leading
