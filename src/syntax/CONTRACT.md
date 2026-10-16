@@ -150,8 +150,9 @@ producer findings. Lists/arguments preserve raw origins and nested body regions.
 Warning/error state remains in the producer result, independent of node presence.
 
 `Procedure_Type` has keyword operator, optional `Calling_Convention`,
-`Parameter_List`, optional arrow operator, optional `Result_List`, and optional
-`Where_Clause`, in source order. `Calling_Convention` contains one raw string token;
+`Parameter_List`, optional arrow operator, optional `Result_List`, optional
+`Where_Clause`, and optional `Procedure_Tag_List`, in source order.
+`Calling_Convention` contains one raw string token;
 its value/ABI requires
 separate decoding/resolution. Parenthesized lists include their delimiters.
 An unparenthesized single result list covers its type declaration; a diverging
@@ -186,6 +187,14 @@ producer result. These nodes do not validate conventions, choose ABI defaults,
 evaluate defaults, infer return values, resolve foreign/file policy, prune bodies,
 or prove control-flow validity. All signature/recovery layouts preserve written
 order and may omit missing children.
+
+`Procedure_Tag_List` contains ordered `Procedure_Tag` entries. A tag has '#'
+operator and written `Name`; recovery can omit the name with producer findings.
+No argument, rewritten alias, implicit policy, or result type is invented. The
+signature node does not authorize suffix tags on a semantic procedure type.
+Optional-result validity, check-policy scope, foreign marker permission, required
+checking timing, effects/traps, and retention are separate semantic obligations.
+Names and hashes retain exact source spans, token ranges, and raw origins.
 
 `Body_Region` is the selected statement-body wrapper, analogous to `Type_Region`
 and `Value_Region`; it is not counted as an unresolved `Region` by itself.

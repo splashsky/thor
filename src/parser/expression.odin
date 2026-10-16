@@ -229,7 +229,7 @@ expression_parse :: proc(data: ^Expression_Data, snapshot: source.Snapshot) {
 		#partial switch frame.phase {
 		case .Operand:
 			frame.start = data.position
-			if frame.stop_hash && kind == .Hash {
+			if frame.stop_hash && kind == .Hash && !frame.type_context && !frame.constraint_operand {
 				expression_message(data, "PAR013", "The header tag needs an expression before the next tag.", "Write a parenthesized expression after the tag.")
 				expression_finish(data, 0)
 				continue

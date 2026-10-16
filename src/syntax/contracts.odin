@@ -123,6 +123,8 @@ Kind :: enum {
 	Bit_Width,
 	Aggregate_Tag_List,
 	Aggregate_Tag,
+	Procedure_Tag_List,
+	Procedure_Tag,
 	Invalid,
 }
 

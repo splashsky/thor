@@ -144,7 +144,7 @@ left; conditional alternatives associate right. Precedence follows seven levels,
 with unary above binary. Synthetic separators may be ignored within parentheses
 and immediately after unary `!`; explicit semicolons remain significant.
 
-Tagged procedure forms, directives, and other
+Procedure parameter hash prefixes, directives, and other opaque
 operand grammar are retained as a single `Region` for the entire
 selection. Such a handoff publishes no expression ID, sets `region_count = 1`, and
 discards provisional operator findings while preserving upstream errors. This is
@@ -283,7 +283,7 @@ Every dimension, domain, backing type, field, tag, width, and initializer remain
 available for reference-required checking and later explicit roots/dependencies,
 effects/traps, and default first-class reachability/DCE. Apparent non-use cannot
 authorize removal or determine which checks depend on instantiation. Opaque
-directives/tags still retain whole-selection handoff and prior source errors.
+directives still retain whole-selection handoff and prior source errors.
 
 ## Aggregate types and composite literals
 
@@ -447,13 +447,51 @@ file/selection wrappers. An expression or type handle may be nonzero while this
 count is positive. Several procedure literals can contribute several body
 regions. Signature findings and prior errors survive body-region publication.
 A body region must be discharged by statement/body grammar, never by interpreting
-its braces as a composite value. Hash prefixes/tags,
+its braces as a composite value. Parameter hash prefixes,
 procedure groups, mixed unnamed-to-named field forms, and other opaque
 productions still hand off the whole selected expression/type. That handoff
 replaces all provisional nodes/regions/findings with one region and preserves
 prior errors. Every semantic consumer requires zero remaining regions and no
 source/value/type errors. Source order and all body tokens remain available for
 explicit effect, dependency, root, and reachability analysis.
+
+## Procedure suffix tags
+
+Procedure signatures retain an optional ordered `Procedure_Tag_List` after results
+and any `Where_Clause`, before the body or '---' marker. Each tag contains a '#'
+operator and written name. Recognized spellings are 'optional_ok',
+'optional_allocator_error', 'bounds_check', 'no_bounds_check', 'type_assert', and
+'no_type_assert'. Tag names are grammar data, independent of display metadata.
+There are no tag arguments. No node is rewritten into a check-policy flag.
+
+`PAR093` identifies a missing identifier, `PAR094` an unknown name, `PAR095` a
+duplicate, and `PAR096` opposite bounds/type-assertion checking tags. `PAR097`
+rejects '#require_results' with guidance to use the declaration attribute.
+`PAR098` rejects recognized suffix tags on a procedure type or a value signature
+without a body/marker. Unknown/invalid tags already carry their own findings.
+Foreign permission for a written '---' marker requires separate validation.
+
+Without outer grouping, synthetic newlines cannot precede the first tag or
+separate tags; a newline before the body remains permitted. Outer grouping permits
+tag newlines before a constraint clause has been written. A completed constraint
+expression stops before a top-level '#', but newline before a tag after constraints
+remains significant even inside outer grouping. Grouped/call constraint operands
+retain their own contexts. Single result element/specialization types inherit the
+suffix boundary; a directive starting a type or constraint remains a grammar
+obligation rather than being mistaken for a suffix tag or missing operand.
+
+The same four-allocation workspace, immutable borrowed inputs, call-only source
+views, bounded iterative scratch, deterministic recovery, allocation-free calls,
+cancellation between calls, and atomic publication rules apply. Tags add no owner,
+public procedure, dependency allowance, target policy, or global grammar mode.
+Nested procedure bodies retain independent counted regions; opaque nested grammar
+still replaces the whole selection with one obligation and preserves prior errors.
+
+Optional-result arity, final result types, mutual optional-tag exclusion, result
+mapping, checking-policy scope, and required declaration/instantiation checking
+belong to semantic analysis. Written tags do not establish effects, omit traps,
+authorize skipping checks, or prove liveness. Required diagnostics, all source
+provenance, and runtime effects must survive default reachability/DCE analysis.
 
 ## Polymorphic signatures and constraints
 
@@ -495,7 +533,7 @@ Synthetic newlines can precede 'where' and a defined body. Procedure types and
 undefined-body markers cannot carry constraints; `PAR077` reports these and absent
 defined bodies. Signature/type result, source-error state, literal validity,
 remaining body regions, and semantic success remain distinct. Nested literal
-bodies in defaults/constraints remain counted; opaque procedure tags/directives
+bodies in defaults/constraints remain counted; opaque parameter prefixes/directives
 still hand off the whole selection and preserve prior errors.
 
 Every written signature, constraint, and body remains available. Required syntax

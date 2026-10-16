@@ -41,7 +41,7 @@ queries borrow the source snapshot only through the call. No public owner/API,
 allocator, dependency allowance, shared mutable context, cache, or target policy
 was added. Published syntax remains independent of scratch reuse/destruction.
 
-Procedure tags, procedure groups, mixed unnamed-to-named list forms, opaque
+Parameter prefixes, procedure groups, mixed unnamed-to-named list forms, opaque
 directives, and other productions retain whole-selection handoff with prior errors and one counted
 obligation. Nested procedure bodies in defaults and constraints remain counted
 alongside the outer body. No inference, instantiation, semantic constraint checking,
@@ -91,7 +91,8 @@ self-test and reference results; candidate compatibility remains unmeasured.
 Record headers and unnamed fields are covered in `record-headers.md`.
 Matrix/bit-set/bit-field syntax is covered in `specialized-types.md`.
 Aggregate header tags are covered in `aggregate-tags.md`.
-Extend procedure tags, complex mixed field forms,
+Procedure suffix tags are covered in `procedure-tags.md`.
+Extend parameter prefixes, complex mixed field forms,
 attributes/directives, and file/package policy before complete
 parse success. Establish owned semantic values and explicit name/type/control-
 flow checking with specialization provenance before typed IR and default

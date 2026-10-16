@@ -197,6 +197,18 @@ validation deferred until instantiation and preserve initializer effects. See
 reachability/DCE must preserve required warnings/errors, checking provenance,
 representation obligations, and all initializer effects before removal.
 
+Procedure suffix tags now retain ordered names after constraints and before
+independent bodies. Private frame-local recognition checks names, duplicates,
+opposite checking policies, and procedure-type restrictions without binding result
+types or selecting runtime policy. Single-result constructors, local newline/hash
+boundaries, deep/generated recovery, atomic outputs, and immutable artifacts cross
+the parser/syntax/driver seams. Reference cases cover optional calls, allocator
+errors, checking tags, and required signature checks versus nested body checks
+deferred until generic instantiation. See `procedure-tags.md` for scope and
+evidence. Verification passes 18 component checks, 245 compiler tests, 25 tooling
+tests, and 368 reference cases. Default first-class reachability/DCE must preserve
+required diagnostics, checking-policy scope/provenance, all effects, and traps.
+
 Source snapshots own copied names/bytes and line indexes behind opaque handles.
 They validate bounds and map offsets to scalar and byte columns, including EOF,
 CRLF, BOM, combining marks, and malformed bytes. Allocation-failure injection
@@ -213,7 +225,7 @@ Reference and self-test reports validate corpus expectations and harness behavio
 only. Candidate compatibility remains unmeasured until a distinct compiler is
 supplied. The corpus is a seed, not exhaustive evidence of language compliance.
 
-Next extend procedure tags and complex mixed fields.
+Next extend procedure parameter prefixes and complex mixed fields.
 Attach attributes/directives with focused grammar and recovery tests before
 semantics and typed IR.
 Choose and document the first explicit target/ABI before encoding machine code.

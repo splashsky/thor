@@ -18,9 +18,10 @@ parse_type :: proc(snapshot: source.Snapshot, tokens: []Input_Token, range: synt
 }
 
 @(private="package")
-type_push :: proc(data: ^Expression_Data, allow_newlines: bool, typeid_specialization := false) {
+type_push :: proc(data: ^Expression_Data, allow_newlines: bool, typeid_specialization := false, stop_hash := false) {
 	expression_push(data, 8, allow_newlines, false, true)
 	data.frames[data.depth - 1].typeid_specialization = typeid_specialization
+	data.frames[data.depth - 1].stop_hash = stop_hash
 }
 
 @(private="package")
@@ -44,7 +45,7 @@ type_header_complete :: proc(data: ^Expression_Data, frame: ^Expression_Frame) {
 	children := [?]int{frame.middle, frame.separator, frame.argument}
 	frame.first = type_parameters(data, frame.list_start, children[:])
 	frame.phase = .Type_Element
-	type_push(data, frame.allow_newlines)
+	type_push(data, frame.allow_newlines, stop_hash = frame.stop_hash)
 }
 
 @(private="package", require_results)
@@ -56,7 +57,7 @@ expression_type_operand :: proc(data: ^Expression_Data, frame: ^Expression_Frame
 		frame.first = 0
 		data.position += 1
 		frame.phase = .Type_Element
-		type_push(data, frame.allow_newlines)
+		type_push(data, frame.allow_newlines, stop_hash = frame.stop_hash)
 		return true
 	case .Kw_Cast, .Kw_Transmute:
 		if frame.type_context {return false}

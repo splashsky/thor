@@ -44,7 +44,7 @@ expression_polymorphic_operand :: proc(data: ^Expression_Data, frame: ^Expressio
 		frame.separator = expression_node(data, .Operator, data.position, data.position + 1)
 		data.position += 1
 		frame.phase = .Polymorphic_Specialization
-		type_push(data, frame.allow_newlines)
+		type_push(data, frame.allow_newlines, stop_hash = frame.stop_hash)
 	} else {
 		frame.left = frame.operator
 		if kind == .Dollar {
@@ -65,7 +65,7 @@ procedure_where_value :: proc(data: ^Expression_Data, frame: ^Expression_Frame) 
 	if kind == .Undefined || kind == .EOF || kind == .Close_Paren || kind == .Close_Brace || kind == .Semicolon || kind == .Kw_Case {
 		expression_message(data, "PAR076", "The 'where' clause needs a constraint expression.", "Write a condition after 'where' and after every separating comma.")
 	} else {
-		expression_push(data, 1, false, false, header_context = true, stop_in = true, constraint_operand = true)
+		expression_push(data, 1, false, false, header_context = true, stop_in = true, constraint_operand = true, stop_hash = !frame.procedure.record_parameters)
 	}
 }
 

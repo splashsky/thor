@@ -157,7 +157,7 @@ generic_regions_prior_errors_and_type_context_constraints_remain_obligations :: 
 		testing.expect_value(t, f2.result.region_count, 0)
 		testing.expect_value(t, f2.messages[0].code, "PAR077")
 	}
-	for text in ([?]string{"proc($T:typeid) #bounds_check {}", "proc(value:$T) where #defined(ready) {}", "proc($T:typeid, #no_alias value:^T) {}", "struct($T:typeid) #packed {value:#soa []T}"}) {
+	for text in ([?]string{"proc($T:typeid, x:int=#location) #bounds_check {}", "proc(value:$T) where #defined(ready) {}", "proc($T:typeid, #no_alias value:^T) {}", "struct($T:typeid) #packed {value:#soa []T}"}) {
 		f3: Expression_Fixture
 		if make_expression(t, text, &f3, upstream_has_errors = true) {
 			testing.expect(t, f3.result.has_errors)

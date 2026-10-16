@@ -69,6 +69,15 @@ success. Decoded body literals retain caller storage independently of every tree
 workspace, and source lifetime. Statements after exits remain available for
 reference-required diagnostics and later explicit reachability analysis.
 
+Procedure suffix tags stay on the original signature artifact when body grammar
+is consumed into a separate tree. Associate policy with bodies through source
+identity, full-stream range, and span; IDs remain artifact-local. Semantic analysis
+must validate optional-result arity/types and exclusion, foreign markers, and
+checking-policy scope before lowering. Required signature checking can precede
+generic instantiation even when nested body checks are deferred. Default liveness
+cannot suppress those diagnostics or discard effects/traps based on tag spelling.
+Grammar workspace reuse never supplies hidden checking policy to body parsing.
+
 Conditional body artifacts retain all written branches and nested grammar
 obligations. A literal condition is not permission for the driver to discard a
 branch. Required syntax checking, 'if' semantic checking, selected 'when' semantic

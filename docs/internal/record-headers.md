@@ -42,7 +42,7 @@ allocator, global context, cache, or target policy was added. Immutable artifact
 survive workspace reuse/destruction. Composite suffixes attach the complete type
 once without sharing header children across separate parents.
 
-Procedure tags, directives, and complex mixed field
+Parameter prefixes, directives, and complex mixed field
 forms retain explicit whole-selection grammar obligations. No semantic instance
 cache, typed IR, liveness transform, machine emitter, or compiler CLI is supplied
 by this milestone.
@@ -85,7 +85,8 @@ compatibility remains unmeasured; these are self-test and reference results.
 
 Matrix/bit-set/bit-field syntax is covered in `specialized-types.md`.
 Aggregate header tags are covered in `aggregate-tags.md`.
-Extend procedure tags, attributes/directives, and
+Procedure suffix tags are covered in `procedure-tags.md`.
+Extend parameter prefixes, attributes/directives, and
 file/package policy before complete parse success. Resolve complex mixed field
 forms with explicit source roles and recovery. Establish owned semantic values
 and name/type/control-flow checking with specialization provenance before typed

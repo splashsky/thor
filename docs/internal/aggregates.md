@@ -36,7 +36,7 @@ operand/type findings handle missing children. Recovery never invents tokens.
 Record parameters/constraints and unnamed struct fields are covered in
 `record-headers.md`; aggregate header tags are covered in `aggregate-tags.md`.
 Complex mixed field forms,
-tagged procedure syntax, and directives still hand
+parameter hash prefixes, and directives still hand
 off the entire selection as a counted region. Provisional grammar diagnostics are discarded on
 handoff, while prior source errors remain set. No node handle or clean storage
 artifact can authorize compilation until all grammar and semantic obligations are
@@ -84,7 +84,8 @@ Polymorphic procedure signatures and constraints are covered in `polymorphic-pro
 Record headers and unnamed fields are covered in `record-headers.md`.
 Matrix/bit-set/bit-field syntax is covered in `specialized-types.md`.
 Aggregate header tags are covered in `aggregate-tags.md`.
-Extend procedure tags, complex mixed field forms, attributes, and directives before
+Procedure suffix tags are covered in `procedure-tags.md`.
+Extend parameter prefixes, complex mixed field forms, attributes, and directives before
 claiming full parse success. Then establish owned semantic values, name/type and
 file-policy checking, typed IR with default first-class reachability/DCE, and an
 explicit target/ABI before direct machine encoding.

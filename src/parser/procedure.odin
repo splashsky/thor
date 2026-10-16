@@ -12,6 +12,7 @@ Procedure_Frame :: struct {
 	result_list, named, seen_variadic: bool,
 	polymorphic_names: bool,
 	record_parameters, record_names_seen, record_dollar_names: bool,
+	tags: Procedure_Tag_Frame,
 }
 
 @(private="package", require_results)
@@ -207,7 +208,8 @@ procedure_parameter_start :: proc(data: ^Expression_Data, frame: ^Expression_Fra
 @(private="package")
 procedure_signature_complete :: proc(data: ^Expression_Data, frame: ^Expression_Frame) {
 	p := &frame.procedure
-	children := [?]int{p.operator, p.convention, p.parameters, p.arrow, p.results, p.where_clause}
+	procedure_tags_complete(data, frame)
+	children := [?]int{p.operator, p.convention, p.parameters, p.arrow, p.results, p.where_clause, p.tags.list}
 	frame.left = expression_node(data, .Procedure_Type, frame.start, data.position, children[:])
 	if !frame.type_context {
 		if data.position + 1 < data.end && data.tokens[data.position].synthetic && (data.tokens[data.position + 1].kind == .Open_Brace || data.tokens[data.position + 1].kind == .Undefined) {
@@ -239,9 +241,16 @@ procedure_signature_complete :: proc(data: ^Expression_Data, frame: ^Expression_
 		if body != 0 {
 			parts := [?]int{frame.left, body}
 			frame.left = expression_node(data, .Procedure_Expression, frame.start, data.position, parts[:])
+		} else if p.tags.body_required {
+			expression_message(data, "PAR098", "A procedure type cannot have suffix tags.", "Put these tags on a procedure definition with a body or a permitted '---' marker.", int(data.nodes[p.operator - 1].node.tokens.start))
 		}
-	} else if p.where_clause != 0 {
-		expression_message(data, "PAR077", "A procedure type cannot have 'where' constraints.", "Put the constraints on a procedure definition with a body.", int(data.nodes[p.where_operator - 1].node.tokens.start))
+	} else {
+		if p.where_clause != 0 {
+			expression_message(data, "PAR077", "A procedure type cannot have 'where' constraints.", "Put the constraints on a procedure definition with a body.", int(data.nodes[p.where_operator - 1].node.tokens.start))
+		}
+		if p.tags.body_required {
+			expression_message(data, "PAR098", "A procedure type cannot have suffix tags.", "Put these tags on a procedure definition with a body or a permitted '---' marker.", int(data.nodes[p.operator - 1].node.tokens.start))
+		}
 	}
 	frame.phase = .Tail
 	frame.postfix = true
@@ -302,7 +311,7 @@ expression_procedure_phase :: proc(data: ^Expression_Data, frame: ^Expression_Fr
 			} else {
 				p.item_start = data.position
 				frame.phase = .Procedure_Single_Result
-				type_push(data, false)
+				type_push(data, false, stop_hash = true)
 			}
 		} else {
 			frame.phase = .Procedure_After_Results
@@ -317,10 +326,15 @@ expression_procedure_phase :: proc(data: ^Expression_Data, frame: ^Expression_Fr
 		frame.phase = .Procedure_After_Results
 		return true
 	case .Procedure_After_Results:
-		if kind == .Semicolon && data.tokens[data.position].synthetic && data.position + 1 < data.end && data.tokens[data.position + 1].kind == .Kw_Where {data.position += 1}
-		if expression_peek(data) == .Kw_Where && p.where_clause == 0 {
+		if p.where_clause == 0 && frame.allow_newlines {
+			for data.position < data.end && data.tokens[data.position].synthetic {data.position += 1}
+		}
+		if expression_peek(data) == .Semicolon && data.tokens[data.position].synthetic && data.position + 1 < data.end && data.tokens[data.position + 1].kind == .Kw_Where && p.tags.first == 0 {data.position += 1}
+		if expression_peek(data) == .Kw_Where && p.where_clause == 0 && p.tags.first == 0 {
 			procedure_where_start(data, frame)
-		} else if expression_peek(data) == .Hash || expression_peek(data) == .Kw_Do {
+		} else if expression_peek(data) == .Hash {
+			procedure_tag_start(data, frame, snapshot)
+		} else if expression_peek(data) == .Kw_Do {
 			data.handoff = true
 		} else {
 			procedure_signature_complete(data, frame)

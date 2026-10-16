@@ -1,6 +1,447 @@
 {
   "cases": [
     {
+      "id": "proc_tag_optional_runtime",
+      "category": "procedure_tags",
+      "path": "cases/proc_tag_optional_runtime",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "6 -4 false 3\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "proc_tag_allocator_runtime",
+      "category": "procedure_tags",
+      "path": "cases/proc_tag_allocator_runtime",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "7 7 true 2\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "proc_tag_checking_runtime",
+      "category": "procedure_tags",
+      "path": "cases/proc_tag_checking_runtime",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "8 10 2\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "proc_tag_where_runtime",
+      "category": "procedure_tags",
+      "path": "cases/proc_tag_where_runtime",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "9\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "proc_tag_grouped_tags",
+      "category": "procedure_tags",
+      "path": "cases/proc_tag_grouped_tags",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "proc_tag_foreign_marker",
+      "category": "procedure_tags",
+      "path": "cases/proc_tag_foreign_marker",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "proc_tag_nested_unused",
+      "category": "procedure_tags",
+      "path": "cases/proc_tag_nested_unused",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "proc_tag_require",
+      "category": "procedure_tag_error",
+      "path": "cases/proc_tag_require",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "#require_results has now been replaced as an attribute",
+      "diagnostic_position": {
+        "offset": 45,
+        "line": 2,
+        "column": 33
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "proc_tag_unknown",
+      "category": "procedure_tag_error",
+      "path": "cases/proc_tag_unknown",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Unknown procedure type tag #unknown",
+      "diagnostic_position": {
+        "offset": 23,
+        "line": 2,
+        "column": 11
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "proc_tag_missing",
+      "category": "procedure_tag_error",
+      "path": "cases/proc_tag_missing",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected 'identifier', got '{'",
+      "diagnostic_position": {
+        "offset": 25,
+        "line": 2,
+        "column": 13
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "proc_tag_duplicate",
+      "category": "procedure_tag_error",
+      "path": "cases/proc_tag_duplicate",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Procedure tag already used: bounds_check",
+      "diagnostic_position": {
+        "offset": 37,
+        "line": 2,
+        "column": 25
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "proc_tag_conflict_bounds",
+      "category": "procedure_tag_error",
+      "path": "cases/proc_tag_conflict_bounds",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "You cannot apply both #bounds_check and #no_bounds_check",
+      "diagnostic_position": {
+        "offset": 54,
+        "line": 2,
+        "column": 42
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "proc_tag_conflict_assert",
+      "category": "procedure_tag_error",
+      "path": "cases/proc_tag_conflict_assert",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "You cannot apply both #type_assert and #no_type_assert",
+      "diagnostic_position": {
+        "offset": 52,
+        "line": 2,
+        "column": 40
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "proc_tag_type_value",
+      "category": "procedure_tag_error",
+      "path": "cases/proc_tag_type_value",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A procedure type cannot have suffix tags",
+      "diagnostic_position": {
+        "offset": 16,
+        "line": 2,
+        "column": 4
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "proc_tag_type_annotation",
+      "category": "procedure_tag_error",
+      "path": "cases/proc_tag_type_annotation",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A procedure type cannot have suffix tags",
+      "diagnostic_position": {
+        "offset": 23,
+        "line": 2,
+        "column": 11
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "proc_tag_where_after",
+      "category": "procedure_tag_error",
+      "path": "cases/proc_tag_where_after",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A procedure type cannot have suffix tags",
+      "diagnostic_position": {
+        "offset": 16,
+        "line": 2,
+        "column": 4
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "proc_tag_new_before",
+      "category": "procedure_tag_error",
+      "path": "cases/proc_tag_new_before",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "#bounds_check may only be applied to the following statements",
+      "diagnostic_position": {
+        "offset": 24,
+        "line": 3,
+        "column": 2
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "proc_tag_new_between",
+      "category": "procedure_tag_error",
+      "path": "cases/proc_tag_new_between",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A procedure type cannot have suffix tags",
+      "diagnostic_position": {
+        "offset": 16,
+        "line": 2,
+        "column": 4
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "proc_tag_where_new",
+      "category": "procedure_tag_error",
+      "path": "cases/proc_tag_where_new",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'where' clauses are not allowed on procedure types",
+      "diagnostic_position": {
+        "offset": 30,
+        "line": 2,
+        "column": 18
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "proc_tag_optional_bool",
+      "category": "procedure_tag_error",
+      "path": "cases/proc_tag_optional_bool",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "requires 2 return values, got 1",
+      "diagnostic_position": {
+        "offset": 16,
+        "line": 2,
+        "column": 4
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "proc_tag_wrong_bool",
+      "category": "procedure_tag_error",
+      "path": "cases/proc_tag_wrong_bool",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Second return value of an #optional_ok procedure must be a boolean",
+      "diagnostic_position": {
+        "offset": 29,
+        "line": 2,
+        "column": 17
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "proc_tag_optional_both",
+      "category": "procedure_tag_error",
+      "path": "cases/proc_tag_optional_both",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "cannot have both an #optional_ok tag and #optional_allocator_error",
+      "diagnostic_position": {
+        "offset": 16,
+        "line": 2,
+        "column": 4
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "proc_tag_allocator",
+      "category": "procedure_tag_error",
+      "path": "cases/proc_tag_allocator",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "expects a `runtime.Allocator_Error`",
+      "diagnostic_position": {
+        "offset": 16,
+        "line": 2,
+        "column": 4
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "proc_tag_generic_unused_optional",
+      "category": "procedure_tag_error",
+      "path": "cases/proc_tag_generic_unused_optional",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "requires 2 return values, got 1",
+      "diagnostic_position": {
+        "offset": 16,
+        "line": 2,
+        "column": 4
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "proc_tag_nested_called",
+      "category": "procedure_tag_error",
+      "path": "cases/proc_tag_nested_called",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "requires 2 return values, got 1",
+      "diagnostic_position": {
+        "offset": 30,
+        "line": 2,
+        "column": 18
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "proc_tag_marker_outside",
+      "category": "procedure_tag_error",
+      "path": "cases/proc_tag_marker_outside",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Only a foreign procedure cannot have a body",
+      "diagnostic_position": {
+        "offset": 13,
+        "line": 2,
+        "column": 1
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "proc_tag_tag_arguments",
+      "category": "procedure_tag_error",
+      "path": "cases/proc_tag_tag_arguments",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A procedure type cannot have suffix tags",
+      "diagnostic_position": {
+        "offset": 16,
+        "line": 2,
+        "column": 4
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "proc_tag_unused_unknown",
+      "category": "procedure_tag_error",
+      "path": "cases/proc_tag_unused_unknown",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Unknown procedure type tag #unknown",
+      "diagnostic_position": {
+        "offset": 30,
+        "line": 2,
+        "column": 18
+      },
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "tag_struct_layout",
       "category": "aggregate_tags",
       "path": "cases/tag_struct_layout",

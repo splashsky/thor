@@ -29,7 +29,7 @@ groups/calls/subscripts establish their own contexts. Newlines between tags
 produce a source finding even inside outer grouping; body/constraint newlines
 remain allowed. Parameter lists precede tags. Annotation alignment arguments
 can remain absent for semantic checking. Nested procedures retain counted body
-regions. Opaque nested directives/procedure tags retain whole-selection handoff
+regions. Opaque nested directives/parameter prefixes retain whole-selection handoff
 with prior errors and no provisional grammar findings.
 
 The same four-allocation workspace, `2 * capacity + 8` scratch bounds, immutable
@@ -82,7 +82,7 @@ compatibility remains unmeasured; these are self-test and reference results.
 
 ## Next sequence
 
-Extend procedure tags, attributes/directives, complex mixed field forms, and
+Extend parameter prefixes, attributes/directives, complex mixed field forms, and
 file/package policy before complete parse success. Establish owned semantic values
 and explicit name/type/control-flow checking with specialization provenance before
 typed IR and default first-class reachability/DCE. Choose and document an explicit

@@ -58,6 +58,10 @@ convention strings. Procedure body regions carry separate counted statement
 grammar obligations alongside the parsed signature; a nonzero expression handle
 cannot discharge those obligations. Convention/ABI and file policy remain explicit
 validation inputs, independent of syntax storage and literal buffer ownership.
+Procedure suffix tags retain written order after constraints, separately from
+body artifacts. Semantic analysis establishes optional-result rules and explicit
+checking-policy scope before lowering; default liveness preserves required checks,
+effects, and traps independently of the written policy names.
 Polymorphic signature syntax keeps compile-time names, type/bound patterns,
 specialization syntax, and constraints explicit without binding or evaluation.
 Semantic analysis distinguishes declaration checking from checks required at
