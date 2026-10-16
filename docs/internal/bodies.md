@@ -42,7 +42,7 @@ return, and nested defer operands are syntax errors. Deferred declarations,
 unreachable statements, unused expressions, labels, assignability, type rules,
 feature policy, and effect scheduling require semantic/driver checking.
 
-Attributes/directives, foreign
+Directives and attributed foreign
 and import constructs, and other opaque grammar still retain the entire selected
 body as one counted region. Whole-selection handoff discards provisional nodes
 and findings while preserving prior source errors. No clean result or nonzero body
@@ -91,7 +91,8 @@ Aggregate header tags are covered in `aggregate-tags.md`.
 Procedure suffix tags are covered in `procedure-tags.md`.
 Procedure parameter prefixes are covered in `parameter-prefixes.md`.
 Shared signature names and prefix placement are covered in `shared-names.md`.
-Extend type directives, complex mixed fields, attributes/directives, and
+Local declaration attributes are covered in `local-attributes.md`.
+Extend type directives, complex mixed fields, file attributes/directives, and
 file/package policy before full parse success. Establish owned semantic values,
 name/type/control-flow checking, typed IR with default first-class reachability/DCE,
 and an explicit target/ABI before direct machine encoding.

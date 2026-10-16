@@ -84,7 +84,7 @@ compatibility remains unmeasured; these are self-test and reference results.
 
 Procedure suffix tags and parameter prefixes are covered in `procedure-tags.md`
 and `parameter-prefixes.md`.
-Extend attributes/directives, complex mixed field forms, and
+Extend file attributes/directives, complex mixed field forms, and
 file/package policy before complete parse success. Establish owned semantic values
 and explicit name/type/control-flow checking with specialization provenance before
 typed IR and default first-class reachability/DCE. Choose and document an explicit

@@ -672,7 +672,7 @@ constants require one written value per name. Mutable declarations can retain a
 single multi-valued initializer. Empty, return, and nested defer statements are
 invalid direct operands of 'defer'; deferred declarations require semantic checks.
 
-Attributes/directives, foreign or
+Directives and attributed foreign or
 import forms, and other opaque productions hand off the entire body as one counted
 `Region`, without a body handle or provisional grammar findings. Prior errors
 remain set. Nested procedure literals keep their own counted body regions while
@@ -684,6 +684,46 @@ reference-required unreachable-code diagnostics belong to separate checking.
 Defer syntax records registration structure without selecting evaluation timing,
 execution order, or retention policy. Every downstream liveness transform must
 preserve required checking and observable behavior.
+
+## Attributes on local declarations
+
+Statement-body grammar retains ordered attribute groups attached to a local
+declaration through `Attributed_Declaration`. Shorthand '@name' has a name leaf;
+parenthesized '@(...)' has an `Attribute_Argument_List` of named entries with
+optional '=' and value expression. Empty groups and a trailing comma are allowed.
+Attribute names are identifiers, independent of display identity. Grammar does
+not recognize a policy allowlist, resolve names, evaluate values, or infer flags.
+
+Synthetic newlines can separate groups from one another and from the declaration.
+Entries require commas; a final synthetic separator before ')' is allowed.
+Explicit semicolons cannot replace commas or attach a declaration across an empty
+statement. Values establish ordinary independent value context, while nested
+groups/calls/subscripts retain their own newline rules. Attribute chains use one
+iterative frame; nested procedure values/initializers retain counted body regions.
+
+`PAR105` reports a missing shorthand name or group, `PAR106` an invalid entry name,
+`PAR107` group closing/separator constraints, and `PAR108` absent or invalid
+declaration attachment. Inner operand findings retain their existing codes.
+Recovery preserves invalid entry tokens, missing values/closers/declarations, or an
+invalid attached statement without inventing source tokens. Declaration grammar
+and its terminator remain owned by the attached statement consumer.
+
+The same four explicit allocations, `2 * capacity + 8` scratch bounds, immutable
+call-only inputs, owned immutable output, allocation-free calls, deterministic
+recovery, atomic capacities, and cancellation between calls apply. No public API,
+dependency, mutable context, policy flag, or target default is added. Bare groups
+do not invent entry/list wrappers, keeping repeated shorthand chains within the
+shared bounds. Opaque values or attached foreign/import/header forms retain whole-
+selection handoff and prior errors. File-outline regions keep separate attribute
+grammar/attachment obligations; body success never validates a compilation unit.
+
+Attribute applicability, duplicate checking order, required values/types/constness,
+private/link/export policy, result-use rules, feature policy, and required generic
+checking timing belong to semantic analysis. Consumers retain wrappers when
+checking deferred declarations and other context-sensitive rules. Written names
+cannot establish roots, retention, purity, check suppression, or DCE permission.
+Required diagnostics, all literal/body obligations, effects/traps, and provenance
+must survive default reachability/DCE and direct machine emission.
 
 ## Conditional statements
 

@@ -88,6 +88,7 @@ supplied by this milestone.
 ## Next sequence
 
 Shared signature names and prefix placement are covered in `shared-names.md`.
+Local declaration attributes are covered in `local-attributes.md`.
 Extend attribute/directive attachment and complex mixed field/type forms,
 then file/package policy before complete parse success. Establish owned semantic
 values, explicit name/type/policy resolution, specialization provenance, typed IR

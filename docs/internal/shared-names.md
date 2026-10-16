@@ -77,7 +77,8 @@ unmeasured; no compiler CLI, semantic checker, or emitter is supplied here.
 
 ## Next sequence
 
-Extend attributes/directives, complex mixed field/type forms, and file/package
+Local declaration attributes are covered in `local-attributes.md`.
+Extend file attributes/directives, complex mixed field/type forms, and file/package
 policy before complete parse success. Establish owned semantic values with explicit
 prefix applicability, name/type checking, specialization provenance, typed IR with
 default first-class reachability/DCE, and explicit target/ABI input before direct

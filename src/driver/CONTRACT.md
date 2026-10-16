@@ -41,6 +41,19 @@ prefix in the first declaration while rejecting it in a subsequent declaration.
 Preserve source findings, applicability/checking provenance, independent body
 regions, and literal ownership before lowering or default reachability/DCE.
 
+Body attributes retain ordered metadata separately from the attached declaration
+and its binding names. Attribute values decode through authentic raw origins into
+independent caller buffers. Body artifacts retain exact source/span/full-stream
+association and their own IDs; releasing the outer tree cannot alter them.
+Semantic checking resolves applicability, value/type/constant requirements,
+duplicate processing order, private/link/export/result-use policy, and required
+generic checking provenance before lowering. Context checks such as deferred-
+declaration restrictions must account for the attribute wrapper. Written metadata
+cannot supply roots, retention, purity, or DCE permission. File/import/foreign
+attachment and opaque values remain separate grammar obligations. Required
+diagnostics, literal errors, nested body regions, effects/traps, and address escapes
+remain independent of apparent declaration use and observation settings.
+
 Polymorphic names/patterns, typeid specializations, and constraint lists retain
 source roles without resolved bindings or instances. The driver preserves every
 body region and separates syntax/declaration diagnostics from checks required

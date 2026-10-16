@@ -88,7 +88,8 @@ Aggregate header tags are covered in `aggregate-tags.md`.
 Procedure suffix tags are covered in `procedure-tags.md`.
 Procedure parameter prefixes are covered in `parameter-prefixes.md`.
 Shared signature names and prefix placement are covered in `shared-names.md`.
-Extend attributes/directives, and
+Local declaration attributes are covered in `local-attributes.md`.
+Extend file attributes/directives, and
 file/package policy before complete parse success. Resolve complex mixed field
 forms with explicit source roles and recovery. Establish owned semantic values
 and name/type/control-flow checking with specialization provenance before typed

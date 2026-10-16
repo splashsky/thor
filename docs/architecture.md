@@ -97,6 +97,12 @@ syntax artifacts. Blocks, declaration/assignment lists, exits, and defer structu
 preserve scopes and written order. Consumers associate artifacts by source/range
 and keep nested grammar obligations and semantic checking explicit; syntax does
 not infer execution order or remove statements after exits.
+Attributes on local declarations retain ordered groups, names, and value syntax
+through an attachment wrapper. Metadata and bindings remain distinct. The same
+owned body artifacts and allocation-free workspace preserve nested obligations;
+semantic policy and duplicate-checking order require explicit provenance before
+lowering or default liveness. Attribute spelling never establishes retention,
+purity, exports, check suppression, or removal permission by itself.
 Conditional headers use frame-local brace context while groups/calls/subscripts
 establish their own expression context. Initializers, conditions, braced or 'do'
 bodies, and every written alternative retain explicit roles. Semantic analysis

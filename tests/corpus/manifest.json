@@ -1,6 +1,446 @@
 {
   "cases": [
     {
+      "id": "attribute_final_newline",
+      "category": "attributes",
+      "path": "cases/attribute_final_newline",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "attribute_calls_runtime",
+      "category": "attributes",
+      "path": "cases/attribute_calls_runtime",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "5 1\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "attribute_link_runtime",
+      "category": "attributes",
+      "path": "cases/attribute_link_runtime",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "7\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "attribute_empty_runtime",
+      "category": "attributes",
+      "path": "cases/attribute_empty_runtime",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "1 2 2\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "attribute_generic_runtime",
+      "category": "attributes",
+      "path": "cases/attribute_generic_runtime",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "9\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "attribute_group_trailing",
+      "category": "attributes",
+      "path": "cases/attribute_group_trailing",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "attribute_group_newline",
+      "category": "attributes",
+      "path": "cases/attribute_group_newline",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "attribute_unused_generic",
+      "category": "attributes",
+      "path": "cases/attribute_unused_generic",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "attribute_using",
+      "category": "attributes",
+      "path": "cases/attribute_using",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "attribute_number",
+      "category": "attribute_error",
+      "path": "cases/attribute_number",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected 'identifier', got 'integer'",
+      "diagnostic_position": {
+        "offset": 28,
+        "line": 2,
+        "column": 16
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "attribute_missing_intro",
+      "category": "attribute_error",
+      "path": "cases/attribute_missing_intro",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected '(', got '{'",
+      "diagnostic_position": {
+        "offset": 27,
+        "line": 2,
+        "column": 15
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "attribute_comma",
+      "category": "attribute_error",
+      "path": "cases/attribute_comma",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected ')', got 'identifier'",
+      "diagnostic_position": {
+        "offset": 33,
+        "line": 2,
+        "column": 21
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "attribute_new_entry",
+      "category": "attribute_error",
+      "path": "cases/attribute_new_entry",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected ')', got 'identifier'",
+      "diagnostic_position": {
+        "offset": 33,
+        "line": 3,
+        "column": 1
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "attribute_explicit_separator",
+      "category": "attribute_error",
+      "path": "cases/attribute_explicit_separator",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected a comma, got a ;",
+      "diagnostic_position": {
+        "offset": 32,
+        "line": 2,
+        "column": 20
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "attribute_explicit_attachment",
+      "category": "attribute_error",
+      "path": "cases/attribute_explicit_attachment",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected a value or foreign declaration after an attribute",
+      "diagnostic_position": {
+        "offset": 33,
+        "line": 2,
+        "column": 21
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "attribute_return",
+      "category": "attribute_error",
+      "path": "cases/attribute_return",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected a value or foreign declaration after an attribute",
+      "diagnostic_position": {
+        "offset": 32,
+        "line": 2,
+        "column": 20
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "attribute_assignment",
+      "category": "attribute_error",
+      "path": "cases/attribute_assignment",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected a value or foreign declaration after an attribute",
+      "diagnostic_position": {
+        "offset": 38,
+        "line": 2,
+        "column": 26
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "attribute_control",
+      "category": "attribute_error",
+      "path": "cases/attribute_control",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected a value or foreign declaration after an attribute",
+      "diagnostic_position": {
+        "offset": 32,
+        "line": 2,
+        "column": 20
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "attribute_block",
+      "category": "attribute_error",
+      "path": "cases/attribute_block",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected a value or foreign declaration after an attribute",
+      "diagnostic_position": {
+        "offset": 32,
+        "line": 2,
+        "column": 20
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "attribute_private",
+      "category": "attribute_error",
+      "path": "cases/attribute_private",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Attribute 'private' is not allowed on a non file scope entity",
+      "diagnostic_position": {
+        "offset": 44,
+        "line": 2,
+        "column": 32
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "attribute_name_value",
+      "category": "attribute_error",
+      "path": "cases/attribute_name_value",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected no value for 'require_results'",
+      "diagnostic_position": {
+        "offset": 28,
+        "line": 2,
+        "column": 16
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "attribute_duplicate",
+      "category": "attribute_error",
+      "path": "cases/attribute_duplicate",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Previous declaration of 'require_results'",
+      "diagnostic_position": {
+        "offset": 44,
+        "line": 2,
+        "column": 32
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "attribute_duplicate_chain",
+      "category": "attribute_error",
+      "path": "cases/attribute_duplicate_chain",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Previous declaration of 'require_results'",
+      "diagnostic_position": {
+        "offset": 27,
+        "line": 2,
+        "column": 15
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "attribute_result_ignored",
+      "category": "attribute_error",
+      "path": "cases/attribute_result_ignored",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'f' requires that its results must be handled",
+      "diagnostic_position": {
+        "offset": 68,
+        "line": 2,
+        "column": 56
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "attribute_called_generic",
+      "category": "attribute_error",
+      "path": "cases/attribute_called_generic",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'require_results' is not needed on a procedure with no results",
+      "diagnostic_position": {
+        "offset": 49,
+        "line": 2,
+        "column": 37
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "attribute_unused_bad_syntax",
+      "category": "attribute_error",
+      "path": "cases/attribute_unused_bad_syntax",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected 'identifier', got 'integer'",
+      "diagnostic_position": {
+        "offset": 29,
+        "line": 2,
+        "column": 17
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "attribute_unknown",
+      "category": "attribute_error",
+      "path": "cases/attribute_unknown",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Only a variable at file scope can have a 'custom'",
+      "diagnostic_position": {
+        "offset": 28,
+        "line": 2,
+        "column": 16
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "attribute_name_type",
+      "category": "attribute_error",
+      "path": "cases/attribute_name_type",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected a string value for 'link_name'",
+      "diagnostic_position": {
+        "offset": 28,
+        "line": 2,
+        "column": 16
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "attribute_empty_value",
+      "category": "attribute_error",
+      "path": "cases/attribute_empty_value",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected an operand",
+      "diagnostic_position": {
+        "offset": 44,
+        "line": 2,
+        "column": 32
+      },
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "shared_name_later_const_runtime",
       "category": "shared_names",
       "path": "cases/shared_name_later_const_runtime",

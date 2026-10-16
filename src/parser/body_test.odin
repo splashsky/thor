@@ -168,7 +168,7 @@ body_recovery_preserves_storage_and_reports_source_constraints :: proc(t: ^testi
 
 @(test)
 control_and_directive_regions_require_their_enclosing_body_grammar :: proc(t: ^testing.T) {
-	for text in ([?]string{"{if #defined(ready) {effect()}}", "{for #defined(ready) {break}}", "{#partial switch value {case: return}}", "{when #defined(enabled) {effect()}}", "{outer: {#bounds_check effect(); break outer}}", "{#bounds_check effect()}", "{@(tag) x := 1}", "{x := #location}", "{a := 1, 2; if #defined(ready) {}}"}) {
+	for text in ([?]string{"{if #defined(ready) {effect()}}", "{for #defined(ready) {break}}", "{#partial switch value {case: return}}", "{when #defined(enabled) {effect()}}", "{outer: {#bounds_check effect(); break outer}}", "{#bounds_check effect()}", "{@(tag) x := #location}", "{x := #location}", "{a := 1, 2; if #defined(ready) {}}"}) {
 		for prior in ([?]bool{false, true}) {
 			f: Expression_Fixture
 			if make_expression(t, text, &f, upstream_has_errors = prior, body_context = true) {

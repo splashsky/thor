@@ -600,6 +600,72 @@ specialized_bounds_widths_and_tags_retain_raw_origins_and_owned_literal_buffers 
 }
 
 @(test)
+attribute_values_and_declaration_literals_keep_separate_body_artifact_ownership :: proc(t: ^testing.T) {
+	p: Expression_Pipeline
+	defer destroy_expression_pipeline(&p)
+	if !expression_pipeline(t, "proc(){@(custom=\"tag\\x00\",limit=0x10) x:=0x20}", &p) {return}
+	testing.expect(t, !p.result.has_errors)
+	testing.expect_value(t, p.result.region_count, 1)
+	signature, _ := syntax.first_child(p.tree, p.result.expression)
+	region, _ := syntax.next_sibling(p.tree, signature)
+	selected, _ := syntax.node(p.tree, region)
+	file, _ := syntax.node(p.tree, 1)
+	nodes: [128]syntax.Node
+	messages: [16]diagnostic.Message
+	body, error := parser.parse_body(p.snapshot, p.tokens[:int(file.tokens.end)], selected.tokens, p.workspace, p.result.has_errors, nodes[:], messages[:])
+	if !testing.expect_value(t, error, parser.Expression_Error.None) {return}
+	testing.expect(t, !body.has_errors)
+	testing.expect_value(t, body.region_count, 0)
+	tree, tree_error := syntax.create_tree(p.snapshot, p.tokens[:int(file.tokens.end)], nodes[:body.node_count], context.allocator)
+	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&tree)
+	parsed, _ := syntax.node(tree, body.body)
+	testing.expect_value(t, parsed.span, selected.span)
+	testing.expect_value(t, parsed.tokens, selected.tokens)
+	attachment, _ := syntax.first_child(tree, body.body)
+	attributes, _ := syntax.first_child(tree, attachment)
+	declaration, _ := syntax.next_sibling(tree, attributes)
+	decl_node, _ := syntax.node(tree, declaration)
+	testing.expect_value(t, decl_node.kind, syntax.Kind.Local_Declaration)
+	storage: [2][8]u8
+	values: [2]literal.Number
+	text: [8]u8
+	count, text_length, entries := 0, 0, 0
+	for node in nodes[:body.node_count] {
+		if node.kind == .Attribute_Entry {entries += 1}
+		if node.kind != .Literal_Expression {continue}
+		token, _ := syntax.token(tree, node.tokens.start)
+		raw := p.raw[int(token.origin)]
+		testing.expect_value(t, raw.span, node.span)
+		if raw.kind == .String {
+			decoded, literal_error := literal.decode_text(p.snapshot, raw, text[:])
+			testing.expect_value(t, literal_error, literal.Error.None)
+			testing.expect(t, !decoded.has_errors)
+			text_length = decoded.byte_count
+		} else {
+			if !testing.expect(t, count < len(values)) {return}
+			decoded, literal_error := literal.decode_number(p.snapshot, raw, storage[count][:])
+			testing.expect_value(t, literal_error, literal.Error.None)
+			testing.expect(t, !decoded.has_errors)
+			values[count] = decoded.number
+			count += 1
+		}
+	}
+	destroy_expression_pipeline(&p)
+	retained, _ := syntax.node(tree, declaration)
+	testing.expect_value(t, retained, decl_node)
+	syntax.destroy_tree(&tree)
+	testing.expect_value(t, count, 2)
+	testing.expect_value(t, entries, 2)
+	testing.expect_value(t, string(text[:text_length]), "tag\x00")
+	for index in 0..<2 {
+		testing.expect_value(t, values[index].base, u8(16))
+		testing.expect_value(t, values[index].digits[0], u8(index + 1))
+		testing.expect_value(t, values[index].digits[1], u8(0))
+	}
+}
+
+@(test)
 parameter_prefixes_defaults_and_bodies_cross_independent_owned_artifacts :: proc(t: ^testing.T) {
 	p: Expression_Pipeline
 	defer destroy_expression_pipeline(&p)

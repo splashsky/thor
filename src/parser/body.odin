@@ -249,7 +249,9 @@ expression_statement_phase :: proc(data: ^Expression_Data, frame: ^Expression_Fr
 			loop_start(data, frame)
 		case .Kw_Switch:
 			switch_start(data, frame)
-		case .Kw_Foreign, .Kw_Import, .Hash, .At, .Dollar:
+		case .At:
+			frame.phase = .Attribute_Start
+		case .Kw_Foreign, .Kw_Import, .Hash, .Dollar:
 			data.handoff = true
 		case .EOF, .Close_Brace:
 			expression_message(data, "PAR051", "A deferred statement is needed here.", "Write a statement or block after 'defer'.")

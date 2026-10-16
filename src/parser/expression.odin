@@ -30,6 +30,7 @@ Expression_Phase :: enum {
 	Polymorphic_Specialization, Procedure_Constraint,
 	Statement_Start, Statement_Block_Next, Statement_Block_Append,
 	Statement_List, Statement_Declaration_Type, Statement_Defer, Statement_Label,
+	Attribute_Start, Attribute_Next, Attribute_Value, Attribute_Attach, Attribute_Declaration,
 	Conditional_Initial, Conditional_Value, Conditional_Then, Conditional_Else,
 	Loop_Initial, Loop_Condition, Loop_Post, Loop_Iteration, Loop_Body,
 	Statement_Iteration,
@@ -54,6 +55,7 @@ Expression_Frame :: struct {
 	loop: Loop_Frame,
 	switch_statement: Switch_Frame,
 	tags: Aggregate_Tag_Frame,
+	attributes: Attribute_Frame,
 }
 
 @(private="package")
@@ -219,6 +221,7 @@ expression_parse :: proc(data: ^Expression_Data, snapshot: source.Snapshot) {
 		if expression_switch_phase(data, frame, kind) {continue}
 		if expression_loop_phase(data, frame, kind, snapshot) {continue}
 		if expression_conditional_phase(data, frame, kind, snapshot) {continue}
+		if expression_attribute_phase(data, frame, kind) {continue}
 		if expression_statement_phase(data, frame, kind) {continue}
 		if expression_procedure_phase(data, frame, kind, snapshot) {continue}
 		if expression_aggregate_tag_phase(data, frame, kind, snapshot) {continue}

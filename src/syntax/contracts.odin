@@ -128,6 +128,11 @@ Kind :: enum {
 	Parameter_Prefix_List,
 	Parameter_Prefix,
 	Prefixed_Name,
+	Attribute_List,
+	Attribute_Group,
+	Attribute_Argument_List,
+	Attribute_Entry,
+	Attributed_Declaration,
 	Invalid,
 }
 

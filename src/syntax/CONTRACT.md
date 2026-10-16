@@ -240,6 +240,20 @@ regions, literal validity, and semantic obligations remain separate from storage
 and node presence. Body results belong to distinct immutable artifacts; consumer
 association with an original region does not make their IDs interchangeable.
 
+`Attributed_Declaration` has `Attribute_List` then the attached `Local_Declaration`
+for valid body input. The list contains written-order `Attribute_Group` children.
+A group has '@' operator and either one shorthand `Name` or parenthesized
+`Attribute_Argument_List`. That list has `Attribute_Entry` children, each with name,
+optional '=' operator, and optional value expression. Empty groups have empty
+argument lists; shorthand groups have no invented entry/list wrappers. Commas and
+delimiters remain in token ranges. Recovery can retain invalid name tokens, omit
+values/closers/declarations, or attach an invalid statement with producer findings.
+Wrapper ranges can include the separator consumed by the attached declaration;
+the declaration keeps its own span and raw origins. Metadata names and binding
+names remain distinct roles. These nodes do not choose semantic attribute policy,
+duplicate-checking order, values/types/constness, roots, retention, purity, ABI,
+required checking timing, or liveness. Nested body obligations remain counted.
+
 `If_Statement` has keyword operator, optional initializer statement and semicolon
 operator, `Condition`, then body, optional 'else' operator, and optional alternative
 body or nested `If_Statement`. `When_Statement` has the same branch layout without
