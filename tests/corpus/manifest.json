@@ -11890,6 +11890,71 @@
         "column": 22
       },
       "diagnostic_severity": "error"
+    },
+    {
+      "id": "mixed_shared_param_names",
+      "category": "declarations",
+      "path": "cases/mixed_shared_param_names",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "mixed_inferred_param_default",
+      "category": "declarations",
+      "path": "cases/mixed_inferred_param_default",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "mixed_inferred_result",
+      "category": "declarations",
+      "path": "cases/mixed_inferred_result",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "true\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "mixed_lone_param_name",
+      "category": "declaration_error",
+      "path": "cases/mixed_lone_param_name",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected ':' after field list, got ')'",
+      "diagnostic_position": {
+        "offset": 37,
+        "line": 2,
+        "column": 25
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "mixed_lone_field_name",
+      "category": "declaration_error",
+      "path": "cases/mixed_lone_field_name",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected ':' after field list, got '}'",
+      "diagnostic_position": {
+        "offset": 39,
+        "line": 2,
+        "column": 27
+      },
+      "diagnostic_severity": "error"
     }
   ]
 }
