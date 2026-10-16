@@ -52,6 +52,7 @@ Type_Kind :: enum {
 	Union,
 	Enum,
 	Bit_Set,
+	String,
 	Proc,
 }
 
@@ -78,6 +79,7 @@ Constant_Kind :: enum {
 	Integer,
 	Rational,
 	Float_Bits,
+	Boolean,
 }
 
 Check_Status :: enum {

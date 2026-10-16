@@ -443,7 +443,7 @@ enum_explicit_text :: proc(data: ^Artifact_Data, id: Constant_ID, scratch: mem.A
 	}
 	constant := data.constants[int(id) - 1]
 	switch constant.kind {
-	case .Integer, .Rational:
+	case .Integer, .Rational, .Boolean:
 		return pool_text(data, constant.text_off, constant.text_len), .None
 	case .Float_Bits:
 		out := make([]u8, 512, scratch)
@@ -1159,7 +1159,7 @@ extent_rec :: proc "contextless" (data: ^Artifact_Data, id: Type_ID, prims: Prim
 			return 0, 0, size_error
 		}
 		return size, payload_align, .None
-	case .Void, .Slice, .Map, .Proc, .Invalid:
+	case .Void, .Slice, .Map, .String, .Proc, .Invalid:
 		return 0, 0, .Invalid_Kind
 	}
 	return 0, 0, .Invalid_Kind
@@ -1199,7 +1199,7 @@ primitive_extent :: proc "contextless" (info: Type_Info, prims: Primitive_Extent
 		}
 	case .Pointer:
 		extent = prims.pointer_sized
-	case .Void, .Alias, .Distinct, .Slice, .Array, .Map, .Struct, .Union, .Enum, .Bit_Set, .Proc, .Invalid:
+	case .Void, .Alias, .Distinct, .Slice, .Array, .Map, .Struct, .Union, .Enum, .Bit_Set, .String, .Proc, .Invalid:
 		return 0, 0, .Invalid_Kind
 	}
 	if extent.size == 0 && extent.align == 0 {

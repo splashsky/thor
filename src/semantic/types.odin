@@ -239,7 +239,7 @@ equal_infos :: proc "contextless" (data: ^Artifact_Data, a_id, b_id: Type_ID, a,
 		return false
 	}
 	switch a.kind {
-	case .Void, .Boolean:
+	case .Void, .Boolean, .String:
 		return true
 	case .Integer:
 		return a.bits == b.bits && a.signed == b.signed
@@ -321,7 +321,7 @@ validate_types :: proc "contextless" (data: ^Artifact_Data) -> Error {
 			}
 		}
 		switch info.kind {
-		case .Void, .Boolean:
+		case .Void, .Boolean, .String:
 			if info.elem_a != 0 || info.elem_b != 0 || info.bits != 0 || info.count != 0 {
 				return .Dangling_Reference
 			}

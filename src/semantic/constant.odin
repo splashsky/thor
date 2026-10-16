@@ -1011,6 +1011,293 @@ const_bits_from_hex :: proc(digits: []u8) -> (width: u16, payload: u64, error: E
 	return u16(len(digits) * 4), acc, .None
 }
 
+// Bitwise integer operations with infinite two's-complement semantics,
+// so untyped negatives work exactly and typed operands only need a range
+// check afterward: bitwise results never escape their inputs' width.
+@(require_results)
+const_bit_and :: proc(a, b: string, out: []u8, scratch: mem.Allocator) -> (string, Error) {
+	return const_bitwise(a, b, .And, out, scratch)
+}
+
+@(require_results)
+const_bit_or :: proc(a, b: string, out: []u8, scratch: mem.Allocator) -> (string, Error) {
+	return const_bitwise(a, b, .Or, out, scratch)
+}
+
+@(require_results)
+const_bit_xor :: proc(a, b: string, out: []u8, scratch: mem.Allocator) -> (string, Error) {
+	return const_bitwise(a, b, .Xor, out, scratch)
+}
+
+@(require_results)
+const_bit_and_not :: proc(a, b: string, out: []u8, scratch: mem.Allocator) -> (string, Error) {
+	context.allocator = scratch
+	masked, masked_error := const_bit_complement_text(b, scratch)
+	if masked_error != .None {
+		return "", masked_error
+	}
+	defer delete(masked, scratch)
+	return const_bit_and(a, masked, out, scratch)
+}
+
+@(private="package")
+Bitwise_Op :: enum {
+	And,
+	Or,
+	Xor,
+}
+
+@(private="package", require_results)
+const_bitwise :: proc(a, b: string, op: Bitwise_Op, out: []u8, scratch: mem.Allocator) -> (string, Error) {
+	context.allocator = scratch
+	a_value, a_error := parse_int(a, scratch)
+	if a_error != .None {
+		return "", a_error
+	}
+	defer big.int_destroy(&a_value)
+	b_value, b_error := parse_int(b, scratch)
+	if b_error != .None {
+		return "", b_error
+	}
+	defer big.int_destroy(&b_value)
+	result: big.Int
+	defer big.int_destroy(&result)
+	bit_error: big.Error
+	switch op {
+	case .And:
+		bit_error = big.int_bit_and(&result, &a_value, &b_value, scratch)
+	case .Or:
+		bit_error = big.int_bit_or(&result, &a_value, &b_value, scratch)
+	case .Xor:
+		bit_error = big.int_bit_xor(&result, &a_value, &b_value, scratch)
+	}
+	if error := map_big_error(bit_error); error != .None {
+		return "", error
+	}
+	return emit_int(&result, out, scratch)
+}
+
+// Infinite two's-complement text of a value for and-not composition.
+// The view borrows a scratch buffer the caller releases.
+@(private="package", require_results)
+const_bit_complement_text :: proc(value: string, scratch: mem.Allocator) -> (string, Error) {
+	// ~v == -v - 1 exactly, with no width involved. The intermediate
+	// buffer frees before return; the result borrows out for the caller.
+	negated_buffer := make([]u8, len(value) + 8, scratch)
+	negated, negated_error := const_neg(value, negated_buffer, scratch)
+	if negated_error != .None {
+		delete(negated_buffer, scratch)
+		return "", negated_error
+	}
+	out := make([]u8, len(negated) + 8, scratch)
+	flipped, flipped_error := const_sub(negated, "1", out, scratch)
+	delete(negated_buffer, scratch)
+	if flipped_error != .None {
+		delete(out, scratch)
+		return "", flipped_error
+	}
+	return flipped, .None
+}
+
+// Width-bound complement for typed operands: the value wraps into the
+// width, flips within the mask, and reinterprets the sign. Untyped
+// operands never reach here; the reference rejects their complement.
+@(require_results)
+const_complement :: proc(value: string, signed: bool, bits: u16, out: []u8, scratch: mem.Allocator) -> (string, Error) {
+	context.allocator = scratch
+	if bits == 0 || bits > 128 {
+		return "", .Invalid_Kind
+	}
+	width: [4]u8
+	width_text := render_u64(u64(bits), width[:])
+	power := make([]u8, 48, scratch)
+	defer delete(power, scratch)
+	two_pow, power_error := const_shl("1", width_text, power, scratch)
+	if power_error != .None {
+		return "", power_error
+	}
+	span := make([]u8, len(value) + 48, scratch)
+	defer delete(span, scratch)
+	wrapped, wrapped_error := const_mod(value, two_pow, span, scratch)
+	if wrapped_error != .None {
+		return "", wrapped_error
+	}
+	one_less := make([]u8, 48, scratch)
+	defer delete(one_less, scratch)
+	mask, mask_error := const_sub(two_pow, "1", one_less, scratch)
+	if mask_error != .None {
+		return "", mask_error
+	}
+	flipped, flipped_error := const_sub(mask, wrapped, out, scratch)
+	if flipped_error != .None {
+		return "", flipped_error
+	}
+	if !signed {
+		return flipped, .None
+	}
+	half := make([]u8, 48, scratch)
+	defer delete(half, scratch)
+	half_pow, half_error := const_shr(two_pow, "1", half, scratch)
+	if half_error != .None {
+		return "", half_error
+	}
+	order, order_error := const_cmp(flipped, half_pow, scratch)
+	if order_error != .None {
+		return "", order_error
+	}
+	if order < 0 {
+		return flipped, .None
+	}
+	return const_sub(flipped, two_pow, out, scratch)
+}
+
+// Classification of a float-bits payload for constant folding.
+Float_Class :: enum {
+	Zero,
+	Subnormal,
+	Normal,
+	Inf,
+	Nan,
+}
+
+// Splits a payload into its class and sign. Widths are 16, 32, or 64.
+@(require_results)
+const_float_classify :: proc(payload: u64, width: u16) -> (class: Float_Class, negative: bool, error: Error) {
+	mbits, ebits: int
+	switch width {
+	case 16:
+		mbits, ebits = 10, 5
+	case 32:
+		mbits, ebits = 23, 8
+	case 64:
+		mbits, ebits = 52, 11
+	case:
+		return .Zero, false, .Invalid_Kind
+	}
+	negative = (payload >> u64(mbits + ebits) & 1) == 1
+	raw := int(payload >> u64(mbits)) & (int(u64(1) << uint(ebits)) - 1)
+	fraction := payload & ((u64(1) << u64(mbits)) - 1)
+	if raw == (1 << uint(ebits)) - 1 {
+		if fraction == 0 {
+			return .Inf, negative, .None
+		}
+		return .Nan, negative, .None
+	}
+	if raw == 0 {
+		if fraction == 0 {
+			return .Zero, negative, .None
+		}
+		return .Subnormal, negative, .None
+	}
+	return .Normal, negative, .None
+}
+
+// Exact canonical rational text of a finite payload. Infinities and NaNs
+// fail; signed zeros map to "0" and callers preserve the sign.
+@(require_results)
+const_float_to_rational :: proc(payload: u64, width: u16, out: []u8, scratch: mem.Allocator) -> (string, Error) {
+	context.allocator = scratch
+	mbits, ebits, bias: int
+	switch width {
+	case 16:
+		mbits, ebits, bias = 10, 5, 15
+	case 32:
+		mbits, ebits, bias = 23, 8, 127
+	case 64:
+		mbits, ebits, bias = 52, 11, 1023
+	case:
+		return "", .Invalid_Kind
+	}
+	raw := int(payload >> u64(mbits)) & (int(u64(1) << uint(ebits)) - 1)
+	fraction := payload & ((u64(1) << u64(mbits)) - 1)
+	if raw == (1 << uint(ebits)) - 1 {
+		return "", .Invalid_Value
+	}
+	mantissa := fraction
+	shift: int
+	if raw == 0 {
+		shift = 1 - bias - mbits
+	} else {
+		mantissa |= u64(1) << u64(mbits)
+		shift = raw - bias - mbits
+	}
+	digits: [24]u8
+	coefficient := render_u64(mantissa, digits[:])
+	if shift >= 0 {
+		count: [8]u8
+		return const_shl(coefficient, render_u64(u64(shift), count[:]), out, scratch)
+	}
+	power := make([]u8, 384, scratch)
+	defer delete(power, scratch)
+	count: [8]u8
+	two_pow, power_error := const_shl("1", render_u64(u64(-shift), count[:]), power, scratch)
+	if power_error != .None {
+		return "", power_error
+	}
+	return const_div(coefficient, two_pow, out, scratch)
+}
+
+// Canonical quiet NaN: sign set with the leading mantissa bit, matching
+// the reference's constant-folded NaN payloads.
+@(require_results)
+const_float_nan :: proc(width: u16) -> (u64, Error) {
+	switch width {
+	case 16:
+		return (u64(1) << 15) | (u64(0x1F) << 10) | (u64(1) << 9), .None
+	case 32:
+		return (u64(1) << 31) | (u64(0xFF) << 23) | (u64(1) << 22), .None
+	case 64:
+		return (u64(1) << 63) | (u64(0x7FF) << 52) | (u64(1) << 51), .None
+	}
+	return 0, .Invalid_Kind
+}
+
+// Signed zero payload: only the sign bit when negative.
+@(require_results)
+const_float_zero :: proc(negative: bool, width: u16) -> (u64, Error) {
+	switch width {
+	case 16:
+		if negative {
+			return u64(1) << 15, .None
+		}
+		return 0, .None
+	case 32:
+		if negative {
+			return u64(1) << 31, .None
+		}
+		return 0, .None
+	case 64:
+		if negative {
+			return u64(1) << 63, .None
+		}
+		return 0, .None
+	}
+	return 0, .Invalid_Kind
+}
+
+// Infinity payload with the requested sign.
+@(require_results)
+const_float_inf :: proc(negative: bool, width: u16) -> (u64, Error) {
+	switch width {
+	case 16:
+		if negative {
+			return (u64(1) << 15) | (u64(0x1F) << 10), .None
+		}
+		return (u64(0x1F) << 10), .None
+	case 32:
+		if negative {
+			return (u64(1) << 31) | (u64(0xFF) << 23), .None
+		}
+		return (u64(0xFF) << 23), .None
+	case 64:
+		if negative {
+			return (u64(1) << 63) | (u64(0x7FF) << 52), .None
+		}
+		return (u64(0x7FF) << 52), .None
+	}
+	return 0, .Invalid_Kind
+}
+
 @(private="package", require_results)
 map_big_error :: proc(err: big.Error) -> Error {
 	#partial switch err {

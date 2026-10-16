@@ -1,0 +1,94 @@
+# Operator checking
+
+Reference: `odin` dev-2026-10-nightly:84bc3fc. Probes live outside the
+repo under `/tmp/refbang`, `/tmp/reffloat`, `/tmp/refinf`, `/tmp/refdiv`,
+`/tmp/refmix`–`/tmp/refmix3`, `/tmp/refbools`, `/tmp/refmisc`–`/tmp/refmisc4`,
+`/tmp/refrun`, and `/tmp/op1`–`/tmp/opN`.
+
+`src/semantic/operator.odin` checks binary and unary expressions over
+classified `Operand` sides. `check_binary` dispatches on the operator
+spelling to arithmetic, remainder, shift, bitwise, logical, and
+comparison checkers; `check_unary` dispatches `+ - ! ~`. Both folds
+record canonical constants from `constant.odin` when both sides are
+constant. Violations report `SEM009` (binary) and `SEM010` (unary).
+Typed operands never convert implicitly; untyped operands convert on
+use, never into enums.
+
+## Typed float overflow
+
+A finite exact result that overflows the target width rounds to a
+signed infinity instead of failing: `big : f32 : 3.402823466e38` plus
+itself checks clean and reads back `0x7F800000`, and the negated sum
+reads `0xFF800000`. Untyped overflow is still a conversion failure at
+the typed use (`Cannot convert numeric value ... to 'f32' from
+'untyped float'`), because untyped constants keep exact rationals until
+conversion. Division by zero stays an error in every domain, including
+`0.0 / 0.0` (`Division by zero not allowed`).
+
+`inf - inf` folds to the reference's negative quiet NaN bit pattern
+(`0xFFC00000` for 32 bits, sign bit plus quiet bit set, probed with
+`transmute(u32)`). `-0.0 + -0.0` stays `-0.0`; `1.0 + -1.0` is `+0.0`.
+NaN never equals, not even itself.
+
+## Boolean routing
+
+Booleans participate in unification; they are not rejected up front.
+The routing follows the typedness of each side:
+
+- Both sides boolean: arithmetic reports `Operator '<op>' is only
+  allowed with numeric expressions.`, remainder reports
+  `Operator '%' is only allowed with integers.`, and `==`/`!=` fold
+  (`true == b` holds). Ordered comparisons of booleans fail with
+  `Operator '<op>' is not defined between booleans.`
+- Typed boolean with an untyped value: the untyped side converts toward
+  `bool` and the failure names it (`Cannot convert untyped value '1'
+  to 'bool' from 'untyped integer'.`). The reverse direction converts
+  the untyped boolean toward the typed domain (`Cannot convert untyped
+  value 'true' to 'i32' from 'untyped bool'.`).
+- Untyped boolean with an untyped number: the boolean converts toward
+  the other kind (`... to 'untyped integer' ...`, `... to 'untyped
+  float' ...` for `true % 1.5`).
+- Typed boolean with a typed non-boolean: `Mismatched types in binary
+  expression.` (`b + i`, `b % i`).
+
+Shifts convert untyped boolean sides the same way (`true << 1` and
+`1 << true` both report the untyped-integer conversion); typed boolean
+sides keep the shifted-operand and unsigned-count diagnostics.
+
+## Deliberate diagnostic deltas
+
+Severity, location, ordering, and failure partitions match the reference
+in every probed case. Wording differs where the reference quotes
+expression source text or a full type spelling, which needs a source
+view and a type printer the checker does not have yet:
+
+- `b + i` reference: `Mismatched types in binary expression 'b + i' :
+  'bool' vs 'i32'`. Ours drops the expression and type spellings.
+- `b == i` reference: `Cannot compare expression. Mismatched types
+  'bool' and 'i32'.` Ours reports the shared mismatch diagnostic.
+- `b + 1` reference appends `, got 1` to the conversion: `Cannot
+  convert '1' to 'bool' from 'untyped integer', got 1`. Ours uses the
+  shared conversion wording without the restated value.
+- Shift amount errors name the operand (`Shift amount 'b' must be an
+  unsigned integer`, `Shifted operand 'b' must be an integer`). Ours
+  uses the operand-neutral shift diagnostics.
+- Unary `-`/`+` on booleans name the value (`Operator '-' is not
+  allowed with 'true'`). Ours uses the shared numeric-expressions
+  wording under `SEM010`.
+- `!5` matches exactly: `Operator '!' is only allowed on boolean
+  expressions.`
+
+## Intentional strictness
+
+`1.5 << 1` and `1 << 1.5` pass the reference checker and then crash its
+LLVM backend. Our shift checker rejects float sides with the
+shifted-operand diagnostic instead of accepting a program the backend
+cannot compile.
+
+## Tests
+
+Seventeen operator tests pin untyped folding, typed conversion,
+division by zero, unsigned shift counts, bitwise and complement shapes,
+exact float folding (including overflow to infinity and NaN payloads),
+cross-domain comparison, enum domains, unary shapes, boolean logic,
+bad shapes, and the four boolean-routing partitions above.

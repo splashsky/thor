@@ -194,6 +194,13 @@ vocabulary only when ownership, consumers, and failure behavior can be tested.
 
 ## 4. Complete language checking and compile-time evaluation
 
+Operator slice done in `operator-checking.md` and
+`src/semantic/operator.odin`: binary/unary checking with exact folding,
+reference-probed boolean routing, conversion diagnostics, typed-float
+overflow to signed infinity, and `SEM009`/`SEM010` violations with
+documented wording deltas. Seventeen operator tests; semantic suite
+66/66. Selectors, indexing, casts, calls, and statements stay open.
+
 - [ ] Check expression types, operators, implicit conversions, selectors,
   addressability, dereference, index/slice/matrix operations, casts/transmutes,
   type assertions, optional results, and contextual composite literals.

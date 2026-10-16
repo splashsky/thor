@@ -222,7 +222,7 @@ artifact_type :: proc(artifact: Artifact, kind: Type_Kind) -> (Type_ID, Error) {
 	if data_error != .None {
 		return 0, data_error
 	}
-	if kind != .Void && kind != .Boolean {
+	if kind != .Void && kind != .Boolean && kind != .String {
 		return 0, .Invalid_Kind
 	}
 	return append_type(data, Type_Info{kind = kind})
@@ -280,6 +280,16 @@ artifact_constant_text :: proc(artifact: Artifact, type: Type_ID, kind: Constant
 	return Constant_ID(len(data.constants)), .None
 }
 
+// Records a boolean constant from its canonical text, "true" or "false".
+// Type 0 means unconstrained; the checker assigns a type before lowering.
+@(require_results)
+artifact_constant_boolean :: proc(artifact: Artifact, type: Type_ID, text: string) -> (Constant_ID, Error) {
+	if text != "true" && text != "false" {
+		return 0, .Invalid_Value
+	}
+	return artifact_constant_text(artifact, type, .Boolean, text)
+}
+
 // Records a floating-point bit pattern with its width. Widths are 16, 32,
 // or 64 from 4, 8, or 16 hexadecimal digits; the type is always explicit,
 // never unconstrained.
@@ -307,6 +317,9 @@ artifact_constant_bits :: proc(artifact: Artifact, type: Type_ID, width: u16, pa
 
 @(private="package", require_results)
 valid_constant_text :: proc(kind: Constant_Kind, text: string) -> bool {
+	if kind == .Boolean {
+		return text == "true" || text == "false"
+	}
 	if kind == .Integer {
 		return valid_canonical_int(text)
 	}
@@ -439,7 +452,7 @@ constant_text :: proc "contextless" (artifact: Artifact, id: Constant_ID) -> (st
 		return "", .Invalid_Constant
 	}
 	constant := data.constants[int(id) - 1]
-	if constant.kind != .Integer && constant.kind != .Rational {
+	if constant.kind != .Integer && constant.kind != .Rational && constant.kind != .Boolean {
 		return "", .Invalid_Kind
 	}
 	if u64(constant.text_off) + u64(constant.text_len) > u64(len(data.pool)) {
@@ -548,7 +561,7 @@ validate_artifact :: proc "contextless" (data: ^Artifact_Data) -> Error {
 		return error
 	}
 	for constant in data.constants {
-		if constant.kind < .Empty || constant.kind > .Float_Bits {
+		if constant.kind < .Empty || constant.kind > .Boolean {
 			return .Invalid_Kind
 		}
 		switch constant.kind {
@@ -556,7 +569,7 @@ validate_artifact :: proc "contextless" (data: ^Artifact_Data) -> Error {
 			if constant.text_len != 0 {
 				return .Dangling_Reference
 			}
-		case .Integer, .Rational:
+		case .Integer, .Rational, .Boolean:
 			if u64(constant.text_off) + u64(constant.text_len) > u64(len(data.pool)) {
 				return .Dangling_Reference
 			}

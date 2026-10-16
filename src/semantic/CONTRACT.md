@@ -72,6 +72,19 @@ slices, maps, and procedures have lowering-owned representations and
 fail layout here. Construction errors carry no span; drivers attach
 expression sites when rendering diagnostics.
 
+Operators check over classified operand sides borrowed for the call:
+`check_binary` and `check_unary` take artifact-owned constants and types
+plus caller-owned diagnostic buffers, retain nothing, and return folded
+constants only when both sides are constant. Typed operands never
+convert implicitly; untyped operands convert on use, never into enums.
+Finite typed-float results that overflow the width round to a signed
+infinity, while untyped overflow fails at the typed conversion. Boolean
+sides unify by typedness: pairs fold equality and reject ordering,
+typed-against-untyped converts the untyped side toward the other domain,
+and typed clashes mismatch. Binary violations report `SEM009` and unary
+violations `SEM010`; diagnostic wording that quotes reference source or
+type spellings is a documented delta in `operator-checking.md`.
+
 Allowed dependencies are defined in `config/architecture.json`. Public additions
 must update this contract, declare allocation and lifetime rules, and include
 focused producer/consumer tests. Internal declarations are package-private.
