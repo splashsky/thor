@@ -1,6 +1,446 @@
 {
   "cases": [
     {
+      "id": "foreign_body_local_nested_bindings",
+      "category": "foreign_bodies",
+      "path": "cases/foreign_body_local_nested_bindings",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "foreign_body_inactive_label_if",
+      "category": "foreign_body_error",
+      "path": "cases/foreign_body_inactive_label_if",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "You cannot use an if statement in the file scope",
+      "diagnostic_position": {"offset": 41, "line": 2, "column": 29},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "foreign_body_when_chain",
+      "category": "foreign_bodies",
+      "path": "cases/foreign_body_when_chain",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "foreign_body_when_do",
+      "category": "foreign_bodies",
+      "path": "cases/foreign_body_when_do",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "foreign_body_when_else_do_separated",
+      "category": "foreign_bodies",
+      "path": "cases/foreign_body_when_else_do_separated",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "foreign_body_when_inactive_call",
+      "category": "foreign_bodies",
+      "path": "cases/foreign_body_when_inactive_call",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "foreign_body_when_inactive_constant",
+      "category": "foreign_bodies",
+      "path": "cases/foreign_body_when_inactive_constant",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "foreign_body_when_inactive_initializer",
+      "category": "foreign_bodies",
+      "path": "cases/foreign_body_when_inactive_initializer",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "foreign_body_when_inactive_body",
+      "category": "foreign_bodies",
+      "path": "cases/foreign_body_when_inactive_body",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "foreign_body_when_do_call",
+      "category": "foreign_bodies",
+      "path": "cases/foreign_body_when_do_call",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "foreign_body_when_do_type",
+      "category": "foreign_bodies",
+      "path": "cases/foreign_body_when_do_type",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "foreign_body_inactive_signature",
+      "category": "foreign_bodies",
+      "path": "cases/foreign_body_inactive_signature",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "foreign_body_local_when_if",
+      "category": "foreign_bodies",
+      "path": "cases/foreign_body_local_when_if",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "foreign_body_local_when_return",
+      "category": "foreign_bodies",
+      "path": "cases/foreign_body_local_when_return",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "foreign_body_local_when_call",
+      "category": "foreign_bodies",
+      "path": "cases/foreign_body_local_when_call",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "foreign_body_inactive_break",
+      "category": "foreign_bodies",
+      "path": "cases/foreign_body_inactive_break",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "foreign_body_inactive_continue",
+      "category": "foreign_bodies",
+      "path": "cases/foreign_body_inactive_continue",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "foreign_body_inactive_fallthrough",
+      "category": "foreign_bodies",
+      "path": "cases/foreign_body_inactive_fallthrough",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "foreign_body_active_call",
+      "category": "foreign_bodies",
+      "path": "cases/foreign_body_active_call",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "foreign_body_scope_runtime",
+      "category": "foreign_bodies",
+      "path": "cases/foreign_body_scope_runtime",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "13\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "foreign_body_selection_runtime",
+      "category": "foreign_bodies",
+      "path": "cases/foreign_body_selection_runtime",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "17\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "foreign_body_signature_only",
+      "category": "foreign_body_error",
+      "path": "cases/foreign_body_signature_only",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Only procedures and variables are allowed to be in a foreign block",
+      "diagnostic_position": {
+        "offset": 22,
+        "line": 2,
+        "column": 10
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "foreign_body_when_inactive_if",
+      "category": "foreign_body_error",
+      "path": "cases/foreign_body_when_inactive_if",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "You cannot use an if statement in the file scope",
+      "diagnostic_position": {
+        "offset": 34,
+        "line": 2,
+        "column": 22
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "foreign_body_when_inactive_return",
+      "category": "foreign_body_error",
+      "path": "cases/foreign_body_when_inactive_return",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "You cannot use a return statement in the file scope",
+      "diagnostic_position": {
+        "offset": 40,
+        "line": 2,
+        "column": 28
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "foreign_body_when_active_constant",
+      "category": "foreign_body_error",
+      "path": "cases/foreign_body_when_active_constant",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Only procedures and variables are allowed to be in a foreign block",
+      "diagnostic_position": {
+        "offset": 33,
+        "line": 2,
+        "column": 21
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "foreign_body_when_active_initializer",
+      "category": "foreign_body_error",
+      "path": "cases/foreign_body_when_active_initializer",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A foreign variable declaration cannot have a default value",
+      "diagnostic_position": {
+        "offset": 33,
+        "line": 2,
+        "column": 21
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "foreign_body_when_active_body",
+      "category": "foreign_body_error",
+      "path": "cases/foreign_body_when_active_body",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A foreign procedure cannot have a body",
+      "diagnostic_position": {
+        "offset": 42,
+        "line": 2,
+        "column": 30
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "foreign_body_attr_when",
+      "category": "foreign_body_error",
+      "path": "cases/foreign_body_attr_when",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected a value or foreign declaration after an attribute",
+      "diagnostic_position": {
+        "offset": 26,
+        "line": 2,
+        "column": 14
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "foreign_body_attr_call",
+      "category": "foreign_body_error",
+      "path": "cases/foreign_body_attr_call",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected a value or foreign declaration after an attribute",
+      "diagnostic_position": {
+        "offset": 26,
+        "line": 2,
+        "column": 14
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "foreign_body_attr_empty",
+      "category": "foreign_body_error",
+      "path": "cases/foreign_body_attr_empty",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected a value or foreign declaration after an attribute",
+      "diagnostic_position": {
+        "offset": 26,
+        "line": 2,
+        "column": 14
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "foreign_body_inactive_syntax",
+      "category": "foreign_body_error",
+      "path": "cases/foreign_body_inactive_syntax",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected 'identifier', got 'integer'",
+      "diagnostic_position": {
+        "offset": 36,
+        "line": 2,
+        "column": 24
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "foreign_body_active_signature",
+      "category": "foreign_body_error",
+      "path": "cases/foreign_body_active_signature",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Undeclared name: missing",
+      "diagnostic_position": {
+        "offset": 43,
+        "line": 2,
+        "column": 31
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "foreign_body_local_foreign_if",
+      "category": "foreign_body_error",
+      "path": "cases/foreign_body_local_foreign_if",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Foreign blocks only allow procedure and variable declarations",
+      "diagnostic_position": {
+        "offset": 35,
+        "line": 2,
+        "column": 23
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "foreign_body_inactive_defer",
+      "category": "foreign_body_error",
+      "path": "cases/foreign_body_inactive_defer",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "You cannot use a defer statement in the file scope",
+      "diagnostic_position": {
+        "offset": 34,
+        "line": 2,
+        "column": 22
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "foreign_body_inactive_for",
+      "category": "foreign_body_error",
+      "path": "cases/foreign_body_inactive_for",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "You cannot use a for statement in the file scope",
+      "diagnostic_position": {
+        "offset": 34,
+        "line": 2,
+        "column": 22
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "foreign_body_inactive_switch",
+      "category": "foreign_body_error",
+      "path": "cases/foreign_body_inactive_switch",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "You cannot use a switch statement in the file scope",
+      "diagnostic_position": {
+        "offset": 34,
+        "line": 2,
+        "column": 22
+      },
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "foreign_empty_block",
       "category": "foreign_declarations",
       "path": "cases/foreign_empty_block",

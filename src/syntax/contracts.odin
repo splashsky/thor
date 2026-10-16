@@ -138,6 +138,8 @@ Kind :: enum {
 	Foreign_Block_Declaration,
 	Foreign_Path_List,
 	Foreign_Body_Region,
+	Foreign_Declaration_Block,
+	Foreign_Value_Declaration,
 	Invalid,
 }
 

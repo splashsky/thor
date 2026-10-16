@@ -93,8 +93,9 @@ unmeasured; no compiler CLI, semantic checker, or machine emitter is supplied he
 
 ## Next sequence
 
-Expand foreign-body declaration grammar and its nested attribute/'when' rules,
-then directives, complex mixed fields, and complete compilation-unit authorization.
+Foreign-body declaration grammar and its nested attribute/'when' rules now have
+an explicit entry; see `foreign-bodies.md`. Expand directives, complex mixed
+fields, and complete compilation-unit authorization.
 Retain separate literal/path/file policy and explicit semantic resolution, ABI,
 checking, initialization, and symbol/library provenance. Establish typed IR with
 default first-class reachability/DCE alongside an explicit target before encoding.

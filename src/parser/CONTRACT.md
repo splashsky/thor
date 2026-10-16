@@ -186,6 +186,65 @@ library resolution, permitted placement, ABI/conventions, foreign definitions,
 initializers, linking, and roots/dependencies remain separate obligations. No host
 library, platform, calling convention, liveness root, or target default is inferred.
 
+## Foreign declaration bodies
+
+`measure_foreign_body` and `parse_foreign_body` consume the exact braced range of
+a `Foreign_Body_Region`, borrowing the authentic full normalized stream and source.
+They require explicit `Foreign_Body_Scope.File` or `.Procedure`, describing the
+enclosing placement, never a target or inferred host policy. Other enum values
+return `Expression_Error.Invalid_Context` before inspecting input or touching
+scratch/outputs. Valid calls share the grammar workspace's exclusive access,
+four explicit allocations, token/count bounds, call-only immutable borrows,
+no-alias rule, cancellation between calls, deterministic allocation-free parsing,
+two-pass sizing, and failure-atomic publication. The selection excludes EOF and
+any following separator. Missing braces are source findings, not API failures.
+
+`Foreign_Body_Result` reports exact node/diagnostic counts, remaining `region_count`,
+artifact-local `body`, supplied `scope`, and `has_errors`. Successful measurement,
+publication, and short-output results retain scope; an invalid-context result has
+no meaningful source counts or scope. Upstream errors are never cleared. Output
+has the full file wrapper, exact selected `Foreign_Body_Region`, and its parsed
+`Foreign_Declaration_Block` at node three when present. Missing braces recover;
+unexpected trailing tokens form an `Invalid` tail with a finding. Consumers keep
+the result, placement, header/library association, and findings independently of
+immutable tree storage. No header IDs are reused in the body artifact.
+
+Direct items accept `Foreign_Value_Declaration`, `When_Statement`, attribute-wrapped
+declarations, and empty statements. Invalid direct statements remain in recovery
+with `PAR116`. `Foreign_Value_Declaration` shares the local declaration's ordered
+prefix/name-list/colon/type/initializer/value-list roles but retains foreign scope.
+Types, constant values, initializers, procedure bodies or missing '---', required
+attribute policies, and symbol/library resolution require separate semantic checks;
+grammar does not apply those checks eagerly to inactive branches.
+
+'when' retains every condition, braced/'do' body, alternative and nested chain.
+Its branch bodies use ordinary statement layouts with foreign declaration roles,
+not the direct-item restriction. This preserves the reference distinction between
+direct items and conditional contents. File placement reports `PAR117` for 'if',
+'for', 'switch', 'return', 'defer', and ordinary bare blocks even in inactive
+branches. Those constructs inside procedure-level branches do not receive file
+findings. Break/continue/fallthrough and expressions retain separate checking
+obligations; they are not generically rejected by file placement. Branch selection
+and semantic handling of non-declaration items require explicit foreign context.
+Required syntax checking cannot be inferred from selected branches or liveness.
+
+Private statement frames carry exclusive direct/conditional placement contexts.
+Attribute attachment and conditional children receive explicit contexts; shared
+loop, switch, defer, and label children preserve those contexts too. Shared
+block construction bypasses ordinary bare-block placement checks only for actual
+body containers. Nested procedure bodies remain counted regions and consume their
+own ordinary body entry, which resets procedure context. No global file/foreign
+mode or hidden library/checking policy crosses grammar calls.
+
+`PAR118` covers outer foreign-body braces and `PAR119` trailing body tokens.
+Conditional/list/attribute/value findings retain their existing codes. Imports,
+nested foreign declarations, directives and opaque operands retain whole-body
+handoff, a zero body ID, and one counted region, discarding provisional findings
+while preserving upstream errors and supplied placement. Nested procedure regions
+remain counted in parsed bodies. Neither a clean body nor zero remaining regions
+discharges literal validation, selected-declaration checking, effects/ABI, scope,
+symbol/library dependencies, roots, or default reachability/DCE obligations.
+
 ## Operator expressions
 
 `Expression_Workspace` is an opaque, exclusively mutable scratch owner.

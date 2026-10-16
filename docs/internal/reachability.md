@@ -44,6 +44,11 @@ required unused signature/path checks and checks suppressed by inactive 'when'.
 See `foreign-declarations.md`. Track symbol-to-library dependencies and checking/
 selection provenance independently; a foreign declaration is not an unconditional
 link root or permission to ignore errors.
+Foreign-body fixtures additionally distinguish eager file placement/attribute
+syntax findings from selection-dependent declaration checks and ignored conditional
+non-declarations, including an unchecked active call. See `foreign-bodies.md`.
+Retain placement and foreign selection provenance before creating checking,
+effect, or symbol/library edges; apparent syntax alone cannot decide them.
 
 ## Current sequencing
 

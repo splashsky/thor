@@ -41,5 +41,5 @@ label_start :: proc(data: ^Expression_Data, frame: ^Expression_Frame, list: int,
 	children := [?]int{s.prefix, name, s.colon}
 	s.names = expression_node(data, .Label_Declaration, frame.start, data.position, children[:])
 	frame.phase = .Statement_Label
-	statement_push(data)
+	statement_push(data, scope = s.scope)
 }

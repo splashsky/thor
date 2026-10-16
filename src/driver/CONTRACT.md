@@ -33,6 +33,24 @@ unconditional retention nor permission to skip validation. Library/path resoluti
 scope, conventions, target ABI, symbol names, address escapes, effects/traps, and
 roots/dependencies must be explicit before lowering or default reachability/DCE.
 
+The foreign-body entry consumes an exact header body range into a separate owned
+artifact. The driver supplies enclosing file/procedure placement explicitly and
+retains the returned scope along with header/library/source/range association.
+Direct-item grammar, placement findings, selected 'when' semantics, declaration
+policy, literal values, nested procedure-body regions, and symbol/library/ABI
+obligations remain distinct. All branches retain syntax; a literal condition grants
+no pruning or diagnostic permission. The reference can leave non-declaration items
+inside foreign 'when' unchecked, even in an active branch; do not impose ordinary
+statement semantics or infer executable effects from written syntax alone.
+
+Attribute and body literals decode through authentic raw origins into caller-owned
+buffers. Foreign-body and ordinary procedure-body artifacts keep independent IDs;
+the ordinary body entry resets context instead of inheriting foreign placement.
+Releasing header/body/source/scratch owners cannot change independent trees or
+decoded buffers. Opaque whole-body handoffs retain placement and counted grammar
+obligations. Zero regions cannot authorize semantic success, library retention,
+root creation, or default DCE removal.
+
 Procedure signatures can publish a nonzero expression/type handle with counted
 token-only body regions. The driver retains signature findings and every body
 obligation; only statement/body grammar can discharge those regions. A clean

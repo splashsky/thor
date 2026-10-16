@@ -67,6 +67,17 @@ Foreign_Result :: struct {
 	has_errors: bool,
 }
 
+Foreign_Body_Scope :: enum {File, Procedure}
+
+Foreign_Body_Result :: struct {
+	node_count: int,
+	diagnostic_count: int,
+	region_count: int,
+	body: syntax.Node_ID,
+	scope: Foreign_Body_Scope,
+	has_errors: bool,
+}
+
 Expression_Error :: enum {
 	None,
 	Invalid_Source,
@@ -79,4 +90,5 @@ Expression_Error :: enum {
 	Insufficient_Workspace,
 	Insufficient_Buffers,
 	Too_Large,
+	Invalid_Context,
 }

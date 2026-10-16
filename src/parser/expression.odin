@@ -61,7 +61,7 @@ Expression_Frame :: struct {
 }
 
 @(private="package")
-Grammar_Context :: enum {Value, Type, Body, Foreign}
+Grammar_Context :: enum {Value, Type, Body, Foreign, Foreign_Body_File, Foreign_Body_Procedure}
 
 @(private="package")
 Expression_Data :: struct {
@@ -208,7 +208,14 @@ expression_peek :: proc "contextless" (data: ^Expression_Data) -> lexer.Kind {
 
 @(private="package")
 expression_parse :: proc(data: ^Expression_Data, snapshot: source.Snapshot) {
-	if data.entry == .Foreign {
+	if data.entry == .Foreign_Body_File || data.entry == .Foreign_Body_Procedure {
+		if expression_peek(data) != .Open_Brace {
+			expression_message(data, "PAR118", "The foreign declaration body needs an opening '{'.", "Enclose the declarations in braces.")
+			return
+		}
+		scope := Statement_Context.Foreign_File if data.entry == .Foreign_Body_File else Statement_Context.Foreign_Procedure
+		statement_block_push(data, scope)
+	} else if data.entry == .Foreign {
 		expression_push(data, 0, false, false)
 		data.frames[data.depth - 1].phase = .Foreign_Start
 	} else if data.entry == .Body {
@@ -400,7 +407,9 @@ measure_grammar :: proc(snapshot: source.Snapshot, tokens: []Input_Token, range:
 		expression = expression_node(data, .Region, int(range.start), int(range.end))
 	} else {
 		if data.position < data.end {
-			if entry == .Foreign {
+			if entry == .Foreign_Body_File || entry == .Foreign_Body_Procedure {
+				expression_message(data, "PAR119", "Unexpected tokens follow the foreign declaration body.", "End the body at its closing '}'.")
+			} else if entry == .Foreign {
 				expression_message(data, "PAR115", "Unexpected tokens follow the foreign declaration.", "End the declaration after its path or closing '}'.")
 			} else if entry == .Body {
 				expression_message(data, "PAR053", "Unexpected tokens follow the statement body.", "End the body at its closing '}'.")
@@ -420,6 +429,7 @@ measure_grammar :: proc(snapshot: source.Snapshot, tokens: []Input_Token, range:
 	case .Type: region_kind = .Type_Region
 	case .Body: region_kind = .Body_Region
 	case .Foreign: region_kind = .Declaration_Region
+	case .Foreign_Body_File, .Foreign_Body_Procedure: region_kind = .Foreign_Body_Region
 	}
 	data.root = expression_node(data, region_kind, int(range.start), int(range.end), children[:])
 	data.result.node_count = data.used + 1

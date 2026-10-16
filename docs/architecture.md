@@ -44,6 +44,12 @@ blocks carry counted declaration-body regions, distinct from statement bodies.
 The driver keeps grammar, literal/path policy, context, resolution, explicit ABI,
 and linking/liveness obligations separate. Unused library omission cannot suppress
 required path/signature checks or create guessed retention roots.
+Foreign-body grammar uses explicit enclosing file/procedure placement and private
+per-frame direct/conditional contexts. Ordered foreign declarations, attributes,
+and every 'when' branch retain provenance; direct-item restrictions and selected
+semantic checking remain distinct. Nested procedure bodies consume their own
+entry and reset context. Library association stays with the driver, and syntax
+does not infer executable effects or checking from apparent branch selection.
 
 Operator expression parsing uses an explicitly allocated reusable scratch owner,
 then publishes preorder syntax through caller buffers. Its grammar-region count,

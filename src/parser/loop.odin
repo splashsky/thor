@@ -45,7 +45,7 @@ loop_start :: proc(data: ^Expression_Data, frame: ^Expression_Frame) {
 		frame.phase = .Loop_Iteration
 		expression_push(data, 1, false, true, header_context = true, stop_in = true)
 	} else if !loop_body_token(expression_peek(data)) && expression_peek(data) != .Semicolon {
-		statement_push(data, true, true, true)
+		statement_push(data, true, true, true, frame.statement.scope)
 	}
 }
 
@@ -59,7 +59,7 @@ loop_body_start :: proc(data: ^Expression_Data, frame: ^Expression_Frame, snapsh
 	frame.phase = .Loop_Body
 	kind := expression_peek(data)
 	if kind == .Open_Brace {
-		statement_push(data)
+		statement_block_push(data, frame.statement.scope)
 	} else if kind == .Kw_Do {
 		l.do_start = data.position
 		l.do_operator = expression_node(data, .Operator, data.position, data.position + 1)
@@ -74,12 +74,12 @@ loop_body_start :: proc(data: ^Expression_Data, frame: ^Expression_Frame, snapsh
 		if expression_peek(data) == .EOF || expression_peek(data) == .Close_Brace {
 			expression_message(data, "PAR060", "A 'do' body needs a statement.", "Write one non-empty statement after 'do'.")
 		} else {
-			statement_push(data)
+			statement_push(data, scope = frame.statement.scope)
 		}
 	} else {
 		expression_message(data, "PAR065", "The loop needs a body.", "Write a body in braces, or use 'do' followed by one statement.")
 		data.returned = 0
-		if kind != .EOF && kind != .Close_Brace {statement_push(data)}
+		if kind != .EOF && kind != .Close_Brace {statement_push(data, scope = frame.statement.scope)}
 	}
 }
 
@@ -99,7 +99,7 @@ loop_after_condition :: proc(data: ^Expression_Data, frame: ^Expression_Frame, s
 		loop_body_start(data, frame, snapshot)
 	} else {
 		frame.phase = .Loop_Post
-		statement_push(data, true, false, true)
+		statement_push(data, true, false, true, frame.statement.scope)
 	}
 }
 
@@ -127,7 +127,7 @@ expression_loop_phase :: proc(data: ^Expression_Data, frame: ^Expression_Frame, 
 			} else {
 				frame.phase = .Loop_Condition
 				iteration := expression_peek(data) == .Identifier && data.position + 1 < data.end && (data.tokens[data.position + 1].kind == .Kw_In || data.tokens[data.position + 1].kind == .Comma)
-				statement_push(data, true, iteration, true)
+				statement_push(data, true, iteration, true, frame.statement.scope)
 			}
 		} else {
 			l.condition = loop_condition(data, initial)

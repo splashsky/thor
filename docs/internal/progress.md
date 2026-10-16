@@ -276,6 +276,19 @@ Verification passes 18 component checks, 291 compiler tests, 25 tooling tests, a
 selection provenance, explicit symbol-to-library edges and roots, address escapes,
 effects, and traps before any retention or removal.
 
+Foreign-body entry points now retain explicit file/procedure placement, ordered
+foreign declarations, attributes, all 'when' branches, and independent nested
+procedure regions. Private per-frame context distinguishes direct items from
+conditional contents; grammar avoids eager selection-dependent foreign policies.
+Recovery, atomic capacities, invalid scope, deep/generated input, cross-entry
+reuse, immutable artifacts, and owned literal buffers cross the public seams.
+Reference cases distinguish required syntax/placement from selected declaration
+checks and ignored foreign conditional statements. See `foreign-bodies.md` for
+scope and evidence. Verification passes 18 component checks, 300 compiler tests,
+25 tooling tests, and 559 reference cases. Default first-class reachability/DCE
+must preserve explicit checking/selection/placement provenance, symbol/library
+dependencies, roots, effects/traps, and address escapes before removal.
+
 Source snapshots own copied names/bytes and line indexes behind opaque handles.
 They validate bounds and map offsets to scalar and byte columns, including EOF,
 CRLF, BOM, combining marks, and malformed bytes. Allocation-failure injection
@@ -292,7 +305,7 @@ Reference and self-test reports validate corpus expectations and harness behavio
 only. Candidate compatibility remains unmeasured until a distinct compiler is
 supplied. The corpus is a seed, not exhaustive evidence of language compliance.
 
-Next extend foreign bodies, directives, and complex mixed field/type forms with
+Next extend directives, file declaration grammar, and complex mixed field/type forms with
 focused grammar and recovery tests before semantics and typed IR.
 Choose and document the first explicit target/ABI before encoding machine code.
 Extend the corpus with each semantic addition. Keep accepted public contracts

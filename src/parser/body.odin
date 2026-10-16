@@ -21,11 +21,15 @@ parse_body :: proc(snapshot: source.Snapshot, tokens: []Input_Token, range: synt
 Statement_List_Role :: enum {Left, Right, Values, Return, Using}
 
 @(private="package")
+Statement_Context :: enum {Procedure, Foreign_File, Foreign_Procedure, Foreign_When_File, Foreign_When_Procedure}
+
+@(private="package")
 Statement_Frame :: struct {
 	prefix, names, colon, type_node, operator, left: int,
 	name_count, list_start, list_first, list_last, list_count, item_start: int,
 	role: Statement_List_Role,
 	header, iteration, loop_header: bool,
+	scope: Statement_Context,
 }
 
 @(private="package", require_results)
@@ -35,12 +39,20 @@ statement_header_separator :: proc "contextless" (data: ^Expression_Data) -> boo
 }
 
 @(private="package")
-statement_push :: proc(data: ^Expression_Data, header := false, iteration := false, loop_header := false) {
+statement_push :: proc(data: ^Expression_Data, header := false, iteration := false, loop_header := false, scope := Statement_Context.Procedure) {
 	expression_push(data, 0, false, false)
 	data.frames[data.depth - 1].phase = .Statement_Start
 	data.frames[data.depth - 1].statement.header = header
 	data.frames[data.depth - 1].statement.iteration = iteration
 	data.frames[data.depth - 1].statement.loop_header = loop_header
+	data.frames[data.depth - 1].statement.scope = scope
+}
+
+@(private="package")
+statement_block_push :: proc(data: ^Expression_Data, scope: Statement_Context) {
+	statement_push(data, scope = scope)
+	data.frames[data.depth - 1].phase = .Statement_Block_Next
+	data.position += 1
 }
 
 @(private="package", require_results)
@@ -104,7 +116,7 @@ statement_declaration_complete :: proc(data: ^Expression_Data, frame: ^Expressio
 		}
 	}
 	children := [?]int{s.prefix, s.names, s.colon, s.type_node, s.operator, values}
-	node := expression_node(data, .Local_Declaration, frame.start, data.position, children[:])
+	node := expression_node(data, .Local_Declaration if s.scope == .Procedure else .Foreign_Value_Declaration, frame.start, data.position, children[:])
 	statement_complete(data, frame, node)
 }
 
@@ -210,6 +222,7 @@ expression_statement_phase :: proc(data: ^Expression_Data, frame: ^Expression_Fr
 			statement_list_start(data, frame, .Left)
 			return true
 		}
+		foreign_file_statement(data, frame, kind)
 		#partial switch kind {
 		case .Open_Brace:
 			data.position += 1
@@ -221,7 +234,7 @@ expression_statement_phase :: proc(data: ^Expression_Data, frame: ^Expression_Fr
 			s.operator = expression_node(data, .Operator, data.position, data.position + 1)
 			data.position += 1
 			frame.phase = .Statement_Defer
-			statement_push(data)
+			statement_push(data, scope = s.scope)
 		case .Kw_Return:
 			s.operator = expression_node(data, .Operator, data.position, data.position + 1)
 			data.position += 1
@@ -276,19 +289,25 @@ expression_statement_phase :: proc(data: ^Expression_Data, frame: ^Expression_Fr
 	case .Statement_Block_Next:
 		if kind == .Close_Brace || kind == .EOF || kind == .Kw_Case {
 			if kind == .Close_Brace {data.position += 1} else {
-				expression_message(data, "PAR047", "The statement body needs a closing '}'.", "Close the block with '}'.")
+				if foreign_direct_context(s.scope) {
+					expression_message(data, "PAR118", "The foreign declaration body needs a closing '}'.", "Close the declarations with '}'.")
+				} else {
+					expression_message(data, "PAR047", "The statement body needs a closing '}'.", "Close the block with '}'.")
+				}
 			}
-			node := expression_list_node(data, .Block_Statement, frame.start, data.position, frame.first)
+			block_kind := syntax.Kind.Foreign_Declaration_Block if foreign_direct_context(s.scope) else syntax.Kind.Block_Statement
+			node := expression_list_node(data, block_kind, frame.start, data.position, frame.first)
 			expression_finish(data, node)
 		} else if data.tokens[data.position].synthetic {
 			data.position += 1
 		} else {
 			frame.phase = .Statement_Block_Append
-			statement_push(data)
+			statement_push(data, scope = s.scope)
 		}
 		return true
 	case .Statement_Block_Append:
 		child := data.returned
+		if foreign_direct_context(s.scope) {foreign_item_check(data, child)}
 		if child != 0 {
 			if frame.last == 0 {frame.first = child} else {data.nodes[frame.last - 1].next = child}
 			frame.last = child

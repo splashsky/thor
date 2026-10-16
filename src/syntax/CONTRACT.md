@@ -66,6 +66,19 @@ These nodes retain full-stream origins and artifact-local IDs without decoded
 paths, library resolution, scope, ABI, target, effects, roots, or liveness policy.
 Generic storage validation cannot authorize foreign body or path semantics.
 
+A token-only `Foreign_Body_Region` in a foreign header is an independent grammar
+obligation. In a foreign-body artifact the same range kind wraps a parsed
+`Foreign_Declaration_Block`. That block includes braces and ordered direct items.
+`Foreign_Value_Declaration` shares the local declaration's prefix/name-list/colon/
+type/initializer/value-list layout, with foreign scope retained as a distinct role.
+Attribute wrappers can attach to these declarations. Conditional branch blocks
+retain ordinary `Block_Statement` layouts and all written branches, with foreign
+declaration children; direct-item restrictions do not flatten into every branch.
+Recovered blocks can contain invalid direct items with separate producer findings.
+Enclosing file/procedure placement is retained in the parser result, and library
+association in driver-owned provenance, not inferred from node shape or names.
+Nested procedure-body regions remain independent ordinary-body obligations.
+
 Expression nodes preserve written operand order. `Identifier_Expression` and
 `Literal_Expression` are leaves; their tokens retain raw origins and spelling.
 `Operator` holds exactly the operator token selected by the parser.
@@ -255,7 +268,8 @@ and node presence. Body results belong to distinct immutable artifacts; consumer
 association with an original region does not make their IDs interchangeable.
 
 `Attributed_Declaration` has `Attribute_List` then the attached `Local_Declaration`
-for valid body input. The list contains written-order `Attribute_Group` children.
+for valid procedure body input, or `Foreign_Value_Declaration` in a foreign body.
+The list contains written-order `Attribute_Group` children.
 A group has '@' operator and either one shorthand `Name` or parenthesized
 `Attribute_Argument_List`. That list has `Attribute_Entry` children, each with name,
 optional '=' operator, and optional value expression. Empty groups have empty

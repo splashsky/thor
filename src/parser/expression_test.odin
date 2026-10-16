@@ -30,7 +30,7 @@ destroy_expression_fixture :: proc(f: ^Expression_Fixture) {
 }
 
 @(private="package", require_results)
-make_expression :: proc(t: ^testing.T, text: string, f: ^Expression_Fixture, allow_ranges := false, upstream_has_errors := false, type_context := false, body_context := false, foreign_context := false) -> bool {
+make_expression :: proc(t: ^testing.T, text: string, f: ^Expression_Fixture, allow_ranges := false, upstream_has_errors := false, type_context := false, body_context := false, foreign_context := false, foreign_body := false, foreign_scope := Foreign_Body_Scope.File) -> bool {
 	snapshot, source_error := source.create_snapshot(1, "input", text, context.allocator)
 	if !testing.expect_value(t, source_error, source.Error.None) {return false}
 	f.snapshot = snapshot
@@ -59,7 +59,11 @@ make_expression :: proc(t: ^testing.T, text: string, f: ^Expression_Fixture, all
 	context.allocator = mem.panic_allocator()
 	required: Expression_Result
 	count_error: Expression_Error
-	if foreign_context {
+	if foreign_body {
+		body_result, body_error := measure_foreign_body(snapshot, f.tokens, f.range, workspace, upstream_has_errors || input.has_errors, foreign_scope)
+		required = {body_result.node_count, body_result.diagnostic_count, body_result.region_count, body_result.body, body_result.has_errors}
+		count_error = body_error
+	} else if foreign_context {
 		foreign_result, foreign_error := measure_foreign(snapshot, f.tokens, f.range, workspace, upstream_has_errors || input.has_errors)
 		required = {foreign_result.node_count, foreign_result.diagnostic_count, foreign_result.region_count, foreign_result.declaration, foreign_result.has_errors}
 		count_error = foreign_error
@@ -83,7 +87,11 @@ make_expression :: proc(t: ^testing.T, text: string, f: ^Expression_Fixture, all
 	context.allocator = mem.panic_allocator()
 	result: Expression_Result
 	parse_error: Expression_Error
-	if foreign_context {
+	if foreign_body {
+		body_result, body_error := parse_foreign_body(snapshot, f.tokens, f.range, workspace, upstream_has_errors || input.has_errors, foreign_scope, f.nodes, f.messages)
+		result = {body_result.node_count, body_result.diagnostic_count, body_result.region_count, body_result.body, body_result.has_errors}
+		parse_error = body_error
+	} else if foreign_context {
 		foreign_result, foreign_error := parse_foreign(snapshot, f.tokens, f.range, workspace, upstream_has_errors || input.has_errors, f.nodes, f.messages)
 		result = {foreign_result.node_count, foreign_result.diagnostic_count, foreign_result.region_count, foreign_result.declaration, foreign_result.has_errors}
 		parse_error = foreign_error

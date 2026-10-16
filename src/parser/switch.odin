@@ -44,7 +44,7 @@ switch_start :: proc(data: ^Expression_Data, frame: ^Expression_Frame) {
 	} else if kind == .Semicolon {
 		expression_message(data, "PAR066", "The switch initializer cannot be empty before ';'.", "Write an initializer, or remove the leading ';'.")
 	} else if kind != .Open_Brace && kind != .Close_Brace && kind != .EOF {
-		statement_push(data, true, true, true)
+		statement_push(data, true, true, true, frame.statement.scope)
 	}
 }
 
@@ -147,7 +147,7 @@ expression_switch_phase :: proc(data: ^Expression_Data, frame: ^Expression_Frame
 				switch_body_start(data, frame)
 			} else {
 				frame.phase = .Switch_Value
-				statement_push(data, true, false, true)
+				statement_push(data, true, false, true, frame.statement.scope)
 			}
 		} else {
 			s.value = switch_value(data, initial)
@@ -190,7 +190,7 @@ expression_switch_phase :: proc(data: ^Expression_Data, frame: ^Expression_Frame
 		} else {
 			expression_message(data, "PAR070", "Only case clauses can appear directly inside a switch body.", "Start a clause with 'case', or move the statement into a case body.")
 			frame.phase = .Switch_Recovery
-			statement_push(data)
+			statement_push(data, scope = frame.statement.scope)
 		}
 		return true
 	case .Switch_Case_Value:
@@ -213,7 +213,7 @@ expression_switch_phase :: proc(data: ^Expression_Data, frame: ^Expression_Frame
 			data.position += 1
 		} else {
 			frame.phase = .Switch_Body_Append
-			statement_push(data)
+			statement_push(data, scope = frame.statement.scope)
 		}
 		return true
 	case .Switch_Body_Append:

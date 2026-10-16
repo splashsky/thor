@@ -44,7 +44,7 @@ conditional_start :: proc(data: ^Expression_Data, frame: ^Expression_Frame, kind
 		conditional_value_start(data, frame)
 	} else {
 		frame.phase = .Conditional_Initial
-		statement_push(data, true)
+		statement_push(data, true, scope = frame.statement.scope)
 	}
 }
 
@@ -62,14 +62,15 @@ conditional_body_start :: proc(data: ^Expression_Data, frame: ^Expression_Frame,
 	c.do_operator = 0
 	if data.position + 1 < data.end && data.tokens[data.position].synthetic && data.tokens[data.position + 1].kind == .Open_Brace {data.position += 1}
 	kind := expression_peek(data)
+	scope := foreign_when_context(frame.statement.scope)
 	frame.phase = .Conditional_Else if alternative else .Conditional_Then
 	if alternative && (kind == .Kw_If || kind == .Kw_When) {
 		if (kind == .Kw_When) != c.is_when {
 			expression_message(data, "PAR058", "The alternative needs the same conditional keyword as its preceding branch.", "Use 'else if' after 'if', or 'else when' after 'when'.")
 		}
-		statement_push(data)
+		statement_push(data, scope = scope)
 	} else if kind == .Open_Brace {
-		statement_push(data)
+		statement_block_push(data, scope)
 	} else if kind == .Kw_Do {
 		c.do_start = data.position
 		c.do_operator = expression_node(data, .Operator, data.position, data.position + 1)
@@ -86,14 +87,14 @@ conditional_body_start :: proc(data: ^Expression_Data, frame: ^Expression_Frame,
 			expression_message(data, "PAR060", "A 'do' body needs a statement.", "Write one non-empty statement after 'do'.")
 			data.returned = 0
 		} else {
-			statement_push(data)
+			statement_push(data, scope = scope)
 		}
 	} else {
 		code := "PAR058" if alternative else "PAR056"
 		expression_message(data, code, "The conditional branch needs a body.", "Write a body in braces, or use 'do' followed by one statement.")
 		data.returned = 0
 		if kind != .Close_Brace && kind != .EOF && kind != .Kw_Else {
-			statement_push(data)
+			statement_push(data, scope = scope)
 		}
 	}
 }
