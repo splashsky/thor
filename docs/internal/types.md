@@ -61,7 +61,8 @@ Record headers and unnamed fields are covered in `record-headers.md`.
 Matrix/bit-set/bit-field syntax is covered in `specialized-types.md`.
 Aggregate header tags are covered in `aggregate-tags.md`.
 Procedure suffix tags are covered in `procedure-tags.md`.
-Parameter prefixes, complex mixed field forms, and directives still retain
+Procedure parameter prefixes are covered in `parameter-prefixes.md`.
+Type directives, complex mixed field forms, and directives still retain
 explicit counted grammar obligations. Expand these and attribute attachment,
 file/package policy, and remaining body grammar before complete parse success.
 Then establish owned semantic values, name/type checking, typed IR with default

@@ -1,6 +1,511 @@
 {
   "cases": [
     {
+      "id": "param_prefix_no_alias_runtime",
+      "category": "parameter_prefixes",
+      "path": "cases/param_prefix_no_alias_runtime",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "12 2\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "param_prefix_const_runtime",
+      "category": "parameter_prefixes",
+      "path": "cases/param_prefix_const_runtime",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "5 9\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "param_prefix_any_int_runtime",
+      "category": "parameter_prefixes",
+      "path": "cases/param_prefix_any_int_runtime",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "14 18\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "param_prefix_by_ptr_runtime",
+      "category": "parameter_prefixes",
+      "path": "cases/param_prefix_by_ptr_runtime",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "7 3 4 1\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "param_prefix_no_broadcast_runtime",
+      "category": "parameter_prefixes",
+      "path": "cases/param_prefix_no_broadcast_runtime",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "9\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "param_prefix_type_prefix",
+      "category": "parameter_prefixes",
+      "path": "cases/param_prefix_type_prefix",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "param_prefix_newline",
+      "category": "parameter_prefixes",
+      "path": "cases/param_prefix_newline",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "param_prefix_c_vararg",
+      "category": "parameter_prefixes",
+      "path": "cases/param_prefix_c_vararg",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "param_prefix_using_enabled",
+      "category": "parameter_prefixes",
+      "path": "cases/param_prefix_using_enabled",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "param_prefix_nested_unused",
+      "category": "parameter_prefixes",
+      "path": "cases/param_prefix_nested_unused",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "param_prefix_second_group_flags",
+      "category": "parameter_prefixes",
+      "path": "cases/param_prefix_second_group_flags",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "param_prefix_const_default_unused",
+      "category": "parameter_prefixes",
+      "path": "cases/param_prefix_const_default_unused",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "param_prefix_duplicate",
+      "category": "parameter_prefix_error",
+      "path": "cases/param_prefix_duplicate",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Multiple '#no_alias' in this field list",
+      "diagnostic_position": {
+        "offset": 41,
+        "line": 2,
+        "column": 29
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "param_prefix_duplicate_using",
+      "category": "parameter_prefix_error",
+      "path": "cases/param_prefix_duplicate_using",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Multiple 'using' in this field list",
+      "diagnostic_position": {
+        "offset": 33,
+        "line": 2,
+        "column": 21
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "param_prefix_unknown",
+      "category": "parameter_prefix_error",
+      "path": "cases/param_prefix_unknown",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Unknown prefix kind '#unknown'",
+      "diagnostic_position": {
+        "offset": 22,
+        "line": 2,
+        "column": 10
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "param_prefix_number",
+      "category": "parameter_prefix_error",
+      "path": "cases/param_prefix_number",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Unknown prefix kind '#42'",
+      "diagnostic_position": {
+        "offset": 22,
+        "line": 2,
+        "column": 10
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "param_prefix_subtype",
+      "category": "parameter_prefix_error",
+      "path": "cases/param_prefix_subtype",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#subtype' is not allowed within this field list",
+      "diagnostic_position": {
+        "offset": 31,
+        "line": 2,
+        "column": 19
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "param_prefix_result_no_alias",
+      "category": "parameter_prefix_error",
+      "path": "cases/param_prefix_result_no_alias",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#no_alias' is not allowed within this field list",
+      "diagnostic_position": {
+        "offset": 36,
+        "line": 2,
+        "column": 24
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "param_prefix_record_no_alias",
+      "category": "parameter_prefix_error",
+      "path": "cases/param_prefix_record_no_alias",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#no_alias' is not allowed within this field list",
+      "diagnostic_position": {
+        "offset": 34,
+        "line": 2,
+        "column": 22
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "param_prefix_no_capture",
+      "category": "parameter_prefix_error",
+      "path": "cases/param_prefix_no_capture",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#no_capture'",
+      "diagnostic_position": {
+        "offset": 33,
+        "line": 2,
+        "column": 21
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "param_prefix_no_alias_int",
+      "category": "parameter_prefix_error",
+      "path": "cases/param_prefix_no_alias_int",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#no_alias' can only be applied to pointer-like type parameters",
+      "diagnostic_position": {
+        "offset": 31,
+        "line": 2,
+        "column": 19
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "param_prefix_no_alias_slice",
+      "category": "parameter_prefix_error",
+      "path": "cases/param_prefix_no_alias_slice",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#no_alias' can only be applied to pointer-like type parameters",
+      "diagnostic_position": {
+        "offset": 31,
+        "line": 2,
+        "column": 19
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "param_prefix_generic_unused",
+      "category": "parameter_prefix_error",
+      "path": "cases/param_prefix_generic_unused",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#no_alias' can only be applied to pointer-like type parameters",
+      "diagnostic_position": {
+        "offset": 31,
+        "line": 2,
+        "column": 19
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "param_prefix_nested_called",
+      "category": "parameter_prefix_error",
+      "path": "cases/param_prefix_nested_called",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#no_alias' can only be applied to pointer-like type parameters",
+      "diagnostic_position": {
+        "offset": 45,
+        "line": 2,
+        "column": 33
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "param_prefix_const_default",
+      "category": "parameter_prefix_error",
+      "path": "cases/param_prefix_const_default",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected a constant value for the argument 'n'",
+      "diagnostic_position": {
+        "offset": 34,
+        "line": 2,
+        "column": 22
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "param_prefix_const_assign",
+      "category": "parameter_prefix_error",
+      "path": "cases/param_prefix_const_assign",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot assign to 'n' which is a procedure parameter",
+      "diagnostic_position": {
+        "offset": 35,
+        "line": 2,
+        "column": 23
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "param_prefix_any_int_type",
+      "category": "parameter_prefix_error",
+      "path": "cases/param_prefix_any_int_type",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must be an integer",
+      "diagnostic_position": {
+        "offset": 30,
+        "line": 2,
+        "column": 18
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "param_prefix_any_int_float",
+      "category": "parameter_prefix_error",
+      "path": "cases/param_prefix_any_int_float",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot assign value 'x' of type 'f32' to 'i32' in a procedure argument",
+      "diagnostic_position": {
+        "offset": 62,
+        "line": 3,
+        "column": 24
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "param_prefix_no_broadcast_scalar",
+      "category": "parameter_prefix_error",
+      "path": "cases/param_prefix_no_broadcast_scalar",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#no_broadcast' disallows automatic broadcasting",
+      "diagnostic_position": {
+        "offset": 62,
+        "line": 3,
+        "column": 16
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "param_prefix_c_vararg_plain",
+      "category": "parameter_prefix_error",
+      "path": "cases/param_prefix_c_vararg_plain",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#c_vararg' can only be applied to variadic type fields",
+      "diagnostic_position": {
+        "offset": 31,
+        "line": 2,
+        "column": 19
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "param_prefix_c_vararg_cc",
+      "category": "parameter_prefix_error",
+      "path": "cases/param_prefix_c_vararg_cc",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Calling convention does not support #c_vararg",
+      "diagnostic_position": {
+        "offset": 31,
+        "line": 2,
+        "column": 19
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "param_prefix_using_multiple",
+      "category": "parameter_prefix_error",
+      "path": "cases/param_prefix_using_multiple",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot apply 'using' to more than one of the same type",
+      "diagnostic_position": {
+        "offset": 47,
+        "line": 2,
+        "column": 35
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "param_prefix_after_colon",
+      "category": "parameter_prefix_error",
+      "path": "cases/param_prefix_after_colon",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected ')' after parameter list, got 'identifier'",
+      "diagnostic_position": {
+        "offset": 34,
+        "line": 2,
+        "column": 22
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "param_prefix_by_ptr_assign",
+      "category": "parameter_prefix_error",
+      "path": "cases/param_prefix_by_ptr_assign",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot assign to 's.x' which is a procedure parameter",
+      "diagnostic_position": {
+        "offset": 51,
+        "line": 2,
+        "column": 39
+      },
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "proc_tag_optional_runtime",
       "category": "procedure_tags",
       "path": "cases/proc_tag_optional_runtime",

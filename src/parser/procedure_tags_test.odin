@@ -130,7 +130,7 @@ procedure_tag_boundaries_keep_newline_and_constraint_context_local :: proc(t: ^t
 @(test)
 tagged_opaque_productions_preserve_whole_selection_and_prior_errors :: proc(t: ^testing.T) {
 	for text in ([?]string{
-		"proc(x:int=#location) #bounds_check {}", "proc(#no_alias p:^int) #bounds_check {}",
+		"proc(x:int=#location) #bounds_check {}", "proc(#no_alias p:#soa []T) #bounds_check {}",
 		"proc(x:$T)->T where #defined(T) #bounds_check {return x}",
 		"proc()->#soa []T #bounds_check {}", "f(proc() #bounds_check {}, #location)",
 		"proc() #bounds_check #bounds_check {} + #location",

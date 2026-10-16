@@ -29,7 +29,7 @@ forms now have explicit syntax; see `postfix.md`. Basic type constructors, casts
 and typed assertions are covered in `types.md`; basic aggregate types and composite
 literals are covered in `aggregates.md`. Procedure signatures with separately
 counted body regions are covered in `procedures.md`; polymorphic signatures and
-constraints are covered in `polymorphic-procedures.md`. Parameter hash prefixes
+constraints are covered in `polymorphic-procedures.md`. Type directives
 and complex mixed field forms still require
 expansion. Encountering those
 productions retains the entire selected range with `region_count = 1`, no expression
@@ -77,7 +77,8 @@ Record headers and unnamed fields are covered in `record-headers.md`.
 Matrix/bit-set/bit-field syntax is covered in `specialized-types.md`.
 Aggregate header tags are covered in `aggregate-tags.md`.
 Procedure suffix tags are covered in `procedure-tags.md`.
-Add parameter prefixes, complex mixed fields, and attributes/directives. Keep grammar
+Procedure parameter prefixes are covered in `parameter-prefixes.md`.
+Add type directives, complex mixed fields, and attributes/directives. Keep grammar
 obligations and recovery separate from complete parse success. Establish owned
 semantic values and name/type checking before typed IR, default first-class
 reachability analysis, and emission under an explicit target/ABI.

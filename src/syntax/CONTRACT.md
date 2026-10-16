@@ -158,9 +158,19 @@ separate decoding/resolution. Parenthesized lists include their delimiters.
 An unparenthesized single result list covers its type declaration; a diverging
 result list contains the '!' operator. Absent results and empty '()' results
 remain distinct. Lists contain `Parameter_Declaration` entries with optional
-'using' operator, optional `Name_List`, optional ':' operator, optional type,
+`Parameter_Prefix_List`, optional `Name_List`, optional ':' operator, optional type,
 optional '=' operator/default value, and any recovered tag. Unnamed entries have
 no invented name child. `Variadic_Type` has '..' operator then element type.
+
+`Parameter_Prefix_List` contains ordered `Parameter_Prefix` entries before names
+or an unnamed type. An entry has a 'using' operator alone, or '#' operator followed
+by written `Name`. Recovery can omit the name with producer findings. The list
+range can include synthetic separators following a prefix. Plain structure fields
+retain their existing 'using' operator layout; record parameters use the signature
+list layout even when a prefix is rejected. No normalized flags or inferred names
+are stored. Prefix presence does not validate aliasing, escape/capture rules,
+constant arguments/defaults, conversions, broadcasting, ABI, C variadic calls,
+file policy, required checking timing, effects/traps, or liveness.
 
 `Polymorphic_Name` contains '$' operator then name, and can appear in a parameter
 `Name_List`. `Polymorphic_Type` contains '$', name, optional '/' operator, and

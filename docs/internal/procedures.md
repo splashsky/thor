@@ -36,7 +36,7 @@ statement/body grammar; parsing its braces as a composite value is not validatio
 Signature errors and prior findings remain visible alongside body regions.
 A '---' marker is explicit syntax with separate foreign-definition checking.
 
-Parameter hash prefixes, procedure groups,
+Type directives, procedure groups,
 and mixed unnamed-to-named field forms still hand off the entire selection. That
 handoff discards provisional nodes/findings and replaces any body regions with
 one counted region while preserving prior errors. Body presence never conceals a
@@ -81,6 +81,7 @@ Record headers and unnamed fields are covered in `record-headers.md`.
 Matrix/bit-set/bit-field syntax is covered in `specialized-types.md`.
 Aggregate header tags are covered in `aggregate-tags.md`.
 Procedure suffix tags are covered in `procedure-tags.md`.
-Extend attributes/directives, parameter prefixes, complex mixed fields, and file/package policy before full parse success.
+Procedure parameter prefixes are covered in `parameter-prefixes.md`.
+Extend attributes/directives, complex mixed fields, and file/package policy before full parse success.
 Then establish owned semantic values and name/type checking, typed IR with default
 first-class reachability/DCE, and explicit target/ABI input before direct encoding.

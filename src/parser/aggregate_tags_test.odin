@@ -122,7 +122,7 @@ tagged_composite_types_have_one_owned_header_and_independent_body_regions :: pro
 
 @(test)
 tagged_handoffs_discard_provisional_findings_and_preserve_prior_errors :: proc(t: ^testing.T) {
-	for text in ([?]string{"struct #align 8{x:#soa []T}", "struct #packed #packed{x:proc(#no_alias p:^int)}", "struct(N:int) #align(8) where #defined(N) {x:u8}", "union #no_nil{#simd [4]f32}"}) {
+	for text in ([?]string{"struct #align 8{x:#soa []T}", "struct #packed #packed{x:proc(#no_alias p:#soa []T)}", "struct(N:int) #align(8) where #defined(N) {x:u8}", "union #no_nil{#simd [4]f32}"}) {
 		f: Expression_Fixture
 		if make_expression(t, text, &f, upstream_has_errors = true) {
 			testing.expect(t, f.result.has_errors)

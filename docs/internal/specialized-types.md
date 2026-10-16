@@ -45,7 +45,7 @@ publication, and failure atomicity remain unchanged. Measurement/parsing allocat
 nothing. New private phases compose with shared type and aggregate list machinery;
 there is no new public owner/procedure, dependency, callback, global mutable
 context, cache, or target policy. Nested procedures still contribute counted body
-regions. Opaque parameter prefixes/directives retain whole-selection handoff with prior errors.
+regions. Opaque type directives/mixed lists retain whole-selection handoff with prior errors.
 
 ## Evidence and checking obligations
 
@@ -86,7 +86,8 @@ self-test and reference results; candidate compatibility remains unmeasured.
 
 Aggregate header tags are covered in `aggregate-tags.md`.
 Procedure suffix tags are covered in `procedure-tags.md`.
-Extend parameter prefixes, attributes/directives, complex mixed field forms, and
+Procedure parameter prefixes are covered in `parameter-prefixes.md`.
+Extend attributes/directives, complex mixed field forms, and
 file/package policy before complete parse success. Establish owned semantic
 values and explicit name/type/control-flow checking with specialization provenance
 before typed IR and default first-class reachability/DCE. Choose and document an

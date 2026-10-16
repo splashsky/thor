@@ -8,6 +8,7 @@ Procedure_Frame :: struct {
 	operator, convention, parameters, arrow, results: int,
 	list_start, first, last, item_start, name_count: int,
 	prefix, names, colon, variadic, type_node, equal: int,
+	prefix_kinds: bit_set[Parameter_Prefix_Kind],
 	where_clause, where_operator, where_start, where_first, where_last: int,
 	result_list, named, seen_variadic: bool,
 	polymorphic_names: bool,
@@ -16,9 +17,18 @@ Procedure_Frame :: struct {
 }
 
 @(private="package", require_results)
-procedure_named_list :: proc "contextless" (data: ^Expression_Data) -> bool {
+procedure_named_list :: proc "contextless" (data: ^Expression_Data, parameter_prefixes := false) -> bool {
 	i := data.position
-	if i < data.end && data.tokens[i].kind == .Kw_Using {i += 1}
+	if parameter_prefixes {
+		for i < data.end {
+			if data.tokens[i].kind == .Kw_Using {
+				i += 1
+			} else if data.tokens[i].kind == .Hash && i + 1 < data.end {
+				i += 2
+			} else {break}
+			for i < data.end && data.tokens[i].synthetic {i += 1}
+		}
+	} else if i < data.end && data.tokens[i].kind == .Kw_Using {i += 1}
 	for i < data.end {
 		if data.tokens[i].kind == .Dollar {i += 1}
 		if i == data.end || data.tokens[i].kind != .Identifier {return false}
@@ -39,7 +49,7 @@ procedure_list_start :: proc(data: ^Expression_Data, frame: ^Expression_Frame, r
 	p.first, p.last = 0, 0
 	p.result_list, p.seen_variadic = results, false
 	data.position += 1
-	p.named = procedure_named_list(data)
+	p.named = procedure_named_list(data, true)
 	frame.phase = .Procedure_Next
 }
 
@@ -145,15 +155,8 @@ procedure_parameter_start :: proc(data: ^Expression_Data, frame: ^Expression_Fra
 	p.item_start = data.position
 	p.prefix, p.names, p.colon, p.variadic, p.type_node, p.equal, p.name_count = 0, 0, 0, 0, 0, 0, 0
 	p.polymorphic_names = false
-	if expression_peek(data) == .Kw_Using {
-		if p.record_parameters {
-			expression_message(data, "PAR079", "A record parameter cannot use 'using'.", "Write the parameter name and type without 'using'.")
-		} else if p.result_list {
-			expression_message(data, "PAR044", "A result declaration cannot use 'using'.", "Write the result name and type without 'using'.")
-		}
-		p.prefix = expression_node(data, .Operator, data.position, data.position + 1)
-		data.position += 1
-	}
+	procedure_prefixes(data, frame, snapshot)
+	if data.handoff {return}
 	if p.named {
 		start := data.position
 		first, last := 0, 0
@@ -186,7 +189,7 @@ procedure_parameter_start :: proc(data: ^Expression_Data, frame: ^Expression_Fra
 			expression_message(data, "PAR033", "A field name list cannot end with a comma before ':'.", "Remove the comma before ':'.", data.position - 1)
 		}
 		p.names = expression_list_node(data, .Name_List, start, data.position, first)
-		if p.prefix != 0 && p.name_count > 1 {
+		if .Using in p.prefix_kinds && p.name_count > 1 {
 			expression_message(data, "PAR035", "A 'using' field must have a single name.", "Write a separate declaration for each embedded value.", start)
 		}
 		if expression_peek(data) == .Colon {

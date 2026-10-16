@@ -23,6 +23,16 @@ caller-owned storage. ABI/convention validity, file feature policy, constness,
 foreign body requirements, and result/control-flow checks remain distinct
 obligations before semantic use or liveness analysis.
 
+Parameter prefix entries retain written order, names/hash origins, and declaration
+association across nested procedure types. 'using' is an entry in that same ordered
+list; structure-field prefixes keep their separate field layout. The driver keeps
+prefix diagnostics, literal defaults, body regions, and semantic obligations
+independent. Source policy controls 'using'; semantic checking establishes pointer/
+capture constraints, constant arguments, conversions/broadcasting, explicit ABI,
+C variadic rules, and required checking timing. Prefix spelling cannot establish
+purity, no-capture, address-escape roots, or DCE removal permission. Decoded defaults
+and body literals remain in caller storage after artifact/source/scratch cleanup.
+
 Polymorphic names/patterns, typeid specializations, and constraint lists retain
 source roles without resolved bindings or instances. The driver preserves every
 body region and separates syntax/declaration diagnostics from checks required

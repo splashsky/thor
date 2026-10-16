@@ -144,7 +144,7 @@ left; conditional alternatives associate right. Precedence follows seven levels,
 with unary above binary. Synthetic separators may be ignored within parentheses
 and immediately after unary `!`; explicit semicolons remain significant.
 
-Procedure parameter hash prefixes, directives, and other opaque
+Type directives, procedure groups, and other opaque
 operand grammar are retained as a single `Region` for the entire
 selection. Such a handoff publishes no expression ID, sets `region_count = 1`, and
 discards provisional operator findings while preserving upstream errors. This is
@@ -447,13 +447,51 @@ file/selection wrappers. An expression or type handle may be nonzero while this
 count is positive. Several procedure literals can contribute several body
 regions. Signature findings and prior errors survive body-region publication.
 A body region must be discharged by statement/body grammar, never by interpreting
-its braces as a composite value. Parameter hash prefixes,
-procedure groups, mixed unnamed-to-named field forms, and other opaque
+its braces as a composite value. Type directives,
+procedure groups, mixed name-prefix/unnamed-to-named field forms, and other opaque
 productions still hand off the whole selected expression/type. That handoff
 replaces all provisional nodes/regions/findings with one region and preserves
 prior errors. Every semantic consumer requires zero remaining regions and no
 source/value/type errors. Source order and all body tokens remain available for
 explicit effect, dependency, root, and reachability analysis.
+
+## Parameter prefixes
+
+Parameter declarations retain an optional ordered `Parameter_Prefix_List` before
+names or an unnamed type. Each `Parameter_Prefix` contains either a single 'using'
+operator or '#' operator and written name. Hash prefixes include 'no_alias',
+'no_capture', 'c_vararg', 'const', 'any_int', 'subtype', 'by_ptr', and 'no_broadcast'.
+The 'subtype' spelling is a recognized but disallowed prefix in signature lists.
+Results and record parameters reject all hash prefixes; 'using' retains its
+existing result/record and single-name rules. Parameters sharing one declaration
+can use a leading hash prefix without the 'using' single-name restriction.
+
+`PAR099` reports a missing identifier, `PAR100` an unknown prefix, `PAR101` invalid
+list permission, and `PAR102` repetition. A repeated kind produces one repetition
+finding per prefix list. Recovery retains written entries with findings rather
+than dropping them or inventing names. 'using' list restrictions retain `PAR035`,
+`PAR044`, and `PAR079`. File feature policy remains separate from grammar.
+
+Synthetic newlines after a prefix are permitted independently of outer grouping.
+Commas between declarations, explicit semicolons, and default/type operand rules
+keep their existing local context. Prefixes never consume an argument production.
+Type directives ('simd', 'type', 'row_major', 'column_major', 'sparse', and 'soa')
+remain distinct grammar obligations, including when preceded by prefixes. Prefix
+syntax on a later name in a shared-name declaration retains whole-selection
+handoff. Handoff discards provisional findings and preserves prior source errors.
+
+The same four-allocation workspace, call-only source views, immutable borrowed
+input, bounded iterative scratch, deterministic recovery, allocation-free calls,
+atomic output failures, and cancellation between calls apply. No public function,
+owner, dependency, mutable context, or ABI policy is added. Nested signature/body
+regions remain independently counted. All prefix names keep authentic raw origins.
+
+Pointer eligibility, capture/escape rules, constant arguments/defaults, permitted
+integer conversions, broadcast permission, by-pointer ABI, C variadic convention/
+types, declaration checking, and instantiation timing require semantic validation.
+Written prefixes cannot authorize alias, no-capture, purity, retention, or removal
+assumptions. Reference-required checking, effects, traps, and address escapes must
+remain explicit before default reachability/DCE and direct machine emission.
 
 ## Procedure suffix tags
 
@@ -533,7 +571,7 @@ Synthetic newlines can precede 'where' and a defined body. Procedure types and
 undefined-body markers cannot carry constraints; `PAR077` reports these and absent
 defined bodies. Signature/type result, source-error state, literal validity,
 remaining body regions, and semantic success remain distinct. Nested literal
-bodies in defaults/constraints remain counted; opaque parameter prefixes/directives
+bodies in defaults/constraints remain counted; opaque type directives/mixed lists
 still hand off the whole selection and preserve prior errors.
 
 Every written signature, constraint, and body remains available. Required syntax

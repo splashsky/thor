@@ -12,7 +12,7 @@ nodes after results and any constraints, before the body or '---' marker. Hash a
 name tokens remain authentic source records. Recognized suffixes cover optional
 boolean/allocator-error results, bounds checking, and type-assertion checking.
 No argument grammar, semantic policy flag, implicit result type, or target default
-is invented. Parameter prefixes and statement directives are separate grammar.
+is invented. Parameter prefixes are covered in `parameter-prefixes.md`; statement directives remain separate grammar.
 
 Private frame-local recognition tracks duplicates and opposite checking policies.
 `PAR093` through `PAR098` identify missing/unknown/repeated names, conflicts,
@@ -36,8 +36,8 @@ free measurement/publication, and atomic output failure. No public API, componen
 dependency allowance, hidden context, semantic cache, or target policy was added.
 Body grammar obligations remain independently counted. Opaque nested syntax still
 discards provisional findings and preserves prior errors in one whole-selection
-region. Existing handoff regressions now contain actual opaque parameter prefixes
-or directives rather than ordinary suffix tags.
+region. Existing handoff regressions now contain actual opaque type/default
+directives rather than ordinary suffix tags or parameter prefixes.
 
 The driver test associates the original tagged signature with a separately owned
 body artifact through source/span/full-stream range, never interchangeable IDs.
@@ -79,7 +79,8 @@ compatibility remains unmeasured; no compiler CLI or emitter is supplied here.
 
 ## Next sequence
 
-Extend parameter prefixes, attributes/directives, complex mixed field forms, and
+Procedure parameter prefixes are covered in `parameter-prefixes.md`.
+Extend attributes/directives, complex mixed field forms, and
 file/package policy before complete parse success. Then establish owned semantic
 values, name/type and checking-policy resolution, specialization dependencies,
 typed IR with default first-class reachability/DCE, and explicit target/ABI input

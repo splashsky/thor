@@ -192,7 +192,7 @@ conditional_alternatives_associate_right_and_retain_written_order :: proc(t: ^te
 
 @(test)
 grammar_regions_require_validation_and_do_not_claim_expression_success :: proc(t: ^testing.T) {
-	for text in ([?]string{"value.(struct #packed {x: #soa []T})", "proc($T: typeid, #no_alias p:^T) #bounds_check { return }", "cast(proc(#no_alias x: ^int)) value", "Point{#location}", "[2]int{proc($T: typeid, x:int=#location) #bounds_check {}, nil}"}) {
+	for text in ([?]string{"value.(struct #packed {x: #soa []T})", "proc($T: typeid, #no_alias p:#soa []T) #bounds_check { return }", "cast(proc(#no_alias x: #soa []T)) value", "Point{#location}", "[2]int{proc($T: typeid, x:int=#location) #bounds_check {}, nil}"}) {
 		f: Expression_Fixture
 		if make_expression(t, text, &f) {
 			testing.expect_value(t, f.result.region_count, 1)

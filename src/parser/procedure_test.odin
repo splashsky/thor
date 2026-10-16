@@ -221,7 +221,7 @@ procedure_type_context_leaves_bodies_separate_and_bodyless_markers_explicit :: p
 
 @(test)
 complex_signature_productions_retain_whole_selection_obligations :: proc(t: ^testing.T) {
-	for text in ([?]string{"proc($T: typeid, #no_alias x: ^T) -> T", "proc(x: $T = #location) #bounds_check {}", "proc(#no_alias x: ^int)", "proc(#no_alias p:^int) #bounds_check {}", "proc() where #defined(predicate) {}", "proc {first, second}", "proc(x: int = #location)", "proc() do return", "f(proc(){}, #location)"}) {
+	for text in ([?]string{"proc($T: typeid, #no_alias x: #soa []T) -> T", "proc(x: $T = #location) #bounds_check {}", "proc(#no_alias x: #soa []T)", "proc(#no_alias p:#soa []T) #bounds_check {}", "proc() where #defined(predicate) {}", "proc {first, second}", "proc(x: int = #location)", "proc() do return", "f(proc(){}, #location)"}) {
 		f: Expression_Fixture
 		if make_expression(t, text, &f, upstream_has_errors = true) {
 			testing.expect(t, f.result.has_errors)

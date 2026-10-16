@@ -62,6 +62,11 @@ Procedure suffix tags retain written order after constraints, separately from
 body artifacts. Semantic analysis establishes optional-result rules and explicit
 checking-policy scope before lowering; default liveness preserves required checks,
 effects, and traps independently of the written policy names.
+Parameter prefixes retain ordered entries before names or unnamed types, including
+'using', without reducing syntax to aliasing/capture/ABI flags. Type directives
+remain distinct grammar obligations. Semantic validation establishes each policy
+and required checking timing before lowering or default liveness; metadata spelling
+does not prove purity, no-capture, address-escape roots, or removal permission.
 Polymorphic signature syntax keeps compile-time names, type/bound patterns,
 specialization syntax, and constraints explicit without binding or evaluation.
 Semantic analysis distinguishes declaration checking from checks required at
