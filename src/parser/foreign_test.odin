@@ -90,7 +90,7 @@ foreign_values_and_bodies_keep_grammar_policy_and_nested_regions_independent :: 
 	}
 	for inherited in ([?]bool{false, true}) {
 		f: Expression_Fixture
-		if make_expression(t, "foreign import _ {#config(PATH, \"x\")}", &f, upstream_has_errors = inherited, foreign_context = true) {
+		if make_expression(t, "foreign import _ {#opaque_operand(PATH, \"x\")}", &f, upstream_has_errors = inherited, foreign_context = true) {
 			testing.expect_value(t, f.result.expression, syntax.Node_ID(0))
 			testing.expect_value(t, f.result.region_count, 1)
 			testing.expect_value(t, f.result.diagnostic_count, 0)

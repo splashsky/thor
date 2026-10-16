@@ -96,8 +96,8 @@ attribute_values_and_initializers_keep_independent_procedure_body_obligations ::
 @(test)
 attributed_opaque_values_headers_and_foreign_forms_preserve_whole_body_obligations :: proc(t: ^testing.T) {
 	for text in ([?]string{
-		"{@cold x:=#location}", "{@(custom=#location) x:=0}",
-		"{@(42) x:=#location}", "{@cold foreign {f::proc() ---}}",
+		"{@cold x:=#opaque_operand}", "{@(custom=#opaque_operand) x:=0}",
+		"{@(42) x:=#opaque_operand}", "{@cold foreign {f::proc() ---}}",
 		"{@cold import \"local\"}", "{if @() x:=1;true {}}",
 	}) {
 		f: Expression_Fixture

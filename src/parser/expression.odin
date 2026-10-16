@@ -36,6 +36,7 @@ Expression_Phase :: enum {
 	Conditional_Initial, Conditional_Value, Conditional_Then, Conditional_Else,
 	Loop_Initial, Loop_Condition, Loop_Post, Loop_Iteration, Loop_Body,
 	Statement_Iteration,
+	Statement_Directive_Call,
 	Switch_Initial, Switch_Value, Switch_Binding_Value,
 	Switch_Next, Switch_Case_Value, Switch_Body_Next, Switch_Body_Append, Switch_Recovery,
 }
@@ -48,6 +49,7 @@ Expression_Frame :: struct {
 	list_start, first, last, argument, argument_start, spread: int,
 	allow_newlines, allow_ranges, postfix, seen_spread, type_context, header_context, stop_in: bool,
 	typeid_specialization, constraint_operand, stop_hash: bool,
+	directive_call_only: bool,
 	named_fields: bool,
 	constructor: syntax.Kind,
 	field_type, field_equal: int,
@@ -241,6 +243,7 @@ expression_parse :: proc(data: ^Expression_Data, snapshot: source.Snapshot) {
 		if expression_loop_phase(data, frame, kind, snapshot) {continue}
 		if expression_conditional_phase(data, frame, kind, snapshot) {continue}
 		if expression_attribute_phase(data, frame, kind) {continue}
+		if expression_basic_directive_statement(data, frame, kind, snapshot) {continue}
 		if expression_statement_phase(data, frame, kind) {continue}
 		if expression_procedure_phase(data, frame, kind, snapshot) {continue}
 		if expression_aggregate_tag_phase(data, frame, kind, snapshot) {continue}
@@ -268,6 +271,7 @@ expression_parse :: proc(data: ^Expression_Data, snapshot: source.Snapshot) {
 			if expression_type_operand(data, frame, kind) {continue}
 			if expression_specialized_operand(data, frame, kind) {continue}
 			if expression_type_directive_operand(data, frame, kind, snapshot) {continue}
+			if expression_basic_directive_operand(data, frame, kind, snapshot) {continue}
 			if frame.type_context && ((expression_unary(kind) && kind != .Multiply) || kind == .Dot) {
 				expression_message(data, "PAR025", "A type is needed here.", "Write a type name or a type constructor.")
 				expression_finish(data, 0)

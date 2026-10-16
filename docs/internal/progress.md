@@ -302,6 +302,18 @@ verification to 18 component packages, 310 compiler tests, 25 tooling tests, and
 reachability/DCE must preserve constructor-versus-instantiation checking provenance,
 nested policy order, initializer effects, storage behavior, traps, and roots.
 
+Basic directive operands now preserve seventeen query/assertion/input spellings
+as hash/name nodes with ordinary call grammar; see `basic-directives.md`.
+Direct '#assert'/'#panic' statements retain mandatory call boundaries and existing
+foreign placement checks. Eight parser and two driver tests cover contexts,
+handoffs, exact capacities, independent ownership, literal findings, 2,000 nested
+calls, and 1,024 generated streams. Forty-seven original corpus additions bring
+verification to 18 component packages, 320 compiler tests, 25 tooling tests, and
+651 reference cases. Candidate compatibility remains unmeasured. Default first-class
+reachability/DCE must retain required compile-time checks and external-input
+dependencies separately from runtime roots/effects, including generic, selected
+branch, and foreign conditional provenance.
+
 Source snapshots own copied names/bytes and line indexes behind opaque handles.
 They validate bounds and map offsets to scalar and byte columns, including EOF,
 CRLF, BOM, combining marks, and malformed bytes. Allocation-failure injection
@@ -318,7 +330,7 @@ Reference and self-test reports validate corpus expectations and harness behavio
 only. Candidate compatibility remains unmeasured until a distinct compiler is
 supplied. The corpus is a seed, not exhaustive evidence of language compliance.
 
-Next extend general expression/statement directives, file declaration grammar,
+Next extend expression/statement policy directives, file declaration grammar,
 and complex mixed field/type forms with
 focused grammar and recovery tests before semantics and typed IR.
 Choose and document the first explicit target/ABI before encoding machine code.

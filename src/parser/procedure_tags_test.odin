@@ -130,10 +130,10 @@ procedure_tag_boundaries_keep_newline_and_constraint_context_local :: proc(t: ^t
 @(test)
 tagged_opaque_productions_preserve_whole_selection_and_prior_errors :: proc(t: ^testing.T) {
 	for text in ([?]string{
-		"proc(x:int=#location) #bounds_check {}", "proc(#no_alias p:#soa #location []T) #bounds_check {}",
-		"proc(x:$T)->T where #defined(T) #bounds_check {return x}",
-		"proc()->#soa #location []T #bounds_check {}", "f(proc() #bounds_check {}, #location)",
-		"proc() #bounds_check #bounds_check {} + #location",
+		"proc(x:int=#opaque_operand) #bounds_check {}", "proc(#no_alias p:#soa #opaque_operand []T) #bounds_check {}",
+		"proc(x:$T)->T where #opaque_operand(T) #bounds_check {return x}",
+		"proc()->#soa #opaque_operand []T #bounds_check {}", "f(proc() #bounds_check {}, #opaque_operand)",
+		"proc() #bounds_check #bounds_check {} + #opaque_operand",
 	}) {
 		f: Expression_Fixture
 		if make_expression(t, text, &f, upstream_has_errors = true) {

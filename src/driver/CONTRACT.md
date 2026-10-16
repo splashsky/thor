@@ -14,6 +14,17 @@ invalidate those buffers. Grammar validity never substitutes for literal value o
 semantic validation. Test-only `core:testing` exercises these cross-stage contracts
 without adding dependencies between the grammar and literal components.
 
+Basic directive operands preserve hash/name provenance separately from ordinary
+call arguments, nested procedure-body regions, and literal findings. Signature
+defaults and consumed bodies remain distinct immutable artifacts; decoded path/
+configuration bytes belong to independent caller buffers after source/tree/scratch
+cleanup. Grammar does not read files/directories, consult configuration, substitute
+source/caller/branch metadata, or evaluate assertions. Semantic composition supplies
+explicit input capabilities and dependency evidence, resolves argument/scope policy,
+and retains ordinary/generic/selected-branch/foreign checking provenance. Required
+compile-time checks and input reads remain distinct from runtime effects, emitted
+roots, and default reachability/DCE; written directives alone decide none of them.
+
 Foreign outline regions, including attributed attachments, can be consumed through
 the explicit foreign-declaration entry using their exact source/span/full-stream
 range. The result belongs to a separate immutable tree with its own IDs and

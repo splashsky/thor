@@ -1,0 +1,90 @@
+# Basic directives, calls, and compile-time checking provenance
+
+Reachability and dead-code elimination are default, first-class compiler
+capabilities in every normal build mode. Preserve required compile-time checking,
+input/configuration dependencies, source/caller/branch metadata, effects/traps,
+roots, retention reasons, and address escapes independently of apparent usage.
+
+## Implemented boundary
+
+Expression and type entries retain seventeen basic spellings: '#file', '#directory',
+'#line', '#procedure', '#location', '#caller_location', '#caller_expression',
+'#branch_location', '#assert', '#panic', '#defined', '#config', '#exists', '#load',
+'#load_hash', '#load_directory', and '#hash'. `Basic_Directive` owns hash/name
+syntax roles; calls use the ordinary callee/argument layout. Neither bare syntax
+nor a clean call establishes semantic validity or a resolved value/type.
+
+Existing calls, named/spread arguments, selectors, subscripts, operators, local
+newlines, signature defaults, and type bounds retain their own grammar. A basic
+directive does not directly act as a composite literal's type. Unknown/ambiguous
+directives retain whole-selection handoff, discarding provisional findings while
+preserving upstream errors. Earlier handoff tests use an explicit opaque operand
+instead of query spellings that now have grammar; assertions are not weakened.
+
+At statement entry '#assert' and '#panic' require an immediate call and end at its
+closing parenthesis. The private child frame carries this call boundary without
+leaking it into argument expressions, nested calls, later statements, or workspace
+reuse. `PAR121` reports a missing opener. Ordinary separator recovery diagnoses
+following operators/postfixes; a parenthesized expression follows ordinary value
+grammar. Other statement directives remain whole-body obligations. Direct foreign
+item restrictions still reject an assertion expression statement; foreign conditional
+branches retain their distinct context and checking provenance.
+
+No public API, owner, dependency allowance, target default, or allocation site
+changes. Existing four-allocation scratch ownership, exact measurement, size
+bounds, failure-atomic publication, cancellation, and call-only source borrows
+remain intact. All parsing is iterative and allocation-free. Grammar performs no
+filesystem/environment access, metadata substitution, assertion evaluation, or
+configuration lookup. Later semantic composition needs explicit injected input
+capabilities and owned dependencies instead of hidden compiler context.
+
+## Evidence and semantic obligations
+
+Eight parser tests cover all spellings and child roles in value/type entries,
+ordinary call/postfix/newline contexts, signature defaults, array bounds, required
+statement call boundaries, semantic obligations, foreign contexts, whole-selection
+handoffs, prior errors, exact node/message capacities, and scratch reuse. Panic-
+allocator calls include 2,000 nested directive calls and 1,024 generated streams.
+Every published artifact crosses immutable syntax storage validation.
+
+Two driver tests retain separate signature/body artifacts, exact source/range/raw
+origins, and decoded configuration/path bytes after source/tree/scratch cleanup.
+A Unicode escape overflow remains a separate literal finding after clean '#load'
+grammar. Parsed paths do not authorize or perform an external read.
+
+Forty-seven original corpus additions comprise nineteen accepted checks, five
+exact-output runtime cases, and twenty-three intended rejections. Negative
+expectations bind intended message, severity, and LF byte/line/column position on
+the same diagnostic; full compiler streams remain strict comparison inputs.
+Runtime cases verify source/caller metadata, caller expression text, defined-name
+queries, configuration defaults/overrides, exact loaded contents, existence tests,
+hash equivalence, and directory contents. Original text assets travel with fixtures.
+
+Local probes show false assertions are checked in unused ordinary procedures and
+runtime-false branches. Unused generic procedure checks can be deferred; inactive
+'when' assertions are skipped. Missing '#load' input is likewise diagnosed in an
+unused ordinary procedure but not an unused generic or inactive 'when' body.
+Selected foreign 'when' assertions are checked, even though earlier foreign probes
+showed ordinary calls there can be ignored. Preserve these distinctions before
+constructing checking, effect, root, or input dependency edges.
+
+Arity, named-argument restrictions, constness, identifier/selector roles, valid
+types, source metadata policy, caller default scope, deferred branch scope, hash
+algorithms, external paths, and configuration identity require semantic validation.
+'#location' requires a call; '#line()' is invalid despite normal call grammar.
+Syntax must not guess purity or unconditional execution from these spellings.
+
+The [official parser](https://github.com/odin-lang/Odin/blob/master/src/parser.cpp)
+and [official expression checker](https://github.com/odin-lang/Odin/blob/master/src/check_expr.cpp)
+provide primary context alongside local reference evidence. No upstream code or
+fixtures were copied. Verification passes 18 component packages, 320 compiler
+tests, 25 tooling tests, and 651 reference cases; raw evidence stays ignored.
+Candidate compatibility remains unmeasured. No compiler CLI, semantic checker,
+reachability implementation, or direct machine emitter is supplied here.
+
+## Next sequence
+
+Expand expression/statement policy directives, file declaration grammar, and
+complex mixed fields before complete compilation-unit authorization. Establish
+owned semantic values, explicit input/checking provenance, typed IR with default
+first-class reachability/DCE, and a selected target/ABI before machine encoding.

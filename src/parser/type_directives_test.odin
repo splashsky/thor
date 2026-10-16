@@ -112,7 +112,7 @@ type_directive_grammar_keeps_layout_values_and_checking_policy_unresolved :: pro
 	}
 	for inherited in ([?]bool{false, true}) {
 		f: Expression_Fixture
-		if make_expression(t, "#simd #location", &f, upstream_has_errors = inherited) {
+		if make_expression(t, "#simd #opaque_operand", &f, upstream_has_errors = inherited) {
 			testing.expect_value(t, f.result.expression, syntax.Node_ID(0))
 			testing.expect_value(t, f.result.region_count, 1)
 			testing.expect_value(t, f.result.diagnostic_count, 0)
@@ -170,7 +170,7 @@ deep_type_directive_chains_preserve_bounded_iterative_storage :: proc(t: ^testin
 
 @(test)
 generated_type_directives_publish_valid_recovered_storage :: proc(t: ^testing.T) {
-	words := [?]string{"#simd", "#soa", "#type", "#row_major", "#column_major", "#sparse", "#location", "x", "int", "4", "matrix", "dynamic", "proc", "(", ")", "[", "]", "{", "}", ",", ";", ":", "+", "\n"}
+	words := [?]string{"#simd", "#soa", "#type", "#row_major", "#column_major", "#sparse", "#opaque_operand", "x", "int", "4", "matrix", "dynamic", "proc", "(", ")", "[", "]", "{", "}", ",", ";", ":", "+", "\n"}
 	seed: u32 = 0x19d47bc3
 	for index in 0..<1024 {
 		bytes: [768]u8

@@ -179,7 +179,7 @@ specialized_syntax_does_not_evaluate_bounds_choose_layout_or_skip_checks :: proc
 
 @(test)
 specialized_handoffs_and_atomic_outputs_preserve_owned_artifacts :: proc(t: ^testing.T) {
-	for text in ([?]string{"matrix[2,2]#simd #location [4]f32", "bit_set[#defined(Kind)]", "bit_field #align(8) u64{x:u8|3}"}) {
+	for text in ([?]string{"matrix[2,2]#simd #opaque_operand [4]f32", "bit_set[#opaque_operand(Kind)]", "bit_field #align(8) u64{x:u8|3}"}) {
 		f: Expression_Fixture
 		if make_expression(t, text, &f, upstream_has_errors = true) {
 			testing.expect(t, f.result.has_errors)

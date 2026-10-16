@@ -102,7 +102,7 @@ foreign_direct_items_and_file_placement_have_distinct_grammar_constraints :: pro
 @(test)
 foreign_body_regions_handoffs_and_required_syntax_survive_selection_and_prior_errors :: proc(t: ^testing.T) {
 	for inherited in ([?]bool{false, true}) {
-		for text in ([?]string{"{@(42) x:int=#config(X,1)}", "{when false {foreign {f::proc() ---}}}", "{import \"core:fmt\"}"}) {
+		for text in ([?]string{"{@(42) x:int=#opaque_operand(X,1)}", "{when false {foreign {f::proc() ---}}}", "{import \"core:fmt\"}"}) {
 			f: Expression_Fixture
 			if make_expression(t, text, &f, upstream_has_errors = inherited, foreign_body = true) {
 				testing.expect_value(t, f.result.expression, syntax.Node_ID(0))

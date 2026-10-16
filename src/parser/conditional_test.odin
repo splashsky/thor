@@ -177,7 +177,7 @@ conditional_branches_preserve_nested_body_obligations_and_prior_errors :: proc(t
 		testing.expect_value(t, f3.result.region_count, 1)
 		testing.expect(t, f3.result.expression != 0)
 	}
-	for text in ([?]string{"{if ready {for #defined(ready) {break}}}", "{when enabled {#bounds_check effect()}}", "{if value := #location; ready {}}", "{if ready {first::proc(){}} else {#partial switch value {}}}"}) {
+	for text in ([?]string{"{if ready {for #opaque_operand(ready) {break}}}", "{when enabled {#bounds_check effect()}}", "{if value := #opaque_operand; ready {}}", "{if ready {first::proc(){}} else {#partial switch value {}}}"}) {
 		f2: Expression_Fixture
 		if make_expression(t, text, &f2, body_context = true) {
 			testing.expect_value(t, f2.result.region_count, 1)

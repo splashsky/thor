@@ -182,7 +182,7 @@ switches_keep_nested_procedure_obligations_and_opaque_handoffs :: proc(t: ^testi
 	testing.expect_value(t, f.result.diagnostic_count, 0)
 	testing.expect_value(t, f.result.region_count, 3)
 	testing.expect(t, f.result.expression != 0)
-	for text in ([?]string{"{switch #defined(value) {case:}}", "{switch value {case #location: return}}", "{switch value {case: outer: {#bounds_check effect(); break outer}}}", "{switch value {case: #bounds_check effect()}}", "{#partial switch value {case:}}"}) {
+	for text in ([?]string{"{switch #opaque_operand(value) {case:}}", "{switch value {case #opaque_operand: return}}", "{switch value {case: outer: {#bounds_check effect(); break outer}}}", "{switch value {case: #bounds_check effect()}}", "{#partial switch value {case:}}"}) {
 		f2: Expression_Fixture
 		if make_expression(t, text, &f2, upstream_has_errors = true, body_context = true) {
 			testing.expect(t, f2.result.has_errors)

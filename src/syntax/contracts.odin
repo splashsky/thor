@@ -142,6 +142,7 @@ Kind :: enum {
 	Foreign_Value_Declaration,
 	Type_Directive,
 	Helper_Type,
+	Basic_Directive,
 	Invalid,
 }
 

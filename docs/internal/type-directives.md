@@ -85,7 +85,8 @@ semantic checker, reachability implementation, or machine emitter.
 
 ## Next sequence
 
-Expand general expression/statement directives, file declaration grammar, and
+Basic query/assertion/input operands are covered in `basic-directives.md`.
+Expand expression/statement policy directives, file declaration grammar, and
 complex mixed fields before complete compilation-unit authorization. Establish
 owned semantic values and checking provenance, typed IR with default first-class
 reachability/DCE, and an explicit target/ABI before direct machine encoding.

@@ -1,6 +1,626 @@
 {
   "cases": [
     {
+      "id": "basic_directive_values",
+      "category": "basic_directives",
+      "path": "cases/basic_directive_values",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "basic_directive_defined",
+      "category": "basic_directives",
+      "path": "cases/basic_directive_defined",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "basic_directive_assert",
+      "category": "basic_directives",
+      "path": "cases/basic_directive_assert",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "basic_directive_assert_value",
+      "category": "basic_directives",
+      "path": "cases/basic_directive_assert_value",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "basic_directive_assert_group",
+      "category": "basic_directives",
+      "path": "cases/basic_directive_assert_group",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "basic_directive_assert_generic_unused",
+      "category": "basic_directives",
+      "path": "cases/basic_directive_assert_generic_unused",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "basic_directive_assert_inactive",
+      "category": "basic_directives",
+      "path": "cases/basic_directive_assert_inactive",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "basic_directive_panic_inactive",
+      "category": "basic_directives",
+      "path": "cases/basic_directive_panic_inactive",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "basic_directive_panic_generic_unused",
+      "category": "basic_directives",
+      "path": "cases/basic_directive_panic_generic_unused",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "basic_directive_caller_default",
+      "category": "basic_directives",
+      "path": "cases/basic_directive_caller_default",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "basic_directive_caller_expression",
+      "category": "basic_directives",
+      "path": "cases/basic_directive_caller_expression",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "basic_directive_branch",
+      "category": "basic_directives",
+      "path": "cases/basic_directive_branch",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "basic_directive_exists",
+      "category": "basic_directives",
+      "path": "cases/basic_directive_exists",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "basic_directive_hash",
+      "category": "basic_directives",
+      "path": "cases/basic_directive_hash",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "basic_directive_load",
+      "category": "basic_directives",
+      "path": "cases/basic_directive_load",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "basic_directive_load_hash",
+      "category": "basic_directives",
+      "path": "cases/basic_directive_load_hash",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "basic_directive_load_directory",
+      "category": "basic_directives",
+      "path": "cases/basic_directive_load_directory",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "basic_directive_load_generic_unused",
+      "category": "basic_directives",
+      "path": "cases/basic_directive_load_generic_unused",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "basic_directive_load_inactive",
+      "category": "basic_directives",
+      "path": "cases/basic_directive_load_inactive",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "basic_directive_source_runtime",
+      "category": "basic_directives",
+      "path": "cases/basic_directive_source_runtime",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "3 main 3 true true\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "basic_directive_caller_runtime",
+      "category": "basic_directives",
+      "path": "cases/basic_directive_caller_runtime",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "4 1 + 2\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "basic_directive_config_runtime",
+      "category": "basic_directives",
+      "path": "cases/basic_directive_config_runtime",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "7 true false\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "basic_directive_config_override_runtime",
+      "category": "basic_directives",
+      "path": "cases/basic_directive_config_override_runtime",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [
+        "-define:LIMIT=11"
+      ],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "11 true false\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "basic_directive_load_runtime",
+      "category": "basic_directives",
+      "path": "cases/basic_directive_load_runtime",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "true true false true 1\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "basic_directive_assert_false",
+      "category": "basic_directive_error",
+      "path": "cases/basic_directive_assert_false",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Compile time assertion: false",
+      "diagnostic_position": {
+        "offset": 26,
+        "line": 2,
+        "column": 14
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "basic_directive_panic",
+      "category": "basic_directive_error",
+      "path": "cases/basic_directive_panic",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Compile time panic: broken",
+      "diagnostic_position": {
+        "offset": 26,
+        "line": 2,
+        "column": 14
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "basic_directive_assert_missing",
+      "category": "basic_directive_error",
+      "path": "cases/basic_directive_assert_missing",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected '(', got 'identifier'",
+      "diagnostic_position": {
+        "offset": 34,
+        "line": 2,
+        "column": 22
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "basic_directive_assert_empty",
+      "category": "basic_directive_error",
+      "path": "cases/basic_directive_assert_empty",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#assert' expects either 1 or 2 arguments, got 0",
+      "diagnostic_position": {
+        "offset": 26,
+        "line": 2,
+        "column": 14
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "basic_directive_assert_extra",
+      "category": "basic_directive_error",
+      "path": "cases/basic_directive_assert_extra",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#assert' expects either 1 or 2 arguments, got 3",
+      "diagnostic_position": {
+        "offset": 26,
+        "line": 2,
+        "column": 14
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "basic_directive_assert_named",
+      "category": "basic_directive_error",
+      "path": "cases/basic_directive_assert_named",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'field = value' calling is not allowed on built-in procedures",
+      "diagnostic_position": {
+        "offset": 26,
+        "line": 2,
+        "column": 14
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "basic_directive_assert_suffix",
+      "category": "basic_directive_error",
+      "path": "cases/basic_directive_assert_suffix",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected ';', got +",
+      "diagnostic_position": {
+        "offset": 39,
+        "line": 2,
+        "column": 27
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "basic_directive_assert_newline",
+      "category": "basic_directive_error",
+      "path": "cases/basic_directive_assert_newline",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected '(', got 'newline'",
+      "diagnostic_position": {
+        "offset": 33,
+        "line": 2,
+        "column": 21
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "basic_directive_assert_argument_newline",
+      "category": "basic_directive_error",
+      "path": "cases/basic_directive_assert_argument_newline",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected a comma, got a newline",
+      "diagnostic_position": {
+        "offset": 38,
+        "line": 2,
+        "column": 26
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "basic_directive_assert_generic_called",
+      "category": "basic_directive_error",
+      "path": "cases/basic_directive_assert_generic_called",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Compile time assertion: false",
+      "diagnostic_position": {
+        "offset": 27,
+        "line": 2,
+        "column": 15
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "basic_directive_assert_unused",
+      "category": "basic_directive_error",
+      "path": "cases/basic_directive_assert_unused",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Compile time assertion: false",
+      "diagnostic_position": {
+        "offset": 23,
+        "line": 2,
+        "column": 11
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "basic_directive_assert_runtime_false",
+      "category": "basic_directive_error",
+      "path": "cases/basic_directive_assert_runtime_false",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Compile time assertion: false",
+      "diagnostic_position": {
+        "offset": 36,
+        "line": 2,
+        "column": 24
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "basic_directive_location_bare",
+      "category": "basic_directive_error",
+      "path": "cases/basic_directive_location_bare",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#location' must be used as a call",
+      "diagnostic_position": {
+        "offset": 28,
+        "line": 2,
+        "column": 16
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "basic_directive_procedure_file",
+      "category": "basic_directive_error",
+      "path": "cases/basic_directive_procedure_file",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "#procedure may only be used within procedures",
+      "diagnostic_position": {
+        "offset": 16,
+        "line": 2,
+        "column": 4
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "basic_directive_location_statement",
+      "category": "basic_directive_error",
+      "path": "cases/basic_directive_location_statement",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Unknown tag directive used: 'location'",
+      "diagnostic_position": {
+        "offset": 26,
+        "line": 2,
+        "column": 14
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "basic_directive_line_call",
+      "category": "basic_directive_error",
+      "path": "cases/basic_directive_line_call",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Unknown directive: #line",
+      "diagnostic_position": {
+        "offset": 28,
+        "line": 2,
+        "column": 16
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "basic_directive_caller_bare",
+      "category": "basic_directive_error",
+      "path": "cases/basic_directive_caller_bare",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "#caller_location may only be used as a default argument parameter",
+      "diagnostic_position": {
+        "offset": 28,
+        "line": 2,
+        "column": 16
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "basic_directive_branch_outside",
+      "category": "basic_directive_error",
+      "path": "cases/basic_directive_branch_outside",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "#branch_location may only be used within a 'defer' statement",
+      "diagnostic_position": {
+        "offset": 28,
+        "line": 2,
+        "column": 16
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "basic_directive_defined_bad",
+      "category": "basic_directive_error",
+      "path": "cases/basic_directive_defined_bad",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#defined' expects an identifier or selector expression",
+      "diagnostic_position": {
+        "offset": 28,
+        "line": 2,
+        "column": 16
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "basic_directive_config_bad",
+      "category": "basic_directive_error",
+      "path": "cases/basic_directive_config_bad",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#config' expects an identifier",
+      "diagnostic_position": {
+        "offset": 28,
+        "line": 2,
+        "column": 16
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "basic_directive_load_unused",
+      "category": "basic_directive_error",
+      "path": "cases/basic_directive_load_unused",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Failed to `#load` file:",
+      "diagnostic_position": {
+        "offset": 25,
+        "line": 2,
+        "column": 13
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "basic_directive_assert_foreign",
+      "category": "basic_directive_error",
+      "path": "cases/basic_directive_assert_foreign",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Foreign blocks only allow procedure and variable declarations",
+      "diagnostic_position": {
+        "offset": 22,
+        "line": 2,
+        "column": 10
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "basic_directive_assert_foreign_when",
+      "category": "basic_directive_error",
+      "path": "cases/basic_directive_assert_foreign_when",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Compile time assertion: false",
+      "diagnostic_position": {
+        "offset": 33,
+        "line": 2,
+        "column": 21
+      },
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "type_directive_helper",
       "category": "type_directives",
       "path": "cases/type_directive_helper",

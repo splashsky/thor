@@ -206,7 +206,7 @@ aggregate_recovery_publishes_valid_storage_and_focused_findings :: proc(t: ^test
 
 @(test)
 aggregate_grammar_obligations_preserve_the_whole_selection_and_prior_errors :: proc(t: ^testing.T) {
-	for text in ([?]string{"struct #packed {x: #soa #location []T}", "struct($T: typeid) #packed {x: #soa #location []T}", "union #no_nil {#simd #location [4]f32, string}", "struct {[]int, x: int}", "struct {x: proc(#no_alias x: #soa #location []T)}", "T{1 +, proc(x:int=#location) #bounds_check {}}"}) {
+	for text in ([?]string{"struct #packed {x: #soa #opaque_operand []T}", "struct($T: typeid) #packed {x: #soa #opaque_operand []T}", "union #no_nil {#simd #opaque_operand [4]f32, string}", "struct {[]int, x: int}", "struct {x: proc(#no_alias x: #soa #opaque_operand []T)}", "T{1 +, proc(x:int=#opaque_operand) #bounds_check {}}"}) {
 		f: Expression_Fixture
 		if make_expression(t, text, &f, upstream_has_errors = true) {
 			testing.expect(t, f.result.has_errors)

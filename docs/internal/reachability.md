@@ -58,6 +58,15 @@ cases preserve SIMD values, SoA initializer effects, matrix storage order, and
 sparse enum-indexed values. Layout syntax alone establishes neither roots nor
 permission to remove checks, initialization, traps, or observable storage behavior.
 
+Basic directive fixtures distinguish assertions and missing input checks required
+in unused ordinary procedures from checks deferred in unused generic bodies or
+skipped in inactive 'when'. Runtime-false branches do not suppress compile-time
+assertions. Selected foreign 'when' branches check '#assert', unlike ignored
+ordinary calls in the same foreign grammar context. See `basic-directives.md`.
+Track input/configuration and source/caller/branch metadata dependencies with
+checking provenance; neither filesystem access during compilation nor an assertion
+spelling supplies a runtime root or permission to erase required diagnostics.
+
 ## Current sequencing
 
 Source, diagnostics, raw lexing, parser input normalization, and exact literal

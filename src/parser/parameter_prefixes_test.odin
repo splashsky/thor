@@ -131,10 +131,10 @@ prefix_newlines_remain_local_to_signature_entries :: proc(t: ^testing.T) {
 @(test)
 prefix_type_directives_and_defaults_remain_explicit_obligations :: proc(t: ^testing.T) {
 	for text in ([?]string{
-		"proc(#soa #location []T)", "proc(#type #location int)", "proc(#row_major #location matrix[2,3]f32)",
-		"proc(#no_alias p:#soa #location []T)", "proc(#const n:int=#location)",
-		"proc(#no_alias #no_alias p:#simd #location [4]f32)",
-		"proc(a,#no_alias b:^int,x:int=#location)", "proc() #bounds_check {} + #location",
+		"proc(#soa #opaque_operand []T)", "proc(#type #opaque_operand int)", "proc(#row_major #opaque_operand matrix[2,3]f32)",
+		"proc(#no_alias p:#soa #opaque_operand []T)", "proc(#const n:int=#opaque_operand)",
+		"proc(#no_alias #no_alias p:#simd #opaque_operand [4]f32)",
+		"proc(a,#no_alias b:^int,x:int=#opaque_operand)", "proc() #bounds_check {} + #opaque_operand",
 	}) {
 		f: Expression_Fixture
 		if make_expression(t, text, &f, upstream_has_errors = true) {

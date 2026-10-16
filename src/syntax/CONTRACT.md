@@ -88,6 +88,13 @@ constructor wrapper. Missing operands can be absent with producer findings.
 Tokens retain their full-stream ranges and authentic raw origins. Storage validity
 does not establish a valid type, resolved policy, target layout, or liveness proof.
 
+`Basic_Directive` has hash `Operator` then directive `Name`, retaining its exact
+range and raw origins without fabricated identifier bindings or literal values.
+Calls use ordinary `Call_Expression` and `Argument_List` roles; direct assertion/
+panic statements use `Expression_Statement`. Recovery can retain a bare directive
+with producer findings. These nodes neither authorize external reads nor resolve
+source/caller metadata, compile-time evaluation, checking timing, or liveness.
+
 Expression nodes preserve written operand order. `Identifier_Expression` and
 `Literal_Expression` are leaves; their tokens retain raw origins and spelling.
 `Operator` holds exactly the operator token selected by the parser.

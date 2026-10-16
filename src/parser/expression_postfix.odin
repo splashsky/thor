@@ -122,6 +122,7 @@ expression_call_complete :: proc(data: ^Expression_Data, frame: ^Expression_Fram
 	list := expression_list_node(data, .Argument_List, frame.list_start, data.position, frame.first)
 	children := [?]int{frame.left, list}
 	frame.left = expression_node(data, .Call_Expression, frame.start, data.position, children[:])
+	if frame.directive_call_only {expression_finish(data, frame.left); return}
 	frame.phase = .Tail
 }
 

@@ -238,7 +238,7 @@ mode or hidden library/checking policy crosses grammar calls.
 
 `PAR118` covers outer foreign-body braces and `PAR119` trailing body tokens.
 Conditional/list/attribute/value findings retain their existing codes. Imports,
-nested foreign declarations, directives and opaque operands retain whole-body
+nested foreign declarations, other directive statements and opaque operands retain whole-body
 handoff, a zero body ID, and one counted region, discarding provisional findings
 while preserving upstream errors and supplied placement. Nested procedure regions
 remain counted in parsed bodies. Neither a clean body nor zero remaining regions
@@ -303,7 +303,7 @@ left; conditional alternatives associate right. Precedence follows seven levels,
 with unary above binary. Synthetic separators may be ignored within parentheses
 and immediately after unary `!`; explicit semicolons remain significant.
 
-Other directives, procedure groups, and opaque
+Other directive forms, procedure groups, and opaque
 operand grammar are retained as a single `Region` for the entire
 selection. Such a handoff publishes no expression ID, sets `region_count = 1`, and
 discards provisional operator findings while preserving upstream errors. This is
@@ -400,6 +400,41 @@ constructor parameters and operands remain in written order, including recovered
 structure. Missing children are omitted instead of creating invalid spans.
 Findings `PAR025` through `PAR029` distinguish missing types, trailing type tokens,
 brackets, explicit capacity separators, and destination parentheses.
+
+## Basic directive operands and calls
+
+Expression and type entries retain '#file', '#directory', '#line', '#procedure',
+'#location', '#caller_location', '#caller_expression', '#branch_location',
+'#assert', '#panic', '#defined', '#config', '#exists', '#load', '#load_hash',
+'#load_directory', and '#hash' as `Basic_Directive`. Each has hash `Operator` then
+`Name`, with authentic raw origins. A directive is an operand, not an identifier
+binding or a resolved constant. Ordinary calls, arguments, selectors, indices,
+operators, and local newline rules apply. It cannot directly supply a composite
+literal's type. Bare forms and semantically invalid arguments remain syntax;
+call requirements, arity, constness, identifier roles, scope, and types require
+separate semantic validation. Unrecognized or ambiguous hash grammar retains
+whole-selection handoff and prior source errors.
+
+At ordinary statement entry only '#assert' and '#panic' enter this basic family.
+They require an immediate parenthesized call, with existing argument grammar,
+then complete the expression statement at that call's closing parenthesis.
+A subsequent operator or postfix requires the ordinary statement separator;
+parenthesized value expressions retain ordinary expression grammar. `PAR121`
+identifies a missing call opener without inventing tokens. Recovery can retain
+the directive alone with findings. Header/simple statements still use their own
+expression context; other hash statement productions remain counted obligations.
+Foreign direct-item restrictions, conditional provenance, and enclosing placement
+remain explicit; the expression-statement node creates no special exemption.
+
+The same iterative workspace, four explicit allocations, sizing bounds, call-only
+source borrows, exact measurement, failure-atomic buffers, cancellation, and
+allocation-free calls apply. No external reads, environment queries, metadata
+substitution, assertion evaluation, stateful checking policy, target defaults,
+or new public API enter grammar. Driver composition preserves independent literal
+and nested body obligations. Required assertion/input checks depend on ordinary,
+generic, selected 'when', and foreign provenance; runtime-false branches alone
+cannot suppress them. Directive spelling does not prove effects, purity, roots,
+retention, traps, or permission for default reachability/DCE removal.
 
 ## Type directives
 
@@ -754,7 +789,9 @@ expression stops before a top-level '#', but newline before a tag after constrai
 remains significant even inside outer grouping. Grouped/call constraint operands
 retain their own contexts. Single result element/specialization types inherit the
 suffix boundary. Recognized type directives enter their type grammar rather than
-being mistaken for suffix tags; other directives retain grammar obligations.
+being mistaken for suffix tags. Basic directive operands follow ordinary value
+grammar where the surrounding production permits a value; other hash forms retain
+grammar obligations.
 
 The same four-allocation workspace, immutable borrowed inputs, call-only source
 views, bounded iterative scratch, deterministic recovery, allocation-free calls,
@@ -876,7 +913,7 @@ constants require one written value per name. Mutable declarations can retain a
 single multi-valued initializer. Empty, return, and nested defer statements are
 invalid direct operands of 'defer'; deferred declarations require semantic checks.
 
-Directives and attributed foreign or
+Other directive statements and attributed foreign or
 import forms, and other opaque productions hand off the entire body as one counted
 `Region`, without a body handle or provisional grammar findings. Prior errors
 remain set. Nested procedure literals keep their own counted body regions while
