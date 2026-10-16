@@ -125,7 +125,66 @@ grammar. Such a parenthesized group retains one whole `Region` after the group's
 and constraint grammar remain explicit obligations. Recognition happens before
 node/message publication, preserving exact sizing and atomic capacities. Other
 groups and the attached declaration retain their ordinary roles. Consumers must
-not count only `Value_Region` nodes when collecting file grammar obligations.
+not count only `Value_Region` nodes when collecting file grammar obligations;
+the attribute-group entry below discharges whole-group regions.
+
+## Attribute groups with constraints
+
+`measure_attribute_group` and `parse_attribute_group` consume the exact
+parenthesized range of a whole-group outline `Region` through the shared grammar
+workspace and publication contract, including its four-allocation lifecycle,
+capacity bounds, call-only borrows, and failure-atomic sizing. Output node one
+is the full file wrapper; node two is `Attribute_Group` for the exact selection,
+with its `Attribute_Argument_List` at node three when published. The list holds
+`Attribute_Entry` children with written `Name`, optional '=' operator, and
+parsed value expression in source order; `Attribute_Group_Result.group` carries
+the list ID, or zero for a handoff. A successful call or nonzero list cannot
+authorize compilation: literal findings, nested regions, policy, and semantic
+checks remain independent obligations.
+
+Entries are ordinary value expressions without range permission and without
+inheriting outer newline permission. A comma separates entries only after a
+complete value, so constraint commas inside 'where' clauses and nested
+delimiters remain inside their values without guessed boundaries. Bare names
+are valid entries; empty groups publish an empty list. Missing names, separator
+violations, and missing closers reuse the outline `PAR106`/`PAR107` vocabulary,
+and missing values reuse `PAR013`; recovery consumes one token per finding and
+never invents entries. Opaque values retain whole-selection handoff, discard
+provisional findings, preserve upstream errors, and remain counted. Nested
+procedure bodies remain counted independent regions.
+
+No public allocator, import allowance, attribute policy, constant evaluation,
+or target default is added. Semantic analysis owns entry applicability, value
+validity, duplicate processing order, generic declaration/instantiation timing,
+and effects before lowering or default reachability/DCE. Spelling alone grants
+no retention or removal permission.
+
+## File-level `when` selections
+
+File outlining structures `when` selections through `outline_file_when` and
+its helpers instead of retaining them as opaque regions. `When_Statement`
+nodes hold the `when` operator, a `Condition` wrapper, the branch body, and
+any `else` operator with its alternative in written order; `else when` chains
+nest as alternatives. Conditions stay `Value_Region` children for the ordinary
+expression entry without range permission. Braced branches hold recursively
+outlined file items; `do` branches hold one file item. Every branch stays
+available for required checking; structure alone selects, evaluates, retains,
+or removes nothing.
+
+Branch bodies share one file-item rule with top-level items: value/import
+declarations keep their outline layouts, attributes attach through the existing
+wrapper, foreign forms stay whole regions, and nested selections recurse with
+an explicit depth bound of 512 levels before handing off as regions. Imports
+in branches carry `PAR137`; statements that cannot appear at file scope carry
+the shared `PAR117`; missing conditions and bodies carry `PAR138`/`PAR139`;
+misplaced `do` bodies carry the shared `PAR059` line rule. Composite-literal
+conditions validate by trying each condition-level brace as the branch body in
+order and accepting only bodies followed by `else` or the selection end.
+Newlines may precede branch braces and `else`; a `do` body must share its
+`when` or `else` line. Unstructured selections fall back to whole-selection
+regions. Measurement and publication count identically, use caller-owned
+buffers and scratch only, and never retain source borrows. No allocator,
+recursion beyond the depth bound, target policy, or semantic decision is added.
 
 ## Foreign declarations
 

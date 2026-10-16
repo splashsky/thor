@@ -151,7 +151,11 @@ the outline/source/scratch leaves independent expression trees and decoded calle
 buffers valid. Foreign grammar and complete file/package policy remain separate.
 Whole attribute-group `Region` children caused by constraint/value ambiguity carry
 independent attribute grammar obligations, including entry names, values, and
-comma ownership. Traversing only attribute `Value_Region` nodes cannot discharge
+comma ownership. The driver discharges each through the attribute-group entry
+into a separate artifact associated by source/span/full-stream range, never by
+patching the outline or reusing tree-local IDs. Entry values there are parsed
+expressions with authentic raw origins for literal decoding; nested body
+regions, literal findings, policy, and semantic obligations stay independent. Traversing only attribute `Value_Region` nodes cannot discharge
 file grammar. Required diagnostics, literal errors, nested body regions,
 effects/traps, and address escapes
 remain independent of apparent declaration use and observation settings.
@@ -187,6 +191,83 @@ exact source/span/full-stream association and authentic raw origins. Overload
 identity, membership validity, call mapping, and declaration/instantiation
 checking timing remain separate semantic obligations; spelling alone grants no
 retention or removal permission before lowering or default DCE.
+
+File-level `when` selections retain conditions as `Value_Region` obligations
+under `Condition` wrappers with exact source/span/full-stream association.
+The driver discharges each condition through the ordinary expression entry
+without range permission into a separate artifact with its own IDs and
+findings, decoding leaves through authentic raw origins into caller-owned
+buffers. Branch declaration regions, foreign regions, and nested selections
+keep their existing entries and obligations. Required checking on every
+branch, selection, initialization, and retention remain distinct from
+emission reachability; a literal condition grants no pruning permission.
+
+Owned package inputs assemble caller-supplied files without filesystem
+access. `assemble_package` borrows snapshots, token streams, and outline
+nodes, decodes import paths into a caller text pool, and records imports,
+internal edges, and findings in caller arrays with caller trail and path
+scratch. Clause consistency is enforced per directory, duplicates only on
+locally certain collisions (repeated explicit aliases, repeated unnamed
+paths), and cycles by deterministic per-file depth-first search over
+lexically resolved relative imports. Unused and external imports are never
+errors; derived-name collisions across distinct paths, path existence, and
+loading stay downstream. Lookup is pure string matching over supplied paths.
+
+File and build-tag selection evaluates `#+build` constraints against an
+injected target configuration with no filesystem access.
+`select_package_files` reads file-tag text through authentic token spans,
+parses one comma-OR line after another with all-lines-AND semantics, and
+records per-file decisions with build-line counts and the first failing
+line. Words hold on equality with the configured operating system or
+architecture, except `ignore`, which never holds even negated; unknown
+words and malformed lines are hard errors with word-precise spans, while
+excluded files vanish silently and non-build tags never select. Tag text,
+decisions, and findings use caller buffers whose exhaustion fails closed.
+
+Source discovery routes one package directory through the injected
+platform capability. `discover_sources` lists, canonicalizes, reads, and
+digests regular files in deterministic identity order into caller buffers,
+recording the canonical root, per-file identities/contents/digests, skip
+counts, truncation, and the first platform failure. Lookup stays pure
+string matching inside `assemble_package`; discovery never resolves
+imports, crosses directories, or allocates, so cleanup is caller buffer
+reuse and I/O failures stay distinguishable from source and configuration
+failures.
+
+Import search-path resolution maps assembled spellings to directory
+identities with no filesystem access. `resolve_imports` anchors relative
+spellings at the importing package's canonical root and `collection:rest`
+spellings at configured collection directories, cleaning `.`/`..`
+lexically and failing absolute spellings, malformed rests, unconfigured
+collections, and root escapes closed with findings on the import's own
+span. Default names derive from the last path segment, never from the
+target's package clause; visibility is not resolved here but checked where
+selectors resolve. Existence is proven later by discovering the resolved
+directory. Identities borrow the caller pool and names borrow alias or
+identity bytes, so cleanup is caller buffer reuse.
+
+Request validation checks injected identity and target policy before any
+checking, loading, or lowering. `validate_request` requires display names
+and a well-formed source suffix, a complete target description with a
+positive byte-multiple pointer width, and a nonempty set of distinct input
+paths, reporting identity, target, and input problems under distinct codes.
+Failures classify as configuration or source; I/O, cancellation, and
+internal classes exist for the stages that own them. Empty versions stay
+legal, output policy belongs to later commands, and validation allocates
+nothing, so cleanup on every path is trivially deterministic.
+
+Full-unit discharge walks every region obligation of one outlined file
+through its grammar entry and repeats for nested obligations exposed by
+each parsed artifact. `discharge_unit` borrows the snapshot, token streams,
+and outline nodes, reuses caller node/message scratch, records one outcome
+per discharged region, and decodes literal leaves into caller pools.
+Import paths are skipped as package policy, not grammar; directives,
+statements, and unrecognized regions stay opaque. The result reports found,
+discharged, opaque, and skipped regions, decoded literals and value errors,
+aggregated diagnostics, error state, capacity exhaustion, and a `complete`
+flag. Semantic input requires a complete unit with no errors. No stage but
+the driver performs this composition; no allocation, I/O, semantic lookup,
+or target policy is involved.
 
 Type directives retain ordered hash/name/operand wrappers, with '#type' as a
 distinct helper boundary. They remain separate from parameter prefixes and from

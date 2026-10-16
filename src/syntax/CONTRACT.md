@@ -356,12 +356,20 @@ A file group whose top-level value contains 'where' has a whole parenthesized
 commas need value grammar to distinguish them. That region carries a separate
 attribute/value grammar obligation; it cannot be treated as one value expression
 or as a validated entry list. Later groups and attachment roles remain explicit.
+A parsed group artifact instead holds `Attribute_Group` over the same range
+with an `Attribute_Argument_List` of entries whose values are parsed
+expressions, not `Value_Region` obligations; the outline keeps the '@'
+provenance while the artifact owns entry IDs.
 
 `If_Statement` has keyword operator, optional initializer statement and semicolon
 operator, `Condition`, then body, optional 'else' operator, and optional alternative
 body or nested `If_Statement`. `When_Statement` has the same branch layout without
 initializer/separator, and chains only to another `When_Statement`. `Condition`
-has one expression child for valid input. Recovery can retain multiple expressions
+has one expression child for valid input. At file-outline scope a `Condition`
+instead holds one token-only `Value_Region` requiring separate expression
+validation, and branch `Block_Statement` nodes hold outlined file items rather
+than executable statements; selection, checking, and retention remain separate
+semantic obligations that syntax storage cannot decide. Recovery can retain multiple expressions
 or a non-expression statement in the condition position, with producer findings.
 Bodies are written `Block_Statement` nodes or `Do_Body` nodes. `Do_Body` has 'do'
 operator and one statement child; its range may include that statement's separator.

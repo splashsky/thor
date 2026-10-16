@@ -67,7 +67,20 @@ order and provenance. Call-policy directives wrap calls and procedure literals
 as ordered statement/value nodes with same-line binding and eager
 attachment/conflict findings; convention and tail-call checks stay semantic.
 Procedure groups retain the `proc` operator and ordered name entries with
-strict comma policy; overload identity and duplicate checks stay semantic. Per-frame grammar context isolates call newline rules and
+strict comma policy; overload identity and duplicate checks stay semantic.
+Declaration lists read leading identifiers as binding names once ':' appears;
+constrained attribute groups parse entries and values through a dedicated entry
+whose value grammar decides comma ownership. File-level `when` selections
+retain ordered branches, token-only conditions, and recursively outlined file
+items; selection and retention stay semantic. The driver discharges every
+unit region through its grammar entry with caller-bounded worklist and pools,
+failing closed on opaque remainders and exhausted buffers. Owned package
+inputs assemble caller files with per-directory clauses, certain-collision
+duplicates, and iterative cycle reports; lookup never touches the filesystem.
+Build-tag selection evaluates measured words against injected os/arch with
+per-file decisions; misplaced tags fail at outline time. Request validation
+checks injected identity and target completeness with classified failures
+before any checking. Per-frame grammar context isolates call newline rules and
 subscript range rules; no shared mutable grammar mode crosses nested expressions.
 The type entry point shares this explicit workspace and immutable publication seam.
 Type constructor parameters, cast destinations, and typed assertions retain syntax

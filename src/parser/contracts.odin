@@ -78,6 +78,14 @@ Foreign_Body_Result :: struct {
 	has_errors: bool,
 }
 
+Attribute_Group_Result :: struct {
+	node_count: int,
+	diagnostic_count: int,
+	region_count: int,
+	group: syntax.Node_ID,
+	has_errors: bool,
+}
+
 Expression_Error :: enum {
 	None,
 	Invalid_Source,

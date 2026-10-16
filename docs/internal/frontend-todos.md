@@ -59,9 +59,13 @@ extend it with each semantic addition.
   braces, identifier/selector entries, strict comma policy, eager
   `PAR135`/`PAR136` findings, deferred membership/duplicate checking, driver
   provenance, and nine corpus regressions.
-- [ ] Complete mixed shared-name/named/unnamed field, parameter, result, type,
+- [x] Complete mixed shared-name/named/unnamed field, parameter, result, type,
   and default-value forms. Resolve the whole-group attribute handoffs caused by
   ambiguous commas or constraints without guessing declaration boundaries.
+  Done in `attribute-groups.md`: audited names-first mixtures with lockdown
+  tests and corpus regressions, plus a dedicated attribute-group entry that
+  parses where-constrained groups into entries and values with grammar-decided
+  comma ownership.
 - [ ] Complete file-level declaration grammar, including conditional declarations
   and composition of imports, attributes, foreign regions, and directives. Reuse
   existing expression/type/body entries with explicit placement context.
@@ -73,28 +77,60 @@ extend it with each semantic addition.
   malformed encoding, comments/tags, continuations, line-sensitive attachment,
   delimiters, and configured syntax/style restrictions. Add minimized regressions
   for gaps rather than replacing the existing foundations.
-- [ ] Add driver orchestration for nested grammar regions across all entry points.
+- [x] Add driver orchestration for nested grammar regions across all entry points.
   Associate independent artifacts by source and full-stream range; retain raw
   origins, independent literal storage, findings, and unresolved obligations.
-- [ ] Publish a distinct full-unit parse result. Require all applicable regions
+  Done in `full-unit.md`: `discharge_unit` walks outline and nested artifact
+  regions through values, types, bodies, foreign headers and bodies, and
+  constrained attribute groups with a caller-bounded worklist, per-region
+  outcomes, and literal decoding into caller pools.
+- [x] Publish a distinct full-unit parse result. Require all applicable regions
   discharged, all literal findings accounted for, and no source errors before
   permitting semantic input. Test clean outlines, recovered trees, and nonzero
   node handles that must still fail this gate.
+  Done in `full-unit.md`: the `Unit_Result` completeness and error flags gate
+  semantic input, with driver tests pinning clean, recovered, opaque,
+  value-error, import-skipping, and capacity-exhaustion shapes.
 
 ## 2. Establish package and external-input composition
 
-- [ ] Define owned package/module inputs and IDs, source ordering, import
+- [x] Define owned package/module inputs and IDs, source ordering, import
   collections/search paths, aliases, visibility, duplicate imports, and cycle
   behavior from reference evidence. Keep lookup separate from filesystem access.
-- [ ] Implement file/build-tag selection and configured feature/style policies.
+  Done in `package-inputs.md`: `assemble_package` collects per-directory
+  clauses, decoded imports, and lexical edges with deterministic ordering,
+  certain-collision duplicate findings, and per-file cycle reports, without
+  filesystem access. Done in `search-paths.md`: `resolve_imports` anchors
+  relative and collection spellings at canonical bases with lexical
+  dot-cleaning, reference-probed failure rules, and last-segment default
+  names. Visibility is a Milestone 4 selector obligation, not resolution.
+  File selection, build tags, discovery, and loading are done in the items
+  below; feature/style policies beyond build tags stay open.
+- [x] Implement file/build-tag selection and configured feature/style policies.
   Record why each file/declaration is selected and which checking obligations
   remain for excluded or inactive input; do not infer this from runtime liveness.
-- [ ] Route source discovery, import resolution, and compile-time file access
+  Done in `file-selection.md`: `select_package_files` evaluates `#+build`
+  lines with comma-OR and lines-AND semantics against injected os/arch,
+  records per-file decisions with failing lines, and fails malformed tags
+  closed. Feature/style policies stay open; configured selection covers
+  build constraints only.
+- [x] Route source discovery, import resolution, and compile-time file access
   through driver-injected platform capabilities. Record canonical identities,
   contents/digests, configuration, and deterministic ordering as dependencies.
-- [ ] Validate injected identity, source suffix, compiler/library metadata, and
+  Done in `source-discovery.md`: `discover_sources` lists, canonicalizes,
+  reads, and digests one package directory through the injected `File_System`
+  into caller buffers with deterministic identity order, skip counts,
+  truncation, and platform-failure evidence. Lookup stays pure inside
+  `assemble_package`. Search paths, external targets, and compile-time reads
+  outside the discovered set stay downstream.
+- [x] Validate injected identity, source suffix, compiler/library metadata, and
   complete target/ABI/runtime policy before checking. Define source, configuration,
   I/O, cancellation, and internal failures separately, with deterministic cleanup.
+  Done in `request-validation.md`: `validate_request` checks names, suffix,
+  target completeness, and input usability under distinct codes with
+  configuration precedence and a shared five-class failure taxonomy.
+  Library metadata and runtime policy ride with the target description;
+  allocation-free validation makes cleanup trivially deterministic.
 
 ## 3. Build the semantic artifact and name/type foundation
 

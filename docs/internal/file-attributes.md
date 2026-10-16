@@ -50,7 +50,9 @@ argument list. This handoff occurs before publication, keeping exact capacities
 safe, retaining delimiter findings, and avoiding guessed entries or false errors.
 It carries an independent attribute/value grammar obligation; following groups and
 the declaration still attach normally. A driver must collect these regions as
-well as value regions, foreign regions, and all other grammar obligations.
+well as value regions, foreign regions, and all other grammar obligations. The
+attribute-group entry now discharges each such region into entries and parsed
+values without guessing boundaries; see `attribute-groups.md`.
 
 ## Evidence and semantic obligations
 

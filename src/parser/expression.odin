@@ -41,6 +41,7 @@ Expression_Phase :: enum {
 	Checking_Value, Checking_Statement,
 	Control_Statement, Partial_Value,
 	Call_Policy_Value, Call_Policy_Statement,
+	Attribute_Group_Next, Attribute_Group_Value,
 	Unroll_Argument_Next, Unroll_Argument, Unroll_Argument_Value, Unroll_Input, Unroll_Body,
 	Switch_Initial, Switch_Value, Switch_Binding_Value,
 	Switch_Next, Switch_Case_Value, Switch_Body_Next, Switch_Body_Append, Switch_Recovery,
@@ -70,11 +71,12 @@ Expression_Frame :: struct {
 	checking: Checking_Frame,
 	control: Control_Directive_Frame,
 	call_policy: Call_Policy_Frame,
+	attribute_group: Constrained_Group_Frame,
 	unroll: Unroll_Frame,
 }
 
 @(private="package")
-Grammar_Context :: enum {Value, Type, Body, Foreign, Foreign_Body_File, Foreign_Body_Procedure}
+Grammar_Context :: enum {Value, Type, Body, Foreign, Foreign_Body_File, Foreign_Body_Procedure, Attribute_Group}
 
 @(private="package")
 Expression_Data :: struct {
@@ -237,6 +239,8 @@ expression_parse :: proc(data: ^Expression_Data, snapshot: source.Snapshot) {
 			return
 		}
 		statement_push(data)
+	} else if data.entry == .Attribute_Group {
+		constrained_group_push(data)
 	} else {
 		expression_push(data, 8 if data.entry == .Type else 1, false, data.allow_ranges, data.entry == .Type)
 	}
@@ -256,6 +260,7 @@ expression_parse :: proc(data: ^Expression_Data, snapshot: source.Snapshot) {
 		if expression_control_directive_phase(data, frame, kind, snapshot) {continue}
 		if expression_checking_phase(data, frame, kind, snapshot) {continue}
 		if expression_call_policy_phase(data, frame, kind, snapshot) {continue}
+		if expression_attribute_group_phase(data, frame, kind) {continue}
 		if expression_basic_directive_statement(data, frame, kind, snapshot) {continue}
 		if expression_statement_phase(data, frame, kind, snapshot) {continue}
 		if expression_procedure_phase(data, frame, kind, snapshot) {continue}
@@ -439,6 +444,8 @@ measure_grammar :: proc(snapshot: source.Snapshot, tokens: []Input_Token, range:
 				expression_message(data, "PAR053", "Unexpected tokens follow the statement body.", "End the body at its closing '}'.")
 			} else if entry == .Type {
 				expression_message(data, "PAR026", "Unexpected tokens follow the type.", "Remove the extra tokens, or group a type-producing expression in parentheses.")
+			} else if entry == .Attribute_Group {
+				expression_message(data, "PAR107", "The attribute group needs a closing parenthesis.", "Separate entries with commas and close the group with ')'.")
 			} else {
 				expression_message(data, "PAR014", "Unexpected tokens follow the expression.", "Separate values with a comma, or remove the extra tokens.")
 			}
@@ -454,6 +461,7 @@ measure_grammar :: proc(snapshot: source.Snapshot, tokens: []Input_Token, range:
 	case .Body: region_kind = .Body_Region
 	case .Foreign: region_kind = .Declaration_Region
 	case .Foreign_Body_File, .Foreign_Body_Procedure: region_kind = .Foreign_Body_Region
+	case .Attribute_Group: region_kind = .Attribute_Group
 	}
 	data.root = expression_node(data, region_kind, int(range.start), int(range.end), children[:])
 	data.result.node_count = data.used + 1

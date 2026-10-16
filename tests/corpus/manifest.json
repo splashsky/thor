@@ -11955,6 +11955,309 @@
         "column": 27
       },
       "diagnostic_severity": "error"
+    },
+    {
+      "id": "attribute_group_where_entries",
+      "category": "file_attributes",
+      "path": "cases/attribute_group_where_entries",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-custom-attribute:custom",
+        "-custom-attribute:other"
+      ]
+    },
+    {
+      "id": "attribute_group_where_reject",
+      "category": "file_attributes",
+      "path": "cases/attribute_group_where_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors",
+        "-custom-attribute:custom"
+      ],
+      "diagnostic_contains": "Expected ')', got 'where'",
+      "diagnostic_position": {
+        "offset": 26,
+        "line": 2,
+        "column": 14
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "when_true_selects_branch",
+      "category": "conditional_statements",
+      "path": "cases/when_true_selects_branch",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "2\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "when_chain_selects_branch",
+      "category": "conditional_statements",
+      "path": "cases/when_chain_selects_branch",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "2\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "when_do_body",
+      "category": "conditional_statements",
+      "path": "cases/when_do_body",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "when_branch_import_reject",
+      "category": "conditional_statement_rejection",
+      "path": "cases/when_branch_import_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot use 'import' within a 'when' statement",
+      "diagnostic_position": {
+        "offset": 34,
+        "line": 4,
+        "column": 9
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "when_branch_statement_reject",
+      "category": "conditional_statement_rejection",
+      "path": "cases/when_branch_statement_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "You cannot use an if statement in the file scope",
+      "diagnostic_position": {
+        "offset": 27,
+        "line": 4,
+        "column": 2
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "when_missing_condition_reject",
+      "category": "conditional_statement_rejection",
+      "path": "cases/when_missing_condition_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected '}', got ':'",
+      "diagnostic_position": {
+        "offset": 27,
+        "line": 4,
+        "column": 7
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "when_missing_body_reject",
+      "category": "conditional_statement_rejection",
+      "path": "cases/when_missing_body_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected '{', got 'newline'",
+      "diagnostic_position": {
+        "offset": 23,
+        "line": 3,
+        "column": 10
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "import_alias_collision_reject",
+      "category": "declaration_rejection",
+      "path": "cases/import_alias_collision_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Redeclaration of 'f' in this scope",
+      "diagnostic_position": {
+        "offset": 41,
+        "line": 4,
+        "column": 8
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "import_package_mismatch_reject",
+      "category": "declaration_rejection",
+      "path": "cases/import_package_mismatch_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Different package name, expected 'main', got 'helper'",
+      "diagnostic_position": {
+        "offset": 0,
+        "line": 1,
+        "column": 1
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "import_cycle_reject",
+      "category": "declaration_rejection",
+      "path": "cases/import_cycle_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cyclic importation of 'sub'",
+      "diagnostic_position": {
+        "offset": 14,
+        "line": 3,
+        "column": 1
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "build_tag_space_separated_reject",
+      "category": "declaration_rejection",
+      "path": "cases/build_tag_space_separated_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Missing ',' before 'linux'",
+      "diagnostic_position": {
+        "offset": 0,
+        "line": 1,
+        "column": 1
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "build_tag_bang_spacing_reject",
+      "category": "declaration_rejection",
+      "path": "cases/build_tag_bang_spacing_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected a build platform after '!'",
+      "diagnostic_position": {
+        "offset": 0,
+        "line": 1,
+        "column": 1
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "build_tag_unknown_platform_reject",
+      "category": "declaration_rejection",
+      "path": "cases/build_tag_unknown_platform_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Invalid build tag platform: frobnicate",
+      "diagnostic_position": {
+        "offset": 0,
+        "line": 1,
+        "column": 1
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "build_tag_after_package_reject",
+      "category": "declaration_rejection",
+      "path": "cases/build_tag_after_package_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "only allowed before the package line",
+      "diagnostic_position": {
+        "offset": 13,
+        "line": 2,
+        "column": 1
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "build_tag_ignore_excludes_reject",
+      "category": "declaration_rejection",
+      "path": "cases/build_tag_ignore_excludes_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Undeclared name: picked",
+      "diagnostic_position": {
+        "offset": 62,
+        "line": 5,
+        "column": 30
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "build_tag_not_ignore_excludes_reject",
+      "category": "declaration_rejection",
+      "path": "cases/build_tag_not_ignore_excludes_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Undeclared name: picked",
+      "diagnostic_position": {
+        "offset": 62,
+        "line": 5,
+        "column": 30
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "build_tag_empty_selects",
+      "category": "conditional_statements",
+      "path": "cases/build_tag_empty_selects",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "kept\n",
+        "stderr": "",
+        "exit": 0
+      }
     }
   ]
 }

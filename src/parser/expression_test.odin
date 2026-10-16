@@ -30,7 +30,7 @@ destroy_expression_fixture :: proc(f: ^Expression_Fixture) {
 }
 
 @(private="package", require_results)
-make_expression :: proc(t: ^testing.T, text: string, f: ^Expression_Fixture, allow_ranges := false, upstream_has_errors := false, type_context := false, body_context := false, foreign_context := false, foreign_body := false, foreign_scope := Foreign_Body_Scope.File) -> bool {
+make_expression :: proc(t: ^testing.T, text: string, f: ^Expression_Fixture, allow_ranges := false, upstream_has_errors := false, type_context := false, body_context := false, foreign_context := false, foreign_body := false, foreign_scope := Foreign_Body_Scope.File, group_context := false) -> bool {
 	snapshot, source_error := source.create_snapshot(1, "input", text, context.allocator)
 	if !testing.expect_value(t, source_error, source.Error.None) {return false}
 	f.snapshot = snapshot
@@ -75,6 +75,10 @@ make_expression :: proc(t: ^testing.T, text: string, f: ^Expression_Fixture, all
 		type_result, type_error := measure_type(snapshot, f.tokens, f.range, workspace, upstream_has_errors || input.has_errors)
 		required = {type_result.node_count, type_result.diagnostic_count, type_result.region_count, type_result.type_node, type_result.has_errors}
 		count_error = type_error
+	} else if group_context {
+		group_result, group_error := measure_attribute_group(snapshot, f.tokens, f.range, workspace, upstream_has_errors || input.has_errors)
+		required = {group_result.node_count, group_result.diagnostic_count, group_result.region_count, group_result.group, group_result.has_errors}
+		count_error = group_error
 	} else {
 		required, count_error = measure_expression(snapshot, f.tokens, f.range, workspace, upstream_has_errors || input.has_errors, allow_ranges)
 	}
@@ -103,6 +107,10 @@ make_expression :: proc(t: ^testing.T, text: string, f: ^Expression_Fixture, all
 		type_result, type_error := parse_type(snapshot, f.tokens, f.range, workspace, upstream_has_errors || input.has_errors, f.nodes, f.messages)
 		result = {type_result.node_count, type_result.diagnostic_count, type_result.region_count, type_result.type_node, type_result.has_errors}
 		parse_error = type_error
+	} else if group_context {
+		group_result, group_error := parse_attribute_group(snapshot, f.tokens, f.range, workspace, upstream_has_errors || input.has_errors, f.nodes, f.messages)
+		result = {group_result.node_count, group_result.diagnostic_count, group_result.region_count, group_result.group, group_result.has_errors}
+		parse_error = group_error
 	} else {
 		result, parse_error = parse_expression(snapshot, f.tokens, f.range, workspace, upstream_has_errors || input.has_errors, allow_ranges, f.nodes, f.messages)
 	}

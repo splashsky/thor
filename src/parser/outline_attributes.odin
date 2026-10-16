@@ -137,8 +137,9 @@ outline_attribute_arguments :: proc(state: ^Outline_State, parent: syntax.Node_I
 }
 
 @(private="package", require_results)
-outline_attributed :: proc(state: ^Outline_State, start: int) -> int {
-	wrapper := outline_node(state, .Attributed_Declaration, 1, start, start)
+outline_attributed :: proc(state: ^Outline_State, start: int, parent: syntax.Node_ID = 1, bound: int = -1) -> int {
+	cap := len(state.tokens) - 1 if bound < 0 else bound
+	wrapper := outline_node(state, .Attributed_Declaration, parent, start, start)
 	list := outline_node(state, .Attribute_List, wrapper, start, start)
 	i := start
 	for state.tokens[i].kind == .At {
@@ -156,17 +157,17 @@ outline_attributed :: proc(state: ^Outline_State, start: int) -> int {
 		}
 		outline_close(state, group, group_start, i)
 		outline_close(state, list, start, i)
-		for state.tokens[i].kind == .Semicolon && state.tokens[i].synthetic {i += 1}
+		for i < cap && state.tokens[i].kind == .Semicolon && state.tokens[i].synthetic {i += 1}
 	}
 	end := i
-	if state.tokens[i].kind == .EOF || state.tokens[i].kind == .Semicolon {
-		outline_message(state, i, "PAR108", "The attribute needs an attached declaration.", "Place the attribute directly before a value, import, or foreign declaration.")
-		if state.tokens[i].kind == .Semicolon {
+	if i >= cap || state.tokens[i].kind == .EOF || state.tokens[i].kind == .Semicolon {
+		outline_message(state, i if i < cap else cap - 1, "PAR108", "The attribute needs an attached declaration.", "Place the attribute directly before a value, import, or foreign declaration.")
+		if i < cap && state.tokens[i].kind == .Semicolon {
 			end += 1
 			_ = outline_node(state, .Empty_Statement, wrapper, i, end)
 		}
 	} else {
-		end = region_end(state, i)
+		end = region_end_bounded(state, i, cap)
 		if state.tokens[i].kind == .Kw_Import || (state.tokens[i].kind == .Kw_Using && i + 1 < end && state.tokens[i + 1].kind == .Kw_Import) {
 			outline_import(state, i, end, wrapper)
 		} else if colon := declaration_colon(state.tokens, i, end); colon >= 0 {

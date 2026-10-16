@@ -105,14 +105,31 @@ outlines_retain_attributes_conditionals_and_foreign_structure_without_liveness_f
 		return
 	}
 	testing.expect(t, !fixture.result.has_errors)
-	regions := 0
+	regions, whens, conditions, blocks := 0, 0, 0, 0
+	declarations := 0
 	for node in fixture.nodes[:fixture.result.node_count] {
 		if node.kind == .Region {
 			regions += 1
 			testing.expect(t, node.tokens.end > node.tokens.start)
 		}
+		if node.kind == .When_Statement {
+			whens += 1
+		}
+		if node.kind == .Condition {
+			conditions += 1
+		}
+		if node.kind == .Block_Statement {
+			blocks += 1
+		}
+		if node.kind == .Value_Declaration {
+			declarations += 1
+		}
 	}
-	testing.expect_value(t, regions, 2)
+	testing.expect_value(t, regions, 1)
+	testing.expect_value(t, whens, 1)
+	testing.expect_value(t, conditions, 1)
+	testing.expect_value(t, blocks, 1)
+	testing.expect_value(t, declarations, 2)
 	view, _ := source.view(fixture.snapshot)
 	testing.expect_value(t, view.text, text)
 }
@@ -134,6 +151,29 @@ outline_recovery_reports_errors_and_retains_later_declarations :: proc(t: ^testi
 	}
 	last := fixture.nodes[fixture.result.node_count - 1]
 	testing.expect_value(t, outline_text(&fixture, last), "9")
+}
+
+@(test)
+file_tags_after_package_clause_are_rejected :: proc(t: ^testing.T) {
+	Example :: struct {text, code: string}
+	examples := [?]Example{
+		{"package main\n#+build windows\nmain :: proc() {}\n", "PAR141"},
+		{"package main\nmain :: proc() {}\n#+build windows\n", "PAR141"},
+		{"#+build windows\n#+build amd64\npackage main\nmain :: proc() {}\n", ""},
+	}
+	for example in examples {
+		fixture: Outline_Fixture
+		if make_outline(t, example.text, &fixture) {
+			if example.code == "" {
+				testing.expect(t, !fixture.result.has_errors)
+				testing.expect_value(t, fixture.result.diagnostic_count, 0)
+			} else {
+				testing.expect(t, fixture.result.has_errors)
+				testing.expect_value(t, first_code(&fixture), example.code)
+			}
+		}
+		source.destroy_snapshot(&fixture.snapshot)
+	}
 }
 
 @(test)

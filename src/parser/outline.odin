@@ -53,9 +53,9 @@ closing_kind :: proc "contextless" (kind: lexer.Kind) -> lexer.Kind {
 }
 
 @(private="package", require_results)
-region_end :: proc(state: ^Outline_State, start: int) -> int {
+region_end_bounded :: proc(state: ^Outline_State, start, bound: int) -> int {
 	depth := 0
-	for i := start; i < len(state.tokens) - 1; i += 1 {
+	for i := start; i < bound; i += 1 {
 		token := state.tokens[i]
 		if token.kind == .Semicolon && depth == 0 {
 			if token.synthetic && state.tokens[i + 1].kind == .Open_Brace {
@@ -81,7 +81,12 @@ region_end :: proc(state: ^Outline_State, start: int) -> int {
 	for index in state.workspace[:depth] {
 		outline_message(state, int(index), "PAR012", "This opening delimiter has no matching closing delimiter.", "Add the matching closing delimiter.")
 	}
-	return len(state.tokens) - 1
+	return bound
+}
+
+@(private="package", require_results)
+region_end :: proc(state: ^Outline_State, start: int) -> int {
+	return region_end_bounded(state, start, len(state.tokens) - 1)
 }
 
 @(private="package")
@@ -225,6 +230,10 @@ outline_process :: proc(snapshot: source.Snapshot, tokens: []Input_Token, worksp
 			continue
 		}
 		if kind == .File_Tag {
+			// The leading loop already kept every tag before the package
+			// clause. Any tag here or inside a branch follows it, which the
+			// reference rejects with file scope.
+			outline_message(&state, i, "PAR141", "File tags are only allowed before the package clause.", "Move the tag above the package clause.")
 			_ = outline_node(&state, .File_Tag, 1, i, i + 1)
 			i += 1
 			continue
@@ -234,15 +243,16 @@ outline_process :: proc(snapshot: source.Snapshot, tokens: []Input_Token, worksp
 			first_package = false
 			continue
 		}
+		if kind == .Kw_When {
+			i = outline_file_when(&state, view.text, i)
+			first_package = false
+			continue
+		}
 		end := region_end(&state, i)
 		if kind == .Kw_Package {
 			outline_package(&state, view.text, i, end, first_package)
-		} else if kind == .Kw_Import || (kind == .Kw_Using && i + 1 < end && tokens[i + 1].kind == .Kw_Import) {
-			outline_import(&state, i, end)
-		} else if colon := declaration_colon(tokens, i, end); colon >= 0 {
-			outline_declaration(&state, i, end, colon)
 		} else {
-			_ = outline_node(&state, .Region, 1, i, end)
+			outline_file_item(&state, view.text, i, end, 1, false)
 		}
 		first_package = false
 		i = end

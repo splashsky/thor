@@ -25,7 +25,8 @@
     "lexer": ["core:unicode", "core:unicode/utf8"],
     "literal": ["core:unicode/utf8"],
     "syntax": ["core:mem"],
-    "parser": ["core:mem"]
+    "parser": ["core:mem"],
+    "platform": ["core:io", "core:os"]
   },
   "test_imports": {
     "source": ["core:testing"],
@@ -34,6 +35,7 @@
     "literal": ["core:mem", "core:testing"],
     "syntax": ["core:testing"],
     "parser": ["core:testing"],
-    "driver": ["core:testing"]
+    "driver": ["core:os", "core:testing"],
+    "platform": ["core:os", "core:testing"]
   }
 }

@@ -375,6 +375,74 @@ generated-input coverage; nine original corpus additions bring verification
 to 18 component packages, 367 compiler tests, 25 tooling tests, and 862
 reference cases.
 
+Mixed declaration forms keep the reference names-first reading across shared,
+inferred, lone, and defaulted parameters, results, and fields; see
+`attribute-groups.md`. Whole-group attribute regions with top-level 'where'
+constraints now discharge through a dedicated entry into entries and parsed
+values, with comma ownership decided by value grammar rather than structural
+guesses. Lockdown tests, entry and driver composition tests, and new corpus
+regressions cover both halves.
+
+File-level `when` selections now outline into ordered `When_Statement` nodes
+with condition regions and branch bodies instead of opaque regions; see
+`file-when.md`. Else-`when` chains nest as alternatives, conditions stay
+token-only obligations for the expression entry, and branch bodies reuse the
+shared file-item rule for declarations, attributes, foreign regions, imports,
+and nested selections. Placement findings cover imports in branches,
+statements at file scope, missing conditions and bodies, and `do` line
+policy; composite-literal conditions validate without guessed boundaries.
+Ten parser tests and one driver test add structure, recovery, deep-nesting,
+and literal-ownership coverage; seven original corpus additions bring
+verification to 18 component packages, 389 compiler tests, 25 tooling tests,
+and 876 reference cases. Default first-class reachability/DCE must preserve
+required checking on every branch, selection provenance, effects/traps, and
+explicit roots independently of which branch would be selected or emitted.
+
+Full-unit grammar discharge now walks every region obligation of an outlined
+file through its entry with an explicit caller-bounded worklist; see
+`full-unit.md`. Values, types, bodies, foreign headers and bodies, and
+constrained attribute groups keep their entries; import paths stay package
+policy; directives, statements, and unrecognized regions stay opaque.
+Literal leaves decode into caller pools, and caller buffer exhaustion fails
+the gate without hiding findings. Seven driver tests cover clean, recovered,
+and opaque units, foreign/attribute/selection composition, value errors,
+import skipping, and capacity bounds, bringing verification to 18 component
+packages, 396 compiler tests, 25 tooling tests, and 876 reference cases.
+Semantic input requires a complete unit with no errors; the gate proves
+grammar and decodability only.
+
+Owned package inputs now assemble caller-supplied files without filesystem
+access; see `package-inputs.md`. Clause consistency is per directory,
+duplicates fail only on locally certain alias and path collisions, and
+import cycles fail through deterministic depth-first search over lexically
+resolved relative imports. Unused and external imports are never errors.
+Eight driver tests add collection, collision, mismatch, cycle, and capacity
+coverage; three original corpus additions bring verification to 18 component
+packages, 404 compiler tests, 25 tooling tests, and 879 reference cases.
+File selection, build tags, discovery, and loading remain open before
+semantic checking.
+
+File and build-tag selection now evaluates `#+build` constraints against an
+injected target configuration; see `file-selection.md`. Comma-separated
+words OR, lines AND, `!` negates platforms, and `ignore` never holds even
+negated, all established by reference probes including the `!ignore`
+exclusion. Unknown words and malformed lines are hard errors with
+word-precise spans; excluded files vanish silently; misplaced tags are
+rejected at outline time with `PAR141`. Six driver tests with injected
+configs, two parser tests, and seven host-independent corpus additions
+bring verification to 18 component packages, 412 compiler tests, 25 tooling
+tests, and 886 reference cases. Discovery, loading, and validation remain
+open before semantic checking.
+
+Request validation now checks injected identity and target policy before
+any checking; see `request-validation.md`. Display names, suffix shape,
+target completeness, and input usability fail under distinct codes with
+configuration taking precedence, while empty versions stay legal and output
+policy stays with later commands. Six driver tests bring verification to
+18 component packages, 418 compiler tests, 25 tooling tests, and 886
+reference cases. Discovery and loading through platform capabilities remain
+open before semantic checking.
+
 Source snapshots own copied names/bytes and line indexes behind opaque handles.
 They validate bounds and map offsets to scalar and byte columns, including EOF,
 CRLF, BOM, combining marks, and malformed bytes. Allocation-failure injection
@@ -391,9 +459,46 @@ Reference and self-test reports validate corpus expectations and harness behavio
 only. Candidate compatibility remains unmeasured until a distinct compiler is
 supplied. The corpus is a seed, not exhaustive evidence of language compliance.
 
-Next extend mixed field forms, file declaration grammar,
-and the remaining keyword/directive inventory with
+Next compose the remaining file-level directives, settle expression-statement
+policy at file scope, and publish a distinct full-unit parse result with
 focused grammar and recovery tests before semantics and typed IR.
 Choose and document the first explicit target/ABI before encoding machine code.
 Extend the corpus with each semantic addition. Keep accepted public contracts
 narrow; add APIs when their ownership and failure semantics are testable.
+
+Platform filesystem capabilities now back source discovery and loading;
+see `filesystem-capabilities.md`. `File_System` in `src/platform/files.odin`
+exposes `list_directory` (one level, byte-sorted, caller buffers, symlinks
+never followed), `read_file` (exact bytes, EOF as clean termination,
+oversize as `Too_Large`), `canonicalize_path` (absolute identity, forward
+separators, idempotent), and `hash_bytes` (FNV-1a 64 with known vectors).
+Six-class `File_Error` fails closed; adapter-internal allocations release
+before return. Eleven tests run the real adapter against per-test scratch
+directories under the runner's memory tracker. The allowlist gains
+`core:io` (EOF discriminant only) and `core:os` for platform, plus
+`core:os` for driver tests.
+
+Source discovery routes one package directory through the injected
+capability; see `source-discovery.md`. `discover_sources` lists,
+canonicalizes, reads, and digests regular files in deterministic identity
+order into caller buffers, recording the canonical root, skip counts,
+truncation, and the first platform failure. Lookup stays pure inside
+`assemble_package`. Seven driver tests cover empty, mixed, missing, and
+exhausted inputs. Verification stands at 18 component packages, 436
+compiler tests, 25 tooling tests, and 886 reference cases. Search paths,
+external targets, and compile-time reads outside the discovered set remain
+open before semantic checking.
+
+Import search paths resolve without filesystem access; see
+`search-paths.md`. `resolve_imports` anchors relative spellings at the
+package root and `collection:rest` spellings at configured directories,
+cleans dot segments lexically, and fails absolute spellings, malformed
+rests, unconfigured collections, and root escapes closed with `PKG008` /
+`PKG009` findings on the import's own span. Fourteen reference probes pin
+the rule table: absolute-before-collection precedence, last-segment
+default names, per-directory clause consistency, unnamed-repeat
+redeclares, and `@(private)` as a selector-level visibility check for
+Milestone 4. Ten driver tests bring verification to 18 component
+packages, 446 compiler tests, 25 tooling tests, and 886 reference cases.
+Feature/style policies beyond build tags and backslash separator policy
+stay open.
