@@ -137,10 +137,11 @@ statement_initializer :: proc(data: ^Expression_Data, frame: ^Expression_Frame) 
 }
 
 @(private="package")
-statement_declaration_start :: proc(data: ^Expression_Data, frame: ^Expression_Frame, list: int) {
+statement_declaration_start :: proc(data: ^Expression_Data, frame: ^Expression_Frame, list: int, snapshot: source.Snapshot) {
 	s := &frame.statement
 	if !s.header && data.position + 1 < data.end {
 		next := data.tokens[data.position + 1].kind
+		if next == .Hash {next = control_directive_label(data, snapshot, data.position + 1)}
 		if label_attachment(next) || label_invalid_attachment(next) {
 			label_start(data, frame, list, next)
 			return
@@ -170,7 +171,7 @@ statement_declaration_start :: proc(data: ^Expression_Data, frame: ^Expression_F
 }
 
 @(private="package")
-statement_list_complete :: proc(data: ^Expression_Data, frame: ^Expression_Frame) {
+statement_list_complete :: proc(data: ^Expression_Data, frame: ^Expression_Frame, snapshot: source.Snapshot) {
 	s := &frame.statement
 	list := 0
 	if s.list_start < data.position {
@@ -186,7 +187,7 @@ statement_list_complete :: proc(data: ^Expression_Data, frame: ^Expression_Frame
 			frame.phase = .Statement_Iteration
 			expression_push(data, 1, false, true, header_context = true, stop_in = true)
 		} else if kind == .Colon && list != 0 {
-			statement_declaration_start(data, frame, list)
+			statement_declaration_start(data, frame, list, snapshot)
 		} else if statement_assignment(kind) && s.role == .Left {
 			s.left = list
 			s.operator = expression_node(data, .Operator, data.position, data.position + 1)
@@ -214,7 +215,7 @@ statement_list_complete :: proc(data: ^Expression_Data, frame: ^Expression_Frame
 }
 
 @(private="package", require_results)
-expression_statement_phase :: proc(data: ^Expression_Data, frame: ^Expression_Frame, kind: lexer.Kind) -> bool {
+expression_statement_phase :: proc(data: ^Expression_Data, frame: ^Expression_Frame, kind: lexer.Kind, snapshot: source.Snapshot) -> bool {
 	s := &frame.statement
 	#partial switch frame.phase {
 	case .Statement_Start:
@@ -329,13 +330,13 @@ expression_statement_phase :: proc(data: ^Expression_Data, frame: ^Expression_Fr
 			data.position += 1
 			next := expression_peek(data)
 			if s.role == .Return && (next == .Semicolon || next == .Close_Brace) {
-				statement_list_complete(data, frame)
+				statement_list_complete(data, frame, snapshot)
 			} else {
 				s.item_start = data.position
 				expression_push(data, 1, false, false, header_context = s.header, stop_in = s.loop_header)
 			}
 		} else {
-			statement_list_complete(data, frame)
+			statement_list_complete(data, frame, snapshot)
 		}
 		return true
 	case .Statement_Iteration:

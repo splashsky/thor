@@ -145,6 +145,8 @@ Kind :: enum {
 	Basic_Directive,
 	Checking_Expression,
 	Checking_Statement,
+	Control_Directive_Statement,
+	Partial_Expression,
 	Invalid,
 }
 

@@ -327,6 +327,17 @@ unmeasured. Default first-class reachability/DCE must preserve nested overrides,
 required check suppression, generic/selection provenance, unrelated compile-time
 assertions, literal findings, effects/traps, and explicit roots/dependencies.
 
+Partial switch/literal and reverse iteration grammar now retain ordered directive
+roles, both label placements, checking-wrapper traversal, and explicit attachment
+findings; see `control-directives.md`. Eight parser and two driver tests add
+ownership, exact capacities, scratch reuse, 2,000 nested statement/literal wrappers,
+and 1,024 generated streams. Sixty-four original corpus additions bring verification
+to 18 component packages, 340 compiler tests, 25 tooling tests, and 771 reference
+cases. Candidate compatibility remains unmeasured. Default first-class reachability/
+DCE must preserve unmatched continuation, reference return-completion rules,
+enum-array zero initialization, required empty-loop checking, iteration/input
+effects, labels, defer order, generic/selection provenance, traps, and explicit roots.
+
 Source snapshots own copied names/bytes and line indexes behind opaque handles.
 They validate bounds and map offsets to scalar and byte columns, including EOF,
 CRLF, BOM, combining marks, and malformed bytes. Allocation-failure injection
@@ -343,7 +354,7 @@ Reference and self-test reports validate corpus expectations and harness behavio
 only. Candidate compatibility remains unmeasured until a distinct compiler is
 supplied. The corpus is a seed, not exhaustive evidence of language compliance.
 
-Next extend remaining expression/statement directives, file declaration grammar,
+Next extend unroll and call-policy directives, file declaration grammar,
 and complex mixed field/type forms with
 focused grammar and recovery tests before semantics and typed IR.
 Choose and document the first explicit target/ABI before encoding machine code.

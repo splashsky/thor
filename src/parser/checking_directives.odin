@@ -31,7 +31,7 @@ checking_value :: proc "contextless" (data: ^Expression_Data, node: int) -> int 
 @(private="package", require_results)
 statement_policy_child :: proc "contextless" (data: ^Expression_Data, node: int) -> int {
 	#partial switch data.nodes[node - 1].node.kind {
-	case .Checking_Statement, .Checking_Expression: return checking_value(data, node)
+	case .Checking_Statement, .Checking_Expression, .Control_Directive_Statement: return checking_value(data, node)
 	case .Attributed_Declaration, .Labeled_Statement:
 		first := data.nodes[node - 1].first
 		return data.nodes[first - 1].next if first != 0 else 0

@@ -85,6 +85,9 @@ self-test and reference results; candidate compatibility remains unmeasured.
 
 ## Next sequence
 
+Partial switch directives, label placement, and their distinct return-completion
+obligations are covered in `control-directives.md`.
+
 Label attachment and branch provenance are covered in `labels.md`.
 Polymorphic signatures and constraints are covered in `polymorphic-procedures.md`.
 Record headers and unnamed fields are covered in `record-headers.md`.

@@ -38,6 +38,7 @@ Expression_Phase :: enum {
 	Statement_Iteration,
 	Statement_Directive_Call,
 	Checking_Value, Checking_Statement,
+	Control_Statement, Partial_Value,
 	Switch_Initial, Switch_Value, Switch_Binding_Value,
 	Switch_Next, Switch_Case_Value, Switch_Body_Next, Switch_Body_Append, Switch_Recovery,
 }
@@ -64,6 +65,7 @@ Expression_Frame :: struct {
 	foreign_declaration: Foreign_Frame,
 	type_directive: Type_Directive_Frame,
 	checking: Checking_Frame,
+	control: Control_Directive_Frame,
 }
 
 @(private="package")
@@ -245,9 +247,10 @@ expression_parse :: proc(data: ^Expression_Data, snapshot: source.Snapshot) {
 		if expression_loop_phase(data, frame, kind, snapshot) {continue}
 		if expression_conditional_phase(data, frame, kind, snapshot) {continue}
 		if expression_attribute_phase(data, frame, kind) {continue}
+		if expression_control_directive_phase(data, frame, kind, snapshot) {continue}
 		if expression_checking_phase(data, frame, kind, snapshot) {continue}
 		if expression_basic_directive_statement(data, frame, kind, snapshot) {continue}
-		if expression_statement_phase(data, frame, kind) {continue}
+		if expression_statement_phase(data, frame, kind, snapshot) {continue}
 		if expression_procedure_phase(data, frame, kind, snapshot) {continue}
 		if expression_aggregate_tag_phase(data, frame, kind, snapshot) {continue}
 		if expression_aggregate_phase(data, frame, kind) {continue}
@@ -276,6 +279,7 @@ expression_parse :: proc(data: ^Expression_Data, snapshot: source.Snapshot) {
 			if expression_type_directive_operand(data, frame, kind, snapshot) {continue}
 			if expression_basic_directive_operand(data, frame, kind, snapshot) {continue}
 			if expression_checking_operand(data, frame, kind, snapshot) {continue}
+			if expression_control_directive_operand(data, frame, kind, snapshot) {continue}
 			if frame.type_context && ((expression_unary(kind) && kind != .Multiply) || kind == .Dot) {
 				expression_message(data, "PAR025", "A type is needed here.", "Write a type name or a type constructor.")
 				expression_finish(data, 0)

@@ -35,7 +35,8 @@ the condition starts later; their child must be non-empty and not a block.
 inner operands and 'do' reuse existing findings. Recovery preserves storage
 invariants without turning malformed syntax into success.
 
-Directives (including reverse/unroll), foreign/import forms,
+Reverse iteration and its label placement are covered in `control-directives.md`.
+Other opaque directives (including unroll), foreign/import forms,
 and other opaque productions retain whole-body handoff. Prior errors survive;
 provisional nodes/findings are discarded and one grammar obligation remains.
 Parsed loop artifacts can retain additional nested procedure-body obligations.

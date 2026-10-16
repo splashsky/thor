@@ -31,8 +31,10 @@ Policy target traversal follows label and attribute roles explicitly. Attribute
 declaration validation, foreign direct-item restrictions, and invalid defer-target
 checking use the same private traversal. No wrapper can turn a return into a valid
 defer operand or a call into a permitted foreign declaration. Inherited file
-placement still checks the child. Label-before-policy productions retain their
-existing opaque obligations; policy-before-label attachments preserve labels.
+placement still checks the child. Label-before-checking-policy productions retain
+their existing opaque obligations; policy-before-label attachments preserve labels.
+Partial/reverse control wrappers and their label forms are covered in
+`control-directives.md` and participate in the same target traversal.
 
 The existing iterative workspace, four explicit allocations, count bounds,
 call-only source borrows, failure-atomic node/message publication, exact sizing,
@@ -85,7 +87,8 @@ machine emitter supplied by this milestone.
 
 ## Next sequence
 
-Expand remaining expression/statement directives, file declaration grammar, and
+Partial literals/switches and reverse iteration are covered in `control-directives.md`.
+Expand other expression/statement directives, file declaration grammar, and
 complex mixed fields before complete compilation-unit authorization. Establish
 owned semantic values, explicit checking/input provenance, typed IR with default
 first-class reachability/DCE, and a selected target/ABI before machine encoding.

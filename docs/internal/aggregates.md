@@ -74,6 +74,9 @@ compiler CLI or end-to-end candidate compatibility measurement exists.
 
 ## Next sequence
 
+Partial literal decoration and its separate grammar/value obligations are covered
+in `control-directives.md`.
+
 Procedure signatures and separate counted body regions are covered in
 `procedures.md`; basic statement bodies and region consumption are covered in
 `bodies.md`; conditional headers are covered in `conditionals.md`.

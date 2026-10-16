@@ -37,6 +37,18 @@ constant bound checks, compile-time assertions, effects/traps, and required chec
 before lowering or default reachability/DCE. Placement, attribute applicability,
 foreign declaration rules, and invalid defer targets remain independent constraints.
 
+Control directives retain switch/iteration attachment and partial-literal roles,
+including both label placements and nested checking wrappers. Signature default
+literals and consumed body controls belong to independent artifacts with exact
+source/span/full-stream associations. Decoded digits survive source/tree/scratch
+cleanup in caller storage; literal findings remain independent of grammar success.
+Semantic checking resolves enum/type coverage, omitted enum-array values,
+collection capability, positional counts, all-or-none fields, generic/selected
+checking, and return completion. A partial switch cannot establish exhaustive
+control flow, and a reverse loop cannot erase input/body checking or dictate an
+effect schedule from spelling alone. Preserve unmatched continuation, input/index/
+initializer effects, labels, defer order, traps, and roots before default DCE.
+
 Foreign outline regions, including attributed attachments, can be consumed through
 the explicit foreign-declaration entry using their exact source/span/full-stream
 range. The result belongs to a separate immutable tree with its own IDs and

@@ -401,6 +401,49 @@ structure. Missing children are omitted instead of creating invalid spans.
 Findings `PAR025` through `PAR029` distinguish missing types, trailing type tokens,
 brackets, explicit capacity separators, and destination parentheses.
 
+## Partial literals and control directives
+
+Statement entry recognizes '#partial' before a value/type switch and '#reverse'
+before a 'for in' iteration loop. `Control_Directive_Statement` retains hash
+`Operator`, directive `Name`, and the attached statement in written order. The
+child consumes its own terminator and retains the enclosing placement context.
+Missing/empty/newline or mismatched attachments produce `PAR125`. Repeating one
+control directive on the same valid attachment produces `PAR126`; traversal
+follows control/checking, label, and attribute roles without entering a nested
+statement body. Opposite checking flags keep their own findings and scope.
+
+Labels recognize the exact token forms 'name: #partial switch' and
+'name: #reverse for', retaining a label wrapper around the directive and target.
+The reverse order, with a directive before the labeled construct, retains its
+written order too. Plain-name, count, 'using', placement, and terminator constraints
+remain unchanged. Other hash forms after ':' retain their existing grammar roles
+and opaque obligations; labels are not introduced in simple-statement headers.
+Control wrappers participate in explicit target traversal for checking policies,
+attribute attachment, foreign items, and defer constraints; they create no exemption.
+
+In value/type operand context '#partial' consumes a full expression at precedence
+one and retains `Partial_Expression` with hash/name/value roles. Constructor shape
+checking follows parentheses and nested partial/checking-expression wrappers,
+preserving inner findings. The terminal operand must be a composite literal;
+otherwise `PAR127` applies. An ungrouped following operator, call, selector, or
+index belongs to the operand and can make that shape invalid. Grouping a completed
+partial literal permits ordinary outer expression grammar. Repeated literal
+decorations remain ordered syntax without a repeated-statement finding.
+Local newline/range/header/membership/suffix rules and nested body counts remain
+explicit. '#reverse' does not enter this value grammar.
+
+Existing workspace limits, four explicit allocations, call-only borrows, exact
+measurement, atomic buffers, allocation-free iterative calls, cancellation, and
+deterministic recovery apply. No public API, allocator, import allowance, global
+policy, value evaluation, host default, or semantic control-flow edge is added.
+Unknown/opaque children hand off the whole selection, discard provisional findings,
+and preserve prior errors. Syntax does not validate enum/type-switch coverage,
+collection capabilities, literal counts/domains, initialization, scope, or return
+completion. Reverse numeric ranges/maps/enums and partial positional counts or
+all-or-none fields require semantic policy; literal spelling grants no exemption.
+Default reachability/DCE must preserve required generic/selection checking,
+unmatched switch continuation, iteration/input effects, defer order, and traps.
+
 ## Checking directives and attachment scope
 
 '#bounds_check', '#no_bounds_check', '#type_assert', and '#no_type_assert' retain

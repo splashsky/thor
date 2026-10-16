@@ -168,7 +168,7 @@ body_recovery_preserves_storage_and_reports_source_constraints :: proc(t: ^testi
 
 @(test)
 control_and_directive_regions_require_their_enclosing_body_grammar :: proc(t: ^testing.T) {
-	for text in ([?]string{"{if #opaque_operand(ready) {effect()}}", "{for #opaque_operand(ready) {break}}", "{#partial switch value {case: return}}", "{when #opaque_operand(enabled) {effect()}}", "{outer: {#bounds_check #opaque_operand(); break outer}}", "{#bounds_check #opaque_operand()}", "{@(tag) x := #opaque_operand}", "{x := #opaque_operand}", "{a := 1, 2; if #opaque_operand(ready) {}}"}) {
+	for text in ([?]string{"{if #opaque_operand(ready) {effect()}}", "{for #opaque_operand(ready) {break}}", "{#partial #opaque_operand switch value {case: return}}", "{when #opaque_operand(enabled) {effect()}}", "{outer: {#bounds_check #opaque_operand(); break outer}}", "{#bounds_check #opaque_operand()}", "{@(tag) x := #opaque_operand}", "{x := #opaque_operand}", "{a := 1, 2; if #opaque_operand(ready) {}}"}) {
 		for prior in ([?]bool{false, true}) {
 			f: Expression_Fixture
 			if make_expression(t, text, &f, upstream_has_errors = prior, body_context = true) {

@@ -104,6 +104,15 @@ propagating flags across parentheses, nested bodies, or independent artifacts.
 These nodes supply neither an effective checking mode nor proof of purity, roots,
 trap suppression, retention, or removal permission.
 
+`Control_Directive_Statement` has hash `Operator`, directive `Name`, then attached
+statement. `Partial_Expression` has hash, name, then value expression. All written
+wrappers retain order and provenance; recovery can omit an attachment with
+producer findings. A label can precede or follow a control directive through
+explicit `Labeled_Statement`/directive nesting. Separate kinds preserve entry
+context without resolved coverage, collection capability, initialization values,
+checking flags, control-flow edges, or retention/removal permission. Nested bodies
+and independent artifacts do not share policy state.
+
 Expression nodes preserve written operand order. `Identifier_Expression` and
 `Literal_Expression` are leaves; their tokens retain raw origins and spelling.
 `Operator` holds exactly the operator token selected by the parser.

@@ -1,6 +1,873 @@
 {
   "cases": [
     {
+      "id": "control_directive_partial_switch",
+      "category": "control_directives",
+      "path": "cases/control_directive_partial_switch",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "control_directive_partial_type_switch",
+      "category": "control_directives",
+      "path": "cases/control_directive_partial_type_switch",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "control_directive_reverse_array",
+      "category": "control_directives",
+      "path": "cases/control_directive_reverse_array",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "control_directive_partial_group_selector",
+      "category": "control_directives",
+      "path": "cases/control_directive_partial_group_selector",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "control_directive_partial_plain_struct",
+      "category": "control_directives",
+      "path": "cases/control_directive_partial_plain_struct",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "control_directive_partial_enum_array",
+      "category": "control_directives",
+      "path": "cases/control_directive_partial_enum_array",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "control_directive_partial_enum_array_group",
+      "category": "control_directives",
+      "path": "cases/control_directive_partial_enum_array_group",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "control_directive_partial_full_array",
+      "category": "control_directives",
+      "path": "cases/control_directive_partial_full_array",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "control_directive_partial_untyped_enum",
+      "category": "control_directives",
+      "path": "cases/control_directive_partial_untyped_enum",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "control_directive_reverse_slice",
+      "category": "control_directives",
+      "path": "cases/control_directive_reverse_slice",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "control_directive_reverse_string",
+      "category": "control_directives",
+      "path": "cases/control_directive_reverse_string",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "control_directive_label_enum",
+      "category": "control_directives",
+      "path": "cases/control_directive_label_enum",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "control_directive_label_array",
+      "category": "control_directives",
+      "path": "cases/control_directive_label_array",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "control_directive_outer_label_enum",
+      "category": "control_directives",
+      "path": "cases/control_directive_outer_label_enum",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "control_directive_outer_label_array",
+      "category": "control_directives",
+      "path": "cases/control_directive_outer_label_array",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "control_directive_partial_enum_checks",
+      "category": "control_directives",
+      "path": "cases/control_directive_partial_enum_checks",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "control_directive_checks_partial_enum",
+      "category": "control_directives",
+      "path": "cases/control_directive_checks_partial_enum",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "control_directive_reverse_array_checks",
+      "category": "control_directives",
+      "path": "cases/control_directive_reverse_array_checks",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "control_directive_checks_reverse_array",
+      "category": "control_directives",
+      "path": "cases/control_directive_checks_reverse_array",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "control_directive_partial_generic_unused",
+      "category": "control_directives",
+      "path": "cases/control_directive_partial_generic_unused",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "control_directive_partial_inactive_semantic",
+      "category": "control_directives",
+      "path": "cases/control_directive_partial_inactive_semantic",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "control_directive_reverse_generic_range_unused",
+      "category": "control_directives",
+      "path": "cases/control_directive_reverse_generic_range_unused",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "control_directive_partial_expr_group_newline",
+      "category": "control_directives",
+      "path": "cases/control_directive_partial_expr_group_newline",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "control_directive_partial_enum_runtime",
+      "category": "control_directives",
+      "path": "cases/control_directive_partial_enum_runtime",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "7 0 0\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "control_directive_reverse_array_runtime",
+      "category": "control_directives",
+      "path": "cases/control_directive_reverse_array_runtime",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "321\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "control_directive_reverse_effects_runtime",
+      "category": "control_directives",
+      "path": "cases/control_directive_reverse_effects_runtime",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "12 1642\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "control_directive_partial_switch_runtime",
+      "category": "control_directives",
+      "path": "cases/control_directive_partial_switch_runtime",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "7\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "control_directive_partial_type_runtime",
+      "category": "control_directives",
+      "path": "cases/control_directive_partial_type_runtime",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "9\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "control_directive_label_runtime",
+      "category": "control_directives",
+      "path": "cases/control_directive_label_runtime",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "7\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "control_directive_reverse_empty_runtime",
+      "category": "control_directives",
+      "path": "cases/control_directive_reverse_empty_runtime",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "0\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "control_directive_reverse_range",
+      "category": "control_directive_error",
+      "path": "cases/control_directive_reverse_range",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "#reverse for is not supported with ranges",
+      "diagnostic_position": {
+        "offset": 35,
+        "line": 2,
+        "column": 23
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "control_directive_partial_struct",
+      "category": "control_directive_error",
+      "path": "cases/control_directive_partial_struct",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "All or none of the fields must be assigned to a struct with '#all_or_none' applied",
+      "diagnostic_position": {
+        "offset": 73,
+        "line": 3,
+        "column": 28
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "control_directive_partial_array",
+      "category": "control_directive_error",
+      "path": "cases/control_directive_partial_array",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected 3 values for this array literal, got 1",
+      "diagnostic_position": {
+        "offset": 38,
+        "line": 2,
+        "column": 26
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "control_directive_partial_binary",
+      "category": "control_directive_error",
+      "path": "cases/control_directive_partial_binary",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected a compound literal after #partial",
+      "diagnostic_position": {
+        "offset": 54,
+        "line": 3,
+        "column": 25
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "control_directive_partial_selector",
+      "category": "control_directive_error",
+      "path": "cases/control_directive_partial_selector",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected a compound literal after #partial",
+      "diagnostic_position": {
+        "offset": 54,
+        "line": 3,
+        "column": 25
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "control_directive_partial_value",
+      "category": "control_directive_error",
+      "path": "cases/control_directive_partial_value",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected a compound literal after #partial",
+      "diagnostic_position": {
+        "offset": 37,
+        "line": 2,
+        "column": 25
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "control_directive_partial_statement_literal",
+      "category": "control_directive_error",
+      "path": "cases/control_directive_partial_statement_literal",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "#partial can only be applied to a switch statement",
+      "diagnostic_position": {
+        "offset": 43,
+        "line": 3,
+        "column": 14
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "control_directive_partial_for",
+      "category": "control_directive_error",
+      "path": "cases/control_directive_partial_for",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "#partial can only be applied to a switch statement",
+      "diagnostic_position": {
+        "offset": 26,
+        "line": 2,
+        "column": 14
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "control_directive_reverse_switch",
+      "category": "control_directive_error",
+      "path": "cases/control_directive_reverse_switch",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "#reverse can only be applied to a 'for in' statement",
+      "diagnostic_position": {
+        "offset": 26,
+        "line": 2,
+        "column": 14
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "control_directive_reverse_plain_for",
+      "category": "control_directive_error",
+      "path": "cases/control_directive_reverse_plain_for",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "#reverse can only be applied to a 'for in' statement",
+      "diagnostic_position": {
+        "offset": 26,
+        "line": 2,
+        "column": 14
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "control_directive_reverse_c_for",
+      "category": "control_directive_error",
+      "path": "cases/control_directive_reverse_c_for",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "#reverse can only be applied to a 'for in' statement",
+      "diagnostic_position": {
+        "offset": 26,
+        "line": 2,
+        "column": 14
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "control_directive_partial_repeat",
+      "category": "control_directive_error",
+      "path": "cases/control_directive_partial_repeat",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "#partial already applied to a switch statement",
+      "diagnostic_position": {
+        "offset": 26,
+        "line": 2,
+        "column": 14
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "control_directive_reverse_repeat",
+      "category": "control_directive_error",
+      "path": "cases/control_directive_reverse_repeat",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "#reverse already applied to a 'for in' statement",
+      "diagnostic_position": {
+        "offset": 26,
+        "line": 2,
+        "column": 14
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "control_directive_partial_label_repeat",
+      "category": "control_directive_error",
+      "path": "cases/control_directive_partial_label_repeat",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "#partial already applied to a switch statement",
+      "diagnostic_position": {
+        "offset": 26,
+        "line": 2,
+        "column": 14
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "control_directive_reverse_label_repeat",
+      "category": "control_directive_error",
+      "path": "cases/control_directive_reverse_label_repeat",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "#reverse already applied to a 'for in' statement",
+      "diagnostic_position": {
+        "offset": 26,
+        "line": 2,
+        "column": 14
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "control_directive_partial_empty",
+      "category": "control_directive_error",
+      "path": "cases/control_directive_partial_empty",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "#partial cannot be applied to an empty statement ';'",
+      "diagnostic_position": {
+        "offset": 27,
+        "line": 2,
+        "column": 15
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "control_directive_partial_newline",
+      "category": "control_directive_error",
+      "path": "cases/control_directive_partial_newline",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "#partial cannot be followed by a newline",
+      "diagnostic_position": {
+        "offset": 27,
+        "line": 2,
+        "column": 15
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "control_directive_reverse_newline",
+      "category": "control_directive_error",
+      "path": "cases/control_directive_reverse_newline",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "#reverse can only be applied to a 'for in' statement",
+      "diagnostic_position": {
+        "offset": 26,
+        "line": 2,
+        "column": 14
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "control_directive_partial_inactive",
+      "category": "control_directive_error",
+      "path": "cases/control_directive_partial_inactive",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "#partial can only be applied to a switch statement",
+      "diagnostic_position": {
+        "offset": 38,
+        "line": 2,
+        "column": 26
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "control_directive_reverse_generic",
+      "category": "control_directive_error",
+      "path": "cases/control_directive_reverse_generic",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "#reverse can only be applied to a 'for in' statement",
+      "diagnostic_position": {
+        "offset": 27,
+        "line": 2,
+        "column": 15
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "control_directive_reverse_foreign",
+      "category": "control_directive_error",
+      "path": "cases/control_directive_reverse_foreign",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "You cannot use a for statement in the file scope",
+      "diagnostic_position": {
+        "offset": 43,
+        "line": 2,
+        "column": 31
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "control_directive_partial_expr_generic",
+      "category": "control_directive_error",
+      "path": "cases/control_directive_partial_expr_generic",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected a compound literal after #partial",
+      "diagnostic_position": {
+        "offset": 38,
+        "line": 2,
+        "column": 26
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "control_directive_enum_array_incomplete",
+      "category": "control_directive_error",
+      "path": "cases/control_directive_enum_array_incomplete",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Unhandled enumerated array cases:",
+      "diagnostic_position": {
+        "offset": 44,
+        "line": 3,
+        "column": 17
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "control_directive_reverse_map",
+      "category": "control_directive_error",
+      "path": "cases/control_directive_reverse_map",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "#reverse for is not supported for map types",
+      "diagnostic_position": {
+        "offset": 49,
+        "line": 2,
+        "column": 37
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "control_directive_reverse_enum",
+      "category": "control_directive_error",
+      "path": "cases/control_directive_reverse_enum",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "#reverse for is not supported for enum types",
+      "diagnostic_position": {
+        "offset": 50,
+        "line": 3,
+        "column": 23
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "control_directive_partial_unused_semantic",
+      "category": "control_directive_error",
+      "path": "cases/control_directive_partial_unused_semantic",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected 2 values for this array literal, got 1",
+      "diagnostic_position": {
+        "offset": 35,
+        "line": 2,
+        "column": 23
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "control_directive_reverse_generic_range_called",
+      "category": "control_directive_error",
+      "path": "cases/control_directive_reverse_generic_range_called",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "#reverse for is not supported with ranges",
+      "diagnostic_position": {
+        "offset": 36,
+        "line": 2,
+        "column": 24
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "control_directive_partial_inactive_expr",
+      "category": "control_directive_error",
+      "path": "cases/control_directive_partial_inactive_expr",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected a compound literal after #partial",
+      "diagnostic_position": {
+        "offset": 51,
+        "line": 2,
+        "column": 39
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "control_directive_partial_return_missing",
+      "category": "control_directive_error",
+      "path": "cases/control_directive_partial_return_missing",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Missing return statement at the end of the procedure 'f'",
+      "diagnostic_position": {
+        "offset": 80,
+        "line": 3,
+        "column": 55
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "control_directive_partial_return_full",
+      "category": "control_directive_error",
+      "path": "cases/control_directive_partial_return_full",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Missing return statement at the end of the procedure 'f'",
+      "diagnostic_position": {
+        "offset": 97,
+        "line": 3,
+        "column": 72
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "control_directive_reverse_empty_check",
+      "category": "control_directive_error",
+      "path": "cases/control_directive_reverse_empty_check",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Undeclared name: unknown",
+      "diagnostic_position": {
+        "offset": 59,
+        "line": 2,
+        "column": 47
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "control_directive_partial_expr_newline",
+      "category": "control_directive_error",
+      "path": "cases/control_directive_partial_expr_newline",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected an operand",
+      "diagnostic_position": {
+        "offset": 53,
+        "line": 3,
+        "column": 24
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "control_directive_partial_missing",
+      "category": "control_directive_error",
+      "path": "cases/control_directive_partial_missing",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected an operand",
+      "diagnostic_position": {
+        "offset": 36,
+        "line": 2,
+        "column": 24
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "control_directive_reverse_missing",
+      "category": "control_directive_error",
+      "path": "cases/control_directive_reverse_missing",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "#reverse can only be applied to a 'for in' statement",
+      "diagnostic_position": {
+        "offset": 26,
+        "line": 2,
+        "column": 14
+      },
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "checking_directive_variable",
       "category": "checking_directives",
       "path": "cases/checking_directive_variable",

@@ -13,8 +13,9 @@ type switches. A declaration retains name and colon, and a labeled-statement
 wrapper retains the complete attachment, including alternatives. Definitions and
 branch names keep separate spans and raw origins. Local declarations and header
 contexts remain distinct; labels are not inferred from every colon or introduced
-within simple-statement headers. Directive forms remain counted whole-body
-handoffs, including '#reverse'/'#partial' following a label.
+within simple-statement headers. Partial/reverse label attachment is covered in
+`control-directives.md`. Other opaque directive forms retain counted whole-body
+handoffs.
 
 Single-expression list scratch is replaced by label-declaration syntax before
 publication without discarding expression children. Non-identifier names and

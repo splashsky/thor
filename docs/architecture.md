@@ -150,6 +150,12 @@ Switch syntax keeps value/type headers, case values/defaults, and unbraced case
 bodies distinct. Recovery completes nested grammar frames at case boundaries;
 semantic analysis establishes binding scopes, coverage, required case checking,
 evaluation, and fallthrough/defer/loop edges before branch selection or default DCE.
+Control directives retain partial-switch, reverse-iteration, and partial-literal
+roles through ordered wrappers, including explicit label nesting. Semantic policy
+establishes coverage/return completion, collection capability, omitted literal
+values, checking timing, iteration/input effects, and defer order before lowering
+or default liveness. Written 'partial' does not prove exhaustive control flow or
+waive unrelated initialization constraints.
 Labels retain separate declaration and whole-construct attachment nodes, with
 independent branch-name provenance. Syntax creates no name table or target edges;
 semantic analysis resolves namespaces, scope/procedure boundaries, applicability,

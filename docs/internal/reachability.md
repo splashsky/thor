@@ -78,6 +78,16 @@ do not preserve every possible check or remove every written unchecked operation
 Retain initializer/index effects, defer ordering, required errors, and traps under
 the selected reference policy. Matching runtime output alone cannot prove DCE.
 
+Control-directive fixtures preserve zero-filled omitted enum-array entries and
+unmatched partial-switch continuation. A partial enum switch with every enum case
+written still receives the reference's missing-return finding; coverage spelling
+cannot authorize an exhaustive control-flow edge. Reverse iteration retains
+collection evaluation, value/index order, labels, and per-iteration defer effects.
+An empty reverse loop still receives required body checking. See
+`control-directives.md`. Numeric-range/map/enum capability checks and partial
+literal count/all-or-none rules remain separate from eager shape checks and from
+generic/inactive-branch timing. Default liveness must preserve each distinction.
+
 ## Current sequencing
 
 Source, diagnostics, raw lexing, parser input normalization, and exact literal
