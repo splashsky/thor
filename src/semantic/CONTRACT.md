@@ -40,7 +40,11 @@ Types build structural identity over fresh IDs with no interning.
 `types_equal` compares canonical structure, so identical composites match
 and distinct bindings never do. Operands must already exist, so type-ID
 cycles are impossible by construction. Pointer-sized integers resolve
-against an explicit target description, never the host.
+against an explicit target description, never the host. Aggregates build
+over member scopes whose field symbols reuse lookup and duplicate
+checking; procedure types carry parameter and result scopes with opaque
+conventions. Separately declared aggregates and signatures compare
+nominally while aliases stay transparent.
 
 Allowed dependencies are defined in `config/architecture.json`. Public additions
 must update this contract, declare allocation and lifetime rules, and include

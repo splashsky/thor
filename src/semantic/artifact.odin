@@ -35,12 +35,17 @@ Symbol :: struct {
 }
 
 Type_Info :: struct {
-	kind:   Type_Kind,
-	elem_a: Type_ID,
-	elem_b: Type_ID,
-	bits:   u16,
-	signed: bool,
-	count:  u64,
+	kind:     Type_Kind,
+	elem_a:   Type_ID,
+	elem_b:   Type_ID,
+	bits:     u16,
+	signed:   bool,
+	count:    u64,
+	members:  Scope_ID,
+	params:   Scope_ID,
+	results:  Scope_ID,
+	conv_off: u32,
+	conv_len: u32,
 }
 
 Constant :: struct {

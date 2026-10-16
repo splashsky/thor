@@ -161,12 +161,15 @@ vocabulary only when ownership, consumers, and failure behavior can be tested.
   reporting SEM001/SEM002/SEM003 with previous-location labels, with eight
   focused tests. Selector visibility and value dependency cycles belong to
   checking; transitive `using` stays open.
-- [ ] Implement semantic type identity and construction: built-in types, aliases,
+- [x] Implement semantic type identity and construction: built-in types, aliases,
   distinct types, pointers, collections, aggregates, procedure types, and recursive
   types. Keep target representation queries behind the explicit target contract.
-  In progress in `type-identity.md`: builtins, aliases, distinct bindings,
-  pointers, slices, arrays, and maps with canonical identity and structural
-  equality. Aggregates and procedure types still need member/signature storage.
+  Done in `type-identity.md` and `src/semantic/types.odin`: builtins,
+  aliases, distinct bindings, pointers, slices, arrays, and maps with
+  canonical identity and structural equality, plus nominal aggregates over
+  member scopes and procedure signatures with opaque conventions. Enums,
+  bit sets, and assignability belong to constants, aggregate checking,
+  and language checking.
 - [ ] Implement exact constants and contextual untyped-value conversion, including
   precision, rounding, overflow, shifts, division, comparisons, and diagnostics.
   Compose decoded literal values through the driver or a reviewed seam extension;

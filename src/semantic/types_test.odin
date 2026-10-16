@@ -105,6 +105,80 @@ composites_compare_by_structure :: proc(t: ^testing.T) {
 }
 
 @(test)
+aggregates_reuse_member_scopes :: proc(t: ^testing.T) {
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	root, _ := artifact_scope(artifact, 0, .Package)
+	fields, _ := artifact_scope(artifact, root, .Block)
+	integer := type_integer(t, artifact)
+	boolean, _ := artifact_type(artifact, .Boolean)
+	if root == 0 || fields == 0 || integer == 0 || boolean == 0 {
+		return
+	}
+	node, _ := artifact_struct(artifact, fields)
+	next_pointer, _ := artifact_pointer(artifact, node)
+	if node == 0 || next_pointer == 0 {
+		return
+	}
+	next, next_error := artifact_symbol(artifact, "next", fields, .Variable, next_pointer, false, {})
+	value, value_error := artifact_symbol(artifact, "v", fields, .Variable, integer, false, {})
+	testing.expect_value(t, next_error, Error.None)
+	testing.expect_value(t, value_error, Error.None)
+	if next == 0 || value == 0 {
+		return
+	}
+	found, lookup_error := lookup_name(artifact, fields, "next")
+	testing.expect_value(t, lookup_error, Error.None)
+	testing.expect_value(t, found, next)
+	second, _ := artifact_struct(artifact, fields)
+	same, _ := types_equal(artifact, node, second)
+	testing.expect(t, !same, "separately declared aggregates are nominally distinct")
+	self_equal, _ := types_equal(artifact, node, node)
+	testing.expect(t, self_equal, "a type always equals itself")
+	tagged, tagged_error := artifact_union(artifact, fields)
+	testing.expect_value(t, tagged_error, Error.None)
+	testing.expect(t, tagged != 0, "union construction must succeed")
+	_, bad_struct := artifact_struct(artifact, 99)
+	testing.expect_value(t, bad_struct, Error.Invalid_Scope)
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+procedure_types_carry_signatures :: proc(t: ^testing.T) {
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	root, _ := artifact_scope(artifact, 0, .Package)
+	params, _ := artifact_scope(artifact, root, .Block)
+	results, _ := artifact_scope(artifact, root, .Block)
+	integer := type_integer(t, artifact)
+	boolean, _ := artifact_type(artifact, .Boolean)
+	if root == 0 || params == 0 || results == 0 || integer == 0 || boolean == 0 {
+		return
+	}
+	first, _ := artifact_symbol(artifact, "a", params, .Variable, integer, false, {})
+	out, _ := artifact_symbol(artifact, "ok", results, .Variable, boolean, false, {})
+	if first == 0 || out == 0 {
+		return
+	}
+	sig, sig_error := artifact_proc(artifact, params, results, "odin")
+	testing.expect_value(t, sig_error, Error.None)
+	plain, _ := artifact_proc(artifact, params, results, "")
+	if sig == 0 || plain == 0 {
+		return
+	}
+	same, _ := types_equal(artifact, sig, plain)
+	testing.expect(t, !same, "separately built signatures are nominally distinct")
+	self_equal, _ := types_equal(artifact, sig, sig)
+	testing.expect(t, self_equal, "a type always equals itself")
+	info, _ := type_info(artifact, sig)
+	testing.expect_value(t, info.params, params)
+	testing.expect_value(t, info.results, results)
+	_, bad_params := artifact_proc(artifact, 99, results, "odin")
+	testing.expect_value(t, bad_params, Error.Invalid_Scope)
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
 publish_catches_type_corruption :: proc(t: ^testing.T) {
 	artifact, _ := create_artifact(context.allocator)
 	defer destroy_artifact(&artifact)

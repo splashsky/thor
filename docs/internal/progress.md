@@ -545,3 +545,13 @@ integers resolve against the explicit target description. Four more
 semantic tests bring verification to 18 component packages, 473 compiler
 tests, and 25 tooling tests. Aggregates and procedure types need
 member/signature storage next.
+
+Aggregates and procedure types complete type identity; see
+`type-identity.md`. Structs and unions build over member scopes with
+fields as ordinary symbols (duplicates and lookup reuse `SEM001` and the
+scope machinery), and procedure types carry parameter/result scopes with
+opaque conventions. Identity stays nominal for separately declared
+aggregates and signatures per a new reference probe, while aliases remain
+transparent. Two more semantic tests bring verification to 18 component
+packages, 475 compiler tests, and 25 tooling tests. Exact constants come
+next.

@@ -45,6 +45,9 @@ Type_Kind :: enum {
 	Slice,
 	Array,
 	Map,
+	Struct,
+	Union,
+	Proc,
 }
 
 Constant_Kind :: enum {

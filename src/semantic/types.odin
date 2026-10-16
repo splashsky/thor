@@ -112,6 +112,63 @@ artifact_map :: proc(artifact: Artifact, key, value: Type_ID) -> (Type_ID, Error
 	return append_type(data, Type_Info{kind = .Map, elem_a = key, elem_b = value})
 }
 
+// Builds an aggregate over a member scope whose field symbols may be
+// appended before or after the type itself: the type ID exists first, so
+// a field can point back through a pointer without any forward reference.
+// Field names, duplicates, and lookup reuse the scope machinery, including
+// SEM001 for clashing fields. Nominal recursion through type-name symbols
+// resolves at checking time once members exist.
+@(require_results)
+artifact_struct :: proc(artifact: Artifact, members: Scope_ID) -> (Type_ID, Error) {
+	data, data_error := artifact_writable(artifact)
+	if data_error != .None {
+		return 0, data_error
+	}
+	if members == 0 || u64(members) > u64(len(data.scopes)) {
+		return 0, .Invalid_Scope
+	}
+	return append_type(data, Type_Info{kind = .Struct, members = members})
+}
+
+@(require_results)
+artifact_union :: proc(artifact: Artifact, members: Scope_ID) -> (Type_ID, Error) {
+	data, data_error := artifact_writable(artifact)
+	if data_error != .None {
+		return 0, data_error
+	}
+	if members == 0 || u64(members) > u64(len(data.scopes)) {
+		return 0, .Invalid_Scope
+	}
+	return append_type(data, Type_Info{kind = .Union, members = members})
+}
+
+// Builds a procedure type over parameter and result scopes holding the
+// ordered parameter and result symbols. Convention names record opaquely
+// into the text pool with an empty convention meaning unspecified; which
+// spellings are valid is checking policy, not construction.
+@(require_results)
+artifact_proc :: proc(artifact: Artifact, params, results: Scope_ID, convention: string) -> (Type_ID, Error) {
+	data, data_error := artifact_writable(artifact)
+	if data_error != .None {
+		return 0, data_error
+	}
+	if params == 0 || u64(params) > u64(len(data.scopes)) {
+		return 0, .Invalid_Scope
+	}
+	if results == 0 || u64(results) > u64(len(data.scopes)) {
+		return 0, .Invalid_Scope
+	}
+	if u64(len(data.pool)) + u64(len(convention)) > u64(max(u32)) {
+		return 0, .Too_Large
+	}
+	if reserve(&data.pool, len(data.pool) + len(convention)) != nil {
+		return 0, .Allocation_Failed
+	}
+	off := u32(len(data.pool))
+	append(&data.pool, convention)
+	return append_type(data, Type_Info{kind = .Proc, params = params, results = results, conv_off = off, conv_len = u32(len(convention))})
+}
+
 // Follows transparent aliases to the canonical type. Distinct bindings,
 // pointers, and everything else are already canonical. Alias chains
 // strictly decrease by construction; the iteration cap only guards
@@ -198,6 +255,8 @@ equal_infos :: proc "contextless" (data: ^Artifact_Data, a, b: Type_Info) -> boo
 		return a.count == b.count && operands_equal(data, a.elem_a, b.elem_a)
 	case .Map:
 		return operands_equal(data, a.elem_a, b.elem_a) && operands_equal(data, a.elem_b, b.elem_b)
+	case .Struct, .Union, .Proc:
+		return false
 	case .Invalid:
 		return false
 	}
@@ -249,6 +308,11 @@ validate_types :: proc "contextless" (data: ^Artifact_Data) -> Error {
 	}
 	for info, i in data.types {
 		id := u64(i) + 1
+		if info.members != 0 || info.params != 0 || info.results != 0 || info.conv_len != 0 {
+			if info.kind != .Struct && info.kind != .Union && info.kind != .Proc {
+				return .Dangling_Reference
+			}
+		}
 		switch info.kind {
 		case .Void, .Boolean:
 			if info.elem_a != 0 || info.elem_b != 0 || info.bits != 0 || info.count != 0 {
@@ -287,6 +351,26 @@ validate_types :: proc "contextless" (data: ^Artifact_Data) -> Error {
 				return .Dangling_Reference
 			}
 			if info.bits != 0 || info.count != 0 {
+				return .Dangling_Reference
+			}
+		case .Struct, .Union:
+			if info.members == 0 || u64(info.members) > u64(len(data.scopes)) {
+				return .Dangling_Reference
+			}
+			if info.elem_a != 0 || info.elem_b != 0 || info.bits != 0 || info.count != 0 {
+				return .Dangling_Reference
+			}
+		case .Proc:
+			if info.params == 0 || u64(info.params) > u64(len(data.scopes)) {
+				return .Dangling_Reference
+			}
+			if info.results == 0 || u64(info.results) > u64(len(data.scopes)) {
+				return .Dangling_Reference
+			}
+			if u64(info.conv_off) + u64(info.conv_len) > u64(len(data.pool)) {
+				return .Dangling_Reference
+			}
+			if info.elem_a != 0 || info.elem_b != 0 || info.bits != 0 || info.count != 0 {
 				return .Dangling_Reference
 			}
 		case .Invalid:
