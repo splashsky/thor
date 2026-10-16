@@ -86,8 +86,8 @@ Switch headers and case grammar are covered in `switches.md`.
 Label attachment and branch roles are covered in `labels.md`.
 Polymorphic signatures and constraints are covered in `polymorphic-procedures.md`.
 Record headers and unnamed fields are covered in `record-headers.md`.
-Extend tagged headers, complex mixed fields, specialized
-types, attributes/directives, and file/package policy before full parse success.
+Matrix/bit-set/bit-field syntax is covered in `specialized-types.md`.
+Extend tagged headers, complex mixed fields, attributes/directives, and file/package policy before full parse success.
 Establish owned semantic values, name/type/control-flow checking, typed IR with
 default first-class reachability/DCE, and an explicit target/ABI before direct
 machine encoding.

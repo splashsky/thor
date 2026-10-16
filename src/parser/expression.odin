@@ -19,6 +19,8 @@ Expression_Phase :: enum {
 	Call_Next, Call_Argument, Call_Value,
 	Index_Start, Index_First, Index_Last,
 	Type_Element, Type_Header, Type_Capacity, Type_Map_Key,
+	Matrix_Row, Matrix_Column, Bit_Set_Domain, Bit_Set_Backing,
+	Bit_Field_Field_Type, Bit_Field_Width,
 	Cast_Type, Cast_Value, Assert_Type,
 	Aggregate_Base, Aggregate_Header, List_Next, List_Item, List_Value,
 	Field_Type, Field_Default,
@@ -218,6 +220,7 @@ expression_parse :: proc(data: ^Expression_Data, snapshot: source.Snapshot) {
 		if expression_statement_phase(data, frame, kind) {continue}
 		if expression_procedure_phase(data, frame, kind, snapshot) {continue}
 		if expression_aggregate_phase(data, frame, kind) {continue}
+		if expression_specialized_phase(data, frame, kind) {continue}
 		if expression_type_phase(data, frame, kind) {continue}
 		if expression_postfix_phase(data, frame, kind) {continue}
 		#partial switch frame.phase {
@@ -232,6 +235,7 @@ expression_parse :: proc(data: ^Expression_Data, snapshot: source.Snapshot) {
 			if expression_procedure_operand(data, frame, kind) {continue}
 			if expression_aggregate_operand(data, frame, kind) {continue}
 			if expression_type_operand(data, frame, kind) {continue}
+			if expression_specialized_operand(data, frame, kind) {continue}
 			if frame.type_context && ((expression_unary(kind) && kind != .Multiply) || kind == .Dot) {
 				expression_message(data, "PAR025", "A type is needed here.", "Write a type name or a type constructor.")
 				expression_finish(data, 0)

@@ -116,6 +116,11 @@ Kind :: enum {
 	Polymorphic_Type,
 	Typeid_Specialization,
 	Where_Clause,
+	Matrix_Type,
+	Bit_Set_Type,
+	Bit_Field_Type,
+	Bit_Field_Declaration,
+	Bit_Width,
 	Invalid,
 }
 

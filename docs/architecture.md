@@ -69,6 +69,11 @@ that same list grammar with explicit record-specific rules. Unnamed fields keep
 written types and prefixes without invented name tokens. Semantic instantiation
 establishes field types, layout, checking provenance, and specialization edges;
 syntax storage and default liveness cannot infer those from apparent usage.
+Matrix dimensions, bit-set domains/backing types, and bit-field widths retain
+distinct syntax roles. Semantic checking owns constant values, permitted types,
+packing/layout, and required checking timing; no host layout enters grammar.
+Omitted annotation operands remain visible obligations before instantiation,
+lowering, default liveness, or emission.
 Statement-body entry points consume those exact regions into distinct owned
 syntax artifacts. Blocks, declaration/assignment lists, exits, and defer structure
 preserve scopes and written order. Consumers associate artifacts by source/range

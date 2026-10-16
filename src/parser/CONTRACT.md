@@ -142,7 +142,7 @@ with unary above binary. Synthetic separators may be ignored within parentheses
 and immediately after unary `!`; explicit semicolons remain significant.
 
 Tagged procedure forms, tagged aggregate headers,
-specialized type constructors/directives, and other
+directives, and other
 operand grammar are retained as a single `Region` for the entire
 selection. Such a handoff publishes no expression ID, sets `region_count = 1`, and
 discards provisional operator findings while preserving upstream errors. This is
@@ -239,6 +239,49 @@ constructor parameters and operands remain in written order, including recovered
 structure. Missing children are omitted instead of creating invalid spans.
 Findings `PAR025` through `PAR029` distinguish missing types, trailing type tokens,
 brackets, explicit capacity separators, and destination parentheses.
+
+## Matrix, bit-set, and bit-field syntax
+
+The same iterative workspace and entry points retain 'matrix[rows, columns]T',
+'bit_set[domain; backing_type]', and 'bit_field backing_type {name: type | width}'.
+No owner, public procedure, allocation point, import allowance, global context,
+target policy, sizing bound, or publication rule changes. All source/token borrows,
+four explicit scratch allocations, exclusive workspace access, deterministic
+findings, allocation-free calls, failure atomicity, and cancellation rules apply.
+Nested operands/types and field lists use frames, never host recursion.
+
+Matrix parameters retain both dimensions and their comma before the element type.
+Bit-set parameters retain a domain expression, with range operators allowed
+locally, and optional explicit ';'/backing type. A comma or synthetic separator
+before a backing type produces `PAR083`. Missing brackets reuse `PAR027`; a
+missing matrix comma produces `PAR082`. Missing operands/types reuse existing
+findings. Dimensions and backing types inherit enclosing newline policy, unlike
+array bounds in value context; grouping can establish independent newline policy.
+
+Bit-field backing types and fields own their local type/newline context. Each
+declaration retains name(s), ':', type, '|', a distinct `Bit_Width` expression
+wrapper, and an optional literal tag. Missing/multiple names produce `PAR084`;
+missing ':' or '|' produces `PAR085`. Braces/list separators reuse aggregate
+findings and recovery. Invalid name-start tokens are retained with progress;
+missing children are never replaced by invented source tokens. One synthetic
+newline before the body and a final field newline before '}' are allowed. Other
+field separators need commas. Width expressions disable top-level ranges and
+typed-literal suffixes; nested groups/calls retain independent value context.
+
+Matrix and bit-set types can precede composite literals; direct bit-field type
+syntax cannot, including through grouping. A named bit-field type retains the
+ordinary identifier-literal grammar. Type-context matrix annotations can omit a
+row/column operand, and bit-field annotations can omit a width. Those omissions
+remain syntax for semantic validation; value-context spellings produce operand
+findings. Literal validity, constness, bounds, allowed element/storage/field types,
+width parentheses/size, uniqueness, packing, layout, and instantiation checking
+timing remain semantic obligations. Nested procedure bodies stay counted.
+
+Every dimension, domain, backing type, field, tag, width, and initializer remains
+available for reference-required checking and later explicit roots/dependencies,
+effects/traps, and default first-class reachability/DCE. Apparent non-use cannot
+authorize removal or determine which checks depend on instantiation. Opaque
+directives/tags still retain whole-selection handoff and prior source errors.
 
 ## Aggregate types and composite literals
 

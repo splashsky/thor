@@ -1,6 +1,400 @@
 {
   "cases": [
     {
+      "id": "special_matrix_values",
+      "category": "specialized_types",
+      "path": "cases/special_matrix_values",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "2 3 19 50\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "special_matrix_effects",
+      "category": "specialized_types",
+      "path": "cases/special_matrix_effects",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "1\n2\n3\n4\n2 3\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "special_set_values",
+      "category": "specialized_types",
+      "path": "cases/special_set_values",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "true false true true true false\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "special_field_values",
+      "category": "specialized_types",
+      "path": "cases/special_field_values",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "true 5 1000\ntrue 3 1001\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "special_newlines",
+      "category": "specialized_types",
+      "path": "cases/special_newlines",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "4 true 5\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "special_templates",
+      "category": "specialized_types",
+      "path": "cases/special_templates",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "4 true 3\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "special_matrix_comma",
+      "category": "specialized_type_rejection",
+      "path": "cases/special_matrix_comma",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected ',', got 'integer'",
+      "diagnostic_position": {
+        "offset": 28,
+        "line": 3,
+        "column": 15
+      }
+    },
+    {
+      "id": "special_matrix_column",
+      "category": "specialized_type_rejection",
+      "path": "cases/special_matrix_column",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected an operand",
+      "diagnostic_position": {
+        "offset": 28,
+        "line": 3,
+        "column": 15
+      }
+    },
+    {
+      "id": "special_matrix_newline",
+      "category": "specialized_type_rejection",
+      "path": "cases/special_matrix_newline",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected ',', got 'newline'",
+      "diagnostic_position": {
+        "offset": 27,
+        "line": 3,
+        "column": 14
+      }
+    },
+    {
+      "id": "special_matrix_negative",
+      "category": "specialized_type_rejection",
+      "path": "cases/special_matrix_negative",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Invalid negative array count",
+      "diagnostic_position": {
+        "offset": 26,
+        "line": 3,
+        "column": 13
+      }
+    },
+    {
+      "id": "special_matrix_dynamic",
+      "category": "specialized_type_rejection",
+      "path": "cases/special_matrix_dynamic",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Array count must be a constant integer",
+      "diagnostic_position": {
+        "offset": 48,
+        "line": 3,
+        "column": 35
+      }
+    },
+    {
+      "id": "special_matrix_element",
+      "category": "specialized_type_rejection",
+      "path": "cases/special_matrix_element",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Matrix elements types are limited to integers, floats, and complex",
+      "diagnostic_position": {
+        "offset": 29,
+        "line": 3,
+        "column": 16
+      }
+    },
+    {
+      "id": "special_set_separator",
+      "category": "specialized_type_rejection",
+      "path": "cases/special_set_separator",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected a semicolon, got a ,",
+      "diagnostic_position": {
+        "offset": 32,
+        "line": 3,
+        "column": 19
+      }
+    },
+    {
+      "id": "special_set_domain",
+      "category": "specialized_type_rejection",
+      "path": "cases/special_set_domain",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected an operand",
+      "diagnostic_position": {
+        "offset": 27,
+        "line": 3,
+        "column": 14
+      }
+    },
+    {
+      "id": "special_set_overflow",
+      "category": "specialized_type_rejection",
+      "path": "cases/special_set_overflow",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "bit_set range is greater than 8 bits",
+      "diagnostic_position": {
+        "offset": 27,
+        "line": 3,
+        "column": 14
+      }
+    },
+    {
+      "id": "special_set_negative",
+      "category": "specialized_type_rejection",
+      "path": "cases/special_set_negative",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "bit_set does not allow a negative lower bound",
+      "diagnostic_position": {
+        "offset": 27,
+        "line": 3,
+        "column": 14
+      }
+    },
+    {
+      "id": "special_field_names",
+      "category": "specialized_type_rejection",
+      "path": "cases/special_field_names",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'bit_field' fields do not support multiple names per field",
+      "diagnostic_position": {
+        "offset": 36,
+        "line": 3,
+        "column": 23
+      }
+    },
+    {
+      "id": "special_field_separator",
+      "category": "specialized_type_rejection",
+      "path": "cases/special_field_separator",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected '|', got 'integer'",
+      "diagnostic_position": {
+        "offset": 39,
+        "line": 3,
+        "column": 26
+      }
+    },
+    {
+      "id": "special_field_range",
+      "category": "specialized_type_rejection",
+      "path": "cases/special_field_range",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected '}', got '..<'",
+      "diagnostic_position": {
+        "offset": 42,
+        "line": 3,
+        "column": 29
+      }
+    },
+    {
+      "id": "special_field_inline",
+      "category": "specialized_type_rejection",
+      "path": "cases/special_field_inline",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected ';', got {",
+      "diagnostic_position": {
+        "offset": 58,
+        "line": 3,
+        "column": 45
+      }
+    },
+    {
+      "id": "special_field_overflow",
+      "category": "specialized_type_rejection",
+      "path": "cases/special_field_overflow",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A bit_field's specified bit size cannot exceed its type",
+      "diagnostic_position": {
+        "offset": 41,
+        "line": 3,
+        "column": 28
+      }
+    },
+    {
+      "id": "special_field_negative",
+      "category": "specialized_type_rejection",
+      "path": "cases/special_field_negative",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A bit_field's specified bit size cannot be <= 0",
+      "diagnostic_position": {
+        "offset": 41,
+        "line": 3,
+        "column": 28
+      }
+    },
+    {
+      "id": "special_field_width_or",
+      "category": "specialized_type_rejection",
+      "path": "cases/special_field_width_or",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Wrap the expression in parentheses",
+      "diagnostic_position": {
+        "offset": 41,
+        "line": 3,
+        "column": 28
+      }
+    },
+    {
+      "id": "special_template_syntax",
+      "category": "specialized_type_rejection",
+      "path": "cases/special_template_syntax",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected ',', got 'integer'",
+      "diagnostic_position": {
+        "offset": 56,
+        "line": 3,
+        "column": 43
+      }
+    },
+    {
+      "id": "special_template_column",
+      "category": "specialized_type_rejection",
+      "path": "cases/special_template_column",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Invalid matrix column count, got nothing",
+      "diagnostic_position": {
+        "offset": 46,
+        "line": 3,
+        "column": 33
+      }
+    },
+    {
       "id": "record_unnamed_using",
       "category": "record_rejection",
       "path": "cases/record_unnamed_using",

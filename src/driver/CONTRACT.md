@@ -41,6 +41,14 @@ constraint checks remain separate from liveness and layout. Unused record syntax
 and all written initializer effects must remain available until semantic analysis
 establishes valid specializations, dependencies, and retention decisions.
 
+Specialized type artifacts distinguish matrix dimensions, bit-set domains/backing
+types, and bit-field types/widths/tags. The driver retains omitted annotation
+operands as semantic obligations, alongside all source findings and nested regions.
+Literal leaves decode through authentic raw origins into independent caller
+storage. Constant evaluation, permitted types, packing/layout, instantiated checks,
+and required declaration checks remain separate from default liveness; initializer
+effects and invalid unused ordinary types cannot be discarded by apparent usage.
+
 The body entry point consumes an exact statement-context region into separate
 caller-owned nodes/messages, which can form a distinct immutable syntax tree.
 The driver associates the original region with the new result by source identity,

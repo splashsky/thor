@@ -14,7 +14,8 @@ expression_literal_type :: proc "contextless" (data: ^Expression_Data, node: int
 			return data.tokens[int(data.nodes[current - 1].node.tokens.start)].kind == .Identifier
 		case .Selector_Expression, .Call_Expression,
 		     .Array_Type, .Slice_Type, .Multi_Pointer_Type, .Dynamic_Array_Type,
-		     .Fixed_Dynamic_Array_Type, .Map_Type, .Struct_Type, .Union_Type, .Enum_Type, .Invalid:
+		     .Fixed_Dynamic_Array_Type, .Map_Type, .Struct_Type, .Union_Type, .Enum_Type,
+		     .Matrix_Type, .Bit_Set_Type, .Invalid:
 			return true
 		case: return false
 		}
@@ -37,10 +38,11 @@ expression_aggregate_header :: proc(data: ^Expression_Data, frame: ^Expression_F
 		data.position += 1
 	}
 	kind := expression_peek(data)
-	if kind == .Open_Paren && frame.constructor != .Enum_Type && frame.procedure.parameters == 0 {
+	record := frame.constructor == .Struct_Type || frame.constructor == .Union_Type
+	if kind == .Open_Paren && record && frame.procedure.parameters == 0 {
 		frame.procedure.record_parameters = true
 		procedure_list_start(data, frame, false)
-	} else if kind == .Kw_Where && frame.constructor != .Enum_Type && frame.procedure.where_clause == 0 {
+	} else if kind == .Kw_Where && record && frame.procedure.where_clause == 0 {
 		frame.procedure.record_parameters = true
 		procedure_where_start(data, frame)
 	} else if kind == .Hash {
@@ -230,6 +232,8 @@ expression_aggregate_phase :: proc(data: ^Expression_Data, frame: ^Expression_Fr
 			data.position += 1
 		} else if frame.constructor == .Struct_Type {
 			expression_field_start(data, frame)
+		} else if frame.constructor == .Bit_Field_Type {
+			bit_field_start(data, frame)
 		} else {
 			frame.phase = .List_Item
 			frame.argument_start = data.position

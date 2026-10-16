@@ -165,10 +165,23 @@ after invalid types; deep/generated inputs, atomic publication, immutable trees,
 nested body regions, and independent decoded literal buffers cross the seams.
 Reference cases distinguish declaration/default checks from instantiated field/
 constraint checks and preserve unnamed-field initializer effects. See
-`record-headers.md` for scope and evidence. Verification passes 18 component checks,
+`record-headers.md` for scope and evidence. This milestone passed 18 component checks,
 213 compiler tests, 23 tooling tests, and 290 reference cases. Default first-class
 reachability/DCE must preserve required checking timing, specialization edges,
 all initializer effects, and explicit layout obligations before removal.
+
+Specialized type grammar now retains matrix dimensions/elements, bit-set domains/
+backing types, and bit-field backing types plus named fields/widths/tags. Local
+newline/range/header context and explicit annotation omissions preserve checking
+obligations without evaluating constants or choosing packing/layout. Recovery,
+deep/generated inputs, atomic publication, immutable syntax, and independently
+owned decoded literals cross the parser/syntax/driver seams. Reference fixtures
+cover arithmetic/set/field behavior, initializer call order, unused ordinary type
+checking, and checks deferred until generic instantiation. See
+`specialized-types.md` for scope and evidence. Verification passes 18 component
+checks, 224 compiler tests, 23 tooling tests, and 315 reference cases. Default
+first-class reachability/DCE must preserve required checking timing, omissions,
+specialization dependencies, and all initializer effects before removal.
 
 Source snapshots own copied names/bytes and line indexes behind opaque handles.
 They validate bounds and map offsets to scalar and byte columns, including EOF,
@@ -186,7 +199,7 @@ Reference and self-test reports validate corpus expectations and harness behavio
 only. Candidate compatibility remains unmeasured until a distinct compiler is
 supplied. The corpus is a seed, not exhaustive evidence of language compliance.
 
-Next extend specialized type constructors, tagged headers, and complex mixed fields.
+Next extend tagged headers and complex mixed fields.
 Attach attributes/directives with focused grammar and recovery tests before
 semantics and typed IR.
 Choose and document the first explicit target/ABI before encoding machine code.

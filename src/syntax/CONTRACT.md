@@ -101,6 +101,23 @@ consumers retain the parser's separate error/region result. These nodes retain
 source provenance and do not select sizes, evaluate bounds, convert bits, or prune
 declarations.
 
+`Matrix_Type` has keyword operator, bracketed `Type_Parameters`, then element type.
+Its parameters retain row expression, comma operator, and column expression.
+`Bit_Set_Type` has keyword operator and bracketed `Type_Parameters` containing
+domain expression, optional explicit ';' operator, and optional backing type.
+Range domains remain `Range_Expression` nodes, independent of enclosing range
+permission. Missing annotation dimensions are absent children; a written comma
+retains their positions without invented values.
+
+`Bit_Field_Type` has keyword operator, backing type, and braced `Field_List`.
+`Bit_Field_Declaration` has `Name_List`, ':' operator, type, '|' operator, optional
+`Bit_Width`, and optional literal tag. A width wrapper has the written expression
+child, preserving its role separately from the field type. Recovery can retain
+multiple/invalid names, omit missing children, or retain an invalid list entry.
+An omitted annotation width has no invented expression. These nodes do not
+evaluate dimensions/domains/widths, determine permitted types or bit packing,
+select backing storage, infer effects, or authorize skipping required checking.
+
 `Composite_Expression` has an optional type child then an `Element_List` whose
 range includes braces. Bare literals omit the type child. Positional elements
 are direct expressions; `Element_Value` has key/index/range expression, '='

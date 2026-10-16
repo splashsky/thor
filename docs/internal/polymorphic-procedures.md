@@ -42,7 +42,7 @@ allocator, dependency allowance, shared mutable context, cache, or target policy
 was added. Published syntax remains independent of scratch reuse/destruction.
 
 Hash prefixes/tags, procedure groups, mixed unnamed-to-named list forms,
-tagged aggregate headers, specialized constructors, and other opaque
+tagged aggregate headers and other opaque
 productions retain whole-selection handoff with prior errors and one counted
 obligation. Nested procedure bodies in defaults and constraints remain counted
 alongside the outer body. No inference, instantiation, semantic constraint checking,
@@ -90,8 +90,9 @@ self-test and reference results; candidate compatibility remains unmeasured.
 ## Next sequence
 
 Record headers and unnamed fields are covered in `record-headers.md`.
-Extend tagged headers, complex mixed field forms, specialized type
-constructors, attributes/directives, and file/package policy before complete
+Matrix/bit-set/bit-field syntax is covered in `specialized-types.md`.
+Extend tagged headers, complex mixed field forms,
+attributes/directives, and file/package policy before complete
 parse success. Establish owned semantic values and explicit name/type/control-
 flow checking with specialization provenance before typed IR and default
 first-class reachability/DCE. Choose an explicit target/ABI before direct machine
