@@ -180,9 +180,17 @@ vocabulary only when ownership, consumers, and failure behavior can be tested.
   and bit-pattern storage, with eight focused tests. Conversion diagnostics
   assemble at checking time; imaginary, string, and address constants stay
   open.
-- [ ] Implement aggregate/member checking, dimensions/counts, enum values,
+- [x] Implement aggregate/member checking, dimensions/counts, enum values,
   bit-set/bit-field rules, layout/alignment tags, and specialized storage policies.
   Test target-dependent results without inferring the compiler host's layout.
+  Done in `aggregate-checking.md` and `src/semantic/aggregate.odin`: enum
+  sequencing with base conversion (`SEM004`), blank-symbol union variants
+  with duplicate (`SEM005`) and `#shared_nil` (`SEM006`) checking, bit-set
+  widths with relative storage and capped default backing, tag policy
+  validation (`SEM007`), split array-count errors (`SEM008`), and pure
+  layout queries over explicit primitive extents. Thirteen aggregate tests;
+  semantic suite 50/50. SIMD/SOA vectors, slice/map runtime layouts, and
+  non-pointer nilables stay open for language checking and lowering.
 
 ## 4. Complete language checking and compile-time evaluation
 

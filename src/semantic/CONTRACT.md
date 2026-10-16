@@ -56,6 +56,22 @@ overflow errors, report rationals as truncation, and round floats to
 nearest even with subnormals. Creation composes literal digit values
 without re-lexing.
 
+Enums build over a member scope with an integer base and record each
+value as an `Enum_Value` row pairing the `Constant`-kind member symbol
+with its integer constant; implicit values continue from the last
+recorded one and conversion failures report `SEM004`. Unions record
+each variant as a blank member symbol with duplicate detection
+reporting `SEM005` and non-pointer variants under `#shared_nil`
+reporting `SEM006`. Bit sets record their width in bits with range
+bounds in `Bit_Set_Range` rows; bad elements and backing fail
+construction. Layout policy attaches once per aggregate with `SEM007`
+for tag conflicts, and array counts check with `SEM008`, keeping the
+reference's negative-versus-shape split. Extents compute on demand from
+explicit primitive extents and the target description, never the host;
+slices, maps, and procedures have lowering-owned representations and
+fail layout here. Construction errors carry no span; drivers attach
+expression sites when rendering diagnostics.
+
 Allowed dependencies are defined in `config/architecture.json`. Public additions
 must update this contract, declare allocation and lifetime rules, and include
 focused producer/consumer tests. Internal declarations are package-private.

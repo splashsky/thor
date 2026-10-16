@@ -11,7 +11,10 @@ import "core:mem"
 // parser scratch or mutable syntax storage is retained. References must
 // already exist when recorded — a scope parent, symbol scope, symbol type,
 // constant type, or expression type is always an earlier entry — so cycles
-// are impossible by construction. Allocation failure fails one append
+// are impossible by construction. Enum values, bit-set ranges, and
+// aggregate policies live in their own ordered tables keyed by owner;
+// publishing re-checks their references, kinds, and one-row-per-owner
+// shape. Allocation failure fails one append
 // closed and leaves the recorded prefix valid. Publishing seals the
 // artifact and re-checks every invariant; only published artifacts enter
 // lowering. The required build order is scopes, then types, then symbols,
@@ -72,6 +75,9 @@ Artifact_Data :: struct {
 	checked:     [dynamic]Checked,
 	obligations: [dynamic]Obligation,
 	usings:      [dynamic]Using_Edge,
+	enum_values: [dynamic]Enum_Value,
+	bit_ranges:  [dynamic]Bit_Set_Range,
+	policies:    [dynamic]Aggregate_Policy,
 	pool:        [dynamic]u8,
 	published:   bool,
 }
@@ -98,8 +104,11 @@ create_artifact :: proc(allocator: mem.Allocator) -> (Artifact, Error) {
 	checked, checked_error := make([dynamic]Checked, 0, 8, allocator)
 	obligations, obligations_error := make([dynamic]Obligation, 0, 8, allocator)
 	usings, usings_error := make([dynamic]Using_Edge, 0, 4, allocator)
+	enum_values, enum_values_error := make([dynamic]Enum_Value, 0, 8, allocator)
+	bit_ranges, bit_ranges_error := make([dynamic]Bit_Set_Range, 0, 4, allocator)
+	policies, policies_error := make([dynamic]Aggregate_Policy, 0, 4, allocator)
 	pool, pool_error := make([dynamic]u8, 0, 64, allocator)
-	if scopes_error != nil || symbols_error != nil || types_error != nil || constants_error != nil || checked_error != nil || obligations_error != nil || usings_error != nil || pool_error != nil {
+	if scopes_error != nil || symbols_error != nil || types_error != nil || constants_error != nil || checked_error != nil || obligations_error != nil || usings_error != nil || enum_values_error != nil || bit_ranges_error != nil || policies_error != nil || pool_error != nil {
 		return nil, .Allocation_Failed
 	}
 	data.scopes = scopes
@@ -109,6 +118,9 @@ create_artifact :: proc(allocator: mem.Allocator) -> (Artifact, Error) {
 	data.checked = checked
 	data.obligations = obligations
 	data.usings = usings
+	data.enum_values = enum_values
+	data.bit_ranges = bit_ranges
+	data.policies = policies
 	data.pool = pool
 	succeeded = true
 	return artifact, .None
@@ -127,6 +139,9 @@ destroy_artifact :: proc(artifact: ^Artifact) {
 	delete(data.checked)
 	delete(data.obligations)
 	delete(data.usings)
+	delete(data.enum_values)
+	delete(data.bit_ranges)
+	delete(data.policies)
 	delete(data.pool)
 	free(data, allocator)
 	artifact^ = nil
@@ -496,6 +511,9 @@ validate_artifact :: proc "contextless" (data: ^Artifact_Data) -> Error {
 	   u64(len(data.types)) > u64(max(u32)) ||
 	   u64(len(data.constants)) > u64(max(u32)) ||
 	   u64(len(data.checked)) > u64(max(u32)) ||
+	   u64(len(data.enum_values)) > u64(max(u32)) ||
+	   u64(len(data.bit_ranges)) > u64(max(u32)) ||
+	   u64(len(data.policies)) > u64(max(u32)) ||
 	   u64(len(data.pool)) > u64(max(u32)) {
 		return .Too_Large
 	}
@@ -524,6 +542,9 @@ validate_artifact :: proc "contextless" (data: ^Artifact_Data) -> Error {
 		}
 	}
 	if error := validate_types(data); error != .None {
+		return error
+	}
+	if error := validate_aggregates(data); error != .None {
 		return error
 	}
 	for constant in data.constants {

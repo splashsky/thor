@@ -32,7 +32,10 @@ Symbol_Kind :: enum {
 
 // Structural type vocabulary. Aggregates and procedure types arrive with
 // member and signature storage; this set covers builtins, transparent and
-// opaque name bindings, and single- or double-operand composites.
+// opaque name bindings, and single- or double-operand composites. Enum
+// values persist as Enum_Value rows against the member scope; bit sets
+// record their element or range bounds separately from the width-derived
+// backing the layout query computes.
 Type_Kind :: enum {
 	Invalid,
 	Void,
@@ -47,7 +50,27 @@ Type_Kind :: enum {
 	Map,
 	Struct,
 	Union,
+	Enum,
+	Bit_Set,
 	Proc,
+}
+
+// Validated layout policy for one struct or union. Plain is default;
+// Packed drops all padding; Raw_Union lays a struct out like a union
+// with no tag. Tagged unions carry a tag while No_Nil keeps it without
+// a nil value and Shared_Nil additionally shares nil across variants.
+Aggregate_Layout :: enum {
+	Invalid,
+	Plain,
+	Packed,
+	Raw_Union,
+}
+
+Nil_Policy :: enum {
+	Invalid,
+	Tagged,
+	No_Nil,
+	Shared_Nil,
 }
 
 Constant_Kind :: enum {
@@ -115,4 +138,5 @@ Error :: enum {
 	Overflow,
 	Truncates,
 	Too_Small,
+	Negative_Count,
 }

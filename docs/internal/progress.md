@@ -566,3 +566,5 @@ report rationals as truncation in the reference shape, and round floats
 to nearest even with subnormals. Eight more semantic tests bring
 verification to 18 component packages, 483 compiler tests, and 25 tooling
 tests. Aggregate and member checking comes next.
+
+Aggregate and member checking closes Milestone 3: enums sequence from the last good value with base conversion (`SEM004`), union variants record as blank symbols with duplicate (`SEM005`) and `#shared_nil` (`SEM006`) checking, bit sets store relative widths with a 128-bit default cap, tag policies validate once (`SEM007`), array counts split negative from shape errors (`SEM008`), and layout answers from explicit primitive extents plus the target description, never the host. Thirteen aggregate tests bring the semantic suite to 50 passing with the full gate and all 25 tooling tests green. Language checking (Milestone 4) comes next.

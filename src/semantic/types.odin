@@ -213,7 +213,7 @@ types_equal :: proc "contextless" (artifact: Artifact, a, b: Type_ID) -> (bool, 
 		return true, .None
 	}
 	data, _ := artifact_data(artifact)
-	return equal_infos(data, data.types[int(a_id) - 1], data.types[int(b_id) - 1]), .None
+	return equal_infos(data, a_id, b_id, data.types[int(a_id) - 1], data.types[int(b_id) - 1]), .None
 }
 
 // Resolves an integer type to its width in bits against an explicit target
@@ -234,7 +234,7 @@ integer_width :: proc "contextless" (info: Type_Info, description: target.Descri
 }
 
 @(private="package", require_results)
-equal_infos :: proc "contextless" (data: ^Artifact_Data, a, b: Type_Info) -> bool {
+equal_infos :: proc "contextless" (data: ^Artifact_Data, a_id, b_id: Type_ID, a, b: Type_Info) -> bool {
 	if a.kind != b.kind {
 		return false
 	}
@@ -257,6 +257,13 @@ equal_infos :: proc "contextless" (data: ^Artifact_Data, a, b: Type_Info) -> boo
 		return operands_equal(data, a.elem_a, b.elem_a) && operands_equal(data, a.elem_b, b.elem_b)
 	case .Struct, .Union, .Proc:
 		return false
+	case .Enum:
+		return false
+	case .Bit_Set:
+		if a.elem_a != 0 || b.elem_a != 0 {
+			return operands_equal(data, a.elem_a, b.elem_a) && operands_equal(data, a.elem_b, b.elem_b) && a.count == b.count
+		}
+		return a.count == b.count && bit_ranges_equal(data, a_id, b_id)
 	case .Invalid:
 		return false
 	}
@@ -279,7 +286,7 @@ operands_equal :: proc "contextless" (data: ^Artifact_Data, a, b: Type_ID) -> bo
 	if a_id == b_id {
 		return true
 	}
-	return equal_infos(data, data.types[int(a_id) - 1], data.types[int(b_id) - 1])
+	return equal_infos(data, a_id, b_id, data.types[int(a_id) - 1], data.types[int(b_id) - 1])
 }
 
 @(private="package", require_results)
@@ -309,7 +316,7 @@ validate_types :: proc "contextless" (data: ^Artifact_Data) -> Error {
 	for info, i in data.types {
 		id := u64(i) + 1
 		if info.members != 0 || info.params != 0 || info.results != 0 || info.conv_len != 0 {
-			if info.kind != .Struct && info.kind != .Union && info.kind != .Proc {
+			if info.kind != .Struct && info.kind != .Union && info.kind != .Proc && info.kind != .Enum {
 				return .Dangling_Reference
 			}
 		}
@@ -358,6 +365,37 @@ validate_types :: proc "contextless" (data: ^Artifact_Data) -> Error {
 				return .Dangling_Reference
 			}
 			if info.elem_a != 0 || info.elem_b != 0 || info.bits != 0 || info.count != 0 {
+				return .Dangling_Reference
+			}
+		case .Enum:
+			if info.members == 0 || u64(info.members) > u64(len(data.scopes)) {
+				return .Dangling_Reference
+			}
+			if info.elem_a == 0 || u64(info.elem_a) >= id || u64(info.elem_a) > u64(len(data.types)) {
+				return .Dangling_Reference
+			}
+			if data.types[int(info.elem_a) - 1].kind != .Integer {
+				return .Invalid_Kind
+			}
+			if info.elem_b != 0 || info.bits != 0 || info.count != 0 {
+				return .Dangling_Reference
+			}
+		case .Bit_Set:
+			if info.elem_a != 0 {
+				if u64(info.elem_a) >= id || u64(info.elem_a) > u64(len(data.types)) {
+					return .Dangling_Reference
+				}
+				if data.types[int(info.elem_a) - 1].kind != .Enum {
+					return .Invalid_Kind
+				}
+			}
+			if info.elem_b != 0 && (u64(info.elem_b) >= id || u64(info.elem_b) > u64(len(data.types))) {
+				return .Dangling_Reference
+			}
+			if info.elem_b == 0 && info.count > 128 {
+				return .Too_Small
+			}
+			if info.bits != 0 || info.members != 0 || info.params != 0 || info.results != 0 || info.conv_len != 0 {
 				return .Dangling_Reference
 			}
 		case .Proc:
