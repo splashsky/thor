@@ -290,6 +290,14 @@ artifact_constant_boolean :: proc(artifact: Artifact, type: Type_ID, text: strin
 	return artifact_constant_text(artifact, type, .Boolean, text)
 }
 
+// Records a string constant from its raw bytes. Any bytes are valid,
+// including the empty string; the pool bound caps the length. Type 0
+// means unconstrained; the checker assigns a type before lowering.
+@(require_results)
+artifact_constant_string :: proc(artifact: Artifact, type: Type_ID, text: string) -> (Constant_ID, Error) {
+	return artifact_constant_text(artifact, type, .String, text)
+}
+
 // Records a floating-point bit pattern with its width. Widths are 16, 32,
 // or 64 from 4, 8, or 16 hexadecimal digits; the type is always explicit,
 // never unconstrained.
@@ -319,6 +327,9 @@ artifact_constant_bits :: proc(artifact: Artifact, type: Type_ID, width: u16, pa
 valid_constant_text :: proc(kind: Constant_Kind, text: string) -> bool {
 	if kind == .Boolean {
 		return text == "true" || text == "false"
+	}
+	if kind == .String {
+		return true
 	}
 	if kind == .Integer {
 		return valid_canonical_int(text)
@@ -452,7 +463,7 @@ constant_text :: proc "contextless" (artifact: Artifact, id: Constant_ID) -> (st
 		return "", .Invalid_Constant
 	}
 	constant := data.constants[int(id) - 1]
-	if constant.kind != .Integer && constant.kind != .Rational && constant.kind != .Boolean {
+	if constant.kind != .Integer && constant.kind != .Rational && constant.kind != .Boolean && constant.kind != .String {
 		return "", .Invalid_Kind
 	}
 	if u64(constant.text_off) + u64(constant.text_len) > u64(len(data.pool)) {
@@ -561,7 +572,7 @@ validate_artifact :: proc "contextless" (data: ^Artifact_Data) -> Error {
 		return error
 	}
 	for constant in data.constants {
-		if constant.kind < .Empty || constant.kind > .Boolean {
+		if constant.kind < .Empty || constant.kind > .String {
 			return .Invalid_Kind
 		}
 		switch constant.kind {
@@ -569,7 +580,7 @@ validate_artifact :: proc "contextless" (data: ^Artifact_Data) -> Error {
 			if constant.text_len != 0 {
 				return .Dangling_Reference
 			}
-		case .Integer, .Rational, .Boolean:
+		case .Integer, .Rational, .Boolean, .String:
 			if u64(constant.text_off) + u64(constant.text_len) > u64(len(data.pool)) {
 				return .Dangling_Reference
 			}

@@ -62,6 +62,7 @@ Value_Class :: enum {
 	Untyped_Int,
 	Untyped_Float,
 	Untyped_Bool,
+	Untyped_String,
 	Integer,
 	Float,
 	Bool,
@@ -191,6 +192,8 @@ classify :: proc(artifact: Artifact, operand: Operand, description: target.Descr
 			return Side{class = .Untyped_Float, constant = operand.constant, text = text, has_text = true}, .None
 		case .Boolean:
 			return Side{class = .Untyped_Bool, constant = operand.constant, text = text, has_text = true}, .None
+		case .String:
+			return Side{class = .Untyped_String, constant = operand.constant, text = text, has_text = true}, .None
 		case .Empty, .Float_Bits:
 			return {}, .Invalid_Value
 		}
@@ -244,7 +247,7 @@ classify :: proc(artifact: Artifact, operand: Operand, description: target.Descr
 			return {}, constant_error
 		}
 		switch constant.kind {
-		case .Integer, .Rational, .Boolean:
+		case .Integer, .Rational, .Boolean, .String:
 			text, text_error := constant_text(artifact, operand.constant)
 			if text_error != .None {
 				return {}, text_error
@@ -290,7 +293,8 @@ Domain :: struct {
 
 // Unifies two sides for + - * /: numeric classes with untyped conversion
 // on use, never to enums, and no implicit conversion between typed
-// values. Strings divert to concatenation before this runs.
+// values. Booleans and strings convert by typedness instead of
+// rejecting up front; only concatenation and comparison fold above.
 @(private="package", require_results)
 unify_numeric :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, span: source.Span, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (Domain, bool) {
 	if lhs.class == .Other || rhs.class == .Other {
@@ -300,8 +304,39 @@ unify_numeric :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, span: s
 	if lhs.class == .Enum || rhs.class == .Enum {
 		return unify_enum(artifact, lhs, rhs, span, state)
 	}
-	if lhs.class == .String || rhs.class == .String {
-		emit_undefined(state, span, op)
+	if is_string_side(lhs) || is_string_side(rhs) {
+		if is_string_side(lhs) && is_string_side(rhs) {
+			emit_numeric_only(state, span, op)
+			return {}, false
+		}
+		word := lhs
+		outsider := rhs
+		if is_string_side(rhs) {
+			word = rhs
+			outsider = lhs
+		}
+		if word.type == 0 && outsider.type == 0 {
+			return unify_untyped(op, lhs, rhs, span, scratch, state)
+		}
+		if outsider.type == 0 {
+			value, value_ok := convert_value(outsider, scratch)
+			if !value_ok {
+				state.exhausted = true
+				return {}, false
+			}
+			emit_convert(state, span, value, domain_name(word), domain_name(outsider))
+			return {}, false
+		}
+		if word.type == 0 {
+			value, value_ok := convert_value(word, scratch)
+			if !value_ok {
+				state.exhausted = true
+				return {}, false
+			}
+			emit_convert(state, span, value, domain_name(outsider), domain_name(word))
+			return {}, false
+		}
+		emit_mismatch(state, span)
 		return {}, false
 	}
 	if lhs.class == .Bit_Set || rhs.class == .Bit_Set {
@@ -320,27 +355,19 @@ unify_numeric :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, span: s
 			outsider = lhs
 		}
 		if boolean.type == 0 && outsider.type == 0 {
-			return unify_untyped(op, lhs, rhs, span, state)
+			return unify_untyped(op, lhs, rhs, span, scratch, state)
 		}
-		if outsider.type == 0 {
-			if outsider.class == .Untyped_Bool {
-				emit_numeric_only(state, span, op)
-				return {}, false
-			}
-			emit_convert(state, span, outsider.text, domain_name(boolean), domain_name(outsider))
+		if outsider.class == .Untyped_Bool {
+			emit_numeric_only(state, span, op)
 			return {}, false
 		}
-		if boolean.type == 0 {
-			emit_convert(state, span, boolean.text, domain_name(outsider), domain_name(boolean))
-			return {}, false
-		}
-		emit_mismatch(state, span)
+		convert_bool_mixed(op, boolean, outsider, span, scratch, state)
 		return {}, false
 	}
 	ltyped := lhs.class == .Integer || lhs.class == .Float
 	rtyped := rhs.class == .Integer || rhs.class == .Float
 	if !ltyped && !rtyped {
-		return unify_untyped(op, lhs, rhs, span, state)
+		return unify_untyped(op, lhs, rhs, span, scratch, state)
 	}
 	if ltyped && rtyped {
 		equal, equal_error := types_equal(artifact, lhs.type, rhs.type)
@@ -380,13 +407,28 @@ unify_numeric :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, span: s
 // Untyped-only domain: integers stay integers, anything float becomes
 // float, and booleans fail conversion to the numeric domain.
 @(private="package", require_results)
-unify_untyped :: proc(op: Binary_Op, lhs, rhs: Side, span: source.Span, state: ^name_check_state) -> (Domain, bool) {
-	if lhs.class != .Untyped_Int && lhs.class != .Untyped_Float && lhs.class != .Untyped_Bool {
+unify_untyped :: proc(op: Binary_Op, lhs, rhs: Side, span: source.Span, scratch: mem.Allocator, state: ^name_check_state) -> (Domain, bool) {
+	if lhs.class != .Untyped_Int && lhs.class != .Untyped_Float && lhs.class != .Untyped_Bool && lhs.class != .Untyped_String {
 		emit_undefined(state, span, op)
 		return {}, false
 	}
-	if rhs.class != .Untyped_Int && rhs.class != .Untyped_Float && rhs.class != .Untyped_Bool {
+	if rhs.class != .Untyped_Int && rhs.class != .Untyped_Float && rhs.class != .Untyped_Bool && rhs.class != .Untyped_String {
 		emit_undefined(state, span, op)
+		return {}, false
+	}
+	if lhs.class == .Untyped_String || rhs.class == .Untyped_String {
+		word := lhs
+		other := rhs
+		if rhs.class == .Untyped_String {
+			word = rhs
+			other = lhs
+		}
+		value, value_ok := convert_value(word, scratch)
+		if !value_ok {
+			state.exhausted = true
+			return {}, false
+		}
+		emit_convert(state, span, value, untyped_name(other), "untyped string")
 		return {}, false
 	}
 	if lhs.class == .Untyped_Bool && rhs.class == .Untyped_Bool {
@@ -402,17 +444,30 @@ unify_untyped :: proc(op: Binary_Op, lhs, rhs: Side, span: source.Span, state: ^
 		if rhs.class == .Untyped_Bool {
 			other = lhs
 		}
-		target := "untyped integer"
-		if other.class == .Untyped_Float {
-			target = "untyped float"
-		}
-		emit_convert(state, span, bad.text, target, "untyped bool")
+		emit_convert(state, span, bad.text, untyped_name(other), "untyped bool")
 		return {}, false
 	}
 	if lhs.class == .Untyped_Float || rhs.class == .Untyped_Float {
 		return Domain{float = true}, true
 	}
 	return Domain{}, true
+}
+
+// Untyped kind name for conversion targets: the remaining untyped
+// domain names the conversion goal.
+@(private="package", require_results)
+untyped_name :: proc "contextless" (side: Side) -> string {
+	switch side.class {
+	case .Untyped_Float:
+		return "untyped float"
+	case .Untyped_Bool:
+		return "untyped bool"
+	case .Untyped_String:
+		return "untyped string"
+	case .Untyped_Int, .Integer, .Float, .Bool, .String, .Enum, .Bit_Set, .Other, .Invalid:
+		return "untyped integer"
+	}
+	return "untyped integer"
 }
 
 // Enum unification: both sides the same enum stay in it; untyped values
@@ -450,6 +505,8 @@ domain_name :: proc "contextless" (side: Side) -> string {
 		return "untyped float"
 	case .Untyped_Bool:
 		return "untyped bool"
+	case .Untyped_String:
+		return "untyped string"
 	case .Integer:
 		return integer_name(side.signed, side.bits)
 	case .Float:
@@ -464,7 +521,9 @@ domain_name :: proc "contextless" (side: Side) -> string {
 		return "the operand type"
 	case .Bool:
 		return "bool"
-	case .Enum, .String, .Bit_Set, .Other, .Invalid:
+	case .String:
+		return "string"
+	case .Enum, .Bit_Set, .Other, .Invalid:
 		return "the operand type"
 	}
 	return "the operand type"
@@ -508,16 +567,16 @@ integer_name :: proc "contextless" (signed: bool, bits: u16) -> string {
 	return "the operand type"
 }
 
-// Arithmetic + - * / with string concatenation diverted first: both
-// strings concatenate (folding arrives with string constants), any other
-// string involvement fails, and numerics unify before folding.
+// Arithmetic + - * / with string concatenation first: both strings
+// concatenate under + and take the operator's domain error otherwise,
+// while mixed strings unify for conversion diagnostics below.
 @(private="package", require_results)
 check_arithmetic :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, span: source.Span, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (Operand, int, Error) {
-	if lhs.class == .String || rhs.class == .String {
-		if op == .Add && lhs.class == .String && rhs.class == .String {
-			return Operand{type = lhs.type}, drained(state)
+	if is_string_side(lhs) && is_string_side(rhs) {
+		if op == .Add {
+			return fold_concat(artifact, lhs, rhs, scratch, state)
 		}
-		emit_undefined(state, span, op)
+		emit_numeric_only(state, span, op)
 		return {}, drained(state)
 	}
 	domain, unified := unify_numeric(artifact, op, lhs, rhs, span, description, scratch, state)
@@ -528,6 +587,79 @@ check_arithmetic :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, span
 		return fold_float(artifact, op, lhs, rhs, domain, span, description, scratch, state)
 	}
 	return fold_integer(artifact, op, lhs, rhs, domain, span, description, scratch, state)
+}
+
+// String concatenation over raw bytes: the typed side wins when only
+// one side is typed, both untyped stay unconstrained, and non-constant
+// sides check without folding.
+@(private="package", require_results)
+fold_concat :: proc(artifact: Artifact, lhs, rhs: Side, scratch: mem.Allocator, state: ^name_check_state) -> (Operand, int, Error) {
+	result_type := lhs.type
+	if result_type == 0 {
+		result_type = rhs.type
+	}
+	if !lhs.has_text || !rhs.has_text {
+		return Operand{type = result_type}, drained(state)
+	}
+	total := len(lhs.text) + len(rhs.text)
+	joined := make([]u8, total, scratch)
+	if joined == nil && total > 0 {
+		return {}, state.diagnostics, .Allocation_Failed
+	}
+	copy(joined, lhs.text)
+	copy(joined[len(lhs.text):], rhs.text)
+	recorded, recorded_error := artifact_constant_string(artifact, result_type, string(joined))
+	if recorded_error != .None {
+		return {}, state.diagnostics, recorded_error
+	}
+	return Operand{type = result_type, constant = recorded}, drained(state)
+}
+
+// Byte-wise string comparison: first differing byte decides, then the
+// shorter prefix sorts first.
+@(private="package", require_results)
+compare_string_bytes :: proc "contextless" (a, b: string) -> int {
+	shared := len(a)
+	if len(b) < shared {
+		shared = len(b)
+	}
+	for i in 0..<shared {
+		if a[i] < b[i] {
+			return -1
+		}
+		if a[i] > b[i] {
+			return 1
+		}
+	}
+	if len(a) < len(b) {
+		return -1
+	}
+	if len(a) > len(b) {
+		return 1
+	}
+	return 0
+}
+
+@(private="package", require_results)
+compare_strings_hold :: proc "contextless" (op: Binary_Op, a, b: string) -> bool {
+	order := compare_string_bytes(a, b)
+	switch op {
+	case .Eq:
+		return order == 0
+	case .Ne:
+		return order != 0
+	case .Lt:
+		return order < 0
+	case .Le:
+		return order <= 0
+	case .Gt:
+		return order > 0
+	case .Ge:
+		return order >= 0
+	case .Add, .Sub, .Mul, .Quo, .Rem, .Shl, .Shr, .Bit_And, .Bit_Or, .Bit_Xor, .And_Not, .And, .Or, .Invalid:
+		return false
+	}
+	return false
 }
 
 // Integer arithmetic folding over canonical texts with a width check
@@ -786,12 +918,22 @@ is_zero_text :: proc "contextless" (text: string) -> bool {
 // counts name their value. Non-constant counts check but never fold.
 @(private="package", require_results)
 check_shift :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, span: source.Span, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (Operand, int, Error) {
-	if lhs.class == .Untyped_Bool {
-		emit_convert(state, span, lhs.text, "untyped integer", "untyped bool")
+	if lhs.class == .Untyped_Bool || lhs.class == .Untyped_String {
+		value, value_ok := convert_value(lhs, scratch)
+		if !value_ok {
+			state.exhausted = true
+			return {}, drained(state)
+		}
+		emit_convert(state, span, value, "untyped integer", domain_name(lhs))
 		return {}, drained(state)
 	}
-	if rhs.class == .Untyped_Bool {
-		emit_convert(state, span, rhs.text, "untyped integer", "untyped bool")
+	if rhs.class == .Untyped_Bool || rhs.class == .Untyped_String {
+		value, value_ok := convert_value(rhs, scratch)
+		if !value_ok {
+			state.exhausted = true
+			return {}, drained(state)
+		}
+		emit_convert(state, span, value, "untyped integer", domain_name(rhs))
 		return {}, drained(state)
 	}
 	if lhs.class != .Untyped_Int && lhs.class != .Integer {
@@ -872,8 +1014,12 @@ check_shift :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, span: sou
 // semantics; typed results range-check against their width.
 @(private="package", require_results)
 check_bitwise :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, span: source.Span, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (Operand, int, Error) {
-	if lhs.class == .Untyped_Bool || rhs.class == .Untyped_Bool || lhs.class == .Bool || rhs.class == .Bool {
-		return check_bitwise_bool(artifact, op, lhs, rhs, span, state)
+	if is_bool_side(lhs) || is_bool_side(rhs) {
+		return check_bitwise_bool(artifact, op, lhs, rhs, span, scratch, state)
+	}
+	if is_string_side(lhs) || is_string_side(rhs) {
+		emit_integers_bools_bitsets(state, span, op_text(op))
+		return {}, drained(state)
 	}
 	if lhs.class == .Enum || rhs.class == .Enum {
 		if lhs.class != .Enum || rhs.class != .Enum {
@@ -910,9 +1056,9 @@ is_bitwise_side :: proc(side: Side) -> bool {
 // Boolean bitwise as logic: & is and, | is or, ~ (xor) is inequality,
 // and &~ masks with negation.
 @(private="package", require_results)
-check_bitwise_bool :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, span: source.Span, state: ^name_check_state) -> (Operand, int, Error) {
+check_bitwise_bool :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, span: source.Span, scratch: mem.Allocator, state: ^name_check_state) -> (Operand, int, Error) {
 	if !is_bool_side(lhs) || !is_bool_side(rhs) {
-		emit_mismatch(state, span)
+		convert_bool_mixed(op, lhs, rhs, span, scratch, state)
 		return {}, drained(state)
 	}
 	bool_type := lhs.type
@@ -943,6 +1089,69 @@ check_bitwise_bool :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, sp
 @(private="package", require_results)
 is_bool_side :: proc(side: Side) -> bool {
 	return side.class == .Untyped_Bool || side.class == .Bool
+}
+
+@(private="package", require_results)
+is_string_side :: proc(side: Side) -> bool {
+	return side.class == .Untyped_String || side.class == .String
+}
+
+// Mixed boolean/non-boolean sides: reports the failed conversion toward
+// the other domain, or a clash when both sides are typed. Both-untyped
+// pairs delegate to untyped unification for the diagnostic. Exactly one
+// side is boolean on entry; pairs never reach this helper.
+@(private="package")
+convert_bool_mixed :: proc(op: Binary_Op, lhs, rhs: Side, span: source.Span, scratch: mem.Allocator, state: ^name_check_state) {
+	boolean := lhs
+	outsider := rhs
+	if is_bool_side(rhs) {
+		boolean = rhs
+		outsider = lhs
+	}
+	if boolean.type == 0 && outsider.type == 0 {
+		_, _ = unify_untyped(op, lhs, rhs, span, scratch, state)
+		return
+	}
+	if outsider.type == 0 {
+		value, value_ok := convert_value(outsider, scratch)
+		if !value_ok {
+			state.exhausted = true
+			return
+		}
+		emit_convert(state, span, value, "bool", domain_name(outsider))
+		return
+	}
+	if boolean.type == 0 {
+		value, value_ok := convert_value(boolean, scratch)
+		if !value_ok {
+			state.exhausted = true
+			return
+		}
+		emit_convert(state, span, value, domain_name(outsider), domain_name(boolean))
+		return
+	}
+	emit_mismatch(state, span)
+}
+
+// Diagnostic rendering of a converted value: string bytes quote with
+// double quotes, every other canonical text renders bare. Quoted copies
+// live in scratch for the duration of the check.
+@(private="package", require_results)
+convert_value :: proc(side: Side, scratch: mem.Allocator) -> (string, bool) {
+	if side.class != .Untyped_String && side.class != .String {
+		return side.text, true
+	}
+	if !side.has_text {
+		return side.text, true
+	}
+	quoted := make([]u8, len(side.text) + 2, scratch)
+	if quoted == nil {
+		return "", false
+	}
+	quoted[0] = '"'
+	copy(quoted[1:], side.text)
+	quoted[len(quoted) - 1] = '"'
+	return string(quoted), true
 }
 
 // Bitwise folding with a width check for typed domains.
@@ -996,7 +1205,11 @@ typed_result_side :: proc(lhs, rhs: Side, result_type: Type_ID) -> Side {
 check_logical :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, bool_type: Type_ID, span: source.Span, scratch: mem.Allocator, state: ^name_check_state) -> (Operand, int, Error) {
 	_ = scratch
 	if !is_bool_side(lhs) || !is_bool_side(rhs) {
-		emit_boolean_only(state, span, op_text(op))
+		if is_bool_side(lhs) != is_bool_side(rhs) {
+			convert_bool_mixed(op, lhs, rhs, span, scratch, state)
+			return {}, drained(state)
+		}
+		emit_boolean_with(state, span, op_text(op))
 		return {}, drained(state)
 	}
 	if !lhs.has_text || !rhs.has_text {
@@ -1050,12 +1263,11 @@ check_comparison :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, bool
 		held := (op == .Eq) == equal
 		return record_bool(artifact, bool_type, held, state)
 	}
-	if lhs.class == .String || rhs.class == .String {
-		if lhs.class != .String || rhs.class != .String {
-			emit_mismatch(state, span)
-			return {}, drained(state)
+	if is_string_side(lhs) && is_string_side(rhs) {
+		if !lhs.has_text || !rhs.has_text {
+			return Operand{type = bool_type}, drained(state)
 		}
-		return Operand{type = bool_type}, drained(state)
+		return record_bool(artifact, bool_type, compare_strings_hold(op, lhs.text, rhs.text), state)
 	}
 	domain, unified := unify_numeric(artifact, op, lhs, rhs, span, description, scratch, state)
 	if !unified {
@@ -1137,7 +1349,7 @@ check_unary_pos :: proc(artifact: Artifact, side: Side, span: source.Span, scrat
 	switch side.class {
 	case .Untyped_Int, .Untyped_Float, .Integer, .Float, .Enum:
 		return Operand{type = side.type, constant = side.constant}, drained(state)
-	case .Untyped_Bool, .Bool, .String, .Bit_Set, .Other, .Invalid:
+	case .Untyped_Bool, .Bool, .Untyped_String, .String, .Bit_Set, .Other, .Invalid:
 		emit_unary_defined(state, span, "+", "numeric expressions")
 		return {}, drained(state)
 	}
@@ -1234,7 +1446,7 @@ check_unary_neg :: proc(artifact: Artifact, side: Side, span: source.Span, descr
 			return {}, state.diagnostics, recorded_error
 		}
 		return Operand{type = side.type, constant = recorded}, drained(state)
-	case .Untyped_Bool, .Bool, .String, .Bit_Set, .Other, .Invalid:
+	case .Untyped_Bool, .Bool, .Untyped_String, .String, .Bit_Set, .Other, .Invalid:
 		emit_unary_defined(state, span, "-", "numeric expressions")
 		return {}, drained(state)
 	}
@@ -1306,8 +1518,16 @@ check_unary_complement :: proc(artifact: Artifact, side: Side, span: source.Span
 			return Operand{type = side.type}, drained(state)
 		}
 		return record_bool(artifact, side.type, true, state)
-	case .Untyped_Int, .Untyped_Float:
+	case .Untyped_Int, .Untyped_Float, .Untyped_String:
 		value := side.text
+		if side.class == .Untyped_String && side.has_text {
+			quoted, quoted_ok := convert_value(side, scratch)
+			if !quoted_ok {
+				state.exhausted = true
+				return {}, drained(state)
+			}
+			value = quoted
+		}
 		if !side.has_text {
 			value = "?"
 		}
@@ -1487,6 +1707,16 @@ emit_boolean_only :: proc(state: ^name_check_state, span: source.Span, symbol: s
 }
 
 @(private="package")
+emit_boolean_with :: proc(state: ^name_check_state, span: source.Span, symbol: string) {
+	message, message_ok := compose_message(state, "Operator '", symbol, "' is only allowed with boolean expressions.")
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM009", .Error, span, message, nil, nil, "Use boolean operands."})
+}
+
+@(private="package")
 emit_unordered_bool :: proc(state: ^name_check_state, span: source.Span, op: Binary_Op) {
 	message, message_ok := compose_message(state, "Operator '", op_text(op), "' is not defined between booleans.")
 	if !message_ok {
@@ -1593,12 +1823,12 @@ compare_inf :: proc "contextless" (op: Binary_Op, a_neg: bool, a_class: Float_Cl
 @(private="package", require_results)
 check_remainder :: proc(artifact: Artifact, lhs, rhs: Side, span: source.Span, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (Operand, int, Error) {
 	if !is_integer_side(lhs) || !is_integer_side(rhs) {
-		if is_bool_side(lhs) && is_bool_side(rhs) {
+		if (is_bool_side(lhs) || is_string_side(lhs)) && (is_bool_side(rhs) || is_string_side(rhs)) {
 			emit_integers_only(state, span, "%")
 			return {}, drained(state)
 		}
-		if (is_bool_side(lhs) || is_bool_side(rhs)) && (lhs.type == 0 || rhs.type == 0) {
-			// Conversion candidates (true % 1, b % 1): unification
+		if (is_bool_side(lhs) || is_bool_side(rhs) || is_string_side(lhs) || is_string_side(rhs)) && (lhs.type == 0 || rhs.type == 0) {
+			// Conversion candidates (true % 1, b % 1, "a" % s): unification
 			// reports the failed conversion below.
 		} else if lhs.type != 0 && rhs.type != 0 {
 			equal, equal_error := types_equal(artifact, lhs.type, rhs.type)

@@ -55,6 +55,36 @@ Shifts convert untyped boolean sides the same way (`true << 1` and
 `1 << true` both report the untyped-integer conversion); typed boolean
 sides keep the shifted-operand and unsigned-count diagnostics.
 
+## Strings
+
+String constants record raw bytes under a new `Constant` kind with no
+text validation beyond the pool bound; the empty string is valid.
+Untyped strings classify to a dedicated `Untyped_String` side mirroring
+`Untyped_Bool`, and typed strings attach their bytes like other text
+constants. `+` over two strings concatenates with the typed side (if
+any) winning the result type; non-constant sides check without folding.
+Every comparison folds byte-wise: first differing byte decides, then
+the shorter prefix sorts first (`"abc" < "abd"` holds,
+`"abc" < "ab"` does not).
+
+Outside concatenation and comparison, strings unify exactly like
+booleans with the `string`/`untyped string` domain names: mixed sides
+convert the untyped side toward the other domain (`"a" + 1` converts
+toward `untyped integer`, `s == 1` converts toward `string`), and typed
+clashes mismatch (`s == i` reports the comparison mismatch, `s % i`
+the binary one). Both-string spellings take the operator's domain
+error: numeric expressions for `-`, integers-only for `%`,
+integers/booleans/bit-sets for `&` and `|`. Shifts convert untyped
+string sides toward `untyped integer`. Converted string values render
+double-quoted (`Cannot convert untyped value '"a"' to 'untyped integer'
+from 'untyped string'.`), including inside `~"a"` and `b == "a"`.
+
+`&&` and `||` reject non-booleans with `Operator '&&' is only allowed
+with boolean expressions.` (note *with*, where prefix `!` uses *on*),
+and exactly-one-boolean sides convert like the other operators
+(`b && 1` converts `1` toward `bool`). A word-form `and` between
+strings fails to parse in the reference at all; only `&&` was probed.
+
 ## Deliberate diagnostic deltas
 
 Severity, location, ordering, and failure partitions match the reference
@@ -87,8 +117,10 @@ cannot compile.
 
 ## Tests
 
-Seventeen operator tests pin untyped folding, typed conversion,
+Twenty-two operator tests pin untyped folding, typed conversion,
 division by zero, unsigned shift counts, bitwise and complement shapes,
 exact float folding (including overflow to infinity and NaN payloads),
 cross-domain comparison, enum domains, unary shapes, boolean logic,
-bad shapes, and the four boolean-routing partitions above.
+bad shapes, the four boolean-routing partitions, string concatenation
+and comparison, string remainder/bitwise/logical routing, and string
+unary/shift shapes.

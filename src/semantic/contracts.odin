@@ -80,6 +80,7 @@ Constant_Kind :: enum {
 	Rational,
 	Float_Bits,
 	Boolean,
+	String,
 }
 
 Check_Status :: enum {

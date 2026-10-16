@@ -81,7 +81,10 @@ Finite typed-float results that overflow the width round to a signed
 infinity, while untyped overflow fails at the typed conversion. Boolean
 sides unify by typedness: pairs fold equality and reject ordering,
 typed-against-untyped converts the untyped side toward the other domain,
-and typed clashes mismatch. Binary violations report `SEM009` and unary
+and typed clashes mismatch. String constants hold raw bytes; `+` over
+two strings concatenates, every comparison folds byte-wise, and all
+other string spellings unify like booleans with double-quoted value
+rendering. Binary violations report `SEM009` and unary
 violations `SEM010`; diagnostic wording that quotes reference source or
 type spellings is a documented delta in `operator-checking.md`.
 

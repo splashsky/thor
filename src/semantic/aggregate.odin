@@ -448,7 +448,7 @@ enum_explicit_text :: proc(data: ^Artifact_Data, id: Constant_ID, scratch: mem.A
 	case .Float_Bits:
 		out := make([]u8, 512, scratch)
 		return float_bits_to_integer(constant.payload, constant.float_width, out, scratch)
-	case .Empty:
+	case .Empty, .String:
 		return "", .Invalid_Value
 	}
 	return "", .Invalid_Value

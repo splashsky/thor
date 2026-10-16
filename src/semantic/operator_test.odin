@@ -68,6 +68,24 @@ operator_enum :: proc(t: ^testing.T, artifact: Artifact, lower, upper: string) -
 }
 
 @(private="package")
+operator_string :: proc(t: ^testing.T, artifact: Artifact) -> Type_ID {
+	id, error := artifact_type(artifact, .String)
+	if !testing.expect_value(t, error, Error.None) {
+		return 0
+	}
+	return id
+}
+
+@(private="package")
+operator_string_const :: proc(t: ^testing.T, artifact: Artifact, type: Type_ID, text: string) -> Constant_ID {
+	id, error := artifact_constant_string(artifact, type, text)
+	if !testing.expect_value(t, error, Error.None) {
+		return 0
+	}
+	return id
+}
+
+@(private="package")
 operator_bool_const :: proc(t: ^testing.T, artifact: Artifact, type: Type_ID, held: bool) -> Constant_ID {
 	text := "false"
 	if held {
@@ -677,6 +695,239 @@ operators_route_bool_shifts :: proc(t: ^testing.T) {
 	testing.expect_value(t, amount_found, 1)
 	testing.expect_value(t, amount_diagnostics.messages[0].code, "SEM009")
 	testing.expect_value(t, amount_diagnostics.messages[0].message, "Shift amounts must be unsigned integers.")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+operators_concat_strings :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	boolean := operator_bool(t, artifact)
+	string_type := operator_string(t, artifact)
+	if boolean == 0 || string_type == 0 {
+		return
+	}
+	foo := Operand{constant = operator_string_const(t, artifact, 0, "foo")}
+	bar := Operand{constant = operator_string_const(t, artifact, 0, "bar")}
+	diagnostics: operator_case
+	joined, _, join_error := check_binary(artifact, .Add, foo, bar, boolean, {}, operator_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, join_error, Error.None)
+	testing.expect_value(t, joined.type, Type_ID(0))
+	testing.expect_value(t, operator_text(t, artifact, joined.constant), "foobar")
+	typed := Operand{type = string_type, constant = operator_string_const(t, artifact, string_type, "typed")}
+	bang := Operand{constant = operator_string_const(t, artifact, 0, "!")}
+	mixed_diagnostics: operator_case
+	greeted, _, greet_error := check_binary(artifact, .Add, typed, bang, boolean, {}, operator_description(), scratch, mixed_diagnostics.messages[:], mixed_diagnostics.labels[:], mixed_diagnostics.text[:])
+	testing.expect_value(t, greet_error, Error.None)
+	testing.expect_value(t, greeted.type, string_type)
+	testing.expect_value(t, operator_text(t, artifact, greeted.constant), "typed!")
+	empty := Operand{constant = operator_string_const(t, artifact, 0, "")}
+	bare_diagnostics: operator_case
+	still, _, still_error := check_binary(artifact, .Add, empty, empty, boolean, {}, operator_description(), scratch, bare_diagnostics.messages[:], bare_diagnostics.labels[:], bare_diagnostics.text[:])
+	testing.expect_value(t, still_error, Error.None)
+	testing.expect_value(t, operator_text(t, artifact, still.constant), "")
+	flowing := Operand{type = string_type}
+	flow_diagnostics: operator_case
+	unfolded, _, flow_error := check_binary(artifact, .Add, flowing, bang, boolean, {}, operator_description(), scratch, flow_diagnostics.messages[:], flow_diagnostics.labels[:], flow_diagnostics.text[:])
+	testing.expect_value(t, flow_error, Error.None)
+	testing.expect_value(t, unfolded.type, string_type)
+	testing.expect_value(t, unfolded.constant, Constant_ID(0))
+	sub_diagnostics: operator_case
+	_, sub_found, sub_error := check_binary(artifact, .Sub, foo, bar, boolean, {}, operator_description(), scratch, sub_diagnostics.messages[:], sub_diagnostics.labels[:], sub_diagnostics.text[:])
+	testing.expect_value(t, sub_error, Error.None)
+	testing.expect_value(t, sub_found, 1)
+	testing.expect_value(t, sub_diagnostics.messages[0].message, "Operator '-' is only allowed with numeric expressions.")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+operators_compare_strings :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	boolean := operator_bool(t, artifact)
+	string_type := operator_string(t, artifact)
+	i32 := operator_int(t, artifact, true, 32)
+	if boolean == 0 || string_type == 0 || i32 == 0 {
+		return
+	}
+	foo := Operand{constant = operator_string_const(t, artifact, 0, "foo")}
+	abc := Operand{constant = operator_string_const(t, artifact, 0, "abc")}
+	abd := Operand{constant = operator_string_const(t, artifact, 0, "abd")}
+	ab := Operand{constant = operator_string_const(t, artifact, 0, "ab")}
+	one := Operand{constant = operator_const(t, artifact, 0, "1")}
+	diagnostics: operator_case
+	same, _, same_error := check_binary(artifact, .Eq, foo, Operand{constant = operator_string_const(t, artifact, 0, "foo")}, boolean, {}, operator_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, same_error, Error.None)
+	testing.expect_value(t, same.type, boolean)
+	testing.expect_value(t, operator_text(t, artifact, same.constant), "true")
+	less, _, less_error := check_binary(artifact, .Lt, abc, abd, boolean, {}, operator_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, less_error, Error.None)
+	testing.expect_value(t, operator_text(t, artifact, less.constant), "true")
+	prefix, _, prefix_error := check_binary(artifact, .Lt, abc, ab, boolean, {}, operator_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, prefix_error, Error.None)
+	testing.expect_value(t, operator_text(t, artifact, prefix.constant), "false")
+	other, _, other_error := check_binary(artifact, .Ne, abd, ab, boolean, {}, operator_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, other_error, Error.None)
+	testing.expect_value(t, operator_text(t, artifact, other.constant), "true")
+	letter := Operand{constant = operator_string_const(t, artifact, 0, "a")}
+	convert_diagnostics: operator_case
+	_, convert_found, convert_error := check_binary(artifact, .Eq, letter, one, boolean, {}, operator_description(), scratch, convert_diagnostics.messages[:], convert_diagnostics.labels[:], convert_diagnostics.text[:])
+	testing.expect_value(t, convert_error, Error.None)
+	testing.expect_value(t, convert_found, 1)
+	testing.expect_value(t, convert_diagnostics.messages[0].message, `Cannot convert untyped value '"a"' to 'untyped integer' from 'untyped string'.`)
+	typed_word := Operand{type = string_type, constant = operator_string_const(t, artifact, string_type, "s")}
+	typed_diagnostics: operator_case
+	_, typed_found, typed_error := check_binary(artifact, .Eq, typed_word, one, boolean, {}, operator_description(), scratch, typed_diagnostics.messages[:], typed_diagnostics.labels[:], typed_diagnostics.text[:])
+	testing.expect_value(t, typed_error, Error.None)
+	testing.expect_value(t, typed_found, 1)
+	testing.expect_value(t, typed_diagnostics.messages[0].message, "Cannot convert untyped value '1' to 'string' from 'untyped integer'.")
+	held, _, held_error := check_binary(artifact, .Eq, foo, typed_word, boolean, {}, operator_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, held_error, Error.None)
+	testing.expect_value(t, operator_text(t, artifact, held.constant), "false")
+	clash_diagnostics: operator_case
+	_, clash_found, clash_error := check_binary(artifact, .Eq, typed_word, Operand{type = i32}, boolean, {}, operator_description(), scratch, clash_diagnostics.messages[:], clash_diagnostics.labels[:], clash_diagnostics.text[:])
+	testing.expect_value(t, clash_error, Error.None)
+	testing.expect_value(t, clash_found, 1)
+	testing.expect_value(t, clash_diagnostics.messages[0].code, "SEM009")
+	testing.expect_value(t, clash_diagnostics.messages[0].message, "Mismatched types in binary expression.")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+operators_route_string_remainder :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	boolean := operator_bool(t, artifact)
+	string_type := operator_string(t, artifact)
+	i32 := operator_int(t, artifact, true, 32)
+	if boolean == 0 || string_type == 0 || i32 == 0 {
+		return
+	}
+	word := Operand{constant = operator_string_const(t, artifact, 0, "a")}
+	one := Operand{constant = operator_const(t, artifact, 0, "1")}
+	typed_word := Operand{type = string_type, constant = operator_string_const(t, artifact, string_type, "s")}
+	ti_one := Operand{type = i32, constant = operator_const(t, artifact, i32, "1")}
+	both_diagnostics: operator_case
+	_, both_found, both_error := check_binary(artifact, .Rem, word, word, boolean, {}, operator_description(), scratch, both_diagnostics.messages[:], both_diagnostics.labels[:], both_diagnostics.text[:])
+	testing.expect_value(t, both_error, Error.None)
+	testing.expect_value(t, both_found, 1)
+	testing.expect_value(t, both_diagnostics.messages[0].message, "Operator '%' is only allowed with integers.")
+	naked_diagnostics: operator_case
+	_, naked_found, naked_error := check_binary(artifact, .Rem, word, one, boolean, {}, operator_description(), scratch, naked_diagnostics.messages[:], naked_diagnostics.labels[:], naked_diagnostics.text[:])
+	testing.expect_value(t, naked_error, Error.None)
+	testing.expect_value(t, naked_found, 1)
+	testing.expect_value(t, naked_diagnostics.messages[0].message, `Cannot convert untyped value '"a"' to 'untyped integer' from 'untyped string'.`)
+	typed_diagnostics: operator_case
+	_, typed_found, typed_error := check_binary(artifact, .Rem, typed_word, one, boolean, {}, operator_description(), scratch, typed_diagnostics.messages[:], typed_diagnostics.labels[:], typed_diagnostics.text[:])
+	testing.expect_value(t, typed_error, Error.None)
+	testing.expect_value(t, typed_found, 1)
+	testing.expect_value(t, typed_diagnostics.messages[0].message, "Cannot convert untyped value '1' to 'string' from 'untyped integer'.")
+	clash_diagnostics: operator_case
+	_, clash_found, clash_error := check_binary(artifact, .Rem, typed_word, ti_one, boolean, {}, operator_description(), scratch, clash_diagnostics.messages[:], clash_diagnostics.labels[:], clash_diagnostics.text[:])
+	testing.expect_value(t, clash_error, Error.None)
+	testing.expect_value(t, clash_found, 1)
+	testing.expect_value(t, clash_diagnostics.messages[0].code, "SEM009")
+	testing.expect_value(t, clash_diagnostics.messages[0].message, "Mismatched types in binary expression.")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+operators_route_string_bitwise_logical :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	boolean := operator_bool(t, artifact)
+	if boolean == 0 {
+		return
+	}
+	first := Operand{constant = operator_string_const(t, artifact, 0, "a")}
+	second := Operand{constant = operator_string_const(t, artifact, 0, "b")}
+	one := Operand{constant = operator_const(t, artifact, 0, "1")}
+	tb := Operand{type = boolean, constant = operator_bool_const(t, artifact, boolean, true)}
+	ub_true := Operand{constant = operator_bool_const(t, artifact, 0, true)}
+	diagnostics: operator_case
+	_, found, check_error := check_binary(artifact, .Bit_And, first, second, boolean, {}, operator_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM010")
+	testing.expect_value(t, diagnostics.messages[0].message, "Operator '&' is only allowed with integers, booleans, or bit sets.")
+	or_diagnostics: operator_case
+	_, or_found, or_error := check_binary(artifact, .Bit_Or, first, second, boolean, {}, operator_description(), scratch, or_diagnostics.messages[:], or_diagnostics.labels[:], or_diagnostics.text[:])
+	testing.expect_value(t, or_error, Error.None)
+	testing.expect_value(t, or_found, 1)
+	testing.expect_value(t, or_diagnostics.messages[0].message, "Operator '|' is only allowed with integers, booleans, or bit sets.")
+	bool_word_diagnostics: operator_case
+	_, bool_word_found, bool_word_error := check_binary(artifact, .Bit_And, tb, first, boolean, {}, operator_description(), scratch, bool_word_diagnostics.messages[:], bool_word_diagnostics.labels[:], bool_word_diagnostics.text[:])
+	testing.expect_value(t, bool_word_error, Error.None)
+	testing.expect_value(t, bool_word_found, 1)
+	testing.expect_value(t, bool_word_diagnostics.messages[0].message, `Cannot convert untyped value '"a"' to 'bool' from 'untyped string'.`)
+	naked_diagnostics: operator_case
+	_, naked_found, naked_error := check_binary(artifact, .Bit_And, ub_true, one, boolean, {}, operator_description(), scratch, naked_diagnostics.messages[:], naked_diagnostics.labels[:], naked_diagnostics.text[:])
+	testing.expect_value(t, naked_error, Error.None)
+	testing.expect_value(t, naked_found, 1)
+	testing.expect_value(t, naked_diagnostics.messages[0].message, "Cannot convert untyped value 'true' to 'untyped integer' from 'untyped bool'.")
+	logical_diagnostics: operator_case
+	_, logical_found, logical_error := check_binary(artifact, .And, first, second, boolean, {}, operator_description(), scratch, logical_diagnostics.messages[:], logical_diagnostics.labels[:], logical_diagnostics.text[:])
+	testing.expect_value(t, logical_error, Error.None)
+	testing.expect_value(t, logical_found, 1)
+	testing.expect_value(t, logical_diagnostics.messages[0].code, "SEM009")
+	testing.expect_value(t, logical_diagnostics.messages[0].message, "Operator '&&' is only allowed with boolean expressions.")
+	mixed_diagnostics: operator_case
+	_, mixed_found, mixed_error := check_binary(artifact, .And, tb, one, boolean, {}, operator_description(), scratch, mixed_diagnostics.messages[:], mixed_diagnostics.labels[:], mixed_diagnostics.text[:])
+	testing.expect_value(t, mixed_error, Error.None)
+	testing.expect_value(t, mixed_found, 1)
+	testing.expect_value(t, mixed_diagnostics.messages[0].message, "Cannot convert untyped value '1' to 'bool' from 'untyped integer'.")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+operators_check_string_unary_shifts :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	boolean := operator_bool(t, artifact)
+	string_type := operator_string(t, artifact)
+	u32 := operator_int(t, artifact, false, 32)
+	if boolean == 0 || string_type == 0 || u32 == 0 {
+		return
+	}
+	word := Operand{constant = operator_string_const(t, artifact, 0, "a")}
+	one := Operand{constant = operator_const(t, artifact, 0, "1")}
+	count := Operand{type = u32, constant = operator_const(t, artifact, u32, "1")}
+	typed_word := Operand{type = string_type, constant = operator_string_const(t, artifact, string_type, "s")}
+	diagnostics: operator_case
+	_, bang_found, bang_error := check_unary(artifact, .Not, word, {}, operator_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, bang_error, Error.None)
+	testing.expect_value(t, bang_found, 1)
+	testing.expect_value(t, diagnostics.messages[0].message, "Operator '!' is only allowed on boolean expressions.")
+	flip_diagnostics: operator_case
+	_, flip_found, flip_error := check_unary(artifact, .Complement, word, {}, operator_description(), scratch, flip_diagnostics.messages[:], flip_diagnostics.labels[:], flip_diagnostics.text[:])
+	testing.expect_value(t, flip_error, Error.None)
+	testing.expect_value(t, flip_found, 1)
+	testing.expect_value(t, flip_diagnostics.messages[0].message, `Bitwise not cannot be applied to untyped constants '~"a"'.`)
+	neg_diagnostics: operator_case
+	_, neg_found, neg_error := check_unary(artifact, .Neg, word, {}, operator_description(), scratch, neg_diagnostics.messages[:], neg_diagnostics.labels[:], neg_diagnostics.text[:])
+	testing.expect_value(t, neg_error, Error.None)
+	testing.expect_value(t, neg_found, 1)
+	testing.expect_value(t, neg_diagnostics.messages[0].code, "SEM010")
+	left_diagnostics: operator_case
+	_, left_found, left_error := check_binary(artifact, .Shl, word, one, boolean, {}, operator_description(), scratch, left_diagnostics.messages[:], left_diagnostics.labels[:], left_diagnostics.text[:])
+	testing.expect_value(t, left_error, Error.None)
+	testing.expect_value(t, left_found, 1)
+	testing.expect_value(t, left_diagnostics.messages[0].message, `Cannot convert untyped value '"a"' to 'untyped integer' from 'untyped string'.`)
+	right_diagnostics: operator_case
+	_, right_found, right_error := check_binary(artifact, .Shl, one, word, boolean, {}, operator_description(), scratch, right_diagnostics.messages[:], right_diagnostics.labels[:], right_diagnostics.text[:])
+	testing.expect_value(t, right_error, Error.None)
+	testing.expect_value(t, right_found, 1)
+	testing.expect_value(t, right_diagnostics.messages[0].message, `Cannot convert untyped value '"a"' to 'untyped integer' from 'untyped string'.`)
+	shifted_diagnostics: operator_case
+	_, shifted_found, shifted_error := check_binary(artifact, .Shl, typed_word, count, boolean, {}, operator_description(), scratch, shifted_diagnostics.messages[:], shifted_diagnostics.labels[:], shifted_diagnostics.text[:])
+	testing.expect_value(t, shifted_error, Error.None)
+	testing.expect_value(t, shifted_found, 1)
+	testing.expect_value(t, shifted_diagnostics.messages[0].code, "SEM009")
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
 }
 
