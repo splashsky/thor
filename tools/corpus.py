@@ -28,7 +28,7 @@ def load_cases(path: Path, suffix: str) -> list[dict]:
         raise ToolError("The corpus must contain at least one case.")
     for case in cases:
         required = {"id", "category", "path", "mode", "compile_exit", "flags"}
-        optional = {"diagnostic_contains", "diagnostic_position", "runtime"}
+        optional = {"diagnostic_contains", "diagnostic_position", "diagnostic_severity", "runtime"}
         if not isinstance(case, dict) or not required <= case.keys() or case.keys() - required - optional:
             raise ToolError("Every corpus case needs explicit identity, category, path, mode, exit, and flags.")
         name = case["id"]
@@ -56,10 +56,13 @@ def load_cases(path: Path, suffix: str) -> list[dict]:
             raise ToolError(f"Case '{name}' diagnostic fragment must be text.")
         position = case.get("diagnostic_position")
         if position is not None:
-            if case["compile_exit"] != 1 or not isinstance(position, dict) or set(position) != {"offset", "line", "column"}:
-                raise ToolError(f"Case '{name}' diagnostic_position requires a rejected program and offset, line, and column.")
+            if not fragment or not isinstance(position, dict) or set(position) != {"offset", "line", "column"}:
+                raise ToolError(f"Case '{name}' diagnostic_position requires a diagnostic fragment and offset, line, and column.")
             if any(type(v) is not int or v < (0 if k == "offset" else 1) for k, v in position.items()):
                 raise ToolError(f"Case '{name}' diagnostic_position requires a nonnegative offset and positive line/column.")
+        if "diagnostic_severity" in case:
+            if case["diagnostic_severity"] not in ("error", "warning", "info") or position is None:
+                raise ToolError(f"Case '{name}' diagnostic_severity requires error/warning/info and a diagnostic position.")
         runtime = case.get("runtime")
         if case["mode"] == "run":
             keys = {"stdin", "arguments", "stdout", "stderr", "exit"}
@@ -121,10 +124,11 @@ def expectations(case: dict, result: dict) -> list[str]:
                         for k, v in case["diagnostic_position"].items())
                 and isinstance(item.get("msgs"), list)
                 and any(isinstance(text, str) and fragment in text for text in item["msgs"])
+                and ("diagnostic_severity" not in case or item.get("type") == case["diagnostic_severity"])
                 for item in diagnostics
             )
             if not matches:
-                failures.append("The intended diagnostic has a different source offset, line, or column.")
+                failures.append("The intended diagnostic has a different source position or severity.")
         except (ValueError, UnicodeDecodeError):
             failures.append("Expected structured compiler diagnostics on stderr. Check the case's compiler flags.")
     if result.get("artifact_error"):

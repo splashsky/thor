@@ -23,6 +23,7 @@ Expression_Phase :: enum {
 	Bit_Field_Field_Type, Bit_Field_Width,
 	Cast_Type, Cast_Value, Assert_Type,
 	Aggregate_Base, Aggregate_Header, List_Next, List_Item, List_Value,
+	Aggregate_Tag_Start, Aggregate_Tag_Value,
 	Field_Type, Field_Default,
 	Procedure_Next, Procedure_Parameter_Type, Procedure_Default,
 	Procedure_After_Parameters, Procedure_Single_Result, Procedure_After_Results,
@@ -43,7 +44,7 @@ Expression_Frame :: struct {
 	start, left, operator, middle, separator: int,
 	list_start, first, last, argument, argument_start, spread: int,
 	allow_newlines, allow_ranges, postfix, seen_spread, type_context, header_context, stop_in: bool,
-	typeid_specialization, constraint_operand: bool,
+	typeid_specialization, constraint_operand, stop_hash: bool,
 	named_fields: bool,
 	constructor: syntax.Kind,
 	field_type, field_equal: int,
@@ -52,6 +53,7 @@ Expression_Frame :: struct {
 	conditional: Conditional_Frame,
 	loop: Loop_Frame,
 	switch_statement: Switch_Frame,
+	tags: Aggregate_Tag_Frame,
 }
 
 @(private="package")
@@ -146,14 +148,14 @@ expression_literal :: proc "contextless" (kind: lexer.Kind) -> bool {
 }
 
 @(private="package")
-expression_message :: proc(data: ^Expression_Data, code, message, help: string, at := -1) {
+expression_message :: proc(data: ^Expression_Data, code, message, help: string, at := -1, severity := diagnostic.Severity.Error) {
 	index := data.position if at < 0 else at
 	data.messages[data.result.diagnostic_count] = diagnostic.Message{
-		code = code, severity = .Error, primary = data.tokens[index].span,
+		code = code, severity = severity, primary = data.tokens[index].span,
 		message = message, help = help,
 	}
 	data.result.diagnostic_count += 1
-	data.result.has_errors = true
+	if severity == .Error {data.result.has_errors = true}
 }
 
 @(private="package", require_results)
@@ -180,8 +182,8 @@ expression_node :: proc(data: ^Expression_Data, kind: syntax.Kind, start, end: i
 }
 
 @(private="package")
-expression_push :: proc(data: ^Expression_Data, minimum: int, allow_newlines, allow_ranges: bool, type_context := false, header_context := false, stop_in := false, constraint_operand := false) {
-	data.frames[data.depth] = Expression_Frame{minimum = minimum, start = data.position, allow_newlines = allow_newlines, allow_ranges = allow_ranges, type_context = type_context, header_context = header_context, stop_in = stop_in, constraint_operand = constraint_operand}
+expression_push :: proc(data: ^Expression_Data, minimum: int, allow_newlines, allow_ranges: bool, type_context := false, header_context := false, stop_in := false, constraint_operand := false, stop_hash := false) {
+	data.frames[data.depth] = Expression_Frame{minimum = minimum, start = data.position, allow_newlines = allow_newlines, allow_ranges = allow_ranges, type_context = type_context, header_context = header_context, stop_in = stop_in, constraint_operand = constraint_operand, stop_hash = stop_hash}
 	data.depth += 1
 }
 
@@ -219,6 +221,7 @@ expression_parse :: proc(data: ^Expression_Data, snapshot: source.Snapshot) {
 		if expression_conditional_phase(data, frame, kind, snapshot) {continue}
 		if expression_statement_phase(data, frame, kind) {continue}
 		if expression_procedure_phase(data, frame, kind, snapshot) {continue}
+		if expression_aggregate_tag_phase(data, frame, kind, snapshot) {continue}
 		if expression_aggregate_phase(data, frame, kind) {continue}
 		if expression_specialized_phase(data, frame, kind) {continue}
 		if expression_type_phase(data, frame, kind) {continue}
@@ -226,6 +229,11 @@ expression_parse :: proc(data: ^Expression_Data, snapshot: source.Snapshot) {
 		#partial switch frame.phase {
 		case .Operand:
 			frame.start = data.position
+			if frame.stop_hash && kind == .Hash {
+				expression_message(data, "PAR013", "The header tag needs an expression before the next tag.", "Write a parenthesized expression after the tag.")
+				expression_finish(data, 0)
+				continue
+			}
 			if expression_polymorphic_operand(data, frame, kind, snapshot) {continue}
 			if frame.header_context && !frame.constraint_operand && kind == .Open_Brace {
 				expression_message(data, "PAR013", "The expression needs an operand before the branch body.", "Write a value before '{'.")
@@ -248,7 +256,7 @@ expression_parse :: proc(data: ^Expression_Data, snapshot: source.Snapshot) {
 				if kind == .Not {
 					for data.position < data.end && data.tokens[data.position].synthetic {data.position += 1}
 				}
-				expression_push(data, 8, frame.allow_newlines, frame.allow_ranges, header_context = frame.header_context, stop_in = frame.stop_in, constraint_operand = frame.constraint_operand)
+				expression_push(data, 8, frame.allow_newlines, frame.allow_ranges, header_context = frame.header_context, stop_in = frame.stop_in, constraint_operand = frame.constraint_operand, stop_hash = frame.stop_hash)
 			} else if kind == .Open_Paren {
 				data.position += 1
 				frame.phase = .Group
@@ -317,7 +325,7 @@ expression_parse :: proc(data: ^Expression_Data, snapshot: source.Snapshot) {
 				expression_message(data, "PAR016", "The conditional expression needs its alternative separator.", "Use ':' after a '?' branch, or 'else' after an 'if' or 'when' condition.")
 			}
 			frame.phase = .Last
-			expression_push(data, 1, frame.allow_newlines, frame.allow_ranges, header_context = frame.header_context, stop_in = frame.stop_in, constraint_operand = frame.constraint_operand)
+			expression_push(data, 1, frame.allow_newlines, frame.allow_ranges, header_context = frame.header_context, stop_in = frame.stop_in, constraint_operand = frame.constraint_operand, stop_hash = frame.stop_hash)
 		case .Last:
 			children := [?]int{frame.left, frame.operator, frame.middle, frame.separator, data.returned}
 			frame.left = expression_node(data, .Conditional_Expression, frame.start, data.position, children[:])
@@ -338,12 +346,12 @@ expression_parse :: proc(data: ^Expression_Data, snapshot: source.Snapshot) {
 				data.position += 1
 				if kind == .Question || kind == .Kw_If || kind == .Kw_When {
 					frame.phase = .Middle
-					expression_push(data, 1, frame.allow_newlines, frame.allow_ranges, header_context = frame.header_context, stop_in = frame.stop_in, constraint_operand = frame.constraint_operand)
+					expression_push(data, 1, frame.allow_newlines, frame.allow_ranges, header_context = frame.header_context, stop_in = frame.stop_in, constraint_operand = frame.constraint_operand, stop_hash = frame.stop_hash)
 				} else {
 					frame.phase = .Binary
-					expression_push(data, precedence + 1, frame.allow_newlines, frame.allow_ranges, header_context = frame.header_context, stop_in = frame.stop_in, constraint_operand = frame.constraint_operand)
+					expression_push(data, precedence + 1, frame.allow_newlines, frame.allow_ranges, header_context = frame.header_context, stop_in = frame.stop_in, constraint_operand = frame.constraint_operand, stop_hash = frame.stop_hash)
 				}
-			} else if kind == .Hash {
+			} else if kind == .Hash && !frame.stop_hash {
 				data.handoff = true
 			} else {
 				expression_finish(data, frame.left)

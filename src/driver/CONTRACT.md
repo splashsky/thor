@@ -49,6 +49,15 @@ storage. Constant evaluation, permitted types, packing/layout, instantiated chec
 and required declaration checks remain separate from default liveness; initializer
 effects and invalid unused ordinary types cannot be discarded by apparent usage.
 
+Aggregate header tags retain names, arguments, source order, and syntax warnings.
+The driver publishes every warning even when grammar has no errors, preserves
+prior errors independently, and applies explicit warning promotion/presentation
+policy. Diagnostic rendering resolves live snapshots into caller-owned bytes;
+decoded tag literals have independent caller storage. Constant alignment, layout,
+nil policy, declaration/instantiation checking, and default liveness remain distinct
+obligations. Required warnings/errors and initializer effects cannot disappear
+because the tagged type or a containing generic declaration appears unused.
+
 The body entry point consumes an exact statement-context region into separate
 caller-owned nodes/messages, which can form a distinct immutable syntax tree.
 The driver associates the original region with the new result by source identity,

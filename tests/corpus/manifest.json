@@ -1,6 +1,419 @@
 {
   "cases": [
     {
+      "id": "tag_struct_layout",
+      "category": "aggregate_tags",
+      "path": "cases/tag_struct_layout",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "8 5 1 1 1 2 3\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "tag_alignments",
+      "category": "aggregate_tags",
+      "path": "cases/tag_alignments",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "16 16 2 4 4\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "tag_raw_union",
+      "category": "aggregate_tags",
+      "path": "cases/tag_raw_union",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "17 4 0\n23\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "tag_union_values",
+      "category": "aggregate_tags",
+      "path": "cases/tag_union_values",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "7 true 16 9 true\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "tag_generic",
+      "category": "aggregate_tags",
+      "path": "cases/tag_generic",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "3 8 8\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "tag_initializer_effects",
+      "category": "aggregate_tags",
+      "path": "cases/tag_initializer_effects",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "2\n1\n1 2\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "tag_warning_align",
+      "category": "aggregate_tag_warning",
+      "path": "cases/tag_warning_align",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "#align requires parentheses around the expression",
+      "diagnostic_position": {
+        "offset": 27,
+        "line": 3,
+        "column": 14
+      },
+      "diagnostic_severity": "warning"
+    },
+    {
+      "id": "tag_warning_alias",
+      "category": "aggregate_tag_warning",
+      "path": "cases/tag_warning_alias",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "#field_align has been deprecated in favour of #min_field_align",
+      "diagnostic_position": {
+        "offset": 27,
+        "line": 3,
+        "column": 14
+      },
+      "diagnostic_severity": "warning"
+    },
+    {
+      "id": "tag_warning_union",
+      "category": "aggregate_tag_warning",
+      "path": "cases/tag_warning_union",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "#align requires parentheses around the expression",
+      "diagnostic_position": {
+        "offset": 26,
+        "line": 3,
+        "column": 13
+      },
+      "diagnostic_severity": "warning"
+    },
+    {
+      "id": "tag_duplicate",
+      "category": "aggregate_tag_error",
+      "path": "cases/tag_duplicate",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Duplicate struct tag '#packed'",
+      "diagnostic_position": {
+        "offset": 35,
+        "line": 3,
+        "column": 22
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "tag_alias_duplicate",
+      "category": "aggregate_tag_error",
+      "path": "cases/tag_alias_duplicate",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Duplicate struct tag '#field_align'",
+      "diagnostic_position": {
+        "offset": 47,
+        "line": 3,
+        "column": 34
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "tag_union_duplicate",
+      "category": "aggregate_tag_error",
+      "path": "cases/tag_union_duplicate",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Duplicate union tag '#align'",
+      "diagnostic_position": {
+        "offset": 37,
+        "line": 3,
+        "column": 24
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "tag_struct_conflict",
+      "category": "aggregate_tag_error",
+      "path": "cases/tag_struct_conflict",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#raw_union' cannot also be '#all_or_none'",
+      "diagnostic_position": {
+        "offset": 19,
+        "line": 3,
+        "column": 6
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "tag_union_conflict",
+      "category": "aggregate_tag_error",
+      "path": "cases/tag_union_conflict",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "#shared_nil and #no_nil cannot be applied together",
+      "diagnostic_position": {
+        "offset": 45,
+        "line": 3,
+        "column": 32
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "tag_union_maybe",
+      "category": "aggregate_tag_error",
+      "path": "cases/tag_union_maybe",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "#maybe functionality has now been merged",
+      "diagnostic_position": {
+        "offset": 32,
+        "line": 3,
+        "column": 19
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "tag_invalid_owner",
+      "category": "aggregate_tag_error",
+      "path": "cases/tag_invalid_owner",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Invalid union tag '#packed'",
+      "diagnostic_position": {
+        "offset": 26,
+        "line": 3,
+        "column": 13
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "tag_unknown",
+      "category": "aggregate_tag_error",
+      "path": "cases/tag_unknown",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Invalid struct tag '#unknown'",
+      "diagnostic_position": {
+        "offset": 27,
+        "line": 3,
+        "column": 14
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "tag_missing_name",
+      "category": "aggregate_tag_error",
+      "path": "cases/tag_missing_name",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected 'identifier' after #",
+      "diagnostic_position": {
+        "offset": 28,
+        "line": 3,
+        "column": 15
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "tag_newline",
+      "category": "aggregate_tag_error",
+      "path": "cases/tag_newline",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected '{' after struct, got 'newline'",
+      "diagnostic_position": {
+        "offset": 33,
+        "line": 3,
+        "column": 19
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "tag_parameters_after",
+      "category": "aggregate_tag_error",
+      "path": "cases/tag_parameters_after",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected '{' after struct, got '('",
+      "diagnostic_position": {
+        "offset": 33,
+        "line": 3,
+        "column": 20
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "tag_align_nonpower",
+      "category": "aggregate_tag_error",
+      "path": "cases/tag_align_nonpower",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "#align must be a power of 2",
+      "diagnostic_position": {
+        "offset": 32,
+        "line": 3,
+        "column": 19
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "tag_align_dynamic",
+      "category": "aggregate_tag_error",
+      "path": "cases/tag_align_dynamic",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "#align must be a constant",
+      "diagnostic_position": {
+        "offset": 54,
+        "line": 3,
+        "column": 41
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "tag_align_conflict",
+      "category": "aggregate_tag_error",
+      "path": "cases/tag_align_conflict",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#align' cannot be applied with '#packed'",
+      "diagnostic_position": {
+        "offset": 40,
+        "line": 3,
+        "column": 27
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "tag_generic_nonpower",
+      "category": "aggregate_tag_error",
+      "path": "cases/tag_generic_nonpower",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "#align must be a power of 2",
+      "diagnostic_position": {
+        "offset": 40,
+        "line": 3,
+        "column": 27
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "tag_nested_called",
+      "category": "aggregate_tag_error",
+      "path": "cases/tag_nested_called",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "#align must be a power of 2",
+      "diagnostic_position": {
+        "offset": 55,
+        "line": 3,
+        "column": 42
+      },
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "special_matrix_values",
       "category": "specialized_types",
       "path": "cases/special_matrix_values",

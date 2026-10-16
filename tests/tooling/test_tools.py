@@ -167,6 +167,39 @@ class ComparisonTests(unittest.TestCase):
             result["compile"] = process_record(code=1, stderr=invalid)
             self.assertTrue(corpus.expectations(case, result))
 
+    def test_successful_warning_expectations_bind_severity_position_and_message(self):
+        case = {"mode": "check", "compile_exit": 0, "diagnostic_contains": "deprecated tag",
+                "diagnostic_position": {"offset": 12, "line": 2, "column": 3}, "diagnostic_severity": "warning"}
+        item = {"type": "warning", "pos": case["diagnostic_position"], "msgs": ["deprecated tag"]}
+        result = {"compile": process_record(stderr=json.dumps({"errors": [item]}).encode())}
+        self.assertFalse(corpus.expectations(case, result))
+        for changed in ({**item, "type": "error"}, {**item, "type": "info"},
+                        {**item, "pos": {"offset": 13, "line": 2, "column": 4}}, {**item, "msgs": ["unrelated"]}):
+            other = {"compile": process_record(stderr=json.dumps({"errors": [changed]}).encode())}
+            self.assertTrue(corpus.expectations(case, other))
+        promoted = {"compile": process_record(code=1, stderr=json.dumps({"errors": [item]}).encode())}
+        self.assertTrue(corpus.expectations(case, promoted))
+        split = [{**item, "type": "error"}, {**item, "msgs": ["unrelated"]}]
+        self.assertTrue(corpus.expectations(case, {"compile": process_record(stderr=json.dumps({"errors": split}).encode())}))
+
+    def test_manifest_validates_structured_warning_requirements(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "manifest.json"
+            package = path.parent / "fixture"
+            package.mkdir()
+            suffix = load_config()["source_suffix"]
+            (package / f"main{suffix}").write_text("package main\n", encoding="utf-8")
+            valid = {"id": "warning", "category": "diagnostics", "path": "fixture", "mode": "check",
+                     "compile_exit": 0, "flags": ["-json-errors"], "diagnostic_contains": "deprecated tag",
+                     "diagnostic_position": {"offset": 12, "line": 2, "column": 3}, "diagnostic_severity": "warning"}
+            path.write_text(json.dumps({"cases": [valid]}), encoding="utf-8")
+            self.assertEqual(corpus.load_cases(path, suffix), [valid])
+            for changed in ({"diagnostic_severity": "unexpected"}, {"diagnostic_position": None},
+                            {"diagnostic_contains": ""}, {"diagnostic_position": {"offset": 1, "line": 0, "column": 1}}):
+                path.write_text(json.dumps({"cases": [{**valid, **changed}]}), encoding="utf-8")
+                with self.subTest(changed=changed), self.assertRaises(ToolError):
+                    corpus.load_cases(path, suffix)
+
     def test_runtime_streams_and_exit_are_exact(self):
         for record in (process_record(stdout=b"answer\r\n"), process_record(stdout=b"answer\n", code=3),
                        process_record(stdout=b"answer\n", stderr=b"extra")):

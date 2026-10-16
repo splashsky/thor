@@ -40,7 +40,8 @@ in `loops.md`. Switch headers/cases are covered in `switches.md` and label
 attachment in `labels.md`. Polymorphic signatures and constraints are covered in
 `polymorphic-procedures.md`; record headers and unnamed fields are covered in
 `record-headers.md`. Matrix/bit-set/bit-field syntax is covered in
-`specialized-types.md`. Expand remaining
+`specialized-types.md`; aggregate header tags are covered in `aggregate-tags.md`.
+Expand remaining
 control-flow statements and type/header forms with source-preserving
 recovery. Preserve these as
 explicit tested seams instead of adding typing or liveness guesses to lexing.

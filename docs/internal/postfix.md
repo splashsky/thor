@@ -49,9 +49,8 @@ compatibility. A compiler CLI and complete grammar/semantic checking remain abse
 
 Type constructors, casts, and typed assertions now have explicit syntax; see
 `types.md`. Basic aggregates/composites are covered in `aggregates.md`, and procedure
-signatures/body obligations in `procedures.md`. Tagged procedure forms,
-tagged aggregate headers, and complex mixed field forms still retain an explicit
-counted region for the entire selected
+signatures/body obligations in `procedures.md`. Tagged procedure forms and complex
+mixed field forms still retain an explicit counted region for the entire selected
 expression. Basic statement bodies/expression lists are covered in `bodies.md`.
 Conditional headers are covered in `conditionals.md` and loop headers in
 `loops.md`. Switch headers/cases are covered in `switches.md`.
@@ -59,6 +58,7 @@ Label attachment and branch provenance are covered in `labels.md`.
 Polymorphic signatures and constraints are covered in `polymorphic-procedures.md`.
 Record headers and unnamed fields are covered in `record-headers.md`.
 Matrix/bit-set/bit-field syntax is covered in `specialized-types.md`.
+Aggregate header tags are covered in `aggregate-tags.md`.
 Resolve the remaining type/header forms, attributes/directives, and package
 policy before a complete parse-success boundary. Resolve names/types, own semantic values,
 and establish typed IR before default first-class reachability/DCE and direct

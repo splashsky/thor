@@ -123,8 +123,9 @@ range includes braces. Bare literals omit the type child. Positional elements
 are direct expressions; `Element_Value` has key/index/range expression, '='
 operator, then value. `Struct_Type`, `Union_Type`, and `Enum_Type` have keyword
 operator, optional record `Parameter_List`, optional enum base type, optional
-record `Where_Clause`, then a brace-delimited `Field_List`. Record parameter lists
-use `Parameter_Declaration` entries, including plain or '$' names, top-level
+`Aggregate_Tag_List`, optional record `Where_Clause`, then a brace-delimited
+`Field_List`. Record parameter lists use `Parameter_Declaration` entries,
+including plain or '$' names, top-level
 'typeid/type' specialization, and optional defaults. Struct
 lists contain `Field_Declaration` nodes with optional 'using' operator,
 `Name_List`, ':' operator, type, any recovered default '=' and value, and optional
@@ -139,6 +140,14 @@ validation does not impose grammar arities, resolve names, map fields to storage
 choose enum numbers, evaluate keys/values, or authorize implicit allocation.
 Record parameter defaults/constraints do not establish a valid specialization,
 constant value, instantiated field type, layout, or checking schedule.
+
+`Aggregate_Tag_List` contains ordered `Aggregate_Tag` entries between a record's
+parameters and constraints/body. Each tag has '#' operator, written `Name`, and
+an optional expression argument. Parenthesized arguments retain ordinary grouping
+nodes. Aliases preserve their written names; no alignment or nil/layout policy
+is encoded in storage. Missing/invalid names and arguments can remain absent with
+producer findings. Lists/arguments preserve raw origins and nested body regions.
+Warning/error state remains in the producer result, independent of node presence.
 
 `Procedure_Type` has keyword operator, optional `Calling_Convention`,
 `Parameter_List`, optional arrow operator, optional `Result_List`, and optional

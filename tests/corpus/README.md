@@ -22,6 +22,9 @@ compiler streams still participate in differential comparison. See
 
 Source-location cases request structured errors and assert byte offsets plus
 one-based lines and scalar columns on the same diagnostic as the intended message.
+Successful checks can assert warnings; `diagnostic_severity` binds error/warning/info
+to that same source diagnostic. Exit status and complete streams remain separate
+requirements, including warning promotion and unrelated findings.
 They distinguish Unicode scalar columns from byte columns and terminal tab stops.
 
 `literal_raw_lines` contains intentional CR/CRLF bytes and has a binary Git

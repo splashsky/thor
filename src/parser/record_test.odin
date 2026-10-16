@@ -131,7 +131,7 @@ record_syntax_keeps_semantic_checks_and_nested_body_obligations_separate :: proc
 
 @(test)
 record_handoffs_discard_provisional_findings_but_preserve_prior_errors :: proc(t: ^testing.T) {
-	for text in ([?]string{"struct(T:typeid,$N:int) #packed {x:T}", "union(T:typeid) #no_nil {T,string}", "struct(T:typeid) where #defined(T) {x:T}", "struct{[]int,x:int}"}) {
+	for text in ([?]string{"struct(T:typeid,$N:int) #packed {x:#soa []T}", "union(T:typeid) #no_nil {#simd [4]T,string}", "struct(T:typeid) where #defined(T) {x:T}", "struct{[]int,x:int}"}) {
 		f: Expression_Fixture
 		if make_expression(t, text, &f, upstream_has_errors = true) {
 			testing.expect(t, f.result.has_errors)

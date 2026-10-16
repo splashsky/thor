@@ -22,7 +22,12 @@ arguments / expected byte streams / exit code. Negative cases include a required
 diagnostic fragment to confirm the intended failure. Fixtures are original work.
 Cases may also specify `diagnostic_position` with byte `offset` and one-based
 `line`/`column`. These cases explicitly request structured compiler errors;
-the intended diagnostic must carry the expected coordinates. This does not
+the intended diagnostic must carry the expected coordinates. Successful programs
+can assert warnings the same way. Optional `diagnostic_severity` (`error`,
+`warning`, or `info`) requires a position and binds severity, message fragment,
+and coordinates to the same structured diagnostic. Compilation exit remains an
+independent expectation, so a promoted warning cannot satisfy a successful case.
+This does not
 replace full stream comparison or change its normalization policy.
 There are no expected failures or silent skips. Adding targets requires explicit
 target metadata and fixtures; the initial corpus uses the compiler's host target.

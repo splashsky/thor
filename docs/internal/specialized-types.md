@@ -45,7 +45,7 @@ publication, and failure atomicity remain unchanged. Measurement/parsing allocat
 nothing. New private phases compose with shared type and aggregate list machinery;
 there is no new public owner/procedure, dependency, callback, global mutable
 context, cache, or target policy. Nested procedures still contribute counted body
-regions. Opaque tags/directives retain whole-selection handoff with prior errors.
+regions. Opaque procedure tags/directives retain whole-selection handoff with prior errors.
 
 ## Evidence and checking obligations
 
@@ -84,7 +84,8 @@ self-test and reference results; candidate compatibility remains unmeasured.
 
 ## Next sequence
 
-Extend tagged headers, attributes/directives, complex mixed field forms, and
+Aggregate header tags are covered in `aggregate-tags.md`.
+Extend procedure tags, attributes/directives, complex mixed field forms, and
 file/package policy before complete parse success. Establish owned semantic
 values and explicit name/type/control-flow checking with specialization provenance
 before typed IR and default first-class reachability/DCE. Choose and document an

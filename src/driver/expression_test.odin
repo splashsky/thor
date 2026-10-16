@@ -598,3 +598,48 @@ specialized_bounds_widths_and_tags_retain_raw_origins_and_owned_literal_buffers 
 		testing.expect_value(t, values[index].digits[0], digits[index])
 	}
 }
+
+@(test)
+aggregate_tag_warnings_render_separately_from_owned_alignment_literals :: proc(t: ^testing.T) {
+	p: Expression_Pipeline
+	defer destroy_expression_pipeline(&p)
+	if !expression_pipeline(t, "struct #field_align(0x2) #max_field_align(0x4) {x:u8}", &p) {return}
+	testing.expect(t, !p.result.has_errors)
+	testing.expect_value(t, p.result.region_count, 0)
+	testing.expect_value(t, p.result.diagnostic_count, 1)
+	file, _ := syntax.node(p.tree, 1)
+	region, _ := syntax.node(p.tree, 2)
+	nodes: [128]syntax.Node
+	messages: [8]diagnostic.Message
+	parsed, error := parser.parse_expression(p.snapshot, p.tokens[:int(file.tokens.end)], region.tokens, p.workspace, false, false, nodes[:], messages[:])
+	if !testing.expect_value(t, error, parser.Expression_Error.None) {return}
+	testing.expect_value(t, parsed, p.result)
+	testing.expect_value(t, messages[0].severity, diagnostic.Severity.Warning)
+	warning_token, _ := syntax.token(p.tree, 2)
+	testing.expect_value(t, messages[0].primary, warning_token.span)
+	text: [512]u8
+	snapshots := [?]source.Snapshot{p.snapshot}
+	written, render_error := diagnostic.render_text(messages[0], snapshots[:], text[:])
+	testing.expect_value(t, render_error, diagnostic.Render_Error.None)
+	storage: [2][8]u8
+	values: [2]literal.Number
+	count := 0
+	for node in p.nodes[:p.result.node_count] {
+		if node.kind != .Literal_Expression {continue}
+		if !testing.expect(t, count < len(values)) {return}
+		token, _ := syntax.token(p.tree, node.tokens.start)
+		raw := p.raw[int(token.origin)]
+		testing.expect_value(t, raw.span, node.span)
+		decoded, literal_error := literal.decode_number(p.snapshot, raw, storage[count][:])
+		testing.expect_value(t, literal_error, literal.Error.None)
+		testing.expect(t, !decoded.has_errors)
+		values[count] = decoded.number
+		count += 1
+	}
+	destroy_expression_pipeline(&p)
+	testing.expect_value(t, count, 2)
+	testing.expect_value(t, values[0].digits[0], u8(2))
+	testing.expect_value(t, values[1].digits[0], u8(4))
+	testing.expect_value(t, values[0].base, u8(16))
+	testing.expect_value(t, string(text[:written]), "input(1:9): warning [PAR091]: The '#field_align' tag is deprecated.\n  help: Use '#min_field_align' with a parenthesized expression.\n")
+}

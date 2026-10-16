@@ -34,12 +34,21 @@ expression_body_start :: proc(data: ^Expression_Data, frame: ^Expression_Frame) 
 
 @(private="package")
 expression_aggregate_header :: proc(data: ^Expression_Data, frame: ^Expression_Frame) {
+	record := frame.constructor == .Struct_Type || frame.constructor == .Union_Type
+	if record && data.position + 1 < data.end && data.tokens[data.position].synthetic && data.tokens[data.position + 1].kind == .Hash {
+		expression_message(data, "PAR032", "Header tags need to stay together before the aggregate body.", "Write the tags on one line, or move the newline before the body.")
+		data.position += 1
+	}
 	if data.position < data.end && data.tokens[data.position].synthetic && data.position + 1 < data.end && (data.tokens[data.position + 1].kind == .Open_Brace || data.tokens[data.position + 1].kind == .Kw_Where) {
 		data.position += 1
 	}
 	kind := expression_peek(data)
-	record := frame.constructor == .Struct_Type || frame.constructor == .Union_Type
-	if kind == .Open_Paren && record && frame.procedure.parameters == 0 {
+	if kind == .Hash && record && frame.procedure.where_clause == 0 {
+		frame.phase = .Aggregate_Tag_Start
+		return
+	}
+	aggregate_tags_complete(data, frame)
+	if kind == .Open_Paren && record && frame.procedure.parameters == 0 && frame.tags.first == 0 {
 		frame.procedure.record_parameters = true
 		procedure_list_start(data, frame, false)
 	} else if kind == .Kw_Where && record && frame.procedure.where_clause == 0 {
@@ -51,7 +60,7 @@ expression_aggregate_header :: proc(data: ^Expression_Data, frame: ^Expression_F
 		expression_body_start(data, frame)
 	} else {
 		expression_message(data, "PAR032", "The aggregate type needs a body in braces.", "Write '{' before the fields and '}' after them.")
-		children := [?]int{frame.operator, frame.procedure.parameters, frame.middle, frame.procedure.where_clause}
+		children := [?]int{frame.operator, frame.procedure.parameters, frame.middle, frame.tags.list, frame.procedure.where_clause}
 		frame.left = expression_node(data, frame.constructor, frame.start, data.position, children[:])
 		frame.phase = .Tail
 		frame.postfix = true
@@ -106,7 +115,7 @@ expression_body_complete :: proc(data: ^Expression_Data, frame: ^Expression_Fram
 		children := [?]int{frame.left, list}
 		frame.left = expression_node(data, frame.constructor, frame.start, data.position, children[:])
 	} else {
-		children := [?]int{frame.operator, frame.procedure.parameters, frame.middle, frame.procedure.where_clause, list}
+		children := [?]int{frame.operator, frame.procedure.parameters, frame.middle, frame.tags.list, frame.procedure.where_clause, list}
 		frame.left = expression_node(data, frame.constructor, frame.start, data.position, children[:])
 	}
 	frame.phase = .Tail

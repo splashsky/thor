@@ -121,6 +121,8 @@ Kind :: enum {
 	Bit_Field_Type,
 	Bit_Field_Declaration,
 	Bit_Width,
+	Aggregate_Tag_List,
+	Aggregate_Tag,
 	Invalid,
 }
 

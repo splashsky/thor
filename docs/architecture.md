@@ -74,6 +74,11 @@ distinct syntax roles. Semantic checking owns constant values, permitted types,
 packing/layout, and required checking timing; no host layout enters grammar.
 Omitted annotation operands remain visible obligations before instantiation,
 lowering, default liveness, or emission.
+Aggregate header tags retain written order, names, and expression arguments.
+Grammar reports syntax constraints and warnings; semantic checking owns constant
+alignment, target layout, and checking timing. Warning publication is independent
+of error state, and driver warning policy remains explicit. Default liveness cannot
+discard required tag findings or use layout policy to reorder initializer effects.
 Statement-body entry points consume those exact regions into distinct owned
 syntax artifacts. Blocks, declaration/assignment lists, exits, and defer structure
 preserve scopes and written order. Consumers associate artifacts by source/range

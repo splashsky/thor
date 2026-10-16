@@ -178,10 +178,24 @@ deep/generated inputs, atomic publication, immutable syntax, and independently
 owned decoded literals cross the parser/syntax/driver seams. Reference fixtures
 cover arithmetic/set/field behavior, initializer call order, unused ordinary type
 checking, and checks deferred until generic instantiation. See
-`specialized-types.md` for scope and evidence. Verification passes 18 component
+`specialized-types.md` for scope and evidence. This milestone passed 18 component
 checks, 224 compiler tests, 23 tooling tests, and 315 reference cases. Default
 first-class reachability/DCE must preserve required checking timing, omissions,
 specialization dependencies, and all initializer effects before removal.
+
+Aggregate header tags now retain ordered names/arguments between record parameters
+and constraints/body. Per-frame recognition, alias/duplicate/conflict checks,
+warning severity, and local hash/newline/brace boundaries preserve source roles
+without choosing layout or evaluating alignment. Recovery, deep/generated inputs,
+atomic warning capacities, immutable artifacts, raw-origin literals, and rendered
+diagnostics cross the parser/syntax/driver seams. Corpus expectations bind severity,
+message, and source position on successful warning checks as well as rejections.
+Reference cases distinguish required generic-declaration alignment checks from
+validation deferred until instantiation and preserve initializer effects. See
+`aggregate-tags.md` for scope and evidence. Verification passes 18 component checks,
+235 compiler tests, 25 tooling tests, and 340 reference cases. Default first-class
+reachability/DCE must preserve required warnings/errors, checking provenance,
+representation obligations, and all initializer effects before removal.
 
 Source snapshots own copied names/bytes and line indexes behind opaque handles.
 They validate bounds and map offsets to scalar and byte columns, including EOF,
@@ -199,7 +213,7 @@ Reference and self-test reports validate corpus expectations and harness behavio
 only. Candidate compatibility remains unmeasured until a distinct compiler is
 supplied. The corpus is a seed, not exhaustive evidence of language compliance.
 
-Next extend tagged headers and complex mixed fields.
+Next extend procedure tags and complex mixed fields.
 Attach attributes/directives with focused grammar and recovery tests before
 semantics and typed IR.
 Choose and document the first explicit target/ABI before encoding machine code.

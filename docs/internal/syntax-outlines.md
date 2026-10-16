@@ -67,7 +67,8 @@ Label attachment and branch provenance are covered in `labels.md`.
 Polymorphic signatures and constraints are covered in `polymorphic-procedures.md`.
 Record headers and unnamed fields are covered in `record-headers.md`.
 Matrix/bit-set/bit-field syntax is covered in `specialized-types.md`.
-Tagged headers and complex mixed fields still require expansion.
+Aggregate header tags are covered in `aggregate-tags.md`.
+Procedure tags and complex mixed fields still require expansion.
 Attach attributes and directives, then validate
 conditional/foreign forms and file/package policy.
 Retain recovered nodes with a separate complete-grammar result before adding

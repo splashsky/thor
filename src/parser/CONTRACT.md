@@ -116,6 +116,9 @@ and size overflow. Source findings are `Expression_Error.None` with `has_errors`
 Neither a false error flag nor a nonzero expression ID alone authorizes success:
 consumers also require zero remaining grammar regions and separate literal/semantic
 validation. An API failure never becomes a source diagnostic.
+`diagnostic_count` includes warnings as well as errors. Warnings require output
+capacity and publication even when `has_errors` is false; prior errors remain set.
+Warning promotion and presentation are explicit driver policy, never grammar mode.
 
 Measurement mutates only scratch, retaining no borrowed token/source pointers after
 the call. Publication measures and checks all capacities before writing; short
@@ -141,8 +144,7 @@ left; conditional alternatives associate right. Precedence follows seven levels,
 with unary above binary. Synthetic separators may be ignored within parentheses
 and immediately after unary `!`; explicit semicolons remain significant.
 
-Tagged procedure forms, tagged aggregate headers,
-directives, and other
+Tagged procedure forms, directives, and other
 operand grammar are retained as a single `Region` for the entire
 selection. Such a handoff publishes no expression ID, sets `region_count = 1`, and
 discards provisional operator findings while preserving upstream errors. This is
@@ -296,7 +298,7 @@ types, and optional string tags. A trailing name comma before ':' and a `using`
 declaration with multiple names are source errors. Field defaults are retained
 with an error rather than evaluated or discarded. Union bodies record type
 variants. Enum bodies record an optional base type and implicit or explicit case
-values. Tagged headers, mixed complex unnamed-to-named field lists, and nested
+values. Mixed complex unnamed-to-named field lists and nested
 opaque grammar productions hand off the whole selection as a counted region. Handoffs
 retain prior errors and discard provisional grammar findings, as above.
 
@@ -354,6 +356,47 @@ implicit allocation, file feature policy, uniqueness, mixing positional/keyed
 elements, range bounds, enum numbering, type identity, layout, or reachability.
 The driver must validate file policy; semantic checking owns value/type rules and
 effects. A clean grammar result alone cannot authorize execution or elimination.
+
+## Aggregate header tags and warnings
+
+Struct/union headers retain optional ordered `Aggregate_Tag_List` between their
+parameter list and constraints/body. Tags contain written '#' and name tokens
+plus any expression argument; aliases are never rewritten. Struct tags include
+'packed', 'all_or_none', 'raw_union', 'simple', 'align', 'field_align',
+'min_field_align', and 'max_field_align'. Union tags include 'align', 'no_nil',
+'shared_nil', and the invalid 'maybe' spelling with a source finding.
+Recognition is language syntax, independent of configured display identity.
+
+`PAR086` reports missing tag names, `PAR087` invalid tag/owner combinations,
+`PAR088` duplicates (including the minimum-alignment alias), `PAR089` conflicting
+raw-union/all-or-none or no-nil/shared-nil policies, and `PAR092` invalid '#maybe'.
+`PAR090` warns on an unparenthesized expression; `PAR091` warns on deprecated
+'#field_align', with guidance that also covers parentheses. Duplicate tags do
+not need an additional deprecation/parentheses warning at the same tag. Warning
+findings retain severity and do not set or clear `has_errors`.
+
+Tag expression context stops before the next top-level '#' and a typed-literal
+body suffix. Unary/binary/conditional/cast operands inherit that boundary;
+groups/calls/subscripts establish independent context. Header tag lists do not
+inherit outer-group newline permission. Newlines between tags are source errors;
+a synthetic newline before constraints/body is allowed. Parameters precede tags.
+Annotation alignment arguments can remain absent at a body brace for separate
+semantic validation. Missing value-context arguments produce operand findings.
+
+The same four explicit allocations, sizing bounds, immutable call-only source/
+token borrows, exclusive workspace access, allocation-free iterative calls,
+deterministic findings, cancellation, and atomic publication rules apply. Tag
+recognition borrows source bytes only during the call; no string view, owner,
+global context, cache, dependency allowance, target policy, or public procedure
+is introduced. Immutable output survives scratch reuse. Nested body regions stay
+counted, and opaque nested grammar still hands off the entire selection while
+discarding provisional grammar findings and preserving prior source errors.
+
+Parsing does not evaluate tag arguments, enforce constant/power-of-two alignment,
+choose packing/field offsets/nil representation, or decide semantic checking
+timing. All written tags, warnings, arguments, fields, and initializer effects
+remain available for required checking and default first-class reachability/DCE.
+Unused generic declarations cannot uniformly skip or eagerly receive all checks.
 
 ## Procedure signatures and body regions
 
@@ -452,8 +495,8 @@ Synthetic newlines can precede 'where' and a defined body. Procedure types and
 undefined-body markers cannot carry constraints; `PAR077` reports these and absent
 defined bodies. Signature/type result, source-error state, literal validity,
 remaining body regions, and semantic success remain distinct. Nested literal
-bodies in defaults/constraints remain counted; opaque tags/directives or tagged
-aggregate headers still hand off the whole selection and preserve prior errors.
+bodies in defaults/constraints remain counted; opaque procedure tags/directives
+still hand off the whole selection and preserve prior errors.
 
 Every written signature, constraint, and body remains available. Required syntax
 and declaration checking must be distinguished from reference-required checking

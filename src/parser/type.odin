@@ -158,7 +158,7 @@ expression_type_phase :: proc(data: ^Expression_Data, frame: ^Expression_Frame, 
 	case .Cast_Type:
 		frame.first = type_argument_complete(data, frame)
 		frame.phase = .Cast_Value
-		expression_push(data, 8, frame.allow_newlines, frame.allow_ranges, header_context = frame.header_context, stop_in = frame.stop_in, constraint_operand = frame.constraint_operand)
+		expression_push(data, 8, frame.allow_newlines, frame.allow_ranges, header_context = frame.header_context, stop_in = frame.stop_in, constraint_operand = frame.constraint_operand, stop_hash = frame.stop_hash)
 		return true
 	case .Cast_Value:
 		children := [?]int{frame.operator, frame.first, data.returned}
