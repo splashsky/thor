@@ -206,8 +206,10 @@ with quoted value rendering. Twenty-two operator tests; semantic suite
 and `using` promotion plus external privacy, and indexing over arrays,
 slices, strings, pointers to arrays, and maps with constant bounds and
 key conversion (`SEM011`/`SEM012`). Six selection tests; semantic suite
-77/77. Slice expressions, swizzles, casts, calls, and statements stay
-open.
+77/77. Slice-expression slice done: optional bounds with index
+conversion, inclusive limits, per-bound diagnostics, order checking,
+and constant string folding. Eight selection tests; semantic suite
+79/79. Swizzles, casts, calls, and statements stay open.
 
 - [ ] Check expression types, operators, implicit conversions, selectors,
   addressability, dereference, index/slice/matrix operations, casts/transmutes,

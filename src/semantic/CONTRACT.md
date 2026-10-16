@@ -95,8 +95,11 @@ unions, deeper pointers, and other bases report the missing field under
 arrays with constant negativity and length checks, slices and strings
 without static bounds, pointers onto arrays, and maps with
 convert-or-equal keys, returning the element or value type; `u8` for
-string bytes. Index violations report `SEM012`. Both borrow operands
-for the call and retain nothing.
+string bytes. Index violations report `SEM012`. Slice expressions take
+optional bounds with index conversion and inclusive limits, report each
+failing bound, check constant order, and fold constant strings in
+range. Selection and indexing borrow operands for the call and retain
+nothing.
 
 Allowed dependencies are defined in `config/architecture.json`. Public additions
 must update this contract, declare allocation and lifetime rules, and include

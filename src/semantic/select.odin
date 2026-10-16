@@ -77,6 +77,119 @@ check_index :: proc(artifact: Artifact, base, index: Operand, span: source.Span,
 	return Operand{type = indexed.elem}, drained(&state)
 }
 
+// Slices an array, slice, string, or pointer to array between optional
+// bounds. Present bounds convert like indices with inclusive upper
+// limits against known array lengths; missing bounds default outward.
+// Each failing bound reports independently, and constant bounds check
+// order only when both convert. Slicing an array or a pointer to one
+// answers a fresh slice of the element type, slicing a slice or string
+// keeps the base type, and constant strings fold bytes in range.
+@(require_results)
+check_slice :: proc(artifact: Artifact, base: Operand, low, high: Maybe(Operand), span: source.Span, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (result: Operand, diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	base_side, base_error := classify(artifact, base, description)
+	if base_error != .None {
+		return {}, state.diagnostics, base_error
+	}
+	indexed, indexed_error := index_target(artifact, base_side)
+	if indexed_error != .None {
+		return {}, state.diagnostics, indexed_error
+	}
+	if indexed.kind == .Invalid || indexed.kind == .Map {
+		emit_cannot_slice(&state, span)
+		return {}, drained(&state)
+	}
+	low_text, low_ok := check_slice_bound(artifact, indexed, low, span, description, scratch, &state)
+	high_text, high_ok := check_slice_bound(artifact, indexed, high, span, description, scratch, &state)
+	if !low_ok || !high_ok {
+		return {}, drained(&state)
+	}
+	if low_text != "" && high_text != "" {
+		order, order_error := const_cmp(low_text, high_text, scratch)
+		if order_error != .None {
+			return {}, state.diagnostics, order_error
+		}
+		if order > 0 {
+			emit_bad_slice_order(&state, span, low_text, high_text)
+			return {}, drained(&state)
+		}
+	}
+	switch indexed.kind {
+	case .Array:
+		sliced, sliced_error := artifact_slice(artifact, indexed.elem)
+		if sliced_error != .None {
+			return {}, state.diagnostics, sliced_error
+		}
+		return Operand{type = sliced}, drained(&state)
+	case .Slice, .String:
+		if base_side.has_text && low_text != "" && high_text != "" {
+			if folded, folded_ok := fold_string_slice(artifact, base_side, low_text, high_text, description, scratch); folded_ok {
+				return folded, drained(&state)
+			}
+		}
+		return Operand{type = base_side.type}, drained(&state)
+	case .Invalid, .Map, .Pointer, .Integer, .Float, .Boolean, .Enum, .Bit_Set, .Struct, .Union, .Proc, .Void, .Alias, .Distinct:
+		emit_cannot_slice(&state, span)
+		return {}, drained(&state)
+	}
+	return {}, drained(&state)
+}
+
+// Checks one optional slice bound: absent bounds default outward,
+// present bounds convert like indices with inclusive limits against
+// known array lengths. Returns the canonical text of constant bounds
+// and "" for runtime bounds.
+@(private="package", require_results)
+check_slice_bound :: proc(artifact: Artifact, indexed: Index_Target, bound: Maybe(Operand), span: source.Span, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (string, bool) {
+	operand, present := bound.?
+	if !present {
+		return "", true
+	}
+	side, side_error := classify(artifact, operand, description)
+	if side_error != .None {
+		return "", false
+	}
+	text, bound_ok := check_bound_value(side, span, description, scratch, state)
+	if !bound_ok || text == "" {
+		return "", bound_ok
+	}
+	if indexed.has_length {
+		digits: [32]u8
+		length_text := render_u64(indexed.length, digits[:])
+		order, order_error := const_cmp(text, length_text, scratch)
+		if order_error != .None {
+			return "", false
+		}
+		if order > 0 {
+			emit_out_of_bounds(state, span, text, length_text, true)
+			return "", false
+		}
+	}
+	return text, true
+}
+
+// Folds a constant string slice within range; out-of-range bounds stay
+// for the runtime trap the reference performs.
+@(private="package", require_results)
+fold_string_slice :: proc(artifact: Artifact, base: Side, low_text, high_text: string, description: target.Description, scratch: mem.Allocator) -> (Operand, bool) {
+	low, low_error := const_to_integer(low_text, true, 64, description, scratch)
+	if low_error != .None {
+		return {}, false
+	}
+	high, high_error := const_to_integer(high_text, true, 64, description, scratch)
+	if high_error != .None {
+		return {}, false
+	}
+	if low > high || high > u64(len(base.text)) {
+		return {}, false
+	}
+	recorded, recorded_error := artifact_constant_string(artifact, base.type, base.text[low:high])
+	if recorded_error != .None {
+		return {}, false
+	}
+	return Operand{type = base.type, constant = recorded}, true
+}
+
 // Selectable struct behind one optional pointer dereference. Anything
 // else, including a pointer to a pointer, is not selectable.
 @(private="package", require_results)
@@ -203,56 +316,70 @@ index_target :: proc(artifact: Artifact, side: Side) -> (Index_Target, Error) {
 // indices check without bounds.
 @(private="package", require_results)
 check_index_value :: proc(artifact: Artifact, indexed: Index_Target, side: Side, span: source.Span, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> bool {
+	text, bound_ok := check_bound_value(side, span, description, scratch, state)
+	if !bound_ok || text == "" {
+		return bound_ok
+	}
+	return check_index_bounds(text, indexed, state, span, scratch)
+}
+
+// Converts one bound toward pointer-sized `int` with negativity
+// rejected up front. Returns the canonical text of constant bounds
+// and "" for runtime bounds; limits apply at the call site.
+@(private="package", require_results)
+check_bound_value :: proc(side: Side, span: source.Span, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (string, bool) {
 	switch side.class {
 	case .Untyped_Int:
 		if !side.has_text {
-			return true
+			return "", true
 		}
 		_, value_error := const_to_integer(side.text, true, 0, description, scratch)
 		if value_error == .Overflow {
 			emit_convert(state, span, side.text, "int", "untyped integer")
-			return false
+			return "", false
 		}
 		if value_error != .None {
-			return false
+			return "", false
 		}
-		return check_index_bounds(side.text, indexed, state, span, scratch)
 	case .Untyped_Float:
 		if !side.has_text {
-			return true
+			return "", true
 		}
 		rendered := make([]u8, len(side.text) + 8, scratch)
 		if rendered == nil {
 			state.exhausted = true
-			return false
+			return "", false
 		}
 		shown, shown_error := const_render_truncation(side.text, rendered)
 		if shown_error != .None {
-			return false
+			return "", false
 		}
 		emit_truncated_index(state, span, shown)
-		return false
+		return "", false
 	case .Untyped_Bool, .Untyped_String:
 		if !side.has_text {
-			return true
+			return "", true
 		}
 		value, value_ok := convert_value(side, scratch)
 		if !value_ok {
 			state.exhausted = true
-			return false
+			return "", false
 		}
 		emit_convert(state, span, value, "int", domain_name(side))
-		return false
+		return "", false
 	case .Integer:
 		if !side.has_text {
-			return true
+			return "", true
 		}
-		return check_index_bounds(side.text, indexed, state, span, scratch)
 	case .Float, .Bool, .String, .Enum, .Bit_Set, .Other, .Invalid:
 		emit_must_be_integer(state, span)
-		return false
+		return "", false
 	}
-	return false
+	if len(side.text) > 0 && side.text[0] == '-' {
+		emit_negative_index(state, span, side.text)
+		return "", false
+	}
+	return side.text, true
 }
 
 // Negativity fails for every base; bounds fail only against known
@@ -260,10 +387,6 @@ check_index_value :: proc(artifact: Artifact, indexed: Index_Target, side: Side,
 @(private="package", require_results)
 check_index_bounds :: proc(text: string, indexed: Index_Target, state: ^name_check_state, span: source.Span, scratch: mem.Allocator) -> bool {
 	_ = scratch
-	if len(text) > 0 && text[0] == '-' {
-		emit_negative_index(state, span, text)
-		return false
-	}
 	if indexed.has_length {
 		digits: [32]u8
 		length_text := render_u64(indexed.length, digits[:])
@@ -272,7 +395,7 @@ check_index_bounds :: proc(text: string, indexed: Index_Target, state: ^name_che
 			return false
 		}
 		if order >= 0 {
-			emit_out_of_bounds(state, span, text, length_text)
+			emit_out_of_bounds(state, span, text, length_text, false)
 			return false
 		}
 	}
@@ -425,13 +548,33 @@ emit_negative_index :: proc(state: ^name_check_state, span: source.Span, value: 
 }
 
 @(private="package")
-emit_out_of_bounds :: proc(state: ^name_check_state, span: source.Span, value, length: string) {
-	message, message_ok := compose_out_of_bounds(state, value, length)
+emit_out_of_bounds :: proc(state: ^name_check_state, span: source.Span, value, length: string, inclusive: bool) {
+	message, message_ok := compose_out_of_bounds(state, value, length, inclusive)
 	if !message_ok {
 		state.exhausted = true
 		return
 	}
 	append_message(state, diagnostic.Message{"SEM012", .Error, span, message, nil, nil, "Use an index inside the bounds."})
+}
+
+@(private="package")
+emit_cannot_slice :: proc(state: ^name_check_state, span: source.Span) {
+	message, message_ok := compose_message(state, "Cannot slice a value of this type.", "", "")
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM012", .Error, span, message, nil, nil, "Slice an array, slice, or string."})
+}
+
+@(private="package")
+emit_bad_slice_order :: proc(state: ^name_check_state, span: source.Span, low, high: string) {
+	message, message_ok := compose_slice_order(state, low, high)
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM012", .Error, span, message, nil, nil, "Order the lower bound at or below the upper bound."})
 }
 
 @(private="package")
@@ -445,9 +588,12 @@ emit_truncated_index :: proc(state: ^name_check_state, span: source.Span, shown:
 }
 
 @(private="package", require_results)
-compose_out_of_bounds :: proc(state: ^name_check_state, value, length: string) -> (string, bool) {
+compose_out_of_bounds :: proc(state: ^name_check_state, value, length: string, inclusive: bool) -> (string, bool) {
 	before := "Index '"
 	middle := "' is out of bounds range 0..<"
+	if inclusive {
+		middle = "' is out of bounds range 0..="
+	}
 	after := "."
 	need := len(before) + len(value) + len(middle) + len(length) + len(after)
 	if state.text_used + need > len(state.text) {
@@ -462,6 +608,30 @@ compose_out_of_bounds :: proc(state: ^name_check_state, value, length: string) -
 	at += len(middle)
 	copy(state.text[at:], length)
 	at += len(length)
+	copy(state.text[at:], after)
+	at += len(after)
+	state.text_used = at
+	return string(state.text[at - need:at]), true
+}
+
+@(private="package", require_results)
+compose_slice_order :: proc(state: ^name_check_state, low, high: string) -> (string, bool) {
+	before := "Invalid slice indices: ["
+	middle := " > "
+	after := "]."
+	need := len(before) + len(low) + len(middle) + len(high) + len(after)
+	if state.text_used + need > len(state.text) {
+		return "", false
+	}
+	at := state.text_used
+	copy(state.text[at:], before)
+	at += len(before)
+	copy(state.text[at:], low)
+	at += len(low)
+	copy(state.text[at:], middle)
+	at += len(middle)
+	copy(state.text[at:], high)
+	at += len(high)
 	copy(state.text[at:], after)
 	at += len(after)
 	state.text_used = at

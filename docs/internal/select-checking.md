@@ -45,6 +45,27 @@ Map keys convert toward the key type when untyped (`m["k"]` holds,
 it when typed, with a dedicated key-mismatch diagnostic. The result is
 the value type, and a string index is `u8`.
 
+## Slice expressions
+
+`check_slice` takes optional low and high bounds over the same bases
+as indexing, minus maps: arrays, slices, strings, and pointers to
+arrays. Missing bounds default outward. Present bounds convert exactly
+like indices, including truncation and negativity, with inclusive upper
+limits against known array lengths (`arr[0:5]` fails in `0..=3` where
+indexing would fail in `0..<3`). Each failing bound reports
+independently, so `arr[5:5]` carries two diagnostics the way the
+reference does. Constant bounds check order only when both convert:
+`arr[2:1]` fails as `Invalid slice indices: [2 > 1].`, while equal
+bounds slice empty. Order-error cascades after failed bounds are not
+reproduced; checking stops at bound failures instead of substituting
+lengths the way the reference's `[3 > 2]` reports do.
+
+Slicing an array or a pointer to one answers a fresh slice of the
+element type; slicing a slice or a string keeps the base type.
+Constant strings fold bytes in range (`"hello"[1:2]` is `"e"`), while
+out-of-range constant slices stay for the runtime trap. Anything else,
+including maps, reports `Cannot slice a value of this type.`
+
 ## Deliberate diagnostic deltas
 
 Severity, location, and failure partitions match the reference in every
@@ -69,9 +90,6 @@ type printer the checker does not have yet:
 
 `arr.x` on a `[3]i32` reads element 0 in the reference: arrays take
 `x`/`y`/`z`/`w` swizzles bounded by length. That machinery belongs with
-vectors and SIMD, so selection rejects array bases until then. Slice
-expressions (`arr[1:2]`) check clean in the reference with inclusive
-upper bounds (`0..=3`), negative-bound errors, and an order rule
-(`Invalid slice indices: [2 > 1]`); they arrive in the next slice with
-calls. Enum-variant selection (`u.i32`) is a type assertion, not a
-field, and likewise waits.
+vectors and SIMD, so selection rejects array bases until then.
+Enum-variant selection (`u.i32`) is a type assertion, not a field, and
+likewise waits.
