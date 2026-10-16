@@ -101,7 +101,9 @@ unmeasured; no compiler CLI, semantic checker, or emitter is supplied here.
 
 ## Next sequence
 
-Expand foreign declaration grammar and its file/import/path policy, followed by
+Foreign headers and path grammar now have an explicit entry; see
+`foreign-declarations.md`. Expand foreign-body grammar and file/import/path policy,
+followed by
 directives, complex mixed fields, and complete compilation-unit authorization.
 Retain independent grammar/literal findings and explicit semantic applicability,
 checking, initialization, and dependency provenance. Establish typed IR with

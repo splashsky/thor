@@ -14,6 +14,25 @@ invalidate those buffers. Grammar validity never substitutes for literal value o
 semantic validation. Test-only `core:testing` exercises these cross-stage contracts
 without adding dependencies between the grammar and literal components.
 
+Foreign outline regions, including attributed attachments, can be consumed through
+the explicit foreign-declaration entry using their exact source/span/full-stream
+range. The result belongs to a separate immutable tree with its own IDs and
+findings; the outline is never patched. Import paths retain ordered expression
+syntax and authentic origins for separate literal decoding into caller-owned
+bytes. Source, outline, grammar tree, and scratch lifetimes cannot invalidate those
+buffers. Literal success does not prove constant-string or path-policy validity.
+
+`Foreign_Body_Region` carries a counted foreign-declaration grammar obligation,
+including for an empty body. Ordinary body grammar cannot discharge its context,
+permitted declarations, 'when' selection, attributes, or foreign-specific policy.
+Whole-selection opaque path handoffs also remain counted, with no declaration ID.
+Required checking of unused signatures and library paths remains distinct from
+emission reachability. Imports can be omitted from linking when their symbols
+are unused under the selected policy; the spelling 'foreign' supplies neither
+unconditional retention nor permission to skip validation. Library/path resolution,
+scope, conventions, target ABI, symbol names, address escapes, effects/traps, and
+roots/dependencies must be explicit before lowering or default reachability/DCE.
+
 Procedure signatures can publish a nonzero expression/type handle with counted
 token-only body regions. The driver retains signature findings and every body
 obligation; only statement/body grammar can discharge those regions. A clean

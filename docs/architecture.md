@@ -37,6 +37,14 @@ buffers; regions retain tokens for grammar validation. Storage validity, structu
 findings, full grammar validation, and semantic validity are distinct obligations.
 The driver retains source/raw artifacts for text, trivia, and token provenance.
 
+Foreign declaration grammar consumes exact outline regions through the reusable
+grammar workspace. Ordered import paths retain expression syntax; single paths
+retain literal tokens. Library names remain optional written syntax. Foreign
+blocks carry counted declaration-body regions, distinct from statement bodies.
+The driver keeps grammar, literal/path policy, context, resolution, explicit ABI,
+and linking/liveness obligations separate. Unused library omission cannot suppress
+required path/signature checks or create guessed retention roots.
+
 Operator expression parsing uses an explicitly allocated reusable scratch owner,
 then publishes preorder syntax through caller buffers. Its grammar-region count,
 source-error state, and literal/semantic validation obligations remain separate.

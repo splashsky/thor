@@ -59,6 +59,14 @@ Body_Result :: struct {
 	has_errors: bool,
 }
 
+Foreign_Result :: struct {
+	node_count: int,
+	diagnostic_count: int,
+	region_count: int,
+	declaration: syntax.Node_ID,
+	has_errors: bool,
+}
+
 Expression_Error :: enum {
 	None,
 	Invalid_Source,

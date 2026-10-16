@@ -127,6 +127,65 @@ node/message publication, preserving exact sizing and atomic capacities. Other
 groups and the attached declaration retain their ordinary roles. Consumers must
 not count only `Value_Region` nodes when collecting file grammar obligations.
 
+## Foreign declarations
+
+`measure_foreign` and `parse_foreign` borrow an authentic complete normalized
+stream and snapshot, selecting exactly one declaration beginning with 'foreign'.
+The half-open range excludes EOF and the declaration's terminating separator;
+indices and origins remain full-stream indices. Empty selections produce a source
+finding. These APIs share `Expression_Workspace` and `Expression_Error`, including
+the same explicit four-allocation lifecycle, capacity of at least selected token
+count, u32/host limits, exclusive scratch access, immutable call-only borrows,
+no-alias rule, cancellation between calls, deterministic allocation-free parsing,
+and failure-atomic exact output sizing. They perform no I/O or callbacks and retain
+no source/token borrows after return. The required upstream-error flag is never
+cleared. Warning capacity and ordering follow the general grammar contract.
+All public entry wrappers select one exclusive private grammar context on each
+call; workspace reuse cannot combine prior entry modes or supply hidden policy.
+
+`Foreign_Result` reports node/diagnostic counts, remaining grammar `region_count`,
+artifact-local `declaration` ID, and `has_errors`. Source findings return
+`Expression_Error.None` with errors set. API failures remain separate and publish
+no nodes/messages; short outputs report exact required counts. A successful call
+or nonzero declaration cannot authorize compilation: all grammar regions, literal
+findings, file/context policy, and semantic checks remain independent obligations.
+
+Output node one is the full file wrapper; node two is `Declaration_Region` for
+the exact selection, with the declaration at node three when published. An
+`Invalid` tail retains unexpected remaining tokens. `Foreign_Import_Declaration`
+has 'foreign' and 'import' operators, optional written library `Name`, then
+`Foreign_Path_List`. A single path must be one quoted/raw/multiline string token.
+A braced list contains ordinary value expressions with ranges disabled, retaining
+order and all nested grammar obligations. List range includes braces for multiple
+paths and exactly the literal for a single path. No library name or evaluated path
+is invented. An empty braced list is a finding. Explicit blank import names are
+rejected; omitted names retain absence for separate resolution policy.
+
+Braced paths require commas; trailing commas and a final synthetic separator
+before '}' are accepted. An explicit semicolon is a finding. A synthetic separator
+between a written import name and its path cannot join a following braced list.
+Path expressions establish ordinary independent value/newline context. Unknown
+or opaque operand grammar hands off the whole selection as one `Region`, with
+zero declaration ID and one remaining region, discarding provisional findings
+while preserving upstream errors. This is a grammar obligation, never acceptance.
+
+`Foreign_Block_Declaration` has 'foreign', an optional written library `Name`, and
+token-only `Foreign_Body_Region` including braces. A synthetic separator immediately
+before the opening brace is allowed. Brace extent is scanned iteratively; missing
+braces produce findings. Every published body, including an empty one, counts as
+one remaining declaration-grammar obligation. Its declarations, 'when' selection,
+attributes, nested procedure signatures, and context restrictions require a
+foreign-body consumer. Ordinary `parse_body` success cannot discharge that role.
+Missing children are omitted during recovery; no implicit blank name is created.
+
+`PAR109`/`PAR110` identify entry/header constraints, `PAR111` blank import names,
+`PAR112` single/nonempty paths, `PAR113` path-list separators/closers, `PAR114`
+block braces, and `PAR115` trailing tokens. Inner expression findings retain their
+codes. Literal decoding, path constant/string validity, empty/invalid path policy,
+library resolution, permitted placement, ABI/conventions, foreign definitions,
+initializers, linking, and roots/dependencies remain separate obligations. No host
+library, platform, calling convention, liveness root, or target default is inferred.
+
 ## Operator expressions
 
 `Expression_Workspace` is an opaque, exclusively mutable scratch owner.

@@ -1,6 +1,544 @@
 {
   "cases": [
     {
+      "id": "foreign_empty_block",
+      "category": "foreign_declarations",
+      "path": "cases/foreign_empty_block",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "foreign_anonymous",
+      "category": "foreign_declarations",
+      "path": "cases/foreign_anonymous",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "foreign_blank_block",
+      "category": "foreign_declarations",
+      "path": "cases/foreign_blank_block",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "foreign_block_newline",
+      "category": "foreign_declarations",
+      "path": "cases/foreign_block_newline",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "foreign_import_single",
+      "category": "foreign_declarations",
+      "path": "cases/foreign_import_single",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "foreign_import_alias_missing",
+      "category": "foreign_declarations",
+      "path": "cases/foreign_import_alias_missing",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "foreign_import_list",
+      "category": "foreign_declarations",
+      "path": "cases/foreign_import_list",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "foreign_import_constant",
+      "category": "foreign_declarations",
+      "path": "cases/foreign_import_constant",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "foreign_import_final_newline",
+      "category": "foreign_declarations",
+      "path": "cases/foreign_import_final_newline",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "foreign_import_expr",
+      "category": "foreign_declarations",
+      "path": "cases/foreign_import_expr",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "foreign_body_when",
+      "category": "foreign_declarations",
+      "path": "cases/foreign_body_when",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "foreign_unused_inactive",
+      "category": "foreign_declarations",
+      "path": "cases/foreign_unused_inactive",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "foreign_foreign_attribute",
+      "category": "foreign_declarations",
+      "path": "cases/foreign_foreign_attribute",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "foreign_foreign_linkname",
+      "category": "foreign_declarations",
+      "path": "cases/foreign_foreign_linkname",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "foreign_import_raw",
+      "category": "foreign_declarations",
+      "path": "cases/foreign_import_raw",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "foreign_inactive_import",
+      "category": "foreign_declarations",
+      "path": "cases/foreign_inactive_import",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "foreign_when_path",
+      "category": "foreign_declarations",
+      "path": "cases/foreign_when_path",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "foreign_unused_link_runtime",
+      "category": "foreign_declarations",
+      "path": "cases/foreign_unused_link_runtime",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "7\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "foreign_anonymous_runtime",
+      "category": "foreign_declarations",
+      "path": "cases/foreign_anonymous_runtime",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "9\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "foreign_local_runtime",
+      "category": "foreign_declarations",
+      "path": "cases/foreign_local_runtime",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "11\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "foreign_import_blank",
+      "category": "foreign_error",
+      "path": "cases/foreign_import_blank",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Illegal foreign import name: '_'",
+      "diagnostic_position": {
+        "offset": 28,
+        "line": 2,
+        "column": 16
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "foreign_import_single_constant",
+      "category": "foreign_error",
+      "path": "cases/foreign_import_single_constant",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected 'string', got 'identifier'",
+      "diagnostic_position": {
+        "offset": 55,
+        "line": 3,
+        "column": 20
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "foreign_import_newline",
+      "category": "foreign_error",
+      "path": "cases/foreign_import_newline",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected 'string', got 'newline'",
+      "diagnostic_position": {
+        "offset": 31,
+        "line": 2,
+        "column": 19
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "foreign_import_semicolon",
+      "category": "foreign_error",
+      "path": "cases/foreign_import_semicolon",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected a comma, got a ;",
+      "diagnostic_position": {
+        "offset": 49,
+        "line": 2,
+        "column": 37
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "foreign_import_empty",
+      "category": "foreign_error",
+      "path": "cases/foreign_import_empty",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "foreign import without any paths",
+      "diagnostic_position": {
+        "offset": 28,
+        "line": 2,
+        "column": 16
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "foreign_import_number",
+      "category": "foreign_error",
+      "path": "cases/foreign_import_number",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected a constant string value",
+      "diagnostic_position": {
+        "offset": 33,
+        "line": 2,
+        "column": 21
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "foreign_import_nonstr",
+      "category": "foreign_error",
+      "path": "cases/foreign_import_nonstr",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected 'string', got 'integer'",
+      "diagnostic_position": {
+        "offset": 28,
+        "line": 2,
+        "column": 16
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "foreign_import_adjacent",
+      "category": "foreign_error",
+      "path": "cases/foreign_import_adjacent",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected '}', got 'string'",
+      "diagnostic_position": {
+        "offset": 44,
+        "line": 2,
+        "column": 32
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "foreign_import_conditional",
+      "category": "foreign_error",
+      "path": "cases/foreign_import_conditional",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected a constant string value",
+      "diagnostic_position": {
+        "offset": 33,
+        "line": 2,
+        "column": 21
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "foreign_header_number",
+      "category": "foreign_error",
+      "path": "cases/foreign_header_number",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Invalid foreign declaration",
+      "diagnostic_position": {
+        "offset": 13,
+        "line": 2,
+        "column": 1
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "foreign_body_missing",
+      "category": "foreign_error",
+      "path": "cases/foreign_body_missing",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected '{', got 'newline'",
+      "diagnostic_position": {
+        "offset": 22,
+        "line": 2,
+        "column": 10
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "foreign_local_import",
+      "category": "foreign_error",
+      "path": "cases/foreign_local_import",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "You cannot use foreign import within a procedure",
+      "diagnostic_position": {
+        "offset": 41,
+        "line": 2,
+        "column": 29
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "foreign_body_statement",
+      "category": "foreign_error",
+      "path": "cases/foreign_body_statement",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "You cannot use an if statement in the file scope",
+      "diagnostic_position": {
+        "offset": 22,
+        "line": 2,
+        "column": 10
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "foreign_body_constant",
+      "category": "foreign_error",
+      "path": "cases/foreign_body_constant",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Only procedures and variables are allowed to be in a foreign block",
+      "diagnostic_position": {
+        "offset": 22,
+        "line": 2,
+        "column": 10
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "foreign_body_type",
+      "category": "foreign_error",
+      "path": "cases/foreign_body_type",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Only procedures and variables are allowed to be in a foreign block",
+      "diagnostic_position": {
+        "offset": 22,
+        "line": 2,
+        "column": 10
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "foreign_body_initializer",
+      "category": "foreign_error",
+      "path": "cases/foreign_body_initializer",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A foreign variable declaration cannot have a default value",
+      "diagnostic_position": {
+        "offset": 22,
+        "line": 2,
+        "column": 10
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "foreign_unused_signature",
+      "category": "foreign_error",
+      "path": "cases/foreign_unused_signature",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Undeclared name: missing",
+      "diagnostic_position": {
+        "offset": 32,
+        "line": 2,
+        "column": 20
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "foreign_unused_path_check",
+      "category": "foreign_error",
+      "path": "cases/foreign_unused_path_check",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Undeclared name: missing",
+      "diagnostic_position": {
+        "offset": 33,
+        "line": 2,
+        "column": 21
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "foreign_import_empty_path",
+      "category": "foreign_error",
+      "path": "cases/foreign_import_empty_path",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Invalid import path: ''",
+      "diagnostic_position": {
+        "offset": 13,
+        "line": 2,
+        "column": 1
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "foreign_body_procedure_body",
+      "category": "foreign_error",
+      "path": "cases/foreign_body_procedure_body",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A foreign procedure cannot have a body",
+      "diagnostic_position": {
+        "offset": 31,
+        "line": 2,
+        "column": 19
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "foreign_range_path",
+      "category": "foreign_error",
+      "path": "cases/foreign_range_path",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected '}', got '..<'",
+      "diagnostic_position": {
+        "offset": 34,
+        "line": 2,
+        "column": 22
+      },
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "file_attribute_custom_constraints",
       "category": "file_attributes",
       "path": "cases/file_attribute_custom_constraints",

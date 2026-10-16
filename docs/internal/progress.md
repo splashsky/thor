@@ -263,6 +263,19 @@ Verification passes 18 component checks, 282 compiler tests, 25 tooling tests, a
 checking provenance, explicit roots, effects/traps, and address escapes; apparent
 file-level effects alone do not establish initialization roots.
 
+Foreign declaration entry points now retain keyword/library roles, single literal
+or braced expression paths, and counted foreign-body regions through the shared
+grammar workspace. Recovery, exact/atomic capacities, opaque handoffs, upstream
+errors, deep/generated input, and cross-entry reuse preserve immutable artifacts.
+Driver tests compose attributed outline regions and owned decoded path bytes while
+keeping literal diagnostics and body obligations independent. Reference cases
+distinguish unused library omission from required unused path/signature checks and
+inactive 'when' selection. See `foreign-declarations.md` for scope and evidence.
+Verification passes 18 component checks, 291 compiler tests, 25 tooling tests, and
+523 reference cases. Default first-class reachability/DCE must preserve checking/
+selection provenance, explicit symbol-to-library edges and roots, address escapes,
+effects, and traps before any retention or removal.
+
 Source snapshots own copied names/bytes and line indexes behind opaque handles.
 They validate bounds and map offsets to scalar and byte columns, including EOF,
 CRLF, BOM, combining marks, and malformed bytes. Allocation-failure injection
@@ -279,7 +292,7 @@ Reference and self-test reports validate corpus expectations and harness behavio
 only. Candidate compatibility remains unmeasured until a distinct compiler is
 supplied. The corpus is a seed, not exhaustive evidence of language compliance.
 
-Next extend foreign declarations, directives, and complex mixed field/type forms with
+Next extend foreign bodies, directives, and complex mixed field/type forms with
 focused grammar and recovery tests before semantics and typed IR.
 Choose and document the first explicit target/ABI before encoding machine code.
 Extend the corpus with each semantic addition. Keep accepted public contracts

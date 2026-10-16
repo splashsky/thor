@@ -39,6 +39,11 @@ file variable whose initializer does not run, and custom metadata whose written
 call is neither checked as an ordinary call nor executed as initialization. See
 `file-attributes.md`. Explicit policy must determine required checking and
 initialization roots; written effects alone cannot decide either obligation.
+Foreign fixtures distinguish omission of an unused nonexistent library from
+required unused signature/path checks and checks suppressed by inactive 'when'.
+See `foreign-declarations.md`. Track symbol-to-library dependencies and checking/
+selection provenance independently; a foreign declaration is not an unconditional
+link root or permission to ignore errors.
 
 ## Current sequencing
 

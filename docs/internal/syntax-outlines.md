@@ -74,6 +74,7 @@ Procedure parameter prefixes are covered in `parameter-prefixes.md`.
 Shared signature names and prefix placement are covered in `shared-names.md`.
 Local declaration attributes are covered in `local-attributes.md`.
 File declaration attribute attachment is covered in `file-attributes.md`.
+Foreign header/path grammar and body obligations are covered in `foreign-declarations.md`.
 Type directives and complex mixed fields still require expansion.
 Attach directives, then validate
 conditional/foreign forms and file/package policy.

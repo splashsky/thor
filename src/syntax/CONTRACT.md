@@ -52,6 +52,20 @@ artifact: its existence proves neither grammatical nor semantic correctness.
 `Invalid` can carry recovered syntax. Source-error authorization belongs to the
 producer's separate result and diagnostics, never to a nonzero node ID.
 
+`Declaration_Region` wraps an explicitly selected declaration range in a separate
+grammar artifact. `Foreign_Import_Declaration` contains 'foreign' and 'import'
+operators, an optional written library `Name`, and `Foreign_Path_List`. The list
+contains value-expression children in written order; its range includes braces
+for a braced list or the literal token for a single path. An absent library name
+has no fabricated leaf; derivation and binding policy remain separate.
+`Foreign_Block_Declaration` contains 'foreign', an optional written library name,
+and token-only `Foreign_Body_Region` spanning its braces. The body is a foreign-
+declaration grammar obligation, including when empty, distinct from an ordinary
+statement-body artifact. Missing children may be omitted with producer findings.
+These nodes retain full-stream origins and artifact-local IDs without decoded
+paths, library resolution, scope, ABI, target, effects, roots, or liveness policy.
+Generic storage validation cannot authorize foreign body or path semantics.
+
 Expression nodes preserve written operand order. `Identifier_Expression` and
 `Literal_Expression` are leaves; their tokens retain raw origins and spelling.
 `Operator` holds exactly the operator token selected by the parser.

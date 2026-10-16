@@ -133,6 +133,11 @@ Kind :: enum {
 	Attribute_Argument_List,
 	Attribute_Entry,
 	Attributed_Declaration,
+	Declaration_Region,
+	Foreign_Import_Declaration,
+	Foreign_Block_Declaration,
+	Foreign_Path_List,
+	Foreign_Body_Region,
 	Invalid,
 }
 
