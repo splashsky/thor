@@ -67,6 +67,17 @@ Track input/configuration and source/caller/branch metadata dependencies with
 checking provenance; neither filesystem access during compilation nor an assertion
 spelling supplies a runtime root or permission to erase required diagnostics.
 
+Checking-policy fixtures distinguish eager applicability/repetition/conflict
+findings from reference-required policy effects. Disabled bounds checking accepts
+a constant out-of-range access in an unused ordinary procedure, while enabled or
+inner re-enabled checking rejects it; these fixtures never execute invalid access.
+Disabled bounds checking does not suppress compile-time assertions. Generic and
+inactive 'when' checking retain separate timing. See `checking-directives.md`.
+Resolve effective nested policy before building dependencies or removing checks;
+do not preserve every possible check or remove every written unchecked operation.
+Retain initializer/index effects, defer ordering, required errors, and traps under
+the selected reference policy. Matching runtime output alone cannot prove DCE.
+
 ## Current sequencing
 
 Source, diagnostics, raw lexing, parser input normalization, and exact literal

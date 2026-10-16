@@ -17,14 +17,16 @@ Procedure_Tag_Frame :: struct {
 
 @(private="package", require_results)
 procedure_tag_kind :: proc "contextless" (name: string) -> Procedure_Tag_Kind {
+	#partial switch checking_kind(name) {
+	case .Bounds_Check: return .Bounds_Check
+	case .No_Bounds_Check: return .No_Bounds_Check
+	case .Type_Assert: return .Type_Assert
+	case .No_Type_Assert: return .No_Type_Assert
+	}
 	switch name {
 	case "optional_ok": return .Optional_Ok
 	case "optional_allocator_error": return .Optional_Allocator_Error
 	case "require_results": return .Require_Results
-	case "bounds_check": return .Bounds_Check
-	case "no_bounds_check": return .No_Bounds_Check
-	case "type_assert": return .Type_Assert
-	case "no_type_assert": return .No_Type_Assert
 	}
 	return .Unknown
 }

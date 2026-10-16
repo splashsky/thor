@@ -357,8 +357,9 @@ expression_statement_phase :: proc(data: ^Expression_Data, frame: ^Expression_Fr
 		return true
 	case .Statement_Defer:
 		child := data.returned
-		if child != 0 {
-			child_kind := data.nodes[child - 1].node.kind
+		target := statement_policy_target(data, child)
+		if target != 0 {
+			child_kind := data.nodes[target - 1].node.kind
 			if child_kind == .Empty_Statement || child_kind == .Return_Statement || child_kind == .Defer_Statement {
 				message := "A deferred statement cannot be empty."
 				if child_kind == .Return_Statement {message = "A return statement cannot be deferred."}

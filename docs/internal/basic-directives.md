@@ -84,7 +84,8 @@ reachability implementation, or direct machine emitter is supplied here.
 
 ## Next sequence
 
-Expand expression/statement policy directives, file declaration grammar, and
+Checking-policy attachments are covered in `checking-directives.md`.
+Expand other expression/statement directives, file declaration grammar, and
 complex mixed fields before complete compilation-unit authorization. Establish
 owned semantic values, explicit input/checking provenance, typed IR with default
 first-class reachability/DCE, and a selected target/ABI before machine encoding.

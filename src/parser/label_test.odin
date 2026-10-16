@@ -111,7 +111,7 @@ label_recognition_keeps_declarations_headers_and_opaque_directives_distinct :: p
 	}
 	testing.expect_value(t, declarations, 4)
 	testing.expect_value(t, labels, 1)
-	for text in ([?]string{"{if exit: for {} {}}", "{for exit: for {} {}}", "{exit: #reverse for value in values {}}", "{exit: #partial switch value {case:}}", "{exit:{#bounds_check effect()}}"}) {
+	for text in ([?]string{"{if exit: for {} {}}", "{for exit: for {} {}}", "{exit: #reverse for value in values {}}", "{exit: #partial switch value {case:}}", "{exit:{#bounds_check #opaque_operand()}}"}) {
 		f2: Expression_Fixture
 		if make_expression(t, text, &f2, upstream_has_errors = true, body_context = true) {
 			testing.expect(t, f2.result.has_errors)

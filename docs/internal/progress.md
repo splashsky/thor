@@ -314,6 +314,19 @@ reachability/DCE must retain required compile-time checks and external-input
 dependencies separately from runtime roots/effects, including generic, selected
 branch, and foreign conditional provenance.
 
+Checking policies now retain the four bounds/type-assertion spellings through
+statement/value wrappers; see `checking-directives.md`. Eager applicability,
+duplicate/conflict findings, constant declarations, and empty/newline attachments
+remain distinct from effective semantic policy. Label, attribute, foreign-item,
+and defer consumers follow explicit target roles without bypassing constraints.
+Eight parser and two driver tests cover ownership, exact capacities, scratch reuse,
+2,000 nested policies/scopes, and 1,024 generated streams. Fifty-six original corpus
+additions bring verification to 18 component packages, 330 compiler tests,
+25 tooling tests, and 707 reference cases. Candidate compatibility remains
+unmeasured. Default first-class reachability/DCE must preserve nested overrides,
+required check suppression, generic/selection provenance, unrelated compile-time
+assertions, literal findings, effects/traps, and explicit roots/dependencies.
+
 Source snapshots own copied names/bytes and line indexes behind opaque handles.
 They validate bounds and map offsets to scalar and byte columns, including EOF,
 CRLF, BOM, combining marks, and malformed bytes. Allocation-failure injection
@@ -330,7 +343,7 @@ Reference and self-test reports validate corpus expectations and harness behavio
 only. Candidate compatibility remains unmeasured until a distinct compiler is
 supplied. The corpus is a seed, not exhaustive evidence of language compliance.
 
-Next extend expression/statement policy directives, file declaration grammar,
+Next extend remaining expression/statement directives, file declaration grammar,
 and complex mixed field/type forms with
 focused grammar and recovery tests before semantics and typed IR.
 Choose and document the first explicit target/ABI before encoding machine code.

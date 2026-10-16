@@ -35,15 +35,9 @@ foreign_when_context :: proc "contextless" (scope: Statement_Context) -> Stateme
 
 @(private="package")
 foreign_item_check :: proc(data: ^Expression_Data, item: int) {
-	if item == 0 {return}
-	node := &data.nodes[item - 1]
-	if node.node.kind == .Attributed_Declaration {
-		list := node.first
-		if list == 0 {return}
-		attached := data.nodes[list - 1].next
-		if attached == 0 {return}
-		node = &data.nodes[attached - 1]
-	}
+	target := statement_policy_target(data, item)
+	if target == 0 {return}
+	node := &data.nodes[target - 1]
 	kind := node.node.kind
 	if kind == .Foreign_Value_Declaration || kind == .When_Statement || kind == .Empty_Statement || kind == .Invalid {return}
 	expression_message(data, "PAR116", "A foreign block item must be a declaration or 'when'.", "Declare a procedure or variable, or select declarations with 'when'.", int(node.node.tokens.start))

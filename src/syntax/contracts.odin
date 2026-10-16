@@ -143,6 +143,8 @@ Kind :: enum {
 	Type_Directive,
 	Helper_Type,
 	Basic_Directive,
+	Checking_Expression,
+	Checking_Statement,
 	Invalid,
 }
 

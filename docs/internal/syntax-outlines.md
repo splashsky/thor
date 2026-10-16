@@ -78,6 +78,7 @@ Foreign header/path grammar and body obligations are covered in `foreign-declara
 Foreign body placement, declarations and conditional roles are covered in `foreign-bodies.md`.
 Type directives are covered in `type-directives.md` and basic query/assertion/input
 operands in `basic-directives.md`.
+Statement checking policies and value applicability are covered in `checking-directives.md`.
 Other directives and complex mixed fields still require expansion.
 Attach remaining directives, then validate
 conditional/foreign forms and file/package policy.

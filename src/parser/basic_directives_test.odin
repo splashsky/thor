@@ -110,7 +110,7 @@ basic_directive_semantic_requirements_do_not_become_grammar_findings :: proc(t: 
 @(test)
 opaque_directives_discard_provisional_findings_and_keep_prior_errors :: proc(t: ^testing.T) {
 	for inherited in ([?]bool{false, true}) {
-		for text in ([?]string{"#opaque_operand()", "#assert(1+,#opaque_operand)", "{#assert(1+,#opaque_operand)}", "{#location()}", "{#bounds_check #assert(true)}"}) {
+		for text in ([?]string{"#opaque_operand()", "#assert(1+,#opaque_operand)", "{#assert(1+,#opaque_operand)}", "{#location()}", "{#bounds_check #opaque_operand(true)}"}) {
 			f: Expression_Fixture
 			if make_expression(t, text, &f, upstream_has_errors = inherited, body_context = text[0] == '{') {
 				testing.expect_value(t, f.result.expression, syntax.Node_ID(0))

@@ -401,6 +401,47 @@ structure. Missing children are omitted instead of creating invalid spans.
 Findings `PAR025` through `PAR029` distinguish missing types, trailing type tokens,
 brackets, explicit capacity separators, and destination parentheses.
 
+## Checking directives and attachment scope
+
+'#bounds_check', '#no_bounds_check', '#type_assert', and '#no_type_assert' retain
+hash `Operator`, policy `Name`, and attachment through `Checking_Statement` or
+`Checking_Expression`. Statement entry consumes exactly one following statement
+with the enclosing placement context; its terminator belongs to that child.
+No newline or empty statement can serve as a valid attachment. Expression/type
+operand entry consumes a full value expression at precedence one, retaining local
+newline/range/header/membership/suffix boundaries and then reporting applicability.
+The four policies require statement attachments, so calls, indices, literals,
+parenthesized values, and other value operands do not become valid policy targets.
+
+Permitted statement targets are blocks, 'if', 'when', both 'for' forms, both
+'switch' forms, return, defer, assignment, and mutable declarations. Written
+initializer colons distinguish constants without resolving values or types.
+Labels and attribute attachments remain explicit wrappers; producer checks follow
+their documented target roles when applying checking policies, validating attribute
+declarations, checking foreign direct items, and rejecting invalid defer targets.
+A checking wrapper cannot bypass those constraints or enclosing file placement.
+Parentheses and nested statement bodies are distinct policy boundaries; a block's
+contents do not accumulate policy flags on the block itself.
+
+`PAR122` identifies invalid, missing, constant, empty, or newline attachments.
+`PAR123` identifies a repeated policy on the same attachment; `PAR124` identifies
+opposite policies from one family on that attachment. Different families can
+coexist. Nested wrappers retain every written entry and its ordering even when a
+finding applies. The private spelling classifier is shared with procedure suffix
+tags, while suffix lists retain their distinct scope, findings, and body artifact.
+Other hash productions and opaque children retain whole-selection handoff,
+discard provisional findings, preserve upstream errors, and remain counted.
+
+All iterative workspace bounds, four explicit allocations, call-only borrows,
+allocation-free parsing, exact measurement, atomic node/message publication,
+determinism, and cancellation rules apply. No new API, allocator, dependency,
+global checking mode, host default, or resolved policy is introduced. Nested
+procedure bodies remain separate grammar regions and never inherit scratch state.
+Semantic analysis determines effective policy, permitted check suppression,
+instantiation/selection timing, evaluation order, and effects/traps before lowering
+or default reachability/DCE. A disabled bounds check does not waive literal errors,
+compile-time assertions, applicability findings, or unrelated semantic checks.
+
 ## Basic directive operands and calls
 
 Expression and type entries retain '#file', '#directory', '#line', '#procedure',

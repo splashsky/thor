@@ -77,6 +77,10 @@ Verification passes 18 component checks, 245 compiler tests, 25 tooling tests,
 and 368 reference cases. Evidence stays under ignored artifacts. Candidate
 compatibility remains unmeasured; no compiler CLI or emitter is supplied here.
 
+Statement checking policies and their separate artifact scope are covered in
+`checking-directives.md`. Suffix spelling classification is shared; attachment
+findings and semantic policy provenance remain distinct.
+
 ## Next sequence
 
 Procedure parameter prefixes are covered in `parameter-prefixes.md`.

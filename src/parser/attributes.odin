@@ -111,7 +111,8 @@ expression_attribute_phase :: proc(data: ^Expression_Data, frame: ^Expression_Fr
 		return true
 	case .Attribute_Declaration:
 		child := data.returned
-		if child == 0 || (data.nodes[child - 1].node.kind != .Local_Declaration && data.nodes[child - 1].node.kind != .Foreign_Value_Declaration) {
+		target := statement_policy_target(data, child)
+		if target == 0 || (data.nodes[target - 1].node.kind != .Local_Declaration && data.nodes[target - 1].node.kind != .Foreign_Value_Declaration) {
 			expression_message(data, "PAR108", "An attribute must be followed by a declaration.", "Put the attribute before a declaration instead of a statement.", int(data.nodes[child - 1].node.tokens.start) if child != 0 else data.position)
 		}
 		children := [?]int{a.list, child}

@@ -25,6 +25,18 @@ and retains ordinary/generic/selected-branch/foreign checking provenance. Requir
 compile-time checks and input reads remain distinct from runtime effects, emitted
 roots, and default reachability/DCE; written directives alone decide none of them.
 
+Checking wrappers retain ordered policy names, attachment context, applicability/
+duplicate/conflict findings, and nested grammar obligations. Procedure suffix
+policy stays with the signature while statement policy stays with its independent
+body artifact; source/span/full-stream association links them without shared IDs
+or scratch state. Literal digits remain in independent caller storage after
+source/tree/workspace cleanup. The driver cannot treat a parsed wrapper as a
+resolved check mode or use it to erase other findings. Semantic policy resolution
+must account for nested overrides, selected branches, generic instantiation,
+constant bound checks, compile-time assertions, effects/traps, and required checking
+before lowering or default reachability/DCE. Placement, attribute applicability,
+foreign declaration rules, and invalid defer targets remain independent constraints.
+
 Foreign outline regions, including attributed attachments, can be consumed through
 the explicit foreign-declaration entry using their exact source/span/full-stream
 range. The result belongs to a separate immutable tree with its own IDs and

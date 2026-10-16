@@ -1,6 +1,741 @@
 {
   "cases": [
     {
+      "id": "checking_directive_variable",
+      "category": "checking_directives",
+      "path": "cases/checking_directive_variable",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "checking_directive_typed_variable",
+      "category": "checking_directives",
+      "path": "cases/checking_directive_typed_variable",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "checking_directive_assign",
+      "category": "checking_directives",
+      "path": "cases/checking_directive_assign",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "checking_directive_block",
+      "category": "checking_directives",
+      "path": "cases/checking_directive_block",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "checking_directive_return",
+      "category": "checking_directives",
+      "path": "cases/checking_directive_return",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "checking_directive_defer",
+      "category": "checking_directives",
+      "path": "cases/checking_directive_defer",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "checking_directive_if",
+      "category": "checking_directives",
+      "path": "cases/checking_directive_if",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "checking_directive_when",
+      "category": "checking_directives",
+      "path": "cases/checking_directive_when",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "checking_directive_for",
+      "category": "checking_directives",
+      "path": "cases/checking_directive_for",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "checking_directive_switch",
+      "category": "checking_directives",
+      "path": "cases/checking_directive_switch",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "checking_directive_mixed",
+      "category": "checking_directives",
+      "path": "cases/checking_directive_mixed",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "checking_directive_nested_scopes",
+      "category": "checking_directives",
+      "path": "cases/checking_directive_nested_scopes",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "checking_directive_label_outer",
+      "category": "checking_directives",
+      "path": "cases/checking_directive_label_outer",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "checking_directive_foreign_variable",
+      "category": "checking_directives",
+      "path": "cases/checking_directive_foreign_variable",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "checking_directive_suffix_and_statement",
+      "category": "checking_directives",
+      "path": "cases/checking_directive_suffix_and_statement",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "checking_directive_attribute_before",
+      "category": "checking_directives",
+      "path": "cases/checking_directive_attribute_before",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "checking_directive_attribute_after",
+      "category": "checking_directives",
+      "path": "cases/checking_directive_attribute_after",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "checking_directive_generic_element_unused",
+      "category": "checking_directives",
+      "path": "cases/checking_directive_generic_element_unused",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "checking_directive_inactive_element",
+      "category": "checking_directives",
+      "path": "cases/checking_directive_inactive_element",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "checking_directive_inactive_assert",
+      "category": "checking_directives",
+      "path": "cases/checking_directive_inactive_assert",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "checking_directive_unsafe_constant",
+      "category": "checking_directives",
+      "path": "cases/checking_directive_unsafe_constant",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "checking_directive_generic_constant_unused",
+      "category": "checking_directives",
+      "path": "cases/checking_directive_generic_constant_unused",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "checking_directive_inner_unchecked",
+      "category": "checking_directives",
+      "path": "cases/checking_directive_inner_unchecked",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "checking_directive_return_runtime",
+      "category": "checking_directives",
+      "path": "cases/checking_directive_return_runtime",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "7\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "checking_directive_bounds_runtime",
+      "category": "checking_directives",
+      "path": "cases/checking_directive_bounds_runtime",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "14 11\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "checking_directive_assertion_runtime",
+      "category": "checking_directives",
+      "path": "cases/checking_directive_assertion_runtime",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "14\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "checking_directive_defer_runtime",
+      "category": "checking_directives",
+      "path": "cases/checking_directive_defer_runtime",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "4\n7\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "checking_directive_scopes_runtime",
+      "category": "checking_directives",
+      "path": "cases/checking_directive_scopes_runtime",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "7\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "checking_directive_constant",
+      "category": "checking_directive_error",
+      "path": "cases/checking_directive_constant",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "may only be applied to a variable declaration, and not a constant value declaration",
+      "diagnostic_position": {
+        "offset": 27,
+        "line": 2,
+        "column": 15
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "checking_directive_call",
+      "category": "checking_directive_error",
+      "path": "cases/checking_directive_call",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "may only be applied to the following statements",
+      "diagnostic_position": {
+        "offset": 39,
+        "line": 3,
+        "column": 15
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "checking_directive_expression",
+      "category": "checking_directive_error",
+      "path": "cases/checking_directive_expression",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "may only be applied to the following statements",
+      "diagnostic_position": {
+        "offset": 44,
+        "line": 2,
+        "column": 32
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "checking_directive_expression_binary",
+      "category": "checking_directive_error",
+      "path": "cases/checking_directive_expression_binary",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "may only be applied to the following statements",
+      "diagnostic_position": {
+        "offset": 29,
+        "line": 2,
+        "column": 17
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "checking_directive_type",
+      "category": "checking_directive_error",
+      "path": "cases/checking_directive_type",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "may only be applied to the following statements",
+      "diagnostic_position": {
+        "offset": 17,
+        "line": 2,
+        "column": 5
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "checking_directive_empty",
+      "category": "checking_directive_error",
+      "path": "cases/checking_directive_empty",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "cannot be applied to an empty statement ';'",
+      "diagnostic_position": {
+        "offset": 27,
+        "line": 2,
+        "column": 15
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "checking_directive_newline",
+      "category": "checking_directive_error",
+      "path": "cases/checking_directive_newline",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "cannot be followed by a newline",
+      "diagnostic_position": {
+        "offset": 27,
+        "line": 2,
+        "column": 15
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "checking_directive_missing",
+      "category": "checking_directive_error",
+      "path": "cases/checking_directive_missing",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "may only be applied to the following statements",
+      "diagnostic_position": {
+        "offset": 27,
+        "line": 2,
+        "column": 15
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "checking_directive_repeated",
+      "category": "checking_directive_error",
+      "path": "cases/checking_directive_repeated",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "has been applied multiple times",
+      "diagnostic_position": {
+        "offset": 27,
+        "line": 2,
+        "column": 15
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "checking_directive_conflict",
+      "category": "checking_directive_error",
+      "path": "cases/checking_directive_conflict",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "#bounds_check and #no_bounds_check cannot be applied together",
+      "diagnostic_position": {
+        "offset": 27,
+        "line": 2,
+        "column": 15
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "checking_directive_assert_conflict",
+      "category": "checking_directive_error",
+      "path": "cases/checking_directive_assert_conflict",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "#type_assert and #no_type_assert cannot be applied together",
+      "diagnostic_position": {
+        "offset": 27,
+        "line": 2,
+        "column": 15
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "checking_directive_parenthesized",
+      "category": "checking_directive_error",
+      "path": "cases/checking_directive_parenthesized",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "may only be applied to the following statements",
+      "diagnostic_position": {
+        "offset": 29,
+        "line": 2,
+        "column": 17
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "checking_directive_defer_return",
+      "category": "checking_directive_error",
+      "path": "cases/checking_directive_defer_return",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "You cannot defer a return statement",
+      "diagnostic_position": {
+        "offset": 26,
+        "line": 2,
+        "column": 14
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "checking_directive_defer_defer",
+      "category": "checking_directive_error",
+      "path": "cases/checking_directive_defer_defer",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "You cannot defer a defer statement",
+      "diagnostic_position": {
+        "offset": 26,
+        "line": 2,
+        "column": 14
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "checking_directive_inactive_call",
+      "category": "checking_directive_error",
+      "path": "cases/checking_directive_inactive_call",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "may only be applied to the following statements",
+      "diagnostic_position": {
+        "offset": 39,
+        "line": 2,
+        "column": 27
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "checking_directive_generic_call",
+      "category": "checking_directive_error",
+      "path": "cases/checking_directive_generic_call",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "may only be applied to the following statements",
+      "diagnostic_position": {
+        "offset": 28,
+        "line": 2,
+        "column": 16
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "checking_directive_inactive_constant",
+      "category": "checking_directive_error",
+      "path": "cases/checking_directive_inactive_constant",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "may only be applied to a variable declaration, and not a constant value declaration",
+      "diagnostic_position": {
+        "offset": 39,
+        "line": 2,
+        "column": 27
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "checking_directive_inactive_conflict",
+      "category": "checking_directive_error",
+      "path": "cases/checking_directive_inactive_conflict",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "#bounds_check and #no_bounds_check cannot be applied together",
+      "diagnostic_position": {
+        "offset": 39,
+        "line": 2,
+        "column": 27
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "checking_directive_foreign_constant",
+      "category": "checking_directive_error",
+      "path": "cases/checking_directive_foreign_constant",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "may only be applied to a variable declaration, and not a constant value declaration",
+      "diagnostic_position": {
+        "offset": 23,
+        "line": 2,
+        "column": 11
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "checking_directive_foreign_inactive_if",
+      "category": "checking_directive_error",
+      "path": "cases/checking_directive_foreign_inactive_if",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "You cannot use an if statement in the file scope",
+      "diagnostic_position": {
+        "offset": 48,
+        "line": 2,
+        "column": 36
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "checking_directive_attribute_repeated",
+      "category": "checking_directive_error",
+      "path": "cases/checking_directive_attribute_repeated",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "has been applied multiple times",
+      "diagnostic_position": {
+        "offset": 27,
+        "line": 2,
+        "column": 15
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "checking_directive_generic_repeated",
+      "category": "checking_directive_error",
+      "path": "cases/checking_directive_generic_repeated",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "has been applied multiple times",
+      "diagnostic_position": {
+        "offset": 28,
+        "line": 2,
+        "column": 16
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "checking_directive_generic_element_called",
+      "category": "checking_directive_error",
+      "path": "cases/checking_directive_generic_element_called",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Undeclared name: unknown",
+      "diagnostic_position": {
+        "offset": 44,
+        "line": 2,
+        "column": 32
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "checking_directive_unused_element",
+      "category": "checking_directive_error",
+      "path": "cases/checking_directive_unused_element",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Undeclared name: unknown",
+      "diagnostic_position": {
+        "offset": 40,
+        "line": 2,
+        "column": 28
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "checking_directive_suppressed_assert",
+      "category": "checking_directive_error",
+      "path": "cases/checking_directive_suppressed_assert",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Compile time assertion: false",
+      "diagnostic_position": {
+        "offset": 44,
+        "line": 2,
+        "column": 32
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "checking_directive_checked_constant",
+      "category": "checking_directive_error",
+      "path": "cases/checking_directive_checked_constant",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Index '4' is out of bounds range",
+      "diagnostic_position": {
+        "offset": 57,
+        "line": 2,
+        "column": 45
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "checking_directive_inner_checked",
+      "category": "checking_directive_error",
+      "path": "cases/checking_directive_inner_checked",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Index '4' is out of bounds range",
+      "diagnostic_position": {
+        "offset": 75,
+        "line": 2,
+        "column": 63
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "checking_directive_defer_empty",
+      "category": "checking_directive_error",
+      "path": "cases/checking_directive_defer_empty",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Empty statement after defer",
+      "diagnostic_position": {
+        "offset": 26,
+        "line": 2,
+        "column": 14
+      },
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "basic_directive_values",
       "category": "basic_directives",
       "path": "cases/basic_directive_values",

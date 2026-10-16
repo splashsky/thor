@@ -82,6 +82,12 @@ Procedure suffix tags retain written order after constraints, separately from
 body artifacts. Semantic analysis establishes optional-result rules and explicit
 checking-policy scope before lowering; default liveness preserves required checks,
 effects, and traps independently of the written policy names.
+Checking directives retain ordered hash/name/attachment wrappers for statements
+and value operands. Applicability, repetition, conflicts, and enclosing grammar
+constraints are explicit findings; syntax never changes a global checking mode.
+Signature suffix and statement policies keep separate artifact provenance.
+Semantic resolution establishes nested overrides, reference-required suppression,
+selection/instantiation timing, and effects/traps before lowering or default DCE.
 Parameter prefixes retain ordered entries before names or unnamed types, including
 'using', without reducing syntax to aliasing/capture/ABI flags. Type directives
 have separate hash/name/operand wrappers, with '#type' as a helper boundary.

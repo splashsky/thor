@@ -95,6 +95,15 @@ panic statements use `Expression_Statement`. Recovery can retain a bare directiv
 with producer findings. These nodes neither authorize external reads nor resolve
 source/caller metadata, compile-time evaluation, checking timing, or liveness.
 
+`Checking_Statement` and `Checking_Expression` have hash `Operator`, policy `Name`,
+then attachment, preserving written order, exact ranges, and raw origins. Their
+kinds retain entry context rather than resolved checking flags. Missing operands
+can be absent with producer findings. Nested policy, label, and attribute wrappers
+remain explicit; consumers follow their target roles without flattening names or
+propagating flags across parentheses, nested bodies, or independent artifacts.
+These nodes supply neither an effective checking mode nor proof of purity, roots,
+trap suppression, retention, or removal permission.
+
 Expression nodes preserve written operand order. `Identifier_Expression` and
 `Literal_Expression` are leaves; their tokens retain raw origins and spelling.
 `Operator` holds exactly the operator token selected by the parser.
