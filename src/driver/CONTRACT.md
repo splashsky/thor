@@ -49,9 +49,21 @@ Semantic checking resolves applicability, value/type/constant requirements,
 duplicate processing order, private/link/export/result-use policy, and required
 generic checking provenance before lowering. Context checks such as deferred-
 declaration restrictions must account for the attribute wrapper. Written metadata
-cannot supply roots, retention, purity, or DCE permission. File/import/foreign
-attachment and opaque values remain separate grammar obligations. Required
-diagnostics, literal errors, nested body regions, effects/traps, and address escapes
+cannot supply roots, retention, purity, or DCE permission. File outlines use the
+same ordered metadata roles under an attachment wrapper, with ordinary outlined
+value/import declarations or a whole foreign region. Attribute entry values remain
+`Value_Region` children. The driver separately parses each in ordinary value
+context with ranges disabled, preserving source/span/full-stream association and
+its own findings, literal decoding, and counted body/opaque-region obligations.
+It never reuses IDs across trees, patches the outline, flattens metadata names
+into bindings, or treats structural success as full grammar success. Releasing
+the outline/source/scratch leaves independent expression trees and decoded caller
+buffers valid. Foreign grammar and complete file/package policy remain separate.
+Whole attribute-group `Region` children caused by constraint/value ambiguity carry
+independent attribute grammar obligations, including entry names, values, and
+comma ownership. Traversing only attribute `Value_Region` nodes cannot discharge
+file grammar. Required diagnostics, literal errors, nested body regions,
+effects/traps, and address escapes
 remain independent of apparent declaration use and observation settings.
 
 Polymorphic names/patterns, typeid specializations, and constraint lists retain

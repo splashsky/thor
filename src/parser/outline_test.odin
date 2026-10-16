@@ -97,7 +97,7 @@ file_outlines_preserve_imports_names_types_values_and_procedure_bodies :: proc(t
 }
 
 @(test)
-regions_retain_attributes_conditionals_and_foreign_structure_without_liveness_filtering :: proc(t: ^testing.T) {
+outlines_retain_attributes_conditionals_and_foreign_structure_without_liveness_filtering :: proc(t: ^testing.T) {
 	text := "package main\n@(export)\nentry :: proc() {}\nwhen false { dead :: proc() { missing() } }\nforeign lib { external :: proc() --- }\n"
 	fixture: Outline_Fixture
 	defer source.destroy_snapshot(&fixture.snapshot)
@@ -112,7 +112,7 @@ regions_retain_attributes_conditionals_and_foreign_structure_without_liveness_fi
 			testing.expect(t, node.tokens.end > node.tokens.start)
 		}
 	}
-	testing.expect_value(t, regions, 3)
+	testing.expect_value(t, regions, 2)
 	view, _ := source.view(fixture.snapshot)
 	testing.expect_value(t, view.text, text)
 }

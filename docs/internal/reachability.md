@@ -34,6 +34,11 @@ Include initialization order, finalization, foreign calls, address escapes,
 conditional compilation, type metadata, traps, and bounds checks. Validate all
 normal build modes. Check generated retained symbols or bytes as well as process
 behavior; identical runtime output alone cannot prove that dead work was removed.
+File-attribute fixtures distinguish retained initializer effects from an unused
+file variable whose initializer does not run, and custom metadata whose written
+call is neither checked as an ordinary call nor executed as initialization. See
+`file-attributes.md`. Explicit policy must determine required checking and
+initialization roots; written effects alone cannot decide either obligation.
 
 ## Current sequencing
 

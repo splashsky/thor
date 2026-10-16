@@ -97,9 +97,14 @@ syntax artifacts. Blocks, declaration/assignment lists, exits, and defer structu
 preserve scopes and written order. Consumers associate artifacts by source/range
 and keep nested grammar obligations and semantic checking explicit; syntax does
 not infer execution order or remove statements after exits.
-Attributes on local declarations retain ordered groups, names, and value syntax
-through an attachment wrapper. Metadata and bindings remain distinct. The same
-owned body artifacts and allocation-free workspace preserve nested obligations;
+Declaration attributes retain ordered groups, names, and value syntax through an
+attachment wrapper. Body grammar parses their values; file outlines retain each
+as a separate value region and attach ordinary value/import declarations or whole
+foreign regions. The driver composes independent expression artifacts by source
+and full-stream range, preserving nested obligations. Metadata and bindings remain
+distinct. Constraint commas retain whole parenthesized attribute-group obligations;
+structural scanning cannot turn them into guessed attribute entries. Owned
+artifacts and allocation-free calls keep those obligations explicit;
 semantic policy and duplicate-checking order require explicit provenance before
 lowering or default liveness. Attribute spelling never establishes retention,
 purity, exports, check suppression, or removal permission by itself.

@@ -1,6 +1,376 @@
 {
   "cases": [
     {
+      "id": "file_attribute_custom_constraints",
+      "category": "file_attributes",
+      "path": "cases/file_attribute_custom_constraints",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-custom-attribute:custom", "-custom-attribute:other"]
+    },
+    {
+      "id": "file_attribute_empty",
+      "category": "file_attributes",
+      "path": "cases/file_attribute_empty",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "file_attribute_foreign",
+      "category": "file_attributes",
+      "path": "cases/file_attribute_foreign",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "file_attribute_custom_configured",
+      "category": "file_attributes",
+      "path": "cases/file_attribute_custom_configured",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-custom-attribute:custom",
+        "-custom-attribute:other"
+      ]
+    },
+    {
+      "id": "file_attribute_custom_const",
+      "category": "file_attributes",
+      "path": "cases/file_attribute_custom_const",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-custom-attribute:custom"
+      ]
+    },
+    {
+      "id": "file_attribute_custom_nonconstant",
+      "category": "file_attributes",
+      "path": "cases/file_attribute_custom_nonconstant",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-custom-attribute:custom"
+      ]
+    },
+    {
+      "id": "file_attribute_private_variable",
+      "category": "file_attributes",
+      "path": "cases/file_attribute_private_variable",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "file_attribute_custom_final_newline",
+      "category": "file_attributes",
+      "path": "cases/file_attribute_custom_final_newline",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-custom-attribute:custom"
+      ]
+    },
+    {
+      "id": "file_attribute_custom_trailing",
+      "category": "file_attributes",
+      "path": "cases/file_attribute_custom_trailing",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-custom-attribute:custom"
+      ]
+    },
+    {
+      "id": "file_attribute_custom_nested",
+      "category": "file_attributes",
+      "path": "cases/file_attribute_custom_nested",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-custom-attribute:custom",
+        "-custom-attribute:other"
+      ]
+    },
+    {
+      "id": "file_attribute_custom_unknown_value",
+      "category": "file_attributes",
+      "path": "cases/file_attribute_custom_unknown_value",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-custom-attribute:custom"
+      ]
+    },
+    {
+      "id": "file_attribute_chain_runtime",
+      "category": "file_attributes",
+      "path": "cases/file_attribute_chain_runtime",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "7\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "file_attribute_import",
+      "category": "file_attributes",
+      "path": "cases/file_attribute_import",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "7\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "file_attribute_init_runtime",
+      "category": "file_attributes",
+      "path": "cases/file_attribute_init_runtime",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "3 12\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "file_attribute_metadata_runtime",
+      "category": "file_attributes",
+      "path": "cases/file_attribute_metadata_runtime",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [
+        "-custom-attribute:custom"
+      ],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "1 1\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "file_attribute_unused_initializer_runtime",
+      "category": "file_attributes",
+      "path": "cases/file_attribute_unused_initializer_runtime",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "0\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "file_attribute_explicit",
+      "category": "file_attribute_error",
+      "path": "cases/file_attribute_explicit",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected a value or foreign declaration after an attribute",
+      "diagnostic_position": {
+        "offset": 16,
+        "line": 2,
+        "column": 4
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "file_attribute_number",
+      "category": "file_attribute_error",
+      "path": "cases/file_attribute_number",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected 'identifier', got 'integer'",
+      "diagnostic_position": {
+        "offset": 15,
+        "line": 2,
+        "column": 3
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "file_attribute_missing_value",
+      "category": "file_attribute_error",
+      "path": "cases/file_attribute_missing_value",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected an operand",
+      "diagnostic_position": {
+        "offset": 22,
+        "line": 2,
+        "column": 10
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "file_attribute_semicolon",
+      "category": "file_attribute_error",
+      "path": "cases/file_attribute_semicolon",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected a comma, got a ;",
+      "diagnostic_position": {
+        "offset": 24,
+        "line": 2,
+        "column": 12
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "file_attribute_conditional",
+      "category": "file_attribute_error",
+      "path": "cases/file_attribute_conditional",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected a value or foreign declaration after an attribute",
+      "diagnostic_position": {
+        "offset": 19,
+        "line": 2,
+        "column": 7
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "file_attribute_import_private",
+      "category": "file_attribute_error",
+      "path": "cases/file_attribute_import_private",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Unknown attribute element name 'private'",
+      "diagnostic_position": {
+        "offset": 15,
+        "line": 2,
+        "column": 3
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "file_attribute_unused_check",
+      "category": "file_attribute_error",
+      "path": "cases/file_attribute_unused_check",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'require_results' is not needed on a procedure with no results",
+      "diagnostic_position": {
+        "offset": 35,
+        "line": 2,
+        "column": 23
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "file_attribute_duplicate_chain",
+      "category": "file_attribute_error",
+      "path": "cases/file_attribute_duplicate_chain",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Previous declaration of 'require_results'",
+      "diagnostic_position": {
+        "offset": 14,
+        "line": 2,
+        "column": 2
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "file_attribute_custom",
+      "category": "file_attribute_error",
+      "path": "cases/file_attribute_custom",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Unknown attribute element name 'custom'",
+      "diagnostic_position": {
+        "offset": 15,
+        "line": 2,
+        "column": 3
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "file_attribute_custom_duplicate",
+      "category": "file_attribute_error",
+      "path": "cases/file_attribute_custom_duplicate",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors",
+        "-custom-attribute:custom"
+      ],
+      "diagnostic_contains": "Previous declaration of 'custom'",
+      "diagnostic_position": {
+        "offset": 25,
+        "line": 2,
+        "column": 13
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "file_attribute_custom_duplicate_chain",
+      "category": "file_attribute_error",
+      "path": "cases/file_attribute_custom_duplicate_chain",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors",
+        "-custom-attribute:custom"
+      ],
+      "diagnostic_contains": "Previous declaration of 'custom'",
+      "diagnostic_position": {
+        "offset": 15,
+        "line": 2,
+        "column": 3
+      },
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "attribute_final_newline",
       "category": "attributes",
       "path": "cases/attribute_final_newline",

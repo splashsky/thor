@@ -21,7 +21,8 @@ dependency is `syntax` -> `core:mem` for explicit storage ownership.
 
 Parser outlining is a structural pass, not full compilation-unit grammar. It
 recognizes package clauses, import aliases/quoted paths, name-list declarations,
-type/value separators, and delimiter groups. Attributes, directives, conditional
+type/value separators, and delimiter groups. Attribute attachment and independent
+metadata value regions are detailed in `file-attributes.md`. Directives, conditional
 and foreign forms remain file regions; expression/type/procedure-body syntax is
 retained in token regions. Their contents can still be grammatically invalid even
 when `has_errors` is false. There is no complete parse-success result or compiler
@@ -72,8 +73,9 @@ Procedure suffix tags are covered in `procedure-tags.md`.
 Procedure parameter prefixes are covered in `parameter-prefixes.md`.
 Shared signature names and prefix placement are covered in `shared-names.md`.
 Local declaration attributes are covered in `local-attributes.md`.
+File declaration attribute attachment is covered in `file-attributes.md`.
 Type directives and complex mixed fields still require expansion.
-Attach attributes and directives, then validate
+Attach directives, then validate
 conditional/foreign forms and file/package policy.
 Retain recovered nodes with a separate complete-grammar result before adding
 semantic name/type checking. Preserve all syntax until explicit semantic liveness

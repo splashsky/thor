@@ -110,8 +110,8 @@ is_import_string :: proc "contextless" (kind: lexer.Kind) -> bool {
 }
 
 @(private="package")
-outline_import :: proc(state: ^Outline_State, start, end: int) {
-	id := outline_node(state, .Import_Declaration, 1, start, end)
+outline_import :: proc(state: ^Outline_State, start, end: int, parent: syntax.Node_ID = 1) {
+	id := outline_node(state, .Import_Declaration, parent, start, end)
 	i := start
 	if state.tokens[i].kind == .Kw_Using {
 		outline_message(state, i, "PAR008", "An import cannot be introduced with 'using'.", "Use the import name explicitly.")
@@ -152,8 +152,8 @@ declaration_colon :: proc "contextless" (tokens: []Input_Token, start, end: int)
 }
 
 @(private="package")
-outline_declaration :: proc(state: ^Outline_State, start, end, colon: int) {
-	id := outline_node(state, .Value_Declaration, 1, start, end)
+outline_declaration :: proc(state: ^Outline_State, start, end, colon: int, parent: syntax.Node_ID = 1) {
+	id := outline_node(state, .Value_Declaration, parent, start, end)
 	for i in start..<colon {
 		if state.tokens[i].kind == .Identifier {
 			_ = outline_node(state, .Name, id, i, i + 1)
@@ -227,6 +227,11 @@ outline_process :: proc(snapshot: source.Snapshot, tokens: []Input_Token, worksp
 		if kind == .File_Tag {
 			_ = outline_node(&state, .File_Tag, 1, i, i + 1)
 			i += 1
+			continue
+		}
+		if kind == .At {
+			i = outline_attributed(&state, i)
+			first_package = false
 			continue
 		}
 		end := region_end(&state, i)

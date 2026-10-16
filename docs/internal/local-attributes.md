@@ -79,9 +79,10 @@ unmeasured; no compiler CLI, semantic checker, or emitter is supplied here.
 
 ## Next sequence
 
-File-level attribute/foreign/import attachment, statement/type directives, complex
-mixed fields, and full compilation-unit policy still require grammar consumers.
-File outlines retain attribute tokens as regions; local body success is not file
-parse success. Establish owned semantic values and explicit applicability/checking
-provenance, typed IR with default first-class reachability/DCE, and explicit
+File-level attribute attachment now retains ordered groups and independent value
+regions; see `file-attributes.md`. Foreign grammar, statement/type directives,
+complex mixed fields, and full compilation-unit policy still require consumers.
+Local body success is not file parse success. Establish owned semantic values and
+explicit applicability/checking provenance, typed IR with default first-class
+reachability/DCE, and explicit
 target/ABI input before direct encoding. Keep observations independent of policy.

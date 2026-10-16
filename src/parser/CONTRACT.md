@@ -72,9 +72,11 @@ Outlining checks the initial package clause/name/separator, optional import alia
 and quoted path, prohibited `using import`, name-list declaration prefixes,
 type/value separator presence, and matching delimiters. It retains file tags,
 all named declarations, and other file-level regions. Expression/type/body regions
-retain their tokens; their grammar requires separate validation. Attributes,
-directives, conditional and foreign constructs remain regions. Import path values
-and package-wide consistency are separate from structural import recognition.
+retain their tokens; their grammar requires separate validation. Attribute chains
+attach to value/import declarations and token-only foreign regions through
+`Attributed_Declaration`. Directives and conditional constructs remain regions.
+Import path values and package-wide consistency are separate from structural
+import recognition.
 No reference compilation is invoked. Recovered nodes do not imply valid syntax.
 
 Balanced top-level semicolons synchronize items. A synthetic separator followed by
@@ -85,6 +87,45 @@ region. No declarations or bytes are removed according to presumed reachability.
 Raw trivia is still accessible through source/raw origins. Findings `PAR002` through
 `PAR012` identify package/import/declaration/delimiter constraints; emission order
 is deterministic and driver publication uses the diagnostic ordering contract.
+
+File attributes share the body's ordered `Attribute_List`, `Attribute_Group`,
+`Attribute_Argument_List`, and `Attribute_Entry` roles. Each group retains its '@'
+operator and either one shorthand name or a parenthesized entry list. Entries
+retain names and optional '=' operators, but their nonempty values are
+`Value_Region` children, not parsed expressions. Each such region requires a
+separate `parse_expression` call in ordinary value context (`allow_ranges = false`)
+and its own findings, literal checks, nested body/opaque-region obligations, and
+semantic policy. Outline success does not discharge these obligations. Bare,
+empty, trailing-comma, and final-synthetic-newline groups preserve source order.
+Arbitrary names and duplicates remain visible without attribute policy lookup.
+
+Synthetic separators can connect groups and their declaration; explicit semicolons
+attach an `Empty_Statement` with `PAR108` instead of consuming the next declaration.
+The list excludes the final connecting separator; its wrapper covers through the
+attached declaration, excluding that declaration's terminating separator. File
+value/import declarations retain their ordinary outline layouts under the wrapper.
+Foreign blocks/imports retain whole `Region` children, with independent grammar
+obligations. Invalid attached constructs remain regions with `PAR108`; an absent
+declaration is omitted. Consumers must traverse wrapper roles, not assume every
+declaration is a direct file child or flatten metadata names into binding names.
+
+`PAR105` through `PAR108` cover attribute introducers/names, group separators and
+closers, and attachments. An omitted value after '=' uses `PAR013`. Delimiters
+inside value regions use `PAR011`/`PAR012`. Commas, closers, and top-level separators
+bound value regions; nested delimiters use the caller's same iterative scratch.
+A synthetic separator before a braced body remains in its value region. Recovery
+may retain an unterminated value through EOF; it never invents a declaration.
+The existing token-count bound, allocation freedom, two-pass sizing, atomic
+publication, upstream-error propagation, and call-only ownership remain unchanged.
+File structural attachment and body grammar remain separate entry contexts.
+
+A top-level 'where' in an attribute value makes comma ownership depend on value
+grammar. Such a parenthesized group retains one whole `Region` after the group's
+'@' operator instead of an argument list; delimiters are checked, but entry/value
+and constraint grammar remain explicit obligations. Recognition happens before
+node/message publication, preserving exact sizing and atomic capacities. Other
+groups and the attached declaration retain their ordinary roles. Consumers must
+not count only `Value_Region` nodes when collecting file grammar obligations.
 
 ## Operator expressions
 
@@ -714,8 +755,9 @@ recovery, atomic capacities, and cancellation between calls apply. No public API
 dependency, mutable context, policy flag, or target default is added. Bare groups
 do not invent entry/list wrappers, keeping repeated shorthand chains within the
 shared bounds. Opaque values or attached foreign/import/header forms retain whole-
-selection handoff and prior errors. File-outline regions keep separate attribute
-grammar/attachment obligations; body success never validates a compilation unit.
+selection handoff and prior errors. File outlines retain ordered attribute
+attachment with value-expression and foreign grammar obligations as described
+above; body success never validates a compilation unit.
 
 Attribute applicability, duplicate checking order, required values/types/constness,
 private/link/export policy, result-use rules, feature policy, and required generic

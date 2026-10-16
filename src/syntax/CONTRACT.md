@@ -254,6 +254,25 @@ names remain distinct roles. These nodes do not choose semantic attribute policy
 duplicate-checking order, values/types/constness, roots, retention, purity, ABI,
 required checking timing, or liveness. Nested body obligations remain counted.
 
+File outlines use the same attribute list/group/entry vocabulary, with unparsed
+`Value_Region` entry values in place of expression children. Each requires an
+independently owned expression artifact and validation result; the outline cannot
+prove value grammar. Its `Attributed_Declaration` has the attribute list followed
+by a `Value_Declaration`, `Import_Declaration`, or whole foreign `Region`. Those
+declarations retain their ordinary outline layouts and distinct binding roles.
+Consumers must traverse wrappers instead of assuming declarations are file-root
+children. The list excludes its trailing connecting separator; the wrapper ends
+at the attached declaration, excluding that declaration's terminating separator.
+An explicit separator produces a recovered `Empty_Statement` attachment, and
+absent/invalid attachments carry producer findings. Opaque foreign grammar, file
+policy, and attribute value/name checking remain independent obligations. All
+queries still return copied values with artifact-local IDs and authentic origins.
+A file group whose top-level value contains 'where' has a whole parenthesized
+`Region` in place of `Attribute_Argument_List`, because constraint and attribute
+commas need value grammar to distinguish them. That region carries a separate
+attribute/value grammar obligation; it cannot be treated as one value expression
+or as a validated entry list. Later groups and attachment roles remain explicit.
+
 `If_Statement` has keyword operator, optional initializer statement and semicolon
 operator, `Condition`, then body, optional 'else' operator, and optional alternative
 body or nested `If_Statement`. `When_Statement` has the same branch layout without
