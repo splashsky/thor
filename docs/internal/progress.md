@@ -338,6 +338,16 @@ DCE must preserve unmatched continuation, reference return-completion rules,
 enum-array zero initialization, required empty-loop checking, iteration/input
 effects, labels, defer order, generic/selection provenance, traps, and explicit roots.
 
+Unroll loop grammar now retains optional arguments, zero-to-two bindings, input,
+and body in a distinct artifact; see `unroll-loops.md`. Eight parser and two driver
+tests cover exact capacities, ownership, recovery, foreign/checking contexts,
+'for'-anchored 'do' lines, 2,000 nested loops, and 1,024 generated streams. Seventy-one
+original corpus additions bring verification to 18 component packages, 350 compiler
+tests, 25 tooling tests, and 842 reference cases. Candidate compatibility remains
+unmeasured. Default first-class reachability/DCE must retain required empty-loop
+checking, explicit expansion/instantiation provenance, one-time input evaluation,
+values/indices, branch restrictions, per-iteration defer effects, traps, and roots.
+
 Source snapshots own copied names/bytes and line indexes behind opaque handles.
 They validate bounds and map offsets to scalar and byte columns, including EOF,
 CRLF, BOM, combining marks, and malformed bytes. Allocation-failure injection
@@ -354,7 +364,7 @@ Reference and self-test reports validate corpus expectations and harness behavio
 only. Candidate compatibility remains unmeasured until a distinct compiler is
 supplied. The corpus is a seed, not exhaustive evidence of language compliance.
 
-Next extend unroll and call-policy directives, file declaration grammar,
+Next extend call-policy directives, file declaration grammar,
 and complex mixed field/type forms with
 focused grammar and recovery tests before semantics and typed IR.
 Choose and document the first explicit target/ABI before encoding machine code.

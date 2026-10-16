@@ -1,6 +1,1006 @@
 {
   "cases": [
     {
+      "id": "unroll_do_checked_block",
+      "category": "unroll_error",
+      "path": "cases/unroll_do_checked_block",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected a normal statement rather than a block statement",
+      "diagnostic_position": {
+        "offset": 66,
+        "line": 2,
+        "column": 54
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "unroll_loop_do_checked_block",
+      "category": "unroll_error",
+      "path": "cases/unroll_loop_do_checked_block",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected a normal statement rather than a block statement",
+      "diagnostic_position": {
+        "offset": 58,
+        "line": 2,
+        "column": 46
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "unroll_if_do_checked_block",
+      "category": "unroll_error",
+      "path": "cases/unroll_if_do_checked_block",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected a normal statement rather than a block statement",
+      "diagnostic_position": {
+        "offset": 51,
+        "line": 2,
+        "column": 39
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "unroll_range",
+      "category": "unroll_loops",
+      "path": "cases/unroll_range",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "unroll_no_binding",
+      "category": "unroll_loops",
+      "path": "cases/unroll_no_binding",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "unroll_array_group",
+      "category": "unroll_loops",
+      "path": "cases/unroll_array_group",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "unroll_array_constant",
+      "category": "unroll_loops",
+      "path": "cases/unroll_array_constant",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "unroll_factor",
+      "category": "unroll_loops",
+      "path": "cases/unroll_factor",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "unroll_trailing",
+      "category": "unroll_loops",
+      "path": "cases/unroll_trailing",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "unroll_argument_newline",
+      "category": "unroll_loops",
+      "path": "cases/unroll_argument_newline",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "unroll_for_newline",
+      "category": "unroll_loops",
+      "path": "cases/unroll_for_newline",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "unroll_input_newline",
+      "category": "unroll_loops",
+      "path": "cases/unroll_input_newline",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "unroll_do",
+      "category": "unroll_loops",
+      "path": "cases/unroll_do",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "unroll_do_after_args",
+      "category": "unroll_loops",
+      "path": "cases/unroll_do_after_args",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "unroll_checks",
+      "category": "unroll_loops",
+      "path": "cases/unroll_checks",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "unroll_generic_input",
+      "category": "unroll_loops",
+      "path": "cases/unroll_generic_input",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "unroll_array_variable",
+      "category": "unroll_loops",
+      "path": "cases/unroll_array_variable",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "unroll_string",
+      "category": "unroll_loops",
+      "path": "cases/unroll_string",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "unroll_enum",
+      "category": "unroll_loops",
+      "path": "cases/unroll_enum",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "unroll_factor_generic_unused",
+      "category": "unroll_loops",
+      "path": "cases/unroll_factor_generic_unused",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "unroll_named_inactive",
+      "category": "unroll_loops",
+      "path": "cases/unroll_named_inactive",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "unroll_named_generic_unused",
+      "category": "unroll_loops",
+      "path": "cases/unroll_named_generic_unused",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "unroll_foreign_procedure",
+      "category": "unroll_loops",
+      "path": "cases/unroll_foreign_procedure",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "unroll_checked_foreign",
+      "category": "unroll_loops",
+      "path": "cases/unroll_checked_foreign",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "unroll_range_runtime",
+      "category": "unroll_loops",
+      "path": "cases/unroll_range_runtime",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "123\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "unroll_no_binding_runtime",
+      "category": "unroll_loops",
+      "path": "cases/unroll_no_binding_runtime",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "3\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "unroll_array_runtime",
+      "category": "unroll_loops",
+      "path": "cases/unroll_array_runtime",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "258\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "unroll_defer_runtime",
+      "category": "unroll_loops",
+      "path": "cases/unroll_defer_runtime",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "123\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "unroll_string_runtime",
+      "category": "unroll_loops",
+      "path": "cases/unroll_string_runtime",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "97 0\n946 1\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "unroll_constant_empty_runtime",
+      "category": "unroll_loops",
+      "path": "cases/unroll_constant_empty_runtime",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "0\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "unroll_call_array_runtime",
+      "category": "unroll_loops",
+      "path": "cases/unroll_call_array_runtime",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "12 1\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "unroll_slice_factor_runtime",
+      "category": "unroll_loops",
+      "path": "cases/unroll_slice_factor_runtime",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "15\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "unroll_slice_call_runtime",
+      "category": "unroll_loops",
+      "path": "cases/unroll_slice_call_runtime",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {
+        "stdin": "",
+        "arguments": [],
+        "stdout": "12 1\n",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    {
+      "id": "unroll_named",
+      "category": "unroll_error",
+      "path": "cases/unroll_named",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "named arguments",
+      "diagnostic_position": {
+        "offset": 34,
+        "line": 2,
+        "column": 22
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "unroll_empty_args",
+      "category": "unroll_error",
+      "path": "cases/unroll_empty_args",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "#unroll expected at least 1 argument, got 0",
+      "diagnostic_position": {
+        "offset": 34,
+        "line": 2,
+        "column": 22
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "unroll_multi_args",
+      "category": "unroll_error",
+      "path": "cases/unroll_multi_args",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "a single argument for the unroll per loop amount",
+      "diagnostic_position": {
+        "offset": 36,
+        "line": 2,
+        "column": 24
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "unroll_named_bad",
+      "category": "unroll_error",
+      "path": "cases/unroll_named_bad",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected an identifier for 'key=value'",
+      "diagnostic_position": {
+        "offset": 34,
+        "line": 2,
+        "column": 22
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "unroll_argument_separator",
+      "category": "unroll_error",
+      "path": "cases/unroll_argument_separator",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected ')', got 'integer'",
+      "diagnostic_position": {
+        "offset": 36,
+        "line": 3,
+        "column": 1
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "unroll_argument_semicolon",
+      "category": "unroll_error",
+      "path": "cases/unroll_argument_semicolon",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected a comma, got a ;",
+      "diagnostic_position": {
+        "offset": 35,
+        "line": 2,
+        "column": 23
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "unroll_argument_spread",
+      "category": "unroll_error",
+      "path": "cases/unroll_argument_spread",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected an operand",
+      "diagnostic_position": {
+        "offset": 34,
+        "line": 2,
+        "column": 22
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "unroll_newline",
+      "category": "unroll_error",
+      "path": "cases/unroll_newline",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected 'for', got 'newline'",
+      "diagnostic_position": {
+        "offset": 33,
+        "line": 2,
+        "column": 21
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "unroll_do_next_line",
+      "category": "unroll_error",
+      "path": "cases/unroll_do_next_line",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "The body of a 'do' must be on the same line as the for statement",
+      "diagnostic_position": {
+        "offset": 53,
+        "line": 3,
+        "column": 2
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "unroll_three_bindings",
+      "category": "unroll_error",
+      "path": "cases/unroll_three_bindings",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected either 1 or 2 identifiers",
+      "diagnostic_position": {
+        "offset": 34,
+        "line": 2,
+        "column": 22
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "unroll_binding_expression",
+      "category": "unroll_error",
+      "path": "cases/unroll_binding_expression",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected 'identifier', got '('",
+      "diagnostic_position": {
+        "offset": 38,
+        "line": 2,
+        "column": 26
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "unroll_binding_selector",
+      "category": "unroll_error",
+      "path": "cases/unroll_binding_selector",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected 'in', got '.'",
+      "diagnostic_position": {
+        "offset": 39,
+        "line": 2,
+        "column": 27
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "unroll_trailing_binding",
+      "category": "unroll_error",
+      "path": "cases/unroll_trailing_binding",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected 'identifier', got 'in'",
+      "diagnostic_position": {
+        "offset": 41,
+        "line": 2,
+        "column": 29
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "unroll_bare_for",
+      "category": "unroll_error",
+      "path": "cases/unroll_bare_for",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected 'identifier', got '{'",
+      "diagnostic_position": {
+        "offset": 38,
+        "line": 2,
+        "column": 26
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "unroll_c_header",
+      "category": "unroll_error",
+      "path": "cases/unroll_c_header",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected 'in', got ':'",
+      "diagnostic_position": {
+        "offset": 39,
+        "line": 2,
+        "column": 27
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "unroll_missing_for",
+      "category": "unroll_error",
+      "path": "cases/unroll_missing_for",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected 'for', got 'identifier'",
+      "diagnostic_position": {
+        "offset": 34,
+        "line": 2,
+        "column": 22
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "unroll_reverse",
+      "category": "unroll_error",
+      "path": "cases/unroll_reverse",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "#reverse can only be applied to a 'for in' statement",
+      "diagnostic_position": {
+        "offset": 26,
+        "line": 2,
+        "column": 14
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "unroll_foreign",
+      "category": "unroll_error",
+      "path": "cases/unroll_foreign",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "You cannot use a block statement in the file scope",
+      "diagnostic_position": {
+        "offset": 57,
+        "line": 2,
+        "column": 45
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "unroll_generic_binding",
+      "category": "unroll_error",
+      "path": "cases/unroll_generic_binding",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected either 1 or 2 identifiers",
+      "diagnostic_position": {
+        "offset": 35,
+        "line": 2,
+        "column": 23
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "unroll_inactive_binding",
+      "category": "unroll_error",
+      "path": "cases/unroll_inactive_binding",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected either 1 or 2 identifiers",
+      "diagnostic_position": {
+        "offset": 46,
+        "line": 2,
+        "column": 34
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "unroll_unused_input",
+      "category": "unroll_error",
+      "path": "cases/unroll_unused_input",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Undeclared name: unknown",
+      "diagnostic_position": {
+        "offset": 40,
+        "line": 2,
+        "column": 28
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "unroll_slice",
+      "category": "unroll_error",
+      "path": "cases/unroll_slice",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot iterate over 'a' of type '[]int'",
+      "diagnostic_position": {
+        "offset": 57,
+        "line": 2,
+        "column": 45
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "unroll_map",
+      "category": "unroll_error",
+      "path": "cases/unroll_map",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot iterate over 'a' of type 'map[int]int'",
+      "diagnostic_position": {
+        "offset": 59,
+        "line": 2,
+        "column": 47
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "unroll_factor_zero",
+      "category": "unroll_error",
+      "path": "cases/unroll_factor_zero",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected a constant integer >= 1 for #unroll",
+      "diagnostic_position": {
+        "offset": 34,
+        "line": 2,
+        "column": 22
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "unroll_factor_negative",
+      "category": "unroll_error",
+      "path": "cases/unroll_factor_negative",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected a constant integer >= 1 for #unroll",
+      "diagnostic_position": {
+        "offset": 34,
+        "line": 2,
+        "column": 22
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "unroll_factor_bool",
+      "category": "unroll_error",
+      "path": "cases/unroll_factor_bool",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected a constant integer for #unroll",
+      "diagnostic_position": {
+        "offset": 34,
+        "line": 2,
+        "column": 22
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "unroll_factor_variable",
+      "category": "unroll_error",
+      "path": "cases/unroll_factor_variable",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected a constant integer for #unroll",
+      "diagnostic_position": {
+        "offset": 39,
+        "line": 2,
+        "column": 27
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "unroll_factor_generic_called",
+      "category": "unroll_error",
+      "path": "cases/unroll_factor_generic_called",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected a constant integer for #unroll",
+      "diagnostic_position": {
+        "offset": 35,
+        "line": 2,
+        "column": 23
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "unroll_empty_inactive",
+      "category": "unroll_error",
+      "path": "cases/unroll_empty_inactive",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "#unroll expected at least 1 argument, got 0",
+      "diagnostic_position": {
+        "offset": 46,
+        "line": 2,
+        "column": 34
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "unroll_missing_in",
+      "category": "unroll_error",
+      "path": "cases/unroll_missing_in",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected 'in', got 'identifier'",
+      "diagnostic_position": {
+        "offset": 40,
+        "line": 2,
+        "column": 28
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "unroll_input_membership",
+      "category": "unroll_error",
+      "path": "cases/unroll_input_membership",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected '{', got 'in'",
+      "diagnostic_position": {
+        "offset": 45,
+        "line": 2,
+        "column": 33
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "unroll_foreign_do",
+      "category": "unroll_error",
+      "path": "cases/unroll_foreign_do",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "You cannot use a simple statement in the file scope",
+      "diagnostic_position": {
+        "offset": 61,
+        "line": 2,
+        "column": 49
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "unroll_factor_runtime",
+      "category": "unroll_error",
+      "path": "cases/unroll_factor_runtime",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Interval expressions must be constant",
+      "diagnostic_position": {
+        "offset": 78,
+        "line": 3,
+        "column": 48
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "unroll_continue_runtime",
+      "category": "unroll_error",
+      "path": "cases/unroll_continue_runtime",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'continue' only allowed in non-inline loops",
+      "diagnostic_position": {
+        "offset": 84,
+        "line": 3,
+        "column": 54
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "unroll_break_runtime",
+      "category": "unroll_error",
+      "path": "cases/unroll_break_runtime",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'break' only allowed in non-inline loops or 'switch' statements",
+      "diagnostic_position": {
+        "offset": 84,
+        "line": 3,
+        "column": 54
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "unroll_constant_empty_check",
+      "category": "unroll_error",
+      "path": "cases/unroll_constant_empty_check",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Undeclared name: unknown",
+      "diagnostic_position": {
+        "offset": 64,
+        "line": 3,
+        "column": 40
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "unroll_zero_body",
+      "category": "unroll_error",
+      "path": "cases/unroll_zero_body",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Undeclared name: unknown",
+      "diagnostic_position": {
+        "offset": 56,
+        "line": 2,
+        "column": 44
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "unroll_two_bindings",
+      "category": "unroll_error",
+      "path": "cases/unroll_two_bindings",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected 1 expression",
+      "diagnostic_position": {
+        "offset": 57,
+        "line": 2,
+        "column": 45
+      },
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "control_directive_partial_switch",
       "category": "control_directives",
       "path": "cases/control_directive_partial_switch",

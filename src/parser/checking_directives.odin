@@ -138,7 +138,7 @@ expression_checking_phase :: proc(data: ^Expression_Data, frame: ^Expression_Fra
 	if target != 0 {
 		node := data.nodes[target - 1].node
 		#partial switch node.kind {
-		case .Block_Statement, .If_Statement, .When_Statement, .For_Statement, .Range_For_Statement,
+		case .Block_Statement, .If_Statement, .When_Statement, .For_Statement, .Range_For_Statement, .Unroll_For_Statement,
 		     .Switch_Statement, .Type_Switch_Statement, .Return_Statement, .Defer_Statement, .Assignment_Statement:
 			valid = statement
 		case .Local_Declaration, .Foreign_Value_Declaration:

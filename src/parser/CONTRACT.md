@@ -401,6 +401,48 @@ structure. Missing children are omitted instead of creating invalid spans.
 Findings `PAR025` through `PAR029` distinguish missing types, trailing type tokens,
 brackets, explicit capacity separators, and destination parentheses.
 
+## Unroll iteration statements
+
+Statement entry retains '#unroll' with optional parenthesized arguments, 'for',
+zero to two plain binding names, 'in', an iteration input, and a braced/'do' body.
+`Unroll_For_Statement` has hash `Operator`, directive `Name`, optional
+`Argument_List`, 'for' operator, optional `Name_List`, 'in' operator, input, and
+body in source order. Zero bindings are written syntax; no discard name is invented.
+It is distinct from ordinary iteration, not a parsed request to expand code.
+
+Explicit parentheses require at least one argument. Commas separate arguments;
+one trailing comma and a final synthetic newline before ')' are permitted. Ordinary
+value expressions and `Named_Argument` roles retain order. Named keys require plain
+identifiers; their applicability, count, constness, and values remain semantic.
+Arguments do not inherit iteration range permission. `PAR128` covers list/closer/
+empty/separator constraints; `PAR129` identifies invalid named keys. `PAR130`
+identifies a missing 'for', `PAR131` invalid/count/trailing bindings, and `PAR132`
+missing 'in' or input. Recovery can omit children with findings and retains all
+written names even when their count is invalid.
+
+Iteration input has local range/header/membership context: ranges are permitted,
+top-level 'in' stops the input, and grouping/calls/subscripts establish their own
+value rules. Composite inputs require grouping before body braces. Shared body
+construction preserves braced/'do' roles and existing findings. A 'do' body is
+anchored to the actual 'for' token's line, independently of multiline arguments.
+Foreign file placement checks the unroll body, including 'do'. Loop/conditional
+'do' validation follows explicit wrapper targets so checking directives cannot
+hide blocks or empty statements from body constraints. Direct foreign-item,
+attribute, checking-policy, and defer constraints remain separate. Checking policies
+can attach to unroll loops, while '#reverse' cannot. Label/value/type/header forms
+that do not enter this production retain their existing opaque obligations.
+
+Existing four-allocation iterative scratch, capacity bounds, call-only borrows,
+exact measurement, failure-atomic node/message publication, deterministic recovery,
+allocation-free calls, and cancellation rules apply. No API, owner, import allowance,
+host default, compile-time evaluation, loop expansion, or hidden context is added.
+Unknown children hand off the whole selection, discard provisional findings, and
+preserve prior errors. Nested procedure bodies remain counted independent regions.
+Semantic checking owns unroll amount/argument policy, constant intervals, collection
+capabilities, specialization, branch restrictions, and evaluation/expansion timing.
+Default reachability/DCE preserves required input/body checking, including empty
+iterations, input evaluation, per-iteration defer effects, traps, and explicit roots.
+
 ## Partial literals and control directives
 
 Statement entry recognizes '#partial' before a value/type switch and '#reverse'
@@ -456,7 +498,7 @@ newline/range/header/membership/suffix boundaries and then reporting applicabili
 The four policies require statement attachments, so calls, indices, literals,
 parenthesized values, and other value operands do not become valid policy targets.
 
-Permitted statement targets are blocks, 'if', 'when', both 'for' forms, both
+Permitted statement targets are blocks, 'if', 'when', ordinary and unroll 'for' forms, both
 'switch' forms, return, defer, assignment, and mutable declarations. Written
 initializer colons distinguish constants without resolving values or types.
 Labels and attribute attachments remain explicit wrappers; producer checks follow

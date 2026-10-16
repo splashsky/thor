@@ -88,6 +88,15 @@ An empty reverse loop still receives required body checking. See
 literal count/all-or-none rules remain separate from eager shape checks and from
 generic/inactive-branch timing. Default liveness must preserve each distinction.
 
+Unroll fixtures distinguish eager argument/binding syntax from specialization-
+dependent amount, input, and branch checks. A valid empty constant array still
+receives body checking. Named arguments can be skipped under inactive 'when' or
+unused generic bodies while empty parentheses and excessive bindings are rejected.
+Runtime cases retain one-time array/slice-producing calls, values/indices, Unicode
+iteration, count remainders, and per-iteration defer effects. See `unroll-loops.md`.
+Keep expansion instances and their input/checking provenance explicit; a static
+trip count or unroll spelling is not permission to discard validation or effects.
+
 ## Current sequencing
 
 Source, diagnostics, raw lexing, parser input normalization, and exact literal

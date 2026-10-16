@@ -113,6 +113,15 @@ context without resolved coverage, collection capability, initialization values,
 checking flags, control-flow edges, or retention/removal permission. Nested bodies
 and independent artifacts do not share policy state.
 
+`Unroll_For_Statement` has hash `Operator`, directive `Name`, optional
+`Argument_List`, 'for' operator, optional binding `Name_List`, 'in' operator,
+iteration input, and body. Its argument list is independent of call syntax;
+named entries use ordinary `Named_Argument` roles. An empty explicit list can
+remain with producer findings, distinct from absent parentheses. Bindings contain
+written names without fabricated discards. Recovery can omit missing children.
+The node retains raw origins and artifact-local roles without an expansion amount,
+iteration instances, evaluated bounds, branch edges, or liveness decisions.
+
 Expression nodes preserve written operand order. `Identifier_Expression` and
 `Literal_Expression` are leaves; their tokens retain raw origins and spelling.
 `Operator` holds exactly the operator token selected by the parser.

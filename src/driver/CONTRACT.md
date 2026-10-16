@@ -49,6 +49,16 @@ control flow, and a reverse loop cannot erase input/body checking or dictate an
 effect schedule from spelling alone. Preserve unmatched continuation, input/index/
 initializer effects, labels, defer order, traps, and roots before default DCE.
 
+Unroll bodies retain argument, binding, input, body, and nested-region roles as a
+distinct iteration artifact. The driver associates it with its original body range
+without sharing tree-local IDs or inferring an expansion schedule. Argument/bound/
+body literals decode through authentic origins into independent caller buffers
+that survive source/tree/scratch cleanup. Grammar and literal findings remain
+separate from amount/argument policy, constant intervals, collection capability,
+generic instantiation, and unroll-specific branch validation. Required checking
+of empty inputs/bodies, one-time input evaluation, iteration values/indices, defer
+effects, traps, and roots must remain explicit before expansion or default DCE.
+
 Foreign outline regions, including attributed attachments, can be consumed through
 the explicit foreign-declaration entry using their exact source/span/full-stream
 range. The result belongs to a separate immutable tree with its own IDs and

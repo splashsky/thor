@@ -48,7 +48,7 @@ foreign_file_statement :: proc(data: ^Expression_Data, frame: ^Expression_Frame,
 	scope := frame.statement.scope
 	if scope != .Foreign_File && scope != .Foreign_When_File {return}
 	#partial switch kind {
-	case .Kw_If, .Kw_For, .Kw_Switch, .Kw_Return, .Kw_Defer, .Open_Brace:
+	case .Kw_If, .Kw_For, .Kw_Switch, .Kw_Return, .Kw_Defer, .Open_Brace, .Kw_Do:
 		expression_message(data, "PAR117", "This statement cannot appear at file scope.", "Put executable statements inside a procedure.")
 	}
 }

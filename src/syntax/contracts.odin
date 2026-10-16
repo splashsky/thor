@@ -147,6 +147,7 @@ Kind :: enum {
 	Checking_Statement,
 	Control_Directive_Statement,
 	Partial_Expression,
+	Unroll_For_Statement,
 	Invalid,
 }
 

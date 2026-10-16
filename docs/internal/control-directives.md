@@ -87,7 +87,8 @@ or direct machine emitter.
 
 ## Next sequence
 
-Expand unroll and call-policy directives, file declaration grammar, and complex
+Unroll iteration is covered in `unroll-loops.md`.
+Expand call-policy directives, file declaration grammar, and complex
 mixed fields before complete compilation-unit authorization. Establish owned
 semantic values, explicit checking/input provenance, typed IR with default
 first-class reachability/DCE, and a selected target/ABI before machine encoding.

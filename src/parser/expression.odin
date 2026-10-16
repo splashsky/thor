@@ -39,6 +39,7 @@ Expression_Phase :: enum {
 	Statement_Directive_Call,
 	Checking_Value, Checking_Statement,
 	Control_Statement, Partial_Value,
+	Unroll_Argument_Next, Unroll_Argument, Unroll_Argument_Value, Unroll_Input, Unroll_Body,
 	Switch_Initial, Switch_Value, Switch_Binding_Value,
 	Switch_Next, Switch_Case_Value, Switch_Body_Next, Switch_Body_Append, Switch_Recovery,
 }
@@ -66,6 +67,7 @@ Expression_Frame :: struct {
 	type_directive: Type_Directive_Frame,
 	checking: Checking_Frame,
 	control: Control_Directive_Frame,
+	unroll: Unroll_Frame,
 }
 
 @(private="package")
@@ -247,6 +249,7 @@ expression_parse :: proc(data: ^Expression_Data, snapshot: source.Snapshot) {
 		if expression_loop_phase(data, frame, kind, snapshot) {continue}
 		if expression_conditional_phase(data, frame, kind, snapshot) {continue}
 		if expression_attribute_phase(data, frame, kind) {continue}
+		if expression_unroll_phase(data, frame, kind, snapshot) {continue}
 		if expression_control_directive_phase(data, frame, kind, snapshot) {continue}
 		if expression_checking_phase(data, frame, kind, snapshot) {continue}
 		if expression_basic_directive_statement(data, frame, kind, snapshot) {continue}

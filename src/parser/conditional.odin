@@ -104,8 +104,9 @@ conditional_body_result :: proc(data: ^Expression_Data, frame: ^Expression_Frame
 	c := &frame.conditional
 	child := data.returned
 	if c.do_operator == 0 {return child}
-	if child != 0 {
-		kind := data.nodes[child - 1].node.kind
+	target := statement_policy_target(data, child)
+	if target != 0 {
+		kind := data.nodes[target - 1].node.kind
 		if kind == .Block_Statement || kind == .Empty_Statement {
 			expression_message(data, "PAR060", "A 'do' body needs one non-empty statement rather than a block.", "Remove 'do' before a block, or write a statement after it.", c.anchor)
 		}

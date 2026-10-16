@@ -156,6 +156,11 @@ establishes coverage/return completion, collection capability, omitted literal
 values, checking timing, iteration/input effects, and defer order before lowering
 or default liveness. Written 'partial' does not prove exhaustive control flow or
 waive unrelated initialization constraints.
+Unroll iteration has distinct argument/binding/input/body syntax. Grammar performs
+no expansion or compile-time bound evaluation; semantic checking establishes amount,
+collection capability, branch applicability, specialization, and required checking
+before lowering. Empty iteration cannot alone justify skipping body validation.
+Input evaluation and per-iteration effects/defer scopes remain explicit for default DCE.
 Labels retain separate declaration and whole-construct attachment nodes, with
 independent branch-name provenance. Syntax creates no name table or target edges;
 semantic analysis resolves namespaces, scope/procedure boundaries, applicability,

@@ -65,7 +65,9 @@ loop_body_start :: proc(data: ^Expression_Data, frame: ^Expression_Frame, snapsh
 		l.do_operator = expression_node(data, .Operator, data.position, data.position + 1)
 		data.position += 1
 		l.body_start = data.position
-		anchor, _ := source.locate(snapshot, data.tokens[frame.start].span.start)
+		anchor_token := frame.start
+		if l.operator != 0 {anchor_token = int(data.nodes[l.operator - 1].node.tokens.start)}
+		anchor, _ := source.locate(snapshot, data.tokens[anchor_token].span.start)
 		body, _ := source.locate(snapshot, data.tokens[data.position].span.start)
 		if anchor.line != body.line {
 			expression_message(data, "PAR059", "A loop's 'do' body must start on the same line as 'for'.", "Move the statement to that line, or use a body in braces.")
@@ -101,6 +103,21 @@ loop_after_condition :: proc(data: ^Expression_Data, frame: ^Expression_Frame, s
 		frame.phase = .Loop_Post
 		statement_push(data, true, false, true, frame.statement.scope)
 	}
+}
+
+@(private="package", require_results)
+loop_body_node :: proc(data: ^Expression_Data, frame: ^Expression_Frame) -> int {
+	l := &frame.loop
+	body := data.returned
+	if l.do_operator != 0 {
+		target := statement_policy_target(data, body)
+		if target != 0 && (data.nodes[target - 1].node.kind == .Block_Statement || data.nodes[target - 1].node.kind == .Empty_Statement) {
+			expression_message(data, "PAR060", "A 'do' body needs one non-empty statement rather than a block.", "Remove 'do' before a block, or write a statement after it.", l.body_start)
+		}
+		children := [?]int{l.do_operator, body}
+		body = expression_node(data, .Do_Body, l.do_start, data.position, children[:])
+	}
+	return body
 }
 
 @(private="package", require_results)
@@ -153,14 +170,7 @@ expression_loop_phase :: proc(data: ^Expression_Data, frame: ^Expression_Frame, 
 		loop_body_start(data, frame, snapshot)
 		return true
 	case .Loop_Body:
-		body := data.returned
-		if l.do_operator != 0 {
-			if body != 0 && (data.nodes[body - 1].node.kind == .Block_Statement || data.nodes[body - 1].node.kind == .Empty_Statement) {
-				expression_message(data, "PAR060", "A 'do' body needs one non-empty statement rather than a block.", "Remove 'do' before a block, or write a statement after it.", l.body_start)
-			}
-			children := [?]int{l.do_operator, body}
-			body = expression_node(data, .Do_Body, l.do_start, data.position, children[:])
-		}
+		body := loop_body_node(data, frame)
 		children := [?]int{l.operator, l.initializer, l.first_separator, l.condition, l.second_separator, l.post, l.iteration, body}
 		node := expression_node(data, .Range_For_Statement if l.iteration != 0 else .For_Statement, frame.start, data.position, children[:])
 		expression_finish(data, node)

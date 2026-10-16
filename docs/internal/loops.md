@@ -36,7 +36,8 @@ inner operands and 'do' reuse existing findings. Recovery preserves storage
 invariants without turning malformed syntax into success.
 
 Reverse iteration and its label placement are covered in `control-directives.md`.
-Other opaque directives (including unroll), foreign/import forms,
+Unroll iteration grammar and its distinct checking policy are covered in `unroll-loops.md`.
+Other opaque directives, foreign/import forms,
 and other opaque productions retain whole-body handoff. Prior errors survive;
 provisional nodes/findings are discarded and one grammar obligation remains.
 Parsed loop artifacts can retain additional nested procedure-body obligations.
