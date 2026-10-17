@@ -266,8 +266,13 @@ shape quoting the source spelling, typed mismatches take the
 N`, slice order drops its period, switch mismatch gains its period,
 and slice bounds take driver spellings. Seventeen declaration,
 six return, and six switch tests with named-enum pins; semantic
-suite 145/145 with four new corpus regressions (892 cases).
-Polymorphism, builtins, and foreign stay open.
+suite 145/145 with four new corpus regressions (892 cases). Whole
+floats convert silently wherever integers convert via exact rational
+division, with canonical integer folds in bounds and shifts, float
+shift folding, and driver-quoted shift diagnostics; semantic suite
+147/147 with one new corpus regression (894 cases). Procedure-group
+multi-line diagnostics, polymorphism, builtins, and foreign stay
+open.
 
 - [ ] Check expression types, operators, implicit conversions, selectors,
   addressability, dereference, index/slice/matrix operations, casts/transmutes,

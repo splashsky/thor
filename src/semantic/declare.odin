@@ -203,7 +203,7 @@ check_assign :: proc(artifact: Artifact, targets: []Assign_Target, values: []Dec
 			_ = convert_declare_value(artifact, data, goal, targets[i].type_spelling, side, values[i], .Assignment, {}, description, scratch, &state)
 			continue
 		}
-		if compound_error := check_compound_value(artifact, data, goal, targets[i].type_spelling, side, values[i], targets[i].span, op, op_span, description, scratch, &state); compound_error != .None {
+		if compound_error := check_compound_value(artifact, data, goal, targets[i].type_spelling, side, values[i], targets[i].name, targets[i].span, op, op_span, description, scratch, &state); compound_error != .None {
 			return state.diagnostics, compound_error
 		}
 	}
@@ -335,7 +335,7 @@ fold_or_spelling :: proc "contextless" (folded, spelling: string) -> string {
 // slice's string and shift rules. Shifts convert the amount before
 // checking the target, mirroring binary shifts.
 @(private="package", require_results)
-check_compound_value :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Type_ID, goal_spelling: string, side: Side, value: Declare_Value, target_span: source.Span, op: Assign_Op, op_span: source.Span, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> Error {
+check_compound_value :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Type_ID, goal_spelling: string, side: Side, value: Declare_Value, target_name: string, target_span: source.Span, op: Assign_Op, op_span: source.Span, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> Error {
 	info, info_error := type_info(artifact, goal)
 	if info_error != .None {
 		return info_error
@@ -351,10 +351,10 @@ check_compound_value :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Typ
 			return .None
 		}
 		if info.kind != .Integer {
-			emit_shifted(state, target_span)
+			emit_shifted(state, target_span, target_name, {})
 			return .None
 		}
-		_, _, _, _, shift_error := check_shift_count(side, value.span, description, scratch, state, false)
+		_, _, _, _, shift_error := check_shift_count(side, value.span, value.spelling, description, scratch, state, true)
 		if shift_error != .None {
 			return shift_error
 		}

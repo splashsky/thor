@@ -441,17 +441,42 @@ check_bound_value :: proc(side: Side, span: source.Span, spelling: string, descr
 		if !side.has_text {
 			return "", true
 		}
-		rendered := make([]u8, len(side.text) + 8, scratch)
-		if rendered == nil {
+		_, whole_error := const_to_integer(side.text, true, 0, description, scratch)
+		if whole_error == .Overflow {
+			emit_bound_numeric(state, span, spelling, side.text, scratch)
+			return "", false
+		}
+		if whole_error == .Truncates {
+			rendered := make([]u8, len(side.text) + 8, scratch)
+			if rendered == nil {
+				state.exhausted = true
+				return "", false
+			}
+			shown, shown_error := const_render_truncation(side.text, rendered)
+			if shown_error != .None {
+				return "", false
+			}
+			emit_truncated_index(state, span, spelling, shown)
+			return "", false
+		}
+		if whole_error != .None {
+			return "", false
+		}
+		if state.text_used + 32 > len(state.text) {
 			state.exhausted = true
 			return "", false
 		}
-		shown, shown_error := const_render_truncation(side.text, rendered)
-		if shown_error != .None {
+		canonical, canonical_error := const_whole_text(side.text, state.text[state.text_used:state.text_used + 32], scratch)
+		if canonical_error != .None {
+			emit_bound_numeric(state, span, spelling, side.text, scratch)
 			return "", false
 		}
-		emit_truncated_index(state, span, spelling, shown)
-		return "", false
+		state.text_used += len(canonical)
+		if len(canonical) > 0 && canonical[0] == '-' {
+			emit_negative_index(state, span, spelling, canonical)
+			return "", false
+		}
+		return canonical, true
 	case .Untyped_Bool, .Untyped_String:
 		if !side.has_text {
 			return "", true

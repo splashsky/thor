@@ -163,7 +163,16 @@ cast_to_integer :: proc(artifact: Artifact, goal: Type_ID, signed: bool, bits: u
 		if value_error != .None {
 			return {}, state.diagnostics, value_error
 		}
-		recorded, recorded_error := artifact_constant_integer(artifact, goal, side.text)
+		if state.text_used + 32 > len(state.text) {
+			state.exhausted = true
+			return {}, state.diagnostics, .None
+		}
+		canonical, canonical_error := const_whole_text(side.text, state.text[state.text_used:state.text_used + 32], scratch)
+		if canonical_error != .None {
+			return {}, state.diagnostics, canonical_error
+		}
+		state.text_used += len(canonical)
+		recorded, recorded_error := artifact_constant_integer(artifact, goal, canonical)
 		if recorded_error != .None {
 			return {}, state.diagnostics, recorded_error
 		}

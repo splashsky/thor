@@ -35,9 +35,10 @@ period (`Parameter 'b' of type 'i32' is missing in procedure
 call`). Untyped constants convert with representability
 enforced: integers and floats widen within and across domains with
 overflow rejected (overflow takes the numeric shape with the violated
-bound), rationals fail as truncation quoting the argument spelling
-with the fold after `got` (`'3.0 / 2' truncated to 'i32', got
-3.0/2`), other untyped mismatches take the same `got` shape
+bound), fractional rationals fail as truncation quoting the argument
+spelling with the fold after `got` (`'3.0 / 2' truncated to 'i32', got
+3.0/2`), whole rationals convert silently, other untyped mismatches
+take the same `got` shape
 (`Cannot convert '"a"' to 'int' from 'untyped string', got "a"`),
 booleans and strings pass only into their own domain, and untyped
 values fail into enums with the legacy shape quoting the argument

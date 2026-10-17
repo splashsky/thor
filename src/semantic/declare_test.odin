@@ -203,6 +203,33 @@ declares_reject_enum_mismatches :: proc(t: ^testing.T) {
 }
 
 @(test)
+declares_accept_whole_floats :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	int_type := operator_int(t, artifact, true, 0)
+	if int_type == 0 {
+		return
+	}
+	diagnostics: declare_case
+	names := [?]Declare_Name{{name = "z"}}
+	four, _ := artifact_constant_rational(artifact, 0, "4/2")
+	half := [?]Declare_Value{{value = Operand{constant = four}, spelling = "4.0/2", folded = "4/2"}}
+	half_types := [?]Type_ID{0}
+	half_found, half_error := check_declare(artifact, names[:], int_type, "int", half[:], false, false, {}, declare_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:], half_types[:])
+	testing.expect_value(t, half_error, Error.None)
+	testing.expect_value(t, half_found, 0)
+	pair_diagnostics: declare_case
+	two, _ := artifact_constant_rational(artifact, 0, "20/10")
+	entire := [?]Declare_Value{{value = Operand{constant = two}, spelling = "2.0", folded = "20/10"}}
+	entire_types := [?]Type_ID{0}
+	entire_found, entire_error := check_declare(artifact, names[:], int_type, "int", entire[:], false, false, {}, declare_description(), scratch, pair_diagnostics.messages[:], pair_diagnostics.labels[:], pair_diagnostics.text[:], entire_types[:])
+	testing.expect_value(t, entire_error, Error.None)
+	testing.expect_value(t, entire_found, 0)
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
 declares_zero_initialize :: proc(t: ^testing.T) {
 	scratch := context.allocator
 	artifact, _ := create_artifact(context.allocator)
@@ -402,20 +429,26 @@ assigns_compound_shifts :: proc(t: ^testing.T) {
 	testing.expect_value(t, range_error, Error.None)
 	testing.expect_value(t, range_found, 1)
 	testing.expect_value(t, range_diagnostics.messages[0].code, "SEM009")
-	testing.expect_value(t, range_diagnostics.messages[0].message, "Shift amount '2000' must be <= 1024.")
+	testing.expect_value(t, range_diagnostics.messages[0].message, "Shift amount '2000' must be <= 1024")
 	word_diagnostics: declare_case
 	word := [?]Assign_Target{declare_target("s", string_type, true)}
 	word_found, word_error := check_assign(artifact, word[:], one[:], false, .Shl, {}, {}, declare_description(), scratch, word_diagnostics.messages[:], word_diagnostics.labels[:], word_diagnostics.text[:])
 	testing.expect_value(t, word_error, Error.None)
 	testing.expect_value(t, word_found, 1)
-	testing.expect_value(t, word_diagnostics.messages[0].message, "Shifted operand must be an integer.")
+	testing.expect_value(t, word_diagnostics.messages[0].message, "Shifted operand 's' must be an integer")
 	float_diagnostics: declare_case
 	half, _ := artifact_constant_rational(artifact, 0, "3/2")
-	fraction := [?]Declare_Value{{value = Operand{constant = half}}}
+	fraction := [?]Declare_Value{{value = Operand{constant = half}, spelling = "1.5", folded = "3.0/2"}}
 	float_found, float_error := check_assign(artifact, counter[:], fraction[:], false, .Shl, {}, {}, declare_description(), scratch, float_diagnostics.messages[:], float_diagnostics.labels[:], float_diagnostics.text[:])
 	testing.expect_value(t, float_error, Error.None)
 	testing.expect_value(t, float_found, 1)
-	testing.expect_value(t, float_diagnostics.messages[0].message, "Shift amount '3/2' must be <= 1024.")
+	testing.expect_value(t, float_diagnostics.messages[0].message, "'1.5' truncated to 'uint', got 3.0/2")
+	whole_diagnostics: declare_case
+	pair, _ := artifact_constant_rational(artifact, 0, "20/10")
+	two := [?]Declare_Value{{value = Operand{constant = pair}, spelling = "2.0", folded = "20/10"}}
+	whole_found, whole_error := check_assign(artifact, counter[:], two[:], false, .Shl, {}, {}, declare_description(), scratch, whole_diagnostics.messages[:], whole_diagnostics.labels[:], whole_diagnostics.text[:])
+	testing.expect_value(t, whole_error, Error.None)
+	testing.expect_value(t, whole_found, 0)
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
 }
 

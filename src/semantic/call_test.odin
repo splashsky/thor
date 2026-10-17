@@ -257,6 +257,25 @@ calls_reject_enum_and_fraction_arguments :: proc(t: ^testing.T) {
 }
 
 @(test)
+calls_accept_whole_floats :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	i32 := operator_int(t, artifact, true, 32)
+	take_int := call_proc(t, artifact, {"x"}, {i32}, {}, 0)
+	if i32 == 0 || take_int == 0 {
+		return
+	}
+	diagnostics: call_case
+	four, _ := artifact_constant_rational(artifact, 0, "4/2")
+	whole := [?]Call_Argument{{value = Operand{constant = four}, spelling = "4.0/2", folded = "4/2"}}
+	_, found, check_error := check_call(artifact, take_int, "take", whole[:], {}, nil, call_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 0)
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
 calls_fill_parameter_defaults :: proc(t: ^testing.T) {
 	scratch := context.allocator
 	artifact, _ := create_artifact(context.allocator)

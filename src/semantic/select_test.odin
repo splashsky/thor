@@ -195,6 +195,23 @@ indexes_arrays_with_bounds :: proc(t: ^testing.T) {
 	moved, _, moved_error := check_index(artifact, Operand{type = array}, cursor, {}, "i", "", "", "", select_description(), scratch, runtime_diagnostics.messages[:], runtime_diagnostics.labels[:], runtime_diagnostics.text[:])
 	testing.expect_value(t, moved_error, Error.None)
 	testing.expect_value(t, moved.type, i32)
+	entire_diagnostics: select_case
+	two, _ := artifact_constant_rational(artifact, 0, "20/10")
+	entire, _, entire_error := check_index(artifact, Operand{type = array}, Operand{constant = two}, {}, "2.0", "", "", "", select_description(), scratch, entire_diagnostics.messages[:], entire_diagnostics.labels[:], entire_diagnostics.text[:])
+	testing.expect_value(t, entire_error, Error.None)
+	testing.expect_value(t, entire.type, i32)
+	far_diagnostics: select_case
+	nine, _ := artifact_constant_rational(artifact, 0, "90/10")
+	_, far_found, far_error := check_index(artifact, Operand{type = array}, Operand{constant = nine}, {}, "9.0", "", "", "", select_description(), scratch, far_diagnostics.messages[:], far_diagnostics.labels[:], far_diagnostics.text[:])
+	testing.expect_value(t, far_error, Error.None)
+	testing.expect_value(t, far_found, 1)
+	testing.expect_value(t, far_diagnostics.messages[0].message, "Index '9.0' is out of bounds range 0..<3, got 9")
+	under_diagnostics: select_case
+	neg_two, _ := artifact_constant_rational(artifact, 0, "-20/10")
+	_, under_found, under_error := check_index(artifact, Operand{type = array}, Operand{constant = neg_two}, {}, "-2.0", "", "", "", select_description(), scratch, under_diagnostics.messages[:], under_diagnostics.labels[:], under_diagnostics.text[:])
+	testing.expect_value(t, under_error, Error.None)
+	testing.expect_value(t, under_found, 1)
+	testing.expect_value(t, under_diagnostics.messages[0].message, "Index '-2.0' cannot be a negative value, got -2")
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
 }
 

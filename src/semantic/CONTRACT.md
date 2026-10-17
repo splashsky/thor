@@ -85,10 +85,14 @@ and typed clashes mismatch. String constants hold raw bytes; `+` over
 two strings concatenates, every comparison folds byte-wise, and all
 other string spellings unify like booleans with double-quoted value
 rendering. String constant pool text is the unquoted value; drivers
-render folded string spellings with their quotes. Binary violations
-report `SEM009` and unary violations `SEM010`; diagnostic wording
-that quotes reference source or type spellings is a documented delta
-in `operator-checking.md`.
+render folded string spellings with their quotes. Rational pool texts
+are integer pairs with a denominator above one; drivers normalize
+decimal literals to lowest-terms pairs (`1.5` arrives as `3/2`, whole
+values with a denominator above one such as `20/10`), and the checker
+divides exactly, accepting whole values wherever integers convert.
+Binary violations report `SEM009` and unary violations `SEM010`;
+diagnostic wording that quotes reference source or type spellings is
+a documented delta in `operator-checking.md`.
 
 Selection resolves struct fields through one pointer dereference and
 `using` promotion in edge order, returning the field symbol's type,

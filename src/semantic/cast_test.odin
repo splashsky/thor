@@ -54,6 +54,10 @@ casts_integers_with_representability :: proc(t: ^testing.T) {
 	testing.expect_value(t, fraction_error, Error.None)
 	testing.expect_value(t, fraction_found, 1)
 	testing.expect_value(t, fraction_diagnostics.messages[0].message, "Cannot cast '3/2' as 'i32' from 'untyped float'.")
+	pair, _ := artifact_constant_rational(artifact, 0, "20/10")
+	entire, _, entire_error := check_cast(artifact, i32, Operand{constant = pair}, {}, cast_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, entire_error, Error.None)
+	testing.expect_value(t, entire.type, i32)
 	flowing := Operand{type = i32}
 	runtime_diagnostics: cast_case
 	runtime, _, runtime_error := check_cast(artifact, u8, flowing, {}, cast_description(), scratch, runtime_diagnostics.messages[:], runtime_diagnostics.labels[:], runtime_diagnostics.text[:])

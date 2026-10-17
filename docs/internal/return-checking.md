@@ -24,9 +24,10 @@ plain `got 2`.
 ## Conversion
 
 Matched values convert pairwise with the call slice's shared rules:
-untyped overflow fails with the numeric shape, rationals truncate
-with the `got` shape, other untyped mismatches take the same `got`
-shape, enum goals take the legacy shape, and typed values must match
+untyped overflow fails with the numeric shape, fractional rationals
+truncate with the `got` shape, whole rationals convert silently,
+other untyped mismatches take the same `got` shape, enum goals take
+the legacy shape, and typed values must match
 (`Cannot assign value 'five' of type 'i32' to 'f64' in return
 statement`). Each failing position reports at its own value span,
 so one return can carry several diagnostics.

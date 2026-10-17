@@ -3,7 +3,8 @@
 Reference: `odin` dev-2026-10-nightly:84bc3fc. Probes live outside the
 repo under `/tmp/refbang`, `/tmp/reffloat`, `/tmp/refinf`, `/tmp/refdiv`,
 `/tmp/refmix`–`/tmp/refmix3`, `/tmp/refbools`, `/tmp/refmisc`–`/tmp/refmisc4`,
-`/tmp/refrun`, and `/tmp/op1`–`/tmp/opN`.
+`/tmp/refrun`, `/tmp/op1`–`/tmp/opN`, and `/tmp/refpoly2` (shift-count
+wordings, whole floats, float left-hand sides, cast-whole acceptance).
 
 `src/semantic/operator.odin` checks binary and unary expressions over
 classified `Operand` sides. `check_binary` dispatches on the operator
@@ -54,6 +55,15 @@ The routing follows the typedness of each side:
 Shifts convert untyped boolean sides the same way (`true << 1` and
 `1 << true` both report the untyped-integer conversion); typed boolean
 sides keep the shifted-operand and unsigned-count diagnostics.
+Untyped float left-hand sides shift and fold exactly by scaling the
+rational numerator (`1.5 << 1` folds to `6/2`); typed float
+left-hand sides fail as `Shifted operand 'f' must be an integer`.
+Shift counts take driver spellings on both sides: untyped integers in
+[0, 1024] with negatives named, whole untyped floats in [0, 1024]
+(`2.0` folds a count of 2, `-2.0` and out-of-range wholes fail the
+range), and fractional floats fail the range in binary shifts
+(`Shift amount '1.5' must be <= 1024`) while truncating toward `uint`
+in compound assignment (`'1.5' truncated to 'uint', got 3.0/2`).
 
 ## Strings
 
@@ -101,11 +111,12 @@ view and a type printer the checker does not have yet:
 - `b + 1` reference appends `, got 1` to the conversion: `Cannot
   convert '1' to 'bool' from 'untyped integer', got 1`. Ours uses the
   shared conversion wording without the restated value.
-- Shift amount errors name the operand (`Shift amount '2000' must be
-  <= 1024`, `Shift amount 'k' must be an unsigned integer`,
-  `Shifted operand 's' must be an integer`). Ours quotes canonical
-  value text where the reference quotes source, and renders
-  non-constant values as the bare word value.
+- Shift amount errors quote the driver count spelling
+  (`Shift amount '2000' must be <= 1024`, `Shift amount 'k' must be
+  an unsigned integer`, `Shifted operand 's' must be an integer`),
+  falling back to the rendered value when the driver omits it.
+  Fractional binary counts fail the range rather than truncating,
+  which only compound assignment does.
 - Unary `-`/`+` on booleans name the value (`Operator '-' is not
   allowed with 'true'`). Ours uses the shared numeric-expressions
   wording under `SEM010`.
@@ -114,11 +125,14 @@ view and a type printer the checker does not have yet:
 
 ## Intentional strictness
 
-Constant `1.5 << 1` and `1 << 1.5` pass the reference checker and
-then crash its LLVM backend. Our shift checker rejects float sides
-everywhere instead: shifted-operand for float targets, truncation
-toward `uint` for fractional binary counts, and the range diagnostic
-otherwise.
+Constant `1.5 << 1` passes the reference checker (and folds); the
+historical LLVM-backend crash for it belongs to lowering, not
+checking, and stays out of scope here. Constant `1 << 1.5` fails
+checking with the range diagnostic. Files with several constant
+float shifts flip between range errors and silent folds across
+identical reference runs, so our checker deterministically
+range-checks fractional binary counts and notes the instability;
+single-construct probes are stable and byte-exact.
 
 ## Tests
 

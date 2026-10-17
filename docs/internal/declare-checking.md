@@ -43,7 +43,9 @@ shape with the source spelling quoted first and the folded spelling
 after `got` (`Cannot convert '01' to 'string' from 'untyped
 integer', got 1`); fractional truncation quotes the source spelling
 and shows the canonical form (`'1.50' truncated to 'int', got
-3.0/2`). Untyped integer overflow toward an integer goal takes the
+3.0/2`); whole rationals convert silently (`z: int = 4/2` and
+`w: int = 2.0` both check clean). Untyped integer overflow toward an
+integer goal takes the
 numeric shape with the violated bound (`Cannot convert numeric
 value '300' from 'big' to 'u8' from 'untyped integer'`, detailed
 with `The maximum value that can be represented by 'u8' is '255'`;

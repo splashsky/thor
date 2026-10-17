@@ -44,10 +44,13 @@ with the same `got` tail (`Cannot convert '"a"' to 'int' from
 (pool text stays unquoted; `quoted_index_folded` adds them), every
 other fold echoes verbatim. Out-of-bounds indices carry the fold too
 (`Index '5' is out of bounds range 0..<3, got 5`), as do negative
-ones (`Index '-1' cannot be a negative value, got -1`). Typed integers
-of any width check as-is with exact bounds comparison; every other
-typed index fails as non-integer (`Index 'h' must be an integer, got
-f32`). Non-constant indices check without bounds. Pointers dereference
+ones (`Index '-1' cannot be a negative value, got -1`). Whole
+rationals convert silently with canonical integer folds
+(`a[9.0]` fails as `Index '9.0' is out of bounds range 0..<3, got
+9`). Typed integers of any width check as-is with exact bounds
+comparison; every other typed index fails as non-integer
+(`Index 'h' must be an integer, got f32`). Non-constant indices check
+without bounds. Pointers dereference
 for indexing only onto arrays (`pa[0]` holds, `p[0]` on `^i32` fails
 as `Cannot index 'p' of type '^i32'`), matching the reference.
 

@@ -636,30 +636,6 @@ emit_numeric_arg :: proc(state: ^name_check_state, span: source.Span, spelling, 
 	append_message(state, diagnostic.Message{"SEM015", .Error, span, message, nil, nil, "Pass a value the parameter type can represent."})
 }
 
-@(private="package", require_results)
-compose_truncated_arg :: proc(state: ^name_check_state, shown, spelling: string) -> (string, bool) {
-	before := "'"
-	middle := "' truncated to '"
-	after := "'."
-	need := len(before) + len(shown) + len(middle) + len(spelling) + len(after)
-	if state.text_used + need > len(state.text) {
-		return "", false
-	}
-	at := state.text_used
-	copy(state.text[at:], before)
-	at += len(before)
-	copy(state.text[at:], shown)
-	at += len(shown)
-	copy(state.text[at:], middle)
-	at += len(middle)
-	copy(state.text[at:], spelling)
-	at += len(spelling)
-	copy(state.text[at:], after)
-	at += len(after)
-	state.text_used = at
-	return string(state.text[at - need:at]), true
-}
-
 @(private="package")
 emit_no_match :: proc(state: ^name_check_state, span: source.Span, name: string) {
 	message, message_ok := compose_message(state, "No procedures or ambiguous call for procedure group '", name, "' that match with the given arguments.")

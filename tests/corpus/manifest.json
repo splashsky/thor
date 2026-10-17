@@ -12335,6 +12335,17 @@
       "diagnostic_contains": "Too many arguments for 'add', expected 2 arguments, got 3",
       "diagnostic_position": {"offset": 84, "line": 6, "column": 6},
       "diagnostic_severity": "error"
+    },
+    {
+      "id": "index_whole_float_bound",
+      "category": "expression_rejection",
+      "path": "cases/index_whole_float_bound",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Index '9.0' is out of bounds range 0..<3, got 9",
+      "diagnostic_position": {"offset": 49, "line": 4, "column": 8},
+      "diagnostic_severity": "error"
     }
   ]
 }

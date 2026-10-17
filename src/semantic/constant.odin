@@ -673,17 +673,80 @@ const_render_truncation :: proc(text: string, out: []u8) -> (string, Error) {
 	return string(out[:at]), .None
 }
 
-// Constrains a canonical integer to a signed or unsigned width, resolving
+// Exact integer value of a constant text when it denotes one: integer
+// texts parse directly while rational pairs divide exactly, so `4/2`
+// and `20/10` answer 2. Anything with a nonzero remainder fails as
+// truncation; malformed texts fail with their parse error.
+@(private="package", require_results)
+const_whole_value :: proc(text: string, scratch: mem.Allocator) -> (big.Int, Error) {
+	context.allocator = scratch
+	if const_is_integer(text) {
+		return parse_int(text, scratch)
+	}
+	num, den, parse_error := parse_rational(text, scratch)
+	if parse_error != .None {
+		return {}, parse_error
+	}
+	defer big.int_destroy(&num)
+	defer big.int_destroy(&den)
+	quo: big.Int
+	rem: big.Int
+	if error := trunc_divmod(&quo, &rem, &num, &den, scratch); error != .None {
+		big.int_destroy(&quo)
+		big.int_destroy(&rem)
+		return {}, error
+	}
+	if zero, _ := big.int_is_zero(&rem, scratch); zero {
+		big.int_destroy(&rem)
+		return quo, .None
+	}
+	big.int_destroy(&quo)
+	big.int_destroy(&rem)
+	return {}, .Truncates
+}
+
+// Canonical integer digits for a whole constant value, sign included,
+// rendered into the caller's buffer.
+@(private="package", require_results)
+const_whole_text :: proc(text: string, out: []u8, scratch: mem.Allocator) -> (string, Error) {
+	value, value_error := const_whole_value(text, scratch)
+	if value_error != .None {
+		return "", value_error
+	}
+	defer big.int_destroy(&value)
+	return emit_int(&value, out, scratch)
+}
+
+// Constrains a canonical value to a signed or unsigned width, resolving
 // pointer-sized requests against the target description. Anything outside
 // the range fails as overflow — the reference never wraps or saturates —
-// and rationals fail as truncation, which the checker reports with the
-// rendered value. Returns the value as raw bits.
+// and fractional values fail as truncation, which the checker reports
+// with the rendered value. Whole rationals constrain like integers.
+// Returns the value as raw bits.
 @(require_results)
 const_to_integer :: proc(text: string, signed: bool, bits: u16, description: target.Description, scratch: mem.Allocator) -> (u64, Error) {
 	context.allocator = scratch
 	if !const_is_integer(text) {
-		return 0, .Truncates
+		whole, whole_error := const_whole_value(text, scratch)
+		if whole_error != .None {
+			return 0, whole_error
+		}
+		defer big.int_destroy(&whole)
+		return const_fit_u64(&whole, signed, bits, description, scratch)
 	}
+	value, parse_error := parse_int(text, scratch)
+	if parse_error != .None {
+		return 0, parse_error
+	}
+	defer big.int_destroy(&value)
+	return const_fit_u64(&value, signed, bits, description, scratch)
+}
+
+// Range-checks a parsed integer value against a signed or unsigned
+// width and answers its raw bits, wrapping negatives into two's
+// complement like the integer path always has.
+@(private="package", require_results)
+const_fit_u64 :: proc(value: ^big.Int, signed: bool, bits: u16, description: target.Description, scratch: mem.Allocator) -> (u64, Error) {
 	width := bits
 	if width == 0 {
 		if description.pointer_bits == 0 {
@@ -691,17 +754,12 @@ const_to_integer :: proc(text: string, signed: bool, bits: u16, description: tar
 		}
 		width = description.pointer_bits
 	}
-	value, parse_error := parse_int(text, scratch)
-	if parse_error != .None {
-		return 0, parse_error
-	}
-	defer big.int_destroy(&value)
 	limit, limit_error := width_limit(signed, width, scratch)
 	if limit_error != .None {
 		return 0, limit_error
 	}
 	defer big.int_destroy(&limit)
-	fits, fits_error := in_integer_range(&value, signed, width, &limit, scratch)
+	fits, fits_error := in_integer_range(value, signed, width, &limit, scratch)
 	if fits_error != .None {
 		return 0, fits_error
 	}
@@ -710,7 +768,7 @@ const_to_integer :: proc(text: string, signed: bool, bits: u16, description: tar
 	}
 	magnitude: big.Int
 	defer big.int_destroy(&magnitude)
-	if negative, _ := big.int_is_negative(&value, scratch); negative {
+	if negative, _ := big.int_is_negative(value, scratch); negative {
 		power: big.Int
 		defer big.int_destroy(&power)
 		one: big.Int
@@ -721,10 +779,10 @@ const_to_integer :: proc(text: string, signed: bool, bits: u16, description: tar
 		if error := map_big_error(big.int_shl(&power, &one, int(width), scratch)); error != .None {
 			return 0, error
 		}
-		if error := map_big_error(big.int_add(&magnitude, &value, &power, scratch)); error != .None {
+		if error := map_big_error(big.int_add(&magnitude, value, &power, scratch)); error != .None {
 			return 0, error
 		}
-	} else if error := map_big_error(big.int_copy(&magnitude, &value, false, scratch)); error != .None {
+	} else if error := map_big_error(big.int_copy(&magnitude, value, false, scratch)); error != .None {
 		return 0, error
 	}
 	return integer_bits(&magnitude, scratch)
