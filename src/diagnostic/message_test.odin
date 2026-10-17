@@ -40,6 +40,34 @@ render_locations_labels_notes_and_help :: proc(t: ^testing.T) {
 }
 
 @(test)
+location_only_labels_render_bare :: proc(t: ^testing.T) {
+	snapshot, error := source.create_snapshot(1, "input", "x := 1\nx := 2\n", context.allocator)
+	if !testing.expect_value(t, error, source.Error.None) {
+		return
+	}
+	defer source.destroy_snapshot(&snapshot)
+	snapshots := [?]source.Snapshot{snapshot}
+	labels := [?]Label{{source.Span{1, 0, 1}, ""}}
+	message := Message{
+		code = "SEM001",
+		severity = .Error,
+		primary = source.Span{1, 7, 8},
+		message = "Redeclaration of 'x' in this scope",
+		labels = labels[:],
+	}
+	testing.expect(t, validate(message), "location-only labels are valid")
+	expected := "input(2:1): error [SEM001]: Redeclaration of 'x' in this scope\n  input(1:1)\n"
+	buffer: [512]u8
+	required, measure_error := measure_text(message, snapshots[:])
+	written, render_error := render_text(message, snapshots[:], buffer[:])
+	testing.expect_value(t, measure_error, Render_Error.None)
+	testing.expect_value(t, render_error, Render_Error.None)
+	testing.expect_value(t, required, len(expected))
+	testing.expect_value(t, written, required)
+	testing.expect_value(t, string(buffer[:written]), expected)
+}
+
+@(test)
 driver_findings_preserve_severity :: proc(t: ^testing.T) {
 	severities := [?]Severity{.Error, .Warning, .Info}
 	expected := [?]string{

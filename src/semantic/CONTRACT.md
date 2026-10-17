@@ -31,9 +31,11 @@ edge that names an import symbol are foreign and skip private members.
 Using targets must be declared earlier, so cycles are impossible by
 construction. `validate_names` reports SEM001 direct redeclarations,
 SEM002 direct-against-using collisions, and SEM003 using-against-using
-collisions with previous locations as labels; import aliases stay with
+collisions with previous locations as bare labels; import aliases stay with
 assembly. Lookup resolves only valid programs and never silences a
-collision.
+collision. `check_use` resolves one value use or reports SEM025:
+blank `_` is never a value and anything unresolvable is an undeclared
+name, so callers never fabricate operands for unknown names.
 
 Types build structural identity over fresh IDs with no interning.
 `type_identity` resolves transparent aliases to canonical IDs while
@@ -52,11 +54,17 @@ substitution, and their own spellings. Read-only `symbol_type` and
 `symbol_kind` answer a symbol's recorded type and kind, so consumers of
 declaration checkers can implement declared-type lookups on Handles.
 Invalid symbols fail with Invalid_Symbol and contribute no findings.
+`artifact_assign_symbol_type` fills a recorded-but-uninferred type once
+its value checks, so drivers can record names before values and keep
+forward references working; both IDs must already exist.
 
 Constants evaluate exactly over canonical text: arbitrary-precision
 integers and normalized rationals with truncated division, floored
 modulo, arithmetic shifts, and exact cross-kind comparisons. `big` values
 live in explicit scratch allocators for one call and never escape;
+every scratch-taking entry point pins `context.allocator` to scratch
+first, because `big` frees through the ambient allocator and any other
+allocator would corrupt or leak across mismatched alloc/free pairs;
 truncation, overflow, and rounding policy comes from reference probes,
 never the host. Conversions constrain integers to target widths with
 overflow errors, report rationals as truncation, and round floats to

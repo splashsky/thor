@@ -20,7 +20,10 @@ validate :: proc "contextless" (message: Message) -> bool {
 		}
 	}
 	for label in message.labels {
-		if label.span.file == 0 || label.span.start > label.span.end || len(label.message) == 0 {
+		// Label text may be empty: the reference renders
+		// location-only labels (such as a redeclaration's previous
+		// site) as a bare location with no trailing text.
+		if label.span.file == 0 || label.span.start > label.span.end {
 			return false
 		}
 	}

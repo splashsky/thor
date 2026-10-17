@@ -1876,6 +1876,8 @@ emit_shifted :: proc(state: ^name_check_state, span: source.Span, spelling: stri
 // which stays a valid pool text where `0/den` would not.
 @(private="package", require_results)
 fold_float_shift :: proc(op: Binary_Op, text: string, count: u64, out: []u8, scratch: mem.Allocator) -> (string, Error) {
+	// Big frees through context.allocator, so it must match scratch.
+	context.allocator = scratch
 	slash := -1
 	for i in 0..<len(text) {
 		if text[i] == '/' {

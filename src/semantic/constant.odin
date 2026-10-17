@@ -23,6 +23,8 @@ import "core:mem"
 // fails later at conversion, exactly as observed.
 @(require_results)
 const_integer_from_parts :: proc(base: u8, digits: []u8, negative: bool, out: []u8, scratch: mem.Allocator) -> (string, Error) {
+	// Big frees through context.allocator, so it must match scratch.
+	context.allocator = scratch
 	if base != 2 && base != 8 && base != 10 && base != 16 {
 		return "", .Invalid_Value
 	}
@@ -60,6 +62,8 @@ const_integer_from_parts :: proc(base: u8, digits: []u8, negative: bool, out: []
 // `0.1 + 0.2` is exactly `3/10` and the reference `#assert` holds.
 @(require_results)
 const_rational_from_parts :: proc(digits: []u8, fraction_digits: u64, exp_negative: bool, exp_digits: []u8, negative: bool, out: []u8, scratch: mem.Allocator) -> (string, Error) {
+	// Big frees through context.allocator, so it must match scratch.
+	context.allocator = scratch
 	if len(digits) == 0 {
 		return "", .Invalid_Value
 	}
@@ -157,6 +161,8 @@ saturating_sub :: proc(a, b: i64) -> (i64, bool) {
 // the caller's buffer fails closed before allocating the power.
 @(private="package", require_results)
 decimal_power :: proc(exponent: i64, coefficient_digits: int, out_capacity: int, scratch: mem.Allocator) -> (big.Int, Error) {
+	// Big frees through context.allocator, so it must match scratch.
+	context.allocator = scratch
 	magnitude := u64(exponent) if exponent >= 0 else u64(-exponent)
 	if u64(coefficient_digits) + magnitude + 8 > u64(out_capacity) {
 		return {}, .Too_Small
@@ -179,6 +185,8 @@ decimal_power :: proc(exponent: i64, coefficient_digits: int, out_capacity: int,
 // Negates any constant.
 @(require_results)
 const_neg :: proc(a: string, out: []u8, scratch: mem.Allocator) -> (string, Error) {
+	// Big frees through context.allocator, so it must match scratch.
+	context.allocator = scratch
 	num, den, parse_error := parse_rational(a, scratch)
 	if parse_error != .None {
 		return "", parse_error
@@ -203,41 +211,57 @@ const_neg :: proc(a: string, out: []u8, scratch: mem.Allocator) -> (string, Erro
 // non-negative count.
 @(require_results)
 const_add :: proc(a, b: string, out: []u8, scratch: mem.Allocator) -> (string, Error) {
+	// Big frees through context.allocator, so it must match scratch.
+	context.allocator = scratch
 	return const_rational_op(a, b, .Add, out, scratch)
 }
 
 @(require_results)
 const_sub :: proc(a, b: string, out: []u8, scratch: mem.Allocator) -> (string, Error) {
+	// Big frees through context.allocator, so it must match scratch.
+	context.allocator = scratch
 	return const_rational_op(a, b, .Sub, out, scratch)
 }
 
 @(require_results)
 const_mul :: proc(a, b: string, out: []u8, scratch: mem.Allocator) -> (string, Error) {
+	// Big frees through context.allocator, so it must match scratch.
+	context.allocator = scratch
 	return const_rational_op(a, b, .Mul, out, scratch)
 }
 
 @(require_results)
 const_quo :: proc(a, b: string, out: []u8, scratch: mem.Allocator) -> (string, Error) {
+	// Big frees through context.allocator, so it must match scratch.
+	context.allocator = scratch
 	return const_integer_op(a, b, .Quo, out, scratch)
 }
 
 @(require_results)
 const_rem :: proc(a, b: string, out: []u8, scratch: mem.Allocator) -> (string, Error) {
+	// Big frees through context.allocator, so it must match scratch.
+	context.allocator = scratch
 	return const_integer_op(a, b, .Rem, out, scratch)
 }
 
 @(require_results)
 const_mod :: proc(a, b: string, out: []u8, scratch: mem.Allocator) -> (string, Error) {
+	// Big frees through context.allocator, so it must match scratch.
+	context.allocator = scratch
 	return const_integer_op(a, b, .Mod, out, scratch)
 }
 
 @(require_results)
 const_shl :: proc(a, b: string, out: []u8, scratch: mem.Allocator) -> (string, Error) {
+	// Big frees through context.allocator, so it must match scratch.
+	context.allocator = scratch
 	return const_integer_op(a, b, .Shl, out, scratch)
 }
 
 @(require_results)
 const_shr :: proc(a, b: string, out: []u8, scratch: mem.Allocator) -> (string, Error) {
+	// Big frees through context.allocator, so it must match scratch.
+	context.allocator = scratch
 	return const_integer_op(a, b, .Shr, out, scratch)
 }
 
@@ -255,6 +279,8 @@ Int_Op :: enum {
 
 @(private="package", require_results)
 const_rational_op :: proc(a, b: string, op: Int_Op, out: []u8, scratch: mem.Allocator) -> (string, Error) {
+	// Big frees through context.allocator, so it must match scratch.
+	context.allocator = scratch
 	a_num, a_den, a_error := parse_rational(a, scratch)
 	if a_error != .None {
 		return "", a_error
@@ -292,6 +318,8 @@ const_rational_op :: proc(a, b: string, op: Int_Op, out: []u8, scratch: mem.Allo
 
 @(private="package", require_results)
 const_integer_op :: proc(a, b: string, op: Int_Op, out: []u8, scratch: mem.Allocator) -> (string, Error) {
+	// Big frees through context.allocator, so it must match scratch.
+	context.allocator = scratch
 	a_value, a_error := parse_int(a, scratch)
 	if a_error != .None {
 		return "", a_error
@@ -344,6 +372,8 @@ const_integer_op :: proc(a, b: string, op: Int_Op, out: []u8, scratch: mem.Alloc
 // side is wanted.
 @(private="package", require_results)
 trunc_divmod :: proc(quotient, remainder, a, b: ^big.Int, scratch: mem.Allocator) -> Error {
+	// Big frees through context.allocator, so it must match scratch.
+	context.allocator = scratch
 	if zero, _ := big.int_is_zero(b, scratch); zero {
 		return .Division_By_Zero
 	}
@@ -387,6 +417,8 @@ trunc_divmod :: proc(quotient, remainder, a, b: ^big.Int, scratch: mem.Allocator
 
 @(private="package", require_results)
 store_divmod :: proc(quotient, remainder, q, r: ^big.Int, scratch: mem.Allocator) -> Error {
+	// Big frees through context.allocator, so it must match scratch.
+	context.allocator = scratch
 	if quotient != nil {
 		if error := map_big_error(big.int_copy(quotient, q, false, scratch)); error != .None {
 			return error
@@ -405,6 +437,8 @@ store_divmod :: proc(quotient, remainder, q, r: ^big.Int, scratch: mem.Allocator
 // it across.
 @(private="package", require_results)
 floored_mod :: proc(result, a, b: ^big.Int, scratch: mem.Allocator) -> Error {
+	// Big frees through context.allocator, so it must match scratch.
+	context.allocator = scratch
 	quotient: big.Int
 	defer big.int_destroy(&quotient)
 	remainder: big.Int
@@ -430,6 +464,8 @@ floored_mod :: proc(result, a, b: ^big.Int, scratch: mem.Allocator) -> Error {
 // value.
 @(private="package", require_results)
 shifted :: proc(result, value: ^big.Int, count_text: string, left: bool, out_len: int, scratch: mem.Allocator) -> Error {
+	// Big frees through context.allocator, so it must match scratch.
+	context.allocator = scratch
 	digits := count_text
 	if len(digits) == 0 {
 		return .Invalid_Value
@@ -462,6 +498,8 @@ shifted :: proc(result, value: ^big.Int, count_text: string, left: bool, out_len
 // the caller's buffer fails closed here instead of exploding inside big.
 @(private="package", require_results)
 shift_fits :: proc(value: ^big.Int, bits: int, out_len: int, scratch: mem.Allocator) -> Error {
+	// Big frees through context.allocator, so it must match scratch.
+	context.allocator = scratch
 	length, length_error := big.count_bits(value, scratch)
 	if length_error != nil {
 		return map_big_error(length_error)
@@ -478,6 +516,8 @@ shift_fits :: proc(value: ^big.Int, bits: int, out_len: int, scratch: mem.Alloca
 // past the bit length yields zero, or negative one below zero.
 @(private="package", require_results)
 arithmetic_shr :: proc(result, value: ^big.Int, bits: int, scratch: mem.Allocator) -> Error {
+	// Big frees through context.allocator, so it must match scratch.
+	context.allocator = scratch
 	if negative, _ := big.int_is_negative(value, scratch); negative {
 		magnitude: big.Int
 		defer big.int_destroy(&magnitude)
@@ -511,6 +551,8 @@ arithmetic_shr :: proc(result, value: ^big.Int, bits: int, scratch: mem.Allocato
 
 @(private="package", require_results)
 shr_ceiling :: proc(magnitude: ^big.Int, bits: int, scratch: mem.Allocator) -> (big.Int, Error) {
+	// Big frees through context.allocator, so it must match scratch.
+	context.allocator = scratch
 	// ceiling(m / 2^bits) = floor((m + 2^bits - 1) / 2^bits).
 	offset: big.Int
 	defer big.int_destroy(&offset)
@@ -541,6 +583,8 @@ shr_ceiling :: proc(magnitude: ^big.Int, bits: int, scratch: mem.Allocator) -> (
 // Returns -1, 0, or 1, so `0.1 + 0.2 == 0.3` holds without any float.
 @(require_results)
 const_cmp :: proc(a, b: string, scratch: mem.Allocator) -> (int, Error) {
+	// Big frees through context.allocator, so it must match scratch.
+	context.allocator = scratch
 	a_num, a_den, a_error := parse_rational(a, scratch)
 	if a_error != .None {
 		return 0, a_error
@@ -568,6 +612,8 @@ const_cmp :: proc(a, b: string, scratch: mem.Allocator) -> (int, Error) {
 
 @(private="package", require_results)
 compare_ints :: proc(a, b: ^big.Int, scratch: mem.Allocator) -> (int, Error) {
+	// Big frees through context.allocator, so it must match scratch.
+	context.allocator = scratch
 	difference: big.Int
 	defer big.int_destroy(&difference)
 	if error := map_big_error(big.int_sub(&difference, a, b, scratch)); error != .None {
@@ -586,6 +632,7 @@ compare_ints :: proc(a, b: ^big.Int, scratch: mem.Allocator) -> (int, Error) {
 // while integer-only quo stays truncated.
 @(require_results)
 const_div :: proc(a, b: string, out: []u8, scratch: mem.Allocator) -> (string, Error) {
+	// Big frees through context.allocator, so it must match scratch.
 	context.allocator = scratch
 	a_num, a_den, a_error := parse_rational(a, scratch)
 	if a_error != .None {
@@ -679,6 +726,7 @@ const_render_truncation :: proc(text: string, out: []u8) -> (string, Error) {
 // truncation; malformed texts fail with their parse error.
 @(private="package", require_results)
 const_whole_value :: proc(text: string, scratch: mem.Allocator) -> (big.Int, Error) {
+	// Big frees through context.allocator, so it must match scratch.
 	context.allocator = scratch
 	if const_is_integer(text) {
 		return parse_int(text, scratch)
@@ -709,6 +757,8 @@ const_whole_value :: proc(text: string, scratch: mem.Allocator) -> (big.Int, Err
 // rendered into the caller's buffer.
 @(private="package", require_results)
 const_whole_text :: proc(text: string, out: []u8, scratch: mem.Allocator) -> (string, Error) {
+	// Big frees through context.allocator, so it must match scratch.
+	context.allocator = scratch
 	value, value_error := const_whole_value(text, scratch)
 	if value_error != .None {
 		return "", value_error
@@ -725,6 +775,7 @@ const_whole_text :: proc(text: string, out: []u8, scratch: mem.Allocator) -> (st
 // Returns the value as raw bits.
 @(require_results)
 const_to_integer :: proc(text: string, signed: bool, bits: u16, description: target.Description, scratch: mem.Allocator) -> (u64, Error) {
+	// Big frees through context.allocator, so it must match scratch.
 	context.allocator = scratch
 	if !const_is_integer(text) {
 		whole, whole_error := const_whole_value(text, scratch)
@@ -747,6 +798,8 @@ const_to_integer :: proc(text: string, signed: bool, bits: u16, description: tar
 // complement like the integer path always has.
 @(private="package", require_results)
 const_fit_u64 :: proc(value: ^big.Int, signed: bool, bits: u16, description: target.Description, scratch: mem.Allocator) -> (u64, Error) {
+	// Big frees through context.allocator, so it must match scratch.
+	context.allocator = scratch
 	width := bits
 	if width == 0 {
 		if description.pointer_bits == 0 {
@@ -790,6 +843,8 @@ const_fit_u64 :: proc(value: ^big.Int, signed: bool, bits: u16, description: tar
 
 @(private="package", require_results)
 width_limit :: proc(signed: bool, width: u16, scratch: mem.Allocator) -> (big.Int, Error) {
+	// Big frees through context.allocator, so it must match scratch.
+	context.allocator = scratch
 	// Returns 2^(width - signed) as the exclusive upper magnitude bound:
 	// unsigned values must be below 2^width, signed below 2^(width-1).
 	// Width 0 is rejected by the caller.
@@ -811,6 +866,8 @@ width_limit :: proc(signed: bool, width: u16, scratch: mem.Allocator) -> (big.In
 
 @(private="package", require_results)
 in_integer_range :: proc(value: ^big.Int, signed: bool, width: u16, limit: ^big.Int, scratch: mem.Allocator) -> (bool, Error) {
+	// Big frees through context.allocator, so it must match scratch.
+	context.allocator = scratch
 	if negative, _ := big.int_is_negative(value, scratch); negative {
 		if !signed {
 			return false, .None
@@ -837,6 +894,8 @@ in_integer_range :: proc(value: ^big.Int, signed: bool, width: u16, limit: ^big.
 // check above guarantees no overflow here; the guard stays regardless.
 @(private="package", require_results)
 integer_bits :: proc(value: ^big.Int, scratch: mem.Allocator) -> (u64, Error) {
+	// Big frees through context.allocator, so it must match scratch.
+	context.allocator = scratch
 	buffer := make([]u8, 32, scratch)
 	defer delete(buffer, scratch)
 	text, text_error := emit_int(value, buffer, scratch)
@@ -863,6 +922,7 @@ integer_bits :: proc(value: ^big.Int, scratch: mem.Allocator) -> (u64, Error) {
 // settles to zero, both observed. Widths are 16, 32, or 64.
 @(require_results)
 const_to_float :: proc(text: string, bits: u16, scratch: mem.Allocator) -> (u64, Error) {
+	// Big frees through context.allocator, so it must match scratch.
 	context.allocator = scratch
 	mbits: int
 	bias: int
@@ -939,6 +999,8 @@ const_to_float :: proc(text: string, bits: u16, scratch: mem.Allocator) -> (u64,
 // comparison shift stays within a few thousand bits for finite floats.
 @(private="package", require_results)
 binary_exponent :: proc(num, den: ^big.Int, scratch: mem.Allocator) -> (int, Error) {
+	// Big frees through context.allocator, so it must match scratch.
+	context.allocator = scratch
 	num_bits, num_error := big.count_bits(num, scratch)
 	if num_error != nil {
 		return 0, map_big_error(num_error)
@@ -986,6 +1048,8 @@ binary_exponent :: proc(num, den: ^big.Int, scratch: mem.Allocator) -> (int, Err
 // float scale; the exponent gate keeps astronomical values out.
 @(private="package", require_results)
 round_mantissa :: proc(num, den: ^big.Int, exponent, mbits: int, scratch: mem.Allocator) -> (u64, bool, Error) {
+	// Big frees through context.allocator, so it must match scratch.
+	context.allocator = scratch
 	places := mbits - 1 - exponent
 	scaled_num: big.Int
 	defer big.int_destroy(&scaled_num)
@@ -1074,21 +1138,28 @@ const_bits_from_hex :: proc(digits: []u8) -> (width: u16, payload: u64, error: E
 // check afterward: bitwise results never escape their inputs' width.
 @(require_results)
 const_bit_and :: proc(a, b: string, out: []u8, scratch: mem.Allocator) -> (string, Error) {
+	// Big frees through context.allocator, so it must match scratch.
+	context.allocator = scratch
 	return const_bitwise(a, b, .And, out, scratch)
 }
 
 @(require_results)
 const_bit_or :: proc(a, b: string, out: []u8, scratch: mem.Allocator) -> (string, Error) {
+	// Big frees through context.allocator, so it must match scratch.
+	context.allocator = scratch
 	return const_bitwise(a, b, .Or, out, scratch)
 }
 
 @(require_results)
 const_bit_xor :: proc(a, b: string, out: []u8, scratch: mem.Allocator) -> (string, Error) {
+	// Big frees through context.allocator, so it must match scratch.
+	context.allocator = scratch
 	return const_bitwise(a, b, .Xor, out, scratch)
 }
 
 @(require_results)
 const_bit_and_not :: proc(a, b: string, out: []u8, scratch: mem.Allocator) -> (string, Error) {
+	// Big frees through context.allocator, so it must match scratch.
 	context.allocator = scratch
 	masked, masked_error := const_bit_complement_text(b, scratch)
 	if masked_error != .None {
@@ -1107,6 +1178,7 @@ Bitwise_Op :: enum {
 
 @(private="package", require_results)
 const_bitwise :: proc(a, b: string, op: Bitwise_Op, out: []u8, scratch: mem.Allocator) -> (string, Error) {
+	// Big frees through context.allocator, so it must match scratch.
 	context.allocator = scratch
 	a_value, a_error := parse_int(a, scratch)
 	if a_error != .None {
@@ -1139,6 +1211,8 @@ const_bitwise :: proc(a, b: string, op: Bitwise_Op, out: []u8, scratch: mem.Allo
 // The view borrows a scratch buffer the caller releases.
 @(private="package", require_results)
 const_bit_complement_text :: proc(value: string, scratch: mem.Allocator) -> (string, Error) {
+	// Big frees through context.allocator, so it must match scratch.
+	context.allocator = scratch
 	// ~v == -v - 1 exactly, with no width involved. The intermediate
 	// buffer frees before return; the result borrows out for the caller.
 	negated_buffer := make([]u8, len(value) + 8, scratch)
@@ -1162,6 +1236,7 @@ const_bit_complement_text :: proc(value: string, scratch: mem.Allocator) -> (str
 // operands never reach here; the reference rejects their complement.
 @(require_results)
 const_complement :: proc(value: string, signed: bool, bits: u16, out: []u8, scratch: mem.Allocator) -> (string, Error) {
+	// Big frees through context.allocator, so it must match scratch.
 	context.allocator = scratch
 	if bits == 0 || bits > 128 {
 		return "", .Invalid_Kind
@@ -1254,6 +1329,7 @@ const_float_classify :: proc(payload: u64, width: u16) -> (class: Float_Class, n
 // fail; signed zeros map to "0" and callers preserve the sign.
 @(require_results)
 const_float_to_rational :: proc(payload: u64, width: u16, out: []u8, scratch: mem.Allocator) -> (string, Error) {
+	// Big frees through context.allocator, so it must match scratch.
 	context.allocator = scratch
 	mbits, ebits, bias: int
 	switch width {
@@ -1371,6 +1447,8 @@ map_big_error :: proc(err: big.Error) -> Error {
 
 @(private="package", require_results)
 parse_int :: proc(text: string, scratch: mem.Allocator) -> (big.Int, Error) {
+	// Big frees through context.allocator, so it must match scratch.
+	context.allocator = scratch
 	digits := text
 	negative := false
 	if len(digits) > 0 && digits[0] == '-' {
@@ -1396,6 +1474,8 @@ parse_int :: proc(text: string, scratch: mem.Allocator) -> (big.Int, Error) {
 
 @(private="package", require_results)
 parse_rational :: proc(text: string, scratch: mem.Allocator) -> (big.Int, big.Int, Error) {
+	// Big frees through context.allocator, so it must match scratch.
+	context.allocator = scratch
 	slash := -1
 	for i in 0..<len(text) {
 		if text[i] == '/' {
@@ -1433,6 +1513,8 @@ parse_rational :: proc(text: string, scratch: mem.Allocator) -> (big.Int, big.In
 // rendering quirks or sign policy.
 @(private="package", require_results)
 emit_int :: proc(value: ^big.Int, out: []u8, scratch: mem.Allocator) -> (string, Error) {
+	// Big frees through context.allocator, so it must match scratch.
+	context.allocator = scratch
 	negative, _ := big.int_is_negative(value, scratch)
 	work: big.Int
 	defer big.int_destroy(&work)
@@ -1525,6 +1607,8 @@ write_digits :: proc(out: []u8, value: u64, width: int) -> int {
 // anything else normalizes to `num/den` with a positive denominator.
 @(private="package", require_results)
 emit_rational :: proc(num, den: ^big.Int, out: []u8, scratch: mem.Allocator) -> (string, Error) {
+	// Big frees through context.allocator, so it must match scratch.
+	context.allocator = scratch
 	if zero, _ := big.int_is_zero(num, scratch); zero {
 		return emit_int(num, out, scratch)
 	}
@@ -1586,6 +1670,8 @@ emit_rational :: proc(num, den: ^big.Int, out: []u8, scratch: mem.Allocator) -> 
 
 @(private="package", require_results)
 is_one :: proc(value: ^big.Int, scratch: mem.Allocator) -> (bool, Error) {
+	// Big frees through context.allocator, so it must match scratch.
+	context.allocator = scratch
 	one: big.Int
 	defer big.int_destroy(&one)
 	if error := map_big_error(big.int_add_digit(&one, &one, 1, scratch)); error != .None {
@@ -1600,6 +1686,8 @@ is_one :: proc(value: ^big.Int, scratch: mem.Allocator) -> (bool, Error) {
 
 @(private="package", require_results)
 rational_add :: proc(result_num, result_den, a_num, a_den, b_num, b_den: ^big.Int, scratch: mem.Allocator) -> Error {
+	// Big frees through context.allocator, so it must match scratch.
+	context.allocator = scratch
 	left: big.Int
 	defer big.int_destroy(&left)
 	right: big.Int
@@ -1618,6 +1706,8 @@ rational_add :: proc(result_num, result_den, a_num, a_den, b_num, b_den: ^big.In
 
 @(private="package", require_results)
 rational_sub :: proc(result_num, result_den, a_num, a_den, b_num, b_den: ^big.Int, scratch: mem.Allocator) -> Error {
+	// Big frees through context.allocator, so it must match scratch.
+	context.allocator = scratch
 	left: big.Int
 	defer big.int_destroy(&left)
 	right: big.Int
@@ -1636,6 +1726,8 @@ rational_sub :: proc(result_num, result_den, a_num, a_den, b_num, b_den: ^big.In
 
 @(private="package", require_results)
 rational_mul :: proc(result_num, result_den, a_num, a_den, b_num, b_den: ^big.Int, scratch: mem.Allocator) -> Error {
+	// Big frees through context.allocator, so it must match scratch.
+	context.allocator = scratch
 	if error := map_big_error(big.int_mul(result_num, a_num, b_num, scratch)); error != .None {
 		return error
 	}

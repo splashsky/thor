@@ -115,6 +115,43 @@ validate_names :: proc(artifact: Artifact, messages: []diagnostic.Message, label
 	return state.diagnostics, .None
 }
 
+// Resolves one value use in a scope. Blank `_` is never a value and
+// anything lookup cannot resolve reports SEM025 instead of answering
+// a symbol, so callers never fabricate operands for unknown names.
+// Construction failures return Errors; exhausted caller buffers stop
+// with the recorded count and Exhausted.
+@(require_results)
+check_use :: proc(artifact: Artifact, scope: Scope_ID, name: string, span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (symbol: Symbol_ID, diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	if is_blank(name) {
+		message, message_ok := compose_message(&state, "'", name, "' cannot be used as a value")
+		if !message_ok {
+			return 0, state.diagnostics, .Exhausted
+		}
+		append_message(&state, diagnostic.Message{"SEM025", .Error, span, message, nil, nil, "Name a declared value instead of '_'."})
+		if state.exhausted {
+			return 0, state.diagnostics, .Exhausted
+		}
+		return 0, state.diagnostics, .None
+	}
+	found, lookup_error := lookup_name(artifact, scope, name)
+	if lookup_error == .Unresolved || (lookup_error == .None && found == 0) {
+		message, message_ok := compose_message(&state, "Undeclared name: ", name, "")
+		if !message_ok {
+			return 0, state.diagnostics, .Exhausted
+		}
+		append_message(&state, diagnostic.Message{"SEM025", .Error, span, message, nil, nil, "Declare the name before using it."})
+		if state.exhausted {
+			return 0, state.diagnostics, .Exhausted
+		}
+		return 0, state.diagnostics, .None
+	}
+	if lookup_error != .None {
+		return 0, state.diagnostics, lookup_error
+	}
+	return found, state.diagnostics, .None
+}
+
 @(private="package", require_results)
 is_blank :: proc "contextless" (name: string) -> bool {
 	return name == "_"
@@ -170,7 +207,7 @@ check_scope_names :: proc(data: ^Artifact_Data, state: ^name_check_state, scope:
 				continue
 			}
 			if member_name(data, previous) == name {
-				emit_redeclaration(state, "SEM001", symbol.span, previous.span, "Previously declared here.", name, "Give each declaration in a scope a distinct name.")
+				emit_redeclaration(state, "SEM001", symbol.span, previous.span, "", name, "Give each declaration in a scope a distinct name.")
 				break
 			}
 		}
@@ -298,7 +335,7 @@ member_name :: proc "contextless" (data: ^Artifact_Data, symbol: Symbol) -> stri
 
 @(private="package")
 emit_redeclaration :: proc(state: ^name_check_state, code: string, primary, previous: source.Span, label_text, name, help: string) {
-	message, message_ok := compose_message(state, "Redeclaration of '", name, "' in this scope.")
+	message, message_ok := compose_message(state, "Redeclaration of '", name, "' in this scope")
 	label, label_ok := reserve_label(state)
 	if !message_ok || !label_ok {
 		state.exhausted = true

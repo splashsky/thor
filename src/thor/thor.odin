@@ -74,14 +74,20 @@ parse_arguments :: proc(args: []string) -> (parsed: Arguments, error: Argument_E
 
 // Owned result of checking one source text. `messages` holds
 // `finding_count` findings in stage order (lexical, input,
-// outline, discharge) followed by scratch. `tool_failure`
-// names the failing stage when the pipeline itself broke
-// ("snapshot", "allocate", "workspace", "lex", "normalize",
-// "outline", "discharge") and is empty otherwise. The bundle
-// is valid until `check_free`.
+// outline, discharge, declaration checking) followed by scratch.
+// `tool_failure` names the failing stage when the pipeline itself
+// broke ("snapshot", "allocate", "workspace", "lex", "normalize",
+// "outline", "discharge", "check") and is empty otherwise. The
+// outline copy survives discharge (which reuses its node buffer)
+// for the declaration check pass; the label and text pools back
+// findings that compose message text. The bundle is valid until
+// `check_free`.
 Check_Bundle :: struct {
 	snapshot:      source.Snapshot,
 	messages:      []diagnostic.Message,
+	outline_copy:  []syntax.Node,
+	check_labels:  []diagnostic.Label,
+	check_pool:    []u8,
 	finding_count: int,
 	has_errors:    bool,
 	complete:      bool,
@@ -98,6 +104,15 @@ check_free :: proc(bundle: ^Check_Bundle) {
 	}
 	if bundle.messages != nil {
 		delete(bundle.messages, bundle.allocator)
+	}
+	if bundle.outline_copy != nil {
+		delete(bundle.outline_copy, bundle.allocator)
+	}
+	if bundle.check_labels != nil {
+		delete(bundle.check_labels, bundle.allocator)
+	}
+	if bundle.check_pool != nil {
+		delete(bundle.check_pool, bundle.allocator)
 	}
 	bundle^ = {}
 }
@@ -206,13 +221,56 @@ check_text :: proc(name, text: string, allocator: mem.Allocator) -> Check_Bundle
 		bundle.tool_failure = "outline"
 		return bundle
 	}
+	// The declaration check pass runs after discharge on a retained
+	// outline copy: discharge reuses the node buffer for region
+	// parses, so the outline would not survive in place.
+	if outlined.node_count > 0 {
+		outline_copy := make([]syntax.Node, outlined.node_count, allocator)
+		if outline_copy == nil {
+			bundle.tool_failure = "allocate"
+			return bundle
+		}
+		copy(outline_copy, nodes[:outlined.node_count])
+		bundle.outline_copy = outline_copy
+	}
 	result := driver.discharge_unit(snapshot, input[:normalized.token_count], raw[:lexical.token_count], nodes[:outlined.node_count], outlined, lexical.has_errors || normalized.has_errors, workspace, nodes, messages[discharge_base:], outcomes, stack, digits, literals)
 	if result.diagnostics > len(messages) - discharge_base {
 		bundle.tool_failure = "discharge"
 		return bundle
 	}
-	bundle.finding_count = base + result.diagnostics
+	check_tail := base + result.diagnostics
+	// Declaration checking needs a complete unit with no errors; the
+	// driver owns the semantic pass and appends ordered findings.
+	if !result.has_errors && result.complete {
+		check_labels := make([]diagnostic.Label, 4096, allocator)
+		check_pool := make([]u8, 262144, allocator)
+		if check_labels == nil || check_pool == nil {
+			if check_labels != nil {
+				delete(check_labels, allocator)
+			}
+			if check_pool != nil {
+				delete(check_pool, allocator)
+			}
+			bundle.tool_failure = "allocate"
+			return bundle
+		}
+		bundle.check_labels = check_labels
+		bundle.check_pool = check_pool
+		checked := driver.check_unit(snapshot, input[:normalized.token_count], raw[:lexical.token_count], bundle.outline_copy, outlined, workspace, driver.default_check_description(), allocator, nodes, digits, literals, messages[check_tail:], check_labels, check_pool)
+		if checked.error != .None {
+			bundle.tool_failure = "check"
+			return bundle
+		}
+		check_tail += checked.diagnostics
+	}
+	bundle.finding_count = check_tail
 	bundle.has_errors = result.has_errors
+	for i in base + result.diagnostics..<check_tail {
+		if messages[i].severity == .Error {
+			bundle.has_errors = true
+			break
+		}
+	}
 	bundle.complete = result.complete
 	return bundle
 }

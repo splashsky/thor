@@ -227,6 +227,26 @@ artifact_symbol :: proc(artifact: Artifact, name: string, scope: Scope_ID, kind:
 	return Symbol_ID(len(data.symbols)), .None
 }
 
+// Assigns a symbol's type after checking inferred it. Both the symbol
+// and the type must already exist; the artifact must still be writable.
+// Declaration drivers record names before values so forward references
+// resolve, then assign each inferred type once its value checks.
+@(require_results)
+artifact_assign_symbol_type :: proc(artifact: Artifact, symbol: Symbol_ID, type: Type_ID) -> Error {
+	data, data_error := artifact_writable(artifact)
+	if data_error != .None {
+		return data_error
+	}
+	if symbol == 0 || u64(symbol) > u64(len(data.symbols)) {
+		return .Invalid_Symbol
+	}
+	if type == 0 || u64(type) > u64(len(data.types)) {
+		return .Invalid_Type
+	}
+	data.symbols[int(symbol) - 1].type = type
+	return .None
+}
+
 @(require_results)
 artifact_type :: proc(artifact: Artifact, kind: Type_Kind) -> (Type_ID, Error) {
 	data, data_error := artifact_writable(artifact)

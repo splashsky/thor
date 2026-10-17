@@ -144,3 +144,68 @@ body_findings_survive_discharge :: proc(t: ^testing.T) {
 	testing.expect_value(t, render_ok, true)
 	testing.expect(t, len(rendered) > 0)
 }
+
+@(test)
+declared_values_check_through_command :: proc(t: ^testing.T) {
+	bundle := check_text("main.odin", "package main\nx := 1\ny := x + 2\n", context.allocator)
+	defer check_free(&bundle)
+	testing.expect_value(t, bundle.tool_failure, "")
+	testing.expect_value(t, bundle.finding_count, 0)
+	testing.expect_value(t, bundle.has_errors, false)
+	testing.expect_value(t, bundle.complete, true)
+	testing.expect_value(t, exit_for(&bundle), EXIT_CLEAN)
+}
+
+@(test)
+declared_mismatch_reports_through_command :: proc(t: ^testing.T) {
+	bundle := check_text("main.odin", "package main\nx : int = \"s\"\n", context.allocator)
+	defer check_free(&bundle)
+	testing.expect_value(t, bundle.tool_failure, "")
+	testing.expect_value(t, bundle.finding_count, 1)
+	testing.expect_value(t, bundle.messages[0].code, "SEM016")
+	testing.expect_value(t, bundle.messages[0].message, "Cannot convert '\"s\"' to 'int' from 'untyped string', got \"s\"")
+	testing.expect_value(t, bundle.has_errors, true)
+	testing.expect_value(t, exit_for(&bundle), EXIT_FAILURE)
+}
+
+@(test)
+duplicate_names_report_through_command :: proc(t: ^testing.T) {
+	bundle := check_text("main.odin", "package main\nx := 1\nx := 2\n", context.allocator)
+	defer check_free(&bundle)
+	testing.expect_value(t, bundle.tool_failure, "")
+	testing.expect_value(t, bundle.finding_count, 1)
+	testing.expect_value(t, bundle.messages[0].code, "SEM001")
+	testing.expect_value(t, bundle.messages[0].message, "Redeclaration of 'x' in this scope")
+	testing.expect(t, len(bundle.messages[0].labels) == 1, "redeclaration names its previous declaration")
+	testing.expect_value(t, exit_for(&bundle), EXIT_FAILURE)
+}
+
+@(test)
+reduplicate_label_json_matches_reference_shape :: proc(t: ^testing.T) {
+	bundle := check_text("main.odin", "package main\nx := 1\nx := 2\n", context.allocator)
+	defer check_free(&bundle)
+	testing.expect_value(t, bundle.tool_failure, "")
+	testing.expect_value(t, bundle.finding_count, 1)
+	encoded, encode_ok := encode_json_errors(&bundle, context.allocator)
+	defer if encoded != nil {
+		delete(encoded, context.allocator)
+	}
+	testing.expect_value(t, encode_ok, true)
+	expected := "{\n\t\"error_count\": 1,\n\t\"errors\": [\n\t\t{\n\t\t\t\"type\": \"error\",\n\t\t\t\"pos\": {\n\t\t\t\t\"file\": \"main.odin\",\n\t\t\t\t\"offset\": 20,\n\t\t\t\t\"line\": 3,\n\t\t\t\t\"column\": 1,\n\t\t\t\t\"end_column\": 1\n\t\t\t},\n\t\t\t\"msgs\": [\n\t\t\t\t\"Redeclaration of 'x' in this scope\",\n\t\t\t\t\"\\tat main.odin(2:1)\"\n\t\t\t]\n\t\t}\n\t]\n}\n"
+	testing.expect_value(t, string(encoded), expected)
+}
+
+@(test)
+declaration_json_matches_reference_shape :: proc(t: ^testing.T) {
+	bundle := check_text("main.odin", "package main\nx : int = \"s\"\n", context.allocator)
+	defer check_free(&bundle)
+	testing.expect_value(t, bundle.tool_failure, "")
+	testing.expect_value(t, bundle.finding_count, 1)
+	encoded, encode_ok := encode_json_errors(&bundle, context.allocator)
+	defer if encoded != nil {
+		delete(encoded, context.allocator)
+	}
+	testing.expect_value(t, encode_ok, true)
+	expected := "{\n\t\"error_count\": 1,\n\t\"errors\": [\n\t\t{\n\t\t\t\"type\": \"error\",\n\t\t\t\"pos\": {\n\t\t\t\t\"file\": \"main.odin\",\n\t\t\t\t\"offset\": 23,\n\t\t\t\t\"line\": 2,\n\t\t\t\t\"column\": 11,\n\t\t\t\t\"end_column\": 14\n\t\t\t},\n\t\t\t\"msgs\": [\n\t\t\t\t\"Cannot convert '\\\"s\\\"' to 'int' from 'untyped string', got \\\"s\\\"\"\n\t\t\t]\n\t\t}\n\t]\n}\n"
+	testing.expect_value(t, string(encoded), expected)
+}

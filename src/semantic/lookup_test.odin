@@ -91,6 +91,36 @@ direct_duplicates_report_sem001 :: proc(t: ^testing.T) {
 }
 
 @(test)
+uses_resolve_or_report_sem025 :: proc(t: ^testing.T) {
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	root := lookup_scope(t, artifact, 0, .Package)
+	integer, _ := artifact_integer(artifact, true, 0)
+	made := lookup_symbol(t, artifact, "x", root, .Variable, integer, false)
+	if root == 0 || made == 0 {
+		return
+	}
+	c: lookup_case
+	found, found_diagnostics, found_error := check_use(artifact, root, "x", {}, c.messages[:], c.labels[:], c.text[:])
+	testing.expect_value(t, found_error, Error.None)
+	testing.expect_value(t, found_diagnostics, 0)
+	testing.expect_value(t, found, made)
+	missing: lookup_case
+	_, missed_diagnostics, missed_error := check_use(artifact, root, "z", {}, missing.messages[:], missing.labels[:], missing.text[:])
+	testing.expect_value(t, missed_error, Error.None)
+	testing.expect_value(t, missed_diagnostics, 1)
+	testing.expect_value(t, missing.messages[0].code, "SEM025")
+	testing.expect_value(t, missing.messages[0].message, "Undeclared name: z")
+	blank: lookup_case
+	_, blank_diagnostics, blank_error := check_use(artifact, root, "_", {}, blank.messages[:], blank.labels[:], blank.text[:])
+	testing.expect_value(t, blank_error, Error.None)
+	testing.expect_value(t, blank_diagnostics, 1)
+	testing.expect_value(t, blank.messages[0].code, "SEM025")
+	testing.expect_value(t, blank.messages[0].message, "'_' cannot be used as a value")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
 using_edge_resolves_foreign_members :: proc(t: ^testing.T) {
 	artifact, _ := create_artifact(context.allocator)
 	defer destroy_artifact(&artifact)

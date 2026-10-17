@@ -10,7 +10,9 @@ integer size overflow from success (`None`).
 The producer owns every string and slice through sink consumption; consumers
 borrow them read-only and copy before retention. Codes are stable condition
 identifiers, with nonempty ASCII letters/digits/underscore/hyphen/dot spelling.
-The main message and each note/label message must be nonempty. Help is optional.
+The main message and each note must be nonempty. Label text may be empty:
+location-only labels (such as a redeclaration's previous site) render as a
+bare location, matching the probed reference shape. Help is optional.
 No identity, version, implementation progress, or terminal styling is inserted.
 
 Source spans follow the source contract. An all-zero primary span denotes a
@@ -21,7 +23,7 @@ all referenced snapshots alive and immutable throughout consumption/rendering.
 
 | Operation | Contract |
 | --- | --- |
-| `validate` | Checks severity, code, nonempty messages, and structural span rules without resolving snapshots |
+| `validate` | Checks severity, code, nonempty main/note messages, and structural span rules without resolving snapshots; label text may be empty |
 | `compare` | Returns -1/0/1 by file input order, start byte, severity (error/warning/info), code, then emission sequence |
 | `measure_text` | Validates message and resolves all source locations, returning exact UTF-8 output byte count or zero and an error |
 | `render_text` | Writes into a caller-owned byte buffer after a validation/measurement pass; returns bytes written or required capacity on `Insufficient_Buffer` |
@@ -33,7 +35,8 @@ The comparator does not mutate or sort the caller's collection.
 
 The text format is `name(line:column): severity [code]: message` followed by a
 newline. Driver findings omit the location. Labels follow on indented lines with
-their locations, then `note:` and `help:` lines in producer order. Names are
+their locations, then `note:` and `help:` lines in producer order. A label with
+empty text renders as a bare indented location with no trailing separator. Names are
 provided metadata, not filesystem lookups. All ranges, including ends, must
 resolve to the stated snapshot and scalar boundaries; missing or ambiguous file
 IDs fail. Newline, terminal control, directional formatting, and malformed UTF-8

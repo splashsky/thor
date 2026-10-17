@@ -21,6 +21,7 @@
     "thor": ["diagnostic", "driver", "lexer", "parser", "platform", "source", "syntax"]
   },
   "external_imports": {
+    "driver": ["core:mem"],
     "thor": ["core:mem", "core:os"],
     "source": ["core:mem", "core:unicode/utf8"],
     "diagnostic": ["core:unicode/utf8"],

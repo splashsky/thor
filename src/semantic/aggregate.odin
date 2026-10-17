@@ -544,6 +544,8 @@ float_bits_to_integer :: proc(payload: u64, width: u16, out: []u8, scratch: mem.
 // storage.
 @(private="package", require_results)
 shifted_product :: proc(product, value: ^big.Int, bits: int, scratch: mem.Allocator) -> Error {
+	// Big frees through context.allocator, so it must match scratch.
+	context.allocator = scratch
 	if bits == 0 {
 		return map_big_error(big.int_copy(product, value, false, scratch))
 	}

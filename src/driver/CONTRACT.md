@@ -361,6 +361,32 @@ duration only. The count binding is additionally answerable by
 failures return typed errors — not findings — with the callee's nodes
 outliving this package's return by policy.
 
+Declaration checking owns one semantic artifact per `check_unit` call,
+which is why this package imports `core:mem`: the artifact, its
+declaration descriptors, and the checker scratch all allocate from the
+caller allocator and destroy before return on every path, including
+tool failures. The caller retains the outline nodes (discharge reuses
+its own buffers) and lends parse, decode, message, label, and text
+pools; findings copy out in source order per the diagnostics contract
+and the pass never retains them. Checker scratch rides a
+declaration-local 64KB stack arena rather than the shared heap:
+constant folding runs `big` temporaries, and sharing the heap lets
+those temporaries collide with checker-owned blocks (a use-after-free
+that zeroes recorded symbols and crashes cleanup). One small rational
+fold needs several kilobytes, so the budget covers roughly ten chained
+folds; exhaustion fails the declaration as a capacity error, never as
+corruption. Cleanup defers sit at `check_unit` function scope: a defer
+inside the counting conditional would fire at block exit, freeing the
+buffers before use. Names record with uninferred types before values
+so forward references resolve across fixpoint passes; inferred types
+assign back once values check. Stalled declarations (dependency
+cycles, unknowable types), calls, selectors, composites, and other
+unevaluated shapes stay unchecked with no findings. The nil
+initializer is driver-composed at the name point reusing SEM025. The
+provisional check-only target is 64-bit little-endian by explicit
+default, never inferred from the host; target flags ride with later
+driver work.
+
 Allowed dependencies are defined in `config/architecture.json`. Public additions
 must update this contract, declare allocation and lifetime rules, and include
 focused producer/consumer tests. Internal declarations are package-private.

@@ -1,0 +1,225 @@
+package driver
+
+import "../source"
+import "../lexer"
+import "../parser"
+import "../syntax"
+import "../diagnostic"
+import "core:testing"
+
+@(private="package")
+check_case :: struct {
+	messages: [64]diagnostic.Message,
+	labels:   [64]diagnostic.Label,
+	pool:     [8192]u8,
+	nodes:    [512]syntax.Node,
+	digits:   [512]u8,
+	strings:  [512]u8,
+	raw:      [128]lexer.Token,
+	input:    [128]parser.Input_Token,
+	outline:  [128]syntax.Node,
+	scratch:  [128]syntax.Token_Index,
+	probe:    [128]diagnostic.Message,
+}
+
+// Runs one source text through scan, normalize, outline, and the
+// declaration check pass, mirroring the command gate: the pass runs
+// only on clean outlines. Returns the check result with findings in
+// the case messages.
+@(private="package")
+check_source :: proc(t: ^testing.T, c: ^check_case, text: string) -> (Check_Result, bool) {
+	snapshot, source_error := source.create_snapshot(1, "input", text, context.allocator)
+	if !testing.expect_value(t, source_error, source.Error.None) {
+		return {}, false
+	}
+	defer source.destroy_snapshot(&snapshot)
+	lexical, lexical_error := lexer.scan(snapshot, c.raw[:], c.probe[:])
+	if !testing.expect_value(t, lexical_error, lexer.Error.None) {
+		return {}, false
+	}
+	normalized, normalize_error := parser.normalize_input(snapshot, c.raw[:lexical.token_count], c.input[:], c.probe[:])
+	if !testing.expect_value(t, normalize_error, parser.Input_Error.None) {
+		return {}, false
+	}
+	workspace, workspace_error := parser.create_expression_workspace(normalized.token_count, context.allocator)
+	if !testing.expect_value(t, workspace_error, parser.Expression_Error.None) {
+		return {}, false
+	}
+	defer parser.destroy_expression_workspace(&workspace)
+	outlined, outline_error := parser.outline(snapshot, c.input[:normalized.token_count], c.scratch[:], lexical.has_errors || normalized.has_errors, c.outline[:], c.probe[:])
+	if !testing.expect_value(t, outline_error, parser.Outline_Error.None) {
+		return {}, false
+	}
+	if !testing.expect(t, !outlined.has_errors && !lexical.has_errors && !normalized.has_errors) {
+		return {}, false
+	}
+	result := check_unit(snapshot, c.input[:normalized.token_count], c.raw[:lexical.token_count], c.outline[:outlined.node_count], outlined, workspace, default_check_description(), context.allocator, c.nodes[:], c.digits[:], c.strings[:], c.messages[:], c.labels[:], c.pool[:])
+	return result, true
+}
+
+@(test)
+clean_declarations_check_without_findings :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nx := 1\ny := x + 2\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.declarations, 2)
+	testing.expect_value(t, result.checked, 2)
+	testing.expect_value(t, result.skipped, 0)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+typed_mismatch_reports_conversion :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nx : int = \"s\"\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM016")
+	testing.expect_value(t, c.messages[0].message, "Cannot convert '\"s\"' to 'int' from 'untyped string', got \"s\"")
+	testing.expect_value(t, c.messages[0].primary.start, u64(23))
+	testing.expect_value(t, c.messages[0].primary.end, u64(26))
+}
+
+@(test)
+fraction_truncation_reports_got :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nx : int = 1.5\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].message, "'1.5' truncated to 'int', got 3.0/2")
+	testing.expect_value(t, c.messages[0].primary.start, u64(23))
+	testing.expect_value(t, c.messages[0].primary.end, u64(26))
+}
+
+@(test)
+duplicate_names_report_redeclaration :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nx := 1\nx := 2\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM001")
+	testing.expect_value(t, c.messages[0].message, "Redeclaration of 'x' in this scope")
+	testing.expect_value(t, c.messages[0].primary.start, u64(20))
+	testing.expect_value(t, c.messages[0].primary.end, u64(20))
+	testing.expect(t, len(c.messages[0].labels) == 1, "redeclaration names its previous declaration")
+}
+
+@(test)
+undeclared_uses_report_once :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\ny := z + 1\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM025")
+	testing.expect_value(t, c.messages[0].message, "Undeclared name: z")
+	testing.expect_value(t, c.messages[0].primary.start, u64(18))
+	testing.expect_value(t, c.messages[0].primary.end, u64(19))
+}
+
+@(test)
+nil_initializers_report_at_name :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nx := nil\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM025")
+	testing.expect_value(t, c.messages[0].message, "Invalid use of untyped nil in variable declaration")
+	testing.expect_value(t, c.messages[0].primary.start, u64(13))
+	testing.expect_value(t, c.messages[0].primary.end, u64(13))
+}
+
+@(test)
+blank_values_report_use :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\ny := _ + 1\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM025")
+	testing.expect_value(t, c.messages[0].message, "'_' cannot be used as a value")
+}
+
+@(test)
+zero_and_const_declarations_check :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nx : int\nk :: 42\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.declarations, 2)
+	testing.expect_value(t, result.checked, 2)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+forward_references_resolve_in_order :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\ny := x + 1\nx := 1\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.checked, 2)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+undeclared_types_report_once :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nx : foo = 1\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM025")
+	testing.expect_value(t, c.messages[0].message, "Undeclared name: foo")
+	testing.expect_value(t, c.messages[0].primary.start, u64(17))
+	testing.expect_value(t, c.messages[0].primary.end, u64(20))
+}
+
+@(test)
+call_values_stay_unchecked :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nx := foo()\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.skipped, 1)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+findings_order_by_source_span :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nx := 1\nx : int = \"s\"\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 2)
+	testing.expect_value(t, c.messages[0].code, "SEM001")
+	testing.expect_value(t, c.messages[1].code, "SEM016")
+}

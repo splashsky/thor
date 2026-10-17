@@ -13,7 +13,9 @@ reuses `diagnostic` message data.
 - Read the source file through the injected `platform`
   `File_System` only. No other file or process access.
 - Run the driver front path (snapshot, scan, normalize,
-  outline, discharge) over the file bytes.
+  outline, discharge, declaration checking) over the file bytes.
+  Declaration checking runs only on complete units with no
+  errors and appends source-ordered findings.
 - Render every finding to stderr and exit nonzero when any
   finding is an error or the pipeline cannot complete.
 - Standard output carries no findings in `check` mode.
@@ -44,14 +46,15 @@ reuses `diagnostic` message data.
   tool failures: a tool failure exits 1 without rendering
   partial findings as success.
 - Determinism: findings render in stage order (lexical,
-  input, outline, discharge), each in emission order. No
+  input, outline, discharge), each in emission order, with
+  declaration findings merged in source order last. No
   wall-clock, thread, or locale input reaches the output.
 
 ## Non-goals
 
-P1 runs grammar-level discharge only: no name resolution,
-no type checking, no semantic analysis. Those arrive in
-later slices through this same surface. No output file is
-written in `check` mode. Literal-value errors carry no
-message text from discharge (counts only), so they fail the
-exit code silently until a later slice publishes them.
+Declaration checking covers single-name file-level value
+declarations with literal, identifier, and operator values;
+calls, selectors, composites, multi-value declarations, and
+procedure bodies stay unchecked with no findings until later
+slices through this same surface. No output file is written
+in `check` mode.

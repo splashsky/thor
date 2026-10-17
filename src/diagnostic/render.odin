@@ -92,7 +92,7 @@ write_location :: proc "contextless" (writer: ^Writer, span: source.Span, snapsh
 	write_number(writer, position.line)
 	write_text(writer, ":")
 	write_number(writer, position.column)
-	write_text(writer, "): ")
+	write_text(writer, ")")
 	return .None
 }
 
@@ -106,6 +106,7 @@ write_message :: proc "contextless" (writer: ^Writer, message: Message, snapshot
 		if location_error != .None {
 			return location_error
 		}
+		write_text(writer, ": ")
 	}
 	switch message.severity {
 	case .Error:   write_text(writer, "error")
@@ -123,7 +124,12 @@ write_message :: proc "contextless" (writer: ^Writer, message: Message, snapshot
 		if location_error != .None {
 			return location_error
 		}
-		write_escaped(writer, label.message)
+		// Location-only labels (empty text) render as a bare
+		// location, matching the reference's `\tat` lines.
+		if len(label.message) > 0 {
+			write_text(writer, ": ")
+			write_escaped(writer, label.message)
+		}
 		write_text(writer, "\n")
 	}
 	for note in message.notes {

@@ -12423,6 +12423,92 @@
       "diagnostic_contains": "Argument's type '[3]int' does not satisfy the polymorphic constraint '[2]$E'",
       "diagnostic_position": {"offset": 89, "line": 8, "column": 11},
       "diagnostic_severity": "error"
+    },
+    {
+      "id": "declare_typed_mismatch",
+      "category": "declaration_rejection",
+      "path": "cases/declare_typed_mismatch",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert '\"s\"' to 'int' from 'untyped string', got \"s\"",
+      "diagnostic_position": {"offset": 23, "line": 2, "column": 11},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "declare_fraction_truncation",
+      "category": "declaration_rejection",
+      "path": "cases/declare_fraction_truncation",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'1.5' truncated to 'int', got 3.0/2",
+      "diagnostic_position": {"offset": 23, "line": 2, "column": 11},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "declare_redeclaration",
+      "category": "declaration_rejection",
+      "path": "cases/declare_redeclaration",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Redeclaration of 'x' in this scope",
+      "diagnostic_position": {"offset": 20, "line": 3, "column": 1},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "declare_undeclared_name",
+      "category": "declaration_rejection",
+      "path": "cases/declare_undeclared_name",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Undeclared name: z",
+      "diagnostic_position": {"offset": 18, "line": 2, "column": 6},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "declare_nil_initializer",
+      "category": "declaration_rejection",
+      "path": "cases/declare_nil_initializer",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Invalid use of untyped nil in variable declaration",
+      "diagnostic_position": {"offset": 13, "line": 2, "column": 1},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "declare_blank_value",
+      "category": "declaration_rejection",
+      "path": "cases/declare_blank_value",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'_' cannot be used as a value",
+      "diagnostic_position": {"offset": 18, "line": 2, "column": 6},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "declare_forward_reference",
+      "category": "declarations",
+      "path": "cases/declare_forward_reference",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
     }
   ]
 }
