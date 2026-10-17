@@ -12963,6 +12963,53 @@
       "diagnostic_contains": "Cannot convert",
       "diagnostic_position": {"offset": 43, "line": 4, "column": 9},
       "diagnostic_severity": "error"
+    },
+    {
+      "id": "body_composite_clean",
+      "category": "procedures",
+      "path": "cases/body_composite_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "body_composite_unknown",
+      "category": "body_rejection",
+      "path": "cases/body_composite_unknown",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Unknown field 'z' in structure literal",
+      "diagnostic_position": {"offset": 79, "line": 8, "column": 18},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "body_composite_arity",
+      "category": "body_rejection",
+      "path": "cases/body_composite_arity",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Too many values in structure literal, expected 2, got 3",
+      "diagnostic_position": {"offset": 78, "line": 8, "column": 17},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "body_composite_conversion",
+      "category": "body_rejection",
+      "path": "cases/body_composite_conversion",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert",
+      "diagnostic_position": {"offset": 76, "line": 8, "column": 15},
+      "diagnostic_severity": "error"
     }
   ]
 }
