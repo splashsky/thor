@@ -862,6 +862,47 @@ check_clean_parse :: proc(state: ^Check_State, range: syntax.Token_Range) -> (ro
 	return parsed.expression, true
 }
 
+// Reports whether an undeclared type name may still resolve: a
+// declared-but-untyped name (other than the declaration itself)
+// defers to a later fixpoint pass instead of reporting. Anything
+// absent, already typed, or self-referential reports at the site.
+@(private="package")
+check_defer_type :: proc(state: ^Check_State, decl: Check_Decl, name: string) -> bool {
+	if len(name) == 0 || name == decl.name {
+		return false
+	}
+	found, lookup_error := semantic.lookup_name(state.artifact, state.scope, name)
+	if lookup_error != .None || found == 0 {
+		return false
+	}
+	symbol_type, type_error := semantic.symbol_type(state.artifact, found)
+	return type_error == .None && symbol_type == 0
+}
+
+// Tries one `::` value as a named type: a value resolving cleanly
+// as a type rekindles the symbol to a type name and assigns the
+// type, concluding the declaration. Anything unresolvable falls
+// through to value checking, preserving the unchecked path.
+@(private="package")
+check_type_alias :: proc(state: ^Check_State, index: int, root: syntax.Node_ID) -> (handled: bool, status: Check_Step) {
+	if resolve_has_poly(state.active, root, 0) {
+		return false, .Checked
+	}
+	resolved, resolve_error := resolve_type(state.artifact, state.scope, state.snapshot, state.active, root)
+	if resolve_error != .None || resolved.spec != 0 || resolved.pattern == 0 {
+		return false, .Checked
+	}
+	if kind_error := semantic.artifact_assign_symbol_kind(state.artifact, state.symbols[index], .Type_Name); kind_error != .None {
+		state.error = .Artifact_Failure
+		return true, .Skipped
+	}
+	if assign_error := semantic.artifact_assign_symbol_type(state.artifact, state.symbols[index], resolved.pattern); assign_error != .None {
+		state.error = .Artifact_Failure
+		return true, .Skipped
+	}
+	return true, .Checked
+}
+
 // Checks one collected declaration: resolves an explicit type,
 // evaluates the value, and declares the names. Undeclared type names
 // report once at the type site; nil initializers take the
@@ -898,6 +939,9 @@ check_one :: proc(state: ^Check_State, index: int) -> Check_Step {
 		}
 		resolved, resolve_error := resolve_type(state.artifact, state.scope, state.snapshot, state.nodes[:parsed.node_count], parsed.type_node)
 		if resolve_error == .Undeclared_Name {
+			if check_defer_type(state, decl, resolved.missing_name) {
+				return .Deferred
+			}
 			_, use_diagnostics, use_error := semantic.check_use(state.artifact, state.scope, resolved.missing_name, resolved.missing_span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
 			if use_error == .Exhausted {
 				state.error = .Capacity
@@ -951,6 +995,12 @@ check_one :: proc(state: ^Check_State, index: int) -> Check_Step {
 		handled, generic_status := generic_declare(state, index, root, scratch)
 		if handled {
 			return generic_status
+		}
+	}
+	if decl.form == .Constant && !decl.has_type {
+		handled, alias_status := check_type_alias(state, index, root)
+		if handled {
+			return alias_status
 		}
 	}
 	value := check_eval(state, root, scratch)

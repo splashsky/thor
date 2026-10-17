@@ -411,7 +411,11 @@ shapes stay unchecked. Slices with one colon and at most one bound
 per side evaluate the base and each written bound in order and
 answer through the semantic slice checker, so bound findings
 surface at the subscript span; matrix indices and other subscript
-shapes stay unchecked. The
+shapes stay unchecked. A `::` value resolving cleanly as a type
+rekindles its symbol to a type name and assigns the type, so named
+aggregates and aliases declare usable types; anything else falls
+through to value checking. Undeclared type names defer when the
+name is declared but still untyped, and report otherwise. The
 provisional check-only target is 64-bit little-endian by explicit
 default, never inferred from the host; target flags ride with later
 driver work.
