@@ -14,13 +14,16 @@ import "core:mem"
 // answer the first result type, or the zero operand for void.
 
 // One call argument: an empty name marks a positional argument, and
-// the span locates the argument itself for diagnostics.
+// the span locates the argument itself for diagnostics. Binding
+// diagnostics span the whole named argument through `arg_span`,
+// which matches `span` for positional arguments.
 Call_Argument :: struct {
 	name:     string,
 	span:     source.Span,
 	value:    Operand,
 	spelling: string,
 	folded:   string,
+	arg_span: source.Span,
 }
 
 // Calls a procedure type with positional and named arguments. Missing
@@ -286,12 +289,12 @@ match_call_arguments :: proc(artifact: Artifact, info: Type_Info, name: string, 
 			}
 		}
 		if target < 0 {
-			emit_unknown_param(state, arg.span, arg.name)
+			emit_unknown_param(state, arg.arg_span, arg.name)
 			outcome.blocked += 1
 			continue
 		}
 		if bound[target] >= 0 {
-			emit_duplicate_param(state, arg.span, arg.name)
+			emit_duplicate_param(state, arg.arg_span, arg.name)
 			outcome.blocked += 1
 			continue
 		}

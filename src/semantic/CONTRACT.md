@@ -150,7 +150,8 @@ violations report `SEM013` and transmute violations `SEM014`.
 Calls match positional and named arguments against parameter symbols
 in order: extra positionals fail once with exact counts and suppress
 bound-argument conversion, unknown and
-duplicate names fail each, only the first missing parameter without
+duplicate names fail each against the whole named argument while
+value failures span the value, only the first missing parameter without
 a recorded default fails, and defaults fill the rest. Typed
 arguments must equal the parameter type; untyped constants convert
 with representability enforced and score exact defaults first, then

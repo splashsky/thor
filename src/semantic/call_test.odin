@@ -1,6 +1,7 @@
 package semantic
 
 import "../diagnostic"
+import "../source"
 import "../target"
 import "core:testing"
 
@@ -173,6 +174,35 @@ calls_suppress_converts_on_overflow :: proc(t: ^testing.T) {
 	testing.expect_value(t, found, 1)
 	testing.expect_value(t, diagnostics.messages[0].code, "SEM015")
 	testing.expect_value(t, diagnostics.messages[0].message, "Too many arguments for 'take', expected 1 arguments, got 3")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+calls_span_binding_and_value_shapes :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	i32 := operator_int(t, artifact, true, 32)
+	take := call_proc(t, artifact, {"x"}, {i32}, {}, 0)
+	if i32 == 0 || take == 0 {
+		return
+	}
+	diagnostics: call_case
+	whole := source.Span{0, 25, 33}
+	part := source.Span{0, 30, 33}
+	unknown := [?]Call_Argument{{name = "y", value = Operand{constant = operator_const(t, artifact, 0, "1")}, span = part, arg_span = whole}}
+	_, unknown_found, unknown_error := check_call(artifact, take, "take", unknown[:], {}, nil, call_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, unknown_error, Error.None)
+	testing.expect_value(t, unknown_found, 2)
+	testing.expect_value(t, diagnostics.messages[0].message, "No parameter named 'y' for this procedure type")
+	testing.expect_value(t, diagnostics.messages[0].primary, whole)
+	value_diagnostics: call_case
+	word := Call_Argument{name = "x", value = Operand{constant = operator_string_const(t, artifact, 0, "s")}, spelling = "\"s\"", folded = "\"s\"", span = part, arg_span = whole}
+	named := [?]Call_Argument{word}
+	_, value_found, value_error := check_call(artifact, take, "take", named[:], {}, nil, call_description(), scratch, value_diagnostics.messages[:], value_diagnostics.labels[:], value_diagnostics.text[:])
+	testing.expect_value(t, value_error, Error.None)
+	testing.expect_value(t, value_found, 1)
+	testing.expect_value(t, value_diagnostics.messages[0].primary, part)
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
 }
 

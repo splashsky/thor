@@ -479,11 +479,11 @@ check_poly_call :: proc(artifact: Artifact, name: string, params: []Poly_Param, 
 			}
 		}
 		if target < 0 {
-			emit_unknown_param(&state, arg.span, arg.name)
+			emit_unknown_param(&state, arg.arg_span, arg.name)
 			continue
 		}
 		if bound[target] >= 0 {
-			emit_duplicate_param(&state, arg.span, arg.name)
+			emit_duplicate_param(&state, arg.arg_span, arg.name)
 			continue
 		}
 		bound[target] = index
