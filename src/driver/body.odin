@@ -974,6 +974,29 @@ body_check_local :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax
 			body_declare_untyped(walker, active, name_kids[:name_count], declared, is_const)
 			return
 		}
+		if is_const && value_total == 1 {
+			if enum_root, enum_ok := check_at(active, value_kids[0]); enum_ok && enum_root.kind == .Enum_Type {
+				name_node, name_ok := check_at(active, name_kids[0])
+				name_text := ""
+				if name_ok {
+					name_text, _ = check_node_text(state, name_node)
+				}
+				made, step := check_enum_type(state, walker.scope, value_kids[0], name_text, walker.scratch)
+				if state.error != .None {
+					return
+				}
+				switch step {
+				case .Resolved:
+					body_declare_alias(walker, active, name_kids[:name_count], made)
+					return
+				case .Deferred:
+					walker.deferred = true
+					body_declare_untyped(walker, active, name_kids[:name_count], declared, is_const)
+					return
+				case .Unsupported:
+				}
+			}
+		}
 		for i := 0; i < value_total; i += 1 {
 			if value_count >= BODY_KIDS {
 				return

@@ -891,14 +891,314 @@ check_defer_name :: proc(state: ^Check_State, self: string, name: string) -> boo
 	return type_error == .None && symbol_type == 0
 }
 
+// Outcome of resolving one `enum {...}` type expression: a
+// checked enum type, an unsupported shape that falls through
+// silently, or a still-untyped dependency that retries later.
+Enum_Step :: enum {
+	Resolved,
+	Unsupported,
+	Deferred,
+}
+
+// Reports one driver-composed finding, pooling its text. Capacity
+// failures latch on the state error.
+@(private="package")
+check_report :: proc(state: ^Check_State, span: source.Span, code, message: string) -> bool {
+	if state.msg_used >= len(state.messages) {
+		state.error = .Capacity
+		return false
+	}
+	text, text_ok := check_pool_copy(state, message)
+	if !text_ok {
+		state.error = .Capacity
+		return false
+	}
+	state.messages[state.msg_used] = diagnostic.Message{code = code, severity = .Error, primary = span, message = text}
+	state.msg_used += 1
+	return true
+}
+
+// Reports whether one expression subtree mentions an identifier with
+// the given name, bounding the descent. Explicit enum values naming
+// sibling members defer instead of evaluating, since member
+// constants are only recorded once the declaration concludes.
+@(private="package", require_results)
+check_mentions_name :: proc(nodes: []syntax.Node, text: string, id: syntax.Node_ID, name: string, depth: int) -> bool {
+	if depth > 64 || len(name) == 0 {
+		return false
+	}
+	node, node_ok := check_at(nodes, id)
+	if !node_ok {
+		return false
+	}
+	if node.kind == .Identifier_Expression &&
+	   u64(node.span.end) <= u64(len(text)) &&
+	   node.span.start <= node.span.end &&
+	   text[node.span.start:node.span.end] == name {
+		return true
+	}
+	kids: [8]syntax.Node_ID
+	count := check_children(nodes, id, kids[:])
+	if count < 0 {
+		return false
+	}
+	for i in 0..<count {
+		if check_mentions_name(nodes, text, kids[i], name, depth + 1) {
+			return true
+		}
+	}
+	return false
+}
+
+// Resolves an `enum {...}` type expression into a checked enum type:
+// an integer base (explicit, else the default `int`), a member
+// scope, evaluated explicit values, and checked entries. Duplicate
+// members report `SEM028` and a non-integer base `SEM029`, both with
+// reference wording; other explicit-value findings surface at their
+// own sites through evaluation. Values naming sibling members defer
+// for a later pass, since member constants record at conclusion.
+// Anything outside plain identifier names with constant values keeps
+// the unchecked path; a still-untyped base name defers when another
+// declaration may still type it and reports otherwise. Tool failures
+// latch on the state error, which callers check before the step.
+@(private="package")
+check_enum_type :: proc(state: ^Check_State, scope: semantic.Scope_ID, root: syntax.Node_ID, self: string, scratch: mem.Allocator) -> (type: semantic.Type_ID, step: Enum_Step) {
+	nodes := state.active
+	node, node_ok := check_at(nodes, root)
+	if !node_ok || node.kind != .Enum_Type {
+		return 0, .Unsupported
+	}
+	base_node: syntax.Node_ID
+	list: syntax.Node_ID
+	kids: [8]syntax.Node_ID
+	count := check_children(nodes, root, kids[:])
+	if count < 0 {
+		return 0, .Unsupported
+	}
+	for i in 0..<count {
+		child, child_ok := check_at(nodes, kids[i])
+		if !child_ok {
+			return 0, .Unsupported
+		}
+		#partial switch child.kind {
+		case .Operator:
+		case .Field_List:
+			if list != 0 {
+				return 0, .Unsupported
+			}
+			list = kids[i]
+		case:
+			if base_node != 0 {
+				return 0, .Unsupported
+			}
+			base_node = kids[i]
+		}
+	}
+	if list == 0 {
+		return 0, .Unsupported
+	}
+	base: semantic.Type_ID
+	if base_node != 0 {
+		resolved, resolve_error := resolve_type(state.artifact, scope, state.snapshot, nodes, base_node)
+		if resolve_error == .Undeclared_Name {
+			if check_defer_name(state, self, resolved.missing_name) {
+				return 0, .Deferred
+			}
+			_, use_diagnostics, use_error := semantic.check_use(state.artifact, scope, resolved.missing_name, resolved.missing_span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+			if use_error == .Exhausted {
+				state.error = .Capacity
+				return 0, .Unsupported
+			}
+			if use_error != .None {
+				state.error = .Artifact_Failure
+				return 0, .Unsupported
+			}
+			if !check_drain(state, use_diagnostics) {
+				return 0, .Unsupported
+			}
+			return 0, .Unsupported
+		}
+		if resolve_error != .None || resolved.spec != 0 || resolved.pattern == 0 {
+			return 0, .Unsupported
+		}
+		base = resolved.pattern
+	} else {
+		integer, integer_error := semantic.artifact_integer(state.artifact, true, 0)
+		if integer_error != .None || integer == 0 {
+			state.error = .Artifact_Failure
+			return 0, .Unsupported
+		}
+		base = integer
+	}
+	members, scope_error := semantic.artifact_scope(state.artifact, scope, .Block)
+	if scope_error != .None || members == 0 {
+		state.error = .Artifact_Failure
+		return 0, .Unsupported
+	}
+	made, made_error := semantic.artifact_enum(state.artifact, members, base)
+	if made_error == .Invalid_Kind {
+		check_report(state, node.span, "SEM029", "Base type for enumeration must be an integer")
+		return 0, .Unsupported
+	}
+	if made_error != .None || made == 0 {
+		state.error = .Artifact_Failure
+		return 0, .Unsupported
+	}
+	item_count := 0
+	for candidate in nodes {
+		if candidate.parent == list {
+			item_count += 1
+		}
+	}
+	items := make([]syntax.Node_ID, item_count, scratch)
+	if item_count > 0 && items == nil {
+		state.error = .Capacity
+		return 0, .Unsupported
+	}
+	seen := 0
+	for candidate, i in nodes {
+		if candidate.parent != list {
+			continue
+		}
+		if seen >= item_count {
+			state.error = .Artifact_Failure
+			return 0, .Unsupported
+		}
+		items[seen] = syntax.Node_ID(i + 1)
+		seen += 1
+	}
+	if seen != item_count {
+		state.error = .Artifact_Failure
+		return 0, .Unsupported
+	}
+	names := make([]string, item_count, scratch)
+	if item_count > 0 && names == nil {
+		state.error = .Capacity
+		return 0, .Unsupported
+	}
+	for i in 0..<item_count {
+		field, field_ok := check_at(nodes, items[i])
+		if !field_ok || field.kind != .Enum_Field {
+			return 0, .Unsupported
+		}
+		parts: [4]syntax.Node_ID
+		part_count := check_children(nodes, items[i], parts[:])
+		if part_count < 0 || (part_count != 1 && part_count != 3) {
+			return 0, .Unsupported
+		}
+		name_node, name_ok := check_at(nodes, parts[0])
+		if !name_ok || name_node.kind != .Identifier_Expression {
+			return 0, .Unsupported
+		}
+		name, text_ok := check_node_text(state, name_node)
+		if !text_ok || len(name) == 0 {
+			return 0, .Unsupported
+		}
+		names[i] = name
+	}
+	entries := make([]semantic.Enum_Entry, item_count, scratch)
+	if item_count > 0 && entries == nil {
+		state.error = .Capacity
+		return 0, .Unsupported
+	}
+	for i in 0..<item_count {
+		field, _ := check_at(nodes, items[i])
+		entry := semantic.Enum_Entry{name = names[i], span = field.span}
+		if names[i][0] >= 'a' && names[i][0] <= 'z' {
+			entry.private = true
+		}
+		parts: [4]syntax.Node_ID
+		part_count := check_children(nodes, items[i], parts[:])
+		if part_count == 3 {
+			equals, equals_ok := check_at(nodes, parts[1])
+			if !equals_ok || equals.kind != .Operator {
+				return 0, .Unsupported
+			}
+			for j in 0..<item_count {
+				if check_mentions_name(nodes, state.text, parts[2], names[j], 0) {
+					return 0, .Deferred
+				}
+			}
+			value := check_eval(state, parts[2], scratch)
+			if state.error != .None {
+				return 0, .Unsupported
+			}
+			if !value.ok {
+				return 0, .Unsupported
+			}
+			if value.deferred {
+				return 0, .Deferred
+			}
+			if value.poisoned || value.is_nil || value.operand.constant == 0 {
+				return 0, .Unsupported
+			}
+			entry.value = value.operand.constant
+			entry.has_value = true
+		}
+		entries[i] = entry
+	}
+	for i in 0..<item_count {
+		for j in 0..<i {
+			if entries[i].name == entries[j].name {
+				tail := "' is already declared in this enumeration"
+				composed := make([]u8, len(entries[i].name) + 1 + len(tail), scratch)
+				if composed == nil {
+					state.error = .Capacity
+					return 0, .Unsupported
+				}
+				composed[0] = '\''
+				copy(composed[1:], entries[i].name)
+				copy(composed[1 + len(entries[i].name):], tail)
+				check_report(state, entries[i].span, "SEM028", string(composed))
+				return 0, .Unsupported
+			}
+		}
+	}
+	found, check_error := semantic.check_enum_values(state.artifact, made, entries[:], state.description, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	if check_error == .Exhausted {
+		state.error = .Capacity
+		return 0, .Unsupported
+	}
+	if check_error != .None {
+		state.error = .Artifact_Failure
+		return 0, .Unsupported
+	}
+	if !check_drain(state, found) {
+		return 0, .Unsupported
+	}
+	return made, .Resolved
+}
+
 // Tries one `::` value as a named type: a value resolving cleanly
 // as a type rekindles the symbol to a type name and assigns the
 // type, concluding the declaration. Anything unresolvable falls
 // through to value checking, preserving the unchecked path.
 @(private="package")
-check_type_alias :: proc(state: ^Check_State, index: int, root: syntax.Node_ID) -> (handled: bool, status: Check_Step) {
+check_type_alias :: proc(state: ^Check_State, index: int, root: syntax.Node_ID, scratch: mem.Allocator) -> (handled: bool, status: Check_Step) {
 	if resolve_has_poly(state.active, root, 0) {
 		return false, .Checked
+	}
+	if kind, kind_ok := check_at(state.active, root); kind_ok && kind.kind == .Enum_Type {
+		made, step := check_enum_type(state, state.scope, root, state.decls[index].name, scratch)
+		if state.error != .None {
+			return true, .Skipped
+		}
+		switch step {
+		case .Resolved:
+			if kind_error := semantic.artifact_assign_symbol_kind(state.artifact, state.symbols[index], .Type_Name); kind_error != .None {
+				state.error = .Artifact_Failure
+				return true, .Skipped
+			}
+			if assign_error := semantic.artifact_assign_symbol_type(state.artifact, state.symbols[index], made); assign_error != .None {
+				state.error = .Artifact_Failure
+				return true, .Skipped
+			}
+			return true, .Checked
+		case .Deferred:
+			return true, .Deferred
+		case .Unsupported:
+			return false, .Checked
+		}
 	}
 	resolved, resolve_error := resolve_type(state.artifact, state.scope, state.snapshot, state.active, root)
 	if resolve_error != .None || resolved.spec != 0 || resolved.pattern == 0 {
@@ -1010,7 +1310,7 @@ check_one :: proc(state: ^Check_State, index: int) -> Check_Step {
 		}
 	}
 	if decl.form == .Constant && !decl.has_type {
-		handled, alias_status := check_type_alias(state, index, root)
+		handled, alias_status := check_type_alias(state, index, root, scratch)
 		if handled {
 			return alias_status
 		}

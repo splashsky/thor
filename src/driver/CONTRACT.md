@@ -489,15 +489,23 @@ variant type, with variant types resolved recursively;
 parameterized, where-claused, and tagged unions fail the shape
 without findings. Dotted selections with one base and one
 name answer through the semantic field checker, so missing-field
-findings surface at the selection span; arrow selections and other
-shapes stay unchecked. Slices with one colon and at most one bound
+findings surface at the selection span; a base naming a type
+answers through the type-position checker instead, so enum values
+resolve with their constants and other types report the
+type-position shape; arrow selections and other shapes stay
+unchecked. Slices with one colon and at most one bound
 per side evaluate the base and each written bound in order and
 answer through the semantic slice checker, so bound findings
 surface at the subscript span; matrix indices and other subscript
 shapes stay unchecked. A `::` value resolving cleanly as a type
 rekindles its symbol to a type name and assigns the type, so named
-aggregates and aliases declare usable types; anything else falls
-through to value checking. Undeclared type names defer when the
+aggregates and aliases declare usable types; `enum {...}` values
+resolve through the enum entry with an integer base (explicit, else
+the default `int`), evaluated explicit values, duplicate-member
+(`SEM028`) and non-integer-base (`SEM029`) findings, and checked
+entries, deferring values that name sibling members; anything else
+falls through to value checking. Body `::` enum values declare
+through the same entry in the body scope. Undeclared type names defer when the
 name is declared but still untyped, and report otherwise.
 Non-generic procedure literals check return completion: valued
 procedures with unnamed single results must return on every

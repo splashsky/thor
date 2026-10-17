@@ -13,13 +13,60 @@ import "../semantic"
 // path. Deferred and poisoned sides propagate without invoking the
 // checker, so retries stay silent and poisoned cascades never
 // double-report; reported errors poison the result after draining.
+// Answers the named type when a selection base is a bare identifier
+// (through parentheses) resolving to a type name: such selections
+// answer through the type-position checker instead of field lookup.
+// Anything else, including still-untyped names, keeps the value
+// path so forward references still defer.
+@(private="package", require_results)
+check_select_base_type :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax.Node_ID) -> (type: semantic.Type_ID, spelling: string, ok: bool) {
+	base := id
+	for _ in 0..<8 {
+		node, node_ok := check_at(nodes, base)
+		if !node_ok {
+			return 0, "", false
+		}
+		if node.kind != .Parenthesized_Expression {
+			break
+		}
+		sides: [1]syntax.Node_ID
+		if check_operands(state, base, sides[:]) != 1 {
+			return 0, "", false
+		}
+		base = sides[0]
+	}
+	node, node_ok := check_at(nodes, base)
+	if !node_ok || node.kind != .Identifier_Expression {
+		return 0, "", false
+	}
+	name, text_ok := check_node_text(state, node)
+	if !text_ok || len(name) == 0 {
+		return 0, "", false
+	}
+	found, lookup_error := semantic.lookup_name(state.artifact, state.scope, name)
+	if lookup_error != .None || found == 0 {
+		return 0, "", false
+	}
+	kind, kind_error := semantic.symbol_kind(state.artifact, found)
+	if kind_error != .None || kind != .Type_Name {
+		return 0, "", false
+	}
+	named, type_error := semantic.symbol_type(state.artifact, found)
+	if type_error != .None || named == 0 {
+		return 0, "", false
+	}
+	return named, name, true
+}
+
 // Checks one `base.field` selection: evaluates the base, then
 // answers through the semantic field checker, so missing-field
-// findings surface at the selection span. Arrow selections and
-// anything outside one base, one dot, and one name keeps the
-// unchecked path. Deferred and poisoned bases propagate without
-// invoking the checker, and reported errors poison the result
-// after draining.
+// findings surface at the selection span. A base naming a type
+// answers through the type-position checker instead, so enum
+// values resolve and other types report the type-position shape.
+// Arrow selections and anything outside one base, one dot, and one
+// name keeps the unchecked path. Deferred and poisoned bases
+// propagate without invoking the checker, and reported errors
+// poison the result after draining.
 @(private="package")
 check_select_expr :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node_ID, scratch: mem.Allocator) -> Check_Value {
 	nodes := state.active
@@ -49,6 +96,29 @@ check_select_expr :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Nod
 	}
 	if base.poisoned {
 		return {poisoned = true, ok = true}
+	}
+	if type_base, type_spelling, is_type := check_select_base_type(state, nodes, kids[0]); is_type {
+		text, text_ok := check_node_text(state, node)
+		if !text_ok {
+			return {ok = false}
+		}
+		answer, answer_diagnostics, answer_error := semantic.check_select_type(state.artifact, type_base, type_spelling, field, node.span, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if answer_error == .Exhausted {
+			state.error = .Capacity
+			return {ok = false}
+		}
+		failed := answer_error != .None || check_error_reported(state, answer_diagnostics)
+		if !check_drain(state, answer_diagnostics) {
+			return {ok = false}
+		}
+		if failed {
+			return {spelling = text, poisoned = true, ok = true}
+		}
+		folded := ""
+		if answer.constant != 0 {
+			folded = check_folded(state, answer.constant)
+		}
+		return {operand = answer, spelling = text, folded = folded, ok = true}
 	}
 	base_node, base_at_ok := check_at(nodes, kids[0])
 	if !base_at_ok {

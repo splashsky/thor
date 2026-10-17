@@ -1817,6 +1817,144 @@ body_distinct_return_suggests_cast :: proc(t: ^testing.T) {
 }
 
 @(test)
+body_enum_declare_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nC :: enum u8 {Red, Green = 4, Blue}\nf :: proc() {\nx: C = C.Blue\n_ = x\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+body_enum_declare_unlisted_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nC :: enum {Red, Green, Blue}\nf :: proc() {\nx: C = 1\n_ = x\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM016")
+	testing.expect_value(t, c.messages[0].message, "Cannot convert untyped value '1' to 'C' from 'untyped integer'")
+	testing.expect_value(t, len(c.messages[0].notes), 0)
+}
+
+@(test)
+body_enum_declare_typed_mismatch_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nC :: enum {Red, Green, Blue}\nf :: proc() {\ny: u8 = 1\nx: C = y\n_ = x\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM016")
+	testing.expect_value(t, c.messages[0].message, "Cannot assign value 'y' of type 'u8' to 'C' in a variable declaration")
+	testing.expect_value(t, len(c.messages[0].notes), 0)
+}
+
+@(test)
+body_enum_declare_nil_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nC :: enum {Red, Green}\nf :: proc() {\nx: C = nil\n_ = x\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+body_enum_return_value_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nC :: enum {Red, Green, Blue}\nf :: proc() -> C {\nreturn C.Green\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+body_enum_return_unlisted_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nC :: enum {Red, Green, Blue}\nf :: proc() -> C {\nreturn 1\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM018")
+	testing.expect_value(t, c.messages[0].message, "Cannot convert untyped value '1' to 'C' from 'untyped integer'")
+	testing.expect_value(t, len(c.messages[0].notes), 0)
+}
+
+@(test)
+body_enum_duplicate_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nC :: enum {A, A}\nmain :: proc() {\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM028")
+	testing.expect_value(t, c.messages[0].message, "'A' is already declared in this enumeration")
+}
+
+@(test)
+body_enum_bad_base_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nC :: enum string {A}\nmain :: proc() {\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM029")
+	testing.expect_value(t, c.messages[0].message, "Base type for enumeration must be an integer")
+}
+
+@(test)
+body_enum_select_missing_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nC :: enum {Red, Green}\nf :: proc() {\nx := C.Nope\n_ = x\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM011")
+	testing.expect_value(t, c.messages[0].message, "Type 'C' has no field 'Nope'")
+}
+
+@(test)
+body_struct_type_select_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nS :: struct {x: int}\nf :: proc() {\ny: int = S.x\n_ = y\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM011")
+	testing.expect_value(t, c.messages[0].message, "Type 'S' has no field 'x'")
+}
+
+@(test)
+body_enum_body_scope_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nf :: proc() {\nE :: enum {A, B = 4, C}\nx: E = E.C\n_ = x\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
 body_untyped_nil_reports :: proc(t: ^testing.T) {
 	c: check_case
 	result, ok := check_source(t, &c, "package main\nf :: proc() {\nx := nil\n_ = x\n}\n")
