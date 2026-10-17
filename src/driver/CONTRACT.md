@@ -49,6 +49,19 @@ control flow, and a reverse loop cannot erase input/body checking or dictate an
 effect schedule from spelling alone. Preserve unmatched continuation, input/index/
 initializer effects, labels, defer order, traps, and roots before default DCE.
 
+Procedure bodies check statement by statement through the driver. A non-generic
+procedure literal with an unnamed single result re-parses its body range into a
+walker-local statement list, declares its parameters in a fresh body scope, and
+walks only straight-line statements: single-name local declarations, assignments,
+bare expressions, and returns. Body locals declare through the file-level
+declaration entry with constant folding for error text, and a walker-local
+duplicate set lets them shadow file-level names without leaking across
+procedures; the body scope is restored when the walk ends. The first statement
+outside the straight-line shapes aborts the walk with no findings, so control
+flow never misreports. Calls, indexing, slicing, and selection inside bodies
+answer through the same file-level entry points, and forward file references
+resolve across fixpoint passes. Unlisted shapes keep the silent unchecked path.
+
 Call-policy directives retain hash/name/call provenance as statement or value
 wrappers with exact source/span/full-stream association. Decoded call literals
 use authentic origins into independent caller buffers that survive source/tree/
