@@ -234,7 +234,8 @@ boolean for tagless switches while typed cases must match, with
 constant duplicates labeled; branches check placement from nesting
 flags. Switch and branch violations report `SEM021`. Defers accept
 anything but bare value expressions, quoting the driver-rendered
-spelling. Defer violations report `SEM022`. Statement checking
+spelling; deferred declarations report separately at the `defer`
+span. Defer violations report `SEM022`. Statement checking
 borrows operands and caller diagnostic buffers for the call and
 retains nothing. Procedure bodies fold driver-classified control
 flow into return completion: sequential bodies complete on any

@@ -39,8 +39,8 @@ Body_Walker :: struct {
 // Checks one non-generic procedure literal: declares parameters,
 // checks straight-line body statements, then checks return
 // completion. Completion-exempt signatures still check statements;
-// bodies holding anything outside plain statements and returns
-// keep the unchecked path.
+// bodies holding anything outside plain statements, defers, and
+// returns keep the unchecked path.
 @(private="package")
 check_proc_completion :: proc(state: ^Check_State, index: int, proc_type, body: syntax.Node_ID, nodes: []syntax.Node, scratch: mem.Allocator) -> (handled: bool, status: Check_Step) {
 	results, results_ok := body_result_info(state, nodes, proc_type)
@@ -307,9 +307,9 @@ body_declare_params :: proc(walker: ^Body_Walker, nodes: []syntax.Node, proc_typ
 
 // Walks straight-line body statements in order, checking each and
 // filling completion kinds. The first statement outside plain
-// declarations, assignments, expressions, and returns aborts the
-// walk so control flow never misreports; completion runs only on a
-// completed walk.
+// declarations, assignments, expressions, defers, and returns
+// aborts the walk so control flow never misreports; completion runs
+// only on a completed walk.
 @(private="package")
 body_walk_statements :: proc(walker: ^Body_Walker, active: []syntax.Node, root: syntax.Node_ID, stmts: []semantic.Body_Stmt, params_ok: bool) -> bool {
 	kids: [BODY_KIDS]syntax.Node_ID
@@ -335,6 +335,10 @@ body_walk_statements :: proc(walker: ^Body_Walker, active: []syntax.Node, root: 
 		case .Expression_Statement:
 			if params_ok {
 				body_check_expr(walker, active, kids[i])
+			}
+		case .Defer_Statement:
+			if params_ok {
+				body_check_defer(walker, active, kids[i])
 			}
 		case .Return_Statement:
 			if params_ok {
@@ -983,6 +987,191 @@ body_check_expr :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.
 		if !body_fold_value(walker, value) {
 			return
 		}
+	}
+}
+
+// Checks one defer statement: declarations never defer; calls and
+// assignments check through the ordinary entries and conclude
+// cleanly; bare values evaluate for findings, then report. Blocks,
+// control statements, and anything else stay silent.
+body_check_defer :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.Node_ID) {
+	state := walker.state
+	node, node_ok := check_at(active, id)
+	if !node_ok {
+		return
+	}
+	kids: [BODY_KIDS]syntax.Node_ID
+	count := body_child_ids(active, id, kids[:])
+	if count < 0 {
+		return
+	}
+	child: syntax.Node_ID
+	for i := 0; i < count; i += 1 {
+		kind_node, kind_ok := check_at(active, kids[i])
+		if !kind_ok {
+			return
+		}
+		if kind_node.kind == .Operator {
+			continue
+		}
+		if child != 0 {
+			return
+		}
+		child = kids[i]
+	}
+	if child == 0 {
+		return
+	}
+	child_node, child_ok := check_at(active, child)
+	if !child_ok {
+		return
+	}
+	#partial switch child_node.kind {
+	case .Local_Declaration:
+		found, defer_error := semantic.check_defer_declaration(node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if !body_fold_report(walker, found, defer_error) {
+			return
+		}
+		if !check_drain(state, found) {
+			return
+		}
+	case .Assignment_Statement:
+		body_check_assign(walker, active, child)
+		if walker.reported || walker.deferred || state.error != .None {
+			return
+		}
+		body_defer_clean(walker, node.span)
+	case .Expression_Statement:
+		body_check_deferred_value(walker, active, node.span, child)
+	case:
+		return
+	}
+}
+
+// Concludes one defer statement with no findings.
+body_defer_clean :: proc(walker: ^Body_Walker, span: source.Span) {
+	state := walker.state
+	found, defer_error := semantic.check_defer(false, "", span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	if !body_fold_report(walker, found, defer_error) {
+		return
+	}
+	if !check_drain(state, found) {
+		return
+	}
+}
+
+// Checks one deferred value expression. Calls, unwrapped through
+// parentheses, check through the ordinary entry and conclude
+// cleanly; anything else evaluates for findings, then reports the
+// unused expression. Evaluation failures skip the report.
+body_check_deferred_value :: proc(walker: ^Body_Walker, active: []syntax.Node, defer_span: source.Span, id: syntax.Node_ID) {
+	state := walker.state
+	kids: [BODY_KIDS]syntax.Node_ID
+	count := body_child_ids(active, id, kids[:])
+	if count < 0 {
+		return
+	}
+	values: [BODY_KIDS]syntax.Node_ID
+	value_count := 0
+	for i := 0; i < count; i += 1 {
+		child, child_ok := check_at(active, kids[i])
+		if !child_ok {
+			return
+		}
+		if child.kind == .Operator {
+			continue
+		}
+		items: [BODY_KIDS]syntax.Node_ID
+		item_count := body_expr_ids(active, kids[i], items[:])
+		if item_count <= 0 {
+			return
+		}
+		for j := 0; j < item_count; j += 1 {
+			if value_count >= BODY_KIDS {
+				return
+			}
+			values[value_count] = items[j]
+			value_count += 1
+		}
+	}
+	if value_count == 0 {
+		return
+	}
+	if value_count == 1 && body_unwrap_call(active, values[0]) {
+		body_check_expr(walker, active, id)
+		if walker.reported || walker.deferred || state.error != .None {
+			return
+		}
+		body_defer_clean(walker, defer_span)
+		return
+	}
+	spelling := ""
+	span := source.Span{}
+	for i := 0; i < value_count; i += 1 {
+		value := check_eval(state, values[i], walker.scratch)
+		if !body_fold_value(walker, value) {
+			return
+		}
+		target, target_ok := check_at(active, values[i])
+		if !target_ok {
+			return
+		}
+		text, text_ok := check_node_text(state, target)
+		if !text_ok {
+			return
+		}
+		if i == 0 {
+			spelling = text
+			span = target.span
+		}
+	}
+	found, defer_error := semantic.check_defer(true, spelling, span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	if !body_fold_report(walker, found, defer_error) {
+		return
+	}
+	if !check_drain(state, found) {
+		return
+	}
+}
+
+// Reports whether one deferred value unwraps through parentheses
+// to a call expression.
+body_unwrap_call :: proc(active: []syntax.Node, id: syntax.Node_ID) -> bool {
+	current := id
+	for {
+		node, node_ok := check_at(active, current)
+		if !node_ok {
+			return false
+		}
+		if node.kind == .Call_Expression {
+			return true
+		}
+		if node.kind != .Parenthesized_Expression {
+			return false
+		}
+		kids: [BODY_KIDS]syntax.Node_ID
+		count := body_child_ids(active, current, kids[:])
+		if count < 0 {
+			return false
+		}
+		inner: syntax.Node_ID
+		for i := 0; i < count; i += 1 {
+			inner_node, inner_ok := check_at(active, kids[i])
+			if !inner_ok {
+				return false
+			}
+			if inner_node.kind == .Operator {
+				continue
+			}
+			if inner != 0 {
+				return false
+			}
+			inner = kids[i]
+		}
+		if inner == 0 {
+			return false
+		}
+		current = inner
 	}
 }
 

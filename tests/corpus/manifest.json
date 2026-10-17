@@ -12628,6 +12628,14 @@
       "flags": []
     },
     {
+      "id": "body_defer_clean",
+      "category": "procedures",
+      "path": "cases/body_defer_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
       "id": "body_local_undeclared",
       "category": "body_rejection",
       "path": "cases/body_local_undeclared",
