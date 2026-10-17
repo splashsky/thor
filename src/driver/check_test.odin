@@ -223,3 +223,56 @@ findings_order_by_source_span :: proc(t: ^testing.T) {
 	testing.expect_value(t, c.messages[0].code, "SEM001")
 	testing.expect_value(t, c.messages[1].code, "SEM016")
 }
+
+@(test)
+generic_calls_check_without_findings :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nidentity :: proc(value: $T) -> T { return value }\nx := identity(3)\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.checked, 2)
+	testing.expect_value(t, result.skipped, 0)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+generic_call_arity_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nidentity :: proc(value: $T) -> T { return value }\nx := identity(3, 4)\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.skipped, 0)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM015")
+	testing.expect_value(t, c.messages[0].message, "Too many arguments for 'identity', expected 1 arguments, got 2")
+}
+
+@(test)
+generic_redeclared_variables_report :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nidentity :: proc(x: $T, y: $T) -> T { return x }\nw := identity(1, 2)\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM001")
+	testing.expect_value(t, c.messages[0].message, "Redeclaration of 'T' in this scope")
+}
+
+@(test)
+generic_forward_calls_resolve_in_order :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nx := identity(3)\nidentity :: proc(value: $T) -> T { return value }\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.checked, 2)
+	testing.expect_value(t, result.skipped, 0)
+	testing.expect_value(t, result.diagnostics, 0)
+}

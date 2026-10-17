@@ -380,9 +380,19 @@ inside the counting conditional would fire at block exit, freeing the
 buffers before use. Names record with uninferred types before values
 so forward references resolve across fixpoint passes; inferred types
 assign back once values check. Stalled declarations (dependency
-cycles, unknowable types), calls, selectors, composites, and other
-unevaluated shapes stay unchecked with no findings. The nil
-initializer is driver-composed at the name point reusing SEM025. The
+cycles, unknowable types), non-generic calls, selectors,
+composites, and other unevaluated shapes stay unchecked with no
+findings. The nil initializer is driver-composed at the name point
+reusing SEM025. Procedure literals whose signatures declare `$`
+variables record one generic each: ordered call parameters with
+resolved patterns, declared variables in first-appearance order,
+the single result type, and the procedure type, all allocated from
+the caller allocator and freed with the unit. Calls resolving to a
+recorded generic evaluate their arguments in order and answer the
+instantiated result through the semantic poly call checker, so
+arity and conversion findings surface at the call span; calls whose
+callee is still untyped defer to a later fixpoint pass, and
+anything outside recorded generics keeps the unchecked path. The
 provisional check-only target is 64-bit little-endian by explicit
 default, never inferred from the host; target flags ride with later
 driver work.

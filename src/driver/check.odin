@@ -102,6 +102,8 @@ Check_Value :: struct {
 	ok:       bool,
 }
 
+// Generic procedure records align with declarations by index; unset
+// entries keep today's unchecked call behavior.
 @(private="package")
 Check_State :: struct {
 	artifact:    semantic.Artifact,
@@ -129,6 +131,7 @@ Check_State :: struct {
 	decls:       []Check_Decl,
 	symbols:     []semantic.Symbol_ID,
 	done:        []bool,
+	generics:    []Generic_Sig,
 	error:       Check_Error,
 	wire_messages: [CHECK_WIRE_MESSAGES]diagnostic.Message,
 	wire_labels:   [CHECK_WIRE_LABELS]diagnostic.Label,
@@ -805,6 +808,8 @@ check_eval :: proc(state: ^Check_State, id: syntax.Node_ID, scratch: mem.Allocat
 			return {ok = false}
 		}
 		return check_eval(state, sides[0], scratch)
+	case .Call_Expression:
+		return check_generic_call(state, node, id, scratch)
 	case:
 		return {ok = false}
 	}
@@ -922,6 +927,12 @@ check_one :: proc(state: ^Check_State, index: int) -> Check_Step {
 	root, parse_ok := check_clean_parse(state, decl.value_range)
 	if !parse_ok {
 		return .Skipped
+	}
+	if decl.form != .Typed {
+		handled, generic_status := generic_declare(state, index, root, scratch)
+		if handled {
+			return generic_status
+		}
 	}
 	value := check_eval(state, root, scratch)
 	if state.error != .None {
@@ -1083,11 +1094,13 @@ check_unit :: proc(snapshot: source.Snapshot, tokens: []parser.Input_Token, raw:
 	decls: []Check_Decl
 	symbols: []semantic.Symbol_ID
 	done: []bool
+	generics: []Generic_Sig
 	if count > 0 {
 		decls = make([]Check_Decl, count, allocator)
 		symbols = make([]semantic.Symbol_ID, count, allocator)
 		done = make([]bool, count, allocator)
-		if decls == nil || symbols == nil || done == nil {
+		generics = make([]Generic_Sig, count, allocator)
+		if decls == nil || symbols == nil || done == nil || generics == nil {
 			if decls != nil {
 				delete(decls, allocator)
 			}
@@ -1096,6 +1109,9 @@ check_unit :: proc(snapshot: source.Snapshot, tokens: []parser.Input_Token, raw:
 			}
 			if done != nil {
 				delete(done, allocator)
+			}
+			if generics != nil {
+				delete(generics, allocator)
 			}
 			result.error = .Artifact_Failure
 			return result
@@ -1114,6 +1130,16 @@ check_unit :: proc(snapshot: source.Snapshot, tokens: []parser.Input_Token, raw:
 	defer if done != nil {
 		delete(done, allocator)
 	}
+	defer if generics != nil {
+		for record in generics {
+			if !record.set {
+				continue
+			}
+			delete(record.params, allocator)
+			delete(record.vars, allocator)
+		}
+		delete(generics, allocator)
+	}
 	recorded := 0
 	for node, i in state.outline[:state.node_count] {
 		if node.kind != .Value_Declaration || node.parent != file_id {
@@ -1127,6 +1153,11 @@ check_unit :: proc(snapshot: source.Snapshot, tokens: []parser.Input_Token, raw:
 		kind: semantic.Symbol_Kind = .Variable
 		if shape.form == .Constant {
 			kind = .Constant
+		}
+		if shape.form != .Typed && int(shape.value_range.start) < len(state.tokens) {
+			if state.tokens[int(shape.value_range.start)].kind == .Kw_Proc {
+				kind = .Procedure
+			}
 		}
 		point := source.Span{shape.name_span.file, shape.name_span.start, shape.name_span.start}
 		symbol, symbol_error := semantic.artifact_symbol(artifact, shape.name, scope, kind, 0, false, point)
@@ -1142,6 +1173,7 @@ check_unit :: proc(snapshot: source.Snapshot, tokens: []parser.Input_Token, raw:
 	state.decls = decls[:recorded]
 	state.symbols = symbols[:recorded]
 	state.done = done[:recorded]
+	state.generics = generics[:recorded]
 	remaining := recorded
 	for remaining > 0 {
 		progress := false
