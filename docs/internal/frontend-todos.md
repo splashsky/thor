@@ -238,7 +238,11 @@ and loop slice done in `statement-checking.md` and
 `src/semantic/stmt.odin`: boolean `if`/`for` conditions, constant
 `when` conditions, iteration types with `rune`, ordered header
 diagnostics, and `SEM019`/`SEM020` violations. Six statement tests;
-semantic suite 128/128. Switches, branches, and defers stay open.
+semantic suite 128/128. Switch and branch slice done in
+`statement-checking.md` and `src/semantic/stmt.odin`: case
+conversion with mismatch, duplicates with labels, tagless quirks,
+branch placement, and `SEM021` violations. Five switch tests;
+semantic suite 133/133. Defers stay open.
 
 - [ ] Check expression types, operators, implicit conversions, selectors,
   addressability, dereference, index/slice/matrix operations, casts/transmutes,

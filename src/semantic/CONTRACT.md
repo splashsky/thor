@@ -156,8 +156,12 @@ constant values. Condition violations report `SEM019`. Loops iterate
 arrays, slices, strings, and maps behind one pointer dereference,
 answering value/index or key/value types for one or two variables,
 with arity reporting before iterability. Loop violations report
-`SEM020`. Statement checking borrows operands and caller diagnostic
-buffers for the call and retains nothing.
+`SEM020`. Switches convert untyped cases toward valued operands and
+boolean for tagless switches while typed cases must match, with
+constant duplicates labeled; branches check placement from nesting
+flags. Switch and branch violations report `SEM021`. Statement
+checking borrows operands and caller diagnostic buffers for the call
+and retains nothing.
 
 Allowed dependencies are defined in `config/architecture.json`. Public additions
 must update this contract, declare allocation and lifetime rules, and include

@@ -143,6 +143,194 @@ loop_target :: proc(artifact: Artifact, side: Side) -> (Type_Info, bool) {
 	return {}, false
 }
 
+// One switch case value with its span. Only constant cases take part
+// in duplicate detection; the rest still convert.
+Switch_Case :: struct {
+	value: Operand,
+	span:  source.Span,
+}
+
+// Checks a switch statement: valued switches convert untyped cases
+// toward the operand type and require identical types from typed
+// cases, while tagless switches convert untyped cases toward boolean
+// and leave typed cases unchecked. Constant cases compare for
+// duplicates by value after conversion.
+@(require_results)
+check_switch :: proc(artifact: Artifact, operand: Operand, has_operand: bool, cases: []Switch_Case, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	goal: Type_ID = 0
+	if has_operand {
+		side, side_error := classify(artifact, operand, description)
+		if side_error != .None {
+			return state.diagnostics, side_error
+		}
+		if side.type != 0 {
+			goal = side.type
+		} else {
+			inferred, inferred_error := infer_default_type(artifact, side)
+			if inferred_error != .None {
+				return state.diagnostics, inferred_error
+			}
+			goal = inferred
+		}
+	}
+	data, data_error := artifact_data(artifact)
+	if data_error != .None {
+		return 0, data_error
+	}
+	seen := make([dynamic]Seen_Case, 0, len(cases), scratch)
+	defer delete(seen)
+	for entry in cases {
+		side, side_error := classify(artifact, entry.value, description)
+		if side_error != .None {
+			return state.diagnostics, side_error
+		}
+		clean := check_switch_case(artifact, data, goal, has_operand, side, entry.span, description, scratch, &state)
+		if !clean || side.constant == 0 {
+			continue
+		}
+		check_duplicate_case(&state, seen, side, entry.span, scratch)
+		if state.exhausted {
+			return state.diagnostics, .Exhausted
+		}
+		append(&seen, Seen_Case{category = case_category(side.class), text = side.text, span = entry.span})
+	}
+	return drained(&state)
+}
+
+// One previously seen constant case for duplicate comparison.
+Seen_Case :: struct {
+	category: int,
+	text:     string,
+	span:     source.Span,
+}
+
+// Checks one case value, answering whether it converts cleanly for
+// duplicate comparison. Tagless switches only validate untyped
+// values; typed values pass unchecked.
+@(private="package", require_results)
+check_switch_case :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Type_ID, has_operand: bool, side: Side, span: source.Span, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> bool {
+	if !has_operand {
+		if side.type != 0 {
+			return true
+		}
+		if side.class == .Untyped_Bool {
+			return true
+		}
+		emit_case_convert(state, span, side.text, "untyped bool", domain_name(side))
+		return false
+	}
+	if side.type == 0 {
+		conversion, conversion_error := convert_argument(artifact, data, goal, side, description, scratch)
+		if conversion_error != .None {
+			if conversion_error == .Allocation_Failed {
+				state.exhausted = true
+			}
+			return false
+		}
+		spelling := target_spelling(artifact, goal, description)
+		#partial switch conversion.kind {
+		case .Fits:
+			return true
+		case .Truncates:
+			emit_case_truncated(state, span, conversion.shown, spelling)
+		case .Convert:
+			emit_case_convert(state, span, conversion.value, spelling, conversion.source)
+		case .Assign:
+			emit_case_mismatch(state, span, domain_name(side), spelling)
+		}
+		return false
+	}
+	equal, equal_error := types_equal(artifact, side.type, goal)
+	if equal_error != .None {
+		return false
+	}
+	if equal {
+		return true
+	}
+	emit_case_mismatch(state, span, domain_name(side), target_spelling(artifact, goal, description))
+	return false
+}
+
+// Compares one constant case against earlier ones by value category
+// and canonical text, reporting the later span with the first as a
+// label.
+@(private="package")
+check_duplicate_case :: proc(state: ^name_check_state, seen: [dynamic]Seen_Case, side: Side, span: source.Span, scratch: mem.Allocator) {
+	for prior in seen {
+		if prior.category != case_category(side.class) || prior.text != side.text {
+			continue
+		}
+		shown, shown_ok := cast_value(side, scratch)
+		if !shown_ok {
+			state.exhausted = true
+			return
+		}
+		slot, slot_ok := reserve_label(state)
+		if !slot_ok {
+			state.exhausted = true
+			return
+		}
+		state.labels[slot] = diagnostic.Label{prior.span, "Previous case here."}
+		emit_duplicate_case(state, span, shown, slot)
+		return
+	}
+}
+
+// Groups side classes into value categories for duplicate comparison:
+// numeric families compare across typedness, everything else matches
+// its own class exactly.
+@(private="package", require_results)
+case_category :: proc "contextless" (class: Value_Class) -> int {
+	switch class {
+	case .Untyped_Int, .Integer:
+		return 0
+	case .Untyped_Float, .Float:
+		return 1
+	case .Untyped_Bool, .Bool:
+		return 2
+	case .Untyped_String, .String:
+		return 3
+	case .Enum, .Bit_Set, .Other, .Invalid:
+		return 4 + int(class)
+	}
+	return 4 + int(class)
+}
+
+// Branch kinds for placement checking. Labeled branches stay open:
+// label resolution belongs with name lookup.
+Branch_Kind :: enum {
+	Break,
+	Continue,
+	Fallthrough,
+	Invalid,
+}
+
+// Checks branch placement from driver nesting flags. Inline loops
+// count as outside for `break` and `continue`, matching the
+// reference, which only allows non-inline loops.
+@(require_results)
+check_branch :: proc(kind: Branch_Kind, in_loop, in_case, is_last: bool, span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	switch kind {
+	case .Break:
+		if !in_loop && !in_case {
+			emit_misplaced_break(&state, span)
+		}
+	case .Continue:
+		if !in_loop {
+			emit_misplaced_continue(&state, span)
+		}
+	case .Fallthrough:
+		if !in_case || !is_last {
+			emit_misplaced_fallthrough(&state, span)
+		}
+	case .Invalid:
+		return 0, .Invalid_Kind
+	}
+	return drained(&state)
+}
+
 // Checks a `for` condition: any boolean value, constant or not.
 @(require_results)
 check_for_cond :: proc(artifact: Artifact, condition: Operand, span: source.Span, description: target.Description, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
@@ -449,4 +637,99 @@ compose_loop_arity :: proc(state: ^name_check_state, count: string) -> (string, 
 	at += len(after)
 	state.text_used = at
 	return string(state.text[at - need:at]), true
+}
+
+// SEM021 emitters: switch and branch violations.
+@(private="package")
+emit_case_convert :: proc(state: ^name_check_state, span: source.Span, value, spelling, source: string) {
+	message, message_ok := compose_convert_arg(state, value, spelling, source)
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM021", .Error, span, message, nil, nil, "Use a case value of the operand type."})
+}
+
+@(private="package")
+emit_case_truncated :: proc(state: ^name_check_state, span: source.Span, shown, spelling: string) {
+	message, message_ok := compose_truncated_arg(state, shown, spelling)
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM021", .Error, span, message, nil, nil, "Use a whole case value for the operand type."})
+}
+
+@(private="package")
+emit_case_mismatch :: proc(state: ^name_check_state, span: source.Span, source, spelling: string) {
+	message, message_ok := compose_case_mismatch(state, source, spelling)
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM021", .Error, span, message, nil, nil, "Use a case value of the operand type."})
+}
+
+@(private="package", require_results)
+compose_case_mismatch :: proc(state: ^name_check_state, source, spelling: string) -> (string, bool) {
+	before := "Cannot compare expression. Mismatched types '"
+	middle := "' and '"
+	after := "'."
+	need := len(before) + len(source) + len(middle) + len(spelling) + len(after)
+	if state.text_used + need > len(state.text) {
+		return "", false
+	}
+	at := state.text_used
+	copy(state.text[at:], before)
+	at += len(before)
+	copy(state.text[at:], source)
+	at += len(source)
+	copy(state.text[at:], middle)
+	at += len(middle)
+	copy(state.text[at:], spelling)
+	at += len(spelling)
+	copy(state.text[at:], after)
+	at += len(after)
+	state.text_used = at
+	return string(state.text[at - need:at]), true
+}
+
+@(private="package")
+emit_duplicate_case :: proc(state: ^name_check_state, span: source.Span, shown: string, slot: int) {
+	message, message_ok := compose_message(state, "Duplicate case ", shown, ".")
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM021", .Error, span, message, state.labels[slot:slot + 1], nil, "Remove or merge the repeated case."})
+}
+
+@(private="package")
+emit_misplaced_break :: proc(state: ^name_check_state, span: source.Span) {
+	message, message_ok := compose_message(state, "'break' only allowed in non-inline loops or 'switch' statements.", "", "")
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM021", .Error, span, message, nil, nil, "Move the 'break' into a loop or switch."})
+}
+
+@(private="package")
+emit_misplaced_continue :: proc(state: ^name_check_state, span: source.Span) {
+	message, message_ok := compose_message(state, "'continue' only allowed in non-inline loops.", "", "")
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM021", .Error, span, message, nil, nil, "Move the 'continue' into a loop."})
+}
+
+@(private="package")
+emit_misplaced_fallthrough :: proc(state: ^name_check_state, span: source.Span) {
+	message, message_ok := compose_message(state, "'fallthrough' statement in illegal position, expected at the end of a 'case' block.", "", "")
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM021", .Error, span, message, nil, nil, "Move the 'fallthrough' to the end of a case block."})
 }

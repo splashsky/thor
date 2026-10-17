@@ -1,6 +1,7 @@
 package semantic
 
 import "../diagnostic"
+import "../source"
 import "../target"
 import "core:testing"
 
@@ -19,6 +20,141 @@ stmt_description :: proc() -> target.Description {
 @(private="package")
 stmt_value :: proc(t: ^testing.T, artifact: Artifact, text: string) -> Declare_Value {
 	return Declare_Value{value = Operand{constant = operator_const(t, artifact, 0, text)}}
+}
+
+@(test)
+switches_convert_cases :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	int_type := operator_int(t, artifact, true, 0)
+	if int_type == 0 {
+		return
+	}
+	diagnostics: stmt_case
+	whole := [?]Switch_Case{{value = Operand{constant = operator_const(t, artifact, 0, "1")}}}
+	found, check_error := check_switch(artifact, Operand{type = int_type}, true, whole[:], stmt_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 0)
+	word_diagnostics: stmt_case
+	word := [?]Switch_Case{{value = Operand{constant = operator_string_const(t, artifact, 0, "s")}}}
+	word_found, word_error := check_switch(artifact, Operand{type = int_type}, true, word[:], stmt_description(), scratch, word_diagnostics.messages[:], word_diagnostics.labels[:], word_diagnostics.text[:])
+	testing.expect_value(t, word_error, Error.None)
+	testing.expect_value(t, word_found, 1)
+	testing.expect_value(t, word_diagnostics.messages[0].code, "SEM021")
+	testing.expect_value(t, word_diagnostics.messages[0].message, "Cannot convert untyped value '\"s\"' to 'int' from 'untyped string'.")
+	typed_diagnostics: stmt_case
+	string_type := operator_string(t, artifact)
+	named := [?]Switch_Case{{value = Operand{type = string_type}}}
+	typed_found, typed_error := check_switch(artifact, Operand{type = int_type}, true, named[:], stmt_description(), scratch, typed_diagnostics.messages[:], typed_diagnostics.labels[:], typed_diagnostics.text[:])
+	testing.expect_value(t, typed_error, Error.None)
+	testing.expect_value(t, typed_found, 1)
+	testing.expect_value(t, typed_diagnostics.messages[0].message, "Cannot compare expression. Mismatched types 'string' and 'int'.")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+switches_reject_duplicates :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	int_type := operator_int(t, artifact, true, 0)
+	one := operator_const(t, artifact, 0, "1")
+	if int_type == 0 || one == 0 {
+		return
+	}
+	diagnostics: stmt_case
+	first_span := source.Span{start = 10, end = 11}
+	second_span := source.Span{start = 20, end = 23}
+	pair := [?]Switch_Case{{value = Operand{constant = one}, span = first_span}, {value = Operand{constant = one}, span = second_span}}
+	found, check_error := check_switch(artifact, Operand{type = int_type}, true, pair[:], stmt_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM021")
+	testing.expect_value(t, diagnostics.messages[0].message, "Duplicate case '1'.")
+	testing.expect_value(t, len(diagnostics.messages[0].labels), 1)
+	testing.expect_value(t, diagnostics.messages[0].labels[0].span, first_span)
+	testing.expect_value(t, diagnostics.messages[0].labels[0].message, "Previous case here.")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+switches_check_tagless :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	int_type := operator_int(t, artifact, true, 0)
+	if int_type == 0 {
+		return
+	}
+	diagnostics: stmt_case
+	held := [?]Switch_Case{{value = Operand{constant = operator_bool_const(t, artifact, 0, true)}}}
+	found, check_error := check_switch(artifact, {}, false, held[:], stmt_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 0)
+	typed_diagnostics: stmt_case
+	flowing := [?]Switch_Case{{value = Operand{type = int_type}}}
+	typed_found, typed_error := check_switch(artifact, {}, false, flowing[:], stmt_description(), scratch, typed_diagnostics.messages[:], typed_diagnostics.labels[:], typed_diagnostics.text[:])
+	testing.expect_value(t, typed_error, Error.None)
+	testing.expect_value(t, typed_found, 0)
+	counted_diagnostics: stmt_case
+	counted := [?]Switch_Case{{value = Operand{constant = operator_const(t, artifact, 0, "1")}}}
+	counted_found, counted_error := check_switch(artifact, {}, false, counted[:], stmt_description(), scratch, counted_diagnostics.messages[:], counted_diagnostics.labels[:], counted_diagnostics.text[:])
+	testing.expect_value(t, counted_error, Error.None)
+	testing.expect_value(t, counted_found, 1)
+	testing.expect_value(t, counted_diagnostics.messages[0].code, "SEM021")
+	testing.expect_value(t, counted_diagnostics.messages[0].message, "Cannot convert untyped value '1' to 'untyped bool' from 'untyped integer'.")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+switches_infer_untyped_operands :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	diagnostics: stmt_case
+	half, _ := artifact_constant_rational(artifact, 0, "3/2")
+	fraction := [?]Switch_Case{{value = Operand{constant = half}}}
+	found, check_error := check_switch(artifact, Operand{constant = operator_const(t, artifact, 0, "1")}, true, fraction[:], stmt_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM021")
+	testing.expect_value(t, diagnostics.messages[0].message, "'3.0/2' truncated to 'int'.")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+branches_check_placement :: proc(t: ^testing.T) {
+	diagnostics: stmt_case
+	found, check_error := check_branch(.Break, false, false, false, {}, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM021")
+	testing.expect_value(t, diagnostics.messages[0].message, "'break' only allowed in non-inline loops or 'switch' statements.")
+	loop_diagnostics: stmt_case
+	loop_found, loop_error := check_branch(.Break, true, false, false, {}, loop_diagnostics.messages[:], loop_diagnostics.labels[:], loop_diagnostics.text[:])
+	testing.expect_value(t, loop_error, Error.None)
+	testing.expect_value(t, loop_found, 0)
+	case_diagnostics: stmt_case
+	case_found, case_error := check_branch(.Break, false, true, false, {}, case_diagnostics.messages[:], case_diagnostics.labels[:], case_diagnostics.text[:])
+	testing.expect_value(t, case_error, Error.None)
+	testing.expect_value(t, case_found, 0)
+	continue_diagnostics: stmt_case
+	continue_found, continue_error := check_branch(.Continue, false, true, false, {}, continue_diagnostics.messages[:], continue_diagnostics.labels[:], continue_diagnostics.text[:])
+	testing.expect_value(t, continue_error, Error.None)
+	testing.expect_value(t, continue_found, 1)
+	testing.expect_value(t, continue_diagnostics.messages[0].message, "'continue' only allowed in non-inline loops.")
+	fall_diagnostics: stmt_case
+	fall_found, fall_error := check_branch(.Fallthrough, false, true, true, {}, fall_diagnostics.messages[:], fall_diagnostics.labels[:], fall_diagnostics.text[:])
+	testing.expect_value(t, fall_error, Error.None)
+	testing.expect_value(t, fall_found, 0)
+	early_diagnostics: stmt_case
+	early_found, early_error := check_branch(.Fallthrough, false, true, false, {}, early_diagnostics.messages[:], early_diagnostics.labels[:], early_diagnostics.text[:])
+	testing.expect_value(t, early_error, Error.None)
+	testing.expect_value(t, early_found, 1)
+	testing.expect_value(t, early_diagnostics.messages[0].message, "'fallthrough' statement in illegal position, expected at the end of a 'case' block.")
+	_, invalid_error := check_branch(.Invalid, true, true, true, {}, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, invalid_error, Error.Invalid_Kind)
 }
 
 @(test)

@@ -47,3 +47,22 @@ Six statement tests pin boolean conditions, constant-boolean `when`
 conditions, array iteration with pointers, map and string iteration
 with `rune`, bad headers with ordered diagnostics, and `for`
 conditions.
+
+## Switches
+
+Valued switches convert untyped cases toward the operand type and
+require identical types from typed cases
+(`Cannot compare expression. Mismatched types 'string' and 'int'.`).
+Untyped operands infer their default type first. Tagless switches
+convert untyped cases toward boolean and leave typed cases
+unchecked. Constant cases compare for duplicates by value category
+and canonical text (`Duplicate case 'one'.` with the first case as a
+label); non-constant cases never collide. Branches check placement
+from nesting flags: `break` needs a loop or case, `continue` a loop,
+and `fallthrough` the end of a case block. Labeled branches stay
+with name lookup. Switch and branch violations report `SEM021`.
+
+## Switch tests
+
+Five switch tests pin case conversion with mismatch, duplicates with
+labels, tagless quirks, untyped operands, and branch placement.
