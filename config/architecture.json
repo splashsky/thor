@@ -17,9 +17,11 @@
     "linker": ["diagnostic", "target", "platform"],
     "platform": [],
     "observe": [],
-    "driver": ["identity", "source", "diagnostic", "lexer", "literal", "syntax", "parser", "semantic", "ir", "lower", "target", "machine", "codegen", "object", "linker", "platform", "observe"]
+    "driver": ["identity", "source", "diagnostic", "lexer", "literal", "syntax", "parser", "semantic", "ir", "lower", "target", "machine", "codegen", "object", "linker", "platform", "observe"],
+    "thor": ["diagnostic", "driver", "lexer", "parser", "platform", "source", "syntax"]
   },
   "external_imports": {
+    "thor": ["core:mem", "core:os"],
     "source": ["core:mem", "core:unicode/utf8"],
     "diagnostic": ["core:unicode/utf8"],
     "lexer": ["core:unicode", "core:unicode/utf8"],
@@ -30,6 +32,7 @@
     "semantic": ["core:mem", "core:math/big"]
   },
   "test_imports": {
+    "thor": ["core:testing"],
     "source": ["core:testing"],
     "diagnostic": ["core:mem", "core:testing"],
     "lexer": ["core:mem", "core:testing"],
