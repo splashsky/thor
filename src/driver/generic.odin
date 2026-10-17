@@ -669,64 +669,134 @@ generic_read_argument :: proc(state: ^Check_State, nodes: []syntax.Node, id: syn
 }
 
 // One evaluated call-argument batch: ready answers through the
-// checker, deferred and poisoned propagate, skipped keeps the
-// unchecked path.
+// checker; deferred retries the call, skipped keeps the unchecked
+// path, and ready lists check with expansion applied.
 Call_Args_Outcome :: enum {
 	Ready,
 	Deferred,
-	Poisoned,
 	Skipped,
 }
 
 // Evaluates one call expression's arguments in order with per-node
-// spans, spellings, and folds. Named arguments span the whole
-// `name = value` shape while the spelling keeps the value text;
-// folds copy out of the shared scratch buffer so every argument
-// keeps its own rendering. Deferred and poisoned values end the
-// batch; anything unevaluated or unspelled ends it silently.
+// spans, spellings, and folds, fanning positional multi-result
+// calls out per result. Named arguments span the whole `name =
+// value` shape while the spelling keeps the value text; folds copy
+// out of the shared scratch buffer so every argument keeps its own
+// rendering. Named multi-result arguments report at the value span
+// without fanning, and void arguments report the void use. Deferred
+// values retry the call, while unevaluated and already-reported
+// values count as already reported so arity still checks. Answers
+// the expanded list on the state allocator for the caller to
+// delete; anything unreadable skips the call silently.
 @(private="package")
-check_eval_call_args :: proc(state: ^Check_State, nodes: []syntax.Node, arguments: []syntax.Node_ID, scratch: mem.Allocator, out: []semantic.Call_Argument) -> Call_Args_Outcome {
+check_expand_call_args :: proc(state: ^Check_State, nodes: []syntax.Node, arguments: []syntax.Node_ID, scratch: mem.Allocator) -> (expanded: []semantic.Call_Argument, outcome: Call_Args_Outcome) {
+	if len(arguments) > GENERIC_CALL_ARGS {
+		return nil, .Skipped
+	}
+	values: [GENERIC_CALL_ARGS]Check_Value
+	names: [GENERIC_CALL_ARGS]string
+	spellings: [GENERIC_CALL_ARGS]string
+	folded: [GENERIC_CALL_ARGS]string
+	target_spans: [GENERIC_CALL_ARGS]source.Span
+	arg_spans: [GENERIC_CALL_ARGS]source.Span
 	for i in 0..<len(arguments) {
 		name := ""
 		target: syntax.Node_ID
 		if !generic_read_argument(state, nodes, arguments[i], &name, &target) {
-			return .Skipped
+			return nil, .Skipped
 		}
 		value := check_eval(state, target, scratch)
 		if value.deferred {
-			return .Deferred
-		}
-		if value.poisoned {
-			return .Poisoned
-		}
-		if !value.ok {
-			return .Skipped
+			return nil, .Deferred
 		}
 		arg_node, arg_ok := check_at(nodes, arguments[i])
 		if !arg_ok {
-			return .Skipped
+			return nil, .Skipped
 		}
 		target_node, target_ok := check_at(nodes, target)
 		if !target_ok {
-			return .Skipped
+			return nil, .Skipped
 		}
 		spelling, spelling_ok := check_node_text(state, target_node)
 		if !spelling_ok {
-			return .Skipped
+			return nil, .Skipped
 		}
-		folded := value.folded
-		if len(folded) > 0 {
-			live := make([]u8, len(folded), scratch)
-			if live == nil {
+		live := value.folded
+		if len(live) > 0 {
+			held := make([]u8, len(live), scratch)
+			if held == nil {
 				state.error = .Capacity
-				return .Skipped
+				return nil, .Skipped
 			}
-			copy(live, folded)
-			folded = string(live)
+			copy(held, live)
+			live = string(held)
 		}
-		out[i] = semantic.Call_Argument{name = name, value = value.operand, spelling = spelling, span = target_node.span, folded = folded, arg_span = arg_node.span}
+		if value.ok && value.call_proc != 0 && !value.gated {
+			count, count_ok := check_call_result_count(state, value.call_proc)
+			if !count_ok {
+				return nil, .Skipped
+			}
+			if count == 0 {
+				if !check_report_void_use(state, target_node.span, spelling) {
+					return nil, .Skipped
+				}
+				value.gated = true
+			} else if count > 1 && len(name) > 0 {
+				if !check_report_multi_use(state, target_node.span, spelling, count) {
+					return nil, .Skipped
+				}
+				value.gated = true
+			}
+		}
+		values[i] = value
+		names[i] = name
+		spellings[i] = spelling
+		folded[i] = live
+		target_spans[i] = target_node.span
+		arg_spans[i] = arg_node.span
 	}
-	return .Ready
+	total := 0
+	for i in 0..<len(arguments) {
+		width := 1
+		if len(names[i]) == 0 {
+			width = check_expansion_width(state, values[i])
+		}
+		total += width
+	}
+	expanded_list := make([]semantic.Call_Argument, total, state.allocator)
+	if total > 0 && expanded_list == nil {
+		state.error = .Capacity
+		return nil, .Skipped
+	}
+	at := 0
+	for i in 0..<len(arguments) {
+		if len(names[i]) != 0 {
+			expanded_list[at] = semantic.Call_Argument{name = names[i], value = values[i].operand, spelling = spellings[i], span = target_spans[i], folded = folded[i], arg_span = arg_spans[i], poisoned = !values[i].ok || values[i].poisoned || values[i].gated}
+			at += 1
+			continue
+		}
+		width := check_expansion_width(state, values[i])
+		entries := make([]Expanded_Entry, width, scratch)
+		if entries == nil {
+			state.error = .Capacity
+			if expanded_list != nil {
+				delete(expanded_list, state.allocator)
+			}
+			return nil, .Skipped
+		}
+		filled, fill_ok := check_expand_value(state, values[i], target_spans[i], true, scratch, entries)
+		if !fill_ok || filled != width {
+			if expanded_list != nil {
+				delete(expanded_list, state.allocator)
+			}
+			return nil, .Skipped
+		}
+		for j in 0..<filled {
+			expanded_list[at] = semantic.Call_Argument{value = entries[j].operand, spelling = entries[j].spelling, folded = entries[j].folded, span = target_spans[i], arg_span = target_spans[i], poisoned = entries[j].poisoned}
+			at += 1
+		}
+	}
+	return expanded_list, .Ready
 }
 
 // Checks one call expression against a recorded generic: resolves
@@ -742,8 +812,11 @@ check_generic_call :: proc(state: ^Check_State, node: syntax.Node, id: syntax.No
 		return {ok = false}
 	}
 	callee, callee_ok := check_at(nodes, kids[0])
-	if !callee_ok || callee.kind != .Identifier_Expression {
+	if !callee_ok {
 		return {ok = false}
+	}
+	if callee.kind != .Identifier_Expression {
+		return check_indirect_call(state, node, kids[0], scratch)
 	}
 	text, text_ok := check_node_text(state, callee)
 	if !text_ok || len(text) == 0 {
@@ -790,19 +863,13 @@ check_generic_call :: proc(state: ^Check_State, node: syntax.Node, id: syntax.No
 			return {ok = false}
 		}
 	}
-	call_arguments := make([]semantic.Call_Argument, argument_count, state.allocator)
-	if argument_count > 0 && call_arguments == nil {
-		state.error = .Capacity
-		return {ok = false}
-	}
+	call_arguments, args_outcome := check_expand_call_args(state, nodes, arguments[:argument_count], scratch)
 	defer if call_arguments != nil {
 		delete(call_arguments, state.allocator)
 	}
-	switch check_eval_call_args(state, nodes, arguments[:argument_count], scratch, call_arguments) {
+	switch args_outcome {
 	case .Deferred:
 		return {deferred = true, ok = true}
-	case .Poisoned:
-		return {poisoned = true, ok = true}
 	case .Skipped:
 		return {ok = false}
 	case .Ready:
@@ -831,11 +898,12 @@ check_generic_call :: proc(state: ^Check_State, node: syntax.Node, id: syntax.No
 }
 
 // Checks one call expression against a concrete procedure type:
-// evaluates arguments in order and answers the single result
-// through `check_call`. Non-procedure, polymorphic, and otherwise
-// uncountable callees keep the unchecked path, as do clean void
-// and multi-result calls, whose value positions belong to the
-// expansion work; findings poison the value instead.
+// evaluates arguments in order and answers through `check_call`.
+// Void calls answer with no operand and multi-result calls with
+// the first result, both carrying the callee type so value lists
+// can fan out per result; findings poison the value instead, which
+// still expands. Non-procedure, polymorphic, and otherwise
+// uncountable callees keep the unchecked path.
 @(private="package")
 check_direct_call :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node_ID, name: string, symbol_type: semantic.Type_ID, scratch: mem.Allocator) -> Check_Value {
 	nodes := state.active
@@ -860,19 +928,13 @@ check_direct_call :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Nod
 			return {ok = false}
 		}
 	}
-	call_arguments := make([]semantic.Call_Argument, argument_count, state.allocator)
-	if argument_count > 0 && call_arguments == nil {
-		state.error = .Capacity
-		return {ok = false}
-	}
+	call_arguments, args_outcome := check_expand_call_args(state, nodes, arguments[:argument_count], scratch)
 	defer if call_arguments != nil {
 		delete(call_arguments, state.allocator)
 	}
-	switch check_eval_call_args(state, nodes, arguments[:argument_count], scratch, call_arguments) {
+	switch args_outcome {
 	case .Deferred:
 		return {deferred = true, ok = true}
-	case .Poisoned:
-		return {poisoned = true, ok = true}
 	case .Skipped:
 		return {ok = false}
 	case .Ready:
@@ -891,11 +953,35 @@ check_direct_call :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Nod
 		return {ok = false}
 	}
 	if failed {
-		return {spelling = call_text, poisoned = true, ok = true}
+		return {spelling = call_text, poisoned = true, ok = true, call_proc = symbol_type}
 	}
-	if results != 1 {
+	if results == 0 {
+		return {spelling = call_text, ok = true, call_proc = symbol_type}
+	}
+	return {operand = answer, spelling = call_text, ok = true, call_proc = symbol_type}
+}
+
+// Gates one indirect call's callee expression: void and
+// multi-result callees report at the callee span, and the outer
+// call never runs. Anything else keeps the unchecked path.
+@(private="package")
+check_indirect_call :: proc(state: ^Check_State, node: syntax.Node, callee: syntax.Node_ID, scratch: mem.Allocator) -> Check_Value {
+	nodes := state.active
+	callee_node, callee_ok := check_at(nodes, callee)
+	if !callee_ok {
 		return {ok = false}
 	}
-	return {operand = answer, spelling = call_text, ok = true}
+	value := check_eval(state, callee, scratch)
+	if state.error != .None {
+		return {ok = false}
+	}
+	if !value.ok || value.deferred || value.poisoned {
+		return {ok = false}
+	}
+	_, gate_ok := check_gate_call_value(state, value, callee_node.span)
+	if !gate_ok {
+		return {ok = false}
+	}
+	return {ok = false}
 }
 

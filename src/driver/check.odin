@@ -91,15 +91,21 @@ Check_Decl :: struct {
 // not yet typed symbol and retry on a later pass; poisoned values
 // already reported and conclude the declaration; nil values take the
 // driver-composed shape; anything else unsupported stays silent.
+// Direct procedure-call results carry their callee type so value
+// lists can fan multi-result calls out per result; gated marks
+// values a single-slot finding already reported, which suppresses
+// re-reports while still counting for arity.
 Check_Value :: struct {
-	operand:  semantic.Operand,
-	spelling: string,
-	folded:   string,
-	name:     string,
-	poisoned: bool,
-	deferred: bool,
-	is_nil:   bool,
-	ok:       bool,
+	operand:   semantic.Operand,
+	spelling:  string,
+	folded:    string,
+	name:      string,
+	poisoned:  bool,
+	deferred:  bool,
+	is_nil:    bool,
+	ok:        bool,
+	call_proc: semantic.Type_ID,
+	gated:     bool,
 }
 
 // Generic procedure records align with declarations by index; unset
@@ -742,6 +748,180 @@ check_operator_child :: proc(state: ^Check_State, id: syntax.Node_ID) -> (syntax
 		return node, true
 	}
 	return {}, false
+}
+
+// Answers one callee's result count for value-list expansion.
+// Query failures stay silent with no count.
+@(private="package", require_results)
+check_call_result_count :: proc(state: ^Check_State, callee: semantic.Type_ID) -> (results: int, ok: bool) {
+	made, count_error := semantic.proc_result_count(state.artifact, callee)
+	if count_error != .None {
+		return 0, false
+	}
+	return made, true
+}
+
+// Reports one fresh void call used where a value is required.
+@(private="package")
+check_report_void_use :: proc(state: ^Check_State, span: source.Span, spelling: string) -> bool {
+	found, call_error := semantic.check_call_result_use(state.artifact, span, spelling, 0, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	if call_error == .Exhausted {
+		state.error = .Capacity
+		return false
+	}
+	if call_error != .None {
+		state.error = .Artifact_Failure
+		return false
+	}
+	return check_drain(state, found)
+}
+
+// Reports one fresh void call used as a compound-assignment value
+// or an index.
+@(private="package")
+check_report_compound_use :: proc(state: ^Check_State, span: source.Span, spelling: string) -> bool {
+	found, call_error := semantic.check_void_compound_use(state.artifact, span, spelling, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	if call_error == .Exhausted {
+		state.error = .Capacity
+		return false
+	}
+	if call_error != .None {
+		state.error = .Artifact_Failure
+		return false
+	}
+	return check_drain(state, found)
+}
+
+// Reports one fresh multi-result call used where one value is
+// required.
+@(private="package")
+check_report_multi_use :: proc(state: ^Check_State, span: source.Span, spelling: string, count: int) -> bool {
+	found, call_error := semantic.check_call_result_use(state.artifact, span, spelling, count, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	if call_error == .Exhausted {
+		state.error = .Capacity
+		return false
+	}
+	if call_error != .None {
+		state.error = .Artifact_Failure
+		return false
+	}
+	return check_drain(state, found)
+}
+
+// One fanned-out list entry: the operand with its source spelling
+// and already-reported state. Spans stay per source value with the
+// caller so expansion siblings share one span.
+Expanded_Entry :: struct {
+	operand:  semantic.Operand,
+	spelling: string,
+	folded:   string,
+	name:     string,
+	poisoned: bool,
+	is_nil:   bool,
+}
+
+// Answers one evaluated value's list width: multi-result calls fan
+// out per result, everything else takes one position.
+@(private="package", require_results)
+check_expansion_width :: proc(state: ^Check_State, value: Check_Value) -> int {
+	if value.call_proc == 0 {
+		return 1
+	}
+	count, count_ok := check_call_result_count(state, value.call_proc)
+	if !count_ok || count <= 1 {
+		return 1
+	}
+	return count
+}
+
+// Fills one evaluated value's list entries, reporting fresh void
+// uses. Multi-result calls fan out to one entry per result type in
+// order; voids collapse to one already-reported dummy; anything
+// else passes through unchanged, including unevaluated values,
+// which count as already reported. Site-poisoned entries (return
+// and call-argument positions) arrive already reported when their
+// call failed; declaration positions check first uses. Answers the
+// filled count with false only on tool failure.
+@(private="package")
+check_expand_value :: proc(state: ^Check_State, value: Check_Value, span: source.Span, site_poison: bool, scratch: mem.Allocator, out: []Expanded_Entry) -> (filled: int, ok: bool) {
+	if !value.ok {
+		if len(out) < 1 {
+			return 0, false
+		}
+		out[0] = Expanded_Entry{spelling = value.spelling, poisoned = true}
+		return 1, true
+	}
+	if value.call_proc == 0 {
+		if len(out) < 1 {
+			return 0, false
+		}
+		out[0] = Expanded_Entry{operand = value.operand, spelling = value.spelling, folded = value.folded, name = value.name, poisoned = value.poisoned, is_nil = value.is_nil}
+		return 1, true
+	}
+	count, count_ok := check_call_result_count(state, value.call_proc)
+	if !count_ok {
+		return 0, false
+	}
+	if count <= 1 {
+		if len(out) < 1 {
+			return 0, false
+		}
+		if count == 0 {
+			if !value.gated {
+				if !check_report_void_use(state, span, value.spelling) {
+					return 0, false
+				}
+			}
+			out[0] = Expanded_Entry{spelling = value.spelling, poisoned = true}
+			return 1, true
+		}
+		out[0] = Expanded_Entry{operand = value.operand, spelling = value.spelling, folded = value.folded, name = value.name, poisoned = value.poisoned, is_nil = value.is_nil}
+		return 1, true
+	}
+	if len(out) < count {
+		return 0, false
+	}
+	types := make([]semantic.Type_ID, count, scratch)
+	if types == nil {
+		state.error = .Capacity
+		return 0, false
+	}
+	filled_count, fill_error := semantic.proc_result_types(state.artifact, value.call_proc, types)
+	if fill_error != .None || filled_count != count {
+		return 0, false
+	}
+	for i in 0..<count {
+		out[i] = Expanded_Entry{operand = semantic.Operand{type = types[i]}, spelling = value.spelling, poisoned = value.gated || (site_poison && value.poisoned)}
+	}
+	return count, true
+}
+
+// Gates one call value in a single-value position: fresh voids and
+// multi-result calls report, and the value arrives gated so later
+// positions never re-report. Anything else passes through.
+@(private="package")
+check_gate_call_value :: proc(state: ^Check_State, value: Check_Value, span: source.Span) -> (gated: Check_Value, ok: bool) {
+	if value.call_proc == 0 || value.gated || len(value.spelling) == 0 {
+		return value, true
+	}
+	count, count_ok := check_call_result_count(state, value.call_proc)
+	if !count_ok {
+		return value, true
+	}
+	if count == 0 {
+		if !check_report_void_use(state, span, value.spelling) {
+			return value, false
+		}
+	} else if count > 1 {
+		if !check_report_multi_use(state, span, value.spelling, count) {
+			return value, false
+		}
+	} else {
+		return value, true
+	}
+	gated = value
+	gated.gated = true
+	return gated, true
 }
 
 // Evaluates one binary expression. Deferred or poisoned sides propagate
@@ -1427,6 +1607,13 @@ check_one :: proc(state: ^Check_State, index: int) -> Check_Step {
 		return .Deferred
 	}
 	if value.poisoned {
+		return .Checked
+	}
+	gated, gate_ok := check_gate_call_value(state, value, decl.value_span)
+	if !gate_ok {
+		return .Checked
+	}
+	if gated.gated {
 		return .Checked
 	}
 	one := [1]semantic.Declare_Value{{decl.value_span, value.operand, value.spelling, value.folded, value.name, false, value.is_nil}}

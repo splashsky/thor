@@ -25,7 +25,13 @@ Body_Results :: struct {
 	all_named:       bool,
 	result_type:     semantic.Type_ID,
 	result_spelling: string,
+	types:           [BODY_RESULT_TYPES]semantic.Type_ID,
+	type_count:      int,
+	spellings:       [BODY_RESULT_TYPES]string,
 }
+
+// Ordered result types per multi-result body.
+BODY_RESULT_TYPES :: 32
 
 // One body walk: the swapped buffer and scope, the names declared
 // in it, plus the outcome flags. Reported findings conclude the
@@ -550,8 +556,8 @@ body_walk_nested_proc :: proc(walker: ^Body_Walker, active: []syntax.Node, name_
 }
 
 // Answers one signature's result count and whether every result
-// binds a name. Anything outside a bare result list of at most one
-// named parameter declaration or bare type fails the shape.
+// binds a name. Anything outside a bare result list of named
+// parameter declarations or bare types fails the shape.
 @(private="package")
 body_result_info :: proc(state: ^Check_State, nodes: []syntax.Node, proc_type: syntax.Node_ID) -> (results: Body_Results, ok: bool) {
 	children, count, children_ok := resolve_children(nodes, proc_type)
@@ -581,21 +587,27 @@ body_result_info :: proc(state: ^Check_State, nodes: []syntax.Node, proc_type: s
 	if item_count == 0 {
 		return {count = 0}, true
 	}
-	if item_count != 1 {
+	if item_count > BODY_RESULT_TYPES {
 		return {}, false
 	}
-	item, item_ok := check_at(nodes, items[0])
-	if !item_ok {
-		return {}, false
+	named := 0
+	for i := 0; i < item_count; i += 1 {
+		item, item_ok := check_at(nodes, items[i])
+		if !item_ok {
+			return {}, false
+		}
+		if item.kind != .Parameter_Declaration {
+			continue
+		}
+		var: Sig_Param
+		if !generic_read_param(state, nodes, items[i], &var) {
+			return {}, false
+		}
+		if var.name_count > 0 {
+			named += 1
+		}
 	}
-	if item.kind != .Parameter_Declaration {
-		return {count = 1}, true
-	}
-	var: Sig_Param
-	if !generic_read_param(state, nodes, items[0], &var) {
-		return {}, false
-	}
-	return {count = 1, all_named = var.name_count > 0}, true
+	return {count = item_count, all_named = named == item_count}, true
 }
 
 // Collects one node's children in order. Wider shapes fail.
@@ -711,11 +723,11 @@ body_declare_param :: proc(walker: ^Body_Walker, nodes: []syntax.Node, id: synta
 	return true
 }
 
-// Resolves the single result type for return checking.
-// Unresolvable result types keep return values unchecked.
+// Resolves the result types for return checking. Unresolvable
+// result types keep return values unchecked.
 body_resolve_results :: proc(walker: ^Body_Walker, nodes: []syntax.Node, proc_type: syntax.Node_ID) {
 	state := walker.state
-	if walker.results.count != 1 {
+	if walker.results.count < 1 || walker.results.count > BODY_RESULT_TYPES {
 		return
 	}
 	kids: [BODY_KIDS]syntax.Node_ID
@@ -741,43 +753,50 @@ body_resolve_results :: proc(walker: ^Body_Walker, nodes: []syntax.Node, proc_ty
 	}
 	items: [BODY_KIDS]syntax.Node_ID
 	item_count := body_child_ids(nodes, list, items[:])
-	if item_count != 1 {
+	if item_count != walker.results.count {
 		return
 	}
-	item, item_ok := check_at(nodes, items[0])
-	if !item_ok {
-		return
-	}
-	type_node := items[0]
-	if item.kind == .Parameter_Declaration {
-		var: Sig_Param
-		if !generic_read_param(state, nodes, items[0], &var) {
+	for i := 0; i < item_count; i += 1 {
+		item, item_ok := check_at(nodes, items[i])
+		if !item_ok {
 			return
 		}
-		if var.types == 0 {
+		type_node := items[i]
+		if item.kind == .Parameter_Declaration {
+			var: Sig_Param
+			if !generic_read_param(state, nodes, items[i], &var) {
+				return
+			}
+			if var.types == 0 {
+				return
+			}
+			type_node = var.types
+		}
+		resolved, resolve_ok := body_resolve_type(state, nodes, type_node, walker.scope)
+		if !resolve_ok {
 			return
 		}
-		type_node = var.types
+		type_node_ref, type_ok := check_at(nodes, type_node)
+		if !type_ok {
+			return
+		}
+		type_spelling, spelling_ok := check_node_text(state, type_node_ref)
+		if !spelling_ok {
+			return
+		}
+		if walker.results.count == 1 {
+			walker.results.result_type = resolved
+			walker.results.result_spelling = type_spelling
+		}
+		walker.results.types[i] = resolved
+		walker.results.spellings[i] = type_spelling
 	}
-	resolved, resolve_ok := body_resolve_type(state, nodes, type_node, walker.scope)
-	if !resolve_ok {
-		return
-	}
-	type_node_ref, type_ok := check_at(nodes, type_node)
-	if !type_ok {
-		return
-	}
-	type_spelling, spelling_ok := check_node_text(state, type_node_ref)
-	if !spelling_ok {
-		return
-	}
-	walker.results.result_type = resolved
-	walker.results.result_spelling = type_spelling
+	walker.results.type_count = item_count
 }
 
 // Declares named result names in the body scope so bodies can
-// assign them. Anything outside one named result declaration
-// leaves statement checking unchanged.
+// assign them. Anything outside named result declarations leaves
+// statement checking unchanged.
 body_declare_results :: proc(walker: ^Body_Walker, nodes: []syntax.Node, proc_type: syntax.Node_ID) -> bool {
 	kids: [BODY_KIDS]syntax.Node_ID
 	count := body_child_ids(nodes, proc_type, kids[:])
@@ -802,14 +821,19 @@ body_declare_results :: proc(walker: ^Body_Walker, nodes: []syntax.Node, proc_ty
 	}
 	items: [BODY_KIDS]syntax.Node_ID
 	item_count := body_child_ids(nodes, list, items[:])
-	if item_count != 1 {
+	if item_count < 0 {
 		return true
 	}
-	item, item_ok := check_at(nodes, items[0])
-	if !item_ok || item.kind != .Parameter_Declaration {
-		return true
+	for i := 0; i < item_count; i += 1 {
+		item, item_ok := check_at(nodes, items[i])
+		if !item_ok || item.kind != .Parameter_Declaration {
+			continue
+		}
+		if !body_declare_param(walker, nodes, items[i]) {
+			return false
+		}
 	}
-	return body_declare_param(walker, nodes, items[0])
+	return true
 }
 
 // Walks body statements in order, checking each and filling
@@ -1198,13 +1222,10 @@ body_check_local :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax
 			return
 		}
 	}
-	evaluated: [BODY_KIDS]semantic.Operand
-	evaluated_spellings: [BODY_KIDS]string
-	evaluated_folded: [BODY_KIDS]string
-	evaluated_names: [BODY_KIDS]string
-	evaluated_poisoned: [BODY_KIDS]bool
-	evaluated_nil: [BODY_KIDS]bool
+	evaluated: [BODY_KIDS]Check_Value
+	evaluated_spans: [BODY_KIDS]source.Span
 	value_count := 0
+	malformed := false
 	if values != 0 {
 		value_kids: [BODY_KIDS]syntax.Node_ID
 		value_total := body_expr_ids(active, values, value_kids[:])
@@ -1240,12 +1261,24 @@ body_check_local :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax
 				return
 			}
 			value := check_eval(state, value_kids[i], walker.scratch)
+			if state.error != .None {
+				return
+			}
 			if !value.ok {
 				if body_walk_nested_proc(walker, active, name_kids, name_count, value_count, value_kids[i]) {
 					walker.deferred = true
 				}
-				body_declare_untyped(walker, active, name_kids[:name_count], declared, is_const)
-				return
+				malformed = true
+				evaluated[value_count] = Check_Value{poisoned = true}
+				target, target_ok := check_at(active, value_kids[i])
+				if target_ok {
+					evaluated_spans[value_count] = target.span
+					if text, text_ok := check_node_text(state, target); text_ok {
+						evaluated[value_count].spelling = text
+					}
+				}
+				value_count += 1
+				continue
 			}
 			if value.deferred {
 				walker.deferred = true
@@ -1254,30 +1287,59 @@ body_check_local :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax
 			}
 			if value.poisoned {
 				walker.reported = true
-				evaluated_poisoned[value_count] = true
 			}
 			target, target_ok := check_at(active, value_kids[i])
 			if !target_ok {
 				body_declare_untyped(walker, active, name_kids[:name_count], declared, is_const)
 				return
 			}
-			spelling, spelling_ok := check_node_text(state, target)
-			if !spelling_ok {
-				body_declare_untyped(walker, active, name_kids[:name_count], declared, is_const)
-				return
-			}
-			evaluated[value_count] = value.operand
-			evaluated_spellings[value_count] = spelling
-			evaluated_folded[value_count] = value.folded
-			evaluated_names[value_count] = value.name
-			evaluated_nil[value_count] = value.is_nil
+			evaluated[value_count] = value
+			evaluated_spans[value_count] = target.span
 			value_count += 1
 		}
 	}
+	if is_const && malformed {
+		body_declare_untyped(walker, active, name_kids[:name_count], declared, is_const)
+		return
+	}
+	total := 0
+	for i := 0; i < value_count; i += 1 {
+		total += check_expansion_width(state, evaluated[i])
+	}
+	entries := make([]Expanded_Entry, total, state.allocator)
+	entry_spans := make([]source.Span, total, state.allocator)
+	if total > 0 && (entries == nil || entry_spans == nil) {
+		state.error = .Capacity
+		if entries != nil {
+			delete(entries, state.allocator)
+		}
+		if entry_spans != nil {
+			delete(entry_spans, state.allocator)
+		}
+		return
+	}
+	defer if entries != nil {
+		delete(entries, state.allocator)
+	}
+	defer if entry_spans != nil {
+		delete(entry_spans, state.allocator)
+	}
+	at := 0
+	for i := 0; i < value_count; i += 1 {
+		width := check_expansion_width(state, evaluated[i])
+		filled, fill_ok := check_expand_value(state, evaluated[i], evaluated_spans[i], false, walker.scratch, entries[at:at + width])
+		if !fill_ok || filled != width {
+			return
+		}
+		for j := 0; j < filled; j += 1 {
+			entry_spans[at] = evaluated_spans[i]
+			at += 1
+		}
+	}
 	declare_names := make([]semantic.Declare_Name, name_count, state.allocator)
-	declare_values := make([]semantic.Declare_Value, value_count, state.allocator)
+	declare_values := make([]semantic.Declare_Value, total, state.allocator)
 	declare_types := make([]semantic.Type_ID, name_count, state.allocator)
-	if (name_count > 0 && declare_names == nil) || (value_count > 0 && declare_values == nil) || (name_count > 0 && declare_types == nil) {
+	if (name_count > 0 && declare_names == nil) || (total > 0 && declare_values == nil) || (name_count > 0 && declare_types == nil) {
 		state.error = .Capacity
 		if declare_names != nil {
 			delete(declare_names, state.allocator)
@@ -1304,10 +1366,10 @@ body_check_local :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax
 		name_text, _ := check_node_text(state, name_node)
 		declare_names[i] = semantic.Declare_Name{name = name_text, span = name_node.span}
 	}
-	for i := 0; i < value_count; i += 1 {
-		declare_values[i] = semantic.Declare_Value{span = node.span, value = evaluated[i], spelling = evaluated_spellings[i], folded = evaluated_folded[i], name = evaluated_names[i], poisoned = evaluated_poisoned[i], is_nil = evaluated_nil[i]}
+	for i := 0; i < total; i += 1 {
+		declare_values[i] = semantic.Declare_Value{span = entry_spans[i], value = entries[i].operand, spelling = entries[i].spelling, folded = entries[i].folded, name = entries[i].name, poisoned = entries[i].poisoned, is_nil = entries[i].is_nil}
 	}
-	found, declare_error := semantic.check_declare(state.artifact, declare_names, declared, declared_spelling, declare_values, false, is_const, node.span, state.description, walker.scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:], declare_types)
+	found, declare_error := semantic.check_declare(state.artifact, declare_names, declared, declared_spelling, declare_values, total > 1, is_const, node.span, state.description, walker.scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:], declare_types)
 	if declare_error == .Exhausted {
 		state.error = .Capacity
 		return
@@ -1322,7 +1384,7 @@ body_check_local :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax
 	if found > 0 && check_error_reported(state, found) {
 		walker.reported = true
 	}
-	record_value := is_const && found == 0 && value_count == 1 && !evaluated_poisoned[0] && !evaluated_nil[0] && evaluated[0].constant != 0
+	record_value := is_const && found == 0 && total == 1 && !entries[0].poisoned && !entries[0].is_nil && entries[0].operand.constant != 0
 	for i := 0; i < name_count; i += 1 {
 		name_node, _ := check_at(active, name_kids[i])
 		name_text, _ := check_node_text(state, name_node)
@@ -1335,7 +1397,7 @@ body_check_local :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax
 			return
 		}
 		if record_value {
-			check_record_const(state, symbol, declared, evaluated[0].constant)
+			check_record_const(state, symbol, declared, entries[0].operand.constant)
 			if state.error != .None {
 				return
 			}
@@ -1465,6 +1527,33 @@ body_report_use :: proc(walker: ^Body_Walker, name: string, span: source.Span) {
 	}
 }
 
+// Gates one compound-assignment value: fresh voids take the
+// value-use shape and fresh multi-result calls the N-valued shape.
+// Answers whether the assignment runs; gated values never do.
+@(private="package")
+body_gate_compound :: proc(walker: ^Body_Walker, value: Check_Value, span: source.Span) -> bool {
+	state := walker.state
+	if value.call_proc == 0 || len(value.spelling) == 0 {
+		return true
+	}
+	if value.gated {
+		return false
+	}
+	count, count_ok := check_call_result_count(state, value.call_proc)
+	if !count_ok {
+		return true
+	}
+	if count == 0 {
+		check_report_compound_use(state, span, value.spelling)
+		return false
+	}
+	if count > 1 {
+		check_report_multi_use(state, span, value.spelling, count)
+		return false
+	}
+	return true
+}
+
 // Checks one assignment: evaluates values, resolves targets, and
 // converts. Blank targets keep positional pairing through the
 // paired value type; anything unresolvable skips the statement.
@@ -1548,21 +1637,78 @@ body_check_assign :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 	if target_count <= 0 || value_count <= 0 {
 		return
 	}
-	evaluated: [BODY_KIDS]semantic.Operand
-	evaluated_nil: [BODY_KIDS]bool
+	evaluated: [BODY_KIDS]Check_Value
+	evaluated_spans: [BODY_KIDS]source.Span
 	for i := 0; i < value_count; i += 1 {
-		if i >= BODY_KIDS {
-			return
-		}
 		value := check_eval(state, value_kids[i], walker.scratch)
-		if !body_fold_value(walker, value) {
+		if state.error != .None {
 			return
 		}
-		evaluated[i] = value.operand
-		evaluated_nil[i] = value.is_nil
+		if !value.ok {
+			evaluated[i] = Check_Value{poisoned = true}
+			target, target_ok := check_at(active, value_kids[i])
+			if target_ok {
+				evaluated_spans[i] = target.span
+				if value_text, value_text_ok := check_node_text(state, target); value_text_ok {
+					evaluated[i].spelling = value_text
+				}
+			}
+			continue
+		}
+		if value.deferred {
+			walker.deferred = true
+			return
+		}
+		if value.poisoned {
+			walker.reported = true
+		}
+		evaluated[i] = value
+		target, target_ok := check_at(active, value_kids[i])
+		if target_ok {
+			evaluated_spans[i] = target.span
+		}
+	}
+	if assign_op != .None && value_count == 1 {
+		if !body_gate_compound(walker, evaluated[0], evaluated_spans[0]) {
+			return
+		}
+	}
+	total := 0
+	for i := 0; i < value_count; i += 1 {
+		total += check_expansion_width(state, evaluated[i])
+	}
+	entries := make([]Expanded_Entry, total, state.allocator)
+	entry_spans := make([]source.Span, total, state.allocator)
+	if total > 0 && (entries == nil || entry_spans == nil) {
+		state.error = .Capacity
+		if entries != nil {
+			delete(entries, state.allocator)
+		}
+		if entry_spans != nil {
+			delete(entry_spans, state.allocator)
+		}
+		return
+	}
+	defer if entries != nil {
+		delete(entries, state.allocator)
+	}
+	defer if entry_spans != nil {
+		delete(entry_spans, state.allocator)
+	}
+	at := 0
+	for i := 0; i < value_count; i += 1 {
+		width := check_expansion_width(state, evaluated[i])
+		filled, fill_ok := check_expand_value(state, evaluated[i], evaluated_spans[i], false, walker.scratch, entries[at:at + width])
+		if !fill_ok || filled != width {
+			return
+		}
+		for j := 0; j < filled; j += 1 {
+			entry_spans[at] = evaluated_spans[i]
+			at += 1
+		}
 	}
 	targets := make([]semantic.Assign_Target, target_count, state.allocator)
-	declare_values := make([]semantic.Declare_Value, value_count, state.allocator)
+	declare_values := make([]semantic.Declare_Value, total, state.allocator)
 	if targets == nil || declare_values == nil {
 		state.error = .Capacity
 		if targets != nil {
@@ -1590,10 +1736,11 @@ body_check_assign :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 				return
 			}
 			if name == "_" {
-				if i >= value_count {
-					return
+				pair := semantic.Type_ID(0)
+				if i < total {
+					pair = entries[i].operand.type
 				}
-				targets[i] = semantic.Assign_Target{name = name, span = target.span, type = evaluated[i].type, mutable = true}
+				targets[i] = semantic.Assign_Target{name = name, span = target.span, type = pair, mutable = true}
 				continue
 			}
 			found, lookup_error := semantic.lookup_name(state.artifact, walker.scope, name)
@@ -1628,16 +1775,8 @@ body_check_assign :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 		}
 		targets[i] = semantic.Assign_Target{name = spelling, span = target.span, type = place.operand.type, mutable = true}
 	}
-	for i := 0; i < value_count; i += 1 {
-		target, target_ok := check_at(active, value_kids[i])
-		if !target_ok {
-			return
-		}
-		spelling, spelling_ok := check_node_text(state, target)
-		if !spelling_ok {
-			return
-		}
-		declare_values[i] = semantic.Declare_Value{span = node.span, value = evaluated[i], spelling = spelling, folded = "", name = "", poisoned = false, is_nil = evaluated_nil[i]}
+	for i := 0; i < total; i += 1 {
+		declare_values[i] = semantic.Declare_Value{span = entry_spans[i], value = entries[i].operand, spelling = entries[i].spelling, folded = entries[i].folded, name = entries[i].name, poisoned = entries[i].poisoned, is_nil = entries[i].is_nil}
 	}
 	found, assign_error := semantic.check_assign(state.artifact, targets, declare_values, false, assign_op, op_node.span, node.span, state.description, walker.scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
 	if !body_fold_report(walker, found, assign_error) {
@@ -3768,64 +3907,95 @@ body_check_return :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 		}
 		return
 	}
-	if walker.results.count == 0 {
-		body_check_void_values(walker, active, values[:value_count], node.span)
-		return
-	}
-	if walker.results.result_type == 0 {
-		for i := 0; i < value_count; i += 1 {
-			value := check_eval(state, values[i], walker.scratch)
-			if !body_fold_value(walker, value) {
-				return
-			}
-		}
-		return
-	}
-	evaluated: [BODY_KIDS]semantic.Operand
-	evaluated_spellings: [BODY_KIDS]string
-	evaluated_folded: [BODY_KIDS]string
-	evaluated_names: [BODY_KIDS]string
-	evaluated_poisoned: [BODY_KIDS]bool
-	evaluated_nil: [BODY_KIDS]bool
+	evaluated: [BODY_KIDS]Check_Value
 	evaluated_spans: [BODY_KIDS]source.Span
 	for i := 0; i < value_count; i += 1 {
 		value := check_eval(state, values[i], walker.scratch)
-		if !body_fold_value(walker, value) {
+		if state.error != .None {
+			return
+		}
+		if !value.ok {
+			evaluated[i] = Check_Value{poisoned = true}
+			target, target_ok := check_at(active, values[i])
+			if target_ok {
+				evaluated_spans[i] = target.span
+				if text, text_ok := check_node_text(state, target); text_ok {
+					evaluated[i].spelling = text
+				}
+			}
+			continue
+		}
+		if value.deferred {
+			walker.deferred = true
 			return
 		}
 		if value.poisoned {
-			return
+			walker.reported = true
 		}
+		evaluated[i] = value
 		target, target_ok := check_at(active, values[i])
-		if !target_ok {
-			return
+		if target_ok {
+			evaluated_spans[i] = target.span
 		}
-		spelling, spelling_ok := check_node_text(state, target)
-		if !spelling_ok {
-			return
-		}
-		evaluated[i] = value.operand
-		evaluated_spellings[i] = spelling
-		evaluated_folded[i] = value.folded
-		evaluated_names[i] = value.name
-		evaluated_poisoned[i] = value.poisoned
-		evaluated_nil[i] = value.is_nil
-		evaluated_spans[i] = target.span
 	}
-	return_values := make([]semantic.Declare_Value, value_count, state.allocator)
-	if value_count > 0 && return_values == nil {
+	if walker.results.count == 0 {
+		body_check_void_values(walker, node.span, evaluated[:value_count], evaluated_spans[:value_count])
+		return
+	}
+	total := 0
+	for i := 0; i < value_count; i += 1 {
+		total += check_expansion_width(state, evaluated[i])
+	}
+	entries := make([]Expanded_Entry, total, state.allocator)
+	entry_spans := make([]source.Span, total, state.allocator)
+	if total > 0 && (entries == nil || entry_spans == nil) {
+		state.error = .Capacity
+		if entries != nil {
+			delete(entries, state.allocator)
+		}
+		if entry_spans != nil {
+			delete(entry_spans, state.allocator)
+		}
+		return
+	}
+	defer if entries != nil {
+		delete(entries, state.allocator)
+	}
+	defer if entry_spans != nil {
+		delete(entry_spans, state.allocator)
+	}
+	at := 0
+	for i := 0; i < value_count; i += 1 {
+		width := check_expansion_width(state, evaluated[i])
+		filled, fill_ok := check_expand_value(state, evaluated[i], evaluated_spans[i], true, walker.scratch, entries[at:at + width])
+		if !fill_ok || filled != width {
+			return
+		}
+		for j := 0; j < filled; j += 1 {
+			entry_spans[at] = evaluated_spans[i]
+			at += 1
+		}
+	}
+	for i := 0; i < total; i += 1 {
+		if entries[i].poisoned && entries[i].operand.type == 0 && !entries[i].is_nil {
+			return
+		}
+	}
+	if walker.results.type_count != walker.results.count || walker.results.count < 1 {
+		return
+	}
+	return_values := make([]semantic.Declare_Value, total, state.allocator)
+	if total > 0 && return_values == nil {
 		state.error = .Capacity
 		return
 	}
 	defer if return_values != nil {
 		delete(return_values, state.allocator)
 	}
-	for i := 0; i < value_count; i += 1 {
-		return_values[i] = semantic.Declare_Value{span = evaluated_spans[i], value = evaluated[i], spelling = evaluated_spellings[i], folded = evaluated_folded[i], name = evaluated_names[i], poisoned = evaluated_poisoned[i], is_nil = evaluated_nil[i]}
+	for i := 0; i < total; i += 1 {
+		return_values[i] = semantic.Declare_Value{span = entry_spans[i], value = entries[i].operand, spelling = entries[i].spelling, folded = entries[i].folded, name = entries[i].name, poisoned = entries[i].poisoned, is_nil = entries[i].is_nil}
 	}
-	results := [?]semantic.Type_ID{walker.results.result_type}
-	spellings := [?]string{walker.results.result_spelling}
-	found, return_error := semantic.check_return(state.artifact, results[:], spellings[:], walker.results.all_named, return_values, node.span, state.description, walker.scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	found, return_error := semantic.check_return(state.artifact, walker.results.types[:walker.results.count], walker.results.spellings[:walker.results.count], walker.results.all_named, return_values, node.span, state.description, walker.scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
 	if !body_fold_report(walker, found, return_error) {
 		return
 	}
@@ -3834,27 +4004,56 @@ body_check_return :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 	}
 }
 
-// Reports values returned from a void procedure. The first value
-// carries the finding; anything else evaluates for findings only.
-body_check_void_values :: proc(walker: ^Body_Walker, active: []syntax.Node, values: []syntax.Node_ID, span: source.Span) {
+// Reports values returned from a void procedure. Void calls
+// report the void use and leave the count; anything else reports
+// the missing-results shape. Unevaluated values skip the check.
+body_check_void_values :: proc(walker: ^Body_Walker, span: source.Span, values: []Check_Value, spans: []source.Span) {
 	state := walker.state
-	first, first_ok := check_at(active, values[0])
-	if !first_ok {
+	kept: [BODY_KIDS]semantic.Declare_Value
+	kept_count := 0
+	for i := 0; i < len(values); i += 1 {
+		value := values[i]
+		if value.call_proc != 0 && value.ok && !value.gated {
+			count, count_ok := check_call_result_count(state, value.call_proc)
+			if !count_ok {
+				return
+			}
+			if count == 0 {
+				if len(value.spelling) == 0 {
+					return
+				}
+				if !check_report_void_use(state, spans[i], value.spelling) {
+					return
+				}
+				continue
+			}
+			if count > 1 {
+				width := check_expansion_width(state, value)
+				for j := 0; j < width; j += 1 {
+					if kept_count >= BODY_KIDS {
+						return
+					}
+					kept[kept_count] = semantic.Declare_Value{span = spans[i], poisoned = true}
+					kept_count += 1
+				}
+				continue
+			}
+		}
+		if kept_count >= BODY_KIDS {
+			return
+		}
+		kept[kept_count] = semantic.Declare_Value{span = spans[i], value = value.operand, spelling = value.spelling, folded = value.folded, name = value.name, poisoned = !value.ok || value.poisoned || value.gated, is_nil = value.is_nil}
+		kept_count += 1
+	}
+	for i := 0; i < kept_count; i += 1 {
+		if kept[i].poisoned && kept[i].value.type == 0 && !kept[i].is_nil {
+			return
+		}
+	}
+	if kept_count == 0 {
 		return
 	}
-	value := check_eval(state, values[0], walker.scratch)
-	if !body_fold_value(walker, value) {
-		return
-	}
-	if value.poisoned {
-		return
-	}
-	spelling, spelling_ok := check_node_text(state, first)
-	if !spelling_ok {
-		return
-	}
-	one := [?]semantic.Declare_Value{{span = first.span, value = value.operand, spelling = spelling, folded = value.folded, name = value.name, poisoned = value.poisoned, is_nil = value.is_nil}}
-	found, return_error := semantic.check_return(state.artifact, nil, nil, false, one[:], span, state.description, walker.scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	found, return_error := semantic.check_return(state.artifact, nil, nil, false, kept[:kept_count], span, state.description, walker.scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
 	if !body_fold_report(walker, found, return_error) {
 		return
 	}
