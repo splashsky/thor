@@ -982,6 +982,174 @@ assigns_reject_nil_to_integer :: proc(t: ^testing.T) {
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
 }
 
+@(private="package")
+declare_distinct :: proc(t: ^testing.T, artifact: Artifact, base: Type_ID) -> Type_ID {
+	id, error := artifact_distinct(artifact, base)
+	if !testing.expect_value(t, error, Error.None) {
+		return 0
+	}
+	return id
+}
+
+@(test)
+declares_accept_distinct_base_value :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	int_type := operator_int(t, artifact, true, 0)
+	made := declare_distinct(t, artifact, int_type)
+	if int_type == 0 || made == 0 {
+		return
+	}
+	diagnostics: declare_case
+	names := [?]Declare_Name{{name = "x"}}
+	values := [?]Declare_Value{declare_value(t, artifact, "7")}
+	types := [?]Type_ID{0}
+	found, check_error := check_declare(artifact, names[:], made, "D", values[:], false, false, {}, declare_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:], types[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 0)
+	testing.expect_value(t, types[0], made)
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+declares_reject_distinct_typed_mismatch :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	i32 := operator_int(t, artifact, true, 32)
+	made := declare_distinct(t, artifact, i32)
+	if i32 == 0 || made == 0 {
+		return
+	}
+	diagnostics: declare_case
+	names := [?]Declare_Name{{name = "x"}}
+	values := [?]Declare_Value{{value = Operand{type = i32}, spelling = "y", folded = "y"}}
+	types := [?]Type_ID{0}
+	found, check_error := check_declare(artifact, names[:], made, "D", values[:], false, false, {}, declare_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:], types[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM016")
+	testing.expect_value(t, diagnostics.messages[0].message, "Cannot assign value 'y' of type 'i32' to 'D' in a variable declaration")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+declares_accept_distinct_nil :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	int_type := operator_int(t, artifact, true, 0)
+	pointer, _ := artifact_pointer(artifact, int_type)
+	made := declare_distinct(t, artifact, pointer)
+	if int_type == 0 || pointer == 0 || made == 0 {
+		return
+	}
+	diagnostics: declare_case
+	names := [?]Declare_Name{{name = "x"}}
+	values := [?]Declare_Value{{spelling = "nil", folded = "nil", is_nil = true}}
+	types := [?]Type_ID{0}
+	found, check_error := check_declare(artifact, names[:], made, "D", values[:], false, false, {}, declare_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:], types[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 0)
+	testing.expect_value(t, types[0], made)
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+declares_reject_distinct_nil :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	int_type := operator_int(t, artifact, true, 0)
+	made := declare_distinct(t, artifact, int_type)
+	if int_type == 0 || made == 0 {
+		return
+	}
+	diagnostics: declare_case
+	names := [?]Declare_Name{{name = "x"}}
+	values := [?]Declare_Value{{spelling = "nil", folded = "nil", is_nil = true}}
+	types := [?]Type_ID{0}
+	found, check_error := check_declare(artifact, names[:], made, "D", values[:], false, false, {}, declare_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:], types[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM016")
+	testing.expect_value(t, diagnostics.messages[0].message, "Cannot convert untyped value 'nil' to 'D' from 'untyped nil'")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+declares_accept_distinct_union_value :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	int_type := operator_int(t, artifact, true, 0)
+	string_type := operator_string(t, artifact)
+	tagged := declare_union(t, artifact, {int_type, string_type})
+	made := declare_distinct(t, artifact, tagged)
+	if int_type == 0 || string_type == 0 || tagged == 0 || made == 0 {
+		return
+	}
+	diagnostics: declare_case
+	names := [?]Declare_Name{{name = "x"}}
+	values := [?]Declare_Value{declare_value(t, artifact, "7")}
+	types := [?]Type_ID{0}
+	found, check_error := check_declare(artifact, names[:], made, "D", values[:], false, false, {}, declare_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:], types[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 0)
+	testing.expect_value(t, types[0], made)
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+declares_report_distinct_union_ambiguous :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	small := operator_int(t, artifact, false, 8)
+	wide := operator_int(t, artifact, false, 16)
+	tagged := declare_union(t, artifact, {small, wide})
+	made := declare_distinct(t, artifact, tagged)
+	if small == 0 || wide == 0 || tagged == 0 || made == 0 {
+		return
+	}
+	diagnostics: declare_case
+	names := [?]Declare_Name{{name = "x"}}
+	values := [?]Declare_Value{declare_value(t, artifact, "1")}
+	types := [?]Type_ID{0}
+	found, check_error := check_declare(artifact, names[:], made, "D", values[:], false, false, {}, declare_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:], types[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM016")
+	testing.expect_value(t, diagnostics.messages[0].message, "Cannot convert untyped value '1' to 'D' from 'untyped integer'")
+	testing.expect_value(t, len(diagnostics.messages[0].notes), 2)
+	testing.expect_value(t, diagnostics.messages[0].notes[0], "Ambiguous type conversion to 'D', which variant did you mean:")
+	testing.expect_value(t, diagnostics.messages[0].notes[1], "\t'u8' or 'u16'")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+declares_reject_distinct_overflow_numeric :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	small := operator_int(t, artifact, false, 8)
+	made := declare_distinct(t, artifact, small)
+	if small == 0 || made == 0 {
+		return
+	}
+	diagnostics: declare_case
+	names := [?]Declare_Name{{name = "x"}}
+	values := [?]Declare_Value{declare_value(t, artifact, "300")}
+	types := [?]Type_ID{0}
+	found, check_error := check_declare(artifact, names[:], made, "D", values[:], false, false, {}, declare_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:], types[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM016")
+	testing.expect_value(t, diagnostics.messages[0].message, "Cannot convert numeric value '300' from '300' to 'D' from 'untyped integer'\n\tThe maximum value that can be represented by 'D' is '255'")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
 @(test)
 assigns_reject_bad_forms :: proc(t: ^testing.T) {
 	scratch := context.allocator

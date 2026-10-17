@@ -413,6 +413,20 @@ resolve_node :: proc(resolver: ^Resolver, id: syntax.Node_ID, depth: int) -> (pa
 			return 0, 0
 		}
 		return pointer, 0
+	case .Distinct_Type:
+		base, base_spec := resolve_composite_element(resolver, id, depth, true)
+		if resolver.error != .None || base_spec != 0 {
+			if resolver.error == .None {
+				resolver.error = .Unsupported_Shape
+			}
+			return 0, 0
+		}
+		made, made_error := semantic.artifact_distinct(resolver.artifact, base)
+		if made_error != .None || made == 0 {
+			resolver.error = .Artifact_Failure
+			return 0, 0
+		}
+		return made, 0
 	case .Slice_Type:
 		element, element_spec := resolve_composite_element(resolver, id, depth, false)
 		if resolver.error != .None || element_spec != 0 {

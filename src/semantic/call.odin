@@ -382,6 +382,13 @@ convert_argument :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Type_ID
 	if pinfo_error != .None {
 		return {}, pinfo_error
 	}
+	if pinfo.kind == .Distinct && argument.type == 0 {
+		base, base_ok := unwrap_distinct(artifact, canonical)
+		if !base_ok {
+			return {}, .Invalid_Type
+		}
+		return convert_argument(artifact, data, base, argument, description, scratch)
+	}
 	if pinfo.kind == .Union {
 		return convert_union_argument(artifact, data, canonical, argument, description, scratch)
 	}
@@ -488,9 +495,14 @@ convert_argument :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Type_ID
 // Whether a canonical goal type accepts `nil` as a value: pointers,
 // procedures, maps, and slices. Unions accept `nil` through their own
 // conversion; every other goal reports the legacy conversion shape.
+// Distinct bindings unwrap to their base.
 @(private="package", require_results)
 goal_is_nilable :: proc(artifact: Artifact, canonical: Type_ID) -> bool {
-	info, info_error := type_info(artifact, canonical)
+	unwrapped, unwrap_ok := unwrap_distinct(artifact, canonical)
+	if !unwrap_ok {
+		return false
+	}
+	info, info_error := type_info(artifact, unwrapped)
 	if info_error != .None {
 		return false
 	}
@@ -499,6 +511,32 @@ goal_is_nilable :: proc(artifact: Artifact, canonical: Type_ID) -> bool {
 		return true
 	}
 	return false
+}
+
+// Follows distinct bindings to their base type, resolving aliases
+// along the way. Anything else answers the input unchanged;
+// broken links fail.
+@(private="package", require_results)
+unwrap_distinct :: proc(artifact: Artifact, id: Type_ID) -> (Type_ID, bool) {
+	current := id
+	for _ in 0..=64 {
+		canonical, canonical_error := type_identity(artifact, current)
+		if canonical_error != .None {
+			return 0, false
+		}
+		info, info_error := type_info(artifact, canonical)
+		if info_error != .None {
+			return 0, false
+		}
+		if info.kind != .Distinct {
+			return canonical, true
+		}
+		if info.elem_a == 0 {
+			return 0, false
+		}
+		current = info.elem_a
+	}
+	return 0, false
 }
 
 // Converts one value toward a union goal. Typed values must equal a

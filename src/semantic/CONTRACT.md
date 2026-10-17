@@ -210,7 +210,9 @@ legacy shape quoting the source spelling. Union goals score each
 variant with the shared rules, where the unique best fit wins, tied
 fits and multiple close matches report ambiguous, a lone close match
 reports with the variant spelling, and anything else lists every
-variant in declaration order; typed
+variant in declaration order. Distinct goals stay nominal for typed
+values while untyped values convert toward the unwrapped base,
+including nilability, union scoring, and integer bounds; typed
 constant declarations additionally note the declared name for
 identifier values. Assignments match mutable targets against values with
 plain conversion or compound operators; compound operators need

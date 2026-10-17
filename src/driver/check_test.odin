@@ -1879,6 +1879,44 @@ body_return_union_unlisted_reports :: proc(t: ^testing.T) {
 }
 
 @(test)
+body_distinct_declares_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nD :: distinct int\nP :: distinct ^int\nValue :: union {int, string}\nW :: distinct Value\nf :: proc() {\nx: D = 7\np: P = nil\nw: W = 7\nv: W = nil\n_ = x\n_ = p\n_ = w\n_ = v\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.skipped, 0)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+body_distinct_nil_rejects :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nD :: distinct int\nf :: proc() {\nx: D = nil\n_ = x\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM016")
+	testing.expect_value(t, c.messages[0].message, "Cannot convert untyped value 'nil' to 'D' from 'untyped nil'")
+}
+
+@(test)
+body_distinct_typed_mismatch_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nD :: distinct int\nf :: proc(y32: i32) {\nx: D = y32\n_ = x\n_ = y32\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM016")
+	testing.expect_value(t, c.messages[0].message, "Cannot assign value 'y32' of type 'i32' to 'D' in a variable declaration")
+}
+
+@(test)
 file_untyped_nil_reports :: proc(t: ^testing.T) {
 	c: check_case
 	result, ok := check_source(t, &c, "package main\nx := nil\nmain :: proc() {\n}\n")

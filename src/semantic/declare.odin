@@ -319,11 +319,11 @@ convert_declare_value :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Ty
 // falls back to the `got` shape.
 @(private="package", require_results)
 int_goal_bits :: proc(artifact: Artifact, goal: Type_ID) -> (signed: bool, bits: u16, ok: bool) {
-	canonical, canonical_error := type_identity(artifact, goal)
-	if canonical_error != .None {
+	unwrapped, unwrap_ok := unwrap_distinct(artifact, goal)
+	if !unwrap_ok {
 		return false, 0, false
 	}
-	info, info_error := type_info(artifact, canonical)
+	info, info_error := type_info(artifact, unwrapped)
 	if info_error != .None || info.kind != .Integer {
 		return false, 0, false
 	}
