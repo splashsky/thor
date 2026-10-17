@@ -284,27 +284,30 @@ check_record_const :: proc(state: ^Check_State, symbol: semantic.Symbol_ID, type
 	state.const_values[symbol] = semantic.Operand{type = type, constant = constant}
 }
 
-// Reports whether a value root is a bare identifier resolving to a
-// named procedure in scope.
+// Answers the named procedure when a value root is a bare identifier
+// resolving to one in scope.
 @(private="package", require_results)
-check_names_procedure :: proc(state: ^Check_State, root: syntax.Node_ID) -> bool {
+check_proc_symbol :: proc(state: ^Check_State, root: syntax.Node_ID) -> (symbol: semantic.Symbol_ID, ok: bool) {
 	node, node_ok := check_at(state.active, root)
 	if !node_ok || node.kind != .Identifier_Expression {
-		return false
+		return 0, false
 	}
 	name, text_ok := check_node_text(state, node)
 	if !text_ok || len(name) == 0 {
-		return false
+		return 0, false
 	}
 	found, lookup_error := semantic.lookup_name(state.artifact, state.scope, name)
 	if lookup_error != .None || found == 0 {
-		return false
+		return 0, false
 	}
 	kind, kind_error := semantic.symbol_kind(state.artifact, found)
 	if kind_error != .None {
-		return false
+		return 0, false
 	}
-	return kind == .Procedure
+	if kind != .Procedure {
+		return 0, false
+	}
+	return found, true
 }
 
 // Reports whether a colon token separates a typed declaration's type
@@ -1373,15 +1376,32 @@ check_one :: proc(state: ^Check_State, index: int) -> Check_Step {
 	if !parse_ok {
 		return .Skipped
 	}
-	if is_const && decl.has_type && check_names_procedure(state, root) {
-		// Typed constants bound to a bare procedure name keep the
-		// unchecked variable path, symbol kind included: procedure
-		// bindings have no constant form yet, and checking here
-		// would false-positive on valid programs.
-		is_const = false
-		if kind_error := semantic.artifact_assign_symbol_kind(state.artifact, state.symbols[index], .Variable); kind_error != .None {
+	if proc_target, proc_ok := check_proc_symbol(state, root); proc_ok && decl.form == .Constant {
+		// Constant bindings of a bare procedure name record the
+		// procedure type directly: untyped ones, and typed ones
+		// whose goal matches, conclude as procedure bindings.
+		// Mismatched typed goals keep their form and check through
+		// the normal typed paths, which render the signature.
+		proc_type, type_error := semantic.symbol_type(state.artifact, proc_target)
+		if type_error != .None {
 			state.error = .Artifact_Failure
 			return .Skipped
+		}
+		matched := !decl.has_type
+		if decl.has_type && declared != 0 && proc_type != 0 {
+			equal, equal_error := semantic.types_equal(state.artifact, declared, proc_type)
+			matched = equal_error == .None && equal
+		}
+		if proc_type != 0 && matched {
+			if kind_error := semantic.artifact_assign_symbol_kind(state.artifact, state.symbols[index], .Procedure); kind_error != .None {
+				state.error = .Artifact_Failure
+				return .Skipped
+			}
+			if assign_error := semantic.artifact_assign_symbol_type(state.artifact, state.symbols[index], proc_type); assign_error != .None {
+				state.error = .Artifact_Failure
+				return .Skipped
+			}
+			return .Checked
 		}
 	}
 	if decl.form != .Typed {

@@ -232,17 +232,21 @@ generic_read_param :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax
 // exactly one, the raw convention text, and the minted variables
 // in first-appearance order.
 Sig_Info :: struct {
-	params:      [32]Sig_Param,
-	param_count: int,
-	result:      Sig_Param,
-	has_result:  bool,
-	convention:  string,
+	params:       [32]Sig_Param,
+	param_count:  int,
+	result:       Sig_Param,
+	has_result:   bool,
+	results:      [32]Sig_Param,
+	result_count: int,
+	convention:   string,
 }
 
 // Reads the procedure type's lists into signature parts: every
-// parameter must be a plain named declaration, results must hold
-// exactly one declaration, and where clauses, tags, and nested
-// procedures stay outside generics. Conventions record opaquely.
+// parameter must be a plain named declaration, results read in
+// order with bare types kept typeless, and where clauses, tags,
+// and nested procedures stay outside. `result` mirrors the single
+// result for the generic consumer; multi-result readers use
+// `results`. Conventions record opaquely.
 @(private="package")
 generic_read_signature :: proc(state: ^Check_State, nodes: []syntax.Node, proc_type: syntax.Node_ID, info: ^Sig_Info) -> bool {
 	info^ = Sig_Info{}
@@ -298,26 +302,32 @@ generic_read_signature :: proc(state: ^Check_State, nodes: []syntax.Node, proc_t
 	if result_list == 0 {
 		return true
 	}
-	result_kids: [4]syntax.Node_ID
+	result_kids: [32]syntax.Node_ID
 	result_count := check_children(nodes, result_list, result_kids[:])
-	if result_count < 0 || result_count != 1 {
+	if result_count < 0 || result_count > len(info.results) {
 		return false
 	}
-	result_node, result_ok := check_at(nodes, result_kids[0])
-	if !result_ok {
-		return false
-	}
-	if result_node.kind == .Parameter_Declaration {
-		if !generic_read_param(state, nodes, result_kids[0], &info.result) {
+	for i in 0..<result_count {
+		result_node, result_ok := check_at(nodes, result_kids[i])
+		if !result_ok {
 			return false
 		}
-		if info.result.types == 0 {
-			return false
+		if result_node.kind == .Parameter_Declaration {
+			if !generic_read_param(state, nodes, result_kids[i], &info.results[i]) {
+				return false
+			}
+			if info.results[i].types == 0 {
+				return false
+			}
+		} else {
+			info.results[i] = Sig_Param{types = result_kids[i]}
 		}
-	} else {
-		info.result = Sig_Param{types = result_kids[0]}
 	}
-	info.has_result = true
+	info.result_count = result_count
+	if result_count == 1 {
+		info.result = info.results[0]
+		info.has_result = true
+	}
 	return true
 }
 
@@ -451,11 +461,11 @@ generic_declare :: proc(state: ^Check_State, index: int, root: syntax.Node_ID, s
 	if !generic_read_signature(state, nodes, proc_type, &info) {
 		return true, .Skipped
 	}
-	if !info.has_result {
-		return true, .Skipped
-	}
 	// Void, multi-result, and inferred-result shapes keep today's
 	// unchecked path; only one resolved result records.
+	if info.result_count != 1 {
+		return true, .Skipped
+	}
 	sig_scope, scope_error := semantic.artifact_scope(state.artifact, state.scope, .Procedure)
 	if scope_error != .None || sig_scope == 0 {
 		state.error = .Artifact_Failure

@@ -507,12 +507,20 @@ entries, deferring values that name sibling members; anything else
 falls through to value checking. Body `::` enum values declare
 through the same entry in the body scope. A colon between a typed
 declaration's type and value regions binds a typed constant, which
-checks with constant requirements; bare procedure names keep the
-unchecked variable path. Concluded constants record their value by
+checks with constant requirements. Bare procedure names conclude
+as procedure bindings when untyped or when the typed goal matches
+the procedure type, and otherwise check through the normal typed
+paths with the signature rendered as the mismatch source.
+Concluded constants record their value by
 symbol, so later uses answer the constant (untyped ones staying
 untyped), with shadowing safe through unique symbols. Undeclared type names defer when the
 name is declared but still untyped, and report otherwise.
-Non-generic procedure literals check return completion: valued
+Non-generic procedure literals record their procedure type over
+parameter and result scopes, with results resolved with the
+parameters in scope; up to 32 results read in order with distinct
+member names, while polymorphic, unresolvable, where-claused, and
+tagged shapes stay untyped without findings. Non-generic
+procedure literals check return completion: valued
 procedures with unnamed single results must return on every
 straight-line path, while void, named-result, and multi-result
 signatures conclude without examining the body, as do bodies

@@ -76,13 +76,207 @@ Body_Walker :: struct {
 	deferred: bool,
 }
 
-// Checks one non-generic procedure literal: declares parameters,
-// checks straight-line body statements, then checks return
-// completion. Completion-exempt signatures still check statements;
-// bodies holding anything outside plain statements, defers, and
-// returns keep the unchecked path.
+// Renders a decimal number into the caller's buffer, which must
+// hold 20 digits. Mirrors the semantic digit renderer without
+// crossing the component seam for a diagnostic-only name.
+@(private="package", require_results)
+check_proc_digits :: proc(value: u64, out: []u8) -> (string, bool) {
+	if len(out) < 20 {
+		return "", false
+	}
+	if value == 0 {
+		out[19] = '0'
+		return string(out[19:20]), true
+	}
+	at := len(out)
+	remaining := value
+	for remaining > 0 {
+		if at == 0 {
+			return "", false
+		}
+		at -= 1
+		out[at] = u8(remaining % 10) + '0'
+		remaining /= 10
+	}
+	return string(out[at:]), true
+}
+
+// Synthesizes a distinct name for one unnamed multi-result:
+// `result` plus the result index, with a numeric suffix while a
+// source name claims the candidate. The name renders into the
+// caller's buffer, which the symbol builder pools synchronously,
+// and stays distinct from every source name and every other
+// unnamed index root, so member symbols never collide.
+@(private="package", require_results)
+check_proc_result_name :: proc(info: ^Sig_Info, index: int, out: []u8) -> (string, bool) {
+	digits: [20]u8
+	number, number_ok := check_proc_digits(u64(index), digits[:])
+	if !number_ok || len("result") + len(number) + 6 > len(out) {
+		return "", false
+	}
+	suffix := 0
+	for {
+		at := copy(out, "result")
+		at += copy(out[at:], number)
+		if suffix > 0 {
+			marks: [20]u8
+			tail, tail_ok := check_proc_digits(u64(suffix), marks[:])
+			if !tail_ok {
+				return "", false
+			}
+			out[at] = '_'
+			at += 1
+			at += copy(out[at:], tail)
+		}
+		candidate := string(out[:at])
+		taken := false
+		for j in 0..<info.result_count {
+			for k in 0..<info.results[j].name_count {
+				if info.results[j].names[k].text == candidate {
+					taken = true
+				}
+			}
+		}
+		if !taken {
+			return candidate, true
+		}
+		suffix += 1
+		if suffix > 1024 {
+			return "", false
+		}
+	}
+}
+
+// Builds the procedure type for one non-generic signature: resolved
+// parameter and result types over member scopes with the raw
+// convention text. Anything outside that shape (polymorphic parts,
+// unresolvable names, untyped parameters, where clauses, tags)
+// keeps the unchecked path without findings; still-untyped
+// dependencies resolve through the body walk's own retry, so the
+// builder never reports and never defers. Results resolve with the
+// parameters in scope, so a result naming a parameter finds it.
+// Unnamed results take synthesized distinct names.
+@(private="package")
+check_proc_type :: proc(state: ^Check_State, scope: semantic.Scope_ID, nodes: []syntax.Node, proc_type: syntax.Node_ID) -> (type: semantic.Type_ID, ok: bool) {
+	if resolve_has_poly(nodes, proc_type, 0) {
+		return 0, false
+	}
+	info: Sig_Info
+	if !generic_read_signature(state, nodes, proc_type, &info) {
+		return 0, false
+	}
+	patterns: [32]semantic.Type_ID
+	for i in 0..<info.param_count {
+		if info.params[i].types == 0 {
+			return 0, false
+		}
+		resolved, resolve_error := resolve_type(state.artifact, scope, state.snapshot, nodes, info.params[i].types)
+		if resolve_error != .None || resolved.spec != 0 || resolved.pattern == 0 {
+			return 0, false
+		}
+		patterns[i] = resolved.pattern
+	}
+	params_scope, params_error := semantic.artifact_scope(state.artifact, scope, .Block)
+	if params_error == .Exhausted {
+		state.error = .Capacity
+		return 0, false
+	}
+	if params_error != .None {
+		return 0, false
+	}
+	results_scope, results_error := semantic.artifact_scope(state.artifact, scope, .Block)
+	if results_error == .Exhausted {
+		state.error = .Capacity
+		return 0, false
+	}
+	if results_error != .None {
+		return 0, false
+	}
+	for i in 0..<info.param_count {
+		for j in 0..<info.params[i].name_count {
+			_, symbol_error := semantic.artifact_symbol(state.artifact, info.params[i].names[j].text, params_scope, .Variable, patterns[i], false, info.params[i].names[j].span)
+			if symbol_error == .Exhausted {
+				state.error = .Capacity
+				return 0, false
+			}
+			if symbol_error != .None {
+				return 0, false
+			}
+		}
+	}
+	if info.result_count == 1 {
+		if info.result.types == 0 {
+			return 0, false
+		}
+		resolved, resolve_error := resolve_type(state.artifact, params_scope, state.snapshot, nodes, info.result.types)
+		if resolve_error != .None || resolved.spec != 0 || resolved.pattern == 0 {
+			return 0, false
+		}
+		result_name := "result"
+		if info.result.name_count > 0 {
+			result_name = info.result.names[0].text
+		}
+		_, symbol_error := semantic.artifact_symbol(state.artifact, result_name, results_scope, .Variable, resolved.pattern, false, info.result.names[0].span if info.result.name_count > 0 else source.Span{})
+		if symbol_error == .Exhausted {
+			state.error = .Capacity
+			return 0, false
+		}
+		if symbol_error != .None {
+			return 0, false
+		}
+	} else if info.result_count > 1 {
+		for i in 0..<info.result_count {
+			if info.results[i].types == 0 {
+				return 0, false
+			}
+			resolved, resolve_error := resolve_type(state.artifact, params_scope, state.snapshot, nodes, info.results[i].types)
+			if resolve_error != .None || resolved.spec != 0 || resolved.pattern == 0 {
+				return 0, false
+			}
+			result_span := source.Span{}
+			result_name := ""
+			if info.results[i].name_count > 0 {
+				result_name = info.results[i].names[0].text
+				result_span = info.results[i].names[0].span
+			} else {
+				name_buffer: [32]u8
+				synthesized, synthesized_ok := check_proc_result_name(&info, i, name_buffer[:])
+				if !synthesized_ok {
+					return 0, false
+				}
+				result_name = synthesized
+			}
+			_, symbol_error := semantic.artifact_symbol(state.artifact, result_name, results_scope, .Variable, resolved.pattern, false, result_span)
+			if symbol_error == .Exhausted {
+				state.error = .Capacity
+				return 0, false
+			}
+			if symbol_error != .None {
+				return 0, false
+			}
+		}
+	}
+	made, made_error := semantic.artifact_proc(state.artifact, params_scope, results_scope, info.convention)
+	if made_error == .Exhausted {
+		state.error = .Capacity
+		return 0, false
+	}
+	if made_error != .None || made == 0 {
+		return 0, false
+	}
+	return made, true
+}
+
+// Checks one non-generic procedure: records its procedure type,
+// then checks straight-line body statements with return completion.
 @(private="package")
 check_proc_completion :: proc(state: ^Check_State, index: int, proc_type, body: syntax.Node_ID, nodes: []syntax.Node, scratch: mem.Allocator) -> (handled: bool, status: Check_Step) {
+	if made, made_ok := check_proc_type(state, state.scope, nodes, proc_type); made_ok {
+		if assign_error := semantic.artifact_assign_symbol_type(state.artifact, state.symbols[index], made); assign_error != .None {
+			state.error = .Artifact_Failure
+			return true, .Skipped
+		}
+	}
 	return check_proc_body_walk(state, state.decls[index].name, state.scope, false, proc_type, body, nodes, scratch)
 }
 

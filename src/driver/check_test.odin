@@ -2071,6 +2071,92 @@ body_const_proc_binding_clean :: proc(t: ^testing.T) {
 }
 
 @(test)
+body_const_proc_alias_carries_type :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\napply :: proc(x: int) -> int {\nreturn x\n}\nF :: apply\nx: int = F\nmain :: proc() {\n_ = x\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM016")
+	testing.expect_value(t, c.messages[0].message, "Cannot assign value 'F' of type 'proc(int) -> int' to 'int' in a variable declaration")
+	testing.expect_value(t, c.messages[0].primary.start, u64(75))
+	testing.expect_value(t, c.messages[0].primary.end, u64(76))
+}
+
+@(test)
+body_const_proc_multi_alias_carries_type :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\napply :: proc(x: int) -> (int, bool) {\nreturn x, true\n}\nF :: apply\nx: int = F\nmain :: proc() {\n_ = x\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM016")
+	testing.expect_value(t, c.messages[0].message, "Cannot assign value 'F' of type 'proc(int) -> (int, bool)' to 'int' in a variable declaration")
+	testing.expect_value(t, c.messages[0].primary.start, u64(89))
+	testing.expect_value(t, c.messages[0].primary.end, u64(90))
+}
+
+@(test)
+body_const_proc_named_results_drop_names :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\napply :: proc(x: int) -> (a: int, b: bool) {\nreturn x, true\n}\nF :: apply\nx: int = F\nmain :: proc() {\n_ = x\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM016")
+	testing.expect_value(t, c.messages[0].message, "Cannot assign value 'F' of type 'proc(int) -> (int, bool)' to 'int' in a variable declaration")
+	testing.expect_value(t, c.messages[0].primary.start, u64(95))
+	testing.expect_value(t, c.messages[0].primary.end, u64(96))
+}
+
+@(test)
+body_const_proc_void_alias_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nnores :: proc(x: int) {\n}\nF :: nores\nmain :: proc() {\nF(1)\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+body_const_proc_typed_goal_reports_single_shape :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\napply :: proc(x: int) -> int {\nreturn x\n}\nX: int : apply\nmain :: proc() {\n_ = X\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM016")
+	testing.expect_value(t, c.messages[0].message, "Cannot assign 'apply' of type 'proc(int) -> int' to 'int'")
+	testing.expect_value(t, c.messages[0].primary.start, u64(55))
+	testing.expect_value(t, c.messages[0].primary.end, u64(56))
+}
+
+@(test)
+body_const_proc_variable_goal_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\napply :: proc(x: int) -> int {\nreturn x\n}\nx: int = apply\nmain :: proc() {\n_ = x\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM016")
+	testing.expect_value(t, c.messages[0].message, "Cannot assign value 'apply' of type 'proc(int) -> int' to 'int' in a variable declaration")
+	testing.expect_value(t, c.messages[0].primary.start, u64(64))
+	testing.expect_value(t, c.messages[0].primary.end, u64(69))
+}
+
+@(test)
 body_const_nonconstant_reports :: proc(t: ^testing.T) {
 	c: check_case
 	result, ok := check_source(t, &c, "package main\ny := 5\nX: string : y\nmain :: proc() {\n}\n")
