@@ -72,6 +72,7 @@ Type_Kind :: enum {
 	Bit_Set,
 	String,
 	Proc,
+	Poly,
 }
 
 // Validated layout policy for one struct or union. Plain is default;

@@ -239,7 +239,7 @@ classify :: proc(artifact: Artifact, operand: Operand, description: target.Descr
 		side.class = .String
 	case .Bit_Set:
 		side.class = .Bit_Set
-	case .Void, .Alias, .Distinct, .Pointer, .Slice, .Array, .Map, .Struct, .Union, .Proc, .Invalid:
+	case .Void, .Alias, .Distinct, .Poly, .Pointer, .Slice, .Array, .Map, .Struct, .Union, .Proc, .Invalid:
 		side.class = .Other
 	}
 	if operand.constant != 0 {

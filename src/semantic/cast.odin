@@ -65,7 +65,7 @@ check_cast :: proc(artifact: Artifact, goal: Type_ID, value: Operand, span: sour
 		return cast_to_integer(artifact, goal, base.signed, base.bits, side, span, description, scratch, &state)
 	case .Pointer:
 		return cast_to_pointer(artifact, goal, side, span, scratch, &state)
-	case .Void, .Alias, .Distinct, .Slice, .Array, .Map, .Struct, .Union, .Bit_Set, .Proc, .Invalid:
+	case .Void, .Alias, .Distinct, .Poly, .Slice, .Array, .Map, .Struct, .Union, .Bit_Set, .Proc, .Invalid:
 		emit_cast_failed(&state, span, side, target_spelling(artifact, goal, description), scratch)
 		return {}, drained(&state)
 	}
@@ -448,7 +448,7 @@ transmute_size :: proc(artifact: Artifact, id: Type_ID, prims: Primitive_Extents
 		return prims.pointer_sized.size, .None
 	case .Proc, .Void, .Invalid:
 		return 0, .Invalid_Kind
-	case .Boolean, .Integer, .Float, .Alias, .Distinct, .Pointer, .Array, .Struct, .Union, .Enum, .Bit_Set:
+	case .Boolean, .Integer, .Float, .Alias, .Distinct, .Poly, .Pointer, .Array, .Struct, .Union, .Enum, .Bit_Set:
 		size, _, extent_error := type_extent(artifact, canonical, prims, description)
 		if extent_error != .None {
 			return 0, extent_error
@@ -499,6 +499,14 @@ target_spelling :: proc(artifact: Artifact, goal: Type_ID, description: target.D
 		return "string"
 	case .Enum:
 		return "the operand type"
+	case .Poly:
+		// Bare pooled name without the `$` sigil; drivers render
+		// the full spelling, and this fallback borrows the pool.
+		name, name_error := poly_name(artifact, canonical)
+		if name_error != .None {
+			return "the operand type"
+		}
+		return name
 	case .Void, .Alias, .Distinct, .Pointer, .Slice, .Array, .Map, .Struct, .Union, .Bit_Set, .Proc, .Invalid:
 		return "the operand type"
 	}

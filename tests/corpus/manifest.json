@@ -12379,6 +12379,28 @@
       "diagnostic_contains": "Cannot convert untyped value 'true' to 'i32' from 'untyped bool'",
       "diagnostic_position": {"offset": 116, "line": 8, "column": 6},
       "diagnostic_severity": "error"
+    },
+    {
+      "id": "poly_undeclared_result",
+      "category": "procedure_rejection",
+      "path": "cases/poly_undeclared_result",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Undeclared polymorphic parameter 'E' in return type",
+      "diagnostic_position": {"offset": 82, "line": 7, "column": 25},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "poly_cannot_infer",
+      "category": "procedure_rejection",
+      "path": "cases/poly_cannot_infer",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot infer the polymorphic type '$T' from this argument",
+      "diagnostic_position": {"offset": 42, "line": 3, "column": 29},
+      "diagnostic_severity": "error"
     }
   ]
 }

@@ -277,8 +277,15 @@ driver-supplied members, binding elimination, (hard, close, score)
 ranking with untyped-bool toward integer goals close, ambiguous and
 no-match multi-line notes with bullets and aligned candidates, and
 the bool legacy shape in every value position; semantic suite 160/160
-with three new corpus regressions (897 cases). Polymorphism,
-builtins, and foreign stay open.
+with three new corpus regressions (897 cases). Polymorphism core
+done in `polymorphism-checking.md` and `src/semantic/poly.odin`
+under thirty-five `/tmp/refpoly` probes: Poly type variables with
+Type_ID identity, declaration-reference checks, call-site inference
+with first-binding winning, specialization matching, substitution,
+and where-clause failure diagnostics; semantic suite with sixteen
+new tests and two new corpus regressions (899 cases). Array-length
+inference, generic bodies, builtins, foreign, and reflection stay
+open.
 
 - [ ] Check expression types, operators, implicit conversions, selectors,
   addressability, dereference, index/slice/matrix operations, casts/transmutes,

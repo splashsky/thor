@@ -44,7 +44,11 @@ against an explicit target description, never the host. Aggregates build
 over member scopes whose field symbols reuse lookup and duplicate
 checking; procedure types carry parameter and result scopes with opaque
 conventions. Separately declared aggregates and signatures compare
-nominally while aliases stay transparent.
+nominally while aliases stay transparent. Polymorphic type variables
+mint fresh Poly kinds pooling their declared `$` name, so identity is
+the Type_ID and identically named variables never compare equal;
+unsubstituted variables fail closed everywhere except inference,
+substitution, and their own spellings.
 
 Constants evaluate exactly over canonical text: arbitrary-precision
 integers and normalized rationals with truncated division, floored
@@ -144,6 +148,27 @@ overloads) in diagnostic notes for verbatim structured rendering.
 Call violations report `SEM015`. Call checking borrows operands and
 caller diagnostic buffers for the call and retains nothing except
 scratch-owned note storage living as long as the diagnostics.
+
+Polymorphic calls bind positionally and by name with the call
+slice's binding diagnostics, infer variables from bound arguments
+in parameter order with first binding winning, and convert bound
+arguments toward substituted patterns with the shared conversion
+rules. Untyped sides bind their default type and typed sides bind
+exactly; specialization patterns match composite kinds and bind
+nested variables, mismatching with their own diagnostic and
+skipping conversion for that argument. Variables no argument
+determines report at their first defaulted parameter; defaults never
+infer. The first failing driver-evaluated where condition reports at
+its declaration span with the condition, the definitions, and the
+caller location in notes. Result types answer substituted. Result
+types naming undeclared variables report at declaration with the
+previous declaration as a label when known. Where verdicts,
+condition text, definitions, and caller renderings arrive evaluated
+from the driver, which owns `$` scopes and syntax. Polymorphic
+violations report `SEM024`; reused binding and conversion
+diagnostics keep the call slice's codes. Poly checking borrows operands and
+caller buffers and retains nothing except scratch-owned note
+storage living as long as the diagnostics.
 
 Declarations match names against expanded values with optional
 declared types, per-value default inference, zero initialization, and

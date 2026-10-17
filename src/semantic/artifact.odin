@@ -49,6 +49,9 @@ Type_Info :: struct {
 	results:  Scope_ID,
 	conv_off: u32,
 	conv_len: u32,
+	// Pooled `$` name for Poly variables; zero for every other kind.
+	poly_off: u32,
+	poly_len: u32,
 }
 
 Constant :: struct {

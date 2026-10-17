@@ -296,7 +296,7 @@ match_call_arguments :: proc(artifact: Artifact, info: Type_Info, name: string, 
 		if i < len(param_spellings) {
 			goal_spelling = param_spellings[i]
 		}
-		points, argument_match := check_call_argument(artifact, data, params[i], argument, args[bound[i]].span, args[bound[i]].spelling, args[bound[i]].folded, goal_spelling, description, scratch, state)
+		points, argument_match := check_call_argument(artifact, data, data.symbols[int(params[i]) - 1].type, argument, args[bound[i]].span, args[bound[i]].spelling, args[bound[i]].folded, goal_spelling, description, scratch, state)
 		outcome.score += points
 		switch argument_match {
 		case .Fits:
@@ -477,8 +477,7 @@ convert_argument :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Type_ID
 // bound, untyped bools toward integer goals and enum goals the legacy
 // shape, and typed mismatches the procedure-argument tail.
 @(private="package", require_results)
-check_call_argument :: proc(artifact: Artifact, data: ^Artifact_Data, param: Symbol_ID, argument: Side, span: source.Span, spelling, folded, goal_spelling: string, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (int, Arg_Match) {
-	goal := data.symbols[int(param) - 1].type
+check_call_argument :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Type_ID, argument: Side, span: source.Span, spelling, folded, goal_spelling: string, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (int, Arg_Match) {
 	conversion, conversion_error := convert_argument(artifact, data, goal, argument, description, scratch)
 	if conversion_error != .None {
 		if conversion_error == .Allocation_Failed {

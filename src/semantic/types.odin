@@ -61,6 +61,48 @@ artifact_distinct :: proc(artifact: Artifact, target: Type_ID) -> (Type_ID, Erro
 	return append_type(data, Type_Info{kind = .Distinct, elem_a = target})
 }
 
+// Mints a fresh polymorphic type variable pooling its declared `$`
+// name. Every mint is a distinct variable: identity is the Type_ID,
+// so two identically named variables from separate declarations
+// never compare equal.
+@(require_results)
+artifact_poly :: proc(artifact: Artifact, name: string) -> (Type_ID, Error) {
+	data, data_error := artifact_writable(artifact)
+	if data_error != .None {
+		return 0, data_error
+	}
+	if len(name) == 0 || u64(len(data.pool)) + u64(len(name)) > u64(max(u32)) {
+		return 0, .Invalid_Kind if len(name) == 0 else .Too_Large
+	}
+	if reserve(&data.pool, len(data.pool) + len(name)) != nil {
+		return 0, .Allocation_Failed
+	}
+	off := u32(len(data.pool))
+	append(&data.pool, name)
+	return append_type(data, Type_Info{kind = .Poly, poly_off = off, poly_len = u32(len(name))})
+}
+
+// Reads a variable's declared `$` name pooled at construction. The
+// view borrows the pool and stays valid until the next append.
+@(require_results)
+poly_name :: proc(artifact: Artifact, id: Type_ID) -> (string, Error) {
+	data, data_error := artifact_data(artifact)
+	if data_error != .None {
+		return "", data_error
+	}
+	if id == 0 || u64(id) > u64(len(data.types)) {
+		return "", .Invalid_Type
+	}
+	info := data.types[int(id) - 1]
+	if info.kind != .Poly {
+		return "", .Invalid_Kind
+	}
+	if u64(info.poly_off) + u64(info.poly_len) > u64(len(data.pool)) || info.poly_len == 0 {
+		return "", .Dangling_Reference
+	}
+	return string(data.pool[info.poly_off:info.poly_off + info.poly_len]), .None
+}
+
 @(require_results)
 artifact_pointer :: proc(artifact: Artifact, elem: Type_ID) -> (Type_ID, Error) {
 	data, data_error := artifact_writable(artifact)
@@ -170,9 +212,9 @@ artifact_proc :: proc(artifact: Artifact, params, results: Scope_ID, convention:
 }
 
 // Follows transparent aliases to the canonical type. Distinct bindings,
-// pointers, and everything else are already canonical. Alias chains
-// strictly decrease by construction; the iteration cap only guards
-// corrupted storage.
+// poly variables, pointers, and everything else are already canonical.
+// Alias chains strictly decrease by construction; the iteration cap
+// only guards corrupted storage.
 @(require_results)
 type_identity :: proc "contextless" (artifact: Artifact, id: Type_ID) -> (Type_ID, Error) {
 	data, data_error := artifact_data(artifact)
@@ -246,6 +288,8 @@ equal_infos :: proc "contextless" (data: ^Artifact_Data, a_id, b_id: Type_ID, a,
 	case .Float:
 		return a.bits == b.bits
 	case .Distinct:
+		return false
+	case .Poly:
 		return false
 	case .Alias:
 		return a.elem_a == b.elem_a
@@ -409,6 +453,16 @@ validate_types :: proc "contextless" (data: ^Artifact_Data) -> Error {
 				return .Dangling_Reference
 			}
 			if info.elem_a != 0 || info.elem_b != 0 || info.bits != 0 || info.count != 0 {
+				return .Dangling_Reference
+			}
+		case .Poly:
+			if info.poly_len == 0 || u64(info.poly_off) + u64(info.poly_len) > u64(len(data.pool)) {
+				return .Dangling_Reference
+			}
+			if info.elem_a != 0 || info.elem_b != 0 || info.bits != 0 || info.count != 0 {
+				return .Dangling_Reference
+			}
+			if info.members != 0 || info.params != 0 || info.results != 0 || info.conv_len != 0 {
 				return .Dangling_Reference
 			}
 		case .Invalid:

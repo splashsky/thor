@@ -1103,6 +1103,8 @@ extent_rec :: proc "contextless" (data: ^Artifact_Data, id: Type_ID, prims: Prim
 		return primitive_extent(info, prims, description)
 	case .Alias, .Distinct:
 		return extent_rec(data, info.elem_a, prims, description, depth)
+	case .Poly:
+		return 0, 0, .Invalid_Kind
 	case .Enum:
 		base := data.types[int(info.elem_a) - 1] if info.elem_a != 0 && u64(info.elem_a) <= u64(len(data.types)) else Type_Info{}
 		return primitive_extent(base, prims, description)
@@ -1199,7 +1201,7 @@ primitive_extent :: proc "contextless" (info: Type_Info, prims: Primitive_Extent
 		}
 	case .Pointer:
 		extent = prims.pointer_sized
-	case .Void, .Alias, .Distinct, .Slice, .Array, .Map, .Struct, .Union, .Enum, .Bit_Set, .String, .Proc, .Invalid:
+	case .Void, .Alias, .Distinct, .Poly, .Slice, .Array, .Map, .Struct, .Union, .Enum, .Bit_Set, .String, .Proc, .Invalid:
 		return 0, 0, .Invalid_Kind
 	}
 	if extent.size == 0 && extent.align == 0 {

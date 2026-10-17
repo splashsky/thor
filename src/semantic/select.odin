@@ -220,7 +220,7 @@ check_slice :: proc(artifact: Artifact, base: Operand, low, high: Maybe(Operand)
 			}
 		}
 		return Operand{type = base_side.type}, drained(&state)
-	case .Invalid, .Map, .Pointer, .Integer, .Float, .Boolean, .Enum, .Bit_Set, .Struct, .Union, .Proc, .Void, .Alias, .Distinct:
+	case .Invalid, .Map, .Pointer, .Integer, .Float, .Boolean, .Enum, .Bit_Set, .Struct, .Union, .Proc, .Void, .Alias, .Distinct, .Poly:
 		emit_cannot_slice(&state, span, base_spelling, base_domain)
 		return {}, drained(&state)
 	}
@@ -947,7 +947,7 @@ key_domain_name :: proc(artifact: Artifact, info: Type_Info, description: target
 		return "bool"
 	case .String:
 		return "string"
-	case .Enum, .Bit_Set, .Pointer, .Slice, .Array, .Map, .Struct, .Union, .Proc, .Void, .Alias, .Distinct, .Invalid:
+	case .Enum, .Bit_Set, .Pointer, .Slice, .Array, .Map, .Struct, .Union, .Proc, .Void, .Alias, .Distinct, .Poly, .Invalid:
 		return "the operand type"
 	}
 	return "the operand type"

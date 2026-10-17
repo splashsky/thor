@@ -426,7 +426,7 @@ compound_domain_ok :: proc "contextless" (kind: Type_Kind, op: Assign_Op) -> boo
 		return op == .Add
 	case .Boolean, .Bit_Set:
 		return op == .Bit_And || op == .Bit_Or
-	case .Invalid, .Void, .Alias, .Distinct, .Pointer, .Slice, .Array, .Map, .Struct, .Union, .Enum, .Proc:
+	case .Invalid, .Void, .Alias, .Distinct, .Poly, .Pointer, .Slice, .Array, .Map, .Struct, .Union, .Enum, .Proc:
 		return false
 	}
 	return false
