@@ -1496,3 +1496,322 @@ validate_aggregates :: proc "contextless" (data: ^Artifact_Data) -> Error {
 	}
 	return .None
 }
+
+// One struct field for composite literals, in declaration order.
+Composite_Field :: struct {
+	name:  string,
+	field: Type_ID,
+}
+
+// Answers ordered struct fields into the caller buffer. The count
+// reports every field even when the buffer holds fewer; the driver
+// keeps wider shapes on the unchecked path. Non-struct types
+// answer no fields without findings. Field order follows symbol
+// append order, which matches declaration order.
+@(require_results)
+composite_fields :: proc(artifact: Artifact, aggregate: Type_ID, out: []Composite_Field) -> (count: int, is_struct: bool, error: Error) {
+	if aggregate == 0 {
+		return 0, false, .None
+	}
+	canonical, canonical_error := type_identity(artifact, aggregate)
+	if canonical_error != .None {
+		return 0, false, canonical_error
+	}
+	info, info_error := type_info(artifact, canonical)
+	if info_error != .None {
+		return 0, false, info_error
+	}
+	if info.kind != .Struct {
+		return 0, false, .None
+	}
+	data, data_error := artifact_data(artifact)
+	if data_error != .None {
+		return 0, false, data_error
+	}
+	for symbol, i in data.symbols {
+		if symbol.scope != info.members || symbol.kind != .Variable {
+			continue
+		}
+		if count < len(out) {
+			name, name_error := symbol_name(artifact, Symbol_ID(i + 1))
+			if name_error != .None {
+				return 0, false, name_error
+			}
+			out[count] = Composite_Field{name = name, field = symbol.type}
+		}
+		count += 1
+	}
+	return count, true, .None
+}
+
+// Checks one keyed composite entry name: unknown fields and repeats
+// report, and the field type answers for value conversion. Known
+// fields answer even on repeats so values still convert.
+// Composite violations report `SEM027`. Borrows caller diagnostic
+// buffers for the call and retains nothing.
+@(require_results)
+check_composite_field :: proc(artifact: Artifact, fields: []Composite_Field, name: string, name_span: source.Span, seen: bool, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (field: Type_ID, diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	for entry in fields {
+		if entry.name != name {
+			continue
+		}
+		if seen {
+			emit_duplicate_composite_field(&state, name_span, name)
+		}
+		return entry.field, drained(&state)
+	}
+	emit_unknown_composite_field(&state, name_span, name)
+	return 0, drained(&state)
+}
+
+// Converts one composite entry value toward its field type with the
+// shared conversion rules. Untyped failures take the `got` shape,
+// integer overflow the numeric shape with the violated bound,
+// truncation the truncation shape, enum goals the legacy shape,
+// and typed mismatches the structure-literal tail. Composite
+// violations report `SEM027`. Borrows caller diagnostic buffers
+// for the call and retains nothing.
+@(require_results)
+check_composite_value :: proc(artifact: Artifact, goal: Type_ID, value: Operand, span: source.Span, spelling, folded, goal_spelling: string, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	side, side_error := classify(artifact, value, description)
+	if side_error != .None {
+		return state.diagnostics, side_error
+	}
+	data, data_error := artifact_data(artifact)
+	if data_error != .None {
+		return state.diagnostics, data_error
+	}
+	conversion, conversion_error := convert_argument(artifact, data, goal, side, description, scratch)
+	if conversion_error != .None {
+		if conversion_error == .Allocation_Failed {
+			state.exhausted = true
+		}
+		return state.diagnostics, .None
+	}
+	rendered := type_spelling_or(goal_spelling, artifact, goal, description)
+	switch conversion.kind {
+	case .Fits:
+		return drained(&state)
+	case .Truncates:
+		emit_truncated_composite(&state, span, spelling, rendered, conversion.shown)
+	case .Convert:
+		if goal_is_enum(artifact, goal) {
+			emit_enum_composite(&state, span, spelling, rendered, conversion.source)
+			return drained(&state)
+		}
+		if signed, bits, int_ok := int_goal_bits(artifact, goal); int_ok && side.class == .Untyped_Int {
+			emit_numeric_composite(&state, span, spelling, folded, rendered, signed, bits, scratch)
+			return drained(&state)
+		}
+		emit_convert_composite(&state, span, spelling, rendered, conversion.source, fold_or_spelling(folded, spelling))
+	case .Close:
+		emit_enum_composite(&state, span, spelling, rendered, conversion.source)
+	case .Assign:
+		emit_assign_composite(&state, span, spelling, domain_name(side), rendered)
+	}
+	return drained(&state)
+}
+
+// Reports a keyed entry where a positional one belongs or the
+// reverse. Composite violations report `SEM027`. Borrows caller
+// diagnostic buffers for the call and retains nothing.
+@(require_results)
+check_composite_mixture :: proc(span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	emit_mixture_composite(&state, span)
+	return drained(&state)
+}
+
+// Reports a positional entry after a keyed one in a positional
+// literal. Composite violations report `SEM027`. Borrows caller
+// diagnostic buffers for the call and retains nothing.
+@(require_results)
+check_composite_after :: proc(span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	emit_after_composite(&state, span)
+	return drained(&state)
+}
+
+// Checks positional arity against the field count: too many
+// reports at the first excess value span, too few at the closing
+// brace. Composite violations report `SEM027`. Borrows caller
+// diagnostic buffers for the call and retains nothing.
+@(require_results)
+check_composite_arity :: proc(expected, got: int, span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	if got == expected {
+		return drained(&state)
+	}
+	if got > expected {
+		emit_many_composite(&state, span, expected, got)
+	} else {
+		emit_few_composite(&state, span, expected, got)
+	}
+	return drained(&state)
+}
+
+// SEM027 emitters: composite literal violations.
+@(private="package")
+emit_unknown_composite_field :: proc(state: ^name_check_state, span: source.Span, name: string) {
+	message, message_ok := compose_message(state, "Unknown field '", name, "' in structure literal")
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM027", .Error, span, message, nil, nil, "Name a field of the structure."})
+}
+
+@(private="package")
+emit_duplicate_composite_field :: proc(state: ^name_check_state, span: source.Span, name: string) {
+	message, message_ok := compose_message(state, "Duplicate field '", name, "' in structure literal")
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM027", .Error, span, message, nil, nil, "Remove the repeated field."})
+}
+
+@(private="package")
+emit_mixture_composite :: proc(state: ^name_check_state, span: source.Span) {
+	message, message_ok := compose_message(state, "Mixture of 'field = value' and value elements in a literal is not allowed", "", "")
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM027", .Error, span, message, nil, nil, "Use one element style in the literal."})
+}
+
+@(private="package")
+emit_after_composite :: proc(state: ^name_check_state, span: source.Span) {
+	message, message_ok := compose_message(state, "Value elements cannot be used after a 'field = value'", "", "")
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM027", .Error, span, message, nil, nil, "Move value elements before 'field = value' elements."})
+}
+
+@(private="package")
+emit_few_composite :: proc(state: ^name_check_state, span: source.Span, expected, got: int) {
+	expected_digits: [32]u8
+	got_digits: [32]u8
+	message, message_ok := compose_few_composite(state, render_u64(u64(expected), expected_digits[:]), render_u64(u64(got), got_digits[:]))
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM027", .Error, span, message, nil, nil, "Add the missing values."})
+}
+
+@(private="package", require_results)
+compose_few_composite :: proc(state: ^name_check_state, expected, got: string) -> (string, bool) {
+	before := "Too few values in structure literal, expected "
+	middle := ", got "
+	need := len(before) + len(expected) + len(middle) + len(got)
+	if state.text_used + need > len(state.text) {
+		return "", false
+	}
+	at := state.text_used
+	copy(state.text[at:], before)
+	at += len(before)
+	copy(state.text[at:], expected)
+	at += len(expected)
+	copy(state.text[at:], middle)
+	at += len(middle)
+	copy(state.text[at:], got)
+	at += len(got)
+	state.text_used = at
+	return string(state.text[at - need:at]), true
+}
+
+@(private="package")
+emit_many_composite :: proc(state: ^name_check_state, span: source.Span, expected, got: int) {
+	expected_digits: [32]u8
+	got_digits: [32]u8
+	message, message_ok := compose_many_composite(state, render_u64(u64(expected), expected_digits[:]), render_u64(u64(got), got_digits[:]))
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM027", .Error, span, message, nil, nil, "Remove the extra values."})
+}
+
+@(private="package", require_results)
+compose_many_composite :: proc(state: ^name_check_state, expected, got: string) -> (string, bool) {
+	before := "Too many values in structure literal, expected "
+	middle := ", got "
+	need := len(before) + len(expected) + len(middle) + len(got)
+	if state.text_used + need > len(state.text) {
+		return "", false
+	}
+	at := state.text_used
+	copy(state.text[at:], before)
+	at += len(before)
+	copy(state.text[at:], expected)
+	at += len(expected)
+	copy(state.text[at:], middle)
+	at += len(middle)
+	copy(state.text[at:], got)
+	at += len(got)
+	state.text_used = at
+	return string(state.text[at - need:at]), true
+}
+
+@(private="package")
+emit_truncated_composite :: proc(state: ^name_check_state, span: source.Span, spelling, goal, shown: string) {
+	message, message_ok := compose_truncated_value(state, spelling, goal, shown)
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM027", .Error, span, message, nil, nil, "Write a whole value for the field type."})
+}
+
+@(private="package")
+emit_numeric_composite :: proc(state: ^name_check_state, span: source.Span, spelling, folded, goal: string, signed: bool, bits: u16, scratch: mem.Allocator) {
+	first := fold_or_spelling(folded, spelling)
+	digits: [32]u8
+	bound, bound_ok := render_int_bound(signed, bits, is_negative(first), digits[:])
+	if !bound_ok {
+		state.exhausted = true
+		return
+	}
+	message, message_ok := compose_numeric_overflow(state, first, spelling, goal, bound)
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM027", .Error, span, message, nil, nil, "Write a value the field type can represent."})
+}
+
+@(private="package")
+emit_convert_composite :: proc(state: ^name_check_state, span: source.Span, spelling, goal, source, folded: string) {
+	message, message_ok := compose_got_convert(state, spelling, goal, source, folded)
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM027", .Error, span, message, nil, nil, "Convert the value to the field type explicitly."})
+}
+
+@(private="package")
+emit_enum_composite :: proc(state: ^name_check_state, span: source.Span, spelling, goal, source: string) {
+	message, message_ok := compose_convert(state, spelling, goal, source)
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM027", .Error, span, message, nil, nil, "Convert the value to the field type explicitly."})
+}
+
+@(private="package")
+emit_assign_composite :: proc(state: ^name_check_state, span: source.Span, spelling, source, goal: string) {
+	message, message_ok := compose_assign_value(state, spelling, source, goal, " in a structure literal")
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM027", .Error, span, message, nil, nil, "Convert the value to the field type explicitly."})
+}

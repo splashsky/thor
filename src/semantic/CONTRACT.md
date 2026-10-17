@@ -88,7 +88,10 @@ reference's negative-versus-shape split. Extents compute on demand from
 explicit primitive extents and the target description, never the host;
 slices, maps, and procedures have lowering-owned representations and
 fail layout here. Construction errors carry no span; drivers attach
-expression sites when rendering diagnostics.
+expression sites when rendering diagnostics. Struct composite
+literals answer ordered fields for entry checking: unknown and
+repeated names, keyed/positional mixture, positional arity, and
+per-value conversion with the shared rules report `SEM027`.
 
 Operators check over classified operand sides borrowed for the call:
 `check_binary` and `check_unary` take artifact-owned constants and types

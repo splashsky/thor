@@ -480,4 +480,142 @@ layout_consumes_explicit_tables :: proc(t: ^testing.T) {
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
 }
 
+@(private="package")
+composite_struct_fixture :: proc(t: ^testing.T, artifact: Artifact) -> Type_ID {
+	byte_type, _ := artifact_integer(artifact, true, 0)
+	if byte_type == 0 {
+		return 0
+	}
+	root, _ := artifact_scope(artifact, 0, .Package)
+	fields, _ := artifact_scope(artifact, root, .Block)
+	node, _ := artifact_struct(artifact, fields)
+	x, _ := artifact_symbol(artifact, "x", fields, .Variable, byte_type, false, {})
+	y, _ := artifact_symbol(artifact, "y", fields, .Variable, byte_type, false, {})
+	if fields == 0 || node == 0 || x == 0 || y == 0 {
+		return 0
+	}
+	return node
+}
+
+@(test)
+composites_answer_ordered_fields :: proc(t: ^testing.T) {
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	node := composite_struct_fixture(t, artifact)
+	if node == 0 {
+		return
+	}
+	entries: [4]Composite_Field
+	count, is_struct, fields_error := composite_fields(artifact, node, entries[:])
+	testing.expect_value(t, fields_error, Error.None)
+	testing.expect_value(t, is_struct, true)
+	testing.expect_value(t, count, 2)
+	testing.expect_value(t, entries[0].name, "x")
+	testing.expect_value(t, entries[1].name, "y")
+	int_type, _ := artifact_integer(artifact, true, 0)
+	plain_count, plain_struct, plain_error := composite_fields(artifact, int_type, entries[:])
+	testing.expect_value(t, plain_error, Error.None)
+	testing.expect_value(t, plain_struct, false)
+	testing.expect_value(t, plain_count, 0)
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+composites_check_entry_names :: proc(t: ^testing.T) {
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	node := composite_struct_fixture(t, artifact)
+	if node == 0 {
+		return
+	}
+	entries: [4]Composite_Field
+	count, _, _ := composite_fields(artifact, node, entries[:])
+	diagnostics: aggregate_case
+	field, found, field_error := check_composite_field(artifact, entries[:count], "x", {}, false, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, field_error, Error.None)
+	testing.expect_value(t, found, 0)
+	testing.expect_value(t, field != 0, true)
+	missing_diagnostics: aggregate_case
+	missing, missing_found, missing_error := check_composite_field(artifact, entries[:count], "z", {}, false, missing_diagnostics.messages[:], missing_diagnostics.labels[:], missing_diagnostics.text[:])
+	testing.expect_value(t, missing_error, Error.None)
+	testing.expect_value(t, missing_found, 1)
+	testing.expect_value(t, missing, Type_ID(0))
+	testing.expect_value(t, missing_diagnostics.messages[0].code, "SEM027")
+	testing.expect_value(t, missing_diagnostics.messages[0].message, "Unknown field 'z' in structure literal")
+	repeat_diagnostics: aggregate_case
+	repeat, repeat_found, repeat_error := check_composite_field(artifact, entries[:count], "x", {}, true, repeat_diagnostics.messages[:], repeat_diagnostics.labels[:], repeat_diagnostics.text[:])
+	testing.expect_value(t, repeat_error, Error.None)
+	testing.expect_value(t, repeat_found, 1)
+	testing.expect_value(t, repeat != 0, true)
+	testing.expect_value(t, repeat_diagnostics.messages[0].code, "SEM027")
+	testing.expect_value(t, repeat_diagnostics.messages[0].message, "Duplicate field 'x' in structure literal")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+composites_convert_entry_values :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	node := composite_struct_fixture(t, artifact)
+	int_type, _ := artifact_integer(artifact, true, 0)
+	if node == 0 || int_type == 0 {
+		return
+	}
+	entries: [4]Composite_Field
+	field_count, _, fields_error := composite_fields(artifact, node, entries[:])
+	testing.expect_value(t, fields_error, Error.None)
+	testing.expect_value(t, field_count, 2)
+	diagnostics: aggregate_case
+	clean_found, clean_error := check_composite_value(artifact, entries[0].field, Operand{constant = operator_const(t, artifact, 0, "1")}, {}, "1", "1", "", test_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, clean_error, Error.None)
+	testing.expect_value(t, clean_found, 0)
+	convert_diagnostics: aggregate_case
+	convert_found, convert_error := check_composite_value(artifact, entries[0].field, Operand{constant = operator_string_const(t, artifact, 0, "s")}, {}, "\"s\"", "\"s\"", "", test_description(), scratch, convert_diagnostics.messages[:], convert_diagnostics.labels[:], convert_diagnostics.text[:])
+	testing.expect_value(t, convert_error, Error.None)
+	testing.expect_value(t, convert_found, 1)
+	testing.expect_value(t, convert_diagnostics.messages[0].code, "SEM027")
+	testing.expect_value(t, convert_diagnostics.messages[0].message, "Cannot convert '\"s\"' to 'int' from 'untyped string', got \"s\"")
+	typed_diagnostics: aggregate_case
+	string_type := operator_string(t, artifact)
+	typed_found, typed_error := check_composite_value(artifact, entries[0].field, Operand{type = string_type}, {}, "s", "s", "", test_description(), scratch, typed_diagnostics.messages[:], typed_diagnostics.labels[:], typed_diagnostics.text[:])
+	testing.expect_value(t, typed_error, Error.None)
+	testing.expect_value(t, typed_found, 1)
+	testing.expect_value(t, typed_diagnostics.messages[0].code, "SEM027")
+	testing.expect_value(t, typed_diagnostics.messages[0].message, "Cannot assign value 's' of type 'string' to 'int' in a structure literal")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+composites_check_mixture_and_arity :: proc(t: ^testing.T) {
+	mix_diagnostics: aggregate_case
+	mix_found, mix_error := check_composite_mixture({}, mix_diagnostics.messages[:], mix_diagnostics.labels[:], mix_diagnostics.text[:])
+	testing.expect_value(t, mix_error, Error.None)
+	testing.expect_value(t, mix_found, 1)
+	testing.expect_value(t, mix_diagnostics.messages[0].code, "SEM027")
+	testing.expect_value(t, mix_diagnostics.messages[0].message, "Mixture of 'field = value' and value elements in a literal is not allowed")
+	after_diagnostics: aggregate_case
+	after_found, after_error := check_composite_after({}, after_diagnostics.messages[:], after_diagnostics.labels[:], after_diagnostics.text[:])
+	testing.expect_value(t, after_error, Error.None)
+	testing.expect_value(t, after_found, 1)
+	testing.expect_value(t, after_diagnostics.messages[0].code, "SEM027")
+	testing.expect_value(t, after_diagnostics.messages[0].message, "Value elements cannot be used after a 'field = value'")
+	few_diagnostics: aggregate_case
+	few_found, few_error := check_composite_arity(2, 1, {}, few_diagnostics.messages[:], few_diagnostics.labels[:], few_diagnostics.text[:])
+	testing.expect_value(t, few_error, Error.None)
+	testing.expect_value(t, few_found, 1)
+	testing.expect_value(t, few_diagnostics.messages[0].code, "SEM027")
+	testing.expect_value(t, few_diagnostics.messages[0].message, "Too few values in structure literal, expected 2, got 1")
+	many_diagnostics: aggregate_case
+	many_found, many_error := check_composite_arity(2, 3, {}, many_diagnostics.messages[:], many_diagnostics.labels[:], many_diagnostics.text[:])
+	testing.expect_value(t, many_error, Error.None)
+	testing.expect_value(t, many_found, 1)
+	testing.expect_value(t, many_diagnostics.messages[0].code, "SEM027")
+	testing.expect_value(t, many_diagnostics.messages[0].message, "Too many values in structure literal, expected 2, got 3")
+	even_diagnostics: aggregate_case
+	even_found, even_error := check_composite_arity(2, 2, {}, even_diagnostics.messages[:], even_diagnostics.labels[:], even_diagnostics.text[:])
+	testing.expect_value(t, even_error, Error.None)
+	testing.expect_value(t, even_found, 0)
+}
+
 
