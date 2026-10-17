@@ -1899,11 +1899,13 @@ body_check_when :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.
 	}
 }
 
-// Checks one labeled statement: declares the label for the walk,
-// then walks the attached loop, switch, or conditional with the
-// label pushed. Repeated labels report at the second declaration.
-// Anything outside label declarations on plain control shapes
-// keeps the unchecked path.
+// Checks one labeled statement: declares the label, then walks
+// the attached loop, switch, conditional, or block with the label
+// pushed. A labeled block walks in a child scope and never
+// diverges the outer walk. Blank labels report without declaring
+// or walking. Repeated labels report at the second declaration.
+// Anything outside label declarations on plain shapes keeps the
+// unchecked path.
 body_check_labeled :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.Node_ID, stmt: ^semantic.Body_Stmt) {
 	state := walker.state
 	stmt^ = semantic.Body_Stmt{kind = .Plain}
@@ -1921,12 +1923,13 @@ body_check_labeled :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synt
 		return
 	}
 	target: semantic.Label_Target = .None
+	inner_is_block := inner.kind == .Block_Statement
 	#partial switch inner.kind {
 	case .For_Statement, .Range_For_Statement:
 		target = .Loop
 	case .Switch_Statement:
 		target = .Switch
-	case .If_Statement, .When_Statement:
+	case .If_Statement, .When_Statement, .Block_Statement:
 		target = .Other
 	case:
 		return
@@ -1960,6 +1963,30 @@ body_check_labeled :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synt
 	if !text_ok || len(label) == 0 {
 		return
 	}
+	// A blank label declaration reports without declaring or
+	// walking: only the first blank label reports, so a second
+	// declaration stays silent. The blank name is remembered in
+	// the procedure label names, which the duplicate scan below
+	// never reaches for blank labels.
+	if label == "_" {
+		for seen in walker.label_names[:] {
+			if seen == "_" {
+				return
+			}
+		}
+		found, blank_error := semantic.check_blank_label(name_node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if !body_fold_report(walker, found, blank_error) {
+			return
+		}
+		if !check_drain(state, found) {
+			return
+		}
+		if append(&walker.label_names, label) != 1 {
+			state.error = .Capacity
+			return
+		}
+		return
+	}
 	for seen in walker.label_names[:] {
 		if seen == label {
 			found, label_error := semantic.check_duplicate_label(label, name_node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
@@ -1979,6 +2006,22 @@ body_check_labeled :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synt
 	pushed := Body_Label{name = label, target = target}
 	if append(&walker.labels, pushed) != 1 {
 		state.error = .Capacity
+		return
+	}
+	// A labeled block walks in a child scope, so its declarations
+	// stay inside. The branch walk restores the diverged and dead
+	// flags on return, so no branch, return, or call inside the
+	// block ever diverges the outer walk: statements after the
+	// block always run again.
+	if inner_is_block {
+		_, block_ok := body_walk_branch(walker, active, kids[1], false)
+		pop(&walker.labels)
+		if state.error != .None {
+			return
+		}
+		if !block_ok {
+			return
+		}
 		return
 	}
 	inner_ok = body_walk_single(walker, active, kids[1], stmt, true, false)
@@ -2085,6 +2128,16 @@ body_check_labeled_branch :: proc(walker: ^Body_Walker, active: []syntax.Node, l
 		return
 	}
 	if kind != .Break && kind != .Continue {
+		return
+	}
+	if name == "_" {
+		found, blank_error := semantic.check_blank_branch(name_node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if !body_fold_report(walker, found, blank_error) {
+			return
+		}
+		if !check_drain(state, found) {
+			return
+		}
 		return
 	}
 	target: semantic.Label_Target = .None
