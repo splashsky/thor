@@ -1955,6 +1955,63 @@ body_enum_body_scope_clean :: proc(t: ^testing.T) {
 }
 
 @(test)
+body_generic_int_declare_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nD :: distinct int\nf :: proc() {\ny: int = 5\nx: D = y\n_ = x\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM016")
+	testing.expect_value(t, c.messages[0].message, "Cannot assign value 'y' of type 'int' to 'D' in a variable declaration")
+	testing.expect_value(t, len(c.messages[0].notes), 1)
+	testing.expect_value(t, c.messages[0].notes[0], "\tSuggestion: The expression may be directly casted to type D")
+}
+
+@(test)
+body_generic_uint_declare_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nD :: distinct uint\nf :: proc() {\ny: uint = 5\nx: D = y\n_ = x\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM016")
+	testing.expect_value(t, c.messages[0].message, "Cannot assign value 'y' of type 'uint' to 'D' in a variable declaration")
+	testing.expect_value(t, len(c.messages[0].notes), 1)
+	testing.expect_value(t, c.messages[0].notes[0], "\tSuggestion: The expression may be directly casted to type D")
+}
+
+@(test)
+body_generic_int_return_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nf :: proc() -> u8 {\ny: int = 5\nreturn y\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM018")
+	testing.expect_value(t, c.messages[0].message, "Cannot assign value 'y' of type 'int' to 'u8' in return statement")
+	testing.expect_value(t, len(c.messages[0].notes), 0)
+}
+
+@(test)
+body_generic_int_assign_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nf :: proc() {\ny: int = 5\nx: u8 = 1\nx = y\n_ = x\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM016")
+	testing.expect_value(t, c.messages[0].message, "Cannot assign value 'y' of type 'int' to 'u8' in assignment")
+}
+
+@(test)
 body_untyped_nil_reports :: proc(t: ^testing.T) {
 	c: check_case
 	result, ok := check_source(t, &c, "package main\nf :: proc() {\nx := nil\n_ = x\n}\n")
