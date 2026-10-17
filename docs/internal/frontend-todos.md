@@ -209,7 +209,11 @@ key conversion (`SEM011`/`SEM012`). Six selection tests; semantic suite
 77/77. Slice-expression slice done: optional bounds with index
 conversion, inclusive limits, per-bound diagnostics, order checking,
 and constant string folding. Eight selection tests; semantic suite
-79/79. Swizzles, casts, calls, and statements stay open.
+79/79. Cast/transmute slice done in `cast-checking.md` and
+`src/semantic/cast.odin`: domain conversion with constant folding,
+representability errors, uintptr routing, and size-checked transmutes
+(`SEM013`/`SEM014`). Five cast tests; semantic suite 84/84. Swizzles,
+calls, declarations, and statements stay open.
 
 - [ ] Check expression types, operators, implicit conversions, selectors,
   addressability, dereference, index/slice/matrix operations, casts/transmutes,

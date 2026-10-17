@@ -1134,10 +1134,35 @@ convert_bool_mixed :: proc(op: Binary_Op, lhs, rhs: Side, span: source.Span, scr
 }
 
 // Diagnostic rendering of a converted value: string bytes quote with
-// double quotes, every other canonical text renders bare. Quoted copies
-// live in scratch for the duration of the check.
+// double quotes, float bits decode to rationals, and every other
+// canonical text renders bare. Copies live in scratch for the duration
+// of the check.
 @(private="package", require_results)
 convert_value :: proc(side: Side, scratch: mem.Allocator) -> (string, bool) {
+	if side.has_fp && !side.has_text {
+		class, negative, class_error := const_float_classify(side.fp_bits, side.fp_width)
+		if class_error != .None {
+			return "", false
+		}
+		if class == .Nan {
+			return "NaN", true
+		}
+		if class == .Inf {
+			if negative {
+				return "-Inf", true
+			}
+			return "Inf", true
+		}
+		decoded := make([]u8, 1024, scratch)
+		if decoded == nil {
+			return "", false
+		}
+		exact, exact_error := const_float_to_rational(side.fp_bits, side.fp_width, decoded, scratch)
+		if exact_error != .None {
+			return "", false
+		}
+		return exact, true
+	}
 	if side.class != .Untyped_String && side.class != .String {
 		return side.text, true
 	}

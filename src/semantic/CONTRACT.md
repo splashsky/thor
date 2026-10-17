@@ -101,6 +101,15 @@ failing bound, check constant order, and fold constant strings in
 range. Selection and indexing borrow operands for the call and retain
 nothing.
 
+Casts convert values into a resolved target type with constant
+representability enforced: integers check range, floats round once
+with overflow rejected, booleans pass only bools and runtime integers,
+strings pass strings and u8 slices, enums convert through their base,
+and pointers convert through unsigned pointer-sized integers.
+Representable constants fold; transmutes reinterpret bits between
+equal-sized types from explicit extents and never fold. Cast
+violations report `SEM013` and transmute violations `SEM014`.
+
 Allowed dependencies are defined in `config/architecture.json`. Public additions
 must update this contract, declare allocation and lifetime rules, and include
 focused producer/consumer tests. Internal declarations are package-private.
