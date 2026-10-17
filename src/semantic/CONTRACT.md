@@ -195,14 +195,22 @@ Declarations match names against expanded values with optional
 declared types, per-value default inference, zero initialization, and
 constant requirements. Values carry the driver-rendered source and
 folded spellings, the bare-identifier name when the value is one,
-and a poisoned flag suppressing follow-ons for already-reported
-values; poisoned values skip classification and conversion outright.
-Conversion failures tailor the tail by position (variable,
-constant, assignment): typed mismatches take the `Cannot assign`
-shape with the position tail, untyped failures take the `got` shape,
-integer overflow takes the numeric shape with the violated bound, and
-enum goals plus untyped bools toward integer goals take the legacy
-shape quoting the source spelling; typed
+a poisoned flag suppressing follow-ons for already-reported values,
+and a nil flag marking the `nil` literal, which carries no operand;
+poisoned values skip classification and conversion outright. Untyped
+`nil` reports `SEM025` at the name point, constant `nil` reports the
+not-constant shape, and typed `nil` converts toward its goal, fitting
+pointers, procedures, maps, slices, and unions while other goals take
+the legacy shape. Conversion failures tailor the tail by position
+(variable, constant, assignment): typed mismatches take the `Cannot
+assign` shape with the position tail, untyped failures take the `got`
+shape, integer overflow takes the numeric shape with the violated
+bound, and enum goals plus untyped bools toward integer goals take the
+legacy shape quoting the source spelling. Union goals score each
+variant with the shared rules, where the unique best fit wins, tied
+fits and multiple close matches report ambiguous, a lone close match
+reports with the variant spelling, and anything else lists every
+variant in declaration order; typed
 constant declarations additionally note the declared name for
 identifier values. Assignments match mutable targets against values with
 plain conversion or compound operators; compound operators need

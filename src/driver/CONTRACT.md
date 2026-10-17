@@ -454,8 +454,9 @@ so forward references resolve across fixpoint passes; inferred types
 assign back once values check. Stalled declarations (dependency
 cycles, unknowable types), non-generic calls, selectors,
 composites, and other unevaluated shapes stay unchecked with no
-findings. The nil initializer is driver-composed at the name point
-reusing SEM025. Procedure literals whose signatures declare `$`
+findings. The nil initializer travels as a value flag into the
+semantic declaration checker, which owns the untyped, constant, and
+conversion findings. Procedure literals whose signatures declare `$`
 variables record one generic each: ordered call parameters with
 resolved patterns, declared variables in first-appearance order,
 the single result type, and the procedure type, all allocated from

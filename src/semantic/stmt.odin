@@ -393,21 +393,19 @@ check_type_switch :: proc(artifact: Artifact, tag: Type_ID, tag_span, switch_spa
 		emit_type_switch_tag(&state, tag_span, target_spelling(artifact, tag, description))
 		return drained(&state)
 	}
+	// Scratch-owned: the declaration arena reclaims the whole
+	// buffer, so nothing here frees individual allocations.
 	variants := make([dynamic]Type_ID, 0, 8, scratch)
-	defer delete(variants)
 	if variant_error := collect_union_variants(artifact, info.members, &variants); variant_error != .None {
 		return state.diagnostics, variant_error
 	}
 	cover := make([]bool, len(variants), scratch)
-	defer delete(cover)
 	prior := make([]source.Span, len(variants), scratch)
-	defer delete(prior)
 	if (len(variants) > 0 && (cover == nil || prior == nil)) {
 		state.exhausted = true
 		return drained(&state)
 	}
 	findings := make([dynamic]Type_Switch_Finding, 0, len(cases), scratch)
-	defer delete(findings)
 	nil_seen := false
 	nil_prior := source.Span{}
 	for entry in cases {
@@ -544,7 +542,7 @@ case_category :: proc "contextless" (class: Value_Class) -> int {
 		return 2
 	case .Untyped_String, .String:
 		return 3
-	case .Enum, .Bit_Set, .Other, .Invalid:
+	case .Enum, .Bit_Set, .Other, .Invalid, .Untyped_Nil:
 		return 4 + int(class)
 	}
 	return 4 + int(class)

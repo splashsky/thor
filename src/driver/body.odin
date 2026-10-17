@@ -858,8 +858,9 @@ body_check_local :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax
 		}
 	}
 	declared: semantic.Type_ID
+	declared_spelling := ""
 	if type_node != 0 {
-		declared = body_local_type(walker, active, type_node, name_kids[0], name_count)
+		declared, declared_spelling = body_local_type(walker, active, type_node, name_kids[0], name_count)
 		if walker.deferred || walker.reported || state.error != .None {
 			body_declare_untyped(walker, active, name_kids[:name_count], declared)
 			return
@@ -878,6 +879,7 @@ body_check_local :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax
 	evaluated_folded: [BODY_KIDS]string
 	evaluated_names: [BODY_KIDS]string
 	evaluated_poisoned: [BODY_KIDS]bool
+	evaluated_nil: [BODY_KIDS]bool
 	value_count := 0
 	if values != 0 {
 		value_kids: [BODY_KIDS]syntax.Node_ID
@@ -918,6 +920,7 @@ body_check_local :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax
 			evaluated_spellings[value_count] = spelling
 			evaluated_folded[value_count] = value.folded
 			evaluated_names[value_count] = value.name
+			evaluated_nil[value_count] = value.is_nil
 			value_count += 1
 		}
 	}
@@ -952,9 +955,9 @@ body_check_local :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax
 		declare_names[i] = semantic.Declare_Name{name = name_text, span = name_node.span}
 	}
 	for i := 0; i < value_count; i += 1 {
-		declare_values[i] = semantic.Declare_Value{span = node.span, value = evaluated[i], spelling = evaluated_spellings[i], folded = evaluated_folded[i], name = evaluated_names[i], poisoned = evaluated_poisoned[i]}
+		declare_values[i] = semantic.Declare_Value{span = node.span, value = evaluated[i], spelling = evaluated_spellings[i], folded = evaluated_folded[i], name = evaluated_names[i], poisoned = evaluated_poisoned[i], is_nil = evaluated_nil[i]}
 	}
-	found, declare_error := semantic.check_declare(state.artifact, declare_names, declared, "", declare_values, false, is_const, node.span, state.description, walker.scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:], declare_types)
+	found, declare_error := semantic.check_declare(state.artifact, declare_names, declared, declared_spelling, declare_values, false, is_const, node.span, state.description, walker.scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:], declare_types)
 	if declare_error == .Exhausted {
 		state.error = .Capacity
 		return
@@ -1023,7 +1026,7 @@ body_declare_untyped :: proc(walker: ^Body_Walker, active: []syntax.Node, name_k
 // Resolves one local annotation. Success answers the type; a name
 // declared but still untyped defers the procedure; truly absent
 // names report; anything else answers zero silently.
-body_local_type :: proc(walker: ^Body_Walker, active: []syntax.Node, type_node: syntax.Node_ID, self: syntax.Node_ID, count: int) -> semantic.Type_ID {
+body_local_type :: proc(walker: ^Body_Walker, active: []syntax.Node, type_node: syntax.Node_ID, self: syntax.Node_ID, count: int) -> (semantic.Type_ID, string) {
 	state := walker.state
 	self_name := ""
 	if count > 0 {
@@ -1034,20 +1037,20 @@ body_local_type :: proc(walker: ^Body_Walker, active: []syntax.Node, type_node: 
 		}
 	}
 	if resolve_has_poly(active, type_node, 0) {
-		return 0
+		return 0, ""
 	}
 	resolved, resolve_error := resolve_type(state.artifact, walker.scope, state.snapshot, active, type_node)
 	if resolve_error == .None && resolved.spec == 0 && resolved.pattern != 0 {
-		return resolved.pattern
+		return resolved.pattern, resolved.spelling
 	}
 	if resolve_error == .Undeclared_Name && check_defer_name(state, self_name, resolved.missing_name) {
 		walker.deferred = true
-		return 0
+		return 0, ""
 	}
 	if resolve_error == .Undeclared_Name {
 		body_report_use(walker, resolved.missing_name, resolved.missing_span)
 	}
-	return 0
+	return 0, ""
 }
 
 // Declares local type aliases: each name rekindles to a type name
@@ -1187,6 +1190,7 @@ body_check_assign :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 		return
 	}
 	evaluated: [BODY_KIDS]semantic.Operand
+	evaluated_nil: [BODY_KIDS]bool
 	for i := 0; i < value_count; i += 1 {
 		if i >= BODY_KIDS {
 			return
@@ -1196,6 +1200,7 @@ body_check_assign :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 			return
 		}
 		evaluated[i] = value.operand
+		evaluated_nil[i] = value.is_nil
 	}
 	targets := make([]semantic.Assign_Target, target_count, state.allocator)
 	declare_values := make([]semantic.Declare_Value, value_count, state.allocator)
@@ -1273,7 +1278,7 @@ body_check_assign :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 		if !spelling_ok {
 			return
 		}
-		declare_values[i] = semantic.Declare_Value{span = node.span, value = evaluated[i], spelling = spelling, folded = "", name = "", poisoned = false}
+		declare_values[i] = semantic.Declare_Value{span = node.span, value = evaluated[i], spelling = spelling, folded = "", name = "", poisoned = false, is_nil = evaluated_nil[i]}
 	}
 	found, assign_error := semantic.check_assign(state.artifact, targets, declare_values, false, assign_op, op_node.span, node.span, state.description, walker.scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
 	if !body_fold_report(walker, found, assign_error) {

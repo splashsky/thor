@@ -360,6 +360,12 @@ Conversion :: struct {
 	shown:  string,
 	value:  string,
 	source: string,
+	// Union goal resolution. A lone close match reports with the
+	// variant spelling; listed variants render the ambiguous or
+	// only-accepts tails. Scratch-owned; nil when unused.
+	close_variant:  Type_ID,
+	list_variants:  []Type_ID,
+	list_ambiguous: bool,
 }
 
 // Converts one value toward a goal type. Typed values must equal the
@@ -375,6 +381,9 @@ convert_argument :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Type_ID
 	pinfo, pinfo_error := type_info(artifact, canonical)
 	if pinfo_error != .None {
 		return {}, pinfo_error
+	}
+	if pinfo.kind == .Union {
+		return convert_union_argument(artifact, data, canonical, argument, description, scratch)
 	}
 	if argument.type != 0 {
 		equal, equal_error := types_equal(artifact, argument.type, canonical)
@@ -465,10 +474,141 @@ convert_argument :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Type_ID
 			return {}, .Allocation_Failed
 		}
 		return Conversion{kind = .Convert, value = value, source = "untyped string"}, .None
+	case .Untyped_Nil:
+		if goal_is_nilable(artifact, canonical) {
+			return Conversion{kind = .Fits}, .None
+		}
+		return Conversion{kind = .Close, value = argument.text, source = "untyped nil"}, .None
 	case .Integer, .Float, .Bool, .Enum, .String, .Bit_Set, .Other, .Invalid:
 		return Conversion{kind = .Assign}, .None
 	}
 	return Conversion{kind = .Assign}, .None
+}
+
+// Whether a canonical goal type accepts `nil` as a value: pointers,
+// procedures, maps, and slices. Unions accept `nil` through their own
+// conversion; every other goal reports the legacy conversion shape.
+@(private="package", require_results)
+goal_is_nilable :: proc(artifact: Artifact, canonical: Type_ID) -> bool {
+	info, info_error := type_info(artifact, canonical)
+	if info_error != .None {
+		return false
+	}
+	#partial switch info.kind {
+	case .Pointer, .Proc, .Map, .Slice:
+		return true
+	}
+	return false
+}
+
+// Converts one value toward a union goal. Typed values must equal a
+// variant; `nil` fits every union; untyped constants score each
+// variant with the ordinary rules, where the unique best fit wins,
+// tied fits and multiple close matches report ambiguous, a lone
+// close match reports with the variant spelling, and anything else
+// lists every variant. Diagnostics stay `Convert` so callers keep
+// their own shapes; declaration sites render the union tails.
+@(private="package", require_results)
+convert_union_argument :: proc(artifact: Artifact, data: ^Artifact_Data, canonical: Type_ID, argument: Side, description: target.Description, scratch: mem.Allocator) -> (Conversion, Error) {
+	info, info_error := type_info(artifact, canonical)
+	if info_error != .None || info.kind != .Union {
+		return {}, .Invalid_Kind
+	}
+	variants := make([dynamic]Type_ID, 0, 4, scratch)
+	if variants == nil {
+		return {}, .Allocation_Failed
+	}
+	if collect_error := collect_union_variants(artifact, info.members, &variants); collect_error != .None {
+		return {}, collect_error
+	}
+	if argument.type != 0 {
+		same, same_error := types_equal(artifact, argument.type, canonical)
+		if same_error != .None {
+			return {}, same_error
+		}
+		if same {
+			return Conversion{kind = .Fits}, .None
+		}
+		index, _ := match_union_variant(artifact, variants[:], argument.type)
+		if index >= 0 {
+			return Conversion{kind = .Fits}, .None
+		}
+		return Conversion{kind = .Assign}, .None
+	}
+	if argument.class == .Untyped_Nil {
+		return Conversion{kind = .Fits}, .None
+	}
+	closes := make([dynamic]int, 0, len(variants), scratch)
+	fits := make([dynamic]int, 0, len(variants), scratch)
+	if len(variants) > 0 && (closes == nil || fits == nil) {
+		return {}, .Allocation_Failed
+	}
+	best := -1
+	best_score := max(int)
+	best_tied := false
+	close_hit: Conversion
+	for variant, i in variants {
+		trial, trial_error := convert_argument(artifact, data, variant, argument, description, scratch)
+		if trial_error != .None {
+			return {}, trial_error
+		}
+		switch trial.kind {
+		case .Fits:
+			if trial.score < best_score {
+				best_score = trial.score
+				best = i
+				best_tied = false
+				clear(&fits)
+				append(&fits, i)
+			} else if trial.score == best_score {
+				best_tied = true
+				append(&fits, i)
+			}
+		case .Close:
+			if len(closes) == 0 {
+				close_hit = trial
+			}
+			append(&closes, i)
+		case .Truncates, .Convert, .Assign:
+		}
+	}
+	if best >= 0 && !best_tied {
+		return Conversion{kind = .Fits, score = best_score}, .None
+	}
+	if best >= 0 || len(closes) > 1 {
+		slots := closes[:]
+		if best >= 0 {
+			slots = fits[:]
+		}
+		tied := union_select_variants(variants[:], slots, scratch)
+		if tied == nil {
+			return {}, .Allocation_Failed
+		}
+		return Conversion{kind = .Convert, value = argument.text, source = domain_name(argument), list_variants = tied, list_ambiguous = true}, .None
+	}
+	if len(closes) == 1 {
+		// Stays `Convert` so callers keep their own shapes; the
+		// declaration site renders the variant spelling.
+		return Conversion{kind = .Convert, value = close_hit.value, source = close_hit.source, close_variant = variants[closes[0]]}, .None
+	}
+	if variants[:] == nil {
+		return {}, .Allocation_Failed
+	}
+	return Conversion{kind = .Convert, value = argument.text, source = domain_name(argument), list_variants = variants[:]}, .None
+}
+
+// Maps union member slots to their variant types for diagnostic
+// lists. Scratch-owned; reports nil when nothing is selected.
+@(private="package", require_results)
+union_select_variants :: proc(variants: []Type_ID, slots: []int, scratch: mem.Allocator) -> []Type_ID {
+	out := make([]Type_ID, len(slots), scratch)
+	if len(slots) > 0 && out == nil {
+		return nil
+	}
+	for slot, i in slots {
+		out[i] = variants[slot]
+	}
+	return out
 }
 
 // Converts one bound argument toward its parameter type for the

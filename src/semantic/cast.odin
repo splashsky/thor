@@ -190,7 +190,7 @@ cast_to_integer :: proc(artifact: Artifact, goal: Type_ID, signed: bool, bits: u
 			return {}, state.diagnostics, recorded_error
 		}
 		return Operand{type = goal, constant = recorded}, drained(state)
-	case .Untyped_String, .String, .Bit_Set, .Other, .Invalid:
+	case .Untyped_String, .String, .Bit_Set, .Other, .Invalid, .Untyped_Nil:
 		emit_cast_failed(state, span, side, target_name, scratch)
 		return {}, drained(state)
 	}
@@ -258,7 +258,7 @@ cast_to_float :: proc(artifact: Artifact, goal: Type_ID, bits: u16, side: Side, 
 			return {}, state.diagnostics, recorded_error
 		}
 		return Operand{type = goal, constant = recorded}, drained(state)
-	case .Untyped_Bool, .Bool, .Untyped_String, .String, .Bit_Set, .Other, .Invalid:
+	case .Untyped_Bool, .Bool, .Untyped_String, .String, .Bit_Set, .Other, .Invalid, .Untyped_Nil:
 		emit_cast_failed(state, span, side, target_name, scratch)
 		return {}, drained(state)
 	}
@@ -346,7 +346,7 @@ cast_to_boolean :: proc(artifact: Artifact, goal: Type_ID, side: Side, span: sou
 		}
 		emit_cast_failed(state, span, side, "bool", scratch)
 		return {}, drained(state)
-	case .Untyped_Float, .Float, .Untyped_String, .String, .Bit_Set, .Other, .Invalid:
+	case .Untyped_Float, .Float, .Untyped_String, .String, .Bit_Set, .Other, .Invalid, .Untyped_Nil:
 		emit_cast_failed(state, span, side, "bool", scratch)
 		return {}, drained(state)
 	}

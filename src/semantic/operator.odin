@@ -71,6 +71,7 @@ Value_Class :: enum {
 	String,
 	Bit_Set,
 	Other,
+	Untyped_Nil,
 }
 
 // One classified side: its class, canonical type (0 when untyped),
@@ -465,6 +466,8 @@ untyped_name :: proc "contextless" (side: Side) -> string {
 		return "untyped bool"
 	case .Untyped_String:
 		return "untyped string"
+	case .Untyped_Nil:
+		return "untyped nil"
 	case .Untyped_Int, .Integer, .Float, .Bool, .String, .Enum, .Bit_Set, .Other, .Invalid:
 		return "untyped integer"
 	}
@@ -508,6 +511,8 @@ domain_name :: proc "contextless" (side: Side) -> string {
 		return "untyped bool"
 	case .Untyped_String:
 		return "untyped string"
+	case .Untyped_Nil:
+		return "untyped nil"
 	case .Integer:
 		return integer_name(side.signed, side.bits)
 	case .Float:
@@ -1120,7 +1125,7 @@ check_shift_count :: proc(rhs: Side, span: source.Span, spelling: string, descri
 			return "", 0, false, false, .None
 		}
 		return rhs.text, amount, true, true, .None
-	case .Untyped_Bool, .Untyped_String, .Float, .Bool, .Enum, .String, .Bit_Set, .Other, .Invalid:
+	case .Untyped_Bool, .Untyped_String, .Untyped_Nil, .Float, .Bool, .Enum, .String, .Bit_Set, .Other, .Invalid:
 		quoted, quoted_ok := quoted_shift_count(state, rhs, spelling, scratch)
 		if !quoted_ok {
 			state.exhausted = true
@@ -1529,7 +1534,7 @@ check_unary_pos :: proc(artifact: Artifact, side: Side, span: source.Span, scrat
 	switch side.class {
 	case .Untyped_Int, .Untyped_Float, .Integer, .Float, .Enum:
 		return Operand{type = side.type, constant = side.constant}, drained(state)
-	case .Untyped_Bool, .Bool, .Untyped_String, .String, .Bit_Set, .Other, .Invalid:
+	case .Untyped_Bool, .Bool, .Untyped_String, .String, .Bit_Set, .Other, .Invalid, .Untyped_Nil:
 		emit_unary_defined(state, span, "+", "numeric expressions")
 		return {}, drained(state)
 	}
@@ -1626,7 +1631,7 @@ check_unary_neg :: proc(artifact: Artifact, side: Side, span: source.Span, descr
 			return {}, state.diagnostics, recorded_error
 		}
 		return Operand{type = side.type, constant = recorded}, drained(state)
-	case .Untyped_Bool, .Bool, .Untyped_String, .String, .Bit_Set, .Other, .Invalid:
+	case .Untyped_Bool, .Bool, .Untyped_String, .String, .Bit_Set, .Other, .Invalid, .Untyped_Nil:
 		emit_unary_defined(state, span, "-", "numeric expressions")
 		return {}, drained(state)
 	}
@@ -1698,7 +1703,7 @@ check_unary_complement :: proc(artifact: Artifact, side: Side, span: source.Span
 			return Operand{type = side.type}, drained(state)
 		}
 		return record_bool(artifact, side.type, true, state)
-	case .Untyped_Int, .Untyped_Float, .Untyped_String:
+	case .Untyped_Int, .Untyped_Float, .Untyped_String, .Untyped_Nil:
 		value := side.text
 		if side.class == .Untyped_String && side.has_text {
 			quoted, quoted_ok := convert_value(side, scratch)

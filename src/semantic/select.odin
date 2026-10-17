@@ -477,7 +477,7 @@ check_bound_value :: proc(side: Side, span: source.Span, spelling: string, descr
 			return "", false
 		}
 		return canonical, true
-	case .Untyped_Bool, .Untyped_String:
+	case .Untyped_Bool, .Untyped_String, .Untyped_Nil:
 		if !side.has_text {
 			return "", true
 		}
@@ -627,7 +627,7 @@ check_map_int_key :: proc(side: Side, span: source.Span, spelling: string, descr
 		}
 		emit_truncated_index(state, span, spelling, shown)
 		return {}, drained(state)
-	case .Untyped_Bool, .Untyped_String, .Integer, .Float, .Bool, .String, .Enum, .Bit_Set, .Other, .Invalid:
+	case .Untyped_Bool, .Untyped_String, .Untyped_Nil, .Integer, .Float, .Bool, .String, .Enum, .Bit_Set, .Other, .Invalid:
 		emit_key_convert(state, span, spelling, side, "int", domain_name(side))
 		return {}, drained(state)
 	}

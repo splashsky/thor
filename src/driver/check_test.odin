@@ -1727,3 +1727,125 @@ generic_forward_calls_resolve_in_order :: proc(t: ^testing.T) {
 	testing.expect_value(t, result.skipped, 0)
 	testing.expect_value(t, result.diagnostics, 0)
 }
+
+@(test)
+body_union_declares_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nValue :: union {int, string}\nf :: proc() {\na: Value = 7\nb: Value = \"s\"\ni := 7\nc: Value = i\nd: Value = nil\np: ^int = nil\n_ = a\n_ = b\n_ = c\n_ = d\n_ = p\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.skipped, 0)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+body_union_declare_unlisted_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nValue :: union {int, string}\nf :: proc() {\nc: Value = 1.5\n_ = c\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM016")
+	testing.expect_value(t, c.messages[0].message, "Cannot convert untyped value '1.5' to 'Value' from 'untyped float'")
+	testing.expect_value(t, len(c.messages[0].notes), 2)
+	testing.expect_value(t, c.messages[0].notes[0], "'Value' is a union which only accepts the following types:")
+	testing.expect_value(t, c.messages[0].notes[1], "\t'int' or 'string'")
+}
+
+@(test)
+body_union_declare_ambiguous_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nA :: union {u8, u16}\nf :: proc() {\na: A = 1\n_ = a\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM016")
+	testing.expect_value(t, c.messages[0].message, "Cannot convert untyped value '1' to 'A' from 'untyped integer'")
+	testing.expect_value(t, len(c.messages[0].notes), 2)
+	testing.expect_value(t, c.messages[0].notes[0], "Ambiguous type conversion to 'A', which variant did you mean:")
+	testing.expect_value(t, c.messages[0].notes[1], "\t'u8' or 'u16'")
+}
+
+@(test)
+body_union_declare_bool_close_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nValue :: union {int, string}\nf :: proc() {\nc: Value = true\n_ = c\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM016")
+	testing.expect_value(t, c.messages[0].message, "Cannot convert untyped value 'true' to 'int' from 'untyped bool'")
+	testing.expect_value(t, len(c.messages[0].notes), 0)
+}
+
+@(test)
+body_untyped_nil_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nf :: proc() {\nx := nil\n_ = x\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM025")
+	testing.expect_value(t, c.messages[0].message, "Invalid use of untyped nil in variable declaration")
+	testing.expect_value(t, c.messages[0].primary.start, c.messages[0].primary.end)
+}
+
+@(test)
+body_nil_assign_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nf :: proc() {\np: ^int\np = nil\n_ = p\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.skipped, 0)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+body_nil_assign_rejects :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nf :: proc() {\nx := 0\nx = nil\n_ = x\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM016")
+	testing.expect_value(t, c.messages[0].message, "Cannot convert untyped value 'nil' to 'int' from 'untyped nil'")
+}
+
+@(test)
+file_typed_nil_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\np: ^int = nil\nmain :: proc() {\n_ = p\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.skipped, 0)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+file_untyped_nil_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nx := nil\nmain :: proc() {\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM025")
+	testing.expect_value(t, c.messages[0].message, "Invalid use of untyped nil in variable declaration")
+}

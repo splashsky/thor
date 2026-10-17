@@ -39,6 +39,9 @@ Declare_Value :: struct {
 	folded:   string,
 	name:     string,
 	poisoned: bool,
+	// The value is the `nil` literal, which carries no operand: it
+	// converts toward nilable goals and reports otherwise.
+	is_nil: bool,
 }
 
 // Conversion-failure position: selects the `Cannot assign` tail,
@@ -112,14 +115,30 @@ check_declare :: proc(artifact: Artifact, names: []Declare_Name, declared: Type_
 			types_out[i] = declared
 			continue
 		}
-		side, side_error := classify(artifact, values[i].value, description)
-		if side_error != .None {
-			return state.diagnostics, side_error
-		}
-		if is_const && side.constant == 0 {
-			types_out[i] = 0
-			emit_const_value(&state, values[i].span, values[i].spelling)
-			continue
+		side: Side
+		if values[i].is_nil {
+			if is_const {
+				types_out[i] = 0
+				emit_const_value(&state, values[i].span, values[i].spelling)
+				continue
+			}
+			if declared == 0 {
+				types_out[i] = 0
+				emit_untyped_nil(&state, names[i].span)
+				continue
+			}
+			side = Side{class = .Untyped_Nil, text = values[i].spelling, has_text = true}
+		} else {
+			classified, side_error := classify(artifact, values[i].value, description)
+			if side_error != .None {
+				return state.diagnostics, side_error
+			}
+			side = classified
+			if is_const && side.constant == 0 {
+				types_out[i] = 0
+				emit_const_value(&state, values[i].span, values[i].spelling)
+				continue
+			}
 		}
 		goal := declared
 		if goal == 0 {
@@ -196,9 +215,15 @@ check_assign :: proc(artifact: Artifact, targets: []Assign_Target, values: []Dec
 		if values[i].poisoned {
 			continue
 		}
-		side, side_error := classify(artifact, values[i].value, description)
-		if side_error != .None {
-			return state.diagnostics, side_error
+		side: Side
+		if values[i].is_nil {
+			side = Side{class = .Untyped_Nil, text = values[i].spelling, has_text = true}
+		} else {
+			classified, side_error := classify(artifact, values[i].value, description)
+			if side_error != .None {
+				return state.diagnostics, side_error
+			}
+			side = classified
 		}
 		goal, goal_error := type_identity(artifact, targets[i].type)
 		if goal_error != .None {
@@ -252,6 +277,15 @@ convert_declare_value :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Ty
 	}
 	if site == .Constant && len(value.name) > 0 {
 		emit_const_assign(state, name_span, value.name, domain_name(side), spelling)
+	}
+	if conversion.close_variant != 0 {
+		close_spelling := target_spelling(artifact, conversion.close_variant, description)
+		emit_declare_enum(state, value.span, value.spelling, close_spelling, conversion.source)
+		return false
+	}
+	if conversion.list_variants != nil {
+		emit_declare_union(state, value.span, value.spelling, spelling, conversion.source, conversion.list_variants, conversion.list_ambiguous, artifact, description, scratch)
+		return false
 	}
 	switch conversion.kind {
 	case .Fits:
@@ -453,7 +487,7 @@ infer_default_type :: proc(artifact: Artifact, side: Side) -> (Type_ID, Error) {
 		return artifact_type(artifact, .Boolean)
 	case .Untyped_String:
 		return artifact_type(artifact, .String)
-	case .Integer, .Float, .Bool, .Enum, .String, .Bit_Set, .Other, .Invalid:
+	case .Integer, .Float, .Bool, .Enum, .String, .Bit_Set, .Other, .Invalid, .Untyped_Nil:
 		return 0, .Invalid_Value
 	}
 	return 0, .Invalid_Value
@@ -816,6 +850,114 @@ compose_numeric_overflow :: proc(state: ^name_check_state, first, spelling, goal
 	at += len(after)
 	state.text_used = at
 	return string(state.text[at - need:at]), true
+}
+
+// Reports a union conversion failure: the conversion head with the
+// union spelling, then the ambiguous or only-accepts tail with one
+// quoted variant line in declaration order. Continuation lines travel
+// in notes so structured renderers can join them verbatim.
+@(private="package")
+emit_declare_union :: proc(state: ^name_check_state, span: source.Span, value_spelling, goal_spelling, source: string, variants: []Type_ID, ambiguous: bool, artifact: Artifact, description: target.Description, scratch: mem.Allocator) {
+	head, head_ok := compose_convert(state, value_spelling, goal_spelling, source)
+	if !head_ok {
+		state.exhausted = true
+		return
+	}
+	spellings := make([]string, len(variants), scratch)
+	if len(variants) > 0 && spellings == nil {
+		state.exhausted = true
+		return
+	}
+	for variant, i in variants {
+		spellings[i] = target_spelling(artifact, variant, description)
+	}
+	header, header_ok := compose_union_header(state, goal_spelling, ambiguous)
+	if !header_ok {
+		state.exhausted = true
+		return
+	}
+	list, list_ok := compose_union_list(state, spellings)
+	if !list_ok {
+		state.exhausted = true
+		return
+	}
+	notes := make([dynamic]string, 0, 2, scratch)
+	if notes == nil {
+		state.exhausted = true
+		return
+	}
+	append(&notes, header)
+	append(&notes, list)
+	append_message(state, diagnostic.Message{"SEM016", .Error, span, head, nil, notes[:], "Convert the value to the target type explicitly."})
+}
+
+// Renders one union tail header: the ambiguous prompt or the
+// only-accepts line, quoting the union spelling in both.
+@(private="package", require_results)
+compose_union_header :: proc(state: ^name_check_state, goal: string, ambiguous: bool) -> (string, bool) {
+	if ambiguous {
+		return compose_message(state, "Ambiguous type conversion to '", goal, "', which variant did you mean:")
+	}
+	return compose_message(state, "'", goal, "' is a union which only accepts the following types:")
+}
+
+// Renders one union tail variant line: a tab followed by quoted
+// spellings joined with `or`, comma-separated past two members.
+@(private="package", require_results)
+compose_union_list :: proc(state: ^name_check_state, spellings: []string) -> (string, bool) {
+	need := 1
+	for spelling, i in spellings {
+		need += len(spelling) + 2
+		if i == len(spellings) - 1 {
+			continue
+		}
+		if len(spellings) > 2 {
+			need += 5
+		} else {
+			need += 4
+		}
+	}
+	if state.text_used + need > len(state.text) {
+		return "", false
+	}
+	at := state.text_used
+	state.text[at] = '\t'
+	at += 1
+	for spelling, i in spellings {
+		state.text[at] = '\''
+		at += 1
+		copy(state.text[at:], spelling)
+		at += len(spelling)
+		state.text[at] = '\''
+		at += 1
+		if i == len(spellings) - 1 {
+			continue
+		}
+		if len(spellings) > 2 {
+			copy(state.text[at:], ", ")
+			at += 2
+		} else {
+			copy(state.text[at:], " ")
+			at += 1
+		}
+		copy(state.text[at:], "or ")
+		at += 3
+	}
+	state.text_used = at
+	return string(state.text[at - need:at]), true
+}
+
+// Reports `nil` where no type guides it: the reference rejects the
+// declaration at the name point instead of inferring from `nil`.
+@(private="package")
+emit_untyped_nil :: proc(state: ^name_check_state, span: source.Span) {
+	point := source.Span{span.file, span.start, span.start}
+	message, message_ok := compose_message(state, "Invalid use of untyped nil in variable declaration", "", "")
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM025", .Error, point, message, nil, nil, "Give the declaration a typed value instead of nil."})
 }
 
 @(private="package")
