@@ -596,6 +596,20 @@ returns_reject_bare_unnamed :: proc(t: ^testing.T) {
 }
 
 @(test)
+bare_returns_check_counts :: proc(t: ^testing.T) {
+	diagnostics: stmt_case
+	found, check_error := check_bare_arity(1, {}, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM018")
+	testing.expect_value(t, diagnostics.messages[0].message, "Expected 1 return values, got 0")
+	void_diagnostics: stmt_case
+	void_found, void_error := check_bare_arity(0, {}, void_diagnostics.messages[:], void_diagnostics.labels[:], void_diagnostics.text[:])
+	testing.expect_value(t, void_error, Error.None)
+	testing.expect_value(t, void_found, 0)
+}
+
+@(test)
 returns_reject_void_values :: proc(t: ^testing.T) {
 	scratch := context.allocator
 	artifact, _ := create_artifact(context.allocator)

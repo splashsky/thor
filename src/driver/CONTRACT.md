@@ -63,7 +63,12 @@ and assignments check through the ordinary entries; deferred blocks
 walk in a child scope with loop and switch depth reset, so
 unlabeled branches answer misplaced, labeled branches report,
 and returns report; control statements and unresolvable callees
-stay silent. A valued return, or a bare
+stay silent. Return values convert against the single result
+type with arity checked first, while bare returns fill named
+results and report against one unnamed result; void values
+report with no results expected while unresolvable result
+types keep the evaluation-only path.
+A valued return, or a bare
 return outside unnamed results, diverges the walk: the next statement reports
 the unreachable diagnostic at the return span and the rest stays unchecked.
 Conditionals check their conditions and walk their branches. `if`

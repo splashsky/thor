@@ -508,6 +508,20 @@ check_for_cond :: proc(artifact: Artifact, condition: Operand, span: source.Span
 	return drained(&state)
 }
 
+// Reports a bare `return` against a result count. Procedures
+// with results must return a value; void procedures stay clean.
+// Return violations report `SEM018`. Borrows caller diagnostic
+// buffers for the call and retains nothing.
+@(require_results)
+check_bare_arity :: proc(count: int, span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	if count == 0 {
+		return drained(&state)
+	}
+	emit_return_arity(&state, span, count, 0, "")
+	return drained(&state)
+}
+
 // Checks one return statement. The named flag tells whether the
 // procedure's results are named, which bare returns fill.
 @(require_results)

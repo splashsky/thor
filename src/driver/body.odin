@@ -16,10 +16,13 @@ BODY_NODES :: 2048
 // shapes keep the unchecked path.
 BODY_KIDS :: 64
 
-// One procedure result: whether every result binds a name.
+// One procedure result: whether every result binds a name,
+// plus the single result type for return checking. Zero means
+// void or unresolvable, which keeps return values unchecked.
 Body_Results :: struct {
-	count:     int,
-	all_named: bool,
+	count:       int,
+	all_named:   bool,
+	result_type: semantic.Type_ID,
 }
 
 // One body walk: the swapped buffer and scope, the names declared
@@ -136,6 +139,10 @@ check_proc_completion :: proc(state: ^Check_State, index: int, proc_type, body: 
 	}
 	walker := Body_Walker{state = state, scope = members, scratch = scratch, declared = declared, blocks = blocks, cases = case_blocks, labels = label_stack, label_names = label_seen, results = results}
 	params_ok := body_declare_params(&walker, nodes, proc_type)
+	if state.error != .None {
+		return true, .Skipped
+	}
+	body_resolve_results(&walker, nodes, proc_type)
 	if state.error != .None {
 		return true, .Skipped
 	}
@@ -384,6 +391,61 @@ body_declare_param :: proc(walker: ^Body_Walker, nodes: []syntax.Node, id: synta
 		}
 	}
 	return true
+}
+
+// Resolves the single result type for return checking.
+// Unresolvable result types keep return values unchecked.
+body_resolve_results :: proc(walker: ^Body_Walker, nodes: []syntax.Node, proc_type: syntax.Node_ID) {
+	state := walker.state
+	if walker.results.count != 1 {
+		return
+	}
+	kids: [BODY_KIDS]syntax.Node_ID
+	count := body_child_ids(nodes, proc_type, kids[:])
+	if count < 0 {
+		return
+	}
+	list: syntax.Node_ID
+	for i := 0; i < count; i += 1 {
+		child, child_ok := check_at(nodes, kids[i])
+		if !child_ok {
+			return
+		}
+		if child.kind == .Result_List {
+			if list != 0 {
+				return
+			}
+			list = kids[i]
+		}
+	}
+	if list == 0 {
+		return
+	}
+	items: [BODY_KIDS]syntax.Node_ID
+	item_count := body_child_ids(nodes, list, items[:])
+	if item_count != 1 {
+		return
+	}
+	item, item_ok := check_at(nodes, items[0])
+	if !item_ok {
+		return
+	}
+	type_node := items[0]
+	if item.kind == .Parameter_Declaration {
+		var: Sig_Param
+		if !generic_read_param(state, nodes, items[0], &var) {
+			return
+		}
+		if var.types == 0 {
+			return
+		}
+		type_node = var.types
+	}
+	resolved, resolve_ok := body_resolve_type(state, nodes, type_node, walker.scope)
+	if !resolve_ok {
+		return
+	}
+	walker.results.result_type = resolved
 }
 
 // Declares named result names in the body scope so bodies can
@@ -2814,8 +2876,16 @@ body_check_if_condition :: proc(walker: ^Body_Walker, active: []syntax.Node, id:
 
 // Checks one return statement's values for findings. Arity against
 // the signature stays outside; completion owns the paths.
+// Checks one return statement: values evaluate and convert
+// against the single result type, while bare returns fill named
+// results only. Unresolvable result types keep values unchecked;
+// anything else evaluates for findings only.
 body_check_return :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.Node_ID) {
 	state := walker.state
+	node, node_ok := check_at(active, id)
+	if !node_ok {
+		return
+	}
 	kids: [BODY_KIDS]syntax.Node_ID
 	count := body_child_ids(active, id, kids[:])
 	if count < 0 {
@@ -2844,11 +2914,115 @@ body_check_return :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 			value_count += 1
 		}
 	}
+	if value_count == 0 {
+		if walker.results.count == 1 && !walker.results.all_named {
+			body_check_bare_arity(walker, node.span)
+		}
+		return
+	}
+	if walker.results.count == 0 {
+		body_check_void_values(walker, active, values[:value_count], node.span)
+		return
+	}
+	if walker.results.result_type == 0 {
+		for i := 0; i < value_count; i += 1 {
+			value := check_eval(state, values[i], walker.scratch)
+			if !body_fold_value(walker, value) {
+				return
+			}
+		}
+		return
+	}
+	evaluated: [BODY_KIDS]semantic.Operand
+	evaluated_spellings: [BODY_KIDS]string
+	evaluated_folded: [BODY_KIDS]string
+	evaluated_names: [BODY_KIDS]string
+	evaluated_poisoned: [BODY_KIDS]bool
+	evaluated_spans: [BODY_KIDS]source.Span
 	for i := 0; i < value_count; i += 1 {
 		value := check_eval(state, values[i], walker.scratch)
 		if !body_fold_value(walker, value) {
 			return
 		}
+		if value.poisoned {
+			return
+		}
+		target, target_ok := check_at(active, values[i])
+		if !target_ok {
+			return
+		}
+		spelling, spelling_ok := check_node_text(state, target)
+		if !spelling_ok {
+			return
+		}
+		evaluated[i] = value.operand
+		evaluated_spellings[i] = spelling
+		evaluated_folded[i] = value.folded
+		evaluated_names[i] = value.name
+		evaluated_poisoned[i] = value.poisoned
+		evaluated_spans[i] = target.span
+	}
+	return_values := make([]semantic.Declare_Value, value_count, state.allocator)
+	if value_count > 0 && return_values == nil {
+		state.error = .Capacity
+		return
+	}
+	defer if return_values != nil {
+		delete(return_values, state.allocator)
+	}
+	for i := 0; i < value_count; i += 1 {
+		return_values[i] = semantic.Declare_Value{span = evaluated_spans[i], value = evaluated[i], spelling = evaluated_spellings[i], folded = evaluated_folded[i], name = evaluated_names[i], poisoned = evaluated_poisoned[i]}
+	}
+	results := [?]semantic.Type_ID{walker.results.result_type}
+	found, return_error := semantic.check_return(state.artifact, results[:], nil, walker.results.all_named, return_values, node.span, state.description, walker.scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	if !body_fold_report(walker, found, return_error) {
+		return
+	}
+	if !check_drain(state, found) {
+		return
+	}
+}
+
+// Reports values returned from a void procedure. The first value
+// carries the finding; anything else evaluates for findings only.
+body_check_void_values :: proc(walker: ^Body_Walker, active: []syntax.Node, values: []syntax.Node_ID, span: source.Span) {
+	state := walker.state
+	first, first_ok := check_at(active, values[0])
+	if !first_ok {
+		return
+	}
+	value := check_eval(state, values[0], walker.scratch)
+	if !body_fold_value(walker, value) {
+		return
+	}
+	if value.poisoned {
+		return
+	}
+	spelling, spelling_ok := check_node_text(state, first)
+	if !spelling_ok {
+		return
+	}
+	one := [?]semantic.Declare_Value{{span = first.span, value = value.operand, spelling = spelling, folded = value.folded, name = value.name, poisoned = value.poisoned}}
+	found, return_error := semantic.check_return(state.artifact, nil, nil, false, one[:], span, state.description, walker.scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	if !body_fold_report(walker, found, return_error) {
+		return
+	}
+	if !check_drain(state, found) {
+		return
+	}
+}
+
+// Reports a bare `return` against one unnamed result. Valued
+// procedures with unnamed single results must return a value;
+// void, named-result, and missing types stay silent here.
+body_check_bare_arity :: proc(walker: ^Body_Walker, span: source.Span) {
+	state := walker.state
+	found, return_error := semantic.check_bare_arity(walker.results.count, span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	if !body_fold_report(walker, found, return_error) {
+		return
+	}
+	if !check_drain(state, found) {
+		return
 	}
 }
 

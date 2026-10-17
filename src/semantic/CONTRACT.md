@@ -221,7 +221,9 @@ nothing.
 
 Returns compare counts against the procedure's result types, with
 bare returns filling named results only, then convert matched values
-pairwise with the shared rules. Return violations report `SEM018`.
+pairwise with the shared rules. Count-only bare returns report
+against the result count without types. Return violations report
+`SEM018`.
 Return checking borrows operands and caller diagnostic buffers for
 the call and retains nothing.
 

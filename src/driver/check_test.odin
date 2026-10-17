@@ -1256,7 +1256,58 @@ body_bare_return_valued_checks_on :: proc(t: ^testing.T) {
 	}
 	testing.expect_value(t, result.error, Check_Error.None)
 	testing.expect_value(t, result.diagnostics, 1)
-	testing.expect_value(t, c.messages[0].code, "SEM023")
+	testing.expect_value(t, c.messages[0].code, "SEM018")
+	testing.expect_value(t, c.messages[0].message, "Expected 1 return values, got 0")
+}
+
+@(test)
+body_return_count_mismatch_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nf :: proc() -> int {\nreturn 1, 2\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM018")
+	testing.expect_value(t, c.messages[0].message, "Expected 1 return values, got 2")
+}
+
+@(test)
+body_return_conversion_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nf :: proc() -> int {\nreturn \"s\"\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM018")
+}
+
+@(test)
+body_return_void_value_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nf :: proc() {\nreturn 1\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM018")
+	testing.expect_value(t, c.messages[0].message, "No return values expected")
+}
+
+@(test)
+body_return_value_is_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nf :: proc() -> int {\nreturn 1\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.skipped, 0)
+	testing.expect_value(t, result.diagnostics, 0)
 }
 
 @(test)
