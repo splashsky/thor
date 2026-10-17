@@ -47,6 +47,16 @@ unreachable_return_reports :: proc(t: ^testing.T) {
 }
 
 @(test)
+switch_extra_default_reports :: proc(t: ^testing.T) {
+	diagnostics: stmt_case
+	found, check_error := check_switch_default({}, {}, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM021")
+	testing.expect_value(t, diagnostics.messages[0].message, "multiple default clauses")
+}
+
+@(test)
 unreachable_branch_reports_keyword :: proc(t: ^testing.T) {
 	diagnostics: stmt_case
 	found, check_error := check_unreachable_branch(.Break, {}, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])

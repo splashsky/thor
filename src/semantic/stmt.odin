@@ -318,6 +318,22 @@ check_duplicate_case :: proc(state: ^name_check_state, seen: [dynamic]Seen_Case,
 	}
 }
 
+// Reports a second default clause at its span, labeling the first.
+// Switch violations report `SEM021`. Borrows caller diagnostic
+// buffers for the call and retains nothing.
+@(require_results)
+check_switch_default :: proc(span, first: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	slot, slot_ok := reserve_label(&state)
+	if !slot_ok {
+		state.exhausted = true
+		return drained(&state)
+	}
+	state.labels[slot] = diagnostic.Label{first, "First default clause here."}
+	emit_extra_default(&state, span, slot)
+	return drained(&state)
+}
+
 // Groups side classes into value categories for duplicate comparison:
 // numeric families compare across typedness, everything else matches
 // its own class exactly.
@@ -854,6 +870,16 @@ emit_duplicate_case :: proc(state: ^name_check_state, span: source.Span, shown: 
 		return
 	}
 	append_message(state, diagnostic.Message{"SEM021", .Error, span, message, state.labels[slot:slot + 1], nil, "Remove or merge the repeated case."})
+}
+
+@(private="package")
+emit_extra_default :: proc(state: ^name_check_state, span: source.Span, slot: int) {
+	message, message_ok := compose_message(state, "multiple default clauses", "", "")
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM021", .Error, span, message, state.labels[slot:slot + 1], nil, "Keep a single default clause."})
 }
 
 @(private="package")

@@ -715,6 +715,106 @@ body_break_in_loop_diverges :: proc(t: ^testing.T) {
 }
 
 @(test)
+body_switch_cases_check :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nf :: proc(a: int) {\nswitch a {\ncase 1:\nx := 1\n_ = x\ncase 2:\n_ = 2\n}\n_ = x\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM025")
+}
+
+@(test)
+body_switch_duplicate_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nf :: proc(a: int) {\nswitch a {\ncase 1:\n_ = 1\ncase 1:\n_ = 2\n}\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM021")
+	testing.expect_value(t, c.messages[0].message, "Duplicate case '1'")
+}
+
+@(test)
+body_switch_case_mismatch_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nf :: proc(a: int) {\nswitch a {\ncase \"s\":\n_ = 1\ncase 2:\n_ = 2\n}\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM021")
+	testing.expect_value(t, c.messages[0].message, "Cannot convert '\"s\"' to 'int' from 'untyped string', got \"s\"")
+}
+
+@(test)
+body_switch_default_completes :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nf :: proc(a: int) -> int {\nswitch a {\ncase 1, 2:\nreturn 1\ncase:\nreturn 2\n}\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.skipped, 0)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+body_switch_break_diverges :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nf :: proc(a: int) {\nswitch a {\ncase 1:\nbreak\n_ = 1\ncase 2:\n_ = 2\n}\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM026")
+	testing.expect_value(t, c.messages[0].message, "Statements after this 'break' are never executed")
+}
+
+@(test)
+body_switch_fallthrough_placement_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nf :: proc(a: int) {\nswitch a {\ncase 1:\nfallthrough\n_ = 1\ncase 2:\n_ = 2\n}\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM021")
+}
+
+@(test)
+body_switch_extra_default_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nf :: proc(a: int) {\nswitch a {\ncase:\n_ = 1\ncase:\n_ = 2\n}\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM021")
+	testing.expect_value(t, c.messages[0].message, "multiple default clauses")
+}
+
+@(test)
+body_switch_tagless_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nf :: proc(a, b: int) {\nswitch {\ncase a > b:\n_ = 1\ncase a < b:\n_ = 2\n}\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.skipped, 0)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
 body_when_taken_leaks_declarations :: proc(t: ^testing.T) {
 	c: check_case
 	result, ok := check_source(t, &c, "package main\nf :: proc() {\nwhen true {\nx := 1\n_ = x\n}\n_ = x\n}\n")

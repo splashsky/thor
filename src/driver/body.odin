@@ -36,6 +36,10 @@ Body_Walker :: struct {
 	scratch:  mem.Allocator,
 	declared: [dynamic]string,
 	blocks:   [dynamic][]semantic.Body_Stmt,
+	// Switch clause arrays accumulated for completion and freed
+	// with the walk; switches counts the case-body depth for
+	// branch placement.
+	cases:    [dynamic][]semantic.Body_Case,
 	results:  Body_Results,
 	diverged: bool,
 	diverger: source.Span,
@@ -44,6 +48,7 @@ Body_Walker :: struct {
 	diverge_branch: semantic.Branch_Kind,
 	dead:     bool,
 	loops:    int,
+	switches: int,
 	reported: bool,
 	deferred: bool,
 }
@@ -87,7 +92,18 @@ check_proc_completion :: proc(state: ^Check_State, index: int, proc_type, body: 
 		}
 		delete(blocks[:], state.allocator)
 	}
-	walker := Body_Walker{state = state, scope = members, scratch = scratch, declared = declared, blocks = blocks, results = results}
+	case_blocks := make([dynamic][]semantic.Body_Case, 0, 4, state.allocator)
+	if case_blocks == nil {
+		state.error = .Capacity
+		return true, .Skipped
+	}
+	defer if case_blocks != nil {
+		for clauses in case_blocks[:] {
+			delete(clauses, state.allocator)
+		}
+		delete(case_blocks[:], state.allocator)
+	}
+	walker := Body_Walker{state = state, scope = members, scratch = scratch, declared = declared, blocks = blocks, cases = case_blocks, results = results}
 	params_ok := body_declare_params(&walker, nodes, proc_type)
 	if state.error != .None {
 		return true, .Skipped
@@ -390,7 +406,7 @@ body_walk_statements :: proc(walker: ^Body_Walker, active: []syntax.Node, root: 
 		return false
 	}
 	for i := 0; i < count; i += 1 {
-		if !body_walk_single(walker, active, kids[i], &stmts[i], params_ok) {
+		if !body_walk_single(walker, active, kids[i], &stmts[i], params_ok, false) {
 			return false
 		}
 	}
@@ -399,8 +415,9 @@ body_walk_statements :: proc(walker: ^Body_Walker, active: []syntax.Node, root: 
 
 // Checks one body statement in order, filling its completion kind.
 // Anything outside the checked shapes fails so the caller keeps
-// the unchecked path.
-body_walk_single :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.Node_ID, stmt: ^semantic.Body_Stmt, params_ok: bool) -> bool {
+// the unchecked path. is_last marks the final statement directly
+// in a switch case body for fallthrough placement.
+body_walk_single :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.Node_ID, stmt: ^semantic.Body_Stmt, params_ok: bool, is_last: bool) -> bool {
 	node, node_ok := check_at(active, id)
 	if !node_ok {
 		return false
@@ -467,7 +484,7 @@ body_walk_single :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax
 		return true
 	case .Branch_Statement:
 		if params_ok {
-			body_check_branch(walker, active, id)
+			body_check_branch(walker, active, id, is_last)
 		} else {
 			return false
 		}
@@ -475,6 +492,18 @@ body_walk_single :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax
 			return false
 		}
 		return true
+	case .Switch_Statement:
+		if params_ok {
+			body_check_switch(walker, active, id, stmt)
+		} else {
+			return false
+		}
+		if walker.state.error != .None {
+			return false
+		}
+		return true
+	case .Type_Switch_Statement:
+		return false
 	case .Return_Statement:
 		if params_ok {
 			body_check_return(walker, active, id)
@@ -1437,7 +1466,7 @@ body_walk_branch :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax
 		return nil, false
 	}
 	for i := 0; i < value_count; i += 1 {
-		if !body_walk_single(walker, active, values[i], &tree[i], true) {
+		if !body_walk_single(walker, active, values[i], &tree[i], true, false) {
 			return nil, false
 		}
 	}
@@ -1568,7 +1597,7 @@ body_check_if :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.No
 				state.error = .Capacity
 				return
 			}
-			if !body_walk_single(walker, active, alternative, &branch[0], true) {
+			if !body_walk_single(walker, active, alternative, &branch[0], true, false) {
 				return
 			}
 			else_body = branch
@@ -1700,7 +1729,7 @@ body_check_when :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.
 			state.error = .Capacity
 			return
 		}
-		if !body_walk_single(walker, active, branch_id, &chain[0], true) {
+		if !body_walk_single(walker, active, branch_id, &chain[0], true, false) {
 			return
 		}
 		taken_body = chain
@@ -1722,9 +1751,10 @@ body_check_when :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.
 }
 
 // Checks one branch statement: unlabeled breaks and continues
-// answer placement from the loop depth and diverge on success;
-// anything labeled or misplaced stays silent after reporting.
-body_check_branch :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.Node_ID) {
+// answer placement from the loop and case depth and diverge on
+// success; anything labeled or misplaced stays silent after
+// reporting.
+body_check_branch :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.Node_ID, is_last: bool) {
 	state := walker.state
 	node, node_ok := check_at(active, id)
 	if !node_ok {
@@ -1775,7 +1805,7 @@ body_check_branch :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 	if kind == .Invalid {
 		return
 	}
-	found, branch_error := semantic.check_branch(kind, walker.loops > 0, false, false, node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	found, branch_error := semantic.check_branch(kind, walker.loops > 0, walker.switches > 0, is_last, node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
 	if !body_fold_report(walker, found, branch_error) {
 		return
 	}
@@ -2073,6 +2103,422 @@ body_check_iteration :: proc(walker: ^Body_Walker, active: []syntax.Node, id: sy
 		}
 	}
 	return true
+}
+
+// Walks one switch case body into a completion tree borrowing
+// the walker's block storage. Case bodies open a child scope and
+// run at one deeper case depth; only the final statement
+// directly in the body counts for fallthrough placement.
+// Anything else fails so the caller keeps the unchecked path.
+body_walk_case :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.Node_ID) -> (tree: []semantic.Body_Stmt, ok: bool) {
+	state := walker.state
+	node, node_ok := check_at(active, id)
+	if !node_ok {
+		return nil, false
+	}
+	if node.kind != .Case_Body {
+		return nil, false
+	}
+	saved_scope := walker.scope
+	saved_declared := len(walker.declared)
+	saved_diverged := walker.diverged
+	saved_diverger := walker.diverger
+	saved_branch := walker.diverge_branch
+	saved_dead := walker.dead
+	saved_switches := walker.switches
+	walker.diverged = false
+	walker.dead = false
+	walker.switches += 1
+	defer {
+		walker.scope = saved_scope
+		state.scope = saved_scope
+		if len(walker.declared) > saved_declared {
+			resize(&walker.declared, saved_declared)
+		}
+		walker.diverged = saved_diverged
+		walker.diverger = saved_diverger
+		walker.diverge_branch = saved_branch
+		walker.dead = saved_dead
+		walker.switches = saved_switches
+	}
+	if !body_open_scope(walker) {
+		return nil, false
+	}
+	state.scope = walker.scope
+	kids: [BODY_KIDS]syntax.Node_ID
+	count := body_child_ids(active, id, kids[:])
+	if count < 0 {
+		return nil, false
+	}
+	values: [BODY_KIDS]syntax.Node_ID
+	value_count := 0
+	for i := 0; i < count; i += 1 {
+		child, child_ok := check_at(active, kids[i])
+		if !child_ok {
+			return nil, false
+		}
+		if child.kind == .Operator {
+			continue
+		}
+		if value_count >= BODY_KIDS {
+			return nil, false
+		}
+		values[value_count] = kids[i]
+		value_count += 1
+	}
+	grown := make([]semantic.Body_Stmt, value_count, state.allocator)
+	if value_count > 0 && grown == nil {
+		state.error = .Capacity
+		return nil, false
+	}
+	if append(&walker.blocks, grown) != 1 {
+		if grown != nil {
+			delete(grown, state.allocator)
+		}
+		state.error = .Capacity
+		return nil, false
+	}
+	for i := 0; i < value_count; i += 1 {
+		if !body_walk_single(walker, active, values[i], &grown[i], true, i == value_count - 1) {
+			return nil, false
+		}
+	}
+	return grown, true
+}
+
+// Checks one `switch` statement: the initializer declares in the
+// switch scope, the tag answers check_switch with every case
+// value, and each case body walks for findings and completion.
+// Only valued switches check; type switches and anything outside
+// plain headers and case clauses keep the unchecked path.
+body_check_switch :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.Node_ID, stmt: ^semantic.Body_Stmt) {
+	state := walker.state
+	stmt^ = semantic.Body_Stmt{kind = .Plain}
+	node, node_ok := check_at(active, id)
+	if !node_ok {
+		return
+	}
+	if node.kind != .Switch_Statement {
+		return
+	}
+	kids: [BODY_KIDS]syntax.Node_ID
+	count := body_child_ids(active, id, kids[:])
+	if count < 0 {
+		return
+	}
+	initializer: syntax.Node_ID
+	tag: syntax.Node_ID
+	body: syntax.Node_ID
+	seps := 0
+	for i := 0; i < count; i += 1 {
+		child, child_ok := check_at(active, kids[i])
+		if !child_ok {
+			return
+		}
+		if child.kind == .Operator {
+			if text, text_ok := check_node_text(state, child); text_ok && text == ";" {
+				seps += 1
+			}
+			continue
+		}
+		#partial switch child.kind {
+		case .Block_Statement, .Switch_Body:
+			if body != 0 {
+				return
+			}
+			body = kids[i]
+		case .Switch_Value:
+			if tag != 0 {
+				return
+			}
+			tag = kids[i]
+		case:
+			if seps == 0 {
+				if initializer != 0 {
+					return
+				}
+				initializer = kids[i]
+			} else {
+				return
+			}
+		}
+	}
+	if body == 0 {
+		return
+	}
+	saved_scope := walker.scope
+	saved_declared := len(walker.declared)
+	if !body_open_scope(walker) {
+		return
+	}
+	state.scope = walker.scope
+	done := false
+	defer if !done {
+		walker.scope = saved_scope
+		state.scope = saved_scope
+		if len(walker.declared) > saved_declared {
+			resize(&walker.declared, saved_declared)
+		}
+	}
+	if initializer != 0 {
+		init_node, init_ok := check_at(active, initializer)
+		if !init_ok {
+			return
+		}
+		#partial switch init_node.kind {
+		case .Local_Declaration:
+			body_check_local(walker, active, initializer)
+		case .Assignment_Statement:
+			body_check_assign(walker, active, initializer)
+		case .Expression_Statement:
+			body_check_expr(walker, active, initializer)
+		case:
+			return
+		}
+		if state.error != .None {
+			return
+		}
+	}
+	operand := semantic.Operand{}
+	if tag != 0 {
+		wrapper_kids: [BODY_KIDS]syntax.Node_ID
+		wrapper_count := body_child_ids(active, tag, wrapper_kids[:])
+		if wrapper_count < 0 {
+			return
+		}
+		inner: syntax.Node_ID
+		for i := 0; i < wrapper_count; i += 1 {
+			inner_child, inner_ok := check_at(active, wrapper_kids[i])
+			if !inner_ok {
+				return
+			}
+			if inner_child.kind == .Operator {
+				continue
+			}
+			if inner != 0 {
+				return
+			}
+			inner = wrapper_kids[i]
+		}
+		if inner == 0 {
+			return
+		}
+		tag_values: [BODY_KIDS]syntax.Node_ID
+		if body_expr_ids(active, inner, tag_values[:]) != 1 {
+			return
+		}
+		tagged := check_eval(state, tag_values[0], walker.scratch)
+		if !body_fold_value(walker, tagged) {
+			return
+		}
+		if _, tag_ok := check_at(active, tag_values[0]); !tag_ok {
+			return
+		}
+		operand = tagged.operand
+	}
+	clauses: [BODY_KIDS]syntax.Node_ID
+	clause_count := 0
+	body_node, body_ok := check_at(active, body)
+	if !body_ok {
+		return
+	}
+	if body_node.kind != .Switch_Body && body_node.kind != .Block_Statement {
+		return
+	}
+	clause_kids: [BODY_KIDS]syntax.Node_ID
+	raw_count := body_child_ids(active, body, clause_kids[:])
+	if raw_count < 0 {
+		return
+	}
+	for i := 0; i < raw_count; i += 1 {
+		clause, clause_ok := check_at(active, clause_kids[i])
+		if !clause_ok {
+			return
+		}
+		if clause.kind == .Operator {
+			continue
+		}
+		if clause.kind != .Case_Clause {
+			return
+		}
+		if clause_count >= BODY_KIDS {
+			return
+		}
+		clauses[clause_count] = clause_kids[i]
+		clause_count += 1
+	}
+	switch_cases: [BODY_KIDS]semantic.Switch_Case
+	case_count := 0
+	clause_bodies: [BODY_KIDS]syntax.Node_ID
+	has_default := false
+	first_default := source.Span{}
+	for i := 0; i < clause_count; i += 1 {
+		values_id, values_ok := body_clause_values(active, clauses[i])
+		if !values_ok {
+			return
+		}
+		case_body, body_found := body_clause_body(active, clauses[i])
+		if !body_found {
+			return
+		}
+		clause_bodies[i] = case_body
+		if values_id == 0 {
+			clause_node, clause_ok := check_at(active, clauses[i])
+			if !clause_ok {
+				return
+			}
+			if has_default {
+				found, default_error := semantic.check_switch_default(clause_node.span, first_default, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+				if !body_fold_report(walker, found, default_error) {
+					return
+				}
+				if !check_drain(state, found) {
+					return
+				}
+			} else {
+				first_default = clause_node.span
+			}
+			has_default = true
+			continue
+		}
+		items: [BODY_KIDS]syntax.Node_ID
+		item_count := body_expr_ids(active, values_id, items[:])
+		if item_count <= 0 {
+			return
+		}
+		for j := 0; j < item_count; j += 1 {
+			if case_count >= BODY_KIDS {
+				return
+			}
+			evaluated := check_eval(state, items[j], walker.scratch)
+			if !body_fold_value(walker, evaluated) {
+				return
+			}
+			item_node, item_ok := check_at(active, items[j])
+			if !item_ok {
+				return
+			}
+			spelling, spelling_ok := check_node_text(state, item_node)
+			if !spelling_ok {
+				return
+			}
+			kept := body_keep_folded(walker, evaluated.folded)
+			if state.error != .None {
+				return
+			}
+			switch_cases[case_count] = semantic.Switch_Case{value = evaluated.operand, spelling = spelling, folded = kept, span = item_node.span}
+			case_count += 1
+		}
+	}
+	found, switch_error := semantic.check_switch(state.artifact, operand, tag != 0, switch_cases[:case_count], "", state.description, walker.scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	if !body_fold_report(walker, found, switch_error) {
+		return
+	}
+	if !check_drain(state, found) {
+		return
+	}
+	completed := make([]semantic.Body_Case, clause_count, state.allocator)
+	if clause_count > 0 && completed == nil {
+		state.error = .Capacity
+		return
+	}
+	if append(&walker.cases, completed) != 1 {
+		if completed != nil {
+			delete(completed, state.allocator)
+		}
+		state.error = .Capacity
+		return
+	}
+	for i := 0; i < clause_count; i += 1 {
+		tree, tree_ok := body_walk_case(walker, active, clause_bodies[i])
+		if state.error != .None {
+			return
+		}
+		if !tree_ok {
+			return
+		}
+		completed[i] = semantic.Body_Case{body = tree}
+	}
+	stmt^ = semantic.Body_Stmt{kind = .Switch, cases = completed, has_default = has_default}
+	walker.scope = saved_scope
+	state.scope = saved_scope
+	if len(walker.declared) > saved_declared {
+		resize(&walker.declared, saved_declared)
+	}
+	done = true
+}
+
+// Copies one folded spelling out of the shared digit buffer so
+// later literal decoding cannot clobber it before check_switch
+// consumes it. The copy lives in walk scratch for the call.
+body_keep_folded :: proc(walker: ^Body_Walker, folded: string) -> string {
+	state := walker.state
+	if len(folded) == 0 {
+		return ""
+	}
+	kept := make([]u8, len(folded), walker.scratch)
+	if kept == nil {
+		state.error = .Capacity
+		return ""
+	}
+	copy(kept, folded)
+	return string(kept)
+}
+
+// Answers one case clause's values node, or zero for the default
+// clause. Anything outside one values list fails.
+body_clause_values :: proc(active: []syntax.Node, id: syntax.Node_ID) -> (values: syntax.Node_ID, ok: bool) {
+	kids: [BODY_KIDS]syntax.Node_ID
+	count := body_child_ids(active, id, kids[:])
+	if count < 0 {
+		return 0, false
+	}
+	found: syntax.Node_ID
+	for i := 0; i < count; i += 1 {
+		child, child_ok := check_at(active, kids[i])
+		if !child_ok {
+			return 0, false
+		}
+		if child.kind == .Operator {
+			continue
+		}
+		if child.kind == .Case_Body {
+			continue
+		}
+		if found != 0 {
+			return 0, false
+		}
+		found = kids[i]
+	}
+	return found, true
+}
+
+// Answers one case clause's body node. Anything outside one case
+// body fails.
+body_clause_body :: proc(active: []syntax.Node, id: syntax.Node_ID) -> (body: syntax.Node_ID, ok: bool) {
+	kids: [BODY_KIDS]syntax.Node_ID
+	count := body_child_ids(active, id, kids[:])
+	if count < 0 {
+		return 0, false
+	}
+	found: syntax.Node_ID
+	for i := 0; i < count; i += 1 {
+		child, child_ok := check_at(active, kids[i])
+		if !child_ok {
+			return 0, false
+		}
+		if child.kind != .Case_Body {
+			continue
+		}
+		if found != 0 {
+			return 0, false
+		}
+		found = kids[i]
+	}
+	if found == 0 {
+		return 0, false
+	}
+	return found, true
 }
 
 // Answers one condition's value node. Anything outside a single
