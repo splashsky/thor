@@ -221,3 +221,19 @@ symbol_type_and_kind_answer_recorded_values :: proc(t: ^testing.T) {
 	testing.expect_value(t, bad_kind_error, Error.Invalid_Symbol)
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
 }
+
+@(test)
+symbol_kind_reassigns_recorded_kind :: proc(t: ^testing.T) {
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	root, _ := artifact_scope(artifact, 0, .Package)
+	made, make_error := artifact_symbol(artifact, "x", root, .Constant, 0, false, {})
+	testing.expect_value(t, make_error, Error.None)
+	testing.expect_value(t, artifact_assign_symbol_kind(artifact, made, .Type_Name), Error.None)
+	promoted, kind_error := symbol_kind(artifact, made)
+	testing.expect_value(t, kind_error, Error.None)
+	testing.expect_value(t, promoted, Symbol_Kind.Type_Name)
+	testing.expect_value(t, artifact_assign_symbol_kind(artifact, 999, .Type_Name), Error.Invalid_Symbol)
+	testing.expect_value(t, artifact_assign_symbol_kind(artifact, made, .Invalid), Error.Invalid_Kind)
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}

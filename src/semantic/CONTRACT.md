@@ -57,6 +57,9 @@ Invalid symbols fail with Invalid_Symbol and contribute no findings.
 `artifact_assign_symbol_type` fills a recorded-but-uninferred type once
 its value checks, so drivers can record names before values and keep
 forward references working; both IDs must already exist.
+`artifact_assign_symbol_kind` promotes a recorded symbol to a valid
+kind, so a driver can name a type once its constant value resolves
+as one.
 
 Constants evaluate exactly over canonical text: arbitrary-precision
 integers and normalized rationals with truncated division, floored

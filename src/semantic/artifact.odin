@@ -247,6 +247,26 @@ artifact_assign_symbol_type :: proc(artifact: Artifact, symbol: Symbol_ID, type:
 	return .None
 }
 
+// Reassigns a symbol's kind, so a driver can promote a constant
+// whose value resolves as a type into a type name. The symbol must
+// already exist and the kind must be valid; the artifact must still
+// be writable.
+@(require_results)
+artifact_assign_symbol_kind :: proc(artifact: Artifact, symbol: Symbol_ID, kind: Symbol_Kind) -> Error {
+	data, data_error := artifact_writable(artifact)
+	if data_error != .None {
+		return data_error
+	}
+	if symbol == 0 || u64(symbol) > u64(len(data.symbols)) {
+		return .Invalid_Symbol
+	}
+	if kind <= .Invalid || kind > .Import_Name {
+		return .Invalid_Kind
+	}
+	data.symbols[int(symbol) - 1].kind = kind
+	return .None
+}
+
 @(require_results)
 artifact_type :: proc(artifact: Artifact, kind: Type_Kind) -> (Type_ID, Error) {
 	data, data_error := artifact_writable(artifact)
