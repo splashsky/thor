@@ -149,6 +149,37 @@ using_edge_resolves_foreign_members :: proc(t: ^testing.T) {
 }
 
 @(test)
+nested_scope_hides_outer_variables :: proc(t: ^testing.T) {
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	root := lookup_scope(t, artifact, 0, .Package)
+	outer := lookup_scope(t, artifact, root, .Block)
+	inner := lookup_scope(t, artifact, outer, .Nested)
+	integer, _ := artifact_integer(artifact, true, 0)
+	variable := lookup_symbol(t, artifact, "v", outer, .Variable, integer, false)
+	constant := lookup_symbol(t, artifact, "c", outer, .Constant, integer, false)
+	global := lookup_symbol(t, artifact, "g", root, .Variable, integer, false)
+	hidden := lookup_symbol(t, artifact, "w", outer, .Variable, integer, false)
+	shadow := lookup_symbol(t, artifact, "v", inner, .Variable, integer, false)
+	if root == 0 || outer == 0 || inner == 0 || variable == 0 || constant == 0 || global == 0 || hidden == 0 || shadow == 0 {
+		return
+	}
+	found, found_error := lookup_name(artifact, inner, "v")
+	testing.expect_value(t, found_error, Error.None)
+	testing.expect_value(t, found, shadow)
+	seen, seen_error := lookup_name(artifact, inner, "c")
+	testing.expect_value(t, seen_error, Error.None)
+	testing.expect_value(t, seen, constant)
+	top, top_error := lookup_name(artifact, inner, "g")
+	testing.expect_value(t, top_error, Error.None)
+	testing.expect_value(t, top, global)
+	missed, miss_error := lookup_name(artifact, inner, "w")
+	testing.expect_value(t, miss_error, Error.Unresolved)
+	testing.expect_value(t, missed, Symbol_ID(0))
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
 direct_against_using_reports_sem002 :: proc(t: ^testing.T) {
 	artifact, _ := create_artifact(context.allocator)
 	defer destroy_artifact(&artifact)

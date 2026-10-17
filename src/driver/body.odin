@@ -83,6 +83,17 @@ Body_Walker :: struct {
 // returns keep the unchecked path.
 @(private="package")
 check_proc_completion :: proc(state: ^Check_State, index: int, proc_type, body: syntax.Node_ID, nodes: []syntax.Node, scratch: mem.Allocator) -> (handled: bool, status: Check_Step) {
+	return check_proc_body_walk(state, state.decls[index].name, state.scope, false, proc_type, body, nodes, scratch)
+}
+
+// Shared procedure body walk for file-level procedures and nested
+// literals: the scope parent, nesting, and completion name are the
+// only caller-owned inputs. Nested literals pass the enclosing body
+// scope with fresh labels, loops, results, and declarations; lookup
+// hides outer variables past the nested members scope while
+// constants keep resolving.
+@(private="package")
+check_proc_body_walk :: proc(state: ^Check_State, name: string, scope_parent: semantic.Scope_ID, nested: bool, proc_type, body: syntax.Node_ID, nodes: []syntax.Node, scratch: mem.Allocator) -> (handled: bool, status: Check_Step) {
 	results, results_ok := body_result_info(state, nodes, proc_type)
 	if !results_ok {
 		return true, .Skipped
@@ -91,7 +102,7 @@ check_proc_completion :: proc(state: ^Check_State, index: int, proc_type, body: 
 	if !region_ok {
 		return true, .Skipped
 	}
-	members, scope_error := semantic.artifact_scope(state.artifact, state.scope, .Block)
+	members, scope_error := semantic.artifact_scope(state.artifact, scope_parent, .Nested if nested else .Block)
 	if scope_error != .None || members == 0 {
 		state.error = .Artifact_Failure
 		return true, .Skipped
@@ -221,7 +232,7 @@ check_proc_completion :: proc(state: ^Check_State, index: int, proc_type, body: 
 		return true, .Skipped
 	}
 	point := source.Span{region.span.file, region.span.end - 1, region.span.end}
-	found, body_error := semantic.check_proc_body(state.decls[index].name, stmts, results.count, results.all_named, point, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	found, body_error := semantic.check_proc_body(name, stmts, results.count, results.all_named, point, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
 	if body_error == .Exhausted {
 		state.error = .Capacity
 		return true, .Skipped
@@ -234,6 +245,69 @@ check_proc_completion :: proc(state: ^Check_State, index: int, proc_type, body: 
 		return true, .Skipped
 	}
 	return true, .Checked
+}
+
+// Walks one nested procedure literal with a boundary walker, so
+// branches and returns bind inside while closures resolve outward.
+// Plain non-generic literals only; anything else stays unchecked.
+// Inner findings mark the outer walk reported, keeping the
+// findings-conclude-the-pass invariant. Answers whether the inner
+// walk deferred.
+@(private="package")
+body_walk_nested_proc :: proc(walker: ^Body_Walker, active: []syntax.Node, name_kids: [BODY_KIDS]syntax.Node_ID, name_count, value_index: int, id: syntax.Node_ID) -> bool {
+	state := walker.state
+	node, node_ok := check_at(active, id)
+	if !node_ok || node.kind != .Procedure_Expression {
+		return false
+	}
+	kids: [4]syntax.Node_ID
+	count := check_children(active, id, kids[:])
+	if count < 0 {
+		return false
+	}
+	proc_type: syntax.Node_ID
+	body: syntax.Node_ID
+	for i in 0..<count {
+		child, child_ok := check_at(active, kids[i])
+		if !child_ok {
+			return false
+		}
+		if child.kind == .Procedure_Type {
+			if proc_type != 0 {
+				return false
+			}
+			proc_type = kids[i]
+		} else if child.kind == .Region {
+			if body != 0 {
+				return false
+			}
+			body = kids[i]
+		}
+	}
+	if proc_type == 0 || body == 0 {
+		return false
+	}
+	if resolve_has_poly(active, proc_type, 0) {
+		return false
+	}
+	name_id := name_kids[0]
+	if value_index < name_count {
+		name_id = name_kids[value_index]
+	}
+	name_node, name_ok := check_at(active, name_id)
+	if !name_ok {
+		return false
+	}
+	name_text, text_ok := check_node_text(state, name_node)
+	if !text_ok {
+		return false
+	}
+	before := state.msg_used
+	_, status := check_proc_body_walk(state, name_text, walker.scope, true, proc_type, body, active, walker.scratch)
+	if state.msg_used > before {
+		walker.reported = true
+	}
+	return status == .Deferred
 }
 
 // Answers one signature's result count and whether every result
@@ -873,11 +947,11 @@ body_check_local :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax
 	if type_node != 0 {
 		declared, declared_spelling = body_local_type(walker, active, type_node, name_kids[0], name_count)
 		if walker.deferred || walker.reported || state.error != .None {
-			body_declare_untyped(walker, active, name_kids[:name_count], declared)
+			body_declare_untyped(walker, active, name_kids[:name_count], declared, is_const)
 			return
 		}
 		if declared == 0 {
-			body_declare_untyped(walker, active, name_kids[:name_count], declared)
+			body_declare_untyped(walker, active, name_kids[:name_count], declared, is_const)
 			return
 		}
 		if values == 0 && is_const {
@@ -896,7 +970,7 @@ body_check_local :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax
 		value_kids: [BODY_KIDS]syntax.Node_ID
 		value_total := body_expr_ids(active, values, value_kids[:])
 		if value_total <= 0 {
-			body_declare_untyped(walker, active, name_kids[:name_count], declared)
+			body_declare_untyped(walker, active, name_kids[:name_count], declared, is_const)
 			return
 		}
 		for i := 0; i < value_total; i += 1 {
@@ -905,12 +979,15 @@ body_check_local :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax
 			}
 			value := check_eval(state, value_kids[i], walker.scratch)
 			if !value.ok {
-				body_declare_untyped(walker, active, name_kids[:name_count], declared)
+				if body_walk_nested_proc(walker, active, name_kids, name_count, value_count, value_kids[i]) {
+					walker.deferred = true
+				}
+				body_declare_untyped(walker, active, name_kids[:name_count], declared, is_const)
 				return
 			}
 			if value.deferred {
 				walker.deferred = true
-				body_declare_untyped(walker, active, name_kids[:name_count], declared)
+				body_declare_untyped(walker, active, name_kids[:name_count], declared, is_const)
 				return
 			}
 			if value.poisoned {
@@ -919,12 +996,12 @@ body_check_local :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax
 			}
 			target, target_ok := check_at(active, value_kids[i])
 			if !target_ok {
-				body_declare_untyped(walker, active, name_kids[:name_count], declared)
+				body_declare_untyped(walker, active, name_kids[:name_count], declared, is_const)
 				return
 			}
 			spelling, spelling_ok := check_node_text(state, target)
 			if !spelling_ok {
-				body_declare_untyped(walker, active, name_kids[:name_count], declared)
+				body_declare_untyped(walker, active, name_kids[:name_count], declared, is_const)
 				return
 			}
 			evaluated[value_count] = value.operand
@@ -1006,7 +1083,10 @@ body_check_local :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax
 
 // Records names without types so later uses defer instead of
 // misreporting a name the source did declare.
-body_declare_untyped :: proc(walker: ^Body_Walker, active: []syntax.Node, name_kids: []syntax.Node_ID, declared: semantic.Type_ID) {
+// Declares names without value types, recording constant bindings
+// as constants so nested bodies keep seeing them past the
+// procedure boundary, matching file-level declarations.
+body_declare_untyped :: proc(walker: ^Body_Walker, active: []syntax.Node, name_kids: []syntax.Node_ID, declared: semantic.Type_ID, is_const: bool) {
 	state := walker.state
 	for i := 0; i < len(name_kids); i += 1 {
 		name_node, name_ok := check_at(active, name_kids[i])
@@ -1020,7 +1100,7 @@ body_declare_untyped :: proc(walker: ^Body_Walker, active: []syntax.Node, name_k
 		if !body_note_name(walker, name_text) {
 			return
 		}
-		symbol, symbol_error := semantic.artifact_symbol(state.artifact, name_text, walker.scope, .Variable, 0, false, name_node.span)
+		symbol, symbol_error := semantic.artifact_symbol(state.artifact, name_text, walker.scope, .Constant if is_const else .Variable, 0, false, name_node.span)
 		if symbol_error != .None || symbol == 0 {
 			state.error = .Artifact_Failure
 			return

@@ -183,7 +183,7 @@ artifact_scope :: proc(artifact: Artifact, parent: Scope_ID, kind: Scope_Kind) -
 	if data_error != .None {
 		return 0, data_error
 	}
-	if kind <= .Invalid || kind > .Block {
+	if kind <= .Invalid || kind > .Nested {
 		return 0, .Invalid_Kind
 	}
 	if parent != 0 && u64(parent) > u64(len(data.scopes)) {
@@ -623,7 +623,7 @@ validate_artifact :: proc "contextless" (data: ^Artifact_Data) -> Error {
 	}
 	for scope, i in data.scopes {
 		id := u64(i) + 1
-		if scope.kind <= .Invalid || scope.kind > .Block {
+		if scope.kind <= .Invalid || scope.kind > .Nested {
 			return .Invalid_Kind
 		}
 		if scope.parent != 0 && (u64(scope.parent) >= id || u64(scope.parent) > u64(len(data.scopes))) {

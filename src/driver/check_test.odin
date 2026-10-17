@@ -1917,6 +1917,57 @@ body_distinct_typed_mismatch_reports :: proc(t: ^testing.T) {
 }
 
 @(test)
+body_nested_proc_label_boundary_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\nexit: for {\nnested :: proc() {break exit}\nnested()\nbreak exit\n}\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM025")
+	testing.expect_value(t, c.messages[0].message, "Undeclared name: exit")
+}
+
+@(test)
+body_nested_proc_outer_variable_hidden_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\nlimit := 3\nwork :: proc(n: int) -> int {\ntotal := n + limit\nreturn total\n}\n_ = limit\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM025")
+	testing.expect_value(t, c.messages[0].message, "Undeclared name: limit")
+}
+
+@(test)
+body_nested_proc_sibling_constant_unchecked :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\nhelp :: proc() {\n}\nwork :: proc() {\nhelp()\n}\nwork()\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.skipped, 1)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+body_nested_proc_missing_return_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\nget :: proc() -> int {\n}\n_ = get\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM023")
+	testing.expect_value(t, c.messages[0].message, "Missing return statement at the end of the procedure 'get'")
+}
+
+@(test)
 file_untyped_nil_reports :: proc(t: ^testing.T) {
 	c: check_case
 	result, ok := check_source(t, &c, "package main\nx := nil\nmain :: proc() {\n}\n")

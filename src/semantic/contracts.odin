@@ -19,6 +19,9 @@ Scope_Kind :: enum {
 	Package,
 	Procedure,
 	Block,
+	// A nested procedure body: name lookup past this boundary
+	// hides outer variables while constants keep resolving.
+	Nested,
 }
 
 Symbol_Kind :: enum {

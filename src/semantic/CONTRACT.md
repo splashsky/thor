@@ -29,7 +29,9 @@ tables: direct members, then `using` edges in order, then the parent
 scope. Blank names never resolve or collide. Members arriving through an
 edge that names an import symbol are foreign and skip private members.
 Using targets must be declared earlier, so cycles are impossible by
-construction. `validate_names` reports SEM001 direct redeclarations,
+construction. Past a nested procedure body scope, variables bound
+outside stay undeclared while constants, procedures, and package
+names keep resolving. `validate_names` reports SEM001 direct redeclarations,
 SEM002 direct-against-using collisions, and SEM003 using-against-using
 collisions with previous locations as bare labels; import aliases stay with
 assembly. Lookup resolves only valid programs and never silences a

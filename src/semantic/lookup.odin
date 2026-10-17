@@ -66,24 +66,50 @@ lookup_name :: proc "contextless" (artifact: Artifact, scope: Scope_ID, name: st
 		return 0, .Unresolved
 	}
 	current := scope
+	outside := false
 	for current != 0 {
 		if u64(current) > u64(len(data.scopes)) {
 			return 0, .Invalid_Scope
 		}
 		if direct := scope_member(data, current, name, false); direct != 0 {
-			return direct, .None
+			if !outside || lookup_visible(data, direct) {
+				return direct, .None
+			}
 		}
 		for edge in data.usings {
 			if edge.scope != current {
 				continue
 			}
 			if imported := scope_member(data, edge.target, name, edge.symbol != 0); imported != 0 {
-				return imported, .None
+				if !outside || lookup_visible(data, imported) {
+					return imported, .None
+				}
 			}
+		}
+		if data.scopes[int(current) - 1].kind == .Nested {
+			outside = true
 		}
 		current = data.scopes[int(current) - 1].parent
 	}
 	return 0, .Unresolved
+}
+
+// Procedure boundaries hide outer variables: a variable bound
+// outside the innermost nested body stays undeclared past it,
+// while constants, procedures, and package names keep resolving.
+@(private="package", require_results)
+lookup_visible :: proc "contextless" (data: ^Artifact_Data, id: Symbol_ID) -> bool {
+	if u64(id) == 0 || u64(id) > u64(len(data.symbols)) {
+		return false
+	}
+	symbol := data.symbols[int(id) - 1]
+	if symbol.kind != .Variable {
+		return true
+	}
+	if u64(symbol.scope) == 0 || u64(symbol.scope) > u64(len(data.scopes)) {
+		return false
+	}
+	return data.scopes[int(symbol.scope) - 1].kind == .Package
 }
 
 // Reports SEM001 direct redeclarations, SEM002 direct-against-using
