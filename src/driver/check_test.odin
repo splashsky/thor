@@ -815,6 +815,82 @@ body_switch_tagless_clean :: proc(t: ^testing.T) {
 }
 
 @(test)
+body_label_break_outer_is_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nf :: proc(a: int, b: [3]int) {\nouter: for x in b {\nswitch a {\ncase 1:\nbreak outer\n}\n_ = x\n}\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.skipped, 0)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+body_label_continue_outer_is_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nf :: proc(a: int, b: [3]int) {\nouter: for x in b {\nswitch a {\ncase 1:\ncontinue outer\n}\n_ = x\n}\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.skipped, 0)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+body_label_undeclared_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nf :: proc(b: [3]int) {\nfor x in b {\nbreak nowhere\n}\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM025")
+	testing.expect_value(t, c.messages[0].message, "Undeclared name: nowhere")
+}
+
+@(test)
+body_label_not_a_label_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nf :: proc(b: [3]int) {\nouter := 2\n_ = outer\nfor x in b {\nbreak outer\n}\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM021")
+	testing.expect_value(t, c.messages[0].message, "'outer' is not a label")
+}
+
+@(test)
+body_label_continue_switch_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nf :: proc(a: int) {\nsw: switch a {\ncase 1:\ncontinue sw\n}\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM021")
+	testing.expect_value(t, c.messages[0].message, "Label 'sw' can only be used with 'break'")
+}
+
+@(test)
+body_label_duplicate_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nf :: proc(b: [3]int) {\nbl: for x in b {\n_ = x\n}\nbl: for y in b {\n_ = y\n}\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM021")
+	testing.expect_value(t, c.messages[0].message, "Duplicate label with the name 'bl'")
+}
+
+@(test)
 body_when_taken_leaks_declarations :: proc(t: ^testing.T) {
 	c: check_case
 	result, ok := check_source(t, &c, "package main\nf :: proc() {\nwhen true {\nx := 1\n_ = x\n}\n_ = x\n}\n")

@@ -29,6 +29,13 @@ Body_Results :: struct {
 // when the next statement arrives, then skips the rest silently.
 // Branch statement trees accumulate in blocks for completion and
 // are freed with the walk.
+// One enclosing statement label: its name and the branch target
+// kind for labeled break and continue resolution.
+Body_Label :: struct {
+	name:   string,
+	target: semantic.Label_Target,
+}
+
 Body_Walker :: struct {
 	state:    ^Check_State,
 	active:   []syntax.Node,
@@ -39,7 +46,12 @@ Body_Walker :: struct {
 	// Switch clause arrays accumulated for completion and freed
 	// with the walk; switches counts the case-body depth for
 	// branch placement.
-	cases:    [dynamic][]semantic.Body_Case,
+	cases: [dynamic][]semantic.Body_Case,
+	// Enclosing statement labels for labeled branch resolution
+	// plus every label declared in the walk for duplicate checks;
+	// both are freed with the walk.
+	labels:      [dynamic]Body_Label,
+	label_names: [dynamic]string,
 	results:  Body_Results,
 	diverged: bool,
 	diverger: source.Span,
@@ -103,7 +115,23 @@ check_proc_completion :: proc(state: ^Check_State, index: int, proc_type, body: 
 		}
 		delete(case_blocks[:], state.allocator)
 	}
-	walker := Body_Walker{state = state, scope = members, scratch = scratch, declared = declared, blocks = blocks, cases = case_blocks, results = results}
+	label_stack := make([dynamic]Body_Label, 0, 4, state.allocator)
+	if label_stack == nil {
+		state.error = .Capacity
+		return true, .Skipped
+	}
+	defer if label_stack != nil {
+		delete(label_stack[:], state.allocator)
+	}
+	label_seen := make([dynamic]string, 0, 4, state.allocator)
+	if label_seen == nil {
+		state.error = .Capacity
+		return true, .Skipped
+	}
+	defer if label_seen != nil {
+		delete(label_seen[:], state.allocator)
+	}
+	walker := Body_Walker{state = state, scope = members, scratch = scratch, declared = declared, blocks = blocks, cases = case_blocks, labels = label_stack, label_names = label_seen, results = results}
 	params_ok := body_declare_params(&walker, nodes, proc_type)
 	if state.error != .None {
 		return true, .Skipped
@@ -465,6 +493,16 @@ body_walk_single :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax
 	case .When_Statement:
 		if params_ok {
 			body_check_when(walker, active, id, stmt)
+		} else {
+			return false
+		}
+		if walker.state.error != .None {
+			return false
+		}
+		return true
+	case .Labeled_Statement:
+		if params_ok {
+			body_check_labeled(walker, active, id, stmt)
 		} else {
 			return false
 		}
@@ -1750,10 +1788,103 @@ body_check_when :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.
 	}
 }
 
+// Checks one labeled statement: declares the label for the walk,
+// then walks the attached loop, switch, or conditional with the
+// label pushed. Repeated labels report at the second declaration.
+// Anything outside label declarations on plain control shapes
+// keeps the unchecked path.
+body_check_labeled :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.Node_ID, stmt: ^semantic.Body_Stmt) {
+	state := walker.state
+	stmt^ = semantic.Body_Stmt{kind = .Plain}
+	kids: [BODY_KIDS]syntax.Node_ID
+	count := body_child_ids(active, id, kids[:])
+	if count != 2 {
+		return
+	}
+	declaration, declaration_ok := check_at(active, kids[0])
+	if !declaration_ok || declaration.kind != .Label_Declaration {
+		return
+	}
+	inner, inner_ok := check_at(active, kids[1])
+	if !inner_ok {
+		return
+	}
+	target: semantic.Label_Target = .None
+	#partial switch inner.kind {
+	case .For_Statement, .Range_For_Statement:
+		target = .Loop
+	case .Switch_Statement:
+		target = .Switch
+	case .If_Statement, .When_Statement:
+		target = .Other
+	case:
+		return
+	}
+	name_kids: [BODY_KIDS]syntax.Node_ID
+	name_count := body_child_ids(active, kids[0], name_kids[:])
+	if name_count < 0 {
+		return
+	}
+	name: syntax.Node_ID
+	for i := 0; i < name_count; i += 1 {
+		child, child_ok := check_at(active, name_kids[i])
+		if !child_ok {
+			return
+		}
+		if child.kind == .Name {
+			if name != 0 {
+				return
+			}
+			name = name_kids[i]
+		}
+	}
+	if name == 0 {
+		return
+	}
+	name_node, name_ok := check_at(active, name)
+	if !name_ok {
+		return
+	}
+	label, text_ok := check_node_text(state, name_node)
+	if !text_ok || len(label) == 0 {
+		return
+	}
+	for seen in walker.label_names[:] {
+		if seen == label {
+			found, label_error := semantic.check_duplicate_label(label, name_node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+			if !body_fold_report(walker, found, label_error) {
+				return
+			}
+			if !check_drain(state, found) {
+				return
+			}
+			break
+		}
+	}
+	if append(&walker.label_names, label) != 1 {
+		state.error = .Capacity
+		return
+	}
+	pushed := Body_Label{name = label, target = target}
+	if append(&walker.labels, pushed) != 1 {
+		state.error = .Capacity
+		return
+	}
+	inner_ok = body_walk_single(walker, active, kids[1], stmt, true, false)
+	pop(&walker.labels)
+	if state.error != .None {
+		return
+	}
+	if !inner_ok {
+		return
+	}
+}
+
 // Checks one branch statement: unlabeled breaks and continues
 // answer placement from the loop and case depth and diverge on
-// success; anything labeled or misplaced stays silent after
-// reporting.
+// success; labeled breaks and continues resolve against the
+// enclosing labels, then scope names, and diverge on success;
+// anything else stays silent after reporting.
 body_check_branch :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.Node_ID, is_last: bool) {
 	state := walker.state
 	node, node_ok := check_at(active, id)
@@ -1766,6 +1897,7 @@ body_check_branch :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 		return
 	}
 	operator: syntax.Node_ID
+	label: syntax.Node_ID
 	for i := 0; i < count; i += 1 {
 		child, child_ok := check_at(active, kids[i])
 		if !child_ok {
@@ -1776,6 +1908,11 @@ body_check_branch :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 				return
 			}
 			operator = kids[i]
+		} else if child.kind == .Name {
+			if label != 0 {
+				return
+			}
+			label = kids[i]
 		} else {
 			return
 		}
@@ -1805,6 +1942,10 @@ body_check_branch :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 	if kind == .Invalid {
 		return
 	}
+	if label != 0 {
+		body_check_labeled_branch(walker, active, label, kind, node.span)
+		return
+	}
 	found, branch_error := semantic.check_branch(kind, walker.loops > 0, walker.switches > 0, is_last, node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
 	if !body_fold_report(walker, found, branch_error) {
 		return
@@ -1814,6 +1955,54 @@ body_check_branch :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 	}
 	if found == 0 {
 		body_note_diverged(walker, node.span, kind)
+	}
+}
+
+// Checks one labeled branch: the name resolves against the
+// enclosing labels first, then scope names. A resolved label
+// answers the semantic labeled-branch entry; an unresolved name
+// reports through the ordinary use entry when undeclared, or the
+// not-a-label entry when declared. Clean branches diverge.
+body_check_labeled_branch :: proc(walker: ^Body_Walker, active: []syntax.Node, label: syntax.Node_ID, kind: semantic.Branch_Kind, span: source.Span) {
+	state := walker.state
+	name_node, name_ok := check_at(active, label)
+	if !name_ok {
+		return
+	}
+	name, text_ok := check_node_text(state, name_node)
+	if !text_ok || len(name) == 0 {
+		return
+	}
+	if kind != .Break && kind != .Continue {
+		return
+	}
+	target: semantic.Label_Target = .None
+	for i := len(walker.labels) - 1; i >= 0; i -= 1 {
+		if walker.labels[i].name == name {
+			target = walker.labels[i].target
+			break
+		}
+	}
+	if target == .None {
+		symbol, lookup_error := semantic.lookup_name(state.artifact, walker.scope, name)
+		if lookup_error == .Unresolved || (lookup_error == .None && symbol == 0) {
+			body_report_use(walker, name, name_node.span)
+			return
+		}
+		if lookup_error != .None {
+			state.error = .Artifact_Failure
+			return
+		}
+	}
+	found, branch_error := semantic.check_labeled_branch(kind, name, target, target == .None, name_node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	if !body_fold_report(walker, found, branch_error) {
+		return
+	}
+	if !check_drain(state, found) {
+		return
+	}
+	if found == 0 {
+		body_note_diverged(walker, span, kind)
 	}
 }
 

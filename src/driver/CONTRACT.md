@@ -81,8 +81,13 @@ walk each case body one scope deeper: case values convert
 through the semantic switch entry with duplicates and extra
 defaults reported there, fallthrough keeps only non-final cases
 open, and type switches stay silent. A switch completes only
-with a default and every case completing. Branch statement
-trees accumulate in walk-owned storage for completion.
+with a default and every case completing. Labeled statements
+declare the label, report repeats, and walk the attached loop,
+switch, or conditional with the label pushed; other attachments
+keep the unchecked path. Labeled breaks and continues resolve
+against the enclosing labels first, then scope names, and
+diverge on success. Branch statement trees accumulate in
+walk-owned storage for completion.
 The first statement outside the checked shapes aborts the walk with
 no findings, so deeper control flow never misreports. Calls,
 indexing, slicing, and selection inside bodies answer through the
