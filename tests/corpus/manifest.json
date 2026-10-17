@@ -13614,6 +13614,155 @@
       "diagnostic_contains": "Cannot assign value 'apply' of type 'proc \"cdecl\" (int) -> int' to 'int' in a variable declaration",
       "diagnostic_position": {"offset": 72, "line": 7, "column": 10},
       "diagnostic_severity": "error"
+    },
+    {
+      "id": "direct_call_named_clean",
+      "category": "procedures",
+      "path": "cases/direct_call_named_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "direct_call_default_clean",
+      "category": "procedures",
+      "path": "cases/direct_call_default_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "direct_call_nested_clean",
+      "category": "procedures",
+      "path": "cases/direct_call_nested_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "direct_call_forward_clean",
+      "category": "procedures",
+      "path": "cases/direct_call_forward_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "direct_call_argument_mismatch",
+      "category": "procedure_rejection",
+      "path": "cases/direct_call_argument_mismatch",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert '\"s\"' to 'int' from 'untyped string', got \"s\"",
+      "diagnostic_position": {"offset": 86, "line": 8, "column": 12},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "direct_call_arity_missing",
+      "category": "procedure_rejection",
+      "path": "cases/direct_call_arity_missing",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Parameter 'x' of type 'int' is missing in procedure call",
+      "diagnostic_position": {"offset": 76, "line": 8, "column": 2},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "direct_call_arity_overflow",
+      "category": "procedure_rejection",
+      "path": "cases/direct_call_arity_overflow",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Too many arguments for 'apply', expected 1 arguments, got 2",
+      "diagnostic_position": {"offset": 76, "line": 8, "column": 2},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "direct_call_named_unknown",
+      "category": "procedure_rejection",
+      "path": "cases/direct_call_named_unknown",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "No parameter named 'y' for this procedure type",
+      "diagnostic_position": {"offset": 86, "line": 8, "column": 12},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "direct_call_named_duplicate",
+      "category": "procedure_rejection",
+      "path": "cases/direct_call_named_duplicate",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Duplicate parameter 'x' in procedure call",
+      "diagnostic_position": {"offset": 89, "line": 8, "column": 15},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "direct_call_alias_argument",
+      "category": "procedure_rejection",
+      "path": "cases/direct_call_alias_argument",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert '\"s\"' to 'int' from 'untyped string', got \"s\"",
+      "diagnostic_position": {"offset": 94, "line": 10, "column": 8},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "direct_call_overflow_suppresses",
+      "category": "procedure_rejection",
+      "path": "cases/direct_call_overflow_suppresses",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Too many arguments for 'apply', expected 1 arguments, got 3",
+      "diagnostic_position": {"offset": 80, "line": 8, "column": 6},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "direct_call_missing_converts",
+      "category": "procedure_rejection",
+      "path": "cases/direct_call_missing_converts",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Parameter 'y' of type 'int' is missing in procedure call",
+      "diagnostic_position": {"offset": 88, "line": 8, "column": 6},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "direct_call_numeric_overflow",
+      "category": "procedure_rejection",
+      "path": "cases/direct_call_numeric_overflow",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert numeric value '300' from '300' to 'u8' from 'untyped integer'",
+      "diagnostic_position": {"offset": 85, "line": 8, "column": 12},
+      "diagnostic_severity": "error"
     }
   ]
 }
