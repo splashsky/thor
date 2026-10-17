@@ -470,8 +470,17 @@ the caller allocator and freed with the unit. Calls resolving to a
 recorded generic evaluate their arguments in order and answer the
 instantiated result through the semantic poly call checker, so
 arity and conversion findings surface at the call span; calls whose
-callee is still untyped defer to a later fixpoint pass, and
-anything outside recorded generics keeps the unchecked path.
+callee is still untyped defer to a later fixpoint pass. Calls
+resolving to a concrete procedure type (including procedure values
+held in variables and aliases) evaluate their arguments the same
+way and answer the single result through the semantic call
+checker; non-procedure, polymorphic, and otherwise uncountable
+callees keep the unchecked path, as do clean void and
+multi-result calls, whose value positions belong to later work.
+Non-generic procedure literals record constant parameter defaults
+evaluated in the parameter scope, so omitted arguments fill them;
+unevaluated and non-constant defaults record nothing and keep
+the type.
 Index expressions with a single subscript evaluate the base and
 the index in order and answer through the semantic index checker,
 so bounds and key findings surface at the subscript span; matrix

@@ -147,6 +147,36 @@ check_proc_result_name :: proc(info: ^Sig_Info, index: int, out: []u8) -> (strin
 	}
 }
 
+// Records one parameter declaration's default when it evaluates to
+// a compile-time constant in the parameter scope, so earlier
+// parameters and file constants resolve while calls fill omitted
+// arguments. Deferred, poisoned, unevaluated, and non-constant
+// shapes record nothing and keep the type; genuine findings from
+// the evaluation stay reported. The builder never defers for
+// defaults.
+@(private="package")
+check_proc_param_default :: proc(state: ^Check_State, nodes: []syntax.Node, params_scope: semantic.Scope_ID, default: syntax.Node_ID, symbols: []semantic.Symbol_ID, scratch: mem.Allocator) {
+	_ = nodes
+	saved := state.scope
+	state.scope = params_scope
+	value := check_eval(state, default, scratch)
+	state.scope = saved
+	if state.error != .None {
+		return
+	}
+	if !value.ok || value.deferred || value.poisoned || value.operand.constant == 0 {
+		return
+	}
+	for symbol in symbols {
+		if default_error := semantic.artifact_param_default(state.artifact, symbol, value.operand.constant); default_error == .Exhausted {
+			state.error = .Capacity
+			return
+		} else if default_error != .None {
+			return
+		}
+	}
+}
+
 // Builds the procedure type for one non-generic signature: resolved
 // parameter and result types over member scopes with the raw
 // convention text. Anything outside that shape (polymorphic parts,
@@ -155,9 +185,10 @@ check_proc_result_name :: proc(info: ^Sig_Info, index: int, out: []u8) -> (strin
 // dependencies resolve through the body walk's own retry, so the
 // builder never reports and never defers. Results resolve with the
 // parameters in scope, so a result naming a parameter finds it.
-// Unnamed results take synthesized distinct names.
+// Unnamed results take synthesized distinct names. Parameter
+// defaults record when constantly evaluable.
 @(private="package")
-check_proc_type :: proc(state: ^Check_State, scope: semantic.Scope_ID, nodes: []syntax.Node, proc_type: syntax.Node_ID) -> (type: semantic.Type_ID, ok: bool) {
+check_proc_type :: proc(state: ^Check_State, scope: semantic.Scope_ID, nodes: []syntax.Node, proc_type: syntax.Node_ID, scratch: mem.Allocator) -> (type: semantic.Type_ID, ok: bool) {
 	if resolve_has_poly(nodes, proc_type, 0) {
 		return 0, false
 	}
@@ -192,16 +223,29 @@ check_proc_type :: proc(state: ^Check_State, scope: semantic.Scope_ID, nodes: []
 	if results_error != .None {
 		return 0, false
 	}
+	param_symbols: [32][16]semantic.Symbol_ID
+	param_counts: [32]int
 	for i in 0..<info.param_count {
 		for j in 0..<info.params[i].name_count {
-			_, symbol_error := semantic.artifact_symbol(state.artifact, info.params[i].names[j].text, params_scope, .Variable, patterns[i], false, info.params[i].names[j].span)
+			id, symbol_error := semantic.artifact_symbol(state.artifact, info.params[i].names[j].text, params_scope, .Variable, patterns[i], false, info.params[i].names[j].span)
 			if symbol_error == .Exhausted {
 				state.error = .Capacity
 				return 0, false
 			}
-			if symbol_error != .None {
+			if symbol_error != .None || id == 0 {
 				return 0, false
 			}
+			param_symbols[i][param_counts[i]] = id
+			param_counts[i] += 1
+		}
+	}
+	for i in 0..<info.param_count {
+		if info.params[i].default == 0 {
+			continue
+		}
+		check_proc_param_default(state, nodes, params_scope, info.params[i].default, param_symbols[i][:param_counts[i]], scratch)
+		if state.error != .None {
+			return 0, false
 		}
 	}
 	if info.result_count == 1 {
@@ -271,7 +315,7 @@ check_proc_type :: proc(state: ^Check_State, scope: semantic.Scope_ID, nodes: []
 // then checks straight-line body statements with return completion.
 @(private="package")
 check_proc_completion :: proc(state: ^Check_State, index: int, proc_type, body: syntax.Node_ID, nodes: []syntax.Node, scratch: mem.Allocator) -> (handled: bool, status: Check_Step) {
-	if made, made_ok := check_proc_type(state, state.scope, nodes, proc_type); made_ok {
+	if made, made_ok := check_proc_type(state, state.scope, nodes, proc_type, scratch); made_ok {
 		if assign_error := semantic.artifact_assign_symbol_type(state.artifact, state.symbols[index], made); assign_error != .None {
 			state.error = .Artifact_Failure
 			return true, .Skipped

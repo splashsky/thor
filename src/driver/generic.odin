@@ -668,10 +668,71 @@ generic_read_argument :: proc(state: ^Check_State, nodes: []syntax.Node, id: syn
 	return true
 }
 
+// One evaluated call-argument batch: ready answers through the
+// checker, deferred and poisoned propagate, skipped keeps the
+// unchecked path.
+Call_Args_Outcome :: enum {
+	Ready,
+	Deferred,
+	Poisoned,
+	Skipped,
+}
+
+// Evaluates one call expression's arguments in order with per-node
+// spans, spellings, and folds. Named arguments span the whole
+// `name = value` shape while the spelling keeps the value text;
+// folds copy out of the shared scratch buffer so every argument
+// keeps its own rendering. Deferred and poisoned values end the
+// batch; anything unevaluated or unspelled ends it silently.
+@(private="package")
+check_eval_call_args :: proc(state: ^Check_State, nodes: []syntax.Node, arguments: []syntax.Node_ID, scratch: mem.Allocator, out: []semantic.Call_Argument) -> Call_Args_Outcome {
+	for i in 0..<len(arguments) {
+		name := ""
+		target: syntax.Node_ID
+		if !generic_read_argument(state, nodes, arguments[i], &name, &target) {
+			return .Skipped
+		}
+		value := check_eval(state, target, scratch)
+		if value.deferred {
+			return .Deferred
+		}
+		if value.poisoned {
+			return .Poisoned
+		}
+		if !value.ok {
+			return .Skipped
+		}
+		arg_node, arg_ok := check_at(nodes, arguments[i])
+		if !arg_ok {
+			return .Skipped
+		}
+		target_node, target_ok := check_at(nodes, target)
+		if !target_ok {
+			return .Skipped
+		}
+		spelling, spelling_ok := check_node_text(state, target_node)
+		if !spelling_ok {
+			return .Skipped
+		}
+		folded := value.folded
+		if len(folded) > 0 {
+			live := make([]u8, len(folded), scratch)
+			if live == nil {
+				state.error = .Capacity
+				return .Skipped
+			}
+			copy(live, folded)
+			folded = string(live)
+		}
+		out[i] = semantic.Call_Argument{name = name, value = value.operand, spelling = spelling, span = target_node.span, folded = folded, arg_span = arg_node.span}
+	}
+	return .Ready
+}
+
 // Checks one call expression against a recorded generic: resolves
 // the callee, evaluates arguments in order, and answers the
 // instantiated result through `check_poly_call`. Anything outside
-// recorded generics keeps the unchecked path.
+// recorded generics falls through to the direct call path.
 @(private="package")
 check_generic_call :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node_ID, scratch: mem.Allocator) -> Check_Value {
 	nodes := state.active
@@ -714,7 +775,7 @@ check_generic_call :: proc(state: ^Check_State, node: syntax.Node, id: syntax.No
 		}
 	}
 	if index < 0 || !state.generics[index].set {
-		return {ok = false}
+		return check_direct_call(state, node, id, text, symbol_type, scratch)
 	}
 	record := state.generics[index]
 	arguments: [GENERIC_CALL_ARGS]syntax.Node_ID
@@ -737,31 +798,14 @@ check_generic_call :: proc(state: ^Check_State, node: syntax.Node, id: syntax.No
 	defer if call_arguments != nil {
 		delete(call_arguments, state.allocator)
 	}
-	for i in 0..<argument_count {
-		name := ""
-		target: syntax.Node_ID
-		if !generic_read_argument(state, nodes, arguments[i], &name, &target) {
-			return {ok = false}
-		}
-		value := check_eval(state, target, scratch)
-		if value.deferred {
-			return {deferred = true, ok = true}
-		}
-		if value.poisoned {
-			return {poisoned = true, ok = true}
-		}
-		if !value.ok {
-			return {ok = false}
-		}
-		target_node, target_ok := check_at(nodes, target)
-		if !target_ok {
-			return {ok = false}
-		}
-		spelling, spelling_ok := check_node_text(state, target_node)
-		if !spelling_ok {
-			return {ok = false}
-		}
-		call_arguments[i] = semantic.Call_Argument{name = name, value = value.operand, spelling = spelling, span = target_node.span, folded = value.folded}
+	switch check_eval_call_args(state, nodes, arguments[:argument_count], scratch, call_arguments) {
+	case .Deferred:
+		return {deferred = true, ok = true}
+	case .Poisoned:
+		return {poisoned = true, ok = true}
+	case .Skipped:
+		return {ok = false}
+	case .Ready:
 	}
 	call_text, call_ok := check_node_text(state, node)
 	if !call_ok {
@@ -784,5 +828,74 @@ check_generic_call :: proc(state: ^Check_State, node: syntax.Node, id: syntax.No
 		folded = check_folded(state, answer.constant)
 	}
 	return {operand = answer, spelling = call_text, folded = folded, ok = true}
+}
+
+// Checks one call expression against a concrete procedure type:
+// evaluates arguments in order and answers the single result
+// through `check_call`. Non-procedure, polymorphic, and otherwise
+// uncountable callees keep the unchecked path, as do clean void
+// and multi-result calls, whose value positions belong to the
+// expansion work; findings poison the value instead.
+@(private="package")
+check_direct_call :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node_ID, name: string, symbol_type: semantic.Type_ID, scratch: mem.Allocator) -> Check_Value {
+	nodes := state.active
+	results, count_error := semantic.proc_result_count(state.artifact, symbol_type)
+	if count_error != .None {
+		return {ok = false}
+	}
+	kids: [4]syntax.Node_ID
+	count := check_children(nodes, id, kids[:])
+	if count < 1 || count > 2 {
+		return {ok = false}
+	}
+	arguments: [GENERIC_CALL_ARGS]syntax.Node_ID
+	argument_count := 0
+	if count == 2 {
+		list, list_ok := check_at(nodes, kids[1])
+		if !list_ok || list.kind != .Argument_List {
+			return {ok = false}
+		}
+		argument_count = check_children(nodes, kids[1], arguments[:])
+		if argument_count < 0 || argument_count > GENERIC_CALL_ARGS {
+			return {ok = false}
+		}
+	}
+	call_arguments := make([]semantic.Call_Argument, argument_count, state.allocator)
+	if argument_count > 0 && call_arguments == nil {
+		state.error = .Capacity
+		return {ok = false}
+	}
+	defer if call_arguments != nil {
+		delete(call_arguments, state.allocator)
+	}
+	switch check_eval_call_args(state, nodes, arguments[:argument_count], scratch, call_arguments) {
+	case .Deferred:
+		return {deferred = true, ok = true}
+	case .Poisoned:
+		return {poisoned = true, ok = true}
+	case .Skipped:
+		return {ok = false}
+	case .Ready:
+	}
+	call_text, call_ok := check_node_text(state, node)
+	if !call_ok {
+		return {ok = false}
+	}
+	answer, answer_diagnostics, answer_error := semantic.check_call(state.artifact, symbol_type, name, call_arguments, node.span, nil, state.description, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	if answer_error == .Exhausted {
+		state.error = .Capacity
+		return {ok = false}
+	}
+	failed := answer_error != .None || check_error_reported(state, answer_diagnostics)
+	if !check_drain(state, answer_diagnostics) {
+		return {ok = false}
+	}
+	if failed {
+		return {spelling = call_text, poisoned = true, ok = true}
+	}
+	if results != 1 {
+		return {ok = false}
+	}
+	return {operand = answer, spelling = call_text, ok = true}
 }
 

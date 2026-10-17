@@ -2071,6 +2071,144 @@ body_const_proc_binding_clean :: proc(t: ^testing.T) {
 }
 
 @(test)
+direct_call_argument_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\napply :: proc(x: int) -> int {\nreturn x\n}\nmain :: proc() {\n_ = apply(\"s\")\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM015")
+	testing.expect_value(t, c.messages[0].message, "Cannot convert '\"s\"' to 'int' from 'untyped string', got \"s\"")
+	testing.expect_value(t, c.messages[0].primary.start, u64(82))
+	testing.expect_value(t, c.messages[0].primary.end, u64(85))
+}
+
+@(test)
+direct_call_missing_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\napply :: proc(x: int) -> int {\nreturn x\n}\nmain :: proc() {\napply()\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM015")
+	testing.expect_value(t, c.messages[0].message, "Parameter 'x' of type 'int' is missing in procedure call")
+	testing.expect_value(t, c.messages[0].primary.start, u64(72))
+	testing.expect_value(t, c.messages[0].primary.end, u64(79))
+}
+
+@(test)
+direct_call_overflow_reports_once :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\napply :: proc(x: int) -> int {\nreturn x\n}\nmain :: proc() {\n_ = apply(1, 2)\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM015")
+	testing.expect_value(t, c.messages[0].message, "Too many arguments for 'apply', expected 1 arguments, got 2")
+	testing.expect_value(t, c.messages[0].primary.start, u64(76))
+	testing.expect_value(t, c.messages[0].primary.end, u64(87))
+}
+
+@(test)
+direct_call_named_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\napply :: proc(x: int) -> int {\nreturn x\n}\nmain :: proc() {\n_ = apply(x = 1)\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+direct_call_named_unknown_reports_in_order :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\napply :: proc(x: int) -> int {\nreturn x\n}\nmain :: proc() {\n_ = apply(y = 1)\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 2)
+	testing.expect_value(t, c.messages[0].code, "SEM015")
+	testing.expect_value(t, c.messages[0].message, "Parameter 'x' of type 'int' is missing in procedure call")
+	testing.expect_value(t, c.messages[0].primary.start, u64(76))
+	testing.expect_value(t, c.messages[0].primary.end, u64(88))
+	testing.expect_value(t, c.messages[1].code, "SEM015")
+	testing.expect_value(t, c.messages[1].message, "No parameter named 'y' for this procedure type")
+	testing.expect_value(t, c.messages[1].primary.start, u64(82))
+	testing.expect_value(t, c.messages[1].primary.end, u64(87))
+}
+
+@(test)
+direct_call_named_duplicate_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\napply :: proc(x: int) -> int {\nreturn x\n}\nmain :: proc() {\n_ = apply(1, x = 2)\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM015")
+	testing.expect_value(t, c.messages[0].message, "Duplicate parameter 'x' in procedure call")
+	testing.expect_value(t, c.messages[0].primary.start, u64(85))
+	testing.expect_value(t, c.messages[0].primary.end, u64(90))
+}
+
+@(test)
+direct_call_default_bare_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\napply :: proc(x: int = 7) -> int {\nreturn x\n}\nmain :: proc() {\n_ = apply()\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+direct_call_through_alias_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\napply :: proc(x: int) -> int {\nreturn x\n}\nF :: apply\nmain :: proc() {\n_ = F(\"s\")\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM015")
+	testing.expect_value(t, c.messages[0].message, "Cannot convert '\"s\"' to 'int' from 'untyped string', got \"s\"")
+	testing.expect_value(t, c.messages[0].primary.start, u64(89))
+	testing.expect_value(t, c.messages[0].primary.end, u64(92))
+}
+
+@(test)
+direct_call_void_bare_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nnores :: proc(x: int) {\n}\nmain :: proc() {\nnores(1)\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+direct_call_multi_bare_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\napply :: proc(x: int) -> (int, bool) {\nreturn x, true\n}\nmain :: proc() {\napply(1)\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
 body_const_proc_alias_carries_type :: proc(t: ^testing.T) {
 	c: check_case
 	result, ok := check_source(t, &c, "package main\napply :: proc(x: int) -> int {\nreturn x\n}\nF :: apply\nx: int = F\nmain :: proc() {\n_ = x\n}\n")
