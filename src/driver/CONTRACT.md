@@ -75,8 +75,14 @@ loop header with only bound names declared. Bodies walk one scope
 deeper with the loop depth held; unlabeled breaks and continues
 validate against it and diverge, while anything labeled or
 misplaced reports without diverging. Only unconditional loops
-inherit completion. Branch statement trees accumulate in
-walk-owned storage for completion.
+inherit completion. Switches check the header, unwrapped from
+its value wrapper, in source order in a dedicated scope, then
+walk each case body one scope deeper: case values convert
+through the semantic switch entry with duplicates and extra
+defaults reported there, fallthrough keeps only non-final cases
+open, and type switches stay silent. A switch completes only
+with a default and every case completing. Branch statement
+trees accumulate in walk-owned storage for completion.
 The first statement outside the checked shapes aborts the walk with
 no findings, so deeper control flow never misreports. Calls,
 indexing, slicing, and selection inside bodies answer through the
