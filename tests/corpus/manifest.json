@@ -8377,6 +8377,31 @@
       }
     },
     {
+      "id": "generic_call_file_scope",
+      "category": "polymorphic_procedures",
+      "path": "cases/generic_call_file_scope",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "generic_call_arity",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/generic_call_arity",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Too many arguments for 'identity', expected 1 arguments, got 2",
+      "diagnostic_position": {
+        "offset": 76,
+        "line": 7,
+        "column": 6
+      },
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "generic_constant_dynamic",
       "category": "polymorphic_procedure_rejection",
       "path": "cases/generic_constant_dynamic",
