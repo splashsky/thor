@@ -1,0 +1,180 @@
+package semantic
+
+import "../diagnostic"
+import "../target"
+import "core:testing"
+
+@(private="package")
+sig_case :: struct {
+	messages: [8]diagnostic.Message,
+	labels:   [8]diagnostic.Label,
+	text:     [2048]u8,
+}
+
+@(private="package")
+sig_description :: proc() -> target.Description {
+	return target.Description{pointer_bits = 64, byte_order = .Little}
+}
+
+@(test)
+signatures_accept_plain_bindings :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	i32 := operator_int(t, artifact, true, 32)
+	f64, _ := artifact_float(artifact, 64)
+	if i32 == 0 || f64 == 0 {
+		return
+	}
+	diagnostics: sig_case
+	params := [?]Signature_Binding{{name = "a", type = i32}, {name = "b", type = i32}}
+	results := [?]Signature_Binding{{name = "c", type = f64}}
+	types := [?]Type_ID{0, 0, 0}
+	found, check_error := check_signature(artifact, params[:], results[:], sig_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:], types[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 0)
+	testing.expect_value(t, types[0], i32)
+	testing.expect_value(t, types[1], i32)
+	testing.expect_value(t, types[2], f64)
+	short_types := [?]Type_ID{0, 0}
+	_, short_error := check_signature(artifact, params[:], results[:], sig_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:], short_types[:])
+	testing.expect_value(t, short_error, Error.Too_Small)
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+signatures_convert_defaults :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	int_type := operator_int(t, artifact, true, 0)
+	i32 := operator_int(t, artifact, true, 32)
+	u8 := operator_int(t, artifact, false, 8)
+	if int_type == 0 || i32 == 0 || u8 == 0 {
+		return
+	}
+	diagnostics: sig_case
+	wide := [?]Signature_Binding{{name = "x", type = u8, has_default = true, default = Operand{constant = operator_const(t, artifact, 0, "300")}}}
+	wide_types := [?]Type_ID{0}
+	wide_found, wide_error := check_signature(artifact, wide[:], nil, sig_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:], wide_types[:])
+	testing.expect_value(t, wide_error, Error.None)
+	testing.expect_value(t, wide_found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM017")
+	testing.expect_value(t, diagnostics.messages[0].message, "Cannot convert untyped value '300' to 'u8' from 'untyped integer'.")
+	fraction_diagnostics: sig_case
+	half, _ := artifact_constant_rational(artifact, 0, "3/2")
+	fraction := [?]Signature_Binding{{name = "x", type = i32, has_default = true, default = Operand{constant = half}}}
+	fraction_types := [?]Type_ID{0}
+	fraction_found, fraction_error := check_signature(artifact, fraction[:], nil, sig_description(), scratch, fraction_diagnostics.messages[:], fraction_diagnostics.labels[:], fraction_diagnostics.text[:], fraction_types[:])
+	testing.expect_value(t, fraction_error, Error.None)
+	testing.expect_value(t, fraction_found, 1)
+	testing.expect_value(t, fraction_diagnostics.messages[0].message, "'3.0/2' truncated to 'i32'.")
+	typed_diagnostics: sig_case
+	five := [?]Signature_Binding{{name = "x", type = u8, has_default = true, default = Operand{type = int_type}, default_name = "y", default_bare = true}}
+	typed_types := [?]Type_ID{0}
+	typed_found, typed_error := check_signature(artifact, five[:], nil, sig_description(), scratch, typed_diagnostics.messages[:], typed_diagnostics.labels[:], typed_diagnostics.text[:], typed_types[:])
+	testing.expect_value(t, typed_error, Error.None)
+	testing.expect_value(t, typed_found, 1)
+	testing.expect_value(t, typed_diagnostics.messages[0].message, "Cannot assign value 'y' of type 'i64' to 'u8' in parameter value.")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+signatures_reject_parameter_defaults :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	int_type := operator_int(t, artifact, true, 0)
+	if int_type == 0 {
+		return
+	}
+	diagnostics: sig_case
+	self := [?]Signature_Binding{{name = "b", type = int_type, has_default = true, default = Operand{type = int_type}, default_name = "a", default_bare = true, default_bare_param = true}}
+	types := [?]Type_ID{0}
+	found, check_error := check_signature(artifact, self[:], nil, sig_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:], types[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM017")
+	testing.expect_value(t, diagnostics.messages[0].message, "Default parameter cannot be another parameter.")
+	testing.expect_value(t, types[0], int_type)
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+signatures_reject_compound_defaults :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	int_type := operator_int(t, artifact, true, 0)
+	if int_type == 0 {
+		return
+	}
+	diagnostics: sig_case
+	made := [?]Signature_Binding{{name = "b", type = int_type, has_default = true, default = Operand{type = int_type}}}
+	types := [?]Type_ID{0}
+	found, check_error := check_signature(artifact, made[:], nil, sig_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:], types[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM017")
+	testing.expect_value(t, diagnostics.messages[0].message, "Default parameter 'b' must be a constant.")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+signatures_infer_default_types :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	int_type := operator_int(t, artifact, true, 0)
+	if int_type == 0 {
+		return
+	}
+	diagnostics: sig_case
+	inferred := [?]Signature_Binding{{name = "a", has_default = true, default = Operand{constant = operator_const(t, artifact, 0, "1")}}}
+	types := [?]Type_ID{0}
+	found, check_error := check_signature(artifact, inferred[:], nil, sig_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:], types[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 0)
+	whole_equal, _ := types_equal(artifact, types[0], int_type)
+	testing.expect_value(t, whole_equal, true)
+	global_diagnostics: sig_case
+	global := [?]Signature_Binding{{name = "x", has_default = true, default = Operand{type = int_type}, default_name = "y", default_bare = true}}
+	global_types := [?]Type_ID{0}
+	global_found, global_error := check_signature(artifact, global[:], nil, sig_description(), scratch, global_diagnostics.messages[:], global_diagnostics.labels[:], global_diagnostics.text[:], global_types[:])
+	testing.expect_value(t, global_error, Error.None)
+	testing.expect_value(t, global_found, 0)
+	global_equal, _ := types_equal(artifact, global_types[0], int_type)
+	testing.expect_value(t, global_equal, true)
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+signatures_check_result_defaults :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	int_type := operator_int(t, artifact, true, 0)
+	u8 := operator_int(t, artifact, false, 8)
+	if int_type == 0 || u8 == 0 {
+		return
+	}
+	diagnostics: sig_case
+	results := [?]Signature_Binding{{name = "c", type = u8, has_default = true, default = Operand{constant = operator_const(t, artifact, 0, "300")}}}
+	types := [?]Type_ID{0}
+	found, check_error := check_signature(artifact, nil, results[:], sig_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:], types[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM017")
+	testing.expect_value(t, diagnostics.messages[0].message, "Cannot convert untyped value '300' to 'u8' from 'untyped integer'.")
+	testing.expect_value(t, types[0], u8)
+	param_diagnostics: sig_case
+	params := [?]Signature_Binding{{name = "a", type = int_type, has_default = true, default = Operand{constant = operator_const(t, artifact, 0, "1")}}}
+	mixed := [?]Signature_Binding{{name = "c", type = int_type, has_default = true, default = Operand{type = int_type}, default_name = "a", default_bare = true, default_bare_param = true}}
+	mixed_types := [?]Type_ID{0, 0}
+	mixed_found, mixed_error := check_signature(artifact, params[:], mixed[:], sig_description(), scratch, param_diagnostics.messages[:], param_diagnostics.labels[:], param_diagnostics.text[:], mixed_types[:])
+	testing.expect_value(t, mixed_error, Error.None)
+	testing.expect_value(t, mixed_found, 1)
+	testing.expect_value(t, param_diagnostics.messages[0].message, "Default parameter cannot be another parameter.")
+	testing.expect_value(t, mixed_types[1], int_type)
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}

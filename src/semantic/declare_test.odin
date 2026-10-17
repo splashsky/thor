@@ -161,7 +161,7 @@ declares_check_typed_values :: proc(t: ^testing.T) {
 	typed_found, typed_error := check_declare(artifact, names[:], f64, five[:], false, false, {}, declare_description(), scratch, typed_diagnostics.messages[:], typed_diagnostics.labels[:], typed_diagnostics.text[:], typed_types[:])
 	testing.expect_value(t, typed_error, Error.None)
 	testing.expect_value(t, typed_found, 1)
-	testing.expect_value(t, typed_diagnostics.messages[0].message, "Cannot assign '5' of type 'i32' to 'f64' in assignment.")
+	testing.expect_value(t, typed_diagnostics.messages[0].message, "Cannot assign value '5' of type 'i32' to 'f64' in assignment.")
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
 }
 

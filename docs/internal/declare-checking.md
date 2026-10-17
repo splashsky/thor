@@ -25,8 +25,8 @@ only sees expanded values.
 A declared type converts every value with the call slice's shared
 rules: untyped constants convert with representability enforced
 (`x: u8 = 300` fails, `z: i32 = 1.5` truncates), and typed values
-must equal the type (`Cannot assign '5' of type 'i32' to 'f64' in
-assignment.`). Without a declared type, each value takes its default
+must equal the type (`Cannot assign value '5' of type 'i32' to 'f64'
+in assignment.`). Without a declared type, each value takes its default
 (`int`, `f64`, `bool`, `string`, or its own type), still checked for
 representability against that default. Empty value lists
 zero-initialize the declared type across any number of names.

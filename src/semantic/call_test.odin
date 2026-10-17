@@ -140,7 +140,7 @@ calls_reject_arity_mismatches :: proc(t: ^testing.T) {
 	_, empty_found, empty_error := check_call(artifact, add, "add", nil, {}, call_description(), scratch, empty_diagnostics.messages[:], empty_diagnostics.labels[:], empty_diagnostics.text[:])
 	testing.expect_value(t, empty_error, Error.None)
 	testing.expect_value(t, empty_found, 1)
-	testing.expect_value(t, empty_diagnostics.messages[0].message, "Parameter 'a' of type 'i32' is missing in procedure call.")
+	testing.expect_value(t, empty_diagnostics.messages[0].message, "Parameter 'a' of type 'i32' is missing in procedure call")
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
 }
 
@@ -161,14 +161,14 @@ calls_reject_bad_named_arguments :: proc(t: ^testing.T) {
 	testing.expect_value(t, unknown_found, 2)
 	testing.expect_value(t, diagnostics.messages[0].code, "SEM015")
 	testing.expect_value(t, diagnostics.messages[0].message, "No parameter named 'c' for this procedure type.")
-	testing.expect_value(t, diagnostics.messages[1].message, "Parameter 'a' of type 'i32' is missing in procedure call.")
+	testing.expect_value(t, diagnostics.messages[1].message, "Parameter 'a' of type 'i32' is missing in procedure call")
 	duplicate_diagnostics: call_case
 	duplicate := [?]Call_Argument{call_int_arg(t, artifact, "1"), {name = "a", value = Operand{constant = operator_const(t, artifact, 0, "2")}}}
 	_, duplicate_found, duplicate_error := check_call(artifact, add, "add", duplicate[:], {}, call_description(), scratch, duplicate_diagnostics.messages[:], duplicate_diagnostics.labels[:], duplicate_diagnostics.text[:])
 	testing.expect_value(t, duplicate_error, Error.None)
 	testing.expect_value(t, duplicate_found, 2)
 	testing.expect_value(t, duplicate_diagnostics.messages[0].message, "Duplicate parameter 'a' in procedure call.")
-	testing.expect_value(t, duplicate_diagnostics.messages[1].message, "Parameter 'b' of type 'i32' is missing in procedure call.")
+	testing.expect_value(t, duplicate_diagnostics.messages[1].message, "Parameter 'b' of type 'i32' is missing in procedure call")
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
 }
 
@@ -204,13 +204,13 @@ calls_convert_untyped_arguments :: proc(t: ^testing.T) {
 	_, typed_found, typed_error := check_call(artifact, take_float, "take", typed[:], {}, call_description(), scratch, typed_diagnostics.messages[:], typed_diagnostics.labels[:], typed_diagnostics.text[:])
 	testing.expect_value(t, typed_error, Error.None)
 	testing.expect_value(t, typed_found, 1)
-	testing.expect_value(t, typed_diagnostics.messages[0].message, "Cannot assign '5' of type 'i32' to 'f64' in a procedure argument.")
+	testing.expect_value(t, typed_diagnostics.messages[0].message, "Cannot assign value '5' of type 'i32' to 'f64' in a procedure argument.")
 	runtime_diagnostics: call_case
 	runtime := [?]Call_Argument{{value = Operand{type = i32}}}
 	_, runtime_found, runtime_error := check_call(artifact, take_float, "take", runtime[:], {}, call_description(), scratch, runtime_diagnostics.messages[:], runtime_diagnostics.labels[:], runtime_diagnostics.text[:])
 	testing.expect_value(t, runtime_error, Error.None)
 	testing.expect_value(t, runtime_found, 1)
-	testing.expect_value(t, runtime_diagnostics.messages[0].message, "Cannot assign value of type 'i32' to 'f64' in a procedure argument.")
+	testing.expect_value(t, runtime_diagnostics.messages[0].message, "Cannot assign value value of type 'i32' to 'f64' in a procedure argument.")
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
 }
 
@@ -263,7 +263,7 @@ calls_fill_parameter_defaults :: proc(t: ^testing.T) {
 	testing.expect_value(t, empty_error, Error.None)
 	testing.expect_value(t, empty_found, 1)
 	testing.expect_value(t, empty_diagnostics.messages[0].code, "SEM015")
-	testing.expect_value(t, empty_diagnostics.messages[0].message, "Parameter 'a' of type 'i32' is missing in procedure call.")
+	testing.expect_value(t, empty_diagnostics.messages[0].message, "Parameter 'a' of type 'i32' is missing in procedure call")
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
 }
 
@@ -284,7 +284,7 @@ calls_report_multiple_violations :: proc(t: ^testing.T) {
 	testing.expect_value(t, found, 2)
 	testing.expect_value(t, diagnostics.messages[0].code, "SEM015")
 	testing.expect_value(t, diagnostics.messages[0].message, "No parameter named 'c' for this procedure type.")
-	testing.expect_value(t, diagnostics.messages[1].message, "Parameter 'b' of type 'i32' is missing in procedure call.")
+	testing.expect_value(t, diagnostics.messages[1].message, "Parameter 'b' of type 'i32' is missing in procedure call")
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
 }
 

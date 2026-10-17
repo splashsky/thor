@@ -398,7 +398,7 @@ emit_assign_value :: proc(state: ^name_check_state, span: source.Span, side: Sid
 
 @(private="package", require_results)
 compose_assign_value :: proc(state: ^name_check_state, value, source, spelling: string) -> (string, bool) {
-	before := "Cannot assign "
+	before := "Cannot assign value "
 	middle := " of type '"
 	between := "' to '"
 	after := "' in assignment."

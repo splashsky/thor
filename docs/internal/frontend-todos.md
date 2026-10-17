@@ -223,8 +223,11 @@ tests; semantic suite 96/96. Declaration/assignment slice done in
 expanded follow-ups, default inference, zero initialization,
 constant requirements, plain conversion, compound validity with
 shared shift and string rules, and `SEM016` violations. Twelve
-declaration tests; semantic suite 108/108. Swizzles and statements
-stay open.
+declaration tests; semantic suite 108/108. Signature slice done in
+`signature-checking.md` and `src/semantic/sig.odin`: bare and
+compound defaults with conversion, default inference, symmetric
+result defaults, and `SEM017` violations. Six signature tests;
+semantic suite 114/114. Swizzles and statements stay open.
 
 - [ ] Check expression types, operators, implicit conversions, selectors,
   addressability, dereference, index/slice/matrix operations, casts/transmutes,

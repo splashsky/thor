@@ -562,7 +562,7 @@ emit_missing_param :: proc(state: ^name_check_state, span: source.Span, name, sp
 compose_missing_param :: proc(state: ^name_check_state, name, spelling: string) -> (string, bool) {
 	before := "Parameter '"
 	middle := "' of type '"
-	after := "' is missing in procedure call."
+	after := "' is missing in procedure call"
 	need := len(before) + len(name) + len(middle) + len(spelling) + len(after)
 	if state.text_used + need > len(state.text) {
 		return "", false
@@ -623,7 +623,7 @@ emit_assign_arg :: proc(state: ^name_check_state, span: source.Span, argument: S
 
 @(private="package", require_results)
 compose_assign_arg :: proc(state: ^name_check_state, value, source, description: string) -> (string, bool) {
-	before := "Cannot assign "
+	before := "Cannot assign value "
 	middle := " of type '"
 	between := "' to '"
 	after := "' in a procedure argument."

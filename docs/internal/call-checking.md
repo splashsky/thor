@@ -19,7 +19,7 @@ for 'add', expected 2 arguments, got 3.`), unknown names fail each
 (`No parameter named 'c' for this procedure type.`), duplicates fail
 each (`Duplicate parameter 'a' in procedure call.`), and only the
 first missing parameter without a default fails (`Parameter 'b' of
-type 'i32' is missing in procedure call.`). One call can therefore
+type 'i32' is missing in procedure call`). One call can therefore
 report several diagnostics in binding order: unknown, duplicate,
 missing, then per-argument conversions. Missing trailing parameters
 with recorded defaults score without diagnostics.
@@ -27,8 +27,10 @@ with recorded defaults score without diagnostics.
 ## Conversions and scoring
 
 Typed arguments must equal the parameter type exactly; anything else
-fails (`Cannot assign '5' of type 'i32' to 'f64' in a procedure
-argument.`). Untyped constants convert with representability
+fails (`Cannot assign value '5' of type 'i32' to 'f64' in a
+procedure argument.`). Missing parameters report without a trailing
+period (`Parameter 'b' of type 'i32' is missing in procedure
+call`). Untyped constants convert with representability
 enforced: integers and floats widen within and across domains with
 overflow rejected, rationals fail as truncation (`'3.0/2' truncated
 to 'i32'.`), booleans and strings pass only into their own domain,

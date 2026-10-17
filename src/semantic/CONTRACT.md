@@ -133,6 +133,16 @@ operator slice's rules. Declaration and assignment violations report
 diagnostic buffers for the call, answers one type per name, and
 retains nothing.
 
+Signatures check parameter and result bindings with defaults: bare
+identifiers may name anything but another parameter, compound
+defaults must be constant, and every default converts toward its
+binding type with the shared conversion rules, inferring the type
+when the binding leaves it out. Calling conventions are
+syntax-owned. Signature violations report `SEM017`. Signature
+checking borrows operands and caller diagnostic buffers for the call,
+answers one type per binding with parameters first, and retains
+nothing.
+
 Allowed dependencies are defined in `config/architecture.json`. Public additions
 must update this contract, declare allocation and lifetime rules, and include
 focused producer/consumer tests. Internal declarations are package-private.
