@@ -12375,6 +12375,22 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "named_types_file_scope",
+      "category": "declarations",
+      "path": "cases/named_types_file_scope",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "named_types_forward",
+      "category": "declarations",
+      "path": "cases/named_types_forward",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
       "id": "switch_case_mismatch",
       "category": "switch_statement_rejection",
       "path": "cases/switch_case_mismatch",
