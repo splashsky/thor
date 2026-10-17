@@ -25,8 +25,9 @@ Call_Argument :: struct {
 
 // Calls a procedure type with positional and named arguments. Missing
 // parameters with defaults score without diagnostics; the first
-// missing one without a default fails. Extra positionals fail once,
-// and every bound argument converts toward its parameter type.
+// missing one without a default fails. Extra positionals fail once
+// without converting bound arguments, and otherwise every bound
+// argument converts toward its parameter type.
 @(require_results)
 check_call :: proc(artifact: Artifact, callee: Type_ID, name: string, args: []Call_Argument, span: source.Span, param_spellings: []string, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (result: Operand, diagnostics: int, error: Error) {
 	state := name_check_state{messages = messages, labels = labels, text = text}
@@ -47,6 +48,35 @@ check_call :: proc(artifact: Artifact, callee: Type_ID, name: string, args: []Ca
 		return {}, drained(&state)
 	}
 	return Operand{type = proc_result_type(artifact, info)}, drained(&state)
+}
+
+// Counts one procedure type's results for drivers deciding value
+// positions. Non-procedure types fail; the count answers void,
+// single, and multi-result shapes alike.
+@(require_results)
+proc_result_count :: proc(artifact: Artifact, callee: Type_ID) -> (int, Error) {
+	canonical, canonical_error := type_identity(artifact, callee)
+	if canonical_error != .None {
+		return 0, canonical_error
+	}
+	info, info_error := type_info(artifact, canonical)
+	if info_error != .None {
+		return 0, info_error
+	}
+	if info.kind != .Proc {
+		return 0, .Invalid_Kind
+	}
+	data, data_error := artifact_data(artifact)
+	if data_error != .None {
+		return 0, data_error
+	}
+	count := 0
+	for symbol in data.symbols {
+		if symbol.scope == info.results {
+			count += 1
+		}
+	}
+	return count, .None
 }
 
 // One overload candidate supplied by the driver in declaration
@@ -283,6 +313,9 @@ match_call_arguments :: proc(artifact: Artifact, info: Type_Info, name: string, 
 			missing_reported = true
 			outcome.blocked += 1
 		}
+	}
+	if overflowed {
+		return outcome
 	}
 	for i in 0..<len(params) {
 		if bound[i] < 0 {

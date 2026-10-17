@@ -122,6 +122,61 @@ calls_reject_arity_mismatches :: proc(t: ^testing.T) {
 }
 
 @(test)
+calls_count_results :: proc(t: ^testing.T) {
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	i32 := operator_int(t, artifact, true, 32)
+	boolean := operator_bool(t, artifact)
+	if i32 == 0 || boolean == 0 {
+		return
+	}
+	quiet := call_proc(t, artifact, {"x"}, {i32}, {}, 0)
+	single := call_proc(t, artifact, {"x"}, {i32}, {}, i32)
+	multi := call_proc(t, artifact, {"x"}, {i32}, {}, boolean)
+	multi_info, multi_info_error := type_info(artifact, multi)
+	if quiet == 0 || single == 0 || multi == 0 || multi_info_error != .None {
+		return
+	}
+	second, second_error := artifact_symbol(artifact, "ok", multi_info.results, .Variable, boolean, false, {})
+	if second == 0 || second_error != .None {
+		return
+	}
+	void_count, void_error := proc_result_count(artifact, quiet)
+	testing.expect_value(t, void_error, Error.None)
+	testing.expect_value(t, void_count, 0)
+	single_count, single_error := proc_result_count(artifact, single)
+	testing.expect_value(t, single_error, Error.None)
+	testing.expect_value(t, single_count, 1)
+	multi_count, multi_error := proc_result_count(artifact, multi)
+	testing.expect_value(t, multi_error, Error.None)
+	testing.expect_value(t, multi_count, 2)
+	_, plain_error := proc_result_count(artifact, i32)
+	testing.expect_value(t, plain_error, Error.Invalid_Kind)
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+calls_suppress_converts_on_overflow :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	i32 := operator_int(t, artifact, true, 32)
+	take := call_proc(t, artifact, {"x"}, {i32}, {}, i32)
+	if i32 == 0 || take == 0 {
+		return
+	}
+	diagnostics: call_case
+	word := Call_Argument{value = Operand{constant = operator_string_const(t, artifact, 0, "s")}, spelling = "\"s\"", folded = "\"s\""}
+	extra := [?]Call_Argument{word, call_int_arg(t, artifact, "1"), call_int_arg(t, artifact, "2")}
+	_, found, check_error := check_call(artifact, take, "take", extra[:], {}, nil, call_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM015")
+	testing.expect_value(t, diagnostics.messages[0].message, "Too many arguments for 'take', expected 1 arguments, got 3")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
 calls_reject_bad_named_arguments :: proc(t: ^testing.T) {
 	scratch := context.allocator
 	artifact, _ := create_artifact(context.allocator)

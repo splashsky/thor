@@ -148,14 +148,16 @@ equal-sized types from explicit extents and never fold. Cast
 violations report `SEM013` and transmute violations `SEM014`.
 
 Calls match positional and named arguments against parameter symbols
-in order: extra positionals fail once with exact counts, unknown and
+in order: extra positionals fail once with exact counts and suppress
+bound-argument conversion, unknown and
 duplicate names fail each, only the first missing parameter without
 a recorded default fails, and defaults fill the rest. Typed
 arguments must equal the parameter type; untyped constants convert
 with representability enforced and score exact defaults first, then
 same-domain, then cross-domain conversion, while untyped bools toward
 integer goals (aliases resolved, distinct bindings unwrapped) report
-the legacy shape and rank closer than hard failures. Procedure groups
+the legacy shape and rank closer than hard failures. Drivers read
+result counts to decide value positions. Procedure groups
 take driver-supplied members in declaration order with rendered
 signatures, qualified names, declaration sites, and parameter
 spellings; the driver flattens nested groups. A single member checks
