@@ -12822,6 +12822,53 @@
       "diagnostic_contains": "Cannot assign to 'x'",
       "diagnostic_position": {"offset": 37, "line": 5, "column": 2},
       "diagnostic_severity": "error"
+    },
+    {
+      "id": "body_label_clean",
+      "category": "procedures",
+      "path": "cases/body_label_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "body_label_undeclared",
+      "category": "body_rejection",
+      "path": "cases/body_label_undeclared",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Undeclared name: nowhere",
+      "diagnostic_position": {"offset": 59, "line": 5, "column": 9},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "body_label_not_a_label",
+      "category": "body_rejection",
+      "path": "cases/body_label_not_a_label",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'outer' is not a label",
+      "diagnostic_position": {"offset": 82, "line": 7, "column": 9},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "body_label_duplicate",
+      "category": "body_rejection",
+      "path": "cases/body_label_duplicate",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Duplicate label with the name 'bl'",
+      "diagnostic_position": {"offset": 67, "line": 7, "column": 2},
+      "diagnostic_severity": "error"
     }
   ]
 }
