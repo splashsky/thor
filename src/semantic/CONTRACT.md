@@ -201,7 +201,8 @@ enum goals plus untyped bools toward integer goals take the legacy
 shape quoting the source spelling; typed
 constant declarations additionally note the declared name for
 identifier values. Assignments match mutable targets against values with
-plain conversion or compound operators; conversion runs before
+plain conversion or compound operators; compound operators need
+exactly one target and one value, and conversion runs before
 validity, which uses compound spellings, while shifts and string
 concatenation reuse the operator slice's rules. Declaration and
 assignment violations report `SEM016`. Declaration checking borrows

@@ -391,6 +391,33 @@ assigns_compound_arithmetic :: proc(t: ^testing.T) {
 }
 
 @(test)
+assigns_compound_needs_single_values :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	int_type := operator_int(t, artifact, true, 0)
+	if int_type == 0 {
+		return
+	}
+	diagnostics: declare_case
+	pair := [?]Assign_Target{declare_target("a", int_type, true), declare_target("b", int_type, true)}
+	two := [?]Declare_Value{declare_value(t, artifact, "3"), declare_value(t, artifact, "4")}
+	found, check_error := check_assign(artifact, pair[:], two[:], false, .Add, {}, {}, declare_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM016")
+	testing.expect_value(t, diagnostics.messages[0].message, "Assignment operator '+=' requires single-valued operands")
+	wide_diagnostics: declare_case
+	single := [?]Assign_Target{declare_target("a", int_type, true)}
+	wide_found, wide_error := check_assign(artifact, single[:], two[:], false, .Add, {}, {}, declare_description(), scratch, wide_diagnostics.messages[:], wide_diagnostics.labels[:], wide_diagnostics.text[:])
+	testing.expect_value(t, wide_error, Error.None)
+	testing.expect_value(t, wide_found, 1)
+	testing.expect_value(t, wide_diagnostics.messages[0].code, "SEM016")
+	testing.expect_value(t, wide_diagnostics.messages[0].message, "Assignment operator '+=' requires single-valued operands")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
 assigns_compound_bitwise :: proc(t: ^testing.T) {
 	scratch := context.allocator
 	artifact, _ := create_artifact(context.allocator)

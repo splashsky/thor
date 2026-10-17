@@ -713,6 +713,19 @@ body_defer_assign_is_clean :: proc(t: ^testing.T) {
 }
 
 @(test)
+body_compound_arity_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nf :: proc() {\na, b := 1, 2\na, b += 3, 4\n_ = a\n_ = b\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM016")
+	testing.expect_value(t, c.messages[0].message, "Assignment operator '+=' requires single-valued operands")
+}
+
+@(test)
 body_defer_call_arity_reports :: proc(t: ^testing.T) {
 	c: check_case
 	result, ok := check_source(t, &c, "package main\nidentity :: proc(value: $T) -> T {\nreturn value\n}\nf :: proc() {\ndefer identity(1, 2)\n}\n")

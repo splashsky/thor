@@ -152,8 +152,9 @@ check_declare :: proc(artifact: Artifact, names: []Declare_Name, declared: Type_
 
 // Assigns values to targets with an optional compound operator. Plain
 // assignment converts each value toward its target type; compound
-// assignment checks operator validity first, then converts, reusing
-// the operator slice's shift and string-concatenation rules.
+// assignment needs exactly one target and one value, then checks
+// operator validity, then converts, reusing the operator slice's
+// shift and string-concatenation rules.
 @(require_results)
 check_assign :: proc(artifact: Artifact, targets: []Assign_Target, values: []Declare_Value, expands: bool, op: Assign_Op, op_span: source.Span, span: source.Span, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
 	state := name_check_state{messages = messages, labels = labels, text = text}
@@ -165,6 +166,10 @@ check_assign :: proc(artifact: Artifact, targets: []Assign_Target, values: []Dec
 	}
 	if len(values) == 0 {
 		emit_count_mismatch(&state, span, len(targets), 0)
+		return drained(&state)
+	}
+	if op != .None && (len(targets) != 1 || len(values) != 1) {
+		emit_compound_arity(&state, op_span, assign_op_text(op))
 		return drained(&state)
 	}
 	names := make([]Declare_Name, len(targets), scratch)
@@ -841,6 +846,16 @@ emit_immutable :: proc(state: ^name_check_state, span: source.Span, name: string
 		return
 	}
 	append_message(state, diagnostic.Message{"SEM016", .Error, span, message, nil, nil, "Declare the target mutable to assign to it."})
+}
+
+@(private="package")
+emit_compound_arity :: proc(state: ^name_check_state, span: source.Span, spelling: string) {
+	message, message_ok := compose_message(state, "Assignment operator '", spelling, "' requires single-valued operands")
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM016", .Error, span, message, nil, nil, "Assign one value to one target."})
 }
 
 @(private="package")
