@@ -494,6 +494,26 @@ check_duplicate_label :: proc(label: string, span: source.Span, messages: []diag
 	return drained(&state)
 }
 
+// Reports a blank statement label at its declaration. Label
+// violations report `SEM021`. Borrows caller diagnostic buffers
+// for the call and retains nothing.
+@(require_results)
+check_blank_label :: proc(span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	emit_blank_label(&state, span)
+	return drained(&state)
+}
+
+// Reports a blank branch label at its use. Label violations
+// report `SEM021`. Borrows caller diagnostic buffers for the
+// call and retains nothing.
+@(require_results)
+check_blank_branch :: proc(span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	emit_blank_branch(&state, span)
+	return drained(&state)
+}
+
 // Checks a `for` condition: any boolean value, constant or not.
 @(require_results)
 check_for_cond :: proc(artifact: Artifact, condition: Operand, span: source.Span, description: target.Description, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
@@ -1017,6 +1037,26 @@ emit_defer_return :: proc(state: ^name_check_state, span: source.Span) {
 		return
 	}
 	append_message(state, diagnostic.Message{"SEM021", .Error, span, message, nil, nil, "Move the 'return' out of the deferred block."})
+}
+
+@(private="package")
+emit_blank_label :: proc(state: ^name_check_state, span: source.Span) {
+	message, message_ok := compose_message(state, "A label's name cannot be a blank identifier", "", "")
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM021", .Error, span, message, nil, nil, "Name the label or drop it."})
+}
+
+@(private="package")
+emit_blank_branch :: proc(state: ^name_check_state, span: source.Span) {
+	message, message_ok := compose_message(state, "'_' cannot be used as a value", "", "")
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM021", .Error, span, message, nil, nil, "Name a label to branch to."})
 }
 
 @(private="package")

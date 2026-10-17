@@ -300,6 +300,22 @@ defer_returns_report :: proc(t: ^testing.T) {
 }
 
 @(test)
+blank_labels_report :: proc(t: ^testing.T) {
+	diagnostics: stmt_case
+	found, check_error := check_blank_label({}, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM021")
+	testing.expect_value(t, diagnostics.messages[0].message, "A label's name cannot be a blank identifier")
+	branch_diagnostics: stmt_case
+	branch_found, branch_error := check_blank_branch({}, branch_diagnostics.messages[:], branch_diagnostics.labels[:], branch_diagnostics.text[:])
+	testing.expect_value(t, branch_error, Error.None)
+	testing.expect_value(t, branch_found, 1)
+	testing.expect_value(t, branch_diagnostics.messages[0].code, "SEM021")
+	testing.expect_value(t, branch_diagnostics.messages[0].message, "'_' cannot be used as a value")
+}
+
+@(test)
 duplicate_labels_report :: proc(t: ^testing.T) {
 	diagnostics: stmt_case
 	found, check_error := check_duplicate_label("bl", {}, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])

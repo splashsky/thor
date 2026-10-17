@@ -245,7 +245,8 @@ flags, and second defaults report against the first. Labeled
 branches resolve against the driver-supplied target, with scope
 names that are not labels and non-loop continue targets
 reported, while missing names stay for the ordinary use entry;
-repeated labels report at the second declaration. No labeled
+repeated labels report at the second declaration, and blank
+labels report at declaration and use. No labeled
 branch runs inside a defer, and returns never run inside one
 either. Switch and branch violations report `SEM021`. Defers accept
 anything but bare value expressions, quoting the driver-rendered
