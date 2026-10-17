@@ -1,0 +1,471 @@
+package driver
+
+import "../source"
+import "../syntax"
+import "../semantic"
+
+// Resolution of type expressions to semantic types: builtins,
+// composites, `$` variables, and `$` specializations. The driver
+// owns the syntax side of this seam; semantic owns the types.
+// Anything outside the supported shapes fails closed without a
+// diagnostic so the driver can decide coverage per declaration.
+Resolve_Result :: struct {
+	// Pattern to match or convert toward, and the specialization
+	// constraint (0 when the pattern is plain).
+	pattern, spec: semantic.Type_ID,
+	// Source spelling of the whole expression.
+	spelling: string,
+	// Undeclared name and its span, valid only when the error is
+	// .Undeclared_Name.
+	missing_name: string,
+	missing_span: source.Span,
+}
+
+// How resolution failed. Artifact failures cover every
+// semantic construction error.
+Resolve_Error :: enum {
+	None,
+	Undeclared_Name,
+	Unsupported_Shape,
+	Artifact_Failure,
+}
+
+// Resolves one type expression: `root` is the expression node
+// (region roots descend automatically). `$T` mints a fresh
+// `Poly` variable on first use and reuses it after, recorded
+// as a `Type_Name` symbol spelled `$T` in `scope` so plain `T`
+// never collides. The spelling borrows the snapshot text.
+@(private="package", require_results)
+resolve_type :: proc(artifact: semantic.Artifact, scope: semantic.Scope_ID, snapshot: source.Snapshot, nodes: []syntax.Node, root: syntax.Node_ID) -> (result: Resolve_Result, error: Resolve_Error) {
+	view, view_error := source.view(snapshot)
+	if view_error != .None {
+		return {}, .Artifact_Failure
+	}
+	resolver := Resolver{artifact = artifact, scope = scope, text = view.text, nodes = nodes}
+	pattern, spec := resolve_node(&resolver, root, 0)
+	if resolver.error != .None {
+		result.missing_name = resolver.failure_name
+		result.missing_span = resolver.failure_span
+		return result, resolver.error
+	}
+	root_node, root_ok := resolve_at(nodes, root)
+	if !root_ok || u64(root_node.span.end) > u64(len(view.text)) {
+		return {}, .Unsupported_Shape
+	}
+	result.pattern = pattern
+	result.spec = spec
+	result.spelling = view.text[root_node.span.start:root_node.span.end]
+	return result, .None
+}
+
+// Threaded resolution state. Failures latch the first error;
+// later work short-circuits on it.
+@(private="package")
+Resolver :: struct {
+	artifact:     semantic.Artifact,
+	scope:        semantic.Scope_ID,
+	text:         string,
+	nodes:        []syntax.Node,
+	error:        Resolve_Error,
+	failure_name: string,
+	failure_span: source.Span,
+}
+
+// Maximum composite nesting. Deeper shapes fail closed.
+RESOLVE_DEPTH :: 64
+
+// Maximum children examined on one node. Every supported shape
+// carries four or fewer.
+RESOLVE_CHILDREN :: 8
+
+// Answers one node by id. Id 0 and out-of-range ids fail.
+@(private="package", require_results)
+resolve_at :: proc(nodes: []syntax.Node, id: syntax.Node_ID) -> (syntax.Node, bool) {
+	if id == 0 || u64(id) > u64(len(nodes)) {
+		return {}, false
+	}
+	return nodes[int(id) - 1], true
+}
+
+// Collects child ids in document order. More children than fit
+// fails the shape.
+@(private="package", require_results)
+resolve_children :: proc(nodes: []syntax.Node, id: syntax.Node_ID) -> ([RESOLVE_CHILDREN]syntax.Node_ID, int, bool) {
+	children: [RESOLVE_CHILDREN]syntax.Node_ID
+	count := 0
+	for node, i in nodes {
+		if node.parent != id {
+			continue
+		}
+		if count >= len(children) {
+			return children, count, false
+		}
+		children[count] = syntax.Node_ID(i + 1)
+		count += 1
+	}
+	return children, count, true
+}
+
+// Answers the source text of one node. Out-of-range spans fail.
+@(private="package", require_results)
+resolve_text :: proc(resolver: ^Resolver, node: syntax.Node) -> (string, bool) {
+	if u64(node.span.end) > u64(len(resolver.text)) || node.span.start > node.span.end {
+		return "", false
+	}
+	return resolver.text[node.span.start:node.span.end], true
+}
+
+// Answers a `$` variable, minting and recording it on first
+// use. The scope symbol is spelled `$T` so plain `T` lookups
+// never collide with it.
+@(private="package", require_results)
+resolve_poly :: proc(resolver: ^Resolver, name: string, span: source.Span) -> (semantic.Type_ID, bool) {
+	spelling := make([]u8, len(name)+1, context.allocator)
+	defer delete(spelling, context.allocator)
+	if spelling == nil {
+		return 0, false
+	}
+	spelling[0] = '$'
+	copy(spelling[1:], name)
+	key := string(spelling)
+	existing, lookup_error := semantic.lookup_name(resolver.artifact, resolver.scope, key)
+	if lookup_error == .None && existing != 0 {
+		kind, kind_error := semantic.symbol_kind(resolver.artifact, existing)
+		if kind_error != .None || kind != .Type_Name {
+			return 0, false
+		}
+		variable, type_error := semantic.symbol_type(resolver.artifact, existing)
+		if type_error != .None {
+			return 0, false
+		}
+		return variable, true
+	}
+	if lookup_error != .None && lookup_error != .Unresolved {
+		return 0, false
+	}
+	variable, poly_error := semantic.artifact_poly(resolver.artifact, name)
+	if poly_error != .None {
+		return 0, false
+	}
+	_, symbol_error := semantic.artifact_symbol(resolver.artifact, key, resolver.scope, .Type_Name, variable, false, span)
+	if symbol_error != .None {
+		return 0, false
+	}
+	return variable, true
+}
+
+// Answers a builtin type name. Anything else is not a builtin;
+// artifact failures answer false for the caller to escalate.
+@(private="package", require_results)
+resolve_builtin_integer :: proc(resolver: ^Resolver, signed: bool, bits: u16) -> (semantic.Type_ID, bool) {
+	id, error := semantic.artifact_integer(resolver.artifact, signed, bits)
+	return id, error == .None && id != 0
+}
+
+// Answers a builtin float type name.
+@(private="package", require_results)
+resolve_builtin_float :: proc(resolver: ^Resolver, bits: u16) -> (semantic.Type_ID, bool) {
+	id, error := semantic.artifact_float(resolver.artifact, bits)
+	return id, error == .None && id != 0
+}
+
+// Answers a builtin plain-kind type name.
+@(private="package", require_results)
+resolve_builtin_plain :: proc(resolver: ^Resolver, kind: semantic.Type_Kind) -> (semantic.Type_ID, bool) {
+	id, error := semantic.artifact_type(resolver.artifact, kind)
+	return id, error == .None && id != 0
+}
+
+// Answers a builtin type name. Anything else is not a builtin.
+@(private="package", require_results)
+resolve_builtin :: proc(resolver: ^Resolver, name: string) -> (semantic.Type_ID, bool) {
+	switch name {
+	case "int":
+		return resolve_builtin_integer(resolver, true, 0)
+	case "uint":
+		return resolve_builtin_integer(resolver, false, 0)
+	case "i8":
+		return resolve_builtin_integer(resolver, true, 8)
+	case "i16":
+		return resolve_builtin_integer(resolver, true, 16)
+	case "i32":
+		return resolve_builtin_integer(resolver, true, 32)
+	case "i64":
+		return resolve_builtin_integer(resolver, true, 64)
+	case "u8":
+		return resolve_builtin_integer(resolver, false, 8)
+	case "u16":
+		return resolve_builtin_integer(resolver, false, 16)
+	case "u32":
+		return resolve_builtin_integer(resolver, false, 32)
+	case "u64":
+		return resolve_builtin_integer(resolver, false, 64)
+	case "f16":
+		return resolve_builtin_float(resolver, 16)
+	case "f32":
+		return resolve_builtin_float(resolver, 32)
+	case "f64":
+		return resolve_builtin_float(resolver, 64)
+	case "bool":
+		return resolve_builtin_plain(resolver, .Boolean)
+	case "string":
+		return resolve_builtin_plain(resolver, .String)
+	}
+	return 0, false
+}
+
+// Answers a decimal array count. Anything else (including `$N`
+// lengths, which have no artifact encoding yet) fails.
+@(private="package", require_results)
+resolve_count :: proc(text: string) -> (u64, bool) {
+	if len(text) == 0 {
+		return 0, false
+	}
+	count: u64 = 0
+	for i := 0; i < len(text); i += 1 {
+		if text[i] < '0' || text[i] > '9' {
+			return 0, false
+		}
+		digit := u64(text[i] - '0')
+		if count > (max(u64)-digit)/10 {
+			return 0, false
+		}
+		count = count*10 + digit
+	}
+	return count, true
+}
+
+// Latches an unsupported shape and answers zeros.
+@(private="package")
+resolve_fail :: proc(resolver: ^Resolver) -> (semantic.Type_ID, semantic.Type_ID) {
+	if resolver.error == .None {
+		resolver.error = .Unsupported_Shape
+	}
+	return 0, 0
+}
+
+// Resolves one node to a (pattern, spec) pair. Plain shapes
+// answer a zero spec; `$T/S` answers the variable with the
+// resolved constraint. Any failure latches the resolver error
+// and answers zeros.
+@(private="package")
+resolve_node :: proc(resolver: ^Resolver, id: syntax.Node_ID, depth: int) -> (pattern, spec: semantic.Type_ID) {
+	if resolver.error != .None || depth > RESOLVE_DEPTH {
+		if resolver.error == .None {
+			resolver.error = .Unsupported_Shape
+		}
+		return 0, 0
+	}
+	node, node_ok := resolve_at(resolver.nodes, id)
+	if !node_ok {
+		return resolve_fail(resolver)
+	}
+	#partial switch node.kind {
+	case .File, .Type_Region, .Parenthesized_Expression:
+		children, count, children_ok := resolve_children(resolver.nodes, id)
+		if !children_ok || count != 1 {
+			return resolve_fail(resolver)
+		}
+		return resolve_node(resolver, children[0], depth + 1)
+	case .Identifier_Expression:
+		text, text_ok := resolve_text(resolver, node)
+		if !text_ok {
+			return resolve_fail(resolver)
+		}
+		if builtin, builtin_ok := resolve_builtin(resolver, text); builtin_ok {
+			return builtin, 0
+		}
+		found, lookup_error := semantic.lookup_name(resolver.artifact, resolver.scope, text)
+		if lookup_error != .None || found == 0 {
+			resolver.error = .Undeclared_Name
+			resolver.failure_name = text
+			resolver.failure_span = node.span
+			return 0, 0
+		}
+		kind, kind_error := semantic.symbol_kind(resolver.artifact, found)
+		if kind_error != .None || kind != .Type_Name {
+			resolver.error = .Undeclared_Name
+			resolver.failure_name = text
+			resolver.failure_span = node.span
+			return 0, 0
+		}
+		named, type_error := semantic.symbol_type(resolver.artifact, found)
+		if type_error != .None || named == 0 {
+			resolver.error = .Artifact_Failure
+			return 0, 0
+		}
+		return named, 0
+	case .Polymorphic_Type:
+		children, count, children_ok := resolve_children(resolver.nodes, id)
+		if !children_ok || (count != 2 && count != 4) {
+			return resolve_fail(resolver)
+		}
+		name_node, name_ok := resolve_at(resolver.nodes, children[1])
+		if !name_ok || name_node.kind != .Name {
+			return resolve_fail(resolver)
+		}
+		name, text_ok := resolve_text(resolver, name_node)
+		if !text_ok || len(name) == 0 {
+			return resolve_fail(resolver)
+		}
+		variable, variable_ok := resolve_poly(resolver, name, name_node.span)
+		if !variable_ok {
+			resolver.error = .Artifact_Failure
+			return 0, 0
+		}
+		if count == 2 {
+			return variable, 0
+		}
+		constraint, constraint_spec := resolve_node(resolver, children[3], depth + 1)
+		if resolver.error != .None {
+			return 0, 0
+		}
+		if constraint_spec != 0 {
+			return resolve_fail(resolver)
+		}
+		return variable, constraint
+	case .Pointer_Type:
+		element, element_spec := resolve_composite_element(resolver, id, depth, true)
+		if resolver.error != .None || element_spec != 0 {
+			if resolver.error == .None {
+				resolver.error = .Unsupported_Shape
+			}
+			return 0, 0
+		}
+		pointer, pointer_error := semantic.artifact_pointer(resolver.artifact, element)
+		if pointer_error != .None || pointer == 0 {
+			resolver.error = .Artifact_Failure
+			return 0, 0
+		}
+		return pointer, 0
+	case .Slice_Type:
+		element, element_spec := resolve_composite_element(resolver, id, depth, false)
+		if resolver.error != .None || element_spec != 0 {
+			if resolver.error == .None {
+				resolver.error = .Unsupported_Shape
+			}
+			return 0, 0
+		}
+		slice, slice_error := semantic.artifact_slice(resolver.artifact, element)
+		if slice_error != .None || slice == 0 {
+			resolver.error = .Artifact_Failure
+			return 0, 0
+		}
+		return slice, 0
+	case .Array_Type:
+		parameters, element, element_spec, shape_ok := resolve_headered_element(resolver, id, depth)
+		if !shape_ok || resolver.error != .None || element_spec != 0 {
+			if resolver.error == .None {
+				resolver.error = .Unsupported_Shape
+			}
+			return 0, 0
+		}
+		count_children, count_number, count_children_ok := resolve_children(resolver.nodes, parameters)
+		if !count_children_ok || count_number != 1 {
+			return resolve_fail(resolver)
+		}
+		count_node, count_ok := resolve_at(resolver.nodes, count_children[0])
+		if !count_ok {
+			return resolve_fail(resolver)
+		}
+		count_text, count_text_ok := resolve_text(resolver, count_node)
+		if !count_text_ok {
+			return resolve_fail(resolver)
+		}
+		count, count_value_ok := resolve_count(count_text)
+		if !count_value_ok {
+			return resolve_fail(resolver)
+		}
+		array, array_error := semantic.artifact_array(resolver.artifact, element, count)
+		if array_error != .None || array == 0 {
+			resolver.error = .Artifact_Failure
+			return 0, 0
+		}
+		return array, 0
+	case .Map_Type:
+		parameters, element, element_spec, shape_ok := resolve_headered_element(resolver, id, depth)
+		if !shape_ok || resolver.error != .None || element_spec != 0 {
+			if resolver.error == .None {
+				resolver.error = .Unsupported_Shape
+			}
+			return 0, 0
+		}
+		key_children, key_count, key_children_ok := resolve_children(resolver.nodes, parameters)
+		if !key_children_ok || key_count != 1 {
+			return resolve_fail(resolver)
+		}
+		key, key_spec := resolve_node(resolver, key_children[0], depth + 1)
+		if resolver.error != .None || key_spec != 0 {
+			if resolver.error == .None {
+				resolver.error = .Unsupported_Shape
+			}
+			return 0, 0
+		}
+		mapping, map_error := semantic.artifact_map(resolver.artifact, key, element)
+		if map_error != .None || mapping == 0 {
+			resolver.error = .Artifact_Failure
+			return 0, 0
+		}
+		return mapping, 0
+	case:
+		return resolve_fail(resolver)
+	}
+}
+
+// Answers one non-operator child and its own spec, if any:
+// pointer elements demand exactly one; slice elements take the
+// last child after their header holder.
+@(private="package")
+resolve_composite_element :: proc(resolver: ^Resolver, id: syntax.Node_ID, depth: int, single: bool) -> (element, spec: semantic.Type_ID) {
+	children, count, children_ok := resolve_children(resolver.nodes, id)
+	picked: syntax.Node_ID
+	found := 0
+	if children_ok {
+		for i := 0; i < count; i += 1 {
+			child, child_ok := resolve_at(resolver.nodes, children[i])
+			if !child_ok || child.kind == .Operator {
+				continue
+			}
+			picked = children[i]
+			found += 1
+		}
+	}
+	if !children_ok || found == 0 || (single && found != 1) {
+		if resolver.error == .None {
+			resolver.error = .Unsupported_Shape
+		}
+		return 0, 0
+	}
+	return resolve_node(resolver, picked, depth + 1)
+}
+
+// Answers the header holder plus the resolved trailing element:
+// array counts and map keys with their value types.
+@(private="package")
+resolve_headered_element :: proc(resolver: ^Resolver, id: syntax.Node_ID, depth: int) -> (parameters: syntax.Node_ID, element, spec: semantic.Type_ID, ok: bool) {
+	children, count, children_ok := resolve_children(resolver.nodes, id)
+	holder: syntax.Node_ID
+	last: syntax.Node_ID
+	found := 0
+	if children_ok {
+		for i := 0; i < count; i += 1 {
+			child, child_ok := resolve_at(resolver.nodes, children[i])
+			if !child_ok || child.kind == .Operator {
+				continue
+			}
+			if found == 0 {
+				holder = children[i]
+			}
+			last = children[i]
+			found += 1
+		}
+	}
+	if !children_ok || found != 2 {
+		return 0, 0, 0, false
+	}
+	made, made_spec := resolve_node(resolver, last, depth + 1)
+	if resolver.error != .None {
+		return 0, 0, 0, false
+	}
+	return holder, made, made_spec, true
+}

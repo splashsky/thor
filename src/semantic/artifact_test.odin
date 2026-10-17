@@ -195,3 +195,24 @@ pool_growth_keeps_names_stable :: proc(t: ^testing.T) {
 	testing.expect_value(t, middle, "sym_0149")
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
 }
+
+@(test)
+symbol_type_and_kind_answer_recorded_values :: proc(t: ^testing.T) {
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	root, _ := artifact_scope(artifact, 0, .Package)
+	integer, _ := artifact_integer(artifact, true, 32)
+	made, make_error := artifact_symbol(artifact, "x", root, .Variable, integer, false, {})
+	testing.expect_value(t, make_error, Error.None)
+	found_type, type_error := symbol_type(artifact, made)
+	testing.expect_value(t, type_error, Error.None)
+	testing.expect_value(t, found_type, integer)
+	found_kind, kind_error := symbol_kind(artifact, made)
+	testing.expect_value(t, kind_error, Error.None)
+	testing.expect_value(t, found_kind, Symbol_Kind.Variable)
+	_, bad_type_error := symbol_type(artifact, 999)
+	testing.expect_value(t, bad_type_error, Error.Invalid_Symbol)
+	_, bad_kind_error := symbol_kind(artifact, 0)
+	testing.expect_value(t, bad_kind_error, Error.Invalid_Symbol)
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}

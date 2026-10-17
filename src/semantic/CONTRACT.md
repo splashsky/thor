@@ -48,7 +48,10 @@ nominally while aliases stay transparent. Polymorphic type variables
 mint fresh Poly kinds pooling their declared `$` name, so identity is
 the Type_ID and identically named variables never compare equal;
 unsubstituted variables fail closed everywhere except inference,
-substitution, and their own spellings.
+substitution, and their own spellings. Read-only `symbol_type` and
+`symbol_kind` answer a symbol's recorded type and kind, so consumers of
+declaration checkers can implement declared-type lookups on Handles.
+Invalid symbols fail with Invalid_Symbol and contribute no findings.
 
 Constants evaluate exactly over canonical text: arbitrary-precision
 integers and normalized rationals with truncated division, floored

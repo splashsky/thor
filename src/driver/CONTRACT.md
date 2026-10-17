@@ -346,6 +346,21 @@ owners. Decoded literals retain independent caller-owned storage.
 
 Reachability and dead-code elimination are default, first-class compiler capabilities in every normal build mode. The driver supplies explicit roots and sequences validated analyses before emission; debug output and optimization level cannot silently disable semantic liveness.
 
+Resolution translates syntax trees into semantic type Handles without
+invoking type checking. `resolve_type` matches reference operand spellings
+for builtin, integer, and float widths, with `u128`, `i128`, and sized
+floating-point forms supported. Poly bindings mint one fresh `Poly` per
+`$` name per scope via `artifact_poly` and reuse it on later lookups, so
+plain `T` and `$T` never collide and separately named variables stay
+distinct. Composite spellings resolve recursively; fixed-array dimensions
+come from literal `count` when direct, otherwise the resolution fails
+closed. Resolution is memoryless across invocations, allocates and owns
+only its own scratch, and borrows the caller's syntax nodes for the call
+duration only. The count binding is additionally answerable by
+`resolve_poly_count`. Undeclared, unbound, and composite-expression
+failures return typed errors — not findings — with the callee's nodes
+outliving this package's return by policy.
+
 Allowed dependencies are defined in `config/architecture.json`. Public additions
 must update this contract, declare allocation and lifetime rules, and include
 focused producer/consumer tests. Internal declarations are package-private.

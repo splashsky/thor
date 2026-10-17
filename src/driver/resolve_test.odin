@@ -1,0 +1,329 @@
+package driver
+
+import "../source"
+import "../lexer"
+import "../parser"
+import "../syntax"
+import "../semantic"
+import "../diagnostic"
+import "core:testing"
+
+@(private="package")
+Resolve_Fixture :: struct {
+	snapshot:  source.Snapshot,
+	raw:       []lexer.Token,
+	input:     []parser.Input_Token,
+	workspace: parser.Expression_Workspace,
+	nodes:     []syntax.Node,
+	root:      syntax.Node_ID,
+}
+
+@(private="package")
+destroy_resolve_fixture :: proc(fixture: ^Resolve_Fixture) {
+	if fixture.workspace != nil {
+		parser.destroy_expression_workspace(&fixture.workspace)
+	}
+	if fixture.snapshot != nil {
+		source.destroy_snapshot(&fixture.snapshot)
+	}
+	if fixture.raw != nil {
+		delete(fixture.raw)
+	}
+	if fixture.input != nil {
+		delete(fixture.input)
+	}
+	if fixture.nodes != nil {
+		delete(fixture.nodes)
+	}
+	fixture^ = {}
+}
+
+// Parses one type expression: the fixture owns the snapshot,
+// tokens, workspace, and nodes; `root` is the first child of
+// the file node.
+@(private="package", require_results)
+make_resolve_fixture :: proc(t: ^testing.T, text: string, fixture: ^Resolve_Fixture, tag: u32 = 1) -> bool {
+	snapshot, snapshot_error := source.create_snapshot(source.File_ID(tag), "input", text, context.allocator)
+	if !testing.expect_value(t, snapshot_error, source.Error.None) {
+		return false
+	}
+	fixture.snapshot = snapshot
+	measured, measure_error := lexer.measure(snapshot)
+	if !testing.expect_value(t, measure_error, lexer.Error.None) {
+		return false
+	}
+	if measured.token_count == 0 {
+		return false
+	}
+	raw := make([]lexer.Token, measured.token_count, context.allocator)
+	lexical_messages := make([]diagnostic.Message, measured.diagnostic_count + 1, context.allocator)
+	defer delete(lexical_messages)
+	if raw == nil {
+		return false
+	}
+	_, lexical_error := lexer.scan(snapshot, raw, lexical_messages)
+	if !testing.expect_value(t, lexical_error, lexer.Error.None) {
+		return false
+	}
+	sized, size_error := parser.measure_input(snapshot, raw)
+	if !testing.expect_value(t, size_error, parser.Input_Error.None) {
+		return false
+	}
+	input := make([]parser.Input_Token, sized.token_count, context.allocator)
+	input_messages := make([]diagnostic.Message, sized.diagnostic_count + 1, context.allocator)
+	defer delete(input_messages)
+	if input == nil {
+		return false
+	}
+	normalized, normalize_error := parser.normalize_input(snapshot, raw, input, input_messages)
+	if !testing.expect_value(t, normalize_error, parser.Input_Error.None) {
+		return false
+	}
+	fixture.raw = raw
+	fixture.input = input
+	end := len(input) - 1
+	if end > 0 && input[end-1].synthetic {
+		end -= 1
+	}
+	full := syntax.Token_Range{0, syntax.Token_Index(end)}
+	workspace, workspace_error := parser.create_expression_workspace(max(1, end), context.allocator)
+	if !testing.expect_value(t, workspace_error, parser.Expression_Error.None) {
+		return false
+	}
+	fixture.workspace = workspace
+	typed, type_error := parser.measure_type(snapshot, input, full, workspace, normalized.has_errors)
+	if !testing.expect_value(t, type_error, parser.Expression_Error.None) {
+		return false
+	}
+	nodes := make([]syntax.Node, typed.node_count + 1, context.allocator)
+	type_messages := make([]diagnostic.Message, typed.diagnostic_count + 1, context.allocator)
+	defer delete(type_messages)
+	if nodes == nil {
+		return false
+	}
+	fixture.nodes = nodes
+	parsed, parse_error := parser.parse_type(snapshot, input, full, workspace, normalized.has_errors, nodes, type_messages)
+	if !testing.expect_value(t, parse_error, parser.Expression_Error.None) {
+		return false
+	}
+	if !testing.expect(t, !parsed.has_errors) {
+		return false
+	}
+	for node, i in nodes[:parsed.node_count] {
+		if node.parent == 1 {
+			fixture.root = syntax.Node_ID(i + 1)
+			return true
+		}
+	}
+	return false
+}
+
+@(private="package", require_results)
+make_resolve_artifact :: proc(t: ^testing.T, artifact: ^semantic.Artifact, scope: ^semantic.Scope_ID) -> bool {
+	created, create_error := semantic.create_artifact(context.allocator)
+	if !testing.expect_value(t, create_error, semantic.Error.None) {
+		return false
+	}
+	artifact^ = created
+	root, scope_error := semantic.artifact_scope(created, 0, .Package)
+	if !testing.expect_value(t, scope_error, semantic.Error.None) {
+		return false
+	}
+	scope^ = root
+	return true
+}
+
+@(test)
+resolve_builtin_integers :: proc(t: ^testing.T) {
+	fixture: Resolve_Fixture
+	defer destroy_resolve_fixture(&fixture)
+	if !make_resolve_fixture(t, "i32", &fixture) {
+		return
+	}
+	artifact: semantic.Artifact
+	scope: semantic.Scope_ID
+	defer semantic.destroy_artifact(&artifact)
+	if !make_resolve_artifact(t, &artifact, &scope) {
+		return
+	}
+	made, resolve_error := resolve_type(artifact, scope, fixture.snapshot, fixture.nodes, fixture.root)
+	testing.expect_value(t, resolve_error, Resolve_Error.None)
+	testing.expect_value(t, made.spec, 0)
+	testing.expect_value(t, made.spelling, "i32")
+	info, info_error := semantic.type_info(artifact, made.pattern)
+	testing.expect_value(t, info_error, semantic.Error.None)
+	testing.expect(t, info.kind == .Integer)
+	testing.expect(t, info.bits == 32)
+	testing.expect(t, info.signed)
+	testing.expect_value(t, semantic.publish_artifact(artifact), semantic.Error.None)
+}
+
+@(test)
+resolve_default_int_spelling :: proc(t: ^testing.T) {
+	fixture: Resolve_Fixture
+	defer destroy_resolve_fixture(&fixture)
+	if !make_resolve_fixture(t, "int", &fixture) {
+		return
+	}
+	artifact: semantic.Artifact
+	scope: semantic.Scope_ID
+	defer semantic.destroy_artifact(&artifact)
+	if !make_resolve_artifact(t, &artifact, &scope) {
+		return
+	}
+	made, resolve_error := resolve_type(artifact, scope, fixture.snapshot, fixture.nodes, fixture.root)
+	testing.expect_value(t, resolve_error, Resolve_Error.None)
+	testing.expect_value(t, made.spelling, "int")
+	info, _ := semantic.type_info(artifact, made.pattern)
+	testing.expect(t, info.kind == .Integer)
+	testing.expect(t, info.bits == 0)
+	testing.expect_value(t, semantic.publish_artifact(artifact), semantic.Error.None)
+}
+
+@(test)
+resolve_poly_variable_mints_and_reuses :: proc(t: ^testing.T) {
+	artifact: semantic.Artifact
+	scope: semantic.Scope_ID
+	defer semantic.destroy_artifact(&artifact)
+	if !make_resolve_artifact(t, &artifact, &scope) {
+		return
+	}
+	first_fixture: Resolve_Fixture
+	defer destroy_resolve_fixture(&first_fixture)
+	if !make_resolve_fixture(t, "$T", &first_fixture, 2) {
+		return
+	}
+	first, first_error := resolve_type(artifact, scope, first_fixture.snapshot, first_fixture.nodes, first_fixture.root)
+	testing.expect_value(t, first_error, Resolve_Error.None)
+	testing.expect_value(t, first.spec, 0)
+	testing.expect_value(t, first.spelling, "$T")
+	first_info, _ := semantic.type_info(artifact, first.pattern)
+	testing.expect(t, first_info.kind == .Poly)
+	second_fixture: Resolve_Fixture
+	defer destroy_resolve_fixture(&second_fixture)
+	if !make_resolve_fixture(t, "$T", &second_fixture, 3) {
+		return
+	}
+	second, second_error := resolve_type(artifact, scope, second_fixture.snapshot, second_fixture.nodes, second_fixture.root)
+	testing.expect_value(t, second_error, Resolve_Error.None)
+	testing.expect_value(t, second.pattern, first.pattern)
+	third_fixture: Resolve_Fixture
+	defer destroy_resolve_fixture(&third_fixture)
+	if !make_resolve_fixture(t, "$E", &third_fixture, 4) {
+		return
+	}
+	third, third_error := resolve_type(artifact, scope, third_fixture.snapshot, third_fixture.nodes, third_fixture.root)
+	testing.expect_value(t, third_error, Resolve_Error.None)
+	testing.expect(t, third.pattern != first.pattern)
+	testing.expect_value(t, semantic.publish_artifact(artifact), semantic.Error.None)
+}
+
+@(test)
+resolve_specialization_binds_both_variables :: proc(t: ^testing.T) {
+	fixture: Resolve_Fixture
+	defer destroy_resolve_fixture(&fixture)
+	if !make_resolve_fixture(t, "$T/[]$E", &fixture) {
+		return
+	}
+	artifact: semantic.Artifact
+	scope: semantic.Scope_ID
+	defer semantic.destroy_artifact(&artifact)
+	if !make_resolve_artifact(t, &artifact, &scope) {
+		return
+	}
+	made, resolve_error := resolve_type(artifact, scope, fixture.snapshot, fixture.nodes, fixture.root)
+	testing.expect_value(t, resolve_error, Resolve_Error.None)
+	testing.expect_value(t, made.spelling, "$T/[]$E")
+	pattern_info, _ := semantic.type_info(artifact, made.pattern)
+	testing.expect(t, pattern_info.kind == .Poly)
+	spec_info, _ := semantic.type_info(artifact, made.spec)
+	testing.expect(t, spec_info.kind == .Slice)
+	testing.expect_value(t, semantic.publish_artifact(artifact), semantic.Error.None)
+}
+
+@(test)
+resolve_composite_shapes :: proc(t: ^testing.T) {
+	fixture: Resolve_Fixture
+	defer destroy_resolve_fixture(&fixture)
+	if !make_resolve_fixture(t, "map[string][3]^i32", &fixture) {
+		return
+	}
+	artifact: semantic.Artifact
+	scope: semantic.Scope_ID
+	defer semantic.destroy_artifact(&artifact)
+	if !make_resolve_artifact(t, &artifact, &scope) {
+		return
+	}
+	made, resolve_error := resolve_type(artifact, scope, fixture.snapshot, fixture.nodes, fixture.root)
+	testing.expect_value(t, resolve_error, Resolve_Error.None)
+	testing.expect_value(t, made.spec, 0)
+	testing.expect_value(t, made.spelling, "map[string][3]^i32")
+	top, _ := semantic.type_info(artifact, made.pattern)
+	testing.expect(t, top.kind == .Map)
+	testing.expect_value(t, semantic.publish_artifact(artifact), semantic.Error.None)
+}
+
+@(test)
+resolve_array_count_exact :: proc(t: ^testing.T) {
+	fixture: Resolve_Fixture
+	defer destroy_resolve_fixture(&fixture)
+	if !make_resolve_fixture(t, "[3]int", &fixture) {
+		return
+	}
+	artifact: semantic.Artifact
+	scope: semantic.Scope_ID
+	defer semantic.destroy_artifact(&artifact)
+	if !make_resolve_artifact(t, &artifact, &scope) {
+		return
+	}
+	made, resolve_error := resolve_type(artifact, scope, fixture.snapshot, fixture.nodes, fixture.root)
+	testing.expect_value(t, resolve_error, Resolve_Error.None)
+	info, _ := semantic.type_info(artifact, made.pattern)
+	testing.expect(t, info.kind == .Array)
+	testing.expect_value(t, info.count, u64(3))
+	testing.expect_value(t, semantic.publish_artifact(artifact), semantic.Error.None)
+}
+
+@(test)
+resolve_undeclared_name_reports_failure :: proc(t: ^testing.T) {
+	fixture: Resolve_Fixture
+	defer destroy_resolve_fixture(&fixture)
+	if !make_resolve_fixture(t, "Nope", &fixture) {
+		return
+	}
+	artifact: semantic.Artifact
+	scope: semantic.Scope_ID
+	defer semantic.destroy_artifact(&artifact)
+	if !make_resolve_artifact(t, &artifact, &scope) {
+		return
+	}
+	made, resolve_error := resolve_type(artifact, scope, fixture.snapshot, fixture.nodes, fixture.root)
+	testing.expect_value(t, resolve_error, Resolve_Error.Undeclared_Name)
+	testing.expect_value(t, made.missing_name, "Nope")
+	testing.expect_value(t, semantic.publish_artifact(artifact), semantic.Error.None)
+}
+
+@(test)
+resolve_unsupported_shapes_fail_closed :: proc(t: ^testing.T) {
+	fixture: Resolve_Fixture
+	defer destroy_resolve_fixture(&fixture)
+	if !make_resolve_fixture(t, "[dynamic]int", &fixture) {
+		return
+	}
+	artifact: semantic.Artifact
+	scope: semantic.Scope_ID
+	defer semantic.destroy_artifact(&artifact)
+	if !make_resolve_artifact(t, &artifact, &scope) {
+		return
+	}
+	_, resolve_error := resolve_type(artifact, scope, fixture.snapshot, fixture.nodes, fixture.root)
+	testing.expect_value(t, resolve_error, Resolve_Error.Unsupported_Shape)
+	length_fixture: Resolve_Fixture
+	defer destroy_resolve_fixture(&length_fixture)
+	if !make_resolve_fixture(t, "[$N]int", &length_fixture, 5) {
+		return
+	}
+	_, length_error := resolve_type(artifact, scope, length_fixture.snapshot, length_fixture.nodes, length_fixture.root)
+	testing.expect_value(t, length_error, Resolve_Error.Unsupported_Shape)
+	testing.expect_value(t, semantic.publish_artifact(artifact), semantic.Error.None)
+}

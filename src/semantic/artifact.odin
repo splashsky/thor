@@ -461,6 +461,33 @@ symbol_name :: proc "contextless" (artifact: Artifact, id: Symbol_ID) -> (string
 	return string(data.pool[symbol.name_off:symbol.name_off + symbol.name_len]), .None
 }
 
+// Answers the type recorded for a symbol. Type 0 means not yet
+// inferred; checking assigns a type before lowering.
+@(require_results)
+symbol_type :: proc "contextless" (artifact: Artifact, id: Symbol_ID) -> (Type_ID, Error) {
+	data, data_error := artifact_data(artifact)
+	if data_error != .None {
+		return 0, data_error
+	}
+	if id == 0 || u64(id) > u64(len(data.symbols)) {
+		return 0, .Invalid_Symbol
+	}
+	return data.symbols[int(id) - 1].type, .None
+}
+
+// Answers the kind recorded for a symbol.
+@(require_results)
+symbol_kind :: proc "contextless" (artifact: Artifact, id: Symbol_ID) -> (Symbol_Kind, Error) {
+	data, data_error := artifact_data(artifact)
+	if data_error != .None {
+		return .Invalid, data_error
+	}
+	if id == 0 || u64(id) > u64(len(data.symbols)) {
+		return .Invalid, .Invalid_Symbol
+	}
+	return data.symbols[int(id) - 1].kind, .None
+}
+
 // Materializes an integer or rational constant's canonical text from the
 // pool. The view borrows the pool and stays valid until the next append
 // or destroy.
