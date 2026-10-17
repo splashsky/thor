@@ -12871,6 +12871,69 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "body_block_clean",
+      "category": "procedures",
+      "path": "cases/body_block_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "body_block_return",
+      "category": "procedures",
+      "path": "cases/body_block_return",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "body_block_outer_break",
+      "category": "procedures",
+      "path": "cases/body_block_outer_break",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "body_block_scoped",
+      "category": "body_rejection",
+      "path": "cases/body_block_scoped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Undeclared name: x",
+      "diagnostic_position": {"offset": 67, "line": 8, "column": 6},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "body_block_unreachable",
+      "category": "body_rejection",
+      "path": "cases/body_block_unreachable",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Statements after this 'break' are never executed",
+      "diagnostic_position": {"offset": 60, "line": 7, "column": 3},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "body_blank_label",
+      "category": "body_rejection",
+      "path": "cases/body_blank_label",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A label's name cannot be a blank identifier",
+      "diagnostic_position": {"offset": 38, "line": 4, "column": 2},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "body_defer_block_clean",
       "category": "procedures",
       "path": "cases/body_defer_block_clean",
