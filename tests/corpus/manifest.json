@@ -12678,6 +12678,53 @@
       "flags": []
     },
     {
+      "id": "body_range_uniterable",
+      "category": "procedure_rejection",
+      "path": "cases/body_range_uniterable",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot iterate over '5' of type 'untyped integer'",
+      "diagnostic_position": {"offset": 41, "line": 4, "column": 11},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "body_range_arity",
+      "category": "procedure_rejection",
+      "path": "cases/body_range_arity",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected a maximum of 2 identifiers, got 3",
+      "diagnostic_position": {"offset": 48, "line": 4, "column": 12},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "body_for_bad_condition",
+      "category": "procedure_rejection",
+      "path": "cases/body_for_bad_condition",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Non-boolean condition in 'for' statement",
+      "diagnostic_position": {"offset": 33, "line": 4, "column": 6},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "body_loop_clean",
+      "category": "procedures",
+      "path": "cases/body_loop_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
       "id": "body_local_undeclared",
       "category": "body_rejection",
       "path": "cases/body_local_undeclared",
