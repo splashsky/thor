@@ -12725,6 +12725,53 @@
       "flags": []
     },
     {
+      "id": "body_switch_duplicate",
+      "category": "procedure_rejection",
+      "path": "cases/body_switch_duplicate",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Duplicate case '1'",
+      "diagnostic_position": {"offset": 69, "line": 7, "column": 7},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "body_switch_case_mismatch",
+      "category": "procedure_rejection",
+      "path": "cases/body_switch_case_mismatch",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert '\"s\"' to 'int' from 'untyped string'",
+      "diagnostic_position": {"offset": 52, "line": 5, "column": 7},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "body_switch_extra_default",
+      "category": "procedure_rejection",
+      "path": "cases/body_switch_extra_default",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "multiple default clauses",
+      "diagnostic_position": {"offset": 62, "line": 7, "column": 2},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "body_switch_clean",
+      "category": "procedures",
+      "path": "cases/body_switch_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
       "id": "body_local_undeclared",
       "category": "body_rejection",
       "path": "cases/body_local_undeclared",
