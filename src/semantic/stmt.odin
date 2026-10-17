@@ -772,7 +772,15 @@ check_return :: proc(artifact: Artifact, results: []Type_ID, result_spellings: [
 	if data_error != .None {
 		return 0, data_error
 	}
+	siblings: Sibling_Failure
 	for i in 0..<len(values) {
+		if sibling_suppressed(siblings, values[i].span, i) {
+			continue
+		}
+		if values[i].poisoned {
+			note_sibling_failure(&siblings, values[i].span, i)
+			continue
+		}
 		side: Side
 		if values[i].is_nil {
 			side = Side{class = .Untyped_Nil, text = values[i].spelling, has_text = true}
@@ -788,6 +796,7 @@ check_return :: proc(artifact: Artifact, results: []Type_ID, result_spellings: [
 			if conversion_error == .Allocation_Failed {
 				state.exhausted = true
 			}
+			note_sibling_failure(&siblings, values[i].span, i)
 			continue
 		}
 		goal_spelling := ""
@@ -802,6 +811,7 @@ check_return :: proc(artifact: Artifact, results: []Type_ID, result_spellings: [
 		}
 		if conversion.list_variants != nil {
 			emit_return_union(&state, values[i].span, values[i].spelling, spelling, conversion.source, conversion.list_variants, conversion.list_ambiguous, artifact, description, scratch)
+			note_sibling_failure(&siblings, values[i].span, i)
 			continue
 		}
 		switch conversion.kind {
@@ -812,24 +822,29 @@ check_return :: proc(artifact: Artifact, results: []Type_ID, result_spellings: [
 		case .Convert:
 			if goal_is_enum(artifact, results[i]) {
 				emit_return_enum(&state, values[i].span, values[i].spelling, spelling, conversion.source)
+				note_sibling_failure(&siblings, values[i].span, i)
 				continue
 			}
 			if signed, bits, int_ok := int_goal_bits(artifact, results[i]); int_ok && side.class == .Untyped_Int {
 				emit_return_numeric(&state, values[i].span, values[i].spelling, values[i].folded, spelling, signed, bits, scratch)
+				note_sibling_failure(&siblings, values[i].span, i)
 				continue
 			}
 			emit_return_convert(&state, values[i].span, values[i].spelling, spelling, conversion.source, fold_or_spelling(values[i].folded, values[i].spelling))
 		case .Close:
 			emit_return_enum(&state, values[i].span, values[i].spelling, spelling, conversion.source)
+			note_sibling_failure(&siblings, values[i].span, i)
 			continue
 		case .Assign:
 			note, note_ok := assign_cast_note(artifact, results[i], side.type, &state, spelling)
 			if !note_ok {
 				state.exhausted = true
+				note_sibling_failure(&siblings, values[i].span, i)
 				continue
 			}
 			emit_return_assign(&state, values[i].span, values[i].spelling, assign_source_name(artifact, side, scratch), spelling, note)
 		}
+		note_sibling_failure(&siblings, values[i].span, i)
 	}
 	return drained(&state)
 }

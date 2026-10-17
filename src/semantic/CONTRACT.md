@@ -115,7 +115,9 @@ values with a denominator above one such as `20/10`), and the checker
 divides exactly, accepting whole values wherever integers convert.
 Binary violations report `SEM009` and unary violations `SEM010`;
 diagnostic wording that quotes reference source or type spellings is
-a documented delta in `operator-checking.md`.
+a documented delta in `operator-checking.md`. Multi-result calls as
+unary operands report through the call-operand shape spelling the
+call text.
 
 Selection resolves struct fields through one pointer dereference and
 `using` promotion in edge order, returning the field symbol's type,
@@ -126,7 +128,9 @@ under `SEM011`. Selection through a named type answers enum members
 with the member's enum type and its recorded integer constant, and
 reports `Type 'T' has no field 'f'` for any other type or an unknown
 member, never answering struct or union members. External selection
-hides private fields. Indexing covers
+hides private fields. Void calls as selection bases report the
+0-value shape, and multi-result calls the missing-field shape with
+the driver-joined result types. Indexing covers
 arrays with constant negativity and length checks, slices and strings
 without static bounds, pointers onto arrays, and maps with
 convert-or-equal keys, returning the element or value type; `u8` for
@@ -211,7 +215,12 @@ constant requirements. Values carry the driver-rendered source and
 folded spellings, the bare-identifier name when the value is one,
 a poisoned flag suppressing follow-ons for already-reported values,
 and a nil flag marking the `nil` literal, which carries no operand;
-poisoned values skip classification and conversion outright. Untyped
+poisoned values skip classification and conversion outright. Values
+sharing one source span expand from one multi-result expression, so
+a conversion failure or an already-reported value suppresses only
+the later siblings of that same expansion; empty spans never group.
+Call arguments carry the same poisoned flag with the same sibling
+rule while still counting for arity. Untyped
 `nil` reports `SEM025` at the name point, constant `nil` reports the
 not-constant shape, and typed `nil` converts toward its goal, fitting
 pointers, procedures, maps, slices, unions, and enums (where `nil`
@@ -263,7 +272,9 @@ bare returns filling named results only, then convert matched values
 pairwise with the shared rules. `nil` values convert through the
 shared nilable rules with the single-value arity tail naming
 `untyped nil`, and union results take the union tails with the
-driver-rendered result spelling. Count-only bare returns report
+driver-rendered result spelling. Already-reported values skip
+conversion while still counting, and values sharing one source span
+follow the expansion sibling rule. Count-only bare returns report
 against the result count without types. Return violations report
 `SEM018`.
 Return checking borrows operands and caller diagnostic buffers for

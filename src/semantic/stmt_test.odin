@@ -869,6 +869,40 @@ returns_convert_positions :: proc(t: ^testing.T) {
 }
 
 @(test)
+returns_suppress_expansion_siblings :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	i32 := operator_int(t, artifact, true, 32)
+	f64, _ := artifact_float(artifact, 64)
+	if i32 == 0 || f64 == 0 {
+		return
+	}
+	shared := source.Span{start = 1, end = 2}
+	five := operator_const(t, artifact, i32, "5")
+	six := operator_const(t, artifact, i32, "6")
+	results := [?]Type_ID{f64, f64}
+	values := [?]Declare_Value{
+		{span = shared, value = Operand{type = i32, constant = five}, spelling = "5"},
+		{span = shared, value = Operand{type = i32, constant = six}, spelling = "6"},
+	}
+	diagnostics: stmt_case
+	found, check_error := check_return(artifact, results[:], nil, false, values[:], {}, stmt_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].message, "Cannot assign value '5' of type 'i32' to 'f64' in return statement")
+	quiet_diagnostics: stmt_case
+	quiet := [?]Declare_Value{
+		{span = shared, value = Operand{type = i32, constant = five}, spelling = "5", poisoned = true},
+		{span = shared, value = Operand{type = i32, constant = six}, spelling = "6", poisoned = true},
+	}
+	quiet_found, quiet_error := check_return(artifact, results[:], nil, false, quiet[:], {}, stmt_description(), scratch, quiet_diagnostics.messages[:], quiet_diagnostics.labels[:], quiet_diagnostics.text[:])
+	testing.expect_value(t, quiet_error, Error.None)
+	testing.expect_value(t, quiet_found, 0)
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
 returns_reject_enum_mismatches :: proc(t: ^testing.T) {
 	scratch := context.allocator
 	artifact, _ := create_artifact(context.allocator)

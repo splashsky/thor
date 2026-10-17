@@ -683,6 +683,32 @@ emit_has_no_field :: proc(state: ^name_check_state, span: source.Span, base, dom
 	append_message(state, diagnostic.Message{"SEM011", .Error, span, message, nil, nil, "Select a declared field."})
 }
 
+// Reports one void call used as a selection base: a call with no
+// results carries no fields to select.
+@(require_results)
+check_select_void_base :: proc(span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	message, message_ok := compose_message(&state, "Cannot use a selector expression on 0-value expression", "", "")
+	if !message_ok {
+		return 0, .Exhausted
+	}
+	append_message(&state, diagnostic.Message{"SEM011", .Error, span, message, nil, nil, "Select from a call that returns a value."})
+	return drained(&state)
+}
+
+// Reports one field selection on a multi-result call, spelling the
+// joined result types since tuples carry no fields.
+@(require_results)
+check_select_call_field :: proc(span: source.Span, spelling, results, field: string, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	message, message_ok := compose_has_no_field(&state, spelling, results, field)
+	if !message_ok {
+		return 0, .Exhausted
+	}
+	append_message(&state, diagnostic.Message{"SEM011", .Error, span, message, nil, nil, "Bind each result to its own name."})
+	return drained(&state)
+}
+
 @(private="package")
 emit_has_no_type_field :: proc(state: ^name_check_state, span: source.Span, type_spelling, field: string) {
 	message, message_ok := compose_has_no_type_field(state, type_spelling, field)

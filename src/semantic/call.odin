@@ -24,6 +24,9 @@ Call_Argument :: struct {
 	spelling: string,
 	folded:   string,
 	arg_span: source.Span,
+	// Already-reported arguments skip conversion but still count
+	// for arity; later siblings of a failed expansion suppress.
+	poisoned: bool,
 }
 
 // Calls a procedure type with positional and named arguments. Missing
@@ -424,8 +427,16 @@ match_call_arguments :: proc(artifact: Artifact, info: Type_Info, name: string, 
 	if overflowed {
 		return outcome
 	}
+	siblings: Sibling_Failure
 	for i in 0..<len(params) {
 		if bound[i] < 0 {
+			continue
+		}
+		if sibling_suppressed(siblings, args[bound[i]].span, bound[i]) {
+			continue
+		}
+		if args[bound[i]].poisoned {
+			note_sibling_failure(&siblings, args[bound[i]].span, bound[i])
 			continue
 		}
 		argument, argument_error := classify(artifact, args[bound[i]].value, description)
@@ -442,8 +453,10 @@ match_call_arguments :: proc(artifact: Artifact, info: Type_Info, name: string, 
 		case .Fits:
 		case .Close:
 			outcome.close += 1
+			note_sibling_failure(&siblings, args[bound[i]].span, bound[i])
 		case .Fails:
 			outcome.hard += 1
+			note_sibling_failure(&siblings, args[bound[i]].span, bound[i])
 		}
 	}
 	return outcome

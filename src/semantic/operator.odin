@@ -2293,6 +2293,52 @@ compose_unary_defined :: proc(state: ^name_check_state, symbol, kinds: string) -
 	return string(state.text[at - need:at]), true
 }
 
+// Reports one multi-result call used as a unary operand: no unary
+// operator applies to several values at once, spelling the call.
+@(require_results)
+check_unary_call_operand :: proc(symbol, spelling: string, span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	emit_unary_call_operand(&state, span, symbol, spelling)
+	if state.exhausted {
+		return 0, .Exhausted
+	}
+	return drained(&state)
+}
+
+@(private="package")
+emit_unary_call_operand :: proc(state: ^name_check_state, span: source.Span, symbol, spelling: string) {
+	message, message_ok := compose_unary_call_operand(state, symbol, spelling)
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM010", .Error, span, message, nil, nil, "Apply the operator to a single value."})
+}
+
+@(private="package", require_results)
+compose_unary_call_operand :: proc(state: ^name_check_state, symbol, spelling: string) -> (string, bool) {
+	before := "Operator '"
+	middle := "' is not allowed with '"
+	after := "'"
+	need := len(before) + len(symbol) + len(middle) + len(spelling) + len(after)
+	if state.text_used + need > len(state.text) {
+		return "", false
+	}
+	at := state.text_used
+	copy(state.text[at:], before)
+	at += len(before)
+	copy(state.text[at:], symbol)
+	at += len(symbol)
+	copy(state.text[at:], middle)
+	at += len(middle)
+	copy(state.text[at:], spelling)
+	at += len(spelling)
+	copy(state.text[at:], after)
+	at += len(after)
+	state.text_used = at
+	return string(state.text[at - need:at]), true
+}
+
 @(private="package")
 emit_unsigned_neg :: proc(state: ^name_check_state, span: source.Span, value: string) {
 	message, message_ok := compose_message(state, "A unsigned constant cannot be negated '-", value, "'.")

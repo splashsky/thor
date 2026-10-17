@@ -1,6 +1,7 @@
 package semantic
 
 import "../diagnostic"
+import "../source"
 import "../target"
 import "core:testing"
 
@@ -183,6 +184,68 @@ declares_check_typed_values :: proc(t: ^testing.T) {
 	testing.expect_value(t, typed_error, Error.None)
 	testing.expect_value(t, typed_found, 1)
 	testing.expect_value(t, typed_diagnostics.messages[0].message, "Cannot assign value '5' of type 'i32' to 'f64' in a variable declaration")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+declares_suppress_expansion_siblings :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	i32 := operator_int(t, artifact, true, 32)
+	f64, _ := artifact_float(artifact, 64)
+	if i32 == 0 || f64 == 0 {
+		return
+	}
+	shared := source.Span{start = 1, end = 2}
+	five := operator_const(t, artifact, i32, "5")
+	six := operator_const(t, artifact, i32, "6")
+	names := [?]Declare_Name{{name = "x"}, {name = "y"}}
+	values := [?]Declare_Value{
+		{span = shared, value = Operand{type = i32, constant = five}, spelling = "5"},
+		{span = shared, value = Operand{type = i32, constant = six}, spelling = "6"},
+	}
+	types := [?]Type_ID{0, 0}
+	diagnostics: declare_case
+	found, check_error := check_declare(artifact, names[:], f64, "", values[:], true, false, {}, declare_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:], types[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].message, "Cannot assign value '5' of type 'i32' to 'f64' in a variable declaration")
+	split_diagnostics: declare_case
+	split := [?]Declare_Value{
+		{span = shared, value = Operand{type = i32, constant = five}, spelling = "5"},
+		{span = source.Span{start = 3, end = 4}, value = Operand{type = i32, constant = six}, spelling = "6"},
+	}
+	split_types := [?]Type_ID{0, 0}
+	split_found, split_error := check_declare(artifact, names[:], f64, "", split[:], true, false, {}, declare_description(), scratch, split_diagnostics.messages[:], split_diagnostics.labels[:], split_diagnostics.text[:], split_types[:])
+	testing.expect_value(t, split_error, Error.None)
+	testing.expect_value(t, split_found, 2)
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+assigns_suppress_expansion_siblings :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	i32 := operator_int(t, artifact, true, 32)
+	f64, _ := artifact_float(artifact, 64)
+	if i32 == 0 || f64 == 0 {
+		return
+	}
+	shared := source.Span{start = 1, end = 2}
+	five := operator_const(t, artifact, i32, "5")
+	six := operator_const(t, artifact, i32, "6")
+	targets := [?]Assign_Target{declare_target("x", f64, true), declare_target("y", f64, true)}
+	values := [?]Declare_Value{
+		{span = shared, value = Operand{type = i32, constant = five}, spelling = "5"},
+		{span = shared, value = Operand{type = i32, constant = six}, spelling = "6"},
+	}
+	diagnostics: declare_case
+	found, check_error := check_assign(artifact, targets[:], values[:], true, .None, {}, {}, declare_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].message, "Cannot assign value '5' of type 'i32' to 'f64' in assignment")
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
 }
 

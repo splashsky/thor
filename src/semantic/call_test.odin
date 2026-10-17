@@ -902,3 +902,39 @@ calls_reject_bool_to_integer_legacy :: proc(t: ^testing.T) {
 	testing.expect_value(t, float_diagnostics.messages[0].message, "Cannot convert 'true' to 'f64' from 'untyped bool', got true")
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
 }
+
+@(test)
+calls_suppress_expansion_siblings :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	i32 := operator_int(t, artifact, true, 32)
+	boolean := operator_bool(t, artifact)
+	if i32 == 0 || boolean == 0 {
+		return
+	}
+	pair := call_proc(t, artifact, {"x", "y"}, {i32, i32}, {}, i32)
+	if pair == 0 {
+		return
+	}
+	shared := source.Span{start = 1, end = 2}
+	one := operator_const(t, artifact, i32, "1")
+	args := [?]Call_Argument{
+		{span = shared, arg_span = shared, value = Operand{type = i32, constant = one}, spelling = "1", folded = "1", poisoned = true},
+		{span = shared, arg_span = shared, value = Operand{type = boolean}, spelling = "true", folded = "true"},
+	}
+	diagnostics: call_case
+	_, found, check_error := check_call(artifact, pair, "pair", args[:], {}, nil, call_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 0)
+	split_diagnostics: call_case
+	split := [?]Call_Argument{
+		{span = shared, arg_span = shared, value = Operand{type = i32, constant = one}, spelling = "1", folded = "1", poisoned = true},
+		{span = source.Span{start = 3, end = 4}, arg_span = source.Span{start = 3, end = 4}, value = Operand{type = boolean}, spelling = "true", folded = "true"},
+	}
+	_, split_found, split_error := check_call(artifact, pair, "pair", split[:], {}, nil, call_description(), scratch, split_diagnostics.messages[:], split_diagnostics.labels[:], split_diagnostics.text[:])
+	testing.expect_value(t, split_error, Error.None)
+	testing.expect_value(t, split_found, 1)
+	testing.expect_value(t, split_diagnostics.messages[0].code, "SEM015")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}

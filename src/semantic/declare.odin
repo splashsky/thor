@@ -107,8 +107,14 @@ check_declare :: proc(artifact: Artifact, names: []Declare_Name, declared: Type_
 	if data_error != .None {
 		return 0, data_error
 	}
+	siblings: Sibling_Failure
 	for i in 0..<bound {
+		if sibling_suppressed(siblings, values[i].span, i) {
+			types_out[i] = declared
+			continue
+		}
 		if values[i].poisoned {
+			note_sibling_failure(&siblings, values[i].span, i)
 			if is_const {
 				emit_invalid_decl(&state, values[i].span, values[i].spelling)
 			}
@@ -165,7 +171,10 @@ check_declare :: proc(artifact: Artifact, names: []Declare_Name, declared: Type_
 		if goal == declared {
 			goal_spelling = declared_spelling
 		}
-		_ = convert_declare_value(artifact, data, goal, goal_spelling, side, values[i], site, names[i].span, description, scratch, &state)
+		fits := convert_declare_value(artifact, data, goal, goal_spelling, side, values[i], site, names[i].span, description, scratch, &state)
+		if !fits {
+			note_sibling_failure(&siblings, values[i].span, i)
+		}
 		types_out[i] = goal
 	}
 	for i in bound..<len(names) {
@@ -209,6 +218,7 @@ check_assign :: proc(artifact: Artifact, targets: []Assign_Target, values: []Dec
 	if data_error != .None {
 		return 0, data_error
 	}
+	siblings: Sibling_Failure
 	for i in 0..<bound {
 		if targets[i].type == 0 {
 			return state.diagnostics, .Unresolved
@@ -217,7 +227,11 @@ check_assign :: proc(artifact: Artifact, targets: []Assign_Target, values: []Dec
 			emit_immutable(&state, targets[i].span, targets[i].name)
 			continue
 		}
+		if sibling_suppressed(siblings, values[i].span, i) {
+			continue
+		}
 		if values[i].poisoned {
+			note_sibling_failure(&siblings, values[i].span, i)
 			continue
 		}
 		side: Side
@@ -235,7 +249,10 @@ check_assign :: proc(artifact: Artifact, targets: []Assign_Target, values: []Dec
 			return state.diagnostics, goal_error
 		}
 		if op == .None {
-			_ = convert_declare_value(artifact, data, goal, targets[i].type_spelling, side, values[i], .Assignment, {}, description, scratch, &state)
+			fits := convert_declare_value(artifact, data, goal, targets[i].type_spelling, side, values[i], .Assignment, {}, description, scratch, &state)
+			if !fits {
+				note_sibling_failure(&siblings, values[i].span, i)
+			}
 			continue
 		}
 		if compound_error := check_compound_value(artifact, data, goal, targets[i].type_spelling, side, values[i], targets[i].name, targets[i].span, op, op_span, description, scratch, &state); compound_error != .None {

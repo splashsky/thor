@@ -971,4 +971,14 @@ operators_check_string_unary_shifts :: proc(t: ^testing.T) {
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
 }
 
+@(test)
+unary_reports_call_operands :: proc(t: ^testing.T) {
+	diagnostics: operator_case
+	found, check_error := check_unary_call_operand("-", "two(1)", {}, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM010")
+	testing.expect_value(t, diagnostics.messages[0].message, "Operator '-' is not allowed with 'two(1)'")
+}
+
 

@@ -557,3 +557,19 @@ swizzles_check_bounds_and_bases :: proc(t: ^testing.T) {
 	testing.expect_value(t, flat_diagnostics.messages[0].message, "'s' of type '[]f32' has no field 'x'")
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
 }
+
+@(test)
+selects_report_call_bases :: proc(t: ^testing.T) {
+	diagnostics: select_case
+	found, check_error := check_select_void_base({}, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM011")
+	testing.expect_value(t, diagnostics.messages[0].message, "Cannot use a selector expression on 0-value expression")
+	field_diagnostics: select_case
+	field_found, field_error := check_select_call_field({}, "two(1)", "int, bool", "x", field_diagnostics.messages[:], field_diagnostics.labels[:], field_diagnostics.text[:])
+	testing.expect_value(t, field_error, Error.None)
+	testing.expect_value(t, field_found, 1)
+	testing.expect_value(t, field_diagnostics.messages[0].code, "SEM011")
+	testing.expect_value(t, field_diagnostics.messages[0].message, "'two(1)' of type 'int, bool' has no field 'x'")
+}

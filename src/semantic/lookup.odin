@@ -450,6 +450,37 @@ append_message :: proc(state: ^name_check_state, message: diagnostic.Message) {
 	state.diagnostics += 1
 }
 
+// One recorded expansion-sibling failure: values sharing one source
+// span expand from one multi-result expression, so a failure
+// suppresses only the later siblings of that same expansion.
+// Expanded siblings stay contiguous in evaluation order, so one slot
+// suffices; unrelated values never share a span.
+Sibling_Failure :: struct {
+	span:  source.Span,
+	index: int,
+	set:   bool,
+}
+
+// Answers whether one value is a later sibling of a recorded
+// expansion failure. Empty spans carry no source identity, so they
+// never group.
+@(private="package", require_results)
+sibling_suppressed :: proc(failure: Sibling_Failure, span: source.Span, index: int) -> bool {
+	if !failure.set {
+		return false
+	}
+	if span.start == 0 && span.end == 0 {
+		return false
+	}
+	return span == failure.span && index > failure.index
+}
+
+// Records one expansion-sibling failure for later positions.
+@(private="package")
+note_sibling_failure :: proc(failure: ^Sibling_Failure, span: source.Span, index: int) {
+	failure^ = Sibling_Failure{span = span, index = index, set = true}
+}
+
 @(private="package", require_results)
 symbol_name_raw :: proc "contextless" (data: ^Artifact_Data, id: Symbol_ID) -> (string, bool) {
 	if id == 0 || u64(id) > u64(len(data.symbols)) {
