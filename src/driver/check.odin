@@ -121,9 +121,11 @@ Check_State :: struct {
 	active:      []syntax.Node,
 	messages:    []diagnostic.Message,
 	labels:      []diagnostic.Label,
+	notes:       []string,
 	pool:        []u8,
 	msg_used:    int,
 	lab_used:    int,
+	note_used:   int,
 	pool_used:   int,
 	digits:      []u8,
 	strings:     []u8,
@@ -425,18 +427,26 @@ check_drain :: proc(state: ^Check_State, count: int) -> bool {
 			state.labels[state.lab_used] = diagnostic.Label{label.span, label_text}
 			state.lab_used += 1
 		}
-		// No P4-path checker emits notes; anything carrying them
-		// aborts for a wider seam instead of dropping content.
-		if len(wire.notes) > 0 {
+		if state.note_used + len(wire.notes) > len(state.notes) {
 			state.error = .Capacity
 			return false
+		}
+		first_note := state.note_used
+		for note in wire.notes {
+			note_text, note_ok := check_pool_copy(state, note)
+			if !note_ok {
+				state.error = .Capacity
+				return false
+			}
+			state.notes[state.note_used] = note_text
+			state.note_used += 1
 		}
 		help_text, help_ok := check_pool_copy(state, wire.help)
 		if !help_ok {
 			state.error = .Capacity
 			return false
 		}
-		state.messages[state.msg_used] = diagnostic.Message{wire.code, wire.severity, wire.primary, text, state.labels[first:state.lab_used], nil, help_text}
+		state.messages[state.msg_used] = diagnostic.Message{wire.code, wire.severity, wire.primary, text, state.labels[first:state.lab_used], state.notes[first_note:state.note_used], help_text}
 		state.msg_used += 1
 	}
 	return true
@@ -1102,9 +1112,9 @@ check_sort :: proc(messages: []diagnostic.Message) {
 // declarations (dependency cycles, unknowable types) stay unchecked
 // with no findings. The artifact destroys before return on every path.
 @(require_results)
-check_unit :: proc(snapshot: source.Snapshot, tokens: []parser.Input_Token, raw: []lexer.Token, outline_nodes: []syntax.Node, outline: parser.Outline_Result, workspace: parser.Expression_Workspace, description: target.Description, allocator: mem.Allocator, nodes: []syntax.Node, digits, strings: []u8, messages: []diagnostic.Message, labels: []diagnostic.Label, pool: []u8) -> Check_Result {
+check_unit :: proc(snapshot: source.Snapshot, tokens: []parser.Input_Token, raw: []lexer.Token, outline_nodes: []syntax.Node, outline: parser.Outline_Result, workspace: parser.Expression_Workspace, description: target.Description, allocator: mem.Allocator, nodes: []syntax.Node, digits, strings: []u8, messages: []diagnostic.Message, labels: []diagnostic.Label, notes: []string, pool: []u8) -> Check_Result {
 	result := Check_Result{}
-	if len(tokens) == 0 || len(raw) == 0 || len(nodes) == 0 || len(digits) == 0 || len(strings) == 0 || len(messages) == 0 || len(labels) == 0 || len(pool) == 0 {
+	if len(tokens) == 0 || len(raw) == 0 || len(nodes) == 0 || len(digits) == 0 || len(strings) == 0 || len(messages) == 0 || len(labels) == 0 || len(notes) == 0 || len(pool) == 0 {
 		result.error = .Bad_Input
 		return result
 	}
@@ -1143,6 +1153,7 @@ check_unit :: proc(snapshot: source.Snapshot, tokens: []parser.Input_Token, raw:
 		nodes = nodes,
 		messages = messages,
 		labels = labels,
+		notes = notes,
 		pool = pool,
 		digits = digits,
 		strings = strings,

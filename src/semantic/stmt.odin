@@ -482,9 +482,10 @@ check_type_switch_default :: proc(span, first: source.Span, messages: []diagnost
 	return drained(&state)
 }
 
-// Reports a `fallthrough` inside a type-switch case at the end of
-// the branch. Type-switch violations report `SEM021`. Borrows
-// caller diagnostic buffers for the call and retains nothing.
+// Reports a `fallthrough` inside a type-switch case zero-width at
+// the start of the branch. Type-switch violations report `SEM021`.
+// Borrows caller diagnostic buffers for the call and retains
+// nothing.
 @(require_results)
 check_type_switch_fallthrough :: proc(span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
 	state := name_check_state{messages = messages, labels = labels, text = text}

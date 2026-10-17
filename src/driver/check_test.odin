@@ -11,6 +11,7 @@ import "core:testing"
 check_case :: struct {
 	messages: [64]diagnostic.Message,
 	labels:   [64]diagnostic.Label,
+	notes:    [64]string,
 	pool:     [8192]u8,
 	nodes:    [512]syntax.Node,
 	digits:   [512]u8,
@@ -53,7 +54,7 @@ check_source :: proc(t: ^testing.T, c: ^check_case, text: string) -> (Check_Resu
 	if !testing.expect(t, !outlined.has_errors && !lexical.has_errors && !normalized.has_errors) {
 		return {}, false
 	}
-	result := check_unit(snapshot, c.input[:normalized.token_count], c.raw[:lexical.token_count], c.outline[:outlined.node_count], outlined, workspace, default_check_description(), context.allocator, c.nodes[:], c.digits[:], c.strings[:], c.messages[:], c.labels[:], c.pool[:])
+	result := check_unit(snapshot, c.input[:normalized.token_count], c.raw[:lexical.token_count], c.outline[:outlined.node_count], outlined, workspace, default_check_description(), context.allocator, c.nodes[:], c.digits[:], c.strings[:], c.messages[:], c.labels[:], c.notes[:], c.pool[:])
 	return result, true
 }
 
@@ -940,6 +941,147 @@ body_switch_tagless_clean :: proc(t: ^testing.T) {
 	testing.expect_value(t, result.error, Check_Error.None)
 	testing.expect_value(t, result.skipped, 0)
 	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+body_type_switch_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nValue :: union {int, string}\nf :: proc(u: Value) {\nswitch v in u {\ncase int:\n_ = v\ncase string:\n_ = v\n}\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.skipped, 0)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+body_type_switch_partial_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nValue :: union {int, string}\nf :: proc(u: Value) {\n#partial switch v in u {\ncase int:\n_ = v\n}\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.skipped, 0)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+body_type_switch_unhandled_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nValue :: union {int, string}\nf :: proc(u: Value) {\nswitch v in u {\ncase int:\n_ = v\n}\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM021")
+	testing.expect_value(t, c.messages[0].message, "Unhandled switch case: string")
+}
+
+@(test)
+body_type_switch_duplicate_reports :: proc(t: ^testing.T) {
+	c: check_case
+		result, ok := check_source(t, &c, "package main\nValue :: union {int, string}\nf :: proc(u: Value) {\nswitch v in u {\ncase int:\n_ = v\ncase int:\n_ = v\ncase string:\n_ = v\n}\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM021")
+	testing.expect_value(t, c.messages[0].message, "Duplicate type case 'int'")
+}
+
+@(test)
+body_type_switch_unknown_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nValue :: union {int, string}\nf :: proc(u: Value) {\nswitch v in u {\ncase int:\n_ = v\ncase f32:\n_ = v\ncase string:\n_ = v\n}\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM021")
+	testing.expect_value(t, c.messages[0].message, "Unknown variant type, got 'f32'")
+}
+
+@(test)
+body_type_switch_bad_tag_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nf :: proc(x: int) {\nswitch v in x {\ncase int:\n_ = v\n}\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM021")
+	testing.expect_value(t, c.messages[0].message, "Invalid type for this type switch expression, got 'int'")
+}
+
+@(test)
+body_type_switch_nil_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nValue :: union {int, string}\nf :: proc(u: Value) {\nswitch v in u {\ncase int:\n_ = v\ncase string:\n_ = v\ncase nil:\n_ = v\n}\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.skipped, 0)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+body_type_switch_binding_types :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nValue :: union {int, string}\nf :: proc(u: Value) {\nswitch v in u {\ncase int:\ny := v + 1\n_ = y\ncase string:\n_ = v\n}\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.skipped, 0)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+body_type_switch_fallthrough_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nValue :: union {int, string}\nf :: proc(u: Value) {\nswitch v in u {\ncase int:\nfallthrough\ncase string:\n_ = v\n}\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM021")
+	testing.expect_value(t, c.messages[0].message, "'fallthrough' statement not allowed within a type switch statement")
+}
+
+@(test)
+body_type_switch_expected_type_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nValue :: union {int, string}\nf :: proc(u: Value) {\nswitch v in u {\ncase 1:\n_ = v\ncase string:\n_ = v\n}\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 2)
+	testing.expect_value(t, c.messages[0].code, "SEM021")
+	testing.expect_value(t, c.messages[0].message, "Unhandled switch case: int")
+	testing.expect_value(t, c.messages[1].code, "SEM021")
+	testing.expect_value(t, c.messages[1].message, "Expected a type as a case, got 1")
+}
+
+@(test)
+body_type_switch_default_dup_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nValue :: union {int, string}\nf :: proc(u: Value) {\nswitch v in u {\ncase int:\n_ = v\ncase string:\n_ = v\ncase:\n_ = v\ncase:\n_ = v\n}\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM021")
+	testing.expect_value(t, c.messages[0].message, "Multiple default clauses")
 }
 
 @(test)

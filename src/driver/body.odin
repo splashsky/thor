@@ -67,6 +67,9 @@ Body_Walker :: struct {
 	dead:     bool,
 	loops:    int,
 	switches: int,
+	// Type-switch case-body depth: `fallthrough` reports inside
+	// type switches while value switches allow it.
+	type_switches: int,
 	reported: bool,
 	deferred: bool,
 }
@@ -606,7 +609,26 @@ body_walk_single :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax
 		}
 		return true
 	case .Type_Switch_Statement:
-		return false
+		if params_ok {
+			body_check_type_switch(walker, active, id, stmt, false)
+		} else {
+			return false
+		}
+		if walker.state.error != .None {
+			return false
+		}
+		return true
+	case .Control_Directive_Statement:
+		if !params_ok {
+			return false
+		}
+		if !body_check_directive(walker, active, id, stmt) {
+			return false
+		}
+		if walker.state.error != .None {
+			return false
+		}
+		return true
 	case .Return_Statement:
 		if walker.defers > 0 {
 			body_check_defer_return(walker, node.span)
@@ -1927,7 +1949,7 @@ body_check_labeled :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synt
 	#partial switch inner.kind {
 	case .For_Statement, .Range_For_Statement:
 		target = .Loop
-	case .Switch_Statement:
+	case .Switch_Statement, .Type_Switch_Statement:
 		target = .Switch
 	case .If_Statement, .When_Statement, .Block_Statement:
 		target = .Other
@@ -2098,6 +2120,23 @@ body_check_branch :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 	}
 	if label != 0 {
 		body_check_labeled_branch(walker, active, label, kind, node.span)
+		return
+	}
+	// `fallthrough` never runs inside a type switch: it reports
+	// zero-width at the start of the branch, matching the
+	// reference span.
+	if kind == .Fallthrough && walker.type_switches > 0 {
+		point := source.Span{node.span.file, node.span.start, node.span.start}
+		if point.end < point.start {
+			return
+		}
+		found, fall_error := semantic.check_type_switch_fallthrough(point, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if !body_fold_report(walker, found, fall_error) {
+			return
+		}
+		if !check_drain(state, found) {
+			return
+		}
 		return
 	}
 	found, branch_error := semantic.check_branch(kind, walker.loops > 0, walker.switches > 0, is_last, node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
@@ -2463,7 +2502,12 @@ body_check_iteration :: proc(walker: ^Body_Walker, active: []syntax.Node, id: sy
 // run at one deeper case depth; only the final statement
 // directly in the body counts for fallthrough placement.
 // Anything else fails so the caller keeps the unchecked path.
-body_walk_case :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.Node_ID) -> (tree: []semantic.Body_Stmt, ok: bool) {
+// Walks one case body in a child scope for findings: statements
+// check in order with the switch depth held, so unlabeled breaks
+// validate and diverge without leaking outward. A type-switch
+// binding declares in the case scope with its clause type before
+// the statements walk; value switches pass no binding.
+body_walk_case :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.Node_ID, bind_name: string, bind_span: source.Span, bind_type: semantic.Type_ID) -> (tree: []semantic.Body_Stmt, ok: bool) {
 	state := walker.state
 	node, node_ok := check_at(active, id)
 	if !node_ok {
@@ -2498,6 +2542,20 @@ body_walk_case :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.N
 		return nil, false
 	}
 	state.scope = walker.scope
+	if bind_type != 0 && len(bind_name) > 0 && bind_name != "_" {
+		if !body_note_name(walker, bind_name) {
+			return nil, false
+		}
+		symbol, symbol_error := semantic.artifact_symbol(state.artifact, bind_name, walker.scope, .Variable, 0, false, bind_span)
+		if symbol_error != .None || symbol == 0 {
+			state.error = .Artifact_Failure
+			return nil, false
+		}
+		if assign_error := semantic.artifact_assign_symbol_type(state.artifact, symbol, bind_type); assign_error != .None {
+			state.error = .Artifact_Failure
+			return nil, false
+		}
+	}
 	kids: [BODY_KIDS]syntax.Node_ID
 	count := body_child_ids(active, id, kids[:])
 	if count < 0 {
@@ -2539,11 +2597,384 @@ body_walk_case :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.N
 	return grown, true
 }
 
+// Checks one `#partial` control directive: only `#partial` over a
+// type switch walks, with exhaustiveness suppressed; anything
+// else keeps the unchecked path.
+body_check_directive :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.Node_ID, stmt: ^semantic.Body_Stmt) -> bool {
+	state := walker.state
+	node, node_ok := check_at(active, id)
+	if !node_ok {
+		return false
+	}
+	if node.kind != .Control_Directive_Statement {
+		return false
+	}
+	kids: [BODY_KIDS]syntax.Node_ID
+	count := body_child_ids(active, id, kids[:])
+	if count < 0 {
+		return false
+	}
+	name: syntax.Node_ID
+	inner: syntax.Node_ID
+	for i := 0; i < count; i += 1 {
+		child, child_ok := check_at(active, kids[i])
+		if !child_ok {
+			return false
+		}
+		#partial switch child.kind {
+		case .Operator:
+		case .Name:
+			if name != 0 {
+				return false
+			}
+			name = kids[i]
+		case:
+			if inner != 0 {
+				return false
+			}
+			inner = kids[i]
+		}
+	}
+	if name == 0 || inner == 0 {
+		return false
+	}
+	name_node, name_ok := check_at(active, name)
+	if !name_ok {
+		return false
+	}
+	directive, text_ok := check_node_text(state, name_node)
+	if !text_ok || directive != "partial" {
+		return false
+	}
+	inner_node, inner_ok := check_at(active, inner)
+	if !inner_ok || inner_node.kind != .Type_Switch_Statement {
+		return false
+	}
+	body_check_type_switch(walker, active, inner, stmt, true)
+	if state.error != .None {
+		return false
+	}
+	return true
+}
+
+// Checks one type switch: the initializer declares in the switch
+// scope, the tag resolves to a union type, each case item resolves
+// to a variant type or `nil`, and each case body walks with the
+// binding declared at its clause type. Single-type clauses bind
+// that type; anything else binds the union. The statement never
+// completes, and anything outside plain headers and case clauses
+// keeps the unchecked path.
+body_check_type_switch :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.Node_ID, stmt: ^semantic.Body_Stmt, partial: bool) {
+	state := walker.state
+	stmt^ = semantic.Body_Stmt{kind = .Plain}
+	node, node_ok := check_at(active, id)
+	if !node_ok {
+		return
+	}
+	if node.kind != .Type_Switch_Statement {
+		return
+	}
+	kids: [BODY_KIDS]syntax.Node_ID
+	count := body_child_ids(active, id, kids[:])
+	if count < 0 {
+		return
+	}
+	initializer: syntax.Node_ID
+	clause: syntax.Node_ID
+	body: syntax.Node_ID
+	seps := 0
+	for i := 0; i < count; i += 1 {
+		child, child_ok := check_at(active, kids[i])
+		if !child_ok {
+			return
+		}
+		if child.kind == .Operator {
+			if text, text_ok := check_node_text(state, child); text_ok && text == ";" {
+				seps += 1
+			}
+			continue
+		}
+		#partial switch child.kind {
+		case .Block_Statement, .Switch_Body:
+			if body != 0 {
+				return
+			}
+			body = kids[i]
+		case .Type_Switch_Clause:
+			if clause != 0 {
+				return
+			}
+			clause = kids[i]
+		case:
+			if seps == 0 {
+				if initializer != 0 {
+					return
+				}
+				initializer = kids[i]
+			} else {
+				return
+			}
+		}
+	}
+	if clause == 0 || body == 0 {
+		return
+	}
+	clause_kids: [BODY_KIDS]syntax.Node_ID
+	clause_count := body_child_ids(active, clause, clause_kids[:])
+	if clause_count < 0 {
+		return
+	}
+	binding: syntax.Node_ID
+	tagged: syntax.Node_ID
+	for i := 0; i < clause_count; i += 1 {
+		child, child_ok := check_at(active, clause_kids[i])
+		if !child_ok {
+			return
+		}
+		if child.kind == .Operator {
+			continue
+		}
+		if binding == 0 {
+			binding = clause_kids[i]
+		} else if tagged == 0 {
+			tagged = clause_kids[i]
+		} else {
+			return
+		}
+	}
+	if binding == 0 || tagged == 0 {
+		return
+	}
+	binding_node, binding_ok := check_at(active, binding)
+	if !binding_ok {
+		return
+	}
+	if binding_node.kind == .Expression_List {
+		names: [BODY_KIDS]syntax.Node_ID
+		if body_expr_ids(active, binding, names[:]) != 1 {
+			return
+		}
+		binding = names[0]
+		binding_node, binding_ok = check_at(active, binding)
+		if !binding_ok {
+			return
+		}
+	}
+	if binding_node.kind != .Name && binding_node.kind != .Identifier_Expression {
+		return
+	}
+	bind_name, bind_ok := check_node_text(state, binding_node)
+	if !bind_ok || len(bind_name) == 0 {
+		return
+	}
+	saved_scope := walker.scope
+	saved_declared := len(walker.declared)
+	if !body_open_scope(walker) {
+		return
+	}
+	state.scope = walker.scope
+	done := false
+	defer if !done {
+		walker.scope = saved_scope
+		state.scope = saved_scope
+		if len(walker.declared) > saved_declared {
+			resize(&walker.declared, saved_declared)
+		}
+	}
+	if initializer != 0 {
+		init_node, init_ok := check_at(active, initializer)
+		if !init_ok {
+			return
+		}
+		#partial switch init_node.kind {
+		case .Local_Declaration:
+			body_check_local(walker, active, initializer)
+		case .Assignment_Statement:
+			body_check_assign(walker, active, initializer)
+		case .Expression_Statement:
+			body_check_expr(walker, active, initializer)
+		case:
+			return
+		}
+		if state.error != .None {
+			return
+		}
+	}
+	tag_values: [BODY_KIDS]syntax.Node_ID
+	if body_expr_ids(active, tagged, tag_values[:]) != 1 {
+		return
+	}
+	evaluated := check_eval(state, tag_values[0], walker.scratch)
+	if !body_fold_value(walker, evaluated) {
+		return
+	}
+	tag_node, tag_ok := check_at(active, tag_values[0])
+	if !tag_ok {
+		return
+	}
+	tag_type := evaluated.operand.type
+	if tag_type == 0 {
+		return
+	}
+	clauses: [BODY_KIDS]syntax.Node_ID
+	clause_total := 0
+	body_node, body_ok := check_at(active, body)
+	if !body_ok {
+		return
+	}
+	if body_node.kind != .Switch_Body && body_node.kind != .Block_Statement {
+		return
+	}
+	raw_kids: [BODY_KIDS]syntax.Node_ID
+	raw_count := body_child_ids(active, body, raw_kids[:])
+	if raw_count < 0 {
+		return
+	}
+	for i := 0; i < raw_count; i += 1 {
+		clause_node, clause_node_ok := check_at(active, raw_kids[i])
+		if !clause_node_ok {
+			return
+		}
+		if clause_node.kind == .Operator {
+			continue
+		}
+		if clause_node.kind != .Case_Clause {
+			return
+		}
+		if clause_total >= BODY_KIDS {
+			return
+		}
+		clauses[clause_total] = raw_kids[i]
+		clause_total += 1
+	}
+	switch_cases: [BODY_KIDS]semantic.Type_Switch_Case
+	case_count := 0
+	clause_bodies: [BODY_KIDS]syntax.Node_ID
+	clause_types: [BODY_KIDS]semantic.Type_ID
+	has_default := false
+	first_default := source.Span{}
+	for i := 0; i < clause_total; i += 1 {
+		values_id, values_ok := body_clause_values(active, clauses[i])
+		if !values_ok {
+			return
+		}
+		case_body, body_found := body_clause_body(active, clauses[i])
+		if !body_found {
+			return
+		}
+		clause_bodies[i] = case_body
+		clause_types[i] = tag_type
+		if values_id == 0 {
+			clause_span_node, clause_span_ok := check_at(active, clauses[i])
+			if !clause_span_ok {
+				return
+			}
+			if has_default {
+				found, default_error := semantic.check_type_switch_default(clause_span_node.span, first_default, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+				if !body_fold_report(walker, found, default_error) {
+					return
+				}
+				if !check_drain(state, found) {
+					return
+				}
+			} else {
+				first_default = clause_span_node.span
+			}
+			has_default = true
+			continue
+		}
+		items: [BODY_KIDS]syntax.Node_ID
+		item_count := body_expr_ids(active, values_id, items[:])
+		if item_count <= 0 {
+			return
+		}
+		for j := 0; j < item_count; j += 1 {
+			if case_count >= BODY_KIDS {
+				return
+			}
+			item, clause, include := body_case_item_type(walker, active, items[j], bind_name, tag_type)
+			if state.error != .None || walker.deferred {
+				return
+			}
+			if item_count == 1 {
+				clause_types[i] = clause
+			}
+			if !include {
+				continue
+			}
+			switch_cases[case_count] = item
+			case_count += 1
+		}
+	}
+	found, switch_error := semantic.check_type_switch(state.artifact, tag_type, tag_node.span, node.span, switch_cases[:case_count], partial, state.description, walker.scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	if !body_fold_report(walker, found, switch_error) {
+		return
+	}
+	if !check_drain(state, found) {
+		return
+	}
+	saved_switches := walker.type_switches
+	walker.type_switches += 1
+	defer walker.type_switches = saved_switches
+	for i := 0; i < clause_total; i += 1 {
+		_, tree_ok := body_walk_case(walker, active, clause_bodies[i], bind_name, binding_node.span, clause_types[i])
+		if state.error != .None {
+			return
+		}
+		if !tree_ok {
+			return
+		}
+	}
+	walker.scope = saved_scope
+	state.scope = saved_scope
+	if len(walker.declared) > saved_declared {
+		resize(&walker.declared, saved_declared)
+	}
+	done = true
+}
+
+// Resolves one type-switch case item: `nil` answers the union
+// type for the clause, resolved types answer themselves, and
+// unresolvable shapes answer an expected-type item with their
+// source spelling. Undeclared names defer forward references or
+// report through the use entry and stay excluded.
+body_case_item_type :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.Node_ID, bind_name: string, tag_type: semantic.Type_ID) -> (item: semantic.Type_Switch_Case, clause: semantic.Type_ID, include: bool) {
+	state := walker.state
+	node, node_ok := check_at(active, id)
+	if !node_ok {
+		return {}, tag_type, false
+	}
+	spelling, text_ok := check_node_text(state, node)
+	if !text_ok {
+		return {}, tag_type, false
+	}
+	if spelling == "nil" {
+		return semantic.Type_Switch_Case{spelling = "nil", span = node.span, kind = .Nil}, tag_type, true
+	}
+	resolved, resolve_error := resolve_type(state.artifact, walker.scope, state.snapshot, active, id)
+	if resolve_error == .None && resolved.spec == 0 && resolved.pattern != 0 {
+		return semantic.Type_Switch_Case{type = resolved.pattern, span = node.span, spelling = resolved.spelling, kind = .Type}, resolved.pattern, true
+	}
+	if resolve_error == .Undeclared_Name {
+		if check_defer_name(state, bind_name, resolved.missing_name) {
+			walker.deferred = true
+			return {}, tag_type, false
+		}
+		body_report_use(walker, resolved.missing_name, resolved.missing_span)
+		return {}, tag_type, false
+	}
+	if resolve_error == .Artifact_Failure {
+		state.error = .Artifact_Failure
+		return {}, tag_type, false
+	}
+	return semantic.Type_Switch_Case{span = node.span, spelling = spelling, kind = .Other}, tag_type, true
+}
+
 // Checks one `switch` statement: the initializer declares in the
 // switch scope, the tag answers check_switch with every case
 // value, and each case body walks for findings and completion.
-// Only valued switches check; type switches and anything outside
-// plain headers and case clauses keep the unchecked path.
+// Only valued switches check; anything outside plain headers and
+// case clauses keeps the unchecked path.
 body_check_switch :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.Node_ID, stmt: ^semantic.Body_Stmt) {
 	state := walker.state
 	stmt^ = semantic.Body_Stmt{kind = .Plain}
@@ -2783,7 +3214,7 @@ body_check_switch :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 		return
 	}
 	for i := 0; i < clause_count; i += 1 {
-		tree, tree_ok := body_walk_case(walker, active, clause_bodies[i])
+		tree, tree_ok := body_walk_case(walker, active, clause_bodies[i], "", {}, 0)
 		if state.error != .None {
 			return
 		}

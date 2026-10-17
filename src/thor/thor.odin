@@ -79,14 +79,15 @@ parse_arguments :: proc(args: []string) -> (parsed: Arguments, error: Argument_E
 // broke ("snapshot", "allocate", "workspace", "lex", "normalize",
 // "outline", "discharge", "check") and is empty otherwise. The
 // outline copy survives discharge (which reuses its node buffer)
-// for the declaration check pass; the label and text pools back
-// findings that compose message text. The bundle is valid until
-// `check_free`.
+// for the declaration check pass; the label, note, and text pools
+// back findings that compose message text. The bundle is valid
+// until `check_free`.
 Check_Bundle :: struct {
 	snapshot:      source.Snapshot,
 	messages:      []diagnostic.Message,
 	outline_copy:  []syntax.Node,
 	check_labels:  []diagnostic.Label,
+	check_notes:   []string,
 	check_pool:    []u8,
 	finding_count: int,
 	has_errors:    bool,
@@ -110,6 +111,9 @@ check_free :: proc(bundle: ^Check_Bundle) {
 	}
 	if bundle.check_labels != nil {
 		delete(bundle.check_labels, bundle.allocator)
+	}
+	if bundle.check_notes != nil {
+		delete(bundle.check_notes, bundle.allocator)
 	}
 	if bundle.check_pool != nil {
 		delete(bundle.check_pool, bundle.allocator)
@@ -243,10 +247,14 @@ check_text :: proc(name, text: string, allocator: mem.Allocator) -> Check_Bundle
 	// driver owns the semantic pass and appends ordered findings.
 	if !result.has_errors && result.complete {
 		check_labels := make([]diagnostic.Label, 4096, allocator)
+		check_notes := make([]string, 4096, allocator)
 		check_pool := make([]u8, 262144, allocator)
-		if check_labels == nil || check_pool == nil {
+		if check_labels == nil || check_notes == nil || check_pool == nil {
 			if check_labels != nil {
 				delete(check_labels, allocator)
+			}
+			if check_notes != nil {
+				delete(check_notes, allocator)
 			}
 			if check_pool != nil {
 				delete(check_pool, allocator)
@@ -255,8 +263,9 @@ check_text :: proc(name, text: string, allocator: mem.Allocator) -> Check_Bundle
 			return bundle
 		}
 		bundle.check_labels = check_labels
+		bundle.check_notes = check_notes
 		bundle.check_pool = check_pool
-		checked := driver.check_unit(snapshot, input[:normalized.token_count], raw[:lexical.token_count], bundle.outline_copy, outlined, workspace, driver.default_check_description(), allocator, nodes, digits, literals, messages[check_tail:], check_labels, check_pool)
+		checked := driver.check_unit(snapshot, input[:normalized.token_count], raw[:lexical.token_count], bundle.outline_copy, outlined, workspace, driver.default_check_description(), allocator, nodes, digits, literals, messages[check_tail:], check_labels, check_notes, check_pool)
 		if checked.error != .None {
 			bundle.tool_failure = "check"
 			return bundle

@@ -248,7 +248,7 @@ the item, repeated types and `nil` report against the first, and
 uncovered variants report at the switch unless partial, with the
 exhaustiveness finding before item findings; second type-switch
 defaults report capitalized against the first, and type-switch
-`fallthrough` reports at the branch end. Labeled
+`fallthrough` reports zero-width at the branch start. Labeled
 branches resolve against the driver-supplied target, with scope
 names that are not labels and non-loop continue targets
 reported, while missing names stay for the ordinary use entry;

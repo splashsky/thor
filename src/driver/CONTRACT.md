@@ -93,12 +93,20 @@ inherit completion. Switches check the header, unwrapped from
 its value wrapper, in source order in a dedicated scope, then
 walk each case body one scope deeper: case values convert
 through the semantic switch entry with duplicates and extra
-defaults reported there, fallthrough keeps only non-final cases
-open, and type switches stay silent. A switch completes only
-with a default and every case completing. Labeled statements
+defaults reported there, and fallthrough keeps only non-final
+cases open. A switch completes only with a default and every
+case completing. Type switches check the header in source order
+in a dedicated scope, then resolve each case item to a variant
+type or `nil` through the semantic type-switch entry with
+unknown variants, repeats, and uncovered variants reported
+there; each case body walks one scope deeper with the binding
+declared at its clause type, `fallthrough` reports, and the
+statement never completes. `#partial` over a type switch walks
+with exhaustiveness suppressed; other control directives keep
+the unchecked path. Labeled statements
 declare the label, report repeats and blank names, and walk the
-attached loop, switch, conditional, or block with the label
-pushed; other attachments keep the unchecked path. A labeled
+attached loop, switch, type switch, conditional, or block with
+the label pushed; other attachments keep the unchecked path. A labeled
 block walks in a child scope, so its declarations stay inside,
 and it never diverges the outer walk: statements after the block
 always run again. Labeled breaks and continues resolve
@@ -429,8 +437,9 @@ which is why this package imports `core:mem`: the artifact, its
 declaration descriptors, and the checker scratch all allocate from the
 caller allocator and destroy before return on every path, including
 tool failures. The caller retains the outline nodes (discharge reuses
-its own buffers) and lends parse, decode, message, label, and text
-pools; findings copy out in source order per the diagnostics contract
+its own buffers) and lends parse, decode, message, label, note,
+and text pools; findings copy out in source order per the
+diagnostics contract
 and the pass never retains them. Checker scratch rides a
 declaration-local 64KB stack arena rather than the shared heap:
 constant folding runs `big` temporaries, and sharing the heap lets
@@ -467,7 +476,11 @@ aggregate over one member scope holding a variable symbol per
 named field, with field types resolved recursively; parameterized,
 where-claused, and tagged aggregates, `using` and unnamed fields,
 defaulted fields, duplicate names, and `$` variables fail the
-shape without findings. Dotted selections with one base and one
+shape without findings. Union literals resolve to an aggregate
+over one member scope holding a blank variable symbol per
+variant type, with variant types resolved recursively;
+parameterized, where-claused, and tagged unions fail the shape
+without findings. Dotted selections with one base and one
 name answer through the semantic field checker, so missing-field
 findings surface at the selection span; arrow selections and other
 shapes stay unchecked. Slices with one colon and at most one bound

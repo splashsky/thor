@@ -484,6 +484,8 @@ resolve_node :: proc(resolver: ^Resolver, id: syntax.Node_ID, depth: int) -> (pa
 		return mapping, 0
 	case .Struct_Type:
 		return resolve_struct_type(resolver, id, depth)
+	case .Union_Type:
+		return resolve_union_type(resolver, id, depth)
 	case:
 		return resolve_fail(resolver)
 	}
@@ -552,6 +554,75 @@ resolve_struct_type :: proc(resolver: ^Resolver, id: syntax.Node_ID, depth: int)
 		return 0, 0
 	}
 	return structure, 0
+}
+
+// Resolves a `union {...}` literal to an aggregate type over one
+// member scope holding a blank variable symbol per variant type.
+// Variant types resolve recursively, so nested aggregates work.
+// Parameterized, where-claused, and tagged unions fail the shape
+// without findings, like the struct path.
+@(private="package", require_results)
+resolve_union_type :: proc(resolver: ^Resolver, id: syntax.Node_ID, depth: int) -> (pattern, spec: semantic.Type_ID) {
+	if resolve_has_poly(resolver.nodes, id, 0) {
+		return resolve_fail(resolver)
+	}
+	children, count, children_ok := resolve_children(resolver.nodes, id)
+	if !children_ok {
+		return resolve_fail(resolver)
+	}
+	list: syntax.Node_ID
+	for i := 0; i < count; i += 1 {
+		child, child_ok := resolve_at(resolver.nodes, children[i])
+		if !child_ok {
+			return resolve_fail(resolver)
+		}
+		#partial switch child.kind {
+		case .Operator:
+		case .Field_List:
+			if list != 0 {
+				return resolve_fail(resolver)
+			}
+			list = children[i]
+		case:
+			return resolve_fail(resolver)
+		}
+	}
+	if list == 0 {
+		return resolve_fail(resolver)
+	}
+	members, scope_error := semantic.artifact_scope(resolver.artifact, resolver.scope, .Block)
+	if scope_error != .None || members == 0 {
+		resolver.error = .Artifact_Failure
+		return 0, 0
+	}
+	items, item_count, items_ok := resolve_children(resolver.nodes, list)
+	if !items_ok {
+		return resolve_fail(resolver)
+	}
+	for i := 0; i < item_count; i += 1 {
+		item, item_ok := resolve_at(resolver.nodes, items[i])
+		if !item_ok || item.kind == .Operator {
+			return resolve_fail(resolver)
+		}
+		variant, variant_spec := resolve_node(resolver, items[i], depth + 1)
+		if resolver.error != .None || variant_spec != 0 || variant == 0 {
+			if resolver.error == .None {
+				resolver.error = .Unsupported_Shape
+			}
+			return 0, 0
+		}
+		_, symbol_error := semantic.artifact_symbol(resolver.artifact, "_", members, .Variable, variant, false, item.span)
+		if symbol_error != .None {
+			resolver.error = .Artifact_Failure
+			return 0, 0
+		}
+	}
+	made, made_error := semantic.artifact_union(resolver.artifact, members)
+	if made_error != .None || made == 0 {
+		resolver.error = .Artifact_Failure
+		return 0, 0
+	}
+	return made, 0
 }
 
 // Answers the field list of a struct literal: exactly one brace
