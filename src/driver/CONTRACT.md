@@ -505,7 +505,12 @@ the default `int`), evaluated explicit values, duplicate-member
 (`SEM028`) and non-integer-base (`SEM029`) findings, and checked
 entries, deferring values that name sibling members; anything else
 falls through to value checking. Body `::` enum values declare
-through the same entry in the body scope. Undeclared type names defer when the
+through the same entry in the body scope. A colon between a typed
+declaration's type and value regions binds a typed constant, which
+checks with constant requirements; bare procedure names keep the
+unchecked variable path. Concluded constants record their value by
+symbol, so later uses answer the constant (untyped ones staying
+untyped), with shadowing safe through unique symbols. Undeclared type names defer when the
 name is declared but still untyped, and report otherwise.
 Non-generic procedure literals check return completion: valued
 procedures with unnamed single results must return on every

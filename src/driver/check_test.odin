@@ -2012,6 +2012,110 @@ body_generic_int_assign_reports :: proc(t: ^testing.T) {
 }
 
 @(test)
+body_const_typed_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nY: int : 5\nX: int : Y\nmain :: proc() {\n_ = X\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+body_const_typed_mismatch_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nX: string : Y\nY: int : 5\nmain :: proc() {\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 2)
+	testing.expect_value(t, c.messages[0].code, "SEM016")
+	testing.expect_value(t, c.messages[0].message, "Cannot assign 'Y' of type 'int' to 'string'")
+	testing.expect_value(t, c.messages[1].code, "SEM016")
+	testing.expect_value(t, c.messages[1].message, "Cannot assign value 'Y' of type 'int' to 'string' in a constant declaration")
+}
+
+@(test)
+body_const_propagates :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nY :: 5\nf :: proc() {\nx: u8 = Y\n_ = x\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+body_const_chained_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nA :: 3\nB :: A + 1\nf :: proc() {\nx: u8 = B\n_ = x\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+body_const_proc_binding_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\napply :: proc(x: int) -> int {\nreturn x\n}\nF: proc(int) -> int : apply\nmain :: proc() {\n_ = F\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+body_const_nonconstant_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\ny := 5\nX: string : y\nmain :: proc() {\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 2)
+	testing.expect_value(t, c.messages[0].code, "SEM016")
+	testing.expect_value(t, c.messages[0].message, "Cannot assign 'y' of type 'int' to 'string'")
+	testing.expect_value(t, c.messages[1].code, "SEM016")
+	testing.expect_value(t, c.messages[1].message, "'y' is not a compile-time known constant")
+}
+
+@(test)
+body_const_untyped_into_typed_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\ny :: 5\nX: string : y\nmain :: proc() {\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 2)
+	testing.expect_value(t, c.messages[0].code, "SEM016")
+	testing.expect_value(t, c.messages[0].message, "Cannot assign 'y' of type 'untyped integer' to 'string'")
+	testing.expect_value(t, c.messages[1].code, "SEM016")
+	testing.expect_value(t, c.messages[1].message, "Cannot convert 'y' to 'string' from 'untyped integer', got 5")
+}
+
+@(test)
+body_const_body_scope_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nf :: proc() {\nY :: 5\nX: string : Y\n_ = X\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 2)
+	testing.expect_value(t, c.messages[0].code, "SEM016")
+	testing.expect_value(t, c.messages[0].message, "Cannot assign 'Y' of type 'untyped integer' to 'string'")
+	testing.expect_value(t, c.messages[1].code, "SEM016")
+	testing.expect_value(t, c.messages[1].message, "Cannot convert 'Y' to 'string' from 'untyped integer', got 5")
+}
+
+@(test)
 body_untyped_nil_reports :: proc(t: ^testing.T) {
 	c: check_case
 	result, ok := check_source(t, &c, "package main\nf :: proc() {\nx := nil\n_ = x\n}\n")

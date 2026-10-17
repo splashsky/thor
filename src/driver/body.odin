@@ -1084,6 +1084,7 @@ body_check_local :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax
 	if found > 0 && check_error_reported(state, found) {
 		walker.reported = true
 	}
+	record_value := is_const && found == 0 && value_count == 1 && !evaluated_poisoned[0] && !evaluated_nil[0] && evaluated[0].constant != 0
 	for i := 0; i < name_count; i += 1 {
 		name_node, _ := check_at(active, name_kids[i])
 		name_text, _ := check_node_text(state, name_node)
@@ -1095,7 +1096,12 @@ body_check_local :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax
 			state.error = .Artifact_Failure
 			return
 		}
-		_ = symbol
+		if record_value {
+			check_record_const(state, symbol, declared, evaluated[0].constant)
+			if state.error != .None {
+				return
+			}
+		}
 		if i < len(declare_types) && declare_types[i] != 0 {
 			if assign_error := semantic.artifact_assign_symbol_type(state.artifact, symbol, declare_types[i]); assign_error != .None {
 				state.error = .Artifact_Failure

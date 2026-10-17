@@ -65,7 +65,7 @@ CHECK_WIRE_TEXT     :: 8192
 Check_Form :: enum {
 	Unsupported,
 	Infer,    // `:=`
-	Constant, // `::`
+	Constant, // `::`, or `:` type `:` value for a typed constant
 	Typed,    // `:` with a type and a value
 	Zero,     // `:` with a type and no value
 }
@@ -134,6 +134,7 @@ Check_State :: struct {
 	symbols:     []semantic.Symbol_ID,
 	done:        []bool,
 	generics:    []Generic_Sig,
+	const_values: map[semantic.Symbol_ID]semantic.Operand,
 	error:       Check_Error,
 	wire_messages: [CHECK_WIRE_MESSAGES]diagnostic.Message,
 	wire_labels:   [CHECK_WIRE_LABELS]diagnostic.Label,
@@ -246,6 +247,8 @@ check_form :: proc(state: ^Check_State, id: syntax.Node_ID) -> (decl: Check_Decl
 		}
 		if !decl.has_value {
 			form = .Zero
+		} else if check_const_colon(state, type_region.tokens, value_region.tokens) {
+			form = .Constant
 		}
 	}
 	name_text, name_ok := check_node_text(state, name)
@@ -260,10 +263,74 @@ check_form :: proc(state: ^Check_State, id: syntax.Node_ID) -> (decl: Check_Decl
 	return decl, true
 }
 
+// Records one concluded constant's value for later uses: the
+// declared type for typed constants, zero for untyped ones (which
+// stay untyped at every use, matching the reference). Symbols are
+// unique per declaration, so shadowing needs no invalidation: lookup
+// always returns the innermost symbol with its own entry. Records
+// only when the declaration itself reported nothing.
+@(private="package")
+check_record_const :: proc(state: ^Check_State, symbol: semantic.Symbol_ID, type: semantic.Type_ID, constant: semantic.Constant_ID) {
+	if symbol == 0 || constant == 0 {
+		return
+	}
+	if state.const_values == nil {
+		state.const_values = make(map[semantic.Symbol_ID]semantic.Operand, 64, state.allocator)
+		if state.const_values == nil {
+			state.error = .Capacity
+			return
+		}
+	}
+	state.const_values[symbol] = semantic.Operand{type = type, constant = constant}
+}
+
+// Reports whether a value root is a bare identifier resolving to a
+// named procedure in scope.
+@(private="package", require_results)
+check_names_procedure :: proc(state: ^Check_State, root: syntax.Node_ID) -> bool {
+	node, node_ok := check_at(state.active, root)
+	if !node_ok || node.kind != .Identifier_Expression {
+		return false
+	}
+	name, text_ok := check_node_text(state, node)
+	if !text_ok || len(name) == 0 {
+		return false
+	}
+	found, lookup_error := semantic.lookup_name(state.artifact, state.scope, name)
+	if lookup_error != .None || found == 0 {
+		return false
+	}
+	kind, kind_error := semantic.symbol_kind(state.artifact, found)
+	if kind_error != .None {
+		return false
+	}
+	return kind == .Procedure
+}
+
+// Reports whether a colon token separates a typed declaration's type
+// and value regions: `X: T : V` binds a typed constant, while
+// `x: T = v` binds a variable. Only the gap between the regions is
+// scanned, so colons inside compound types never match.
+@(private="package", require_results)
+check_const_colon :: proc(state: ^Check_State, type_range, value_range: syntax.Token_Range) -> bool {
+	start := int(type_range.end)
+	end := int(value_range.start)
+	if start < 0 || end > len(state.tokens) || start >= end {
+		return false
+	}
+	for i in start..<end {
+		if state.tokens[i].kind == .Colon {
+			return true
+		}
+	}
+	return false
+}
+
 // Reads the declaration operator from the tokens after the last name:
 // adjacent `Colon Assign` infers, adjacent `Colon Colon` fixes a
 // constant, and a bare leading `Colon` takes an explicit type (with or
-// without a value; the regions decide). A leading `Assign` is an
+// without a value; the regions decide, promoting a type/value
+// separating colon to a typed constant). A leading `Assign` is an
 // assignment, not a declaration.
 @(private="package", require_results)
 check_operator :: proc(state: ^Check_State, decl, name: syntax.Node) -> Check_Form {
@@ -626,6 +693,9 @@ check_ident :: proc(state: ^Check_State, node: syntax.Node, spelling: string) ->
 	if lookup_error != .None {
 		state.error = .Artifact_Failure
 		return {ok = false}
+	}
+	if stored, stored_ok := state.const_values[found]; stored_ok {
+		return Check_Value{operand = stored, spelling = spelling, folded = check_folded(state, stored.constant), name = text, ok = true}
 	}
 	type, type_error := semantic.symbol_type(state.artifact, found)
 	if type_error != .None {
@@ -1303,6 +1373,17 @@ check_one :: proc(state: ^Check_State, index: int) -> Check_Step {
 	if !parse_ok {
 		return .Skipped
 	}
+	if is_const && decl.has_type && check_names_procedure(state, root) {
+		// Typed constants bound to a bare procedure name keep the
+		// unchecked variable path, symbol kind included: procedure
+		// bindings have no constant form yet, and checking here
+		// would false-positive on valid programs.
+		is_const = false
+		if kind_error := semantic.artifact_assign_symbol_kind(state.artifact, state.symbols[index], .Variable); kind_error != .None {
+			state.error = .Artifact_Failure
+			return .Skipped
+		}
+	}
 	if decl.form != .Typed {
 		handled, generic_status := generic_declare(state, index, root, scratch)
 		if handled {
@@ -1340,6 +1421,12 @@ check_one :: proc(state: ^Check_State, index: int) -> Check_Step {
 	}
 	if !check_drain(state, found) {
 		return .Skipped
+	}
+	if found == 0 && is_const && !value.poisoned && !value.deferred && !value.is_nil && value.operand.constant != 0 {
+		check_record_const(state, state.symbols[index], declared, value.operand.constant)
+		if state.error != .None {
+			return .Skipped
+		}
 	}
 	if types[0] != 0 {
 		if assign_error := semantic.artifact_assign_symbol_type(state.artifact, state.symbols[index], types[0]); assign_error != .None {
@@ -1449,6 +1536,9 @@ check_unit :: proc(snapshot: source.Snapshot, tokens: []parser.Input_Token, raw:
 		pool = pool,
 		digits = digits,
 		strings = strings,
+	}
+	defer if state.const_values != nil {
+		delete(state.const_values)
 	}
 	file_id: syntax.Node_ID
 	for node, i in state.outline[:state.node_count] {
