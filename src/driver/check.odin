@@ -825,6 +825,8 @@ check_eval :: proc(state: ^Check_State, id: syntax.Node_ID, scratch: mem.Allocat
 		return check_generic_call(state, node, id, scratch)
 	case .Index_Expression:
 		return check_index_expr(state, node, id, scratch)
+	case .Selector_Expression:
+		return check_select_expr(state, node, id, scratch)
 	case:
 		return {ok = false}
 	}

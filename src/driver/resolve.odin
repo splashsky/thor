@@ -482,9 +482,191 @@ resolve_node :: proc(resolver: ^Resolver, id: syntax.Node_ID, depth: int) -> (pa
 			return 0, 0
 		}
 		return mapping, 0
+	case .Struct_Type:
+		return resolve_struct_type(resolver, id, depth)
 	case:
 		return resolve_fail(resolver)
 	}
+}
+
+// Reports whether a type subtree declares a `$` variable. Struct
+// fields never mint: polymorphic aggregates stay outside generic
+// signatures, so any `$` fails the struct shape without findings.
+@(private="package")
+resolve_has_poly :: proc(nodes: []syntax.Node, id: syntax.Node_ID, depth: int) -> bool {
+	if depth > RESOLVE_DEPTH {
+		return true
+	}
+	node, node_ok := resolve_at(nodes, id)
+	if !node_ok {
+		return true
+	}
+	if node.kind == .Polymorphic_Type {
+		return true
+	}
+	children, count, children_ok := resolve_children(nodes, id)
+	if !children_ok {
+		return true
+	}
+	for i := 0; i < count; i += 1 {
+		if resolve_has_poly(nodes, children[i], depth + 1) {
+			return true
+		}
+	}
+	return false
+}
+
+// Resolves a `struct {...}` literal to an aggregate type over one
+// member scope holding a variable symbol per named field. Field
+// types resolve recursively, so nested aggregates work; a trailing
+// literal tag rides along unexamined. Parameterized, where-claused,
+// and tagged aggregates, `using` and unnamed fields, defaulted
+// fields, duplicate names, and `$` variables fail the shape without
+// findings.
+@(private="package", require_results)
+resolve_struct_type :: proc(resolver: ^Resolver, id: syntax.Node_ID, depth: int) -> (pattern, spec: semantic.Type_ID) {
+	if resolve_has_poly(resolver.nodes, id, 0) {
+		return resolve_fail(resolver)
+	}
+	fields, fields_ok := resolve_struct_fields(resolver, id)
+	if !fields_ok {
+		return resolve_fail(resolver)
+	}
+	members, scope_error := semantic.artifact_scope(resolver.artifact, resolver.scope, .Block)
+	if scope_error != .None || members == 0 {
+		resolver.error = .Artifact_Failure
+		return 0, 0
+	}
+	items, count, items_ok := resolve_children(resolver.nodes, fields)
+	if !items_ok {
+		return resolve_fail(resolver)
+	}
+	for i := 0; i < count; i += 1 {
+		if !resolve_struct_field(resolver, items[i], members, depth) {
+			return 0, 0
+		}
+	}
+	structure, struct_error := semantic.artifact_struct(resolver.artifact, members)
+	if struct_error != .None || structure == 0 {
+		resolver.error = .Artifact_Failure
+		return 0, 0
+	}
+	return structure, 0
+}
+
+// Answers the field list of a struct literal: exactly one brace
+// region holding the declarations, with no parameter list, where
+// clause, or aggregate tags. Anything else fails the shape.
+@(private="package", require_results)
+resolve_struct_fields :: proc(resolver: ^Resolver, id: syntax.Node_ID) -> (fields: syntax.Node_ID, ok: bool) {
+	children, count, children_ok := resolve_children(resolver.nodes, id)
+	if !children_ok {
+		return 0, false
+	}
+	found: syntax.Node_ID
+	for i := 0; i < count; i += 1 {
+		child, child_ok := resolve_at(resolver.nodes, children[i])
+		if !child_ok {
+			return 0, false
+		}
+		#partial switch child.kind {
+		case .Operator, .Type_Region:
+			continue
+		case .Field_List:
+			if found != 0 {
+				return 0, false
+			}
+			found = children[i]
+		case:
+			return 0, false
+		}
+	}
+	if found == 0 {
+		return 0, false
+	}
+	return found, true
+}
+
+// Resolves one struct field declaration into the member scope: one
+// variable symbol per name sharing the resolved field type. Names
+// arrive as a name list, the type follows the colon, and an optional
+// trailing literal tag is ignored.
+@(private="package", require_results)
+resolve_struct_field :: proc(resolver: ^Resolver, list: syntax.Node_ID, members: semantic.Scope_ID, depth: int) -> bool {
+	node, node_ok := resolve_at(resolver.nodes, list)
+	if !node_ok || node.kind != .Field_Declaration {
+		return false
+	}
+	children, count, children_ok := resolve_children(resolver.nodes, list)
+	if !children_ok {
+		return false
+	}
+	names: syntax.Node_ID
+	field_type: syntax.Node_ID
+	extra := 0
+	for i := 0; i < count; i += 1 {
+		child, child_ok := resolve_at(resolver.nodes, children[i])
+		if !child_ok {
+			return false
+		}
+		#partial switch child.kind {
+		case .Operator:
+			text, text_ok := resolve_text(resolver, child)
+			if !text_ok || text != ":" {
+				return false
+			}
+		case .Name_List:
+			if names != 0 {
+				return false
+			}
+			names = children[i]
+		case .Literal_Expression:
+			extra += 1
+		case:
+			if field_type != 0 {
+				return false
+			}
+			field_type = children[i]
+		}
+	}
+	if names == 0 || field_type == 0 || extra > 1 {
+		return false
+	}
+	type, type_spec := resolve_node(resolver, field_type, depth + 1)
+	if resolver.error != .None || type_spec != 0 || type == 0 {
+		if resolver.error == .None {
+			resolver.error = .Unsupported_Shape
+		}
+		return false
+	}
+	name_kids, name_count, names_ok := resolve_children(resolver.nodes, names)
+	if !names_ok || name_count == 0 {
+		return false
+	}
+	for i := 0; i < name_count; i += 1 {
+		name_node, name_ok := resolve_at(resolver.nodes, name_kids[i])
+		if !name_ok || name_node.kind != .Name {
+			return false
+		}
+		name, text_ok := resolve_text(resolver, name_node)
+		if !text_ok || len(name) == 0 {
+			return false
+		}
+		existing, lookup_error := semantic.lookup_name(resolver.artifact, members, name)
+		if lookup_error == .None && existing != 0 {
+			return false
+		}
+		if lookup_error != .None && lookup_error != .Unresolved {
+			resolver.error = .Artifact_Failure
+			return false
+		}
+		_, symbol_error := semantic.artifact_symbol(resolver.artifact, name, members, .Variable, type, false, name_node.span)
+		if symbol_error != .None {
+			resolver.error = .Artifact_Failure
+			return false
+		}
+	}
+	return true
 }
 
 // Answers one non-operator child and its own spec, if any:

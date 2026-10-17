@@ -399,7 +399,15 @@ so bounds and key findings surface at the subscript span; matrix
 indices, slices, and other subscript shapes stay unchecked, and
 deferred or poisoned sides propagate without invoking the checker.
 Checker batches carrying error findings poison the value after
-draining, while warnings keep it. The
+draining, while warnings keep it. Struct literals resolve to an
+aggregate over one member scope holding a variable symbol per
+named field, with field types resolved recursively; parameterized,
+where-claused, and tagged aggregates, `using` and unnamed fields,
+defaulted fields, duplicate names, and `$` variables fail the
+shape without findings. Dotted selections with one base and one
+name answer through the semantic field checker, so missing-field
+findings surface at the selection span; arrow selections and other
+shapes stay unchecked. The
 provisional check-only target is 64-bit little-endian by explicit
 default, never inferred from the host; target flags ride with later
 driver work.

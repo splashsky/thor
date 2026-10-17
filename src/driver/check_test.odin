@@ -319,6 +319,85 @@ index_non_indexable_reports :: proc(t: ^testing.T) {
 }
 
 @(test)
+select_fields_check_without_findings :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\ns : struct{x, y: int}\na := s.x\nb := s.y\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.checked, 3)
+	testing.expect_value(t, result.skipped, 0)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+select_missing_field_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\ns : struct{x: int}\na := s.z\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.skipped, 0)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM011")
+	testing.expect_value(t, c.messages[0].message, "'s' of type 'the operand type' has no field 'z'")
+}
+
+@(test)
+select_forward_structs_resolve_in_order :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\na := s.x\ns : struct{x: int}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.checked, 2)
+	testing.expect_value(t, result.skipped, 0)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+select_nested_structs_check :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\ns : struct{p: struct{q: int}}\na := s.p.q\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.checked, 2)
+	testing.expect_value(t, result.skipped, 0)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+select_pointer_bases_dereference :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\np : ^struct{x: int}\na := p.x\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.checked, 2)
+	testing.expect_value(t, result.skipped, 0)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+select_using_fields_stay_unchecked :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\ns : struct{using x: int}\na := s.x\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.checked, 0)
+	testing.expect_value(t, result.skipped, 2)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
 generic_forward_calls_resolve_in_order :: proc(t: ^testing.T) {
 	c: check_case
 	result, ok := check_source(t, &c, "package main\nx := identity(3)\nidentity :: proc(value: $T) -> T { return value }\n")
