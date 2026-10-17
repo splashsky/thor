@@ -27,7 +27,7 @@ with recorded defaults score without diagnostics.
 ## Conversions and scoring
 
 Typed arguments must equal the parameter type exactly; anything else
-fails (`Cannot assign value '5' of type 'i32' to 'f64' in a procedure
+fails (`Cannot assign '5' of type 'i32' to 'f64' in a procedure
 argument.`). Untyped constants convert with representability
 enforced: integers and floats widen within and across domains with
 overflow rejected, rationals fail as truncation (`'3.0/2' truncated

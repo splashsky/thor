@@ -123,6 +123,16 @@ answer the first result type, or the zero operand for void. Call
 violations report `SEM015`. Call checking borrows operands and caller
 diagnostic buffers for the call and retains nothing.
 
+Declarations match names against expanded values with optional
+declared types, per-value default inference, zero initialization, and
+constant requirements. Assignments match mutable targets against
+values with plain conversion or compound operators; validity uses
+compound spellings, while shifts and string concatenation reuse the
+operator slice's rules. Declaration and assignment violations report
+`SEM016`. Declaration checking borrows operands and caller
+diagnostic buffers for the call, answers one type per name, and
+retains nothing.
+
 Allowed dependencies are defined in `config/architecture.json`. Public additions
 must update this contract, declare allocation and lifetime rules, and include
 focused producer/consumer tests. Internal declarations are package-private.

@@ -1,0 +1,426 @@
+package semantic
+
+import "../diagnostic"
+import "../target"
+import "core:testing"
+
+@(private="package")
+declare_case :: struct {
+	messages: [8]diagnostic.Message,
+	labels:   [8]diagnostic.Label,
+	text:     [2048]u8,
+}
+
+@(private="package")
+declare_description :: proc() -> target.Description {
+	return target.Description{pointer_bits = 64, byte_order = .Little}
+}
+
+@(private="package")
+declare_value :: proc(t: ^testing.T, artifact: Artifact, text: string) -> Declare_Value {
+	return Declare_Value{value = Operand{constant = operator_const(t, artifact, 0, text)}}
+}
+
+@(private="package")
+declare_target :: proc(name: string, type: Type_ID, mutable: bool) -> Assign_Target {
+	return Assign_Target{name = name, type = type, mutable = mutable}
+}
+
+@(test)
+declares_match_counts :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	i32 := operator_int(t, artifact, true, 32)
+	int_type := operator_int(t, artifact, true, 0)
+	if i32 == 0 || int_type == 0 {
+		return
+	}
+	diagnostics: declare_case
+	names := [?]Declare_Name{{name = "x"}, {name = "y"}}
+	values := [?]Declare_Value{declare_value(t, artifact, "1"), declare_value(t, artifact, "2")}
+	types := [?]Type_ID{0, 0}
+	found, check_error := check_declare(artifact, names[:], 0, values[:], false, false, {}, declare_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:], types[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 0)
+	first_equal, _ := types_equal(artifact, types[0], int_type)
+	testing.expect_value(t, first_equal, true)
+	second_equal, _ := types_equal(artifact, types[1], int_type)
+	testing.expect_value(t, second_equal, true)
+	short_diagnostics: declare_case
+	short_types := [?]Type_ID{0, 0}
+	short_found, short_error := check_declare(artifact, names[:], 0, values[:1], false, false, {}, declare_description(), scratch, short_diagnostics.messages[:], short_diagnostics.labels[:], short_diagnostics.text[:], short_types[:])
+	testing.expect_value(t, short_error, Error.None)
+	testing.expect_value(t, short_found, 1)
+	testing.expect_value(t, short_diagnostics.messages[0].code, "SEM016")
+	testing.expect_value(t, short_diagnostics.messages[0].message, "Assignment count mismatch '2' = '1'.")
+	short_equal, _ := types_equal(artifact, short_types[0], int_type)
+	testing.expect_value(t, short_equal, true)
+	testing.expect_value(t, short_types[1], Type_ID(0))
+	expanded_diagnostics: declare_case
+	long_names := [?]Declare_Name{{name = "x"}, {name = "y"}, {name = "z"}}
+	expanded_types := [?]Type_ID{0, 0, 0}
+	expanded_found, expanded_error := check_declare(artifact, long_names[:], 0, values[:], true, false, {}, declare_description(), scratch, expanded_diagnostics.messages[:], expanded_diagnostics.labels[:], expanded_diagnostics.text[:], expanded_types[:])
+	testing.expect_value(t, expanded_error, Error.None)
+	testing.expect_value(t, expanded_found, 2)
+	testing.expect_value(t, expanded_diagnostics.messages[0].message, "Assignment count mismatch '3' = '2'.")
+	testing.expect_value(t, expanded_diagnostics.messages[1].message, "Missing expression for 'z'.")
+	testing.expect_value(t, expanded_types[2], Type_ID(0))
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+declares_infer_defaults :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	int_type := operator_int(t, artifact, true, 0)
+	i32 := operator_int(t, artifact, true, 32)
+	f64, _ := artifact_float(artifact, 64)
+	boolean := operator_bool(t, artifact)
+	string_type := operator_string(t, artifact)
+	if int_type == 0 || i32 == 0 || f64 == 0 || boolean == 0 || string_type == 0 {
+		return
+	}
+	diagnostics: declare_case
+	whole := [?]Declare_Name{{name = "x"}}
+	whole_values := [?]Declare_Value{declare_value(t, artifact, "1")}
+	whole_types := [?]Type_ID{0}
+	whole_found, whole_error := check_declare(artifact, whole[:], 0, whole_values[:], false, false, {}, declare_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:], whole_types[:])
+	testing.expect_value(t, whole_error, Error.None)
+	testing.expect_value(t, whole_found, 0)
+	whole_equal, _ := types_equal(artifact, whole_types[0], int_type)
+	testing.expect_value(t, whole_equal, true)
+	three_halves, _ := artifact_constant_rational(artifact, 0, "3/2")
+	fraction_values := [?]Declare_Value{{value = Operand{constant = three_halves}}}
+	fraction_types := [?]Type_ID{0}
+	fraction_diagnostics: declare_case
+	fraction_found, fraction_error := check_declare(artifact, whole[:], 0, fraction_values[:], false, false, {}, declare_description(), scratch, fraction_diagnostics.messages[:], fraction_diagnostics.labels[:], fraction_diagnostics.text[:], fraction_types[:])
+	testing.expect_value(t, fraction_error, Error.None)
+	testing.expect_value(t, fraction_found, 0)
+	fraction_equal, _ := types_equal(artifact, fraction_types[0], f64)
+	testing.expect_value(t, fraction_equal, true)
+	truth_values := [?]Declare_Value{{value = Operand{constant = operator_bool_const(t, artifact, 0, true)}}}
+	truth_types := [?]Type_ID{0}
+	truth_diagnostics: declare_case
+	truth_found, truth_error := check_declare(artifact, whole[:], 0, truth_values[:], false, false, {}, declare_description(), scratch, truth_diagnostics.messages[:], truth_diagnostics.labels[:], truth_diagnostics.text[:], truth_types[:])
+	testing.expect_value(t, truth_error, Error.None)
+	testing.expect_value(t, truth_found, 0)
+	truth_equal, _ := types_equal(artifact, truth_types[0], boolean)
+	testing.expect_value(t, truth_equal, true)
+	word_values := [?]Declare_Value{{value = Operand{constant = operator_string_const(t, artifact, 0, "hi")}}}
+	word_types := [?]Type_ID{0}
+	word_diagnostics: declare_case
+	word_found, word_error := check_declare(artifact, whole[:], 0, word_values[:], false, false, {}, declare_description(), scratch, word_diagnostics.messages[:], word_diagnostics.labels[:], word_diagnostics.text[:], word_types[:])
+	testing.expect_value(t, word_error, Error.None)
+	testing.expect_value(t, word_found, 0)
+	word_equal, _ := types_equal(artifact, word_types[0], string_type)
+	testing.expect_value(t, word_equal, true)
+	typed_values := [?]Declare_Value{{value = Operand{type = i32, constant = operator_const(t, artifact, i32, "5")}}}
+	typed_types := [?]Type_ID{0}
+	typed_diagnostics: declare_case
+	typed_found, typed_error := check_declare(artifact, whole[:], 0, typed_values[:], false, false, {}, declare_description(), scratch, typed_diagnostics.messages[:], typed_diagnostics.labels[:], typed_diagnostics.text[:], typed_types[:])
+	testing.expect_value(t, typed_error, Error.None)
+	testing.expect_value(t, typed_found, 0)
+	typed_equal, _ := types_equal(artifact, typed_types[0], i32)
+	testing.expect_value(t, typed_equal, true)
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+declares_check_typed_values :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	i32 := operator_int(t, artifact, true, 32)
+	u8 := operator_int(t, artifact, false, 8)
+	f64, _ := artifact_float(artifact, 64)
+	if i32 == 0 || u8 == 0 || f64 == 0 {
+		return
+	}
+	diagnostics: declare_case
+	names := [?]Declare_Name{{name = "x"}}
+	wide := [?]Declare_Value{declare_value(t, artifact, "300")}
+	wide_types := [?]Type_ID{0}
+	wide_found, wide_error := check_declare(artifact, names[:], u8, wide[:], false, false, {}, declare_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:], wide_types[:])
+	testing.expect_value(t, wide_error, Error.None)
+	testing.expect_value(t, wide_found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM016")
+	testing.expect_value(t, diagnostics.messages[0].message, "Cannot convert untyped value '300' to 'u8' from 'untyped integer'.")
+	fraction_diagnostics: declare_case
+	half, _ := artifact_constant_rational(artifact, 0, "3/2")
+	fraction := [?]Declare_Value{{value = Operand{constant = half}}}
+	fraction_types := [?]Type_ID{0}
+	fraction_found, fraction_error := check_declare(artifact, names[:], i32, fraction[:], false, false, {}, declare_description(), scratch, fraction_diagnostics.messages[:], fraction_diagnostics.labels[:], fraction_diagnostics.text[:], fraction_types[:])
+	testing.expect_value(t, fraction_error, Error.None)
+	testing.expect_value(t, fraction_found, 1)
+	testing.expect_value(t, fraction_diagnostics.messages[0].message, "'3.0/2' truncated to 'i32'.")
+	typed_diagnostics: declare_case
+	five := [?]Declare_Value{{value = Operand{type = i32, constant = operator_const(t, artifact, i32, "5")}}}
+	typed_types := [?]Type_ID{0}
+	typed_found, typed_error := check_declare(artifact, names[:], f64, five[:], false, false, {}, declare_description(), scratch, typed_diagnostics.messages[:], typed_diagnostics.labels[:], typed_diagnostics.text[:], typed_types[:])
+	testing.expect_value(t, typed_error, Error.None)
+	testing.expect_value(t, typed_found, 1)
+	testing.expect_value(t, typed_diagnostics.messages[0].message, "Cannot assign '5' of type 'i32' to 'f64' in assignment.")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+declares_zero_initialize :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	i32 := operator_int(t, artifact, true, 32)
+	if i32 == 0 {
+		return
+	}
+	diagnostics: declare_case
+	names := [?]Declare_Name{{name = "x"}, {name = "y"}}
+	types := [?]Type_ID{0, 0}
+	found, check_error := check_declare(artifact, names[:], i32, nil, false, false, {}, declare_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:], types[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 0)
+	testing.expect_value(t, types[0], i32)
+	testing.expect_value(t, types[1], i32)
+	bare_diagnostics: declare_case
+	single := [?]Declare_Name{{name = "x"}}
+	single_types := [?]Type_ID{0}
+	bare_found, bare_error := check_declare(artifact, single[:], 0, nil, false, false, {}, declare_description(), scratch, bare_diagnostics.messages[:], bare_diagnostics.labels[:], bare_diagnostics.text[:], single_types[:])
+	testing.expect_value(t, bare_error, Error.None)
+	testing.expect_value(t, bare_found, 1)
+	testing.expect_value(t, bare_diagnostics.messages[0].code, "SEM016")
+	testing.expect_value(t, bare_diagnostics.messages[0].message, "Assignment count mismatch '1' = '0'.")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+declares_require_constants :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	i32 := operator_int(t, artifact, true, 32)
+	if i32 == 0 {
+		return
+	}
+	diagnostics: declare_case
+	names := [?]Declare_Name{{name = "X"}}
+	flowing := [?]Declare_Value{{value = Operand{type = i32}}}
+	types := [?]Type_ID{0}
+	found, check_error := check_declare(artifact, names[:], 0, flowing[:], false, true, {}, declare_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:], types[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM016")
+	testing.expect_value(t, diagnostics.messages[0].message, "Cannot assign non-constant value to constant 'X'.")
+	testing.expect_value(t, types[0], Type_ID(0))
+	held_diagnostics: declare_case
+	held := [?]Declare_Value{declare_value(t, artifact, "7")}
+	held_types := [?]Type_ID{0}
+	held_found, held_error := check_declare(artifact, names[:], 0, held[:], false, true, {}, declare_description(), scratch, held_diagnostics.messages[:], held_diagnostics.labels[:], held_diagnostics.text[:], held_types[:])
+	testing.expect_value(t, held_error, Error.None)
+	testing.expect_value(t, held_found, 0)
+	held_equal, _ := types_equal(artifact, held_types[0], operator_int(t, artifact, true, 0))
+	testing.expect_value(t, held_equal, true)
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+assigns_reject_immutable :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	i32 := operator_int(t, artifact, true, 32)
+	if i32 == 0 {
+		return
+	}
+	diagnostics: declare_case
+	targets := [?]Assign_Target{declare_target("x", i32, false)}
+	values := [?]Declare_Value{declare_value(t, artifact, "2")}
+	found, check_error := check_assign(artifact, targets[:], values[:], false, .None, {}, {}, declare_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM016")
+	testing.expect_value(t, diagnostics.messages[0].message, "Cannot assign to 'x'.")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+assigns_convert_values :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	int_type := operator_int(t, artifact, true, 0)
+	f64, _ := artifact_float(artifact, 64)
+	if int_type == 0 || f64 == 0 {
+		return
+	}
+	diagnostics: declare_case
+	wide := [?]Assign_Target{declare_target("y", f64, true)}
+	one := [?]Declare_Value{declare_value(t, artifact, "1")}
+	found, check_error := check_assign(artifact, wide[:], one[:], false, .None, {}, {}, declare_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 0)
+	narrow_diagnostics: declare_case
+	narrow := [?]Assign_Target{declare_target("x", int_type, true)}
+	half, _ := artifact_constant_rational(artifact, 0, "3/2")
+	fraction := [?]Declare_Value{{value = Operand{constant = half}}}
+	fraction_found, fraction_error := check_assign(artifact, narrow[:], fraction[:], false, .None, {}, {}, declare_description(), scratch, narrow_diagnostics.messages[:], narrow_diagnostics.labels[:], narrow_diagnostics.text[:])
+	testing.expect_value(t, fraction_error, Error.None)
+	testing.expect_value(t, fraction_found, 1)
+	testing.expect_value(t, narrow_diagnostics.messages[0].code, "SEM016")
+	testing.expect_value(t, narrow_diagnostics.messages[0].message, "'3.0/2' truncated to 'int'.")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+assigns_compound_arithmetic :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	int_type := operator_int(t, artifact, true, 0)
+	boolean := operator_bool(t, artifact)
+	string_type := operator_string(t, artifact)
+	if int_type == 0 || boolean == 0 || string_type == 0 {
+		return
+	}
+	diagnostics: declare_case
+	counter := [?]Assign_Target{declare_target("c", int_type, true)}
+	two := [?]Declare_Value{declare_value(t, artifact, "2")}
+	found, check_error := check_assign(artifact, counter[:], two[:], false, .Add, {}, {}, declare_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 0)
+	word_diagnostics: declare_case
+	word := [?]Declare_Value{{value = Operand{constant = operator_string_const(t, artifact, 0, "s")}}}
+	word_found, word_error := check_assign(artifact, counter[:], word[:], false, .Add, {}, {}, declare_description(), scratch, word_diagnostics.messages[:], word_diagnostics.labels[:], word_diagnostics.text[:])
+	testing.expect_value(t, word_error, Error.None)
+	testing.expect_value(t, word_found, 1)
+	testing.expect_value(t, word_diagnostics.messages[0].code, "SEM016")
+	testing.expect_value(t, word_diagnostics.messages[0].message, "Cannot convert untyped value '\"s\"' to 'int' from 'untyped string'.")
+	flag_diagnostics: declare_case
+	flag := [?]Assign_Target{declare_target("b", boolean, true)}
+	yes := [?]Declare_Value{{value = Operand{constant = operator_bool_const(t, artifact, 0, true)}}}
+	flag_found, flag_error := check_assign(artifact, flag[:], yes[:], false, .Add, {}, {}, declare_description(), scratch, flag_diagnostics.messages[:], flag_diagnostics.labels[:], flag_diagnostics.text[:])
+	testing.expect_value(t, flag_error, Error.None)
+	testing.expect_value(t, flag_found, 1)
+	testing.expect_value(t, flag_diagnostics.messages[0].message, "Operator '+=' is only allowed with numeric expressions.")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+assigns_compound_bitwise :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	int_type := operator_int(t, artifact, true, 0)
+	boolean := operator_bool(t, artifact)
+	f64, _ := artifact_float(artifact, 64)
+	if int_type == 0 || boolean == 0 || f64 == 0 {
+		return
+	}
+	diagnostics: declare_case
+	mask := [?]Assign_Target{declare_target("i", int_type, true)}
+	one := [?]Declare_Value{declare_value(t, artifact, "1")}
+	found, check_error := check_assign(artifact, mask[:], one[:], false, .Bit_And, {}, {}, declare_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 0)
+	flag_diagnostics: declare_case
+	flag := [?]Assign_Target{declare_target("b", boolean, true)}
+	no := [?]Declare_Value{{value = Operand{constant = operator_bool_const(t, artifact, 0, false)}}}
+	flag_found, flag_error := check_assign(artifact, flag[:], no[:], false, .Bit_And, {}, {}, declare_description(), scratch, flag_diagnostics.messages[:], flag_diagnostics.labels[:], flag_diagnostics.text[:])
+	testing.expect_value(t, flag_error, Error.None)
+	testing.expect_value(t, flag_found, 0)
+	float_diagnostics: declare_case
+	float := [?]Assign_Target{declare_target("f", f64, true)}
+	float_found, float_error := check_assign(artifact, float[:], one[:], false, .Bit_And, {}, {}, declare_description(), scratch, float_diagnostics.messages[:], float_diagnostics.labels[:], float_diagnostics.text[:])
+	testing.expect_value(t, float_error, Error.None)
+	testing.expect_value(t, float_found, 1)
+	testing.expect_value(t, float_diagnostics.messages[0].code, "SEM016")
+	testing.expect_value(t, float_diagnostics.messages[0].message, "Operator '&=' is only allowed with integers, booleans, or bit sets.")
+	rem_diagnostics: declare_case
+	rem_found, rem_error := check_assign(artifact, float[:], one[:], false, .Rem, {}, {}, declare_description(), scratch, rem_diagnostics.messages[:], rem_diagnostics.labels[:], rem_diagnostics.text[:])
+	testing.expect_value(t, rem_error, Error.None)
+	testing.expect_value(t, rem_found, 1)
+	testing.expect_value(t, rem_diagnostics.messages[0].message, "Operator '%=' is only allowed with integers.")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+assigns_compound_shifts :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	int_type := operator_int(t, artifact, true, 0)
+	string_type := operator_string(t, artifact)
+	if int_type == 0 || string_type == 0 {
+		return
+	}
+	diagnostics: declare_case
+	counter := [?]Assign_Target{declare_target("i", int_type, true)}
+	one := [?]Declare_Value{declare_value(t, artifact, "1")}
+	found, check_error := check_assign(artifact, counter[:], one[:], false, .Shl, {}, {}, declare_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 0)
+	range_diagnostics: declare_case
+	huge := [?]Declare_Value{declare_value(t, artifact, "2000")}
+	range_found, range_error := check_assign(artifact, counter[:], huge[:], false, .Shl, {}, {}, declare_description(), scratch, range_diagnostics.messages[:], range_diagnostics.labels[:], range_diagnostics.text[:])
+	testing.expect_value(t, range_error, Error.None)
+	testing.expect_value(t, range_found, 1)
+	testing.expect_value(t, range_diagnostics.messages[0].code, "SEM009")
+	testing.expect_value(t, range_diagnostics.messages[0].message, "Shift amount '2000' must be <= 1024.")
+	word_diagnostics: declare_case
+	word := [?]Assign_Target{declare_target("s", string_type, true)}
+	word_found, word_error := check_assign(artifact, word[:], one[:], false, .Shl, {}, {}, declare_description(), scratch, word_diagnostics.messages[:], word_diagnostics.labels[:], word_diagnostics.text[:])
+	testing.expect_value(t, word_error, Error.None)
+	testing.expect_value(t, word_found, 1)
+	testing.expect_value(t, word_diagnostics.messages[0].message, "Shifted operand must be an integer.")
+	float_diagnostics: declare_case
+	half, _ := artifact_constant_rational(artifact, 0, "3/2")
+	fraction := [?]Declare_Value{{value = Operand{constant = half}}}
+	float_found, float_error := check_assign(artifact, counter[:], fraction[:], false, .Shl, {}, {}, declare_description(), scratch, float_diagnostics.messages[:], float_diagnostics.labels[:], float_diagnostics.text[:])
+	testing.expect_value(t, float_error, Error.None)
+	testing.expect_value(t, float_found, 1)
+	testing.expect_value(t, float_diagnostics.messages[0].message, "Shift amount '3/2' must be <= 1024.")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+assigns_compound_strings :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	string_type := operator_string(t, artifact)
+	if string_type == 0 {
+		return
+	}
+	diagnostics: declare_case
+	word := [?]Assign_Target{declare_target("s", string_type, true)}
+	bee := [?]Declare_Value{{value = Operand{constant = operator_string_const(t, artifact, 0, "b")}}}
+	found, check_error := check_assign(artifact, word[:], bee[:], false, .Add, {}, {}, declare_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM009")
+	testing.expect_value(t, diagnostics.messages[0].message, "String concatenation is only allowed with constant strings.")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+assigns_reject_bad_forms :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	i32 := operator_int(t, artifact, true, 32)
+	if i32 == 0 {
+		return
+	}
+	diagnostics: declare_case
+	targets := [?]Assign_Target{declare_target("x", i32, true), declare_target("y", i32, true)}
+	one := [?]Declare_Value{declare_value(t, artifact, "1")}
+	found, check_error := check_assign(artifact, targets[:], one[:], false, .None, {}, {}, declare_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM016")
+	testing.expect_value(t, diagnostics.messages[0].message, "Assignment count mismatch '2' = '1'.")
+	invalid_diagnostics: declare_case
+	_, invalid_error := check_assign(artifact, targets[:], one[:], false, .Invalid, {}, {}, declare_description(), scratch, invalid_diagnostics.messages[:], invalid_diagnostics.labels[:], invalid_diagnostics.text[:])
+	testing.expect_value(t, invalid_error, Error.Invalid_Kind)
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}

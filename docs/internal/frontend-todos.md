@@ -218,7 +218,12 @@ positional/named matching with exact counts, typed-exact and
 untyped-convertible arguments with scoring, parameter defaults,
 silent group trials with rollback, unique-best resolution, and
 `SEM015` violations with documented wording deltas. Twelve call
-tests; semantic suite 96/96. Swizzles, declarations, and statements
+tests; semantic suite 96/96. Declaration/assignment slice done in
+`declare-checking.md` and `src/semantic/declare.odin`: arity with
+expanded follow-ups, default inference, zero initialization,
+constant requirements, plain conversion, compound validity with
+shared shift and string rules, and `SEM016` violations. Twelve
+declaration tests; semantic suite 108/108. Swizzles and statements
 stay open.
 
 - [ ] Check expression types, operators, implicit conversions, selectors,

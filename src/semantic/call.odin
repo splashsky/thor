@@ -278,122 +278,155 @@ has_param_default :: proc "contextless" (data: ^Artifact_Data, param: Symbol_ID)
 	return false
 }
 
-// Converts one bound argument toward its parameter type for the
-// score. Typed arguments must equal the parameter exactly; untyped
-// constants convert with representability enforced, scoring exact
-// defaults first, same-domain conversion next, and cross-domain
-// conversion last. Anything else fails with a diagnostic.
+// Outcome of converting one value toward a goal type without emitting:
+// calls and declarations share these conversion rules while reporting
+// their own diagnostics. Fits carries the overload score; Truncates
+// carries the rendered value; Convert carries the value text and its
+// untyped domain name.
+Conversion_Kind :: enum {
+	Fits,
+	Truncates,
+	Convert,
+	Assign,
+}
+
+Conversion :: struct {
+	kind:   Conversion_Kind,
+	score:  int,
+	shown:  string,
+	value:  string,
+	source: string,
+}
+
+// Converts one value toward a goal type. Typed values must equal the
+// goal exactly; untyped constants convert with representability
+// enforced, scoring exact defaults first, same-domain conversion
+// next, and cross-domain conversion last.
 @(private="package", require_results)
-check_call_argument :: proc(artifact: Artifact, data: ^Artifact_Data, param: Symbol_ID, argument: Side, span: source.Span, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (int, bool) {
-	param_type := data.symbols[int(param) - 1].type
-	canonical, canonical_error := type_identity(artifact, param_type)
+convert_argument :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Type_ID, argument: Side, description: target.Description, scratch: mem.Allocator) -> (Conversion, Error) {
+	canonical, canonical_error := type_identity(artifact, goal)
 	if canonical_error != .None {
-		return 0, false
+		return {}, canonical_error
 	}
 	pinfo, pinfo_error := type_info(artifact, canonical)
 	if pinfo_error != .None {
-		return 0, false
+		return {}, pinfo_error
 	}
 	if argument.type != 0 {
 		equal, equal_error := types_equal(artifact, argument.type, canonical)
 		if equal_error != .None {
-			return 0, false
+			return {}, equal_error
 		}
 		if equal {
-			return 0, true
+			return Conversion{kind = .Fits}, .None
 		}
-		emit_assign_arg(state, span, argument, target_spelling(artifact, canonical, description), scratch)
-		return 0, false
+		return Conversion{kind = .Assign}, .None
 	}
-	spelling := target_spelling(artifact, canonical, description)
 	switch argument.class {
 	case .Untyped_Int:
 		#partial switch pinfo.kind {
 		case .Integer:
 			_, value_error := const_to_integer(argument.text, pinfo.signed, pinfo.bits, description, scratch)
 			if value_error == .Overflow {
-				emit_convert_arg(state, span, argument.text, spelling, "untyped integer")
-				return 0, false
+				return Conversion{kind = .Convert, value = argument.text, source = "untyped integer"}, .None
 			}
 			if value_error != .None {
-				return 0, false
+				return {}, value_error
 			}
 			if pinfo.bits == 0 && pinfo.signed {
-				return 0, true
+				return Conversion{kind = .Fits}, .None
 			}
-			return 1, true
+			return Conversion{kind = .Fits, score = 1}, .None
 		case .Float:
 			_, value_error := const_to_float(argument.text, pinfo.bits, scratch)
 			if value_error == .Overflow {
-				emit_convert_arg(state, span, argument.text, spelling, "untyped integer")
-				return 0, false
+				return Conversion{kind = .Convert, value = argument.text, source = "untyped integer"}, .None
 			}
 			if value_error != .None {
-				return 0, false
+				return {}, value_error
 			}
-			return 2, true
+			return Conversion{kind = .Fits, score = 2}, .None
 		}
-		emit_convert_arg(state, span, argument.text, spelling, "untyped integer")
-		return 0, false
+		return Conversion{kind = .Convert, value = argument.text, source = "untyped integer"}, .None
 	case .Untyped_Float:
 		#partial switch pinfo.kind {
 		case .Float:
 			_, value_error := const_to_float(argument.text, pinfo.bits, scratch)
 			if value_error == .Overflow {
-				emit_convert_arg(state, span, argument.text, spelling, "untyped float")
-				return 0, false
+				return Conversion{kind = .Convert, value = argument.text, source = "untyped float"}, .None
 			}
 			if value_error != .None {
-				return 0, false
+				return {}, value_error
 			}
 			if pinfo.bits == 64 {
-				return 0, true
+				return Conversion{kind = .Fits}, .None
 			}
-			return 1, true
+			return Conversion{kind = .Fits, score = 1}, .None
 		case .Integer:
 			_, value_error := const_to_integer(argument.text, pinfo.signed, pinfo.bits, description, scratch)
 			if value_error == .Truncates {
 				rendered := make([]u8, len(argument.text) + 8, scratch)
 				if rendered == nil {
-					state.exhausted = true
-					return 0, false
+					return {}, .Allocation_Failed
 				}
 				shown, shown_error := const_render_truncation(argument.text, rendered)
 				if shown_error != .None {
-					return 0, false
+					return {}, shown_error
 				}
-				emit_truncated_arg(state, span, shown, spelling)
-				return 0, false
+				return Conversion{kind = .Truncates, shown = shown}, .None
 			}
 			if value_error == .Overflow {
-				emit_convert_arg(state, span, argument.text, spelling, "untyped float")
-				return 0, false
+				return Conversion{kind = .Convert, value = argument.text, source = "untyped float"}, .None
 			}
 			if value_error != .None {
-				return 0, false
+				return {}, value_error
 			}
-			return 2, true
+			return Conversion{kind = .Fits, score = 2}, .None
 		}
-		emit_convert_arg(state, span, argument.text, spelling, "untyped float")
-		return 0, false
+		return Conversion{kind = .Convert, value = argument.text, source = "untyped float"}, .None
 	case .Untyped_Bool:
 		if pinfo.kind == .Boolean {
-			return 0, true
+			return Conversion{kind = .Fits}, .None
 		}
-		emit_convert_arg(state, span, argument.text, spelling, "untyped bool")
-		return 0, false
+		return Conversion{kind = .Convert, value = argument.text, source = "untyped bool"}, .None
 	case .Untyped_String:
 		if pinfo.kind == .String {
-			return 0, true
+			return Conversion{kind = .Fits}, .None
 		}
 		value, value_ok := convert_value(argument, scratch)
 		if !value_ok {
-			state.exhausted = true
-			return 0, false
+			return {}, .Allocation_Failed
 		}
-		emit_convert_arg(state, span, value, spelling, "untyped string")
-		return 0, false
+		return Conversion{kind = .Convert, value = value, source = "untyped string"}, .None
 	case .Integer, .Float, .Bool, .Enum, .String, .Bit_Set, .Other, .Invalid:
+		return Conversion{kind = .Assign}, .None
+	}
+	return Conversion{kind = .Assign}, .None
+}
+
+// Converts one bound argument toward its parameter type for the
+// score, reporting SEM015 on failure.
+@(private="package", require_results)
+check_call_argument :: proc(artifact: Artifact, data: ^Artifact_Data, param: Symbol_ID, argument: Side, span: source.Span, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (int, bool) {
+	goal := data.symbols[int(param) - 1].type
+	conversion, conversion_error := convert_argument(artifact, data, goal, argument, description, scratch)
+	if conversion_error != .None {
+		if conversion_error == .Allocation_Failed {
+			state.exhausted = true
+		}
+		return 0, false
+	}
+	spelling := target_spelling(artifact, goal, description)
+	switch conversion.kind {
+	case .Fits:
+		return conversion.score, true
+	case .Truncates:
+		emit_truncated_arg(state, span, conversion.shown, spelling)
+		return 0, false
+	case .Convert:
+		emit_convert_arg(state, span, conversion.value, spelling, conversion.source)
+		return 0, false
+	case .Assign:
 		emit_assign_arg(state, span, argument, spelling, scratch)
 		return 0, false
 	}
@@ -590,7 +623,7 @@ emit_assign_arg :: proc(state: ^name_check_state, span: source.Span, argument: S
 
 @(private="package", require_results)
 compose_assign_arg :: proc(state: ^name_check_state, value, source, description: string) -> (string, bool) {
-	before := "Cannot assign value "
+	before := "Cannot assign "
 	middle := " of type '"
 	between := "' to '"
 	after := "' in a procedure argument."

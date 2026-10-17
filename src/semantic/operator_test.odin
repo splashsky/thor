@@ -265,7 +265,7 @@ operators_shift_with_unsigned_counts :: proc(t: ^testing.T) {
 	signed_diagnostics: operator_case
 	_, _, signed_error := check_binary(artifact, .Shl, one, signed, boolean, {}, operator_description(), scratch, signed_diagnostics.messages[:], signed_diagnostics.labels[:], signed_diagnostics.text[:])
 	testing.expect_value(t, signed_error, Error.None)
-	testing.expect_value(t, signed_diagnostics.messages[0].message, "Shift amounts must be unsigned integers.")
+	testing.expect_value(t, signed_diagnostics.messages[0].message, "Shift amount '2' must be an unsigned integer.")
 	runtime := Operand{type = u32}
 	runtime_result, _, runtime_error := check_binary(artifact, .Shl, one, runtime, boolean, {}, operator_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
 	testing.expect_value(t, runtime_error, Error.None)
@@ -688,13 +688,27 @@ operators_route_bool_shifts :: proc(t: ^testing.T) {
 	testing.expect_value(t, shifted_error, Error.None)
 	testing.expect_value(t, shifted_found, 1)
 	testing.expect_value(t, shifted_diagnostics.messages[0].code, "SEM009")
-	testing.expect_value(t, shifted_diagnostics.messages[0].message, "Shifted operands must be integers.")
+	testing.expect_value(t, shifted_diagnostics.messages[0].message, "Shifted operand must be an integer.")
 	amount_diagnostics: operator_case
 	_, amount_found, amount_error := check_binary(artifact, .Shl, ui_one, tb, boolean, {}, operator_description(), scratch, amount_diagnostics.messages[:], amount_diagnostics.labels[:], amount_diagnostics.text[:])
 	testing.expect_value(t, amount_error, Error.None)
 	testing.expect_value(t, amount_found, 1)
 	testing.expect_value(t, amount_diagnostics.messages[0].code, "SEM009")
-	testing.expect_value(t, amount_diagnostics.messages[0].message, "Shift amounts must be unsigned integers.")
+	testing.expect_value(t, amount_diagnostics.messages[0].message, "Shift amount 'true' must be an unsigned integer.")
+	range_diagnostics: operator_case
+	huge := Operand{constant = operator_const(t, artifact, 0, "2000")}
+	_, range_found, range_error := check_binary(artifact, .Shl, ui_one, huge, boolean, {}, operator_description(), scratch, range_diagnostics.messages[:], range_diagnostics.labels[:], range_diagnostics.text[:])
+	testing.expect_value(t, range_error, Error.None)
+	testing.expect_value(t, range_found, 1)
+	testing.expect_value(t, range_diagnostics.messages[0].code, "SEM009")
+	testing.expect_value(t, range_diagnostics.messages[0].message, "Shift amount '2000' must be <= 1024.")
+	trunc_diagnostics: operator_case
+	three_halves, _ := artifact_constant_rational(artifact, 0, "3/2")
+	fraction := Operand{constant = three_halves}
+	_, trunc_found, trunc_error := check_binary(artifact, .Shl, ui_one, fraction, boolean, {}, operator_description(), scratch, trunc_diagnostics.messages[:], trunc_diagnostics.labels[:], trunc_diagnostics.text[:])
+	testing.expect_value(t, trunc_error, Error.None)
+	testing.expect_value(t, trunc_found, 1)
+	testing.expect_value(t, trunc_diagnostics.messages[0].message, "'3.0/2' truncated to 'uint'.")
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
 }
 
@@ -729,10 +743,11 @@ operators_concat_strings :: proc(t: ^testing.T) {
 	testing.expect_value(t, operator_text(t, artifact, still.constant), "")
 	flowing := Operand{type = string_type}
 	flow_diagnostics: operator_case
-	unfolded, _, flow_error := check_binary(artifact, .Add, flowing, bang, boolean, {}, operator_description(), scratch, flow_diagnostics.messages[:], flow_diagnostics.labels[:], flow_diagnostics.text[:])
+	_, flow_found, flow_error := check_binary(artifact, .Add, flowing, bang, boolean, {}, operator_description(), scratch, flow_diagnostics.messages[:], flow_diagnostics.labels[:], flow_diagnostics.text[:])
 	testing.expect_value(t, flow_error, Error.None)
-	testing.expect_value(t, unfolded.type, string_type)
-	testing.expect_value(t, unfolded.constant, Constant_ID(0))
+	testing.expect_value(t, flow_found, 1)
+	testing.expect_value(t, flow_diagnostics.messages[0].code, "SEM009")
+	testing.expect_value(t, flow_diagnostics.messages[0].message, "String concatenation is only allowed with constant strings.")
 	sub_diagnostics: operator_case
 	_, sub_found, sub_error := check_binary(artifact, .Sub, foo, bar, boolean, {}, operator_description(), scratch, sub_diagnostics.messages[:], sub_diagnostics.labels[:], sub_diagnostics.text[:])
 	testing.expect_value(t, sub_error, Error.None)

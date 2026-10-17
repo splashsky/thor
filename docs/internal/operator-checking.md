@@ -61,8 +61,10 @@ String constants record raw bytes under a new `Constant` kind with no
 text validation beyond the pool bound; the empty string is valid.
 Untyped strings classify to a dedicated `Untyped_String` side mirroring
 `Untyped_Bool`, and typed strings attach their bytes like other text
-constants. `+` over two strings concatenates with the typed side (if
-any) winning the result type; non-constant sides check without folding.
+constants. `+` over two strings concatenates constant strings only,
+with the typed side (if any) winning the result type; runtime sides
+fail with `String concatenation is only allowed with constant
+strings.`
 Every comparison folds byte-wise: first differing byte decides, then
 the shorter prefix sorts first (`"abc" < "abd"` holds,
 `"abc" < "ab"` does not).
@@ -99,9 +101,11 @@ view and a type printer the checker does not have yet:
 - `b + 1` reference appends `, got 1` to the conversion: `Cannot
   convert '1' to 'bool' from 'untyped integer', got 1`. Ours uses the
   shared conversion wording without the restated value.
-- Shift amount errors name the operand (`Shift amount 'b' must be an
-  unsigned integer`, `Shifted operand 'b' must be an integer`). Ours
-  uses the operand-neutral shift diagnostics.
+- Shift amount errors name the operand (`Shift amount '2000' must be
+  <= 1024`, `Shift amount 'k' must be an unsigned integer`,
+  `Shifted operand 's' must be an integer`). Ours quotes canonical
+  value text where the reference quotes source, and renders
+  non-constant values as the bare word value.
 - Unary `-`/`+` on booleans name the value (`Operator '-' is not
   allowed with 'true'`). Ours uses the shared numeric-expressions
   wording under `SEM010`.
@@ -110,15 +114,16 @@ view and a type printer the checker does not have yet:
 
 ## Intentional strictness
 
-`1.5 << 1` and `1 << 1.5` pass the reference checker and then crash its
-LLVM backend. Our shift checker rejects float sides with the
-shifted-operand diagnostic instead of accepting a program the backend
-cannot compile.
+Constant `1.5 << 1` and `1 << 1.5` pass the reference checker and
+then crash its LLVM backend. Our shift checker rejects float sides
+everywhere instead: shifted-operand for float targets, truncation
+toward `uint` for fractional binary counts, and the range diagnostic
+otherwise.
 
 ## Tests
 
 Twenty-two operator tests pin untyped folding, typed conversion,
-division by zero, unsigned shift counts, bitwise and complement shapes,
+division by zero, checked shift counts, bitwise and complement shapes,
 exact float folding (including overflow to infinity and NaN payloads),
 cross-domain comparison, enum domains, unary shapes, boolean logic,
 bad shapes, the four boolean-routing partitions, string concatenation

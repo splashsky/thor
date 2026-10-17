@@ -574,7 +574,7 @@ integer_name :: proc "contextless" (signed: bool, bits: u16) -> string {
 check_arithmetic :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, span: source.Span, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (Operand, int, Error) {
 	if is_string_side(lhs) && is_string_side(rhs) {
 		if op == .Add {
-			return fold_concat(artifact, lhs, rhs, scratch, state)
+			return fold_concat(artifact, lhs, rhs, span, scratch, state)
 		}
 		emit_numeric_only(state, span, op)
 		return {}, drained(state)
@@ -589,17 +589,19 @@ check_arithmetic :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, span
 	return fold_integer(artifact, op, lhs, rhs, domain, span, description, scratch, state)
 }
 
-// String concatenation over raw bytes: the typed side wins when only
-// one side is typed, both untyped stay unconstrained, and non-constant
-// sides check without folding.
+// String concatenation over raw bytes: both sides must be constant,
+// since the reference rejects runtime concatenation. The typed side
+// wins when only one side is typed, and both untyped stay
+// unconstrained.
 @(private="package", require_results)
-fold_concat :: proc(artifact: Artifact, lhs, rhs: Side, scratch: mem.Allocator, state: ^name_check_state) -> (Operand, int, Error) {
+fold_concat :: proc(artifact: Artifact, lhs, rhs: Side, span: source.Span, scratch: mem.Allocator, state: ^name_check_state) -> (Operand, int, Error) {
 	result_type := lhs.type
 	if result_type == 0 {
 		result_type = rhs.type
 	}
 	if !lhs.has_text || !rhs.has_text {
-		return Operand{type = result_type}, drained(state)
+		emit_nonconstant_concat(state, span)
+		return {}, drained(state)
 	}
 	total := len(lhs.text) + len(rhs.text)
 	joined := make([]u8, total, scratch)
@@ -913,9 +915,12 @@ is_zero_text :: proc "contextless" (text: string) -> bool {
 	return text == "0"
 }
 
-// Shifts over integer left-hand sides with unsigned counts: enum and
-// float operands fail, signed or enum counts fail, and negative constant
-// counts name their value. Non-constant counts check but never fold.
+// Shifts over integer left-hand sides with checked counts: untyped
+// integers in [0, 1024], unsigned typed integers unchecked, and typed
+// signed or non-integer counts rejected. Binary shifts truncate
+// fractional floats toward uint while compound counts reject every
+// float against the range; negative constant counts name their value.
+// Non-constant counts check but never fold.
 @(private="package", require_results)
 check_shift :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, span: source.Span, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (Operand, int, Error) {
 	if lhs.class == .Untyped_Bool || lhs.class == .Untyped_String {
@@ -940,41 +945,12 @@ check_shift :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, span: sou
 		emit_shifted(state, span)
 		return {}, drained(state)
 	}
-	count_text := ""
-	if rhs.class == .Untyped_Int {
-		if !rhs.has_text {
-			return {}, state.diagnostics, .Invalid_Value
-		}
-		count_text = rhs.text
-	} else if rhs.class == .Integer {
-		if rhs.signed {
-			emit_unsigned_count(state, span)
-			return {}, drained(state)
-		}
-		if rhs.has_text {
-			count_text = rhs.text
-		}
-	} else {
-		emit_unsigned_count(state, span)
-		return {}, drained(state)
+	count_text, count, has_count, count_ok, count_error := check_shift_count(rhs, span, description, scratch, state, true)
+	if count_error != .None {
+		return {}, state.diagnostics, count_error
 	}
-	count: u64 = 0
-	has_count := false
-	if count_text != "" {
-		order, order_error := const_cmp(count_text, "0", scratch)
-		if order_error != .None {
-			return {}, state.diagnostics, order_error
-		}
-		if order < 0 {
-			emit_negative_count(state, span, count_text)
-			return {}, drained(state)
-		}
-		parsed, parsed_error := const_to_integer(count_text, false, 64, description, scratch)
-		if parsed_error != .None {
-			emit_negative_count(state, span, count_text)
-			return {}, drained(state)
-		}
-		count, has_count = parsed, true
+	if !count_ok {
+		return {}, drained(state)
 	}
 	domain := Domain{type = lhs.type, signed = lhs.signed, bits = lhs.bits}
 	if !lhs.has_text || !has_count {
@@ -1007,6 +983,119 @@ check_shift :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, span: sou
 		return {}, state.diagnostics, recorded_error
 	}
 	return Operand{type = domain.type, constant = recorded}, drained(state)
+}
+
+// Validates a shift count for binary shifts and compound assignments:
+// untyped integers in [0, 1024], unsigned typed integers unchecked,
+// and typed signed or non-integer counts rejected. Binary shifts
+// truncate fractional floats toward uint; compound counts reject every
+// float against the range. Returns the count text for folding when the
+// count is a known constant.
+@(private="package", require_results)
+check_shift_count :: proc(rhs: Side, span: source.Span, description: target.Description, scratch: mem.Allocator, state: ^name_check_state, truncate_floats: bool) -> (text: string, count: u64, has_count: bool, ok: bool, error: Error) {
+	switch rhs.class {
+	case .Untyped_Int:
+		if !rhs.has_text {
+			return "", 0, false, false, .Invalid_Value
+		}
+		amount, amount_ok, amount_error := check_shift_range(rhs, span, description, scratch, state)
+		if amount_error != .None {
+			return "", 0, false, false, amount_error
+		}
+		if !amount_ok {
+			return "", 0, false, false, .None
+		}
+		return rhs.text, amount, true, true, .None
+	case .Untyped_Float:
+		if truncate_floats {
+			_, value_error := const_to_integer(rhs.text, false, 64, description, scratch)
+			if value_error == .Truncates {
+				rendered := make([]u8, len(rhs.text) + 8, scratch)
+				if rendered == nil {
+					state.exhausted = true
+					return "", 0, false, false, .None
+				}
+				shown, shown_error := const_render_truncation(rhs.text, rendered)
+				if shown_error != .None {
+					return "", 0, false, false, shown_error
+				}
+				emit_truncated_operand(state, span, shown, "uint")
+				return "", 0, false, false, .None
+			}
+			if value_error != .None && value_error != .Overflow {
+				return "", 0, false, false, value_error
+			}
+		}
+		shown, shown_ok := cast_value(rhs, scratch)
+		if !shown_ok {
+			state.exhausted = true
+			return "", 0, false, false, .None
+		}
+		emit_shift_range(state, span, shown)
+		return "", 0, false, false, .None
+	case .Integer:
+		if rhs.signed {
+			shown, shown_ok := cast_value(rhs, scratch)
+			if !shown_ok {
+				state.exhausted = true
+				return "", 0, false, false, .None
+			}
+			emit_unsigned_count(state, span, shown)
+			return "", 0, false, false, .None
+		}
+		if !rhs.has_text {
+			return "", 0, false, true, .None
+		}
+		amount, amount_ok, amount_error := check_shift_range(rhs, span, description, scratch, state)
+		if amount_error != .None {
+			return "", 0, false, false, amount_error
+		}
+		if !amount_ok {
+			return "", 0, false, false, .None
+		}
+		return rhs.text, amount, true, true, .None
+	case .Untyped_Bool, .Untyped_String, .Float, .Bool, .Enum, .String, .Bit_Set, .Other, .Invalid:
+		shown, shown_ok := cast_value(rhs, scratch)
+		if !shown_ok {
+			state.exhausted = true
+			return "", 0, false, false, .None
+		}
+		emit_unsigned_count(state, span, shown)
+		return "", 0, false, false, .None
+	}
+	return "", 0, false, false, .None
+}
+
+// Parses an integer shift count against [0, 1024], naming the value in
+// both diagnostics.
+@(private="package", require_results)
+check_shift_range :: proc(side: Side, span: source.Span, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (count: u64, ok: bool, error: Error) {
+	shown, shown_ok := cast_value(side, scratch)
+	if !shown_ok {
+		state.exhausted = true
+		return 0, false, .None
+	}
+	order, order_error := const_cmp(side.text, "0", scratch)
+	if order_error != .None {
+		return 0, false, order_error
+	}
+	if order < 0 {
+		emit_negative_count(state, span, shown)
+		return 0, false, .None
+	}
+	parsed, parsed_error := const_to_integer(side.text, false, 64, description, scratch)
+	if parsed_error == .Overflow {
+		emit_shift_range(state, span, shown)
+		return 0, false, .None
+	}
+	if parsed_error != .None {
+		return 0, false, parsed_error
+	}
+	if parsed > 1024 {
+		emit_shift_range(state, span, shown)
+		return 0, false, .None
+	}
+	return parsed, true, .None
 }
 
 // Bitwise &, |, ~ (xor), and &~ over integers, same-enum pairs, and
@@ -1692,8 +1781,18 @@ emit_numeric_only :: proc(state: ^name_check_state, span: source.Span, op: Binar
 }
 
 @(private="package")
+emit_nonconstant_concat :: proc(state: ^name_check_state, span: source.Span) {
+	message, message_ok := compose_message(state, "String concatenation is only allowed with constant strings.", "", "")
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM009", .Error, span, message, nil, nil, "Concatenate constant strings only."})
+}
+
+@(private="package")
 emit_shifted :: proc(state: ^name_check_state, span: source.Span) {
-	message, message_ok := compose_message(state, "Shifted operands must be integers.", "", "")
+	message, message_ok := compose_message(state, "Shifted operand must be an integer.", "", "")
 	if !message_ok {
 		state.exhausted = true
 		return
@@ -1702,8 +1801,8 @@ emit_shifted :: proc(state: ^name_check_state, span: source.Span) {
 }
 
 @(private="package")
-emit_unsigned_count :: proc(state: ^name_check_state, span: source.Span) {
-	message, message_ok := compose_message(state, "Shift amounts must be unsigned integers.", "", "")
+emit_unsigned_count :: proc(state: ^name_check_state, span: source.Span, shown: string) {
+	message, message_ok := compose_message(state, "Shift amount ", shown, " must be an unsigned integer.")
 	if !message_ok {
 		state.exhausted = true
 		return
@@ -1712,13 +1811,33 @@ emit_unsigned_count :: proc(state: ^name_check_state, span: source.Span) {
 }
 
 @(private="package")
-emit_negative_count :: proc(state: ^name_check_state, span: source.Span, value: string) {
-	message, message_ok := compose_message(state, "Shift amount '", value, "' cannot be negative.")
+emit_negative_count :: proc(state: ^name_check_state, span: source.Span, shown: string) {
+	message, message_ok := compose_message(state, "Shift amount ", shown, " cannot be negative.")
 	if !message_ok {
 		state.exhausted = true
 		return
 	}
 	append_message(state, diagnostic.Message{"SEM009", .Error, span, message, nil, nil, "Use a non-negative shift count."})
+}
+
+@(private="package")
+emit_shift_range :: proc(state: ^name_check_state, span: source.Span, shown: string) {
+	message, message_ok := compose_message(state, "Shift amount ", shown, " must be <= 1024.")
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM009", .Error, span, message, nil, nil, "Use a shift count of 1024 or less."})
+}
+
+@(private="package")
+emit_truncated_operand :: proc(state: ^name_check_state, span: source.Span, shown, spelling: string) {
+	message, message_ok := compose_truncated_arg(state, shown, spelling)
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM009", .Error, span, message, nil, nil, "Shift by a whole count."})
 }
 
 @(private="package")

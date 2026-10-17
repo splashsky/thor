@@ -204,13 +204,13 @@ calls_convert_untyped_arguments :: proc(t: ^testing.T) {
 	_, typed_found, typed_error := check_call(artifact, take_float, "take", typed[:], {}, call_description(), scratch, typed_diagnostics.messages[:], typed_diagnostics.labels[:], typed_diagnostics.text[:])
 	testing.expect_value(t, typed_error, Error.None)
 	testing.expect_value(t, typed_found, 1)
-	testing.expect_value(t, typed_diagnostics.messages[0].message, "Cannot assign value '5' of type 'i32' to 'f64' in a procedure argument.")
+	testing.expect_value(t, typed_diagnostics.messages[0].message, "Cannot assign '5' of type 'i32' to 'f64' in a procedure argument.")
 	runtime_diagnostics: call_case
 	runtime := [?]Call_Argument{{value = Operand{type = i32}}}
 	_, runtime_found, runtime_error := check_call(artifact, take_float, "take", runtime[:], {}, call_description(), scratch, runtime_diagnostics.messages[:], runtime_diagnostics.labels[:], runtime_diagnostics.text[:])
 	testing.expect_value(t, runtime_error, Error.None)
 	testing.expect_value(t, runtime_found, 1)
-	testing.expect_value(t, runtime_diagnostics.messages[0].message, "Cannot assign value value of type 'i32' to 'f64' in a procedure argument.")
+	testing.expect_value(t, runtime_diagnostics.messages[0].message, "Cannot assign value of type 'i32' to 'f64' in a procedure argument.")
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
 }
 
