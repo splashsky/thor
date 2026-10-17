@@ -829,6 +829,8 @@ check_eval :: proc(state: ^Check_State, id: syntax.Node_ID, scratch: mem.Allocat
 		return check_select_expr(state, node, id, scratch)
 	case .Slice_Expression:
 		return check_slice_expr(state, node, id, scratch)
+	case .Composite_Expression:
+		return check_composite_expr(state, node, id, scratch)
 	case:
 		return {ok = false}
 	}

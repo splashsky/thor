@@ -2,6 +2,7 @@ package driver
 
 import "core:mem"
 
+import "../source"
 import "../syntax"
 import "../semantic"
 
@@ -80,13 +81,247 @@ check_select_expr :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Nod
 	return {operand = answer, spelling = text, folded = folded, ok = true}
 }
 
-// Checks one `base[low:high]` slice: evaluates the base and each
-// written bound in order, then answers through the semantic slice
-// checker. Omitted bounds stay empty; anything outside one base,
-// one colon, and at most one bound per side keeps the unchecked
-// path, which also excludes matrix indices. Deferred and poisoned
-// sides propagate, and reported errors poison the result after
-// draining.
+// Checks one `Type{...}` struct composite: resolves the type,
+// then walks entries in source order. The first entry sets the
+// keyed or positional mode; minority entries report mixture and
+// drop, positional entries after mixture report separately, and
+// accepted values evaluate and convert in order. Positional arity
+// checks at the end while keyed entries need no count. Anything
+// outside struct types, identifier keys, and fitting shapes keeps
+// the unchecked path. Deferred and poisoned values propagate, and
+// reported errors poison the result after draining.
+@(private="package")
+check_composite_expr :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node_ID, scratch: mem.Allocator) -> Check_Value {
+	nodes := state.active
+	kids: [2]syntax.Node_ID
+	if check_children(nodes, id, kids[:]) != 2 {
+		return {ok = false}
+	}
+	list, list_ok := check_at(nodes, kids[1])
+	if !list_ok || list.kind != .Element_List {
+		return {ok = false}
+	}
+	type_value := check_eval(state, kids[0], scratch)
+	if !type_value.ok {
+		return {ok = false}
+	}
+	if type_value.deferred {
+		return {deferred = true, ok = true}
+	}
+	if type_value.poisoned {
+		return {poisoned = true, ok = true}
+	}
+	fields: [64]semantic.Composite_Field
+	field_count, is_struct, fields_error := semantic.composite_fields(state.artifact, type_value.operand.type, fields[:])
+	if fields_error != .None {
+		state.error = .Artifact_Failure
+		return {ok = false}
+	}
+	if !is_struct || field_count > len(fields) {
+		return {ok = false}
+	}
+	elements: [64]syntax.Node_ID
+	element_count := check_children(nodes, kids[1], elements[:])
+	if element_count < 0 {
+		return {ok = false}
+	}
+	text, text_ok := check_node_text(state, node)
+	if !text_ok {
+		return {ok = false}
+	}
+	seen: [64]string
+	seen_count := 0
+	positional_count := 0
+	mode_keyed := false
+	entries_seen := false
+	mixed := false
+	failed := false
+	stopped := false
+	for i := 0; i < element_count; i += 1 {
+		if stopped {
+			break
+		}
+		entry, entry_ok := check_at(nodes, elements[i])
+		if !entry_ok {
+			return {ok = false}
+		}
+		keyed := entry.kind == .Element_Value
+		if !entries_seen {
+			mode_keyed = keyed
+			entries_seen = true
+		}
+		if keyed != mode_keyed {
+			mix_found, mix_error := semantic.check_composite_mixture(entry.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+			if !composite_drain(state, &failed, mix_found, mix_error) {
+				return {ok = false}
+			}
+			mixed = true
+			continue
+		}
+		if keyed {
+			switch composite_check_keyed(state, &failed, nodes, fields[:field_count], elements[i], entry, seen[:], &seen_count, scratch) {
+			case .Continue:
+				continue
+			case .Halt:
+				return {ok = false}
+			case .Deferred:
+				return {deferred = true, ok = true}
+			case .Poisoned:
+				return {spelling = text, poisoned = true, ok = true}
+			}
+		}
+		if mixed {
+			after_found, after_error := semantic.check_composite_after(entry.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+			if !composite_drain(state, &failed, after_found, after_error) {
+				return {ok = false}
+			}
+			continue
+		}
+		if positional_count >= field_count {
+			arity_found, arity_error := semantic.check_composite_arity(field_count, positional_count + 1, entry.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+			if !composite_drain(state, &failed, arity_found, arity_error) {
+				return {ok = false}
+			}
+			stopped = true
+			continue
+		}
+		switch composite_check_value(state, &failed, nodes, fields[positional_count].field, elements[i], scratch) {
+		case .Continue:
+			positional_count += 1
+		case .Halt:
+			return {ok = false}
+		case .Deferred:
+			return {deferred = true, ok = true}
+		case .Poisoned:
+			return {spelling = text, poisoned = true, ok = true}
+		}
+	}
+	if !stopped && !mode_keyed && positional_count > 0 && positional_count != field_count {
+		point := source.Span{node.span.file, node.span.end - 1, node.span.end}
+		if point.end <= point.start {
+			return {ok = false}
+		}
+		few_found, few_error := semantic.check_composite_arity(field_count, positional_count, point, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if !composite_drain(state, &failed, few_found, few_error) {
+			return {ok = false}
+		}
+	}
+	if failed {
+		return {spelling = text, poisoned = true, ok = true}
+	}
+	return {operand = semantic.Operand{type = type_value.operand.type}, spelling = text, ok = true}
+}
+
+// One composite entry outcome: keep walking entries, stop them
+// silently, retry the composite later, or poison it with what the
+// drained findings already reported.
+Composite_Step :: enum {
+	Continue,
+	Halt,
+	Deferred,
+	Poisoned,
+}
+
+// Checks one keyed composite entry: the name resolves against the
+// struct fields with repeats reported, then the value evaluates
+// and converts. Unknown names skip their value; anything else
+// keeps walking entries.
+@(private="package")
+composite_check_keyed :: proc(state: ^Check_State, failed: ^bool, nodes: []syntax.Node, fields: []semantic.Composite_Field, id: syntax.Node_ID, entry: syntax.Node, seen: []string, seen_count: ^int, scratch: mem.Allocator) -> Composite_Step {
+	parts: [3]syntax.Node_ID
+	if check_children(nodes, id, parts[:]) != 3 {
+		return .Halt
+	}
+	argument, argument_ok := check_at(nodes, parts[0])
+	separator, separator_ok := check_at(nodes, parts[1])
+	if !argument_ok || !separator_ok || argument.kind != .Identifier_Expression || separator.kind != .Operator {
+		return .Halt
+	}
+	mark, mark_ok := check_node_text(state, separator)
+	if !mark_ok || mark != "=" {
+		return .Halt
+	}
+	name, name_ok := check_node_text(state, argument)
+	if !name_ok || len(name) == 0 {
+		return .Halt
+	}
+	already := false
+	for i := 0; i < seen_count^; i += 1 {
+		if seen[i] == name {
+			already = true
+			break
+		}
+	}
+	field, name_found, name_error := semantic.check_composite_field(state.artifact, fields, name, argument.span, already, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	if !composite_drain(state, failed, name_found, name_error) {
+		return .Halt
+	}
+	if field == 0 {
+		return .Continue
+	}
+	if !already {
+		if seen_count^ >= len(seen) {
+			return .Halt
+		}
+		seen[seen_count^] = name
+		seen_count^ += 1
+	}
+	return composite_check_value(state, failed, nodes, field, parts[2], scratch)
+}
+
+// Evaluates and converts one composite entry value toward its
+// field type. Deferred and poisoned values propagate without
+// invoking the checker.
+@(private="package")
+composite_check_value :: proc(state: ^Check_State, failed: ^bool, nodes: []syntax.Node, goal: semantic.Type_ID, id: syntax.Node_ID, scratch: mem.Allocator) -> Composite_Step {
+	value := check_eval(state, id, scratch)
+	if !value.ok {
+		return .Halt
+	}
+	if value.deferred {
+		return .Deferred
+	}
+	if value.poisoned {
+		return .Poisoned
+	}
+	if goal == 0 {
+		return .Continue
+	}
+	target, target_ok := check_at(nodes, id)
+	if !target_ok {
+		return .Halt
+	}
+	spelling, spelling_ok := check_node_text(state, target)
+	if !spelling_ok {
+		return .Halt
+	}
+	found, value_error := semantic.check_composite_value(state.artifact, goal, value.operand, target.span, spelling, value.folded, "", state.description, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	if !composite_drain(state, failed, found, value_error) {
+		return .Halt
+	}
+	return .Continue
+}
+
+// Drains one composite checker batch, latching error findings.
+// Capacity and construction failures stop the composite silently.
+@(private="package")
+composite_drain :: proc(state: ^Check_State, failed: ^bool, found: int, error: semantic.Error) -> bool {
+	if error == .Exhausted {
+		state.error = .Capacity
+		return false
+	}
+	if error != .None {
+		state.error = .Artifact_Failure
+		return false
+	}
+	if check_error_reported(state, found) {
+		failed^ = true
+	}
+	if !check_drain(state, found) {
+		return false
+	}
+	return true
+}
 @(private="package")
 check_slice_expr :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node_ID, scratch: mem.Allocator) -> Check_Value {
 	nodes := state.active
