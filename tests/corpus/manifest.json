@@ -12356,6 +12356,25 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "slice_file_scope",
+      "category": "expression",
+      "path": "cases/slice_file_scope",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "slice_out_of_bounds",
+      "category": "expression_rejection",
+      "path": "cases/slice_out_of_bounds",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Index '9' is out of bounds range 0..=5, got 9",
+      "diagnostic_position": {"offset": 39, "line": 5, "column": 12},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "switch_case_mismatch",
       "category": "switch_statement_rejection",
       "path": "cases/switch_case_mismatch",
