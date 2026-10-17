@@ -978,8 +978,7 @@ check_indirect_call :: proc(state: ^Check_State, node: syntax.Node, callee: synt
 	if !value.ok || value.deferred || value.poisoned {
 		return {ok = false}
 	}
-	_, gate_ok := check_gate_call_value(state, value, callee_node.span)
-	if !gate_ok {
+	if !check_gate_call_value(state, &value, callee_node.span) {
 		return {ok = false}
 	}
 	return {ok = false}
