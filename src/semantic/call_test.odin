@@ -135,7 +135,7 @@ calls_reject_arity_mismatches :: proc(t: ^testing.T) {
 	testing.expect_value(t, many_error, Error.None)
 	testing.expect_value(t, many_found, 1)
 	testing.expect_value(t, diagnostics.messages[0].code, "SEM015")
-	testing.expect_value(t, diagnostics.messages[0].message, "Too many arguments for 'add', expected 2 arguments, got 3.")
+	testing.expect_value(t, diagnostics.messages[0].message, "Too many arguments for 'add', expected 2 arguments, got 3")
 	empty_diagnostics: call_case
 	_, empty_found, empty_error := check_call(artifact, add, "add", nil, {}, nil, call_description(), scratch, empty_diagnostics.messages[:], empty_diagnostics.labels[:], empty_diagnostics.text[:])
 	testing.expect_value(t, empty_error, Error.None)
@@ -160,14 +160,14 @@ calls_reject_bad_named_arguments :: proc(t: ^testing.T) {
 	testing.expect_value(t, unknown_error, Error.None)
 	testing.expect_value(t, unknown_found, 2)
 	testing.expect_value(t, diagnostics.messages[0].code, "SEM015")
-	testing.expect_value(t, diagnostics.messages[0].message, "No parameter named 'c' for this procedure type.")
+	testing.expect_value(t, diagnostics.messages[0].message, "No parameter named 'c' for this procedure type")
 	testing.expect_value(t, diagnostics.messages[1].message, "Parameter 'a' of type 'i32' is missing in procedure call")
 	duplicate_diagnostics: call_case
 	duplicate := [?]Call_Argument{call_int_arg(t, artifact, "1"), {name = "a", value = Operand{constant = operator_const(t, artifact, 0, "2")}}}
 	_, duplicate_found, duplicate_error := check_call(artifact, add, "add", duplicate[:], {}, nil, call_description(), scratch, duplicate_diagnostics.messages[:], duplicate_diagnostics.labels[:], duplicate_diagnostics.text[:])
 	testing.expect_value(t, duplicate_error, Error.None)
 	testing.expect_value(t, duplicate_found, 2)
-	testing.expect_value(t, duplicate_diagnostics.messages[0].message, "Duplicate parameter 'a' in procedure call.")
+	testing.expect_value(t, duplicate_diagnostics.messages[0].message, "Duplicate parameter 'a' in procedure call")
 	testing.expect_value(t, duplicate_diagnostics.messages[1].message, "Parameter 'b' of type 'i32' is missing in procedure call")
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
 }
@@ -296,7 +296,7 @@ calls_report_multiple_violations :: proc(t: ^testing.T) {
 	testing.expect_value(t, check_error, Error.None)
 	testing.expect_value(t, found, 2)
 	testing.expect_value(t, diagnostics.messages[0].code, "SEM015")
-	testing.expect_value(t, diagnostics.messages[0].message, "No parameter named 'c' for this procedure type.")
+	testing.expect_value(t, diagnostics.messages[0].message, "No parameter named 'c' for this procedure type")
 	testing.expect_value(t, diagnostics.messages[1].message, "Parameter 'b' of type 'i32' is missing in procedure call")
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
 }
@@ -409,7 +409,7 @@ groups_surface_single_member_errors :: proc(t: ^testing.T) {
 	testing.expect_value(t, check_error, Error.None)
 	testing.expect_value(t, found, 1)
 	testing.expect_value(t, diagnostics.messages[0].code, "SEM015")
-	testing.expect_value(t, diagnostics.messages[0].message, "Too many arguments for 'solo', expected 2 arguments, got 3.")
+	testing.expect_value(t, diagnostics.messages[0].message, "Too many arguments for 'solo', expected 2 arguments, got 3")
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
 }
 

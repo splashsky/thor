@@ -521,7 +521,7 @@ compose_too_many :: proc(state: ^name_check_state, name, expected, got: string) 
 	before := "Too many arguments for '"
 	middle := "', expected "
 	between := " arguments, got "
-	after := "."
+	after := ""
 	need := len(before) + len(name) + len(middle) + len(expected) + len(between) + len(got) + len(after)
 	if state.text_used + need > len(state.text) {
 		return "", false
@@ -581,7 +581,7 @@ compose_missing_param :: proc(state: ^name_check_state, name, spelling: string) 
 
 @(private="package")
 emit_unknown_param :: proc(state: ^name_check_state, span: source.Span, name: string) {
-	message, message_ok := compose_message(state, "No parameter named '", name, "' for this procedure type.")
+	message, message_ok := compose_message(state, "No parameter named '", name, "' for this procedure type")
 	if !message_ok {
 		state.exhausted = true
 		return
@@ -591,7 +591,7 @@ emit_unknown_param :: proc(state: ^name_check_state, span: source.Span, name: st
 
 @(private="package")
 emit_duplicate_param :: proc(state: ^name_check_state, span: source.Span, name: string) {
-	message, message_ok := compose_message(state, "Duplicate parameter '", name, "' in procedure call.")
+	message, message_ok := compose_message(state, "Duplicate parameter '", name, "' in procedure call")
 	if !message_ok {
 		state.exhausted = true
 		return

@@ -12324,6 +12324,17 @@
       "diagnostic_contains": "Invalid slice indices: [2 > 1]",
       "diagnostic_position": {"offset": 52, "line": 4, "column": 11},
       "diagnostic_severity": "error"
+    },
+    {
+      "id": "call_too_many_arguments",
+      "category": "procedure_rejection",
+      "path": "cases/call_too_many_arguments",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Too many arguments for 'add', expected 2 arguments, got 3",
+      "diagnostic_position": {"offset": 84, "line": 6, "column": 6},
+      "diagnostic_severity": "error"
     }
   ]
 }
