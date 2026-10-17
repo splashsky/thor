@@ -13404,6 +13404,77 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "const_typed_clean",
+      "category": "procedures",
+      "path": "cases/const_typed_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "const_typed_mismatch",
+      "category": "body_rejection",
+      "path": "cases/const_typed_mismatch",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot assign 'Y' of type 'int' to 'string'",
+      "diagnostic_position": {"offset": 14, "line": 3, "column": 1},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "const_propagates",
+      "category": "procedures",
+      "path": "cases/const_propagates",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "const_chained",
+      "category": "procedures",
+      "path": "cases/const_chained",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "const_proc_binding",
+      "category": "procedures",
+      "path": "cases/const_proc_binding",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "const_nonconstant",
+      "category": "body_rejection",
+      "path": "cases/const_nonconstant",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot assign 'y' of type 'int' to 'string'",
+      "diagnostic_position": {"offset": 21, "line": 4, "column": 1},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "const_untyped_into_typed",
+      "category": "body_rejection",
+      "path": "cases/const_untyped_into_typed",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot assign 'y' of type 'untyped integer' to 'string'",
+      "diagnostic_position": {"offset": 21, "line": 4, "column": 1},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "body_composite_clean",
       "category": "procedures",
       "path": "cases/body_composite_clean",
