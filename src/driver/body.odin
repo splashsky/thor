@@ -89,9 +89,10 @@ check_proc_completion :: proc(state: ^Check_State, index: int, proc_type, body: 
 // Shared procedure body walk for file-level procedures and nested
 // literals: the scope parent, nesting, and completion name are the
 // only caller-owned inputs. Nested literals pass the enclosing body
-// scope with fresh labels, loops, results, and declarations; lookup
-// hides outer variables past the nested members scope while
-// constants keep resolving.
+// scope with fresh labels, loops, results, and declarations; the
+// nested members scope kinds the lookup boundary, hiding outer
+// variables while sibling and self procedures, other constants,
+// and package names keep resolving.
 @(private="package")
 check_proc_body_walk :: proc(state: ^Check_State, name: string, scope_parent: semantic.Scope_ID, nested: bool, proc_type, body: syntax.Node_ID, nodes: []syntax.Node, scratch: mem.Allocator) -> (handled: bool, status: Check_Step) {
 	results, results_ok := body_result_info(state, nodes, proc_type)

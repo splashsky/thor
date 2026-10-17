@@ -61,9 +61,10 @@ without leaking across procedures; the body scope is restored when the walk
 ends. Nested procedure literals walk through the same entry with a
 boundary walker parented to the enclosing body scope: labels, loops,
 results, and declarations start empty so branches and returns bind
-inside, while constant bindings stay visible past the boundary and
-outer variables report undeclared; the literal name itself still
-declares untyped in the enclosing walk. Deferred declarations report at the `defer` span while deferred calls
+inside; lookup past the nested members scope hides outer variables
+while sibling and self procedures, other constants, and package
+names keep resolving, and outer variables report undeclared; the
+literal name itself still declares untyped in the enclosing walk. Deferred declarations report at the `defer` span while deferred calls
 and assignments check through the ordinary entries; deferred blocks
 walk in a child scope with loop and switch depth reset, so
 unlabeled branches answer misplaced, labeled branches report,
