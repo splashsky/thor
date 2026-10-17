@@ -227,7 +227,10 @@ declaration tests; semantic suite 108/108. Signature slice done in
 `signature-checking.md` and `src/semantic/sig.odin`: bare and
 compound defaults with conversion, default inference, symmetric
 result defaults, and `SEM017` violations. Six signature tests;
-semantic suite 114/114. Swizzles and statements stay open.
+semantic suite 114/114. Swizzle slice done in `select.odin`: array
+`x`/`y`/`z`/`w` and `r`/`g`/`b`/`a` letters bounded by length with
+element or fresh-array results under `SEM011`. Three swizzle tests;
+semantic suite 117/117. Statements stay open.
 
 - [ ] Check expression types, operators, implicit conversions, selectors,
   addressability, dereference, index/slice/matrix operations, casts/transmutes,

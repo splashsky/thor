@@ -89,7 +89,10 @@ type printer the checker does not have yet:
 ## Intentional strictness and deferrals
 
 `arr.x` on a `[3]i32` reads element 0 in the reference: arrays take
-`x`/`y`/`z`/`w` swizzles bounded by length. That machinery belongs with
-vectors and SIMD, so selection rejects array bases until then.
-Enum-variant selection (`u.i32`) is a type assertion, not a field, and
-likewise waits.
+`x`/`y`/`z`/`w` (and `r`/`g`/`b`/`a` aliases) swizzles bounded by
+length, with one letter answering the element type and more answering
+a fresh array. Bad letters, out-of-range indices, and non-array bases
+report the missing field with the whole selector quoted, exactly like
+struct fields. SIMD vectors stay deferred with the vector types;
+slices never swizzle. Enum-variant selection (`u.i32`) is a type
+assertion, not a field, and likewise waits.

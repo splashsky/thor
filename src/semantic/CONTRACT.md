@@ -89,9 +89,11 @@ violations `SEM010`; diagnostic wording that quotes reference source or
 type spellings is a documented delta in `operator-checking.md`.
 
 Selection resolves struct fields through one pointer dereference and
-`using` promotion in edge order, returning the field symbol's type;
-unions, deeper pointers, and other bases report the missing field under
-`SEM011`. External selection hides private fields. Indexing covers
+`using` promotion in edge order, returning the field symbol's type,
+and swizzles arrays by `x`/`y`/`z`/`w` and `r`/`g`/`b`/`a` letters
+bounded by length, answering the element type or a fresh array;
+unions, deeper pointers, and other bases report the missing field
+under `SEM011`. External selection hides private fields. Indexing covers
 arrays with constant negativity and length checks, slices and strings
 without static bounds, pointers onto arrays, and maps with
 convert-or-equal keys, returning the element or value type; `u8` for

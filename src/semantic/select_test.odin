@@ -388,3 +388,103 @@ slices_strings_and_slices_lightly :: proc(t: ^testing.T) {
 	testing.expect_value(t, table_diagnostics.messages[0].message, "Cannot slice a value of this type.")
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
 }
+
+@(test)
+swizzles_array_elements :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	f32, _ := artifact_float(artifact, 32)
+	quad, _ := artifact_array(artifact, f32, 4)
+	if f32 == 0 || quad == 0 {
+		return
+	}
+	diagnostics: select_case
+	first, first_found, first_error := check_select(artifact, Operand{type = quad}, "x", false, {}, select_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, first_error, Error.None)
+	testing.expect_value(t, first_found, 0)
+	testing.expect_value(t, first.type, f32)
+	last_diagnostics: select_case
+	last, _, last_error := check_select(artifact, Operand{type = quad}, "w", false, {}, select_description(), scratch, last_diagnostics.messages[:], last_diagnostics.labels[:], last_diagnostics.text[:])
+	testing.expect_value(t, last_error, Error.None)
+	testing.expect_value(t, last.type, f32)
+	red_diagnostics: select_case
+	red, _, red_error := check_select(artifact, Operand{type = quad}, "r", false, {}, select_description(), scratch, red_diagnostics.messages[:], red_diagnostics.labels[:], red_diagnostics.text[:])
+	testing.expect_value(t, red_error, Error.None)
+	testing.expect_value(t, red.type, f32)
+	pair_diagnostics: select_case
+	pair, pair_found, pair_error := check_select(artifact, Operand{type = quad}, "xy", false, {}, select_description(), scratch, pair_diagnostics.messages[:], pair_diagnostics.labels[:], pair_diagnostics.text[:])
+	testing.expect_value(t, pair_error, Error.None)
+	testing.expect_value(t, pair_found, 0)
+	pair_info, _ := type_info(artifact, pair.type)
+	testing.expect_value(t, pair_info.kind, Type_Kind.Array)
+	testing.expect_value(t, pair_info.count, u64(2))
+	testing.expect_value(t, pair_info.elem_a, f32)
+	triple_diagnostics: select_case
+	triple, _, triple_error := check_select(artifact, Operand{type = quad}, "zyx", false, {}, select_description(), scratch, triple_diagnostics.messages[:], triple_diagnostics.labels[:], triple_diagnostics.text[:])
+	testing.expect_value(t, triple_error, Error.None)
+	triple_info, _ := type_info(artifact, triple.type)
+	testing.expect_value(t, triple_info.kind, Type_Kind.Array)
+	testing.expect_value(t, triple_info.count, u64(3))
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+swizzles_reject_bad_letters :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	f32, _ := artifact_float(artifact, 32)
+	quad, _ := artifact_array(artifact, f32, 4)
+	if f32 == 0 || quad == 0 {
+		return
+	}
+	diagnostics: select_case
+	_, found, check_error := check_select(artifact, Operand{type = quad}, "q", false, {}, select_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM011")
+	testing.expect_value(t, diagnostics.messages[0].message, "Type has no field 'q'.")
+	loud_diagnostics: select_case
+	_, loud_found, loud_error := check_select(artifact, Operand{type = quad}, "X", false, {}, select_description(), scratch, loud_diagnostics.messages[:], loud_diagnostics.labels[:], loud_diagnostics.text[:])
+	testing.expect_value(t, loud_error, Error.None)
+	testing.expect_value(t, loud_found, 1)
+	testing.expect_value(t, loud_diagnostics.messages[0].message, "Type has no field 'X'.")
+	mixed_diagnostics: select_case
+	_, mixed_found, mixed_error := check_select(artifact, Operand{type = quad}, "xq", false, {}, select_description(), scratch, mixed_diagnostics.messages[:], mixed_diagnostics.labels[:], mixed_diagnostics.text[:])
+	testing.expect_value(t, mixed_error, Error.None)
+	testing.expect_value(t, mixed_found, 1)
+	testing.expect_value(t, mixed_diagnostics.messages[0].message, "Type has no field 'xq'.")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+swizzles_check_bounds_and_bases :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	f32, _ := artifact_float(artifact, 32)
+	pair, _ := artifact_array(artifact, f32, 2)
+	reference, _ := artifact_pointer(artifact, pair)
+	span, _ := artifact_slice(artifact, f32)
+	if f32 == 0 || pair == 0 || reference == 0 || span == 0 {
+		return
+	}
+	diagnostics: select_case
+	_, found, check_error := check_select(artifact, Operand{type = pair}, "z", false, {}, select_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM011")
+	testing.expect_value(t, diagnostics.messages[0].message, "Type has no field 'z'.")
+	pointed_diagnostics: select_case
+	pointed, pointed_found, pointed_error := check_select(artifact, Operand{type = reference}, "y", false, {}, select_description(), scratch, pointed_diagnostics.messages[:], pointed_diagnostics.labels[:], pointed_diagnostics.text[:])
+	testing.expect_value(t, pointed_error, Error.None)
+	testing.expect_value(t, pointed_found, 0)
+	testing.expect_value(t, pointed.type, f32)
+	flat_diagnostics: select_case
+	_, flat_found, flat_error := check_select(artifact, Operand{type = span}, "x", false, {}, select_description(), scratch, flat_diagnostics.messages[:], flat_diagnostics.labels[:], flat_diagnostics.text[:])
+	testing.expect_value(t, flat_error, Error.None)
+	testing.expect_value(t, flat_found, 1)
+	testing.expect_value(t, flat_diagnostics.messages[0].message, "Type has no field 'x'.")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}

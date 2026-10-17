@@ -14,11 +14,13 @@ import "core:mem"
 // Result types without names render as builtin spellings where known
 // and "the operand type" otherwise: there is no type printer yet.
 
-// Selects a named field from a struct value. One pointer level
-// dereferences automatically; deeper pointers, unions, and every other
-// type report the missing field. `using` members promote in edge order,
-// and direct members win over promoted ones. The external flag marks
-// bases from another package, where private fields stay hidden.
+// Selects a named field from a struct value, or swizzles an array by
+// `x`/`y`/`z`/`w` and `r`/`g`/`b`/`a` letters bounded by its length.
+// One pointer level dereferences automatically; deeper pointers,
+// unions, and every other type report the missing field. `using`
+// members promote in edge order, and direct members win over promoted
+// ones. The external flag marks bases from another package, where
+// private fields stay hidden.
 @(require_results)
 check_select :: proc(artifact: Artifact, base: Operand, field: string, external: bool, span: source.Span, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (result: Operand, diagnostics: int, error: Error) {
 	state := name_check_state{messages = messages, labels = labels, text = text}
@@ -29,6 +31,10 @@ check_select :: proc(artifact: Artifact, base: Operand, field: string, external:
 	}
 	info, found := select_target(artifact, side)
 	if !found {
+		array, array_ok := swizzle_target(artifact, side)
+		if array_ok {
+			return check_swizzle_letters(artifact, array, field, span, scratch, &state)
+		}
 		emit_has_no_field(&state, span, field)
 		return {}, drained(&state)
 	}
@@ -42,6 +48,86 @@ check_select :: proc(artifact: Artifact, base: Operand, field: string, external:
 		return {}, drained(&state)
 	}
 	return Operand{type = data.symbols[int(member) - 1].type}, drained(&state)
+}
+
+// Resolves an array base for swizzles with the same one-pointer
+// dereference as struct selection. Anything else is not a swizzle.
+@(private="package", require_results)
+swizzle_target :: proc(artifact: Artifact, side: Side) -> (Type_Info, bool) {
+	if side.type == 0 {
+		return {}, false
+	}
+	canonical, canonical_error := type_identity(artifact, side.type)
+	if canonical_error != .None {
+		return {}, false
+	}
+	info, info_error := type_info(artifact, canonical)
+	if info_error != .None {
+		return {}, false
+	}
+	if info.kind == .Pointer {
+		element, element_error := type_identity(artifact, info.elem_a)
+		if element_error != .None {
+			return {}, false
+		}
+		pointed, pointed_error := type_info(artifact, element)
+		if pointed_error != .None {
+			return {}, false
+		}
+		if pointed.kind != .Array {
+			return {}, false
+		}
+		return pointed, true
+	}
+	if info.kind != .Array {
+		return {}, false
+	}
+	return info, true
+}
+
+// Checks swizzle letters against an array: `x`/`r` read element 0
+// through `w`/`a` at element 3, each bounded by the array length.
+// One letter answers the element type; more answer a fresh array of
+// the letter count. Anything else reports the missing field with the
+// whole selector quoted.
+@(private="package", require_results)
+check_swizzle_letters :: proc(artifact: Artifact, array: Type_Info, field: string, span: source.Span, scratch: mem.Allocator, state: ^name_check_state) -> (Operand, int, Error) {
+	_ = scratch
+	if len(field) == 0 {
+		emit_has_no_field(state, span, field)
+		return {}, drained(state)
+	}
+	for i in 0..<len(field) {
+		index, index_ok := swizzle_index(field[i])
+		if !index_ok || index >= array.count {
+			emit_has_no_field(state, span, field)
+			return {}, drained(state)
+		}
+	}
+	if len(field) == 1 {
+		return Operand{type = array.elem_a}, drained(state)
+	}
+	swizzled, swizzled_error := artifact_array(artifact, array.elem_a, u64(len(field)))
+	if swizzled_error != .None {
+		return {}, state.diagnostics, swizzled_error
+	}
+	return Operand{type = swizzled}, drained(state)
+}
+
+// Maps one swizzle letter to its element index, case-sensitively.
+@(private="package", require_results)
+swizzle_index :: proc "contextless" (letter: u8) -> (u64, bool) {
+	switch letter {
+	case 'x', 'r':
+		return 0, true
+	case 'y', 'g':
+		return 1, true
+	case 'z', 'b':
+		return 2, true
+	case 'w', 'a':
+		return 3, true
+	}
+	return 0, false
 }
 
 // Indexes an array, slice, string, pointer to array, or map. Constant
