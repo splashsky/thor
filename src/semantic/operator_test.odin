@@ -747,7 +747,7 @@ operators_concat_strings :: proc(t: ^testing.T) {
 	testing.expect_value(t, flow_error, Error.None)
 	testing.expect_value(t, flow_found, 1)
 	testing.expect_value(t, flow_diagnostics.messages[0].code, "SEM009")
-	testing.expect_value(t, flow_diagnostics.messages[0].message, "String concatenation is only allowed with constant strings.")
+	testing.expect_value(t, flow_diagnostics.messages[0].message, "String concatenation is only allowed with constant strings")
 	sub_diagnostics: operator_case
 	_, sub_found, sub_error := check_binary(artifact, .Sub, foo, bar, boolean, {}, operator_description(), scratch, sub_diagnostics.messages[:], sub_diagnostics.labels[:], sub_diagnostics.text[:])
 	testing.expect_value(t, sub_error, Error.None)

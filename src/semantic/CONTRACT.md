@@ -127,13 +127,20 @@ diagnostic buffers for the call and retains nothing.
 
 Declarations match names against expanded values with optional
 declared types, per-value default inference, zero initialization, and
-constant requirements. Assignments match mutable targets against
-values with plain conversion or compound operators; validity uses
-compound spellings, while shifts and string concatenation reuse the
-operator slice's rules. Declaration and assignment violations report
-`SEM016`. Declaration checking borrows operands and caller
-diagnostic buffers for the call, answers one type per name, and
-retains nothing.
+constant requirements. Values carry the driver-rendered source and
+folded spellings, the bare-identifier name when the value is one,
+and a poisoned flag suppressing follow-ons for already-reported
+values. Conversion failures tailor the tail by position (variable,
+constant, assignment), take the `got` shape for untyped failures and
+the numeric shape with the violated bound for integer overflow, and
+note the declared name for identifier values in typed constant
+declarations. Assignments match mutable targets against values with
+plain conversion or compound operators; conversion runs before
+validity, which uses compound spellings, while shifts and string
+concatenation reuse the operator slice's rules. Declaration and
+assignment violations report `SEM016`. Declaration checking borrows
+operands and caller diagnostic buffers for the call, answers one
+type per name, and retains nothing.
 
 Signatures check parameter and result bindings with defaults: bare
 identifiers may name anything but another parameter, compound

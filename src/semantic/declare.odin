@@ -25,10 +25,29 @@ Declare_Name :: struct {
 	span: source.Span,
 }
 
-// One value with the span covering it for diagnostics.
+// One value with the span covering it for diagnostics. Spelling is
+// the driver-rendered source text, quoted into diagnostics; folded
+// is the driver-rendered spelling of the folded constant placed
+// after `got`, reusing the spelling when empty; name carries the
+// bare-identifier name when the value is one and is empty otherwise;
+// poisoned marks values whose own checking already reported,
+// suppressing follow-on diagnostics.
 Declare_Value :: struct {
-	span:  source.Span,
-	value: Operand,
+	span:     source.Span,
+	value:    Operand,
+	spelling: string,
+	folded:   string,
+	name:     string,
+	poisoned: bool,
+}
+
+// Conversion-failure position: selects the `Cannot assign` tail,
+// and constant declarations additionally note the declared name for
+// identifier values.
+Declare_Site :: enum {
+	Variable,   // `in a variable declaration`.
+	Constant,   // `in a constant declaration`, plus the name-site note.
+	Assignment, // `in assignment`.
 }
 
 // One assignment target: its type must already be resolved, and only
@@ -89,9 +108,16 @@ check_declare :: proc(artifact: Artifact, names: []Declare_Name, declared: Type_
 		if side_error != .None {
 			return state.diagnostics, side_error
 		}
+		if values[i].poisoned {
+			if is_const {
+				emit_invalid_decl(&state, values[i].span, values[i].spelling)
+			}
+			types_out[i] = declared
+			continue
+		}
 		if is_const && side.constant == 0 {
 			types_out[i] = 0
-			emit_const_value(&state, values[i].span, names[i].name)
+			emit_const_value(&state, values[i].span, values[i].spelling)
 			continue
 		}
 		goal := declared
@@ -106,7 +132,11 @@ check_declare :: proc(artifact: Artifact, names: []Declare_Name, declared: Type_
 				return 0, data_error
 			}
 		}
-		_ = convert_declare_value(artifact, data, goal, side, values[i].span, description, scratch, &state)
+		site := Declare_Site.Variable
+		if is_const {
+			site = .Constant
+		}
+		_ = convert_declare_value(artifact, data, goal, side, values[i], site, names[i].span, description, scratch, &state)
 		types_out[i] = goal
 	}
 	for i in bound..<len(names) {
@@ -157,15 +187,18 @@ check_assign :: proc(artifact: Artifact, targets: []Assign_Target, values: []Dec
 			emit_immutable(&state, targets[i].span, targets[i].name)
 			continue
 		}
+		if values[i].poisoned {
+			continue
+		}
 		goal, goal_error := type_identity(artifact, targets[i].type)
 		if goal_error != .None {
 			return state.diagnostics, goal_error
 		}
 		if op == .None {
-			_ = convert_declare_value(artifact, data, goal, side, values[i].span, description, scratch, &state)
+			_ = convert_declare_value(artifact, data, goal, side, values[i], .Assignment, {}, description, scratch, &state)
 			continue
 		}
-		if compound_error := check_compound_value(artifact, data, goal, side, values[i].span, targets[i].span, op, op_span, description, scratch, &state); compound_error != .None {
+		if compound_error := check_compound_value(artifact, data, goal, side, values[i], targets[i].span, op, op_span, description, scratch, &state); compound_error != .None {
 			return state.diagnostics, compound_error
 		}
 	}
@@ -189,9 +222,13 @@ check_arity :: proc(state: ^name_check_state, span: source.Span, names: []Declar
 }
 
 // Converts one value toward its goal type, reporting SEM016 on
-// failure. Answers whether the pair fits.
+// failure. Answers whether the pair fits. Values render with the
+// driver spelling; the folded spelling follows `got`. Constant
+// declarations note the declared name for identifier values before
+// the value diagnostic. Untyped integer overflow toward an integer
+// goal takes the numeric shape with the violated bound.
 @(private="package", require_results)
-convert_declare_value :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Type_ID, side: Side, span: source.Span, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> bool {
+convert_declare_value :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Type_ID, side: Side, value: Declare_Value, site: Declare_Site, name_span: source.Span, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> bool {
 	conversion, conversion_error := convert_argument(artifact, data, goal, side, description, scratch)
 	if conversion_error != .None {
 		if conversion_error == .Allocation_Failed {
@@ -200,57 +237,93 @@ convert_declare_value :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Ty
 		return false
 	}
 	spelling := target_spelling(artifact, goal, description)
+	if conversion.kind == .Fits {
+		return true
+	}
+	if site == .Constant && len(value.name) > 0 {
+		emit_const_assign(state, name_span, value.name, domain_name(side), spelling)
+	}
 	switch conversion.kind {
 	case .Fits:
 		return true
 	case .Truncates:
-		emit_truncated_value(state, span, conversion.shown, spelling)
+		emit_truncated_value(state, value.span, value.spelling, spelling, conversion.shown)
 		return false
 	case .Convert:
-		emit_convert_value(state, span, conversion.value, spelling, conversion.source)
+		if signed, bits, goal_ok := int_goal_bits(artifact, goal); goal_ok && side.class == .Untyped_Int {
+			emit_numeric_overflow(state, value.span, value, spelling, signed, bits, scratch)
+			return false
+		}
+		emit_declare_convert(state, value.span, value.spelling, spelling, conversion.source, declare_folded(value))
 		return false
 	case .Assign:
-		emit_assign_value(state, span, side, spelling, scratch)
+		emit_assign_value(state, value.span, value.spelling, domain_name(side), spelling, site)
 		return false
 	}
 	return false
 }
 
-// Checks one compound assignment: operator validity against the goal
-// domain first, then value conversion, then the operator slice's
-// string and shift rules. Shifts convert the amount before checking
-// the target, mirroring binary shifts.
+// Answers the signedness and width of an integer goal for the
+// numeric overflow shape. Anything else reports false and the caller
+// falls back to the `got` shape.
 @(private="package", require_results)
-check_compound_value :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Type_ID, side: Side, span: source.Span, target_span: source.Span, op: Assign_Op, op_span: source.Span, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> Error {
+int_goal_bits :: proc(artifact: Artifact, goal: Type_ID) -> (signed: bool, bits: u16, ok: bool) {
+	canonical, canonical_error := type_identity(artifact, goal)
+	if canonical_error != .None {
+		return false, 0, false
+	}
+	info, info_error := type_info(artifact, canonical)
+	if info_error != .None || info.kind != .Integer {
+		return false, 0, false
+	}
+	return info.signed, info.bits, true
+}
+
+// The `got` spelling: the folded constant when the driver renders
+// one, otherwise the source spelling.
+@(private="package", require_results)
+declare_folded :: proc "contextless" (value: Declare_Value) -> string {
+	if len(value.folded) > 0 {
+		return value.folded
+	}
+	return value.spelling
+}
+
+// Checks one compound assignment: value conversion first, then
+// operator validity against the goal domain, then the operator
+// slice's string and shift rules. Shifts convert the amount before
+// checking the target, mirroring binary shifts.
+@(private="package", require_results)
+check_compound_value :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Type_ID, side: Side, value: Declare_Value, target_span: source.Span, op: Assign_Op, op_span: source.Span, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> Error {
 	info, info_error := type_info(artifact, goal)
 	if info_error != .None {
 		return info_error
 	}
 	if op == .Shl || op == .Shr {
 		if side.class == .Untyped_Bool || side.class == .Untyped_String {
-			value, value_ok := convert_value(side, scratch)
-			if !value_ok {
+			rendered, rendered_ok := convert_value(side, scratch)
+			if !rendered_ok {
 				state.exhausted = true
 				return .None
 			}
-			emit_convert(state, span, value, "untyped integer", domain_name(side))
+			emit_convert(state, value.span, rendered, "untyped integer", domain_name(side))
 			return .None
 		}
 		if info.kind != .Integer {
 			emit_shifted(state, target_span)
 			return .None
 		}
-		_, _, _, _, shift_error := check_shift_count(side, span, description, scratch, state, false)
+		_, _, _, _, shift_error := check_shift_count(side, value.span, description, scratch, state, false)
 		if shift_error != .None {
 			return shift_error
 		}
 		return .None
 	}
-	if !compound_domain_ok(info.kind, op) {
-		emit_compound_domain(state, op_span, op)
+	if !convert_declare_value(artifact, data, goal, side, value, .Assignment, {}, description, scratch, state) {
 		return .None
 	}
-	if !convert_declare_value(artifact, data, goal, side, span, description, scratch, state) {
+	if !compound_domain_ok(info.kind, op) {
+		emit_compound_domain(state, op_span, op)
 		return .None
 	}
 	if info.kind == .String {
@@ -351,7 +424,7 @@ emit_count_mismatch :: proc(state: ^name_check_state, span: source.Span, names, 
 compose_count_mismatch :: proc(state: ^name_check_state, names, values: string) -> (string, bool) {
 	before := "Assignment count mismatch '"
 	middle := "' = '"
-	after := "'."
+	after := "'"
 	need := len(before) + len(names) + len(middle) + len(values) + len(after)
 	if state.text_used + need > len(state.text) {
 		return "", false
@@ -373,7 +446,7 @@ compose_count_mismatch :: proc(state: ^name_check_state, names, values: string) 
 
 @(private="package")
 emit_missing_expression :: proc(state: ^name_check_state, span: source.Span, name: string) {
-	message, message_ok := compose_message(state, "Missing expression for '", name, "'.")
+	message, message_ok := compose_message(state, "Missing expression for '", name, "'")
 	if !message_ok {
 		state.exhausted = true
 		return
@@ -382,13 +455,17 @@ emit_missing_expression :: proc(state: ^name_check_state, span: source.Span, nam
 }
 
 @(private="package")
-emit_assign_value :: proc(state: ^name_check_state, span: source.Span, side: Side, spelling: string, scratch: mem.Allocator) {
-	value, value_ok := cast_value(side, scratch)
-	if !value_ok {
-		state.exhausted = true
-		return
+emit_assign_value :: proc(state: ^name_check_state, span: source.Span, spelling, source, goal: string, site: Declare_Site) {
+	tail := " in assignment"
+	switch site {
+	case .Variable:
+		tail = " in a variable declaration"
+	case .Constant:
+		tail = " in a constant declaration"
+	case .Assignment:
+		tail = " in assignment"
 	}
-	message, message_ok := compose_assign_value(state, value, domain_name(side), spelling)
+	message, message_ok := compose_assign_value(state, spelling, source, goal, tail)
 	if !message_ok {
 		state.exhausted = true
 		return
@@ -397,12 +474,11 @@ emit_assign_value :: proc(state: ^name_check_state, span: source.Span, side: Sid
 }
 
 @(private="package", require_results)
-compose_assign_value :: proc(state: ^name_check_state, value, source, spelling: string) -> (string, bool) {
-	before := "Cannot assign value "
-	middle := " of type '"
+compose_assign_value :: proc(state: ^name_check_state, value, source, spelling, tail: string) -> (string, bool) {
+	before := "Cannot assign value '"
+	middle := "' of type '"
 	between := "' to '"
-	after := "' in assignment."
-	need := len(before) + len(value) + len(middle) + len(source) + len(between) + len(spelling) + len(after)
+	need := len(before) + len(value) + len(middle) + len(source) + len(between) + len(spelling) + len(tail) + 1
 	if state.text_used + need > len(state.text) {
 		return "", false
 	}
@@ -419,15 +495,20 @@ compose_assign_value :: proc(state: ^name_check_state, value, source, spelling: 
 	at += len(between)
 	copy(state.text[at:], spelling)
 	at += len(spelling)
-	copy(state.text[at:], after)
-	at += len(after)
+	state.text[at] = '\''
+	at += 1
+	copy(state.text[at:], tail)
+	at += len(tail)
 	state.text_used = at
 	return string(state.text[at - need:at]), true
 }
 
+// The name-site note for identifier values in typed constant
+// declarations, reported at the declared name before the value
+// diagnostic.
 @(private="package")
-emit_convert_value :: proc(state: ^name_check_state, span: source.Span, value, spelling, source: string) {
-	message, message_ok := compose_convert_arg(state, value, spelling, source)
+emit_const_assign :: proc(state: ^name_check_state, span: source.Span, name, source, goal: string) {
+	message, message_ok := compose_const_assign(state, name, source, goal)
 	if !message_ok {
 		state.exhausted = true
 		return
@@ -435,9 +516,79 @@ emit_convert_value :: proc(state: ^name_check_state, span: source.Span, value, s
 	append_message(state, diagnostic.Message{"SEM016", .Error, span, message, nil, nil, "Convert the value to the target type explicitly."})
 }
 
+@(private="package", require_results)
+compose_const_assign :: proc(state: ^name_check_state, name, source, goal: string) -> (string, bool) {
+	before := "Cannot assign '"
+	middle := "' of type '"
+	between := "' to '"
+	after := "'"
+	need := len(before) + len(name) + len(middle) + len(source) + len(between) + len(goal) + len(after)
+	if state.text_used + need > len(state.text) {
+		return "", false
+	}
+	at := state.text_used
+	copy(state.text[at:], before)
+	at += len(before)
+	copy(state.text[at:], name)
+	at += len(name)
+	copy(state.text[at:], middle)
+	at += len(middle)
+	copy(state.text[at:], source)
+	at += len(source)
+	copy(state.text[at:], between)
+	at += len(between)
+	copy(state.text[at:], goal)
+	at += len(goal)
+	copy(state.text[at:], after)
+	at += len(after)
+	state.text_used = at
+	return string(state.text[at - need:at]), true
+}
+
 @(private="package")
-emit_truncated_value :: proc(state: ^name_check_state, span: source.Span, shown, spelling: string) {
-	message, message_ok := compose_truncated_arg(state, shown, spelling)
+emit_declare_convert :: proc(state: ^name_check_state, span: source.Span, spelling, goal, source, folded: string) {
+	message, message_ok := compose_declare_convert(state, spelling, goal, source, folded)
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM016", .Error, span, message, nil, nil, "Convert the value to the target type explicitly."})
+}
+
+@(private="package", require_results)
+compose_declare_convert :: proc(state: ^name_check_state, value, goal, source, folded: string) -> (string, bool) {
+	before := "Cannot convert '"
+	middle := "' to '"
+	between := "' from '"
+	tail := "', got "
+	need := len(before) + len(value) + len(middle) + len(goal) + len(between) + len(source) + len(tail) + len(folded)
+	if state.text_used + need > len(state.text) {
+		return "", false
+	}
+	at := state.text_used
+	copy(state.text[at:], before)
+	at += len(before)
+	copy(state.text[at:], value)
+	at += len(value)
+	copy(state.text[at:], middle)
+	at += len(middle)
+	copy(state.text[at:], goal)
+	at += len(goal)
+	copy(state.text[at:], between)
+	at += len(between)
+	copy(state.text[at:], source)
+	at += len(source)
+	copy(state.text[at:], tail)
+	at += len(tail)
+	copy(state.text[at:], folded)
+	at += len(folded)
+	state.text_used = at
+	return string(state.text[at - need:at]), true
+}
+
+@(private="package")
+emit_truncated_value :: proc(state: ^name_check_state, span: source.Span, spelling, goal, shown: string) {
+	message, message_ok := compose_truncated_value(state, spelling, goal, shown)
 	if !message_ok {
 		state.exhausted = true
 		return
@@ -445,9 +596,140 @@ emit_truncated_value :: proc(state: ^name_check_state, span: source.Span, shown,
 	append_message(state, diagnostic.Message{"SEM016", .Error, span, message, nil, nil, "Provide a whole value for the target type."})
 }
 
+@(private="package", require_results)
+compose_truncated_value :: proc(state: ^name_check_state, spelling, goal, shown: string) -> (string, bool) {
+	before := "'"
+	middle := "' truncated to '"
+	tail := "', got "
+	need := len(before) + len(spelling) + len(middle) + len(goal) + len(tail) + len(shown)
+	if state.text_used + need > len(state.text) {
+		return "", false
+	}
+	at := state.text_used
+	copy(state.text[at:], before)
+	at += len(before)
+	copy(state.text[at:], spelling)
+	at += len(spelling)
+	copy(state.text[at:], middle)
+	at += len(middle)
+	copy(state.text[at:], goal)
+	at += len(goal)
+	copy(state.text[at:], tail)
+	at += len(tail)
+	copy(state.text[at:], shown)
+	at += len(shown)
+	state.text_used = at
+	return string(state.text[at - need:at]), true
+}
+
+// Integer overflow of an untyped constant toward an integer goal:
+// the numeric shape with the violated bound. The reference always
+// words the detail as the maximum, even when the minimum bound is
+// the violated one.
 @(private="package")
-emit_const_value :: proc(state: ^name_check_state, span: source.Span, name: string) {
-	message, message_ok := compose_message(state, "Cannot assign non-constant value to constant '", name, "'.")
+emit_numeric_overflow :: proc(state: ^name_check_state, span: source.Span, value: Declare_Value, goal: string, signed: bool, bits: u16, scratch: mem.Allocator) {
+	first := declare_folded(value)
+	digits: [32]u8
+	bound, bound_ok := render_int_bound(signed, bits, is_negative(first), scratch, digits[:])
+	if !bound_ok {
+		state.exhausted = true
+		return
+	}
+	message, message_ok := compose_numeric_overflow(state, first, value.spelling, goal, bound)
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM016", .Error, span, message, nil, nil, "Pick a value the target type can represent."})
+}
+
+@(private="package", require_results)
+is_negative :: proc "contextless" (text: string) -> bool {
+	return len(text) > 0 && text[0] == '-'
+}
+
+// Renders the violated integer bound: the minimum for negative
+// values, otherwise the maximum. A zero width means the platform
+// integer, rendered at 64 bits. Digits render into the caller's
+// buffer, which must outlive the composition.
+@(private="package", require_results)
+render_int_bound :: proc(signed: bool, bits: u16, minimum: bool, scratch: mem.Allocator, digits: []u8) -> (string, bool) {
+	width := bits
+	if width == 0 {
+		width = 64
+	}
+	if width > 64 {
+		return "", false
+	}
+	if minimum {
+		if !signed {
+			return render_u64(0, digits), true
+		}
+		magnitude := u64(1) << (width - 1)
+		text := render_u64(magnitude, digits)
+		if len(text) == 0 {
+			return "", false
+		}
+		out := make([]u8, len(text) + 1, scratch)
+		if out == nil {
+			return "", false
+		}
+		out[0] = '-'
+		copy(out[1:], text)
+		return string(out), true
+	}
+	if !signed && width == 64 {
+		return render_u64(max(u64), digits), true
+	}
+	maximum := (u64(1) << width) - 1
+	if signed {
+		maximum = (u64(1) << (width - 1)) - 1
+	}
+	return render_u64(maximum, digits), true
+}
+
+@(private="package", require_results)
+compose_numeric_overflow :: proc(state: ^name_check_state, first, spelling, goal, bound: string) -> (string, bool) {
+	before := "Cannot convert numeric value '"
+	middle := "' from '"
+	between := "' to '"
+	domain := "' from 'untyped integer'\n\tThe maximum value that can be represented by '"
+	tail := "' is '"
+	after := "'"
+	need := len(before) + len(first) + len(middle) + len(spelling) + len(between) + len(goal) + len(domain) + len(goal) + len(tail) + len(bound) + len(after)
+	if state.text_used + need > len(state.text) {
+		return "", false
+	}
+	at := state.text_used
+	copy(state.text[at:], before)
+	at += len(before)
+	copy(state.text[at:], first)
+	at += len(first)
+	copy(state.text[at:], middle)
+	at += len(middle)
+	copy(state.text[at:], spelling)
+	at += len(spelling)
+	copy(state.text[at:], between)
+	at += len(between)
+	copy(state.text[at:], goal)
+	at += len(goal)
+	copy(state.text[at:], domain)
+	at += len(domain)
+	copy(state.text[at:], goal)
+	at += len(goal)
+	copy(state.text[at:], tail)
+	at += len(tail)
+	copy(state.text[at:], bound)
+	at += len(bound)
+	copy(state.text[at:], after)
+	at += len(after)
+	state.text_used = at
+	return string(state.text[at - need:at]), true
+}
+
+@(private="package")
+emit_const_value :: proc(state: ^name_check_state, span: source.Span, spelling: string) {
+	message, message_ok := compose_message(state, "'", spelling, "' is not a compile-time known constant")
 	if !message_ok {
 		state.exhausted = true
 		return
@@ -456,8 +738,18 @@ emit_const_value :: proc(state: ^name_check_state, span: source.Span, name: stri
 }
 
 @(private="package")
+emit_invalid_decl :: proc(state: ^name_check_state, span: source.Span, spelling: string) {
+	message, message_ok := compose_message(state, "Invalid declaration value '", spelling, "'")
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM016", .Error, span, message, nil, nil, "Give the declaration a valid value."})
+}
+
+@(private="package")
 emit_immutable :: proc(state: ^name_check_state, span: source.Span, name: string) {
-	message, message_ok := compose_message(state, "Cannot assign to '", name, "'.")
+	message, message_ok := compose_message(state, "Cannot assign to '", name, "'")
 	if !message_ok {
 		state.exhausted = true
 		return
@@ -488,7 +780,7 @@ emit_compound_domain :: proc(state: ^name_check_state, span: source.Span, op: As
 compose_compound_domain :: proc(state: ^name_check_state, op, tail: string) -> (string, bool) {
 	before := "Operator '"
 	middle := "' is only allowed with "
-	after := "."
+	after := ""
 	need := len(before) + len(op) + len(middle) + len(tail) + len(after)
 	if state.text_used + need > len(state.text) {
 		return "", false

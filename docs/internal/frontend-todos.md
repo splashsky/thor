@@ -250,7 +250,14 @@ Body-completion slice done in `body-checking.md` and
 driver-classified control flow with `if`/`when`/loop/`switch` rules,
 divergence, `fallthrough` chains, named-result exemption, and
 `SEM023` violations. Four body tests; semantic suite 138/138.
-Polymorphism, builtins, and foreign stay open.
+Declaration correction done in `declare-checking.md` and
+`src/semantic/declare.odin`: byte-exact wordings from `-json-errors`
+evidence, position tails, `got` and numeric-overflow shapes,
+constant spellings with the name-site note, poisoned-value
+suppression, conversion-before-domain compounds, and two corpus
+regressions. Sixteen declaration tests plus one operator expectation
+update; semantic suite 142/142. Polymorphism, builtins, and foreign
+stay open.
 
 - [ ] Check expression types, operators, implicit conversions, selectors,
   addressability, dereference, index/slice/matrix operations, casts/transmutes,

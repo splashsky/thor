@@ -9,7 +9,18 @@ plain-assignment violations report `SEM016`; shared operator rules
 keep their own codes (`SEM009` for constant-only string
 concatenation and shift counts). Successful declarations answer one
 type per name; assignments answer nothing. Pairs check independently
-in order; evaluation order across pairs is a lowering concern.
+in order; evaluation order across pairs is a lowering concern. Every
+message below is byte-exact against `odin -json-errors`, including
+the absent trailing periods.
+
+Values arrive with the driver-rendered source spelling (quoted into
+diagnostics), the folded-constant spelling placed after `got`
+(reusing the source spelling when empty), the bare-identifier name
+when the value is one, and a poisoned flag marking values whose own
+checking already reported. Poisoned values suppress follow-ons:
+silence in variable and assignment positions, `Invalid declaration
+value 's + 1'` in constant position. The declared type still answers
+through `types_out` for poisoned values with a declared type.
 
 ## Arity
 
@@ -23,30 +34,45 @@ only sees expanded values.
 ## Declarations
 
 A declared type converts every value with the call slice's shared
-rules: untyped constants convert with representability enforced
-(`x: u8 = 300` fails, `z: i32 = 1.5` truncates), and typed values
-must equal the type (`Cannot assign value '5' of type 'i32' to 'f64'
-in assignment.`). Without a declared type, each value takes its default
-(`int`, `f64`, `bool`, `string`, or its own type), still checked for
-representability against that default. Empty value lists
-zero-initialize the declared type across any number of names.
-Constant declarations additionally require constant values
-(`Cannot assign non-constant value to constant 'X'.`).
+rules. Untyped constants convert with representability enforced;
+typed values must equal the type. Conversion failures render the
+`Cannot assign` tail by position: `in a variable declaration` for
+`y: int = x`, `in assignment` for `y = x`, `in a constant
+declaration` for typed constants. Untyped failures take the `got`
+shape with the source spelling quoted first and the folded spelling
+after `got` (`Cannot convert '01' to 'string' from 'untyped
+integer', got 1`); fractional truncation quotes the source spelling
+and shows the canonical form (`'1.50' truncated to 'int', got
+3.0/2`). Untyped integer overflow toward an integer goal takes the
+numeric shape with the violated bound (`Cannot convert numeric
+value '300' from 'big' to 'u8' from 'untyped integer'`, detailed
+with `The maximum value that can be represented by 'u8' is '255'`;
+the detail always says maximum, even for the minimum bound). Without
+a declared type, each value takes its default (`int`, `f64`, `bool`,
+`string`, or its own type), still checked for representability
+against that default. Empty value lists zero-initialize the declared
+type across any number of names. Constant declarations require
+constant values spelled as written (`'len(s)' is not a
+compile-time known constant`), and identifier values in typed
+constant declarations additionally note the declared name first
+(`Cannot assign 'xs' of type 'string' to 'int'`).
 
 ## Assignments
 
-Immutable targets fail (`Cannot assign to 'x'.`), then plain
-assignment converts like a typed declaration. Compound assignment
-checks operator validity first with compound spellings: arithmetic
-takes numeric targets, `%` takes integers, `&=`/`|=` take integers,
-booleans, or bit sets, and `+=` alone extends to strings. There is no
-`^=` (`^` parses as dereference) and no `&^=` (not valid syntax).
-Shifts convert the amount before checking the target, mirroring
-binary shifts exactly: integer targets only, untyped counts in
-`[0, 1024]`, unsigned typed counts unchecked, fractional binary
-counts truncated toward `uint`, every other float against the range.
-String `+=` always reaches the constant-concatenation rule, since its
-target is never constant.
+Immutable targets fail (`Cannot assign to 'x'`), then plain
+assignment converts like a typed declaration with the `in
+assignment` tail. Compound assignment converts the value first with
+compound spellings, then checks operator validity: `b += 1` reports
+the conversion, while `b += true` reports `Operator '+=' is only
+allowed with numeric expressions`. Arithmetic takes numeric targets,
+`%` takes integers, `&=`/`|=` take integers, booleans, or bit sets,
+and `+=` alone extends to strings. There is no `^=` (`^` parses as
+dereference) and no `&^=` (not valid syntax). Shifts convert the
+amount before checking the target, mirroring binary shifts exactly:
+integer targets only, untyped counts in `[0, 1024]`, unsigned typed
+counts unchecked, fractional binary counts truncated toward `uint`,
+every other float against the range. String `+=` always reaches the
+constant-concatenation rule, since its target is never constant.
 
 ## Shared corrections
 
@@ -61,19 +87,25 @@ rules, with the singular shifted-operand shape.
 ## Deliberate diagnostic deltas
 
 Severity, location, and failure partitions match the reference in
-every probed case. Values render canonically rather than quoting
-source: `'five'` arrives as `'5'`, rationals render in decimal form
-(`'3.0/2'`), and non-constant values render as the bare word value.
-Type spellings fall back to `the operand type` outside builtins, and
-conversion tails are dropped. Whole-valued float literals depend on
-driver normalization: rationals are always reduced fractional forms
-in this model, so a whole float that the driver reduces to an integer
-checks as one.
+every probed case. Values render with the driver source spelling
+rather than canonically: `'01'` stays `'01'`, `'1.50'` stays
+`'1.50'`, calls render as written (`'getstr()'`), and identifiers
+render by name (`'x'`). Canonical forms appear only after `got` and
+in truncation display (`got 1`, `got 3.0/2`). Rationals are always
+reduced fractional forms in this model, so a whole float that the
+driver reduces to an integer checks as one. Type spellings fall back
+to `the operand type` outside builtins. The numeric-overflow detail
+folds into the message after a newline; sibling slices' terminal
+punctuation still rests on their earlier plain-text probes and
+should be re-verified byte-exact before their next change.
 
 ## Tests
 
-Twelve declaration tests pin count matching with expanded follow-ups,
-default inference, typed conversion, zero initialization, constant
-requirements, immutability, plain conversion, arithmetic/bitwise
-compounds, shift compounds with shared operator diagnostics, string
-compounds, and malformed forms.
+Sixteen declaration tests pin count matching with expanded
+follow-ups, default inference, typed conversion, zero
+initialization, constant requirements, immutability, plain
+conversion, arithmetic/bitwise compounds, shift compounds with
+shared operator diagnostics, string compounds, malformed forms,
+position tails with the constant name-site note, constant spellings
+with numeric bounds, poisoned-value suppression, and
+conversion-before-domain compounds.

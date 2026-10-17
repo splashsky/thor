@@ -1782,7 +1782,7 @@ emit_numeric_only :: proc(state: ^name_check_state, span: source.Span, op: Binar
 
 @(private="package")
 emit_nonconstant_concat :: proc(state: ^name_check_state, span: source.Span) {
-	message, message_ok := compose_message(state, "String concatenation is only allowed with constant strings.", "", "")
+	message, message_ok := compose_message(state, "String concatenation is only allowed with constant strings", "", "")
 	if !message_ok {
 		state.exhausted = true
 		return

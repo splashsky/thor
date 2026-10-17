@@ -12258,6 +12258,28 @@
         "stderr": "",
         "exit": 0
       }
+    },
+    {
+      "id": "declare_variable_tail",
+      "category": "declaration_rejection",
+      "path": "cases/declare_variable_tail",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "in a variable declaration",
+      "diagnostic_position": {"offset": 57, "line": 3, "column": 14},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "declare_const_value",
+      "category": "declaration_rejection",
+      "path": "cases/declare_const_value",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "is not a compile-time known constant",
+      "diagnostic_position": {"offset": 61, "line": 3, "column": 17},
+      "diagnostic_severity": "error"
     }
   ]
 }
