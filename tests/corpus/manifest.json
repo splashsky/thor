@@ -13520,6 +13520,100 @@
       "diagnostic_contains": "Cannot convert",
       "diagnostic_position": {"offset": 76, "line": 8, "column": 15},
       "diagnostic_severity": "error"
+    },
+    {
+      "id": "proc_alias_clean",
+      "category": "procedures",
+      "path": "cases/proc_alias_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "proc_alias_void_clean",
+      "category": "procedures",
+      "path": "cases/proc_alias_void_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "proc_alias_variable_mismatch",
+      "category": "procedure_rejection",
+      "path": "cases/proc_alias_variable_mismatch",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot assign value 'apply' of type 'proc(int) -> int' to 'int' in a variable declaration",
+      "diagnostic_position": {"offset": 67, "line": 7, "column": 10},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "proc_alias_multi_mismatch",
+      "category": "procedure_rejection",
+      "path": "cases/proc_alias_multi_mismatch",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot assign value 'apply' of type 'proc(int) -> (int, bool)' to 'int' in a variable declaration",
+      "diagnostic_position": {"offset": 81, "line": 7, "column": 10},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "proc_alias_named_results_mismatch",
+      "category": "procedure_rejection",
+      "path": "cases/proc_alias_named_results_mismatch",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot assign value 'apply' of type 'proc(int) -> (int, bool)' to 'int' in a variable declaration",
+      "diagnostic_position": {"offset": 87, "line": 7, "column": 10},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "proc_alias_const_mismatch",
+      "category": "procedure_rejection",
+      "path": "cases/proc_alias_const_mismatch",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot assign 'apply' of type 'proc(int) -> int' to 'int'",
+      "diagnostic_position": {"offset": 58, "line": 7, "column": 1},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "proc_alias_const_multi_mismatch",
+      "category": "procedure_rejection",
+      "path": "cases/proc_alias_const_multi_mismatch",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot assign 'apply' of type 'proc(int) -> (int, bool)' to 'int'",
+      "diagnostic_position": {"offset": 72, "line": 7, "column": 1},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "proc_alias_convention_mismatch",
+      "category": "procedure_rejection",
+      "path": "cases/proc_alias_convention_mismatch",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot assign value 'apply' of type 'proc \"cdecl\" (int) -> int' to 'int' in a variable declaration",
+      "diagnostic_position": {"offset": 72, "line": 7, "column": 10},
+      "diagnostic_severity": "error"
     }
   ]
 }
