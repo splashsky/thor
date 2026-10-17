@@ -354,13 +354,22 @@ case_category :: proc "contextless" (class: Value_Class) -> int {
 	return 4 + int(class)
 }
 
-// Branch kinds for placement checking. Labeled branches stay open:
-// label resolution belongs with name lookup.
+// Branch kinds for placement checking. Labeled branches resolve
+// against the driver's label stack first, then scope names.
 Branch_Kind :: enum {
 	Break,
 	Continue,
 	Fallthrough,
 	Invalid,
+}
+
+// Label targets for labeled branches: the driver's innermost
+// label with the branch name, or none when no label matches.
+Label_Target :: enum {
+	None,
+	Loop,
+	Switch,
+	Other,
 }
 
 // Reports statements after a `break` or `continue`: they never
@@ -432,6 +441,41 @@ check_branch :: proc(kind: Branch_Kind, in_loop, in_case, is_last: bool, span: s
 	case .Invalid:
 		return 0, .Invalid_Kind
 	}
+	return drained(&state)
+}
+
+// Checks a labeled `break` or `continue` against the driver's
+// resolved target. A missing label with no matching scope name
+// reports nothing here: the driver reports SEM025 through the
+// ordinary use entry. A matching scope name is not a label, and
+// only loops continue while every labeled target breaks. Branch
+// violations report `SEM021`. Borrows caller diagnostic buffers
+// for the call and retains nothing.
+@(require_results)
+check_labeled_branch :: proc(kind: Branch_Kind, label: string, target: Label_Target, name_found: bool, span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	if kind != .Break && kind != .Continue {
+		return 0, .Invalid_Kind
+	}
+	if target == .None {
+		if name_found {
+			emit_not_a_label(&state, span, label)
+		}
+		return drained(&state)
+	}
+	if kind == .Continue && target != .Loop {
+		emit_break_only_label(&state, span, label)
+	}
+	return drained(&state)
+}
+
+// Reports a repeated statement label at the second declaration.
+// Label violations report `SEM021`. Borrows caller diagnostic
+// buffers for the call and retains nothing.
+@(require_results)
+check_duplicate_label :: proc(label: string, span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	emit_duplicate_label(&state, span, label)
 	return drained(&state)
 }
 
@@ -900,6 +944,36 @@ emit_misplaced_continue :: proc(state: ^name_check_state, span: source.Span) {
 		return
 	}
 	append_message(state, diagnostic.Message{"SEM021", .Error, span, message, nil, nil, "Move the 'continue' into a loop."})
+}
+
+@(private="package")
+emit_not_a_label :: proc(state: ^name_check_state, span: source.Span, label: string) {
+	message, message_ok := compose_message(state, "'", label, "' is not a label")
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM021", .Error, span, message, nil, nil, "Label a loop or switch with that name, or drop the label."})
+}
+
+@(private="package")
+emit_break_only_label :: proc(state: ^name_check_state, span: source.Span, label: string) {
+	message, message_ok := compose_message(state, "Label '", label, "' can only be used with 'break'")
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM021", .Error, span, message, nil, nil, "Use 'break' for that label."})
+}
+
+@(private="package")
+emit_duplicate_label :: proc(state: ^name_check_state, span: source.Span, label: string) {
+	message, message_ok := compose_message(state, "Duplicate label with the name '", label, "'")
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM021", .Error, span, message, nil, nil, "Rename or remove the repeated label."})
 }
 
 // SEM022 emitters: defer violations.

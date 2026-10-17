@@ -235,7 +235,11 @@ key/value types for one or two variables, with arity reporting
 before iterability. Loop violations report `SEM020`. Switches convert untyped cases toward valued operands and
 boolean for tagless switches while typed cases must match, with
 constant duplicates labeled; branches check placement from nesting
-flags, and second defaults report against the first. Switch and
+flags, and second defaults report against the first. Labeled
+branches resolve against the driver-supplied target, with scope
+names that are not labels and non-loop continue targets
+reported, while missing names stay for the ordinary use entry;
+repeated labels report at the second declaration. Switch and
 branch violations report `SEM021`. Defers accept
 anything but bare value expressions, quoting the driver-rendered
 spelling; deferred declarations report separately at the `defer`
