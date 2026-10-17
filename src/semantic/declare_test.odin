@@ -1031,6 +1031,55 @@ declares_reject_distinct_typed_mismatch :: proc(t: ^testing.T) {
 	testing.expect_value(t, found, 1)
 	testing.expect_value(t, diagnostics.messages[0].code, "SEM016")
 	testing.expect_value(t, diagnostics.messages[0].message, "Cannot assign value 'y' of type 'i32' to 'D' in a variable declaration")
+	testing.expect_value(t, len(diagnostics.messages[0].notes), 1)
+	testing.expect_value(t, diagnostics.messages[0].notes[0], "\tSuggestion: The expression may be directly casted to type D")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+declares_reject_distinct_typed_mismatch_without_note :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	i32 := operator_int(t, artifact, true, 32)
+	small := operator_int(t, artifact, false, 8)
+	made := declare_distinct(t, artifact, i32)
+	if i32 == 0 || small == 0 || made == 0 {
+		return
+	}
+	diagnostics: declare_case
+	names := [?]Declare_Name{{name = "x"}}
+	values := [?]Declare_Value{{value = Operand{type = small}, spelling = "y", folded = "y"}}
+	types := [?]Type_ID{0}
+	found, check_error := check_declare(artifact, names[:], made, "D", values[:], false, false, {}, declare_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:], types[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM016")
+	testing.expect_value(t, diagnostics.messages[0].message, "Cannot assign value 'y' of type 'u8' to 'D' in a variable declaration")
+	testing.expect_value(t, len(diagnostics.messages[0].notes), 0)
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+assigns_suggest_distinct_cast :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	i32 := operator_int(t, artifact, true, 32)
+	made := declare_distinct(t, artifact, i32)
+	if i32 == 0 || made == 0 {
+		return
+	}
+	diagnostics: declare_case
+	targets := [?]Assign_Target{{name = "x", type = made, type_spelling = "D", mutable = true}}
+	values := [?]Declare_Value{{value = Operand{type = i32}, spelling = "y", folded = "y"}}
+	found, check_error := check_assign(artifact, targets[:], values[:], false, .None, {}, {}, declare_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM016")
+	testing.expect_value(t, diagnostics.messages[0].message, "Cannot assign value 'y' of type 'i32' to 'D' in assignment")
+	testing.expect_value(t, len(diagnostics.messages[0].notes), 1)
+	testing.expect_value(t, diagnostics.messages[0].notes[0], "\tSuggestion: The expression may be directly casted to type D")
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
 }
 

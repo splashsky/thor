@@ -308,7 +308,12 @@ convert_declare_value :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Ty
 		emit_declare_enum(state, value.span, value.spelling, spelling, conversion.source)
 		return false
 	case .Assign:
-		emit_assign_value(state, value.span, value.spelling, domain_name(side), spelling, site)
+		note, note_ok := assign_cast_note(artifact, goal, side.type, state, spelling)
+		if !note_ok {
+			state.exhausted = true
+			return false
+		}
+		emit_assign_value(state, value.span, value.spelling, domain_name(side), spelling, site, note)
 		return false
 	}
 	return false
@@ -569,7 +574,7 @@ emit_missing_expression :: proc(state: ^name_check_state, span: source.Span, nam
 }
 
 @(private="package")
-emit_assign_value :: proc(state: ^name_check_state, span: source.Span, spelling, source, goal: string, site: Declare_Site) {
+emit_assign_value :: proc(state: ^name_check_state, span: source.Span, spelling, source, goal: string, site: Declare_Site, note: string) {
 	tail := " in assignment"
 	switch site {
 	case .Variable:
@@ -584,7 +589,12 @@ emit_assign_value :: proc(state: ^name_check_state, span: source.Span, spelling,
 		state.exhausted = true
 		return
 	}
-	append_message(state, diagnostic.Message{"SEM016", .Error, span, message, nil, nil, "Convert the value to the target type explicitly."})
+	notes: []string
+	if len(note) > 0 {
+		fixed := [1]string{note}
+		notes = fixed[:]
+	}
+	append_message(state, diagnostic.Message{"SEM016", .Error, span, message, nil, notes, "Convert the value to the target type explicitly."})
 }
 
 @(private="package", require_results)

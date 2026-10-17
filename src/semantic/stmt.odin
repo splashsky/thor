@@ -823,7 +823,12 @@ check_return :: proc(artifact: Artifact, results: []Type_ID, result_spellings: [
 			emit_return_enum(&state, values[i].span, values[i].spelling, spelling, conversion.source)
 			continue
 		case .Assign:
-			emit_return_assign(&state, values[i].span, values[i].spelling, domain_name(side), spelling)
+			note, note_ok := assign_cast_note(artifact, results[i], side.type, &state, spelling)
+			if !note_ok {
+				state.exhausted = true
+				continue
+			}
+			emit_return_assign(&state, values[i].span, values[i].spelling, domain_name(side), spelling, note)
 		}
 	}
 	return drained(&state)
@@ -918,13 +923,18 @@ emit_no_results :: proc(state: ^name_check_state, span: source.Span) {
 }
 
 @(private="package")
-emit_return_assign :: proc(state: ^name_check_state, span: source.Span, spelling, source, goal: string) {
+emit_return_assign :: proc(state: ^name_check_state, span: source.Span, spelling, source, goal: string, note: string) {
 	message, message_ok := compose_assign_value(state, spelling, source, goal, " in return statement")
 	if !message_ok {
 		state.exhausted = true
 		return
 	}
-	append_message(state, diagnostic.Message{"SEM018", .Error, span, message, nil, nil, "Convert the value to the result type explicitly."})
+	notes: []string
+	if len(note) > 0 {
+		fixed := [1]string{note}
+		notes = fixed[:]
+	}
+	append_message(state, diagnostic.Message{"SEM018", .Error, span, message, nil, notes, "Convert the value to the result type explicitly."})
 }
 
 @(private="package")

@@ -1081,6 +1081,30 @@ returns_report_union_ambiguous :: proc(t: ^testing.T) {
 }
 
 @(test)
+returns_suggest_distinct_cast :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	small := operator_int(t, artifact, false, 8)
+	made := declare_distinct(t, artifact, small)
+	if small == 0 || made == 0 {
+		return
+	}
+	diagnostics: stmt_case
+	results := [?]Type_ID{made}
+	spellings := [?]string{"D"}
+	values := [?]Declare_Value{{value = Operand{type = small}, spelling = "y", folded = "y"}}
+	found, check_error := check_return(artifact, results[:], spellings[:], false, values[:], {}, stmt_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM018")
+	testing.expect_value(t, diagnostics.messages[0].message, "Cannot assign value 'y' of type 'u8' to 'D' in return statement")
+	testing.expect_value(t, len(diagnostics.messages[0].notes), 1)
+	testing.expect_value(t, diagnostics.messages[0].notes[0], "\tSuggestion: The expression may be directly casted to type D")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
 returns_report_union_close_variant :: proc(t: ^testing.T) {
 	scratch := context.allocator
 	artifact, _ := create_artifact(context.allocator)

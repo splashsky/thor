@@ -513,6 +513,24 @@ goal_is_nilable :: proc(artifact: Artifact, canonical: Type_ID) -> bool {
 	return false
 }
 
+// Suggests an explicit cast when a typed-assign failure only fails
+// on distinctness: both sides unwrap to the same type. Returns the
+// note text, or empty when no cast applies. Composed into the
+// caller's message state.
+@(private="package", require_results)
+assign_cast_note :: proc(artifact: Artifact, goal, source: Type_ID, state: ^name_check_state, goal_spelling: string) -> (string, bool) {
+	unwrapped_goal, goal_ok := unwrap_distinct(artifact, goal)
+	unwrapped_source, source_ok := unwrap_distinct(artifact, source)
+	if !goal_ok || !source_ok {
+		return "", true
+	}
+	equal, equal_error := types_equal(artifact, unwrapped_goal, unwrapped_source)
+	if equal_error != .None || !equal {
+		return "", true
+	}
+	return compose_message(state, "\tSuggestion: The expression may be directly casted to type ", goal_spelling, "")
+}
+
 // Follows distinct bindings to their base type, resolving aliases
 // along the way. Anything else answers the input unchanged;
 // broken links fail.
@@ -685,7 +703,12 @@ check_call_argument :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Type
 		emit_enum_arg(state, span, spelling, rendered, conversion.source)
 		return 0, .Close
 	case .Assign:
-		emit_assign_arg(state, span, spelling, domain_name(argument), rendered)
+		note, note_ok := assign_cast_note(artifact, goal, argument.type, state, rendered)
+		if !note_ok {
+			state.exhausted = true
+			return 0, .Fails
+		}
+		emit_assign_arg(state, span, spelling, domain_name(argument), rendered, note)
 		return 0, .Fails
 	}
 	return 0, .Fails
@@ -842,13 +865,18 @@ emit_duplicate_param :: proc(state: ^name_check_state, span: source.Span, name: 
 }
 
 @(private="package")
-emit_assign_arg :: proc(state: ^name_check_state, span: source.Span, spelling, source, goal: string) {
+emit_assign_arg :: proc(state: ^name_check_state, span: source.Span, spelling, source, goal: string, note: string) {
 	message, message_ok := compose_assign_value(state, spelling, source, goal, " in a procedure argument")
 	if !message_ok {
 		state.exhausted = true
 		return
 	}
-	append_message(state, diagnostic.Message{"SEM015", .Error, span, message, nil, nil, "Convert the argument to the parameter type explicitly."})
+	notes: []string
+	if len(note) > 0 {
+		fixed := [1]string{note}
+		notes = fixed[:]
+	}
+	append_message(state, diagnostic.Message{"SEM015", .Error, span, message, nil, notes, "Convert the argument to the parameter type explicitly."})
 }
 
 @(private="package")

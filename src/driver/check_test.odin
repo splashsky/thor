@@ -1787,6 +1787,36 @@ body_union_declare_bool_close_reports :: proc(t: ^testing.T) {
 }
 
 @(test)
+body_distinct_declare_suggests_cast :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nD :: distinct u8\nf :: proc() {\ny: u8 = 1\nx: D = y\n_ = x\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM016")
+	testing.expect_value(t, c.messages[0].message, "Cannot assign value 'y' of type 'u8' to 'D' in a variable declaration")
+	testing.expect_value(t, len(c.messages[0].notes), 1)
+	testing.expect_value(t, c.messages[0].notes[0], "\tSuggestion: The expression may be directly casted to type D")
+}
+
+@(test)
+body_distinct_return_suggests_cast :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nD :: distinct u8\nf :: proc() -> D {\ny: u8 = 1\nreturn y\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM018")
+	testing.expect_value(t, c.messages[0].message, "Cannot assign value 'y' of type 'u8' to 'D' in return statement")
+	testing.expect_value(t, len(c.messages[0].notes), 1)
+	testing.expect_value(t, c.messages[0].notes[0], "\tSuggestion: The expression may be directly casted to type D")
+}
+
+@(test)
 body_untyped_nil_reports :: proc(t: ^testing.T) {
 	c: check_case
 	result, ok := check_source(t, &c, "package main\nf :: proc() {\nx := nil\n_ = x\n}\n")

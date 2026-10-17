@@ -676,6 +676,29 @@ groups_accept_distinct_integer_bool :: proc(t: ^testing.T) {
 }
 
 @(test)
+calls_suggest_distinct_cast :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	small := operator_int(t, artifact, false, 8)
+	made := declare_distinct(t, artifact, small)
+	take_made := call_proc(t, artifact, {"a"}, {made}, {}, 0)
+	if small == 0 || made == 0 || take_made == 0 {
+		return
+	}
+	diagnostics: call_case
+	args := [?]Call_Argument{{value = Operand{type = small}, spelling = "y", folded = "y"}}
+	_, found, check_error := check_call(artifact, take_made, "take", args[:], {}, {"D"}, call_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM015")
+	testing.expect_value(t, diagnostics.messages[0].message, "Cannot assign value 'y' of type 'u8' to 'D' in a procedure argument")
+	testing.expect_value(t, len(diagnostics.messages[0].notes), 1)
+	testing.expect_value(t, diagnostics.messages[0].notes[0], "\tSuggestion: The expression may be directly casted to type D")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
 calls_reject_bool_to_integer_legacy :: proc(t: ^testing.T) {
 	scratch := context.allocator
 	artifact, _ := create_artifact(context.allocator)
