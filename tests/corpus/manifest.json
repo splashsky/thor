@@ -12636,6 +12636,14 @@
       "flags": []
     },
     {
+      "id": "body_named_result",
+      "category": "procedures",
+      "path": "cases/body_named_result",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
       "id": "body_local_undeclared",
       "category": "body_rejection",
       "path": "cases/body_local_undeclared",

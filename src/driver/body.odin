@@ -25,13 +25,18 @@ Body_Results :: struct {
 // One body walk: the swapped buffer and scope, the names declared
 // in it, plus the outcome flags. Reported findings conclude the
 // procedure without retry; deferred values retry it; anything else
-// stays silent.
+// stays silent. A diverged walk reports once at the diverger span
+// when the next statement arrives, then skips the rest silently.
 Body_Walker :: struct {
 	state:    ^Check_State,
 	active:   []syntax.Node,
 	scope:    semantic.Scope_ID,
 	scratch:  mem.Allocator,
 	declared: [dynamic]string,
+	results:  Body_Results,
+	diverged: bool,
+	diverger: source.Span,
+	dead:     bool,
 	reported: bool,
 	deferred: bool,
 }
@@ -64,7 +69,7 @@ check_proc_completion :: proc(state: ^Check_State, index: int, proc_type, body: 
 	defer if declared != nil {
 		delete(declared[:], state.allocator)
 	}
-	walker := Body_Walker{state = state, scope = members, scratch = scratch, declared = declared}
+	walker := Body_Walker{state = state, scope = members, scratch = scratch, declared = declared, results = results}
 	params_ok := body_declare_params(&walker, nodes, proc_type)
 	if state.error != .None {
 		return true, .Skipped
@@ -249,11 +254,11 @@ body_resolve_type :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax.
 	return resolved.pattern, true
 }
 
-// Declares procedure parameters in the body scope. Unresolvable
-// parameter types skip statement checking; anything else still runs.
+// Declares procedure parameters and named result names in the
+// body scope. Unresolvable types skip statement checking;
+// anything else still runs.
 @(private="package")
 body_declare_params :: proc(walker: ^Body_Walker, nodes: []syntax.Node, proc_type: syntax.Node_ID) -> bool {
-	state := walker.state
 	kids: [BODY_KIDS]syntax.Node_ID
 	count := body_child_ids(nodes, proc_type, kids[:])
 	if count < 0 {
@@ -273,7 +278,7 @@ body_declare_params :: proc(walker: ^Body_Walker, nodes: []syntax.Node, proc_typ
 		}
 	}
 	if list == 0 {
-		return true
+		return body_declare_results(walker, nodes, proc_type)
 	}
 	items: [BODY_KIDS]syntax.Node_ID
 	item_count := body_child_ids(nodes, list, items[:])
@@ -285,24 +290,72 @@ body_declare_params :: proc(walker: ^Body_Walker, nodes: []syntax.Node, proc_typ
 		if !item_ok || item.kind != .Parameter_Declaration {
 			continue
 		}
-		var: Sig_Param
-		if !generic_read_param(state, nodes, items[i], &var) {
+		if !body_declare_param(walker, nodes, items[i]) {
 			return false
 		}
-		if var.name_count == 0 || var.types == 0 {
-			continue
-		}
-		type, type_ok := body_resolve_type(state, nodes, var.types, walker.scope)
-		if !type_ok {
+	}
+	return body_declare_results(walker, nodes, proc_type)
+}
+
+// Declares one parameter declaration's names in the body scope.
+// Unresolvable types skip statement checking; anything else still
+// runs.
+body_declare_param :: proc(walker: ^Body_Walker, nodes: []syntax.Node, id: syntax.Node_ID) -> bool {
+	state := walker.state
+	var: Sig_Param
+	if !generic_read_param(state, nodes, id, &var) {
+		return false
+	}
+	if var.name_count == 0 || var.types == 0 {
+		return true
+	}
+	type, type_ok := body_resolve_type(state, nodes, var.types, walker.scope)
+	if !type_ok {
+		return false
+	}
+	for j := 0; j < var.name_count; j += 1 {
+		if !body_declare_name(walker, var.names[j].text, var.names[j].span, type) {
 			return false
-		}
-		for j := 0; j < var.name_count; j += 1 {
-			if !body_declare_name(walker, var.names[j].text, var.names[j].span, type) {
-				return false
-			}
 		}
 	}
 	return true
+}
+
+// Declares named result names in the body scope so bodies can
+// assign them. Anything outside one named result declaration
+// leaves statement checking unchanged.
+body_declare_results :: proc(walker: ^Body_Walker, nodes: []syntax.Node, proc_type: syntax.Node_ID) -> bool {
+	kids: [BODY_KIDS]syntax.Node_ID
+	count := body_child_ids(nodes, proc_type, kids[:])
+	if count < 0 {
+		return false
+	}
+	list: syntax.Node_ID
+	for i := 0; i < count; i += 1 {
+		child, child_ok := check_at(nodes, kids[i])
+		if !child_ok {
+			return false
+		}
+		if child.kind == .Result_List {
+			if list != 0 {
+				return true
+			}
+			list = kids[i]
+		}
+	}
+	if list == 0 {
+		return true
+	}
+	items: [BODY_KIDS]syntax.Node_ID
+	item_count := body_child_ids(nodes, list, items[:])
+	if item_count != 1 {
+		return true
+	}
+	item, item_ok := check_at(nodes, items[0])
+	if !item_ok || item.kind != .Parameter_Declaration {
+		return true
+	}
+	return body_declare_param(walker, nodes, items[0])
 }
 
 // Walks straight-line body statements in order, checking each and
@@ -321,6 +374,18 @@ body_walk_statements :: proc(walker: ^Body_Walker, active: []syntax.Node, root: 
 		node, node_ok := check_at(active, kids[i])
 		if !node_ok {
 			return false
+		}
+		if walker.dead || walker.diverged {
+			if walker.diverged {
+				walker.diverged = false
+				walker.dead = true
+				body_report_unreachable(walker)
+				if walker.state.error != .None {
+					return false
+				}
+			}
+			stmts[i] = semantic.Body_Stmt{kind = .Plain}
+			continue
 		}
 		kind: semantic.Body_Kind = .Plain
 		#partial switch node.kind {
@@ -344,10 +409,11 @@ body_walk_statements :: proc(walker: ^Body_Walker, active: []syntax.Node, root: 
 			if params_ok {
 				body_check_return(walker, active, kids[i])
 			}
-			if !body_return_completes(walker, active, kids[i]) {
-				kind = .Plain
-			} else {
+			if body_return_completes(walker, active, kids[i]) {
 				kind = .Return
+				body_note_diverged(walker, node.span)
+			} else if walker.results.count == 0 || walker.results.all_named {
+				body_note_diverged(walker, node.span)
 			}
 		case .Empty_Statement:
 		case:
@@ -359,6 +425,27 @@ body_walk_statements :: proc(walker: ^Body_Walker, active: []syntax.Node, root: 
 		}
 	}
 	return true
+}
+
+// Notes one diverged path: any later statement in the walk is
+// unreachable. The caller already excluded bare returns with
+// unnamed results, which never diverge.
+body_note_diverged :: proc(walker: ^Body_Walker, span: source.Span) {
+	walker.diverged = true
+	walker.diverger = span
+}
+
+// Reports statements after the diverged return. Earlier findings
+// never suppress it.
+body_report_unreachable :: proc(walker: ^Body_Walker) {
+	state := walker.state
+	found, unreachable_error := semantic.check_unreachable_return(walker.diverger, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	if !body_fold_report(walker, found, unreachable_error) {
+		return
+	}
+	if !check_drain(state, found) {
+		return
+	}
 }
 
 // Reports whether a return statement carries values. Bare returns

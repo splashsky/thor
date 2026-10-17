@@ -321,6 +321,16 @@ Branch_Kind :: enum {
 	Invalid,
 }
 
+// Reports statements after a `return`: they never execute.
+// Unreachable violations report `SEM026`. Borrows caller
+// diagnostic buffers for the call and retains nothing.
+@(require_results)
+check_unreachable_return :: proc(span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	emit_unreachable_return(&state, span)
+	return drained(&state)
+}
+
 // Checks a `defer` statement: anything but a bare value expression
 // may defer, including calls, assignments, and control statements.
 // The text carries the driver-rendered statement spelling for the
@@ -846,6 +856,17 @@ emit_defer_declaration :: proc(state: ^name_check_state, span: source.Span) {
 		return
 	}
 	append_message(state, diagnostic.Message{"SEM022", .Error, span, message, nil, nil, "Defer a call or assignment instead."})
+}
+
+// SEM026 emitters: unreachable statements.
+@(private="package")
+emit_unreachable_return :: proc(state: ^name_check_state, span: source.Span) {
+	message, message_ok := compose_message(state, "Statements after this 'return' are never executed", "", "")
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM026", .Error, span, message, nil, nil, "Remove the unreachable statements."})
 }
 
 @(private="package")

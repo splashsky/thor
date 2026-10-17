@@ -713,6 +713,55 @@ body_defer_assign_is_clean :: proc(t: ^testing.T) {
 }
 
 @(test)
+body_unreachable_after_return_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nf :: proc() -> int {\nx := 1\nreturn x\nx += 1\nreturn x\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM026")
+	testing.expect_value(t, c.messages[0].message, "Statements after this 'return' are never executed")
+}
+
+@(test)
+body_unreachable_after_bare_return_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nf :: proc() {\nreturn\nx := 1\n_ = x\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM026")
+}
+
+@(test)
+body_bare_return_valued_checks_on :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nf :: proc() -> int {\nreturn\nx := 1\n_ = x\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM023")
+}
+
+@(test)
+body_named_result_assigns_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nf :: proc() -> (v: int) {\nv = 1\nreturn\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.skipped, 0)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
 body_compound_arity_reports :: proc(t: ^testing.T) {
 	c: check_case
 	result, ok := check_source(t, &c, "package main\nf :: proc() {\na, b := 1, 2\na, b += 3, 4\n_ = a\n_ = b\n}\n")

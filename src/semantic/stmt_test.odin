@@ -37,6 +37,16 @@ defers_check_statements :: proc(t: ^testing.T) {
 }
 
 @(test)
+unreachable_return_reports :: proc(t: ^testing.T) {
+	diagnostics: stmt_case
+	found, check_error := check_unreachable_return({}, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM026")
+	testing.expect_value(t, diagnostics.messages[0].message, "Statements after this 'return' are never executed")
+}
+
+@(test)
 defer_declaration_reports :: proc(t: ^testing.T) {
 	diagnostics: stmt_case
 	found, check_error := check_defer_declaration({}, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])

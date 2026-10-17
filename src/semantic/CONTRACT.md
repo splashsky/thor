@@ -246,7 +246,8 @@ unconditional loops inherit completion, and switches need a default
 with every case completing; procedures with no results or all-named
 results are exempt. Body-completion violations report `SEM023`. Body
 checking borrows the driver's statement tree for the call and
-retains nothing.
+retains nothing. Statements after a `return` report separately;
+unreachable violations report `SEM026`.
 
 Allowed dependencies are defined in `config/architecture.json`. Public additions
 must update this contract, declare allocation and lifetime rules, and include
