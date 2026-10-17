@@ -245,7 +245,12 @@ branch placement, and `SEM021` violations. Five switch tests;
 semantic suite 133/133. Defer slice done in `statement-checking.md`
 and `src/semantic/stmt.odin`: bare values rejected with quoted
 spelling under `SEM022`. One defer test; semantic suite 134/134.
-Procedure bodies, polymorphism, builtins, and foreign stay open.
+Body-completion slice done in `body-checking.md` and
+`src/semantic/body.odin`: return-completion folding over
+driver-classified control flow with `if`/`when`/loop/`switch` rules,
+divergence, `fallthrough` chains, named-result exemption, and
+`SEM023` violations. Four body tests; semantic suite 138/138.
+Polymorphism, builtins, and foreign stay open.
 
 - [ ] Check expression types, operators, implicit conversions, selectors,
   addressability, dereference, index/slice/matrix operations, casts/transmutes,

@@ -163,6 +163,14 @@ flags. Switch and branch violations report `SEM021`. Defers accept
 anything but bare value expressions, quoting the driver-rendered
 spelling. Defer violations report `SEM022`. Statement checking
 borrows operands and caller diagnostic buffers for the call and
+retains nothing. Procedure bodies fold driver-classified control
+flow into return completion: sequential bodies complete on any
+returning or diverging statement, `if` needs an else with both sides
+completing, `when` folds on the driver's constant, only
+unconditional loops inherit completion, and switches need a default
+with every case completing; procedures with no results or all-named
+results are exempt. Body-completion violations report `SEM023`. Body
+checking borrows the driver's statement tree for the call and
 retains nothing.
 
 Allowed dependencies are defined in `config/architecture.json`. Public additions
