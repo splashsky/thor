@@ -136,6 +136,9 @@ check_declare :: proc(artifact: Artifact, names: []Declare_Name, declared: Type_
 			side = classified
 			if is_const && side.constant == 0 {
 				types_out[i] = 0
+				if declared != 0 && len(values[i].name) > 0 {
+					emit_const_assign(&state, names[i].span, values[i].name, assign_source_name(artifact, side), type_spelling_or(declared_spelling, artifact, declared, description))
+				}
 				emit_const_value(&state, values[i].span, values[i].spelling)
 				continue
 			}

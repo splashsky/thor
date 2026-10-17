@@ -222,7 +222,9 @@ variant in declaration order. Distinct goals stay nominal for typed
 values while untyped values convert toward the unwrapped base,
 including nilability, union scoring, and integer bounds; typed
 constant declarations additionally note the declared name for
-identifier values. Assignments match mutable targets against values with
+identifier values, and typed constants with non-constant identifier
+values report that name-site shape before the not-constant shape.
+Assignments match mutable targets against values with
 plain conversion or compound operators; compound operators need
 exactly one target and one value, and conversion runs before
 validity, which uses compound spellings, while shifts and string

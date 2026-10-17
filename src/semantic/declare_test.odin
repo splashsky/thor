@@ -1181,6 +1181,28 @@ declares_reject_generic_int_source :: proc(t: ^testing.T) {
 }
 
 @(test)
+declares_reject_nonconstant_typed_source :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	generic := operator_int(t, artifact, true, 0)
+	string_type, _ := artifact_type(artifact, .String)
+	if generic == 0 || string_type == 0 {
+		return
+	}
+	diagnostics: declare_case
+	names := [?]Declare_Name{{name = "X"}}
+	values := [?]Declare_Value{{value = Operand{type = generic}, spelling = "y", folded = "y", name = "y"}}
+	types := [?]Type_ID{0}
+	found, check_error := check_declare(artifact, names[:], string_type, "string", values[:], false, true, {}, declare_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:], types[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 2)
+	testing.expect_value(t, diagnostics.messages[0].message, "Cannot assign 'y' of type 'int' to 'string'")
+	testing.expect_value(t, diagnostics.messages[1].message, "'y' is not a compile-time known constant")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
 declares_reject_generic_int_const_source :: proc(t: ^testing.T) {
 	scratch := context.allocator
 	artifact, _ := create_artifact(context.allocator)
