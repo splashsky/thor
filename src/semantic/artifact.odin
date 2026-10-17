@@ -78,6 +78,8 @@ Artifact_Data :: struct {
 	enum_values: [dynamic]Enum_Value,
 	bit_ranges:  [dynamic]Bit_Set_Range,
 	policies:    [dynamic]Aggregate_Policy,
+	defaults:    [dynamic]Symbol_Default,
+	group_members: [dynamic]Proc_Group_Member,
 	pool:        [dynamic]u8,
 	published:   bool,
 }
@@ -107,8 +109,10 @@ create_artifact :: proc(allocator: mem.Allocator) -> (Artifact, Error) {
 	enum_values, enum_values_error := make([dynamic]Enum_Value, 0, 8, allocator)
 	bit_ranges, bit_ranges_error := make([dynamic]Bit_Set_Range, 0, 4, allocator)
 	policies, policies_error := make([dynamic]Aggregate_Policy, 0, 4, allocator)
+	defaults, defaults_error := make([dynamic]Symbol_Default, 0, 4, allocator)
+	group_members, group_members_error := make([dynamic]Proc_Group_Member, 0, 4, allocator)
 	pool, pool_error := make([dynamic]u8, 0, 64, allocator)
-	if scopes_error != nil || symbols_error != nil || types_error != nil || constants_error != nil || checked_error != nil || obligations_error != nil || usings_error != nil || enum_values_error != nil || bit_ranges_error != nil || policies_error != nil || pool_error != nil {
+	if scopes_error != nil || symbols_error != nil || types_error != nil || constants_error != nil || checked_error != nil || obligations_error != nil || usings_error != nil || enum_values_error != nil || bit_ranges_error != nil || policies_error != nil || defaults_error != nil || group_members_error != nil || pool_error != nil {
 		return nil, .Allocation_Failed
 	}
 	data.scopes = scopes
@@ -121,6 +125,8 @@ create_artifact :: proc(allocator: mem.Allocator) -> (Artifact, Error) {
 	data.enum_values = enum_values
 	data.bit_ranges = bit_ranges
 	data.policies = policies
+	data.defaults = defaults
+	data.group_members = group_members
 	data.pool = pool
 	succeeded = true
 	return artifact, .None
@@ -142,6 +148,8 @@ destroy_artifact :: proc(artifact: ^Artifact) {
 	delete(data.enum_values)
 	delete(data.bit_ranges)
 	delete(data.policies)
+	delete(data.defaults)
+	delete(data.group_members)
 	delete(data.pool)
 	free(data, allocator)
 	artifact^ = nil
@@ -538,6 +546,8 @@ validate_artifact :: proc "contextless" (data: ^Artifact_Data) -> Error {
 	   u64(len(data.enum_values)) > u64(max(u32)) ||
 	   u64(len(data.bit_ranges)) > u64(max(u32)) ||
 	   u64(len(data.policies)) > u64(max(u32)) ||
+	   u64(len(data.defaults)) > u64(max(u32)) ||
+	   u64(len(data.group_members)) > u64(max(u32)) ||
 	   u64(len(data.pool)) > u64(max(u32)) {
 		return .Too_Large
 	}

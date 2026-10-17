@@ -399,6 +399,65 @@ symbol_name_raw :: proc "contextless" (data: ^Artifact_Data, id: Symbol_ID) -> (
 	return string(data.pool[symbol.name_off:symbol.name_off + symbol.name_len]), true
 }
 
+// Records a default value for one procedure parameter. The declaration
+// checker records the constant; calls fill missing arguments from it.
+@(require_results)
+artifact_param_default :: proc(artifact: Artifact, symbol: Symbol_ID, value: Constant_ID) -> Error {
+	data, data_error := artifact_writable(artifact)
+	if data_error != .None {
+		return data_error
+	}
+	if symbol == 0 || u64(symbol) > u64(len(data.symbols)) {
+		return .Invalid_Symbol
+	}
+	if data.symbols[int(symbol) - 1].kind != .Variable {
+		return .Invalid_Symbol
+	}
+	if value == 0 || u64(value) > u64(len(data.constants)) {
+		return .Invalid_Constant
+	}
+	if u64(len(data.defaults)) >= u64(max(u32)) {
+		return .Too_Large
+	}
+	if reserve(&data.defaults, len(data.defaults) + 1) != nil {
+		return .Allocation_Failed
+	}
+	append(&data.defaults, Symbol_Default{symbol, value})
+	return .None
+}
+
+// Adds one member to a procedure group for overload resolution.
+// Members reference procedures or nested groups; duplicate signatures
+// are a declaration error reported elsewhere.
+@(require_results)
+artifact_proc_group_member :: proc(artifact: Artifact, group, member: Symbol_ID) -> Error {
+	data, data_error := artifact_writable(artifact)
+	if data_error != .None {
+		return data_error
+	}
+	if group == 0 || u64(group) > u64(len(data.symbols)) {
+		return .Invalid_Symbol
+	}
+	if data.symbols[int(group) - 1].kind != .Procedure_Group {
+		return .Invalid_Symbol
+	}
+	if member == 0 || u64(member) > u64(len(data.symbols)) {
+		return .Invalid_Symbol
+	}
+	member_kind := data.symbols[int(member) - 1].kind
+	if member_kind != .Procedure && member_kind != .Procedure_Group {
+		return .Invalid_Symbol
+	}
+	if u64(len(data.group_members)) >= u64(max(u32)) {
+		return .Too_Large
+	}
+	if reserve(&data.group_members, len(data.group_members) + 1) != nil {
+		return .Allocation_Failed
+	}
+	append(&data.group_members, Proc_Group_Member{group, member})
+	return .None
+}
+
 @(private="package", require_results)
 validate_usings :: proc "contextless" (data: ^Artifact_Data) -> Error {
 	if u64(len(data.usings)) > u64(max(u32)) {
@@ -412,6 +471,22 @@ validate_usings :: proc "contextless" (data: ^Artifact_Data) -> Error {
 			return .Dangling_Reference
 		}
 		if edge.symbol != 0 && u64(edge.symbol) > u64(len(data.symbols)) {
+			return .Dangling_Reference
+		}
+	}
+	for given in data.defaults {
+		if given.symbol == 0 || u64(given.symbol) > u64(len(data.symbols)) {
+			return .Dangling_Reference
+		}
+		if given.value == 0 || u64(given.value) > u64(len(data.constants)) {
+			return .Dangling_Reference
+		}
+	}
+	for member in data.group_members {
+		if member.group == 0 || u64(member.group) > u64(len(data.symbols)) {
+			return .Dangling_Reference
+		}
+		if member.member == 0 || u64(member.member) > u64(len(data.symbols)) {
 			return .Dangling_Reference
 		}
 	}

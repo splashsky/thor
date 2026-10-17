@@ -26,8 +26,26 @@ Symbol_Kind :: enum {
 	Variable,
 	Constant,
 	Procedure,
+	Procedure_Group,
 	Type_Name,
 	Import_Name,
+}
+
+// Default value of one procedure parameter for call checking: the
+// declaration checker records the constant, and calls fill missing
+// trailing arguments from it.
+Symbol_Default :: struct {
+	symbol: Symbol_ID,
+	value:  Constant_ID,
+}
+
+// One member of a procedure group for overload resolution. Members
+// reference procedures or nested groups; declaration checking rejects
+// duplicate signatures, so call resolution takes the first exact
+// match by score without ambiguity handling.
+Proc_Group_Member :: struct {
+	group:  Symbol_ID,
+	member: Symbol_ID,
 }
 
 // Structural type vocabulary. Aggregates and procedure types arrive with

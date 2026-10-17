@@ -110,6 +110,19 @@ Representable constants fold; transmutes reinterpret bits between
 equal-sized types from explicit extents and never fold. Cast
 violations report `SEM013` and transmute violations `SEM014`.
 
+Calls match positional and named arguments against parameter symbols
+in order: extra positionals fail once with exact counts, unknown and
+duplicate names fail each, only the first missing parameter without
+a recorded default fails, and defaults fill the rest. Typed
+arguments must equal the parameter type; untyped constants convert
+with representability enforced and score exact defaults first, then
+same-domain, then cross-domain conversion. Procedure groups flatten
+members in declaration order, trial silently with rollback, and take
+the unique lowest score; zero or tied winners fail. Successful calls
+answer the first result type, or the zero operand for void. Call
+violations report `SEM015`. Call checking borrows operands and caller
+diagnostic buffers for the call and retains nothing.
+
 Allowed dependencies are defined in `config/architecture.json`. Public additions
 must update this contract, declare allocation and lifetime rules, and include
 focused producer/consumer tests. Internal declarations are package-private.

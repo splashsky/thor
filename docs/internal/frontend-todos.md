@@ -212,8 +212,14 @@ and constant string folding. Eight selection tests; semantic suite
 79/79. Cast/transmute slice done in `cast-checking.md` and
 `src/semantic/cast.odin`: domain conversion with constant folding,
 representability errors, uintptr routing, and size-checked transmutes
-(`SEM013`/`SEM014`). Five cast tests; semantic suite 84/84. Swizzles,
-calls, declarations, and statements stay open.
+(`SEM013`/`SEM014`). Five cast tests; semantic suite 84/84. Call
+slice done in `call-checking.md` and `src/semantic/call.odin`:
+positional/named matching with exact counts, typed-exact and
+untyped-convertible arguments with scoring, parameter defaults,
+silent group trials with rollback, unique-best resolution, and
+`SEM015` violations with documented wording deltas. Twelve call
+tests; semantic suite 96/96. Swizzles, declarations, and statements
+stay open.
 
 - [ ] Check expression types, operators, implicit conversions, selectors,
   addressability, dereference, index/slice/matrix operations, casts/transmutes,
