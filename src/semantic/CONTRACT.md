@@ -122,7 +122,11 @@ Selection resolves struct fields through one pointer dereference and
 and swizzles arrays by `x`/`y`/`z`/`w` and `r`/`g`/`b`/`a` letters
 bounded by length, answering the element type or a fresh array;
 unions, deeper pointers, and other bases report the missing field
-under `SEM011`. External selection hides private fields. Indexing covers
+under `SEM011`. Selection through a named type answers enum members
+with the member's enum type and its recorded integer constant, and
+reports `Type 'T' has no field 'f'` for any other type or an unknown
+member, never answering struct or union members. External selection
+hides private fields. Indexing covers
 arrays with constant negativity and length checks, slices and strings
 without static bounds, pointers onto arrays, and maps with
 convert-or-equal keys, returning the element or value type; `u8` for
@@ -202,8 +206,8 @@ and a nil flag marking the `nil` literal, which carries no operand;
 poisoned values skip classification and conversion outright. Untyped
 `nil` reports `SEM025` at the name point, constant `nil` reports the
 not-constant shape, and typed `nil` converts toward its goal, fitting
-pointers, procedures, maps, slices, and unions while other goals take
-the legacy shape. Conversion failures tailor the tail by position
+pointers, procedures, maps, slices, unions, and enums (where `nil`
+is the zero value) while other goals take the legacy shape. Conversion failures tailor the tail by position
 (variable, constant, assignment): typed mismatches take the `Cannot
 assign` shape with the position tail, untyped failures take the `got`
 shape, integer overflow takes the numeric shape with the violated

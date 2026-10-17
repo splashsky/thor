@@ -51,6 +51,44 @@ check_select :: proc(artifact: Artifact, base: Operand, field: string, external:
 	return Operand{type = data.symbols[int(member) - 1].type}, drained(&state)
 }
 
+// Selects through a named type: enum members answer the member's
+// enum type with its recorded integer constant, while any other
+// type, or an unknown member, reports the type-position shape under
+// `SEM011`. Type-position selection never answers struct or union
+// members, matching the reference.
+@(require_results)
+check_select_type :: proc(artifact: Artifact, type: Type_ID, type_spelling, field: string, span: source.Span, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (result: Operand, diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	_ = scratch
+	canonical, canonical_error := type_identity(artifact, type)
+	if canonical_error != .None {
+		return {}, state.diagnostics, canonical_error
+	}
+	info, info_error := type_info(artifact, canonical)
+	if info_error != .None {
+		return {}, state.diagnostics, info_error
+	}
+	if info.kind == .Enum {
+		data, data_error := artifact_data(artifact)
+		if data_error != .None {
+			return {}, state.diagnostics, data_error
+		}
+		member := find_field(data, info.members, field, false)
+		if member != 0 {
+			answer := Operand{type = data.symbols[int(member) - 1].type}
+			for row in data.enum_values {
+				if row.owner == canonical && row.symbol == member {
+					answer.constant = row.value
+					break
+				}
+			}
+			return answer, drained(&state)
+		}
+	}
+	emit_has_no_type_field(&state, span, type_spelling, field)
+	return {}, drained(&state)
+}
+
 // Resolves an array base for swizzles with the same one-pointer
 // dereference as struct selection. Anything else is not a swizzle.
 @(private="package", require_results)
@@ -643,6 +681,40 @@ emit_has_no_field :: proc(state: ^name_check_state, span: source.Span, base, dom
 		return
 	}
 	append_message(state, diagnostic.Message{"SEM011", .Error, span, message, nil, nil, "Select a declared field."})
+}
+
+@(private="package")
+emit_has_no_type_field :: proc(state: ^name_check_state, span: source.Span, type_spelling, field: string) {
+	message, message_ok := compose_has_no_type_field(state, type_spelling, field)
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM011", .Error, span, message, nil, nil, "Select a declared field."})
+}
+
+@(private="package", require_results)
+compose_has_no_type_field :: proc(state: ^name_check_state, type_spelling, field: string) -> (string, bool) {
+	before := "Type '"
+	middle := "' has no field '"
+	after := "'"
+	need := len(before) + len(type_spelling) + len(middle) + len(field) + len(after)
+	if state.text_used + need > len(state.text) {
+		return "", false
+	}
+	at := state.text_used
+	copy(state.text[at:], before)
+	at += len(before)
+	copy(state.text[at:], type_spelling)
+	at += len(type_spelling)
+	copy(state.text[at:], middle)
+	at += len(middle)
+	copy(state.text[at:], field)
+	at += len(field)
+	copy(state.text[at:], after)
+	at += len(after)
+	state.text_used = at
+	return string(state.text[at - need:at]), true
 }
 
 @(private="package", require_results)

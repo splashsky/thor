@@ -493,9 +493,10 @@ convert_argument :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Type_ID
 }
 
 // Whether a canonical goal type accepts `nil` as a value: pointers,
-// procedures, maps, and slices. Unions accept `nil` through their own
-// conversion; every other goal reports the legacy conversion shape.
-// Distinct bindings unwrap to their base.
+// procedures, maps, slices, and enums (where `nil` is the zero
+// value). Unions accept `nil` through their own conversion; every
+// other goal reports the legacy conversion shape. Distinct bindings
+// unwrap to their base.
 @(private="package", require_results)
 goal_is_nilable :: proc(artifact: Artifact, canonical: Type_ID) -> bool {
 	unwrapped, unwrap_ok := unwrap_distinct(artifact, canonical)
@@ -507,7 +508,7 @@ goal_is_nilable :: proc(artifact: Artifact, canonical: Type_ID) -> bool {
 		return false
 	}
 	#partial switch info.kind {
-	case .Pointer, .Proc, .Map, .Slice:
+	case .Pointer, .Proc, .Map, .Slice, .Enum:
 		return true
 	}
 	return false

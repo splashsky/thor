@@ -1128,6 +1128,26 @@ declares_reject_distinct_nil :: proc(t: ^testing.T) {
 }
 
 @(test)
+declares_accept_enum_nil :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	color := operator_enum(t, artifact, "0", "2")
+	if color == 0 {
+		return
+	}
+	diagnostics: declare_case
+	names := [?]Declare_Name{{name = "x"}}
+	values := [?]Declare_Value{{spelling = "nil", folded = "nil", is_nil = true}}
+	types := [?]Type_ID{0}
+	found, check_error := check_declare(artifact, names[:], color, "C", values[:], false, false, {}, declare_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:], types[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 0)
+	testing.expect_value(t, types[0], color)
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
 declares_accept_distinct_union_value :: proc(t: ^testing.T) {
 	scratch := context.allocator
 	artifact, _ := create_artifact(context.allocator)

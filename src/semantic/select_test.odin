@@ -54,6 +54,58 @@ selects_struct_fields :: proc(t: ^testing.T) {
 }
 
 @(test)
+selects_enum_members_through_types :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	fields := aggregate_member_scope(t, artifact)
+	base, _ := artifact_integer(artifact, true, 0)
+	enumeration, _ := artifact_enum(artifact, fields, base)
+	five, _ := artifact_constant_integer(artifact, 0, "5")
+	entries := [?]Enum_Entry{
+		{name = "Red", span = {}},
+		{name = "Green", value = five, has_value = true, span = {}},
+	}
+	if fields == 0 || base == 0 || enumeration == 0 || five == 0 {
+		return
+	}
+	made: aggregate_case
+	made_count, made_error := check_enum_values(artifact, enumeration, entries[:], test_description(), scratch, made.messages[:], made.labels[:], made.text[:])
+	testing.expect_value(t, made_error, Error.None)
+	testing.expect_value(t, made_count, 0)
+	diagnostics: select_case
+	found, found_count, found_error := check_select_type(artifact, enumeration, "C", "Green", {}, scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, found_error, Error.None)
+	testing.expect_value(t, found_count, 0)
+	testing.expect_value(t, found.type, enumeration)
+	testing.expect(t, found.constant != Constant_ID(0), "member answers its constant")
+	data, _ := artifact_data(artifact)
+	if data == nil {
+		testing.expect(t, false, "artifact data must be readable")
+		return
+	}
+	constant := data.constants[int(found.constant) - 1]
+	testing.expect_value(t, string(data.pool[constant.text_off:constant.text_off + constant.text_len]), "5")
+	missing_diagnostics: select_case
+	_, missing_found, missing_error := check_select_type(artifact, enumeration, "C", "Nope", {}, scratch, missing_diagnostics.messages[:], missing_diagnostics.labels[:], missing_diagnostics.text[:])
+	testing.expect_value(t, missing_error, Error.None)
+	testing.expect_value(t, missing_found, 1)
+	testing.expect_value(t, missing_diagnostics.messages[0].code, "SEM011")
+	testing.expect_value(t, missing_diagnostics.messages[0].message, "Type 'C' has no field 'Nope'")
+	node, _, _ := select_struct_fixture(t, artifact)
+	if node == 0 {
+		return
+	}
+	struct_diagnostics: select_case
+	_, struct_found, struct_error := check_select_type(artifact, node, "S", "x", {}, scratch, struct_diagnostics.messages[:], struct_diagnostics.labels[:], struct_diagnostics.text[:])
+	testing.expect_value(t, struct_error, Error.None)
+	testing.expect_value(t, struct_found, 1)
+	testing.expect_value(t, struct_diagnostics.messages[0].code, "SEM011")
+	testing.expect_value(t, struct_diagnostics.messages[0].message, "Type 'S' has no field 'x'")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
 selects_through_pointers_and_usings :: proc(t: ^testing.T) {
 	scratch := context.allocator
 	artifact, _ := create_artifact(context.allocator)
