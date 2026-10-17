@@ -535,6 +535,26 @@ domain_name :: proc "contextless" (side: Side) -> string {
 	return "the operand type"
 }
 
+// Rendered source-domain name for typed-assign diagnostics: a value
+// whose canonical type is a generic integer keeps its declared
+// `int`/`uint` spelling instead of the target-resolved width that
+// classification records. Aliases resolve through type identity;
+// nominal types and anything unresolvable keep the domain_name
+// rendering, so distinct and enum sources are unchanged.
+@(private="package", require_results)
+assign_source_name :: proc(artifact: Artifact, side: Side) -> string {
+	if side.type != 0 {
+		canonical, canonical_error := type_identity(artifact, side.type)
+		if canonical_error == .None {
+			info, info_error := type_info(artifact, canonical)
+			if info_error == .None && info.kind == .Integer && info.bits == 0 {
+				return integer_name(info.signed, 0)
+			}
+		}
+	}
+	return domain_name(side)
+}
+
 @(private="package", require_results)
 integer_name :: proc "contextless" (signed: bool, bits: u16) -> string {
 	if bits == 0 {

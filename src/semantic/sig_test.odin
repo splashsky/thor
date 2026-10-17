@@ -86,7 +86,7 @@ signatures_convert_defaults :: proc(t: ^testing.T) {
 	typed_found, typed_error := check_signature(artifact, five[:], nil, sig_description(), scratch, typed_diagnostics.messages[:], typed_diagnostics.labels[:], typed_diagnostics.text[:], typed_types[:])
 	testing.expect_value(t, typed_error, Error.None)
 	testing.expect_value(t, typed_found, 1)
-	testing.expect_value(t, typed_diagnostics.messages[0].message, "Cannot assign value 'y' of type 'i64' to 'u8' in parameter value")
+	testing.expect_value(t, typed_diagnostics.messages[0].message, "Cannot assign value 'y' of type 'int' to 'u8' in parameter value")
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
 }
 

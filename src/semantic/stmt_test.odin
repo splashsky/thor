@@ -1105,6 +1105,28 @@ returns_suggest_distinct_cast :: proc(t: ^testing.T) {
 }
 
 @(test)
+returns_reject_generic_int_source :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	generic := operator_int(t, artifact, true, 0)
+	small := operator_int(t, artifact, false, 8)
+	if generic == 0 || small == 0 {
+		return
+	}
+	diagnostics: stmt_case
+	results := [?]Type_ID{small}
+	spellings := [?]string{"u8"}
+	values := [?]Declare_Value{{value = Operand{type = generic}, spelling = "y", folded = "y"}}
+	found, check_error := check_return(artifact, results[:], spellings[:], false, values[:], {}, stmt_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM018")
+	testing.expect_value(t, diagnostics.messages[0].message, "Cannot assign value 'y' of type 'int' to 'u8' in return statement")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
 returns_report_union_close_variant :: proc(t: ^testing.T) {
 	scratch := context.allocator
 	artifact, _ := create_artifact(context.allocator)

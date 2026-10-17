@@ -1148,6 +1148,61 @@ declares_accept_enum_nil :: proc(t: ^testing.T) {
 }
 
 @(test)
+declares_reject_generic_int_source :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	generic := operator_int(t, artifact, true, 0)
+	small := operator_int(t, artifact, false, 8)
+	if generic == 0 || small == 0 {
+		return
+	}
+	diagnostics: declare_case
+	names := [?]Declare_Name{{name = "x"}}
+	values := [?]Declare_Value{{value = Operand{type = generic}, spelling = "y", folded = "y"}}
+	types := [?]Type_ID{0}
+	found, check_error := check_declare(artifact, names[:], small, "u8", values[:], false, false, {}, declare_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:], types[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM016")
+	testing.expect_value(t, diagnostics.messages[0].message, "Cannot assign value 'y' of type 'int' to 'u8' in a variable declaration")
+	unsigned := operator_int(t, artifact, false, 0)
+	if unsigned == 0 {
+		return
+	}
+	uint_diagnostics: declare_case
+	uint_values := [?]Declare_Value{{value = Operand{type = unsigned}, spelling = "y", folded = "y"}}
+	uint_types := [?]Type_ID{0}
+	uint_found, uint_error := check_declare(artifact, names[:], small, "u8", uint_values[:], false, false, {}, declare_description(), scratch, uint_diagnostics.messages[:], uint_diagnostics.labels[:], uint_diagnostics.text[:], uint_types[:])
+	testing.expect_value(t, uint_error, Error.None)
+	testing.expect_value(t, uint_found, 1)
+	testing.expect_value(t, uint_diagnostics.messages[0].message, "Cannot assign value 'y' of type 'uint' to 'u8' in a variable declaration")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+declares_reject_generic_int_const_source :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	generic := operator_int(t, artifact, true, 0)
+	f64, _ := artifact_float(artifact, 64)
+	if generic == 0 || f64 == 0 {
+		return
+	}
+	diagnostics: declare_case
+	names := [?]Declare_Name{{name = "x"}}
+	named := [?]Declare_Value{{value = Operand{type = generic, constant = operator_const(t, artifact, generic, "5")}, spelling = "why", name = "why"}}
+	types := [?]Type_ID{0}
+	found, check_error := check_declare(artifact, names[:], f64, "", named[:], false, true, {}, declare_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:], types[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 2)
+	testing.expect_value(t, diagnostics.messages[0].message, "Cannot assign 'why' of type 'int' to 'f64'")
+	testing.expect_value(t, diagnostics.messages[1].message, "Cannot assign value 'why' of type 'int' to 'f64' in a constant declaration")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
 declares_accept_distinct_union_value :: proc(t: ^testing.T) {
 	scratch := context.allocator
 	artifact, _ := create_artifact(context.allocator)

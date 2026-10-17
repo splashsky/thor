@@ -676,6 +676,27 @@ groups_accept_distinct_integer_bool :: proc(t: ^testing.T) {
 }
 
 @(test)
+calls_reject_generic_int_source :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	generic := operator_int(t, artifact, true, 0)
+	small := operator_int(t, artifact, false, 8)
+	take_small := call_proc(t, artifact, {"a"}, {small}, {}, 0)
+	if generic == 0 || small == 0 || take_small == 0 {
+		return
+	}
+	diagnostics: call_case
+	args := [?]Call_Argument{{value = Operand{type = generic}, spelling = "y", folded = "y"}}
+	_, found, check_error := check_call(artifact, take_small, "take", args[:], {}, {"u8"}, call_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM015")
+	testing.expect_value(t, diagnostics.messages[0].message, "Cannot assign value 'y' of type 'int' to 'u8' in a procedure argument")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
 calls_suggest_distinct_cast :: proc(t: ^testing.T) {
 	scratch := context.allocator
 	artifact, _ := create_artifact(context.allocator)

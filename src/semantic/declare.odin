@@ -276,7 +276,7 @@ convert_declare_value :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Ty
 		return true
 	}
 	if site == .Constant && len(value.name) > 0 {
-		emit_const_assign(state, name_span, value.name, domain_name(side), spelling)
+		emit_const_assign(state, name_span, value.name, assign_source_name(artifact, side), spelling)
 	}
 	if conversion.close_variant != 0 {
 		close_spelling := target_spelling(artifact, conversion.close_variant, description)
@@ -313,7 +313,7 @@ convert_declare_value :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Ty
 			state.exhausted = true
 			return false
 		}
-		emit_assign_value(state, value.span, value.spelling, domain_name(side), spelling, site, note)
+		emit_assign_value(state, value.span, value.spelling, assign_source_name(artifact, side), spelling, site, note)
 		return false
 	}
 	return false

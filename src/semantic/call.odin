@@ -709,7 +709,7 @@ check_call_argument :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Type
 			state.exhausted = true
 			return 0, .Fails
 		}
-		emit_assign_arg(state, span, spelling, domain_name(argument), rendered, note)
+		emit_assign_arg(state, span, spelling, assign_source_name(artifact, argument), rendered, note)
 		return 0, .Fails
 	}
 	return 0, .Fails

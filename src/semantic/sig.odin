@@ -121,7 +121,7 @@ check_signature_binding :: proc(artifact: Artifact, binding: Signature_Binding, 
 		emit_default_enum(state, binding.default_span, binding.default_spelling, spelling, conversion.source)
 		return .None
 	case .Assign:
-		emit_default_assign(state, binding.default_span, binding.default_spelling, domain_name(side), spelling)
+		emit_default_assign(state, binding.default_span, binding.default_spelling, assign_source_name(artifact, side), spelling)
 		return .None
 	}
 	return .None

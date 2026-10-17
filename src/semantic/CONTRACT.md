@@ -209,7 +209,9 @@ not-constant shape, and typed `nil` converts toward its goal, fitting
 pointers, procedures, maps, slices, unions, and enums (where `nil`
 is the zero value) while other goals take the legacy shape. Conversion failures tailor the tail by position
 (variable, constant, assignment): typed mismatches take the `Cannot
-assign` shape with the position tail, untyped failures take the `got`
+assign` shape with the position tail, quoting generic integer
+sources with their declared `int`/`uint` spelling rather than the
+target-resolved width, untyped failures take the `got`
 shape, integer overflow takes the numeric shape with the violated
 bound, and enum goals plus untyped bools toward integer goals take the
 legacy shape quoting the source spelling. Union goals score each
