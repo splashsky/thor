@@ -759,11 +759,12 @@ check_generic_call :: proc(state: ^Check_State, node: syntax.Node, id: syntax.No
 		state.error = .Capacity
 		return {ok = false}
 	}
-	if answer_error != .None {
-		return {spelling = call_text, poisoned = true, ok = true}
-	}
+	failed := answer_error != .None || check_error_reported(state, answer_diagnostics)
 	if !check_drain(state, answer_diagnostics) {
 		return {ok = false}
+	}
+	if failed {
+		return {spelling = call_text, poisoned = true, ok = true}
 	}
 	folded := ""
 	if answer.constant != 0 {

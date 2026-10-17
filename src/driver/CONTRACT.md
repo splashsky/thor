@@ -392,7 +392,14 @@ recorded generic evaluate their arguments in order and answer the
 instantiated result through the semantic poly call checker, so
 arity and conversion findings surface at the call span; calls whose
 callee is still untyped defer to a later fixpoint pass, and
-anything outside recorded generics keeps the unchecked path. The
+anything outside recorded generics keeps the unchecked path.
+Index expressions with a single subscript evaluate the base and
+the index in order and answer through the semantic index checker,
+so bounds and key findings surface at the subscript span; matrix
+indices, slices, and other subscript shapes stay unchecked, and
+deferred or poisoned sides propagate without invoking the checker.
+Checker batches carrying error findings poison the value after
+draining, while warnings keep it. The
 provisional check-only target is 64-bit little-endian by explicit
 default, never inferred from the host; target flags ride with later
 driver work.

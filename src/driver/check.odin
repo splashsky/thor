@@ -442,6 +442,19 @@ check_drain :: proc(state: ^Check_State, count: int) -> bool {
 	return true
 }
 
+// Reports whether a checker batch carries an error finding or a
+// construction failure. Warnings drain through while keeping the
+// evaluated value; errors poison it so cascades never double-report.
+@(private="package")
+check_error_reported :: proc(state: ^Check_State, count: int) -> bool {
+	for i in 0..<count {
+		if state.wire_messages[i].severity == .Error {
+			return true
+		}
+	}
+	return false
+}
+
 // Copies one string into the caller text pool. Empty strings answer
 // without consuming pool space.
 @(private="package", require_results)
@@ -810,6 +823,8 @@ check_eval :: proc(state: ^Check_State, id: syntax.Node_ID, scratch: mem.Allocat
 		return check_eval(state, sides[0], scratch)
 	case .Call_Expression:
 		return check_generic_call(state, node, id, scratch)
+	case .Index_Expression:
+		return check_index_expr(state, node, id, scratch)
 	case:
 		return {ok = false}
 	}
