@@ -12391,6 +12391,25 @@
       "flags": []
     },
     {
+      "id": "body_return_complete",
+      "category": "procedures",
+      "path": "cases/body_return_complete",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "body_missing_return",
+      "category": "procedure_rejection",
+      "path": "cases/body_missing_return",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Missing return statement at the end of the procedure 'f'",
+      "diagnostic_position": {"offset": 35, "line": 4, "column": 1},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "switch_case_mismatch",
       "category": "switch_statement_rejection",
       "path": "cases/switch_case_mismatch",
