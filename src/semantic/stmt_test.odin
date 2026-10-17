@@ -206,6 +206,189 @@ switches_infer_untyped_operands :: proc(t: ^testing.T) {
 }
 
 @(test)
+type_switches_check_union_coverage :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	int_type := operator_int(t, artifact, true, 0)
+	string_type := operator_string(t, artifact)
+	fields := aggregate_member_scope(t, artifact)
+	tagged, _ := artifact_union(artifact, fields)
+	if int_type == 0 || string_type == 0 || fields == 0 || tagged == 0 {
+		return
+	}
+	union_case: stmt_case
+	union_variants := [?]Union_Variant{{type = int_type}, {type = string_type}}
+	union_found, union_error := check_union_variants(artifact, tagged, union_variants[:], union_case.messages[:], union_case.labels[:], union_case.text[:])
+	testing.expect_value(t, union_error, Error.None)
+	testing.expect_value(t, union_found, 0)
+	diagnostics: stmt_case
+	whole := [?]Type_Switch_Case{
+		{type = int_type, spelling = "int", kind = .Type},
+		{type = string_type, spelling = "string", kind = .Type},
+	}
+	found, check_error := check_type_switch(artifact, tagged, {}, {}, whole[:], false, stmt_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 0)
+	bare_diagnostics: stmt_case
+	bare := [?]Type_Switch_Case{{type = int_type, spelling = "int", kind = .Type}}
+	bare_found, bare_error := check_type_switch(artifact, tagged, {}, {}, bare[:], false, stmt_description(), scratch, bare_diagnostics.messages[:], bare_diagnostics.labels[:], bare_diagnostics.text[:])
+	testing.expect_value(t, bare_error, Error.None)
+	testing.expect_value(t, bare_found, 1)
+	testing.expect_value(t, bare_diagnostics.messages[0].code, "SEM021")
+	testing.expect_value(t, bare_diagnostics.messages[0].message, "Unhandled switch case: string")
+	testing.expect_value(t, len(bare_diagnostics.messages[0].notes), 1)
+	testing.expect_value(t, bare_diagnostics.messages[0].notes[0], "\tSuggestion: Was '#partial switch' wanted?")
+	partial_diagnostics: stmt_case
+	partial_found, partial_error := check_type_switch(artifact, tagged, {}, {}, bare[:], true, stmt_description(), scratch, partial_diagnostics.messages[:], partial_diagnostics.labels[:], partial_diagnostics.text[:])
+	testing.expect_value(t, partial_error, Error.None)
+	testing.expect_value(t, partial_found, 0)
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+type_switches_list_every_missing_variant :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	int_type := operator_int(t, artifact, true, 0)
+	string_type := operator_string(t, artifact)
+	bool_type := operator_bool(t, artifact)
+	fields := aggregate_member_scope(t, artifact)
+	tagged, _ := artifact_union(artifact, fields)
+	if int_type == 0 || string_type == 0 || bool_type == 0 || fields == 0 || tagged == 0 {
+		return
+	}
+	union_case: stmt_case
+	union_variants := [?]Union_Variant{{type = int_type}, {type = string_type}, {type = bool_type}}
+	union_found, union_error := check_union_variants(artifact, tagged, union_variants[:], union_case.messages[:], union_case.labels[:], union_case.text[:])
+	testing.expect_value(t, union_error, Error.None)
+	testing.expect_value(t, union_found, 0)
+	diagnostics: stmt_case
+	bare := [?]Type_Switch_Case{{type = int_type, spelling = "int", kind = .Type}}
+	found, check_error := check_type_switch(artifact, tagged, {}, {}, bare[:], false, stmt_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].message, "Unhandled switch cases:")
+	testing.expect_value(t, len(diagnostics.messages[0].notes), 2)
+	testing.expect_value(t, diagnostics.messages[0].notes[0], "\tstring")
+	testing.expect_value(t, diagnostics.messages[0].notes[1], "\tbool")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+type_switches_reject_repeats_and_unknowns :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	int_type := operator_int(t, artifact, true, 0)
+	string_type := operator_string(t, artifact)
+	small, _ := artifact_integer(artifact, false, 8)
+	fields := aggregate_member_scope(t, artifact)
+	tagged, _ := artifact_union(artifact, fields)
+	if int_type == 0 || string_type == 0 || small == 0 || fields == 0 || tagged == 0 {
+		return
+	}
+	union_case: stmt_case
+	union_variants := [?]Union_Variant{{type = int_type}, {type = string_type}}
+	union_found, union_error := check_union_variants(artifact, tagged, union_variants[:], union_case.messages[:], union_case.labels[:], union_case.text[:])
+	testing.expect_value(t, union_error, Error.None)
+	testing.expect_value(t, union_found, 0)
+	diagnostics: stmt_case
+	first_span := source.Span{start = 10, end = 13}
+	second_span := source.Span{start = 20, end = 23}
+	pair := [?]Type_Switch_Case{
+		{type = int_type, span = first_span, spelling = "int", kind = .Type},
+		{type = string_type, spelling = "string", kind = .Type},
+		{type = int_type, span = second_span, spelling = "int", kind = .Type},
+	}
+	found, check_error := check_type_switch(artifact, tagged, {}, {}, pair[:], false, stmt_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM021")
+	testing.expect_value(t, diagnostics.messages[0].message, "Duplicate type case 'int'")
+	testing.expect_value(t, len(diagnostics.messages[0].labels), 1)
+	testing.expect_value(t, diagnostics.messages[0].labels[0].span, first_span)
+	testing.expect_value(t, diagnostics.messages[0].labels[0].message, "Previous type case here.")
+	outside_diagnostics: stmt_case
+	outside := [?]Type_Switch_Case{
+		{type = int_type, spelling = "int", kind = .Type},
+		{type = small, spelling = "u8", kind = .Type},
+		{type = string_type, spelling = "string", kind = .Type},
+	}
+	outside_found, outside_error := check_type_switch(artifact, tagged, {}, {}, outside[:], false, stmt_description(), scratch, outside_diagnostics.messages[:], outside_diagnostics.labels[:], outside_diagnostics.text[:])
+	testing.expect_value(t, outside_error, Error.None)
+	testing.expect_value(t, outside_found, 1)
+	testing.expect_value(t, outside_diagnostics.messages[0].message, "Unknown variant type, got 'u8'")
+	nil_diagnostics: stmt_case
+	repeated := [?]Type_Switch_Case{
+		{type = int_type, spelling = "int", kind = .Type},
+		{kind = .Nil},
+		{kind = .Nil},
+		{type = string_type, spelling = "string", kind = .Type},
+	}
+	nil_found, nil_error := check_type_switch(artifact, tagged, {}, {}, repeated[:], false, stmt_description(), scratch, nil_diagnostics.messages[:], nil_diagnostics.labels[:], nil_diagnostics.text[:])
+	testing.expect_value(t, nil_error, Error.None)
+	testing.expect_value(t, nil_found, 1)
+	testing.expect_value(t, nil_diagnostics.messages[0].message, "'nil' case has already been handled previously")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+type_switches_reject_bad_tags_and_items :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	int_type := operator_int(t, artifact, true, 0)
+	string_type := operator_string(t, artifact)
+	fields := aggregate_member_scope(t, artifact)
+	tagged, _ := artifact_union(artifact, fields)
+	if int_type == 0 || string_type == 0 || fields == 0 || tagged == 0 {
+		return
+	}
+	union_case: stmt_case
+	union_variants := [?]Union_Variant{{type = int_type}, {type = string_type}}
+	union_found, union_error := check_union_variants(artifact, tagged, union_variants[:], union_case.messages[:], union_case.labels[:], union_case.text[:])
+	testing.expect_value(t, union_error, Error.None)
+	testing.expect_value(t, union_found, 0)
+	diagnostics: stmt_case
+	tag_span := source.Span{start = 5, end = 6}
+	found, check_error := check_type_switch(artifact, int_type, tag_span, {}, nil, false, stmt_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM021")
+	testing.expect_value(t, diagnostics.messages[0].message, "Invalid type for this type switch expression, got 'int'")
+	testing.expect_value(t, diagnostics.messages[0].primary, tag_span)
+	item_diagnostics: stmt_case
+	valued := [?]Type_Switch_Case{
+		{type = string_type, spelling = "string", kind = .Type},
+		{spelling = "1", kind = .Other},
+	}
+	item_found, item_error := check_type_switch(artifact, tagged, {}, {}, valued[:], false, stmt_description(), scratch, item_diagnostics.messages[:], item_diagnostics.labels[:], item_diagnostics.text[:])
+	testing.expect_value(t, item_error, Error.None)
+	testing.expect_value(t, item_found, 2)
+	testing.expect_value(t, item_diagnostics.messages[0].message, "Unhandled switch case: int")
+	testing.expect_value(t, item_diagnostics.messages[1].message, "Expected a type as a case, got 1")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+type_switch_clauses_report_repeats :: proc(t: ^testing.T) {
+	diagnostics: stmt_case
+	found, check_error := check_type_switch_default({}, {}, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM021")
+	testing.expect_value(t, diagnostics.messages[0].message, "Multiple default clauses")
+	fall_diagnostics: stmt_case
+	fall_found, fall_error := check_type_switch_fallthrough({}, fall_diagnostics.messages[:], fall_diagnostics.labels[:], fall_diagnostics.text[:])
+	testing.expect_value(t, fall_error, Error.None)
+	testing.expect_value(t, fall_found, 1)
+	testing.expect_value(t, fall_diagnostics.messages[0].code, "SEM021")
+	testing.expect_value(t, fall_diagnostics.messages[0].message, "'fallthrough' statement not allowed within a type switch statement")
+}
+
+@(test)
 branches_check_placement :: proc(t: ^testing.T) {
 	diagnostics: stmt_case
 	found, check_error := check_branch(.Break, false, false, false, {}, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])

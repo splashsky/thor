@@ -334,6 +334,201 @@ check_switch_default :: proc(span, first: source.Span, messages: []diagnostic.Me
 	return drained(&state)
 }
 
+// One type-switch case item: a resolved variant type, `nil`, or a
+// non-type expression kept for its source spelling. Only resolved
+// types take part in coverage and duplicate detection; the rest
+// still report.
+Type_Switch_Kind :: enum {
+	Type,
+	Nil,
+	Other,
+}
+
+// One type-switch case item with its span and source spelling.
+Type_Switch_Case :: struct {
+	type:     Type_ID,
+	span:     source.Span,
+	spelling: string,
+	kind:     Type_Switch_Kind,
+}
+
+// One recorded type-switch item finding, emitted after the
+// exhaustiveness finding so diagnostics stay in span order.
+Type_Switch_Finding_Kind :: enum {
+	Expected_Type,
+	Unknown,
+	Duplicate_Type,
+	Duplicate_Nil,
+}
+
+// One deferred type-switch item finding with the prior span for
+// duplicates and the source spelling for type errors.
+Type_Switch_Finding :: struct {
+	kind:     Type_Switch_Finding_Kind,
+	span:     source.Span,
+	prior:    source.Span,
+	spelling: string,
+}
+
+// Checks a type switch over a union tag: non-union tags report at
+// the tag span, every case item must be a type or `nil`, listed
+// types must be union variants without repeats, and every variant
+// needs an explicit case unless the switch is partial. The
+// exhaustiveness finding emits before item findings so diagnostics
+// stay in span order. Type-switch violations report `SEM021`.
+// Borrows caller diagnostic buffers for the call and retains
+// nothing.
+@(require_results)
+check_type_switch :: proc(artifact: Artifact, tag: Type_ID, tag_span, switch_span: source.Span, cases: []Type_Switch_Case, partial: bool, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	canonical, canonical_error := type_identity(artifact, tag)
+	if canonical_error != .None {
+		return 0, canonical_error
+	}
+	info, info_error := type_info(artifact, canonical)
+	if info_error != .None {
+		return 0, info_error
+	}
+	if info.kind != .Union {
+		emit_type_switch_tag(&state, tag_span, target_spelling(artifact, tag, description))
+		return drained(&state)
+	}
+	variants := make([dynamic]Type_ID, 0, 8, scratch)
+	defer delete(variants)
+	if variant_error := collect_union_variants(artifact, info.members, &variants); variant_error != .None {
+		return state.diagnostics, variant_error
+	}
+	cover := make([]bool, len(variants), scratch)
+	defer delete(cover)
+	prior := make([]source.Span, len(variants), scratch)
+	defer delete(prior)
+	if (len(variants) > 0 && (cover == nil || prior == nil)) {
+		state.exhausted = true
+		return drained(&state)
+	}
+	findings := make([dynamic]Type_Switch_Finding, 0, len(cases), scratch)
+	defer delete(findings)
+	nil_seen := false
+	nil_prior := source.Span{}
+	for entry in cases {
+		switch entry.kind {
+		case .Other:
+			append(&findings, Type_Switch_Finding{kind = .Expected_Type, span = entry.span, spelling = entry.spelling})
+		case .Nil:
+			if nil_seen {
+				append(&findings, Type_Switch_Finding{kind = .Duplicate_Nil, span = entry.span, prior = nil_prior})
+			} else {
+				nil_seen = true
+				nil_prior = entry.span
+			}
+		case .Type:
+			index, matched := match_union_variant(artifact, variants[:], entry.type)
+			if !matched {
+				continue
+			}
+			if index < 0 {
+				append(&findings, Type_Switch_Finding{kind = .Unknown, span = entry.span, spelling = entry.spelling})
+			} else if cover[index] {
+				append(&findings, Type_Switch_Finding{kind = .Duplicate_Type, span = entry.span, prior = prior[index], spelling = entry.spelling})
+			} else {
+				cover[index] = true
+				prior[index] = entry.span
+			}
+		}
+	}
+	if state.exhausted {
+		return drained(&state)
+	}
+	if !partial {
+		emit_unhandled_variants(&state, switch_span, variants[:], cover, artifact, description, scratch)
+		if state.exhausted {
+			return drained(&state)
+		}
+	}
+	for finding in findings {
+		#partial switch finding.kind {
+		case .Expected_Type:
+			emit_expected_case_type(&state, finding.span, finding.spelling)
+		case .Unknown:
+			emit_unknown_variant(&state, finding.span, finding.spelling)
+		case .Duplicate_Type:
+			emit_duplicate_type_case(&state, finding.span, finding.prior, finding.spelling)
+		case .Duplicate_Nil:
+			emit_duplicate_nil_case(&state, finding.span, finding.prior)
+		case:
+			return 0, .Invalid_Kind
+		}
+		if state.exhausted {
+			break
+		}
+	}
+	return drained(&state)
+}
+
+// Reports a second type-switch default clause at its span,
+// labeling the first. Type-switch violations report `SEM021`.
+// Borrows caller diagnostic buffers for the call and retains
+// nothing.
+@(require_results)
+check_type_switch_default :: proc(span, first: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	slot, slot_ok := reserve_label(&state)
+	if !slot_ok {
+		state.exhausted = true
+		return drained(&state)
+	}
+	state.labels[slot] = diagnostic.Label{first, "First default clause here."}
+	emit_type_switch_default(&state, span, slot)
+	return drained(&state)
+}
+
+// Reports a `fallthrough` inside a type-switch case at the end of
+// the branch. Type-switch violations report `SEM021`. Borrows
+// caller diagnostic buffers for the call and retains nothing.
+@(require_results)
+check_type_switch_fallthrough :: proc(span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	emit_type_switch_fallthrough(&state, span)
+	return drained(&state)
+}
+
+// Collects one union member scope's variant types in declaration
+// order. Variants record as blank member symbols, so the walk
+// skips anything named.
+@(private="package", require_results)
+collect_union_variants :: proc(artifact: Artifact, members: Scope_ID, variants: ^[dynamic]Type_ID) -> Error {
+	data, data_error := artifact_data(artifact)
+	if data_error != .None {
+		return data_error
+	}
+	for symbol in data.symbols {
+		if symbol.scope != members || symbol.kind != .Variable {
+			continue
+		}
+		if member_name(data, symbol) != "" {
+			continue
+		}
+		append(variants, symbol.type)
+	}
+	return .None
+}
+
+// Answers the first variant equal to the given type. Comparison
+// failures skip the item silently, matching value-case behavior.
+@(private="package", require_results)
+match_union_variant :: proc(artifact: Artifact, variants: []Type_ID, id: Type_ID) -> (index: int, matched: bool) {
+	for variant, i in variants {
+		equal, equal_error := types_equal(artifact, id, variant)
+		if equal_error != .None {
+			return -1, false
+		}
+		if equal {
+			return i, true
+		}
+	}
+	return -1, true
+}
+
 // Groups side classes into value categories for duplicate comparison:
 // numeric families compare across typedness, everything else matches
 // its own class exactly.
@@ -973,6 +1168,145 @@ emit_extra_default :: proc(state: ^name_check_state, span: source.Span, slot: in
 		return
 	}
 	append_message(state, diagnostic.Message{"SEM021", .Error, span, message, state.labels[slot:slot + 1], nil, "Keep a single default clause."})
+}
+
+// SEM021 emitters: type-switch violations.
+@(private="package")
+emit_type_switch_tag :: proc(state: ^name_check_state, span: source.Span, spelling: string) {
+	message, message_ok := compose_message(state, "Invalid type for this type switch expression, got '", spelling, "'")
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM021", .Error, span, message, nil, nil, "Switch on a union-typed value."})
+}
+
+@(private="package")
+emit_expected_case_type :: proc(state: ^name_check_state, span: source.Span, spelling: string) {
+	message, message_ok := compose_message(state, "Expected a type as a case, got ", spelling, "")
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM021", .Error, span, message, nil, nil, "Use a type expression for the case."})
+}
+
+@(private="package")
+emit_unknown_variant :: proc(state: ^name_check_state, span: source.Span, spelling: string) {
+	message, message_ok := compose_message(state, "Unknown variant type, got '", spelling, "'")
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM021", .Error, span, message, nil, nil, "Use one of the union's variant types."})
+}
+
+@(private="package")
+emit_duplicate_type_case :: proc(state: ^name_check_state, span, prior: source.Span, spelling: string) {
+	message, message_ok := compose_message(state, "Duplicate type case '", spelling, "'")
+	slot, slot_ok := reserve_label(state)
+	if !message_ok || !slot_ok {
+		state.exhausted = true
+		return
+	}
+	state.labels[slot] = diagnostic.Label{prior, "Previous type case here."}
+	append_message(state, diagnostic.Message{"SEM021", .Error, span, message, state.labels[slot:slot + 1], nil, "Remove or merge the repeated type case."})
+}
+
+@(private="package")
+emit_duplicate_nil_case :: proc(state: ^name_check_state, span, prior: source.Span) {
+	message, message_ok := compose_message(state, "'nil' case has already been handled previously", "", "")
+	slot, slot_ok := reserve_label(state)
+	if !message_ok || !slot_ok {
+		state.exhausted = true
+		return
+	}
+	state.labels[slot] = diagnostic.Label{prior, "Previous 'nil' case here."}
+	append_message(state, diagnostic.Message{"SEM021", .Error, span, message, state.labels[slot:slot + 1], nil, "Remove the repeated 'nil' case."})
+}
+
+@(private="package")
+emit_type_switch_default :: proc(state: ^name_check_state, span: source.Span, slot: int) {
+	message, message_ok := compose_message(state, "Multiple default clauses", "", "")
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM021", .Error, span, message, state.labels[slot:slot + 1], nil, "Keep a single default clause."})
+}
+
+@(private="package")
+emit_type_switch_fallthrough :: proc(state: ^name_check_state, span: source.Span) {
+	message, message_ok := compose_message(state, "'fallthrough' statement not allowed within a type switch statement", "", "")
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM021", .Error, span, message, nil, nil, "Remove the 'fallthrough'."})
+}
+
+// Reports the variants a non-partial type switch leaves uncovered:
+// one missing variant names the switch span with the partial
+// suggestion, several list each variant in union order. Variant
+// lines travel in notes so structured renderers join them
+// verbatim.
+@(private="package")
+emit_unhandled_variants :: proc(state: ^name_check_state, span: source.Span, variants: []Type_ID, cover: []bool, artifact: Artifact, description: target.Description, scratch: mem.Allocator) {
+	missing := 0
+	for i := 0; i < len(variants); i += 1 {
+		if !cover[i] {
+			missing += 1
+		}
+	}
+	if missing == 0 {
+		return
+	}
+	if missing == 1 {
+		for i := 0; i < len(variants); i += 1 {
+			if cover[i] {
+				continue
+			}
+			message, message_ok := compose_message(state, "Unhandled switch case: ", target_spelling(artifact, variants[i], description), "")
+			if !message_ok {
+				state.exhausted = true
+				return
+			}
+			// Scratch-owned: the backing array escapes into the
+			// message and lives as long as the caller's
+			// diagnostics, like composed text.
+			notes := make([dynamic]string, 0, 1, scratch)
+			suggest, suggest_ok := compose_message(state, "\tSuggestion: Was '#partial switch' wanted?", "", "")
+			if !suggest_ok {
+				state.exhausted = true
+				return
+			}
+			append(&notes, suggest)
+			append_message(state, diagnostic.Message{"SEM021", .Error, span, message, nil, notes[:], "List the missing variant or mark the switch '#partial'."})
+			return
+		}
+		return
+	}
+	message, message_ok := compose_message(state, "Unhandled switch cases:", "", "")
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	// Scratch-owned: the backing array escapes into the message
+	// and lives as long as the caller's diagnostics, like
+	// composed text.
+	notes := make([dynamic]string, 0, missing, scratch)
+	for i := 0; i < len(variants); i += 1 {
+		if cover[i] {
+			continue
+		}
+		line, line_ok := compose_message(state, "\t", target_spelling(artifact, variants[i], description), "")
+		if !line_ok {
+			state.exhausted = true
+			return
+		}
+		append(&notes, line)
+	}
+	append_message(state, diagnostic.Message{"SEM021", .Error, span, message, nil, notes[:], "List each missing variant or mark the switch '#partial'."})
 }
 
 @(private="package")

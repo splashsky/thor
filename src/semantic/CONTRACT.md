@@ -241,7 +241,14 @@ key/value types for one or two variables, with arity reporting
 before iterability. Loop violations report `SEM020`. Switches convert untyped cases toward valued operands and
 boolean for tagless switches while typed cases must match, with
 constant duplicates labeled; branches check placement from nesting
-flags, and second defaults report against the first. Labeled
+flags, and second defaults report against the first. Type
+switches check union tags with per-item types: non-union tags
+report at the tag, non-type items and unknown variants report at
+the item, repeated types and `nil` report against the first, and
+uncovered variants report at the switch unless partial, with the
+exhaustiveness finding before item findings; second type-switch
+defaults report capitalized against the first, and type-switch
+`fallthrough` reports at the branch end. Labeled
 branches resolve against the driver-supplied target, with scope
 names that are not labels and non-loop continue targets
 reported, while missing names stay for the ordinary use entry;
