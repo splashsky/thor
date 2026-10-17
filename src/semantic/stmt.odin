@@ -447,12 +447,13 @@ check_branch :: proc(kind: Branch_Kind, in_loop, in_case, is_last: bool, span: s
 // Checks a labeled `break` or `continue` against the driver's
 // resolved target. A missing label with no matching scope name
 // reports nothing here: the driver reports SEM025 through the
-// ordinary use entry. A matching scope name is not a label, and
-// only loops continue while every labeled target breaks. Branch
-// violations report `SEM021`. Borrows caller diagnostic buffers
-// for the call and retains nothing.
+// ordinary use entry. A matching scope name is not a label, no
+// labeled branch runs inside a defer, and only loops continue
+// while every labeled target breaks. Branch violations report
+// `SEM021`. Borrows caller diagnostic buffers for the call and
+// retains nothing.
 @(require_results)
-check_labeled_branch :: proc(kind: Branch_Kind, label: string, target: Label_Target, name_found: bool, span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+check_labeled_branch :: proc(kind: Branch_Kind, label: string, target: Label_Target, name_found: bool, in_defer: bool, span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
 	state := name_check_state{messages = messages, labels = labels, text = text}
 	if kind != .Break && kind != .Continue {
 		return 0, .Invalid_Kind
@@ -463,9 +464,23 @@ check_labeled_branch :: proc(kind: Branch_Kind, label: string, target: Label_Tar
 		}
 		return drained(&state)
 	}
+	if in_defer {
+		emit_label_in_defer(&state, kind, span)
+		return drained(&state)
+	}
 	if kind == .Continue && target != .Loop {
 		emit_break_only_label(&state, span, label)
 	}
+	return drained(&state)
+}
+
+// Reports a `return` inside a deferred block. Defer violations
+// report `SEM021`. Borrows caller diagnostic buffers for the
+// call and retains nothing.
+@(require_results)
+check_defer_return :: proc(span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	emit_defer_return(&state, span)
 	return drained(&state)
 }
 
@@ -964,6 +979,30 @@ emit_break_only_label :: proc(state: ^name_check_state, span: source.Span, label
 		return
 	}
 	append_message(state, diagnostic.Message{"SEM021", .Error, span, message, nil, nil, "Use 'break' for that label."})
+}
+
+@(private="package")
+emit_label_in_defer :: proc(state: ^name_check_state, kind: Branch_Kind, span: source.Span) {
+	word := "break"
+	if kind == .Continue {
+		word = "continue"
+	}
+	message, message_ok := compose_message(state, "A labelled '", word, "' cannot be used within a 'defer'")
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM021", .Error, span, message, nil, nil, "Move the branch out of the deferred block."})
+}
+
+@(private="package")
+emit_defer_return :: proc(state: ^name_check_state, span: source.Span) {
+	message, message_ok := compose_message(state, "'return' cannot be used within a defer statement", "", "")
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM021", .Error, span, message, nil, nil, "Move the 'return' out of the deferred block."})
 }
 
 @(private="package")

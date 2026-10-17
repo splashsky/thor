@@ -242,35 +242,61 @@ branches_check_placement :: proc(t: ^testing.T) {
 @(test)
 labeled_branches_resolve_targets :: proc(t: ^testing.T) {
 	diagnostics: stmt_case
-	found, check_error := check_labeled_branch(.Break, "outer", .Loop, false, {}, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	found, check_error := check_labeled_branch(.Break, "outer", .Loop, false, false, {}, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
 	testing.expect_value(t, check_error, Error.None)
 	testing.expect_value(t, found, 0)
 	switch_diagnostics: stmt_case
-	switch_found, switch_error := check_labeled_branch(.Break, "sw", .Switch, false, {}, switch_diagnostics.messages[:], switch_diagnostics.labels[:], switch_diagnostics.text[:])
+	switch_found, switch_error := check_labeled_branch(.Break, "sw", .Switch, false, false, {}, switch_diagnostics.messages[:], switch_diagnostics.labels[:], switch_diagnostics.text[:])
 	testing.expect_value(t, switch_error, Error.None)
 	testing.expect_value(t, switch_found, 0)
 	continue_diagnostics: stmt_case
-	continue_found, continue_error := check_labeled_branch(.Continue, "outer", .Loop, false, {}, continue_diagnostics.messages[:], continue_diagnostics.labels[:], continue_diagnostics.text[:])
+	continue_found, continue_error := check_labeled_branch(.Continue, "outer", .Loop, false, false, {}, continue_diagnostics.messages[:], continue_diagnostics.labels[:], continue_diagnostics.text[:])
 	testing.expect_value(t, continue_error, Error.None)
 	testing.expect_value(t, continue_found, 0)
 	break_only_diagnostics: stmt_case
-	break_only_found, break_only_error := check_labeled_branch(.Continue, "sw", .Switch, false, {}, break_only_diagnostics.messages[:], break_only_diagnostics.labels[:], break_only_diagnostics.text[:])
+	break_only_found, break_only_error := check_labeled_branch(.Continue, "sw", .Switch, false, false, {}, break_only_diagnostics.messages[:], break_only_diagnostics.labels[:], break_only_diagnostics.text[:])
 	testing.expect_value(t, break_only_error, Error.None)
 	testing.expect_value(t, break_only_found, 1)
 	testing.expect_value(t, break_only_diagnostics.messages[0].code, "SEM021")
 	testing.expect_value(t, break_only_diagnostics.messages[0].message, "Label 'sw' can only be used with 'break'")
 	named_diagnostics: stmt_case
-	named_found, named_error := check_labeled_branch(.Break, "outer", .None, true, {}, named_diagnostics.messages[:], named_diagnostics.labels[:], named_diagnostics.text[:])
+	named_found, named_error := check_labeled_branch(.Break, "outer", .None, true, false, {}, named_diagnostics.messages[:], named_diagnostics.labels[:], named_diagnostics.text[:])
 	testing.expect_value(t, named_error, Error.None)
 	testing.expect_value(t, named_found, 1)
 	testing.expect_value(t, named_diagnostics.messages[0].code, "SEM021")
 	testing.expect_value(t, named_diagnostics.messages[0].message, "'outer' is not a label")
 	missing_diagnostics: stmt_case
-	missing_found, missing_error := check_labeled_branch(.Break, "nowhere", .None, false, {}, missing_diagnostics.messages[:], missing_diagnostics.labels[:], missing_diagnostics.text[:])
+	missing_found, missing_error := check_labeled_branch(.Break, "nowhere", .None, false, false, {}, missing_diagnostics.messages[:], missing_diagnostics.labels[:], missing_diagnostics.text[:])
 	testing.expect_value(t, missing_error, Error.None)
 	testing.expect_value(t, missing_found, 0)
-	_, invalid_error := check_labeled_branch(.Fallthrough, "outer", .Loop, false, {}, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	_, invalid_error := check_labeled_branch(.Fallthrough, "outer", .Loop, false, false, {}, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
 	testing.expect_value(t, invalid_error, Error.Invalid_Kind)
+}
+
+@(test)
+labeled_branches_in_defer_report :: proc(t: ^testing.T) {
+	break_diagnostics: stmt_case
+	break_found, break_error := check_labeled_branch(.Break, "outer", .Loop, false, true, {}, break_diagnostics.messages[:], break_diagnostics.labels[:], break_diagnostics.text[:])
+	testing.expect_value(t, break_error, Error.None)
+	testing.expect_value(t, break_found, 1)
+	testing.expect_value(t, break_diagnostics.messages[0].code, "SEM021")
+	testing.expect_value(t, break_diagnostics.messages[0].message, "A labelled 'break' cannot be used within a 'defer'")
+	continue_diagnostics: stmt_case
+	continue_found, continue_error := check_labeled_branch(.Continue, "outer", .Loop, false, true, {}, continue_diagnostics.messages[:], continue_diagnostics.labels[:], continue_diagnostics.text[:])
+	testing.expect_value(t, continue_error, Error.None)
+	testing.expect_value(t, continue_found, 1)
+	testing.expect_value(t, continue_diagnostics.messages[0].code, "SEM021")
+	testing.expect_value(t, continue_diagnostics.messages[0].message, "A labelled 'continue' cannot be used within a 'defer'")
+}
+
+@(test)
+defer_returns_report :: proc(t: ^testing.T) {
+	diagnostics: stmt_case
+	found, check_error := check_defer_return({}, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM021")
+	testing.expect_value(t, diagnostics.messages[0].message, "'return' cannot be used within a defer statement")
 }
 
 @(test)
