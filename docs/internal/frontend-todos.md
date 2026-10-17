@@ -230,7 +230,11 @@ result defaults, and `SEM017` violations. Six signature tests;
 semantic suite 114/114. Swizzle slice done in `select.odin`: array
 `x`/`y`/`z`/`w` and `r`/`g`/`b`/`a` letters bounded by length with
 element or fresh-array results under `SEM011`. Three swizzle tests;
-semantic suite 117/117. Statements stay open.
+semantic suite 117/117. Return slice done in `return-checking.md`
+and `src/semantic/stmt.odin`: arity with the single-value tail, bare
+returns for named results, and pairwise conversion with `SEM018`
+violations. Five return tests; semantic suite 122/122. Statements
+stay open.
 
 - [ ] Check expression types, operators, implicit conversions, selectors,
   addressability, dereference, index/slice/matrix operations, casts/transmutes,

@@ -1,0 +1,45 @@
+# Return checking
+
+Reference: `odin` dev-2026-10-nightly:84bc3fc. Probes live outside the
+repo under `/tmp/refstmt/r1`–`/tmp/refstmt/r5`.
+
+`src/semantic/stmt.odin` checks return statements (`check_return`)
+against the procedure's result types in order. Return violations
+report `SEM018`. The void-call-as-value rule belongs with expression
+checking and stays open.
+
+## Arity
+
+Bare returns fill named results and nothing else: with unnamed
+results they report `Expected 1 return values, got 0.`, always with
+the plural. Values in a void procedure report once at the first
+value (`No return values expected.`). Any other count mismatch
+reports once at the statement without checking pairs
+(`Expected 1 return values, got 2.`), except a single value, which
+names its domain (`Expected 2 return values, got 1 (untyped
+integer).`, `got 1 (i32)` for typed values). Multi-valued calls
+expand before counting, so `return two()` for three results reports
+plain `got 2`.
+
+## Conversion
+
+Matched values convert pairwise with the call slice's shared rules:
+untyped overflow fails, rationals truncate, and typed values must
+match (`Cannot assign value 'five' of type 'i32' to 'f64' in return
+statement.`). Each failing position reports at its own value span,
+so one return can carry several diagnostics.
+
+## Deliberate diagnostic deltas
+
+Severity, location, and failure partitions match the reference in
+every probed case. Values render canonically rather than quoting
+source, with the usual decimal rationals and bare runtime values,
+and conversion tails are dropped. Whether results are named arrives
+as one flag because the parser rejects mixed named and unnamed
+results outright.
+
+## Tests
+
+Five return tests pin matching results with bare forms, unnamed bare
+returns, void values, per-position conversion, and arity with the
+single-value tail.

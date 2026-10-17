@@ -145,6 +145,12 @@ checking borrows operands and caller diagnostic buffers for the call,
 answers one type per binding with parameters first, and retains
 nothing.
 
+Returns compare counts against the procedure's result types, with
+bare returns filling named results only, then convert matched values
+pairwise with the shared rules. Return violations report `SEM018`.
+Return checking borrows operands and caller diagnostic buffers for
+the call and retains nothing.
+
 Allowed dependencies are defined in `config/architecture.json`. Public additions
 must update this contract, declare allocation and lifetime rules, and include
 focused producer/consumer tests. Internal declarations are package-private.
