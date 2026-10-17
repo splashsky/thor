@@ -387,7 +387,7 @@ generic_declare :: proc(state: ^Check_State, index: int, root: syntax.Node_ID, s
 		return true, .Skipped
 	}
 	proc_type: syntax.Node_ID
-	has_body := false
+	body: syntax.Node_ID
 	for i in 0..<count {
 		child, child_ok := check_at(nodes, kids[i])
 		if !child_ok {
@@ -399,10 +399,13 @@ generic_declare :: proc(state: ^Check_State, index: int, root: syntax.Node_ID, s
 			}
 			proc_type = kids[i]
 		} else if child.kind == .Region {
-			has_body = true
+			if body != 0 {
+				return true, .Skipped
+			}
+			body = kids[i]
 		}
 	}
-	if proc_type == 0 || !has_body {
+	if proc_type == 0 || body == 0 {
 		return true, .Skipped
 	}
 	type_kids: [10]syntax.Node_ID
@@ -428,7 +431,7 @@ generic_declare :: proc(state: ^Check_State, index: int, root: syntax.Node_ID, s
 		}
 	}
 	if site_count == 0 {
-		return false, .Checked
+		return check_proc_completion(state, index, proc_type, body, nodes, scratch)
 	}
 	if nested {
 		return true, .Skipped

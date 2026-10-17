@@ -503,6 +503,58 @@ undefined_alias_names_report_once :: proc(t: ^testing.T) {
 }
 
 @(test)
+body_return_completes_without_findings :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nf :: proc(x: int) -> int {\nreturn x\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.checked, 1)
+	testing.expect_value(t, result.skipped, 0)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+body_missing_return_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nf :: proc() -> int {\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.skipped, 0)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM023")
+	testing.expect_value(t, c.messages[0].message, "Missing return statement at the end of the procedure 'f'")
+}
+
+@(test)
+body_void_procedures_need_no_return :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nf :: proc() {\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.checked, 1)
+	testing.expect_value(t, result.skipped, 0)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+body_control_flow_stays_unchecked :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nf :: proc(c: bool) -> int {\nif c {\nreturn 1\n} else {\nreturn 2\n}\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.skipped, 1)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
 generic_forward_calls_resolve_in_order :: proc(t: ^testing.T) {
 	c: check_case
 	result, ok := check_source(t, &c, "package main\nx := identity(3)\nidentity :: proc(value: $T) -> T { return value }\n")

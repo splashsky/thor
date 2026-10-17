@@ -415,7 +415,12 @@ shapes stay unchecked. A `::` value resolving cleanly as a type
 rekindles its symbol to a type name and assigns the type, so named
 aggregates and aliases declare usable types; anything else falls
 through to value checking. Undeclared type names defer when the
-name is declared but still untyped, and report otherwise. The
+name is declared but still untyped, and report otherwise.
+Non-generic procedure literals check return completion: valued
+procedures with unnamed single results must return on every
+straight-line path, while void, named-result, and multi-result
+signatures conclude without examining the body, as do bodies
+holding anything outside plain statements and returns. The
 provisional check-only target is 64-bit little-endian by explicit
 default, never inferred from the host; target flags ride with later
 driver work.
