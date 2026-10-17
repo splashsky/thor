@@ -12337,6 +12337,25 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "select_file_scope",
+      "category": "expression",
+      "path": "cases/select_file_scope",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "select_missing_field",
+      "category": "expression_rejection",
+      "path": "cases/select_missing_field",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'s' of type 'struct {x: int}' has no field 'z'",
+      "diagnostic_position": {"offset": 39, "line": 5, "column": 6},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "switch_case_mismatch",
       "category": "switch_statement_rejection",
       "path": "cases/switch_case_mismatch",
