@@ -59,8 +59,11 @@ declare through the file-level declaration entry with constant folding for
 error text, and a walker-local duplicate set lets them shadow file-level names
 without leaking across procedures; the body scope is restored when the walk
 ends. Deferred declarations report at the `defer` span while deferred calls
-and assignments check through the ordinary entries; deferred blocks, control
-statements, and unresolvable callees stay silent. A valued return, or a bare
+and assignments check through the ordinary entries; deferred blocks
+walk in a child scope with loop and switch depth reset, so
+unlabeled branches answer misplaced, labeled branches report,
+and returns report; control statements and unresolvable callees
+stay silent. A valued return, or a bare
 return outside unnamed results, diverges the walk: the next statement reports
 the unreachable diagnostic at the return span and the rest stays unchecked.
 Conditionals check their conditions and walk their branches. `if`

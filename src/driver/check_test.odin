@@ -1147,6 +1147,82 @@ body_defer_assign_is_clean :: proc(t: ^testing.T) {
 }
 
 @(test)
+body_defer_block_is_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nf :: proc() {\nx := 0\ndefer {\nx = 1\ny := x\n_ = y\n}\n_ = x\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.skipped, 0)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+body_defer_block_hides_declarations :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nf :: proc() {\ndefer {\ny := 1\n_ = y\n}\n_ = y\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM025")
+	testing.expect_value(t, c.messages[0].message, "Undeclared name: y")
+}
+
+@(test)
+body_defer_block_return_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nf :: proc() {\nx := 0\ndefer {\nreturn\n}\n_ = x\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM021")
+	testing.expect_value(t, c.messages[0].message, "'return' cannot be used within a defer statement")
+}
+
+@(test)
+body_defer_block_labeled_branch_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nf :: proc(b: [3]int) {\nouter: for x in b {\ndefer {\nbreak outer\n}\n_ = x\n}\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM021")
+	testing.expect_value(t, c.messages[0].message, "A labelled 'break' cannot be used within a 'defer'")
+}
+
+@(test)
+body_defer_block_break_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nf :: proc(b: [3]int) {\nfor x in b {\ndefer {\nbreak\n}\n_ = x\n}\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM021")
+	testing.expect_value(t, c.messages[0].message, "'break' only allowed in non-inline loops or 'switch' statements")
+}
+
+@(test)
+body_defer_block_nested_loop_is_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nf :: proc(b: [3]int) {\ndefer {\nfor x in b {\n_ = x\nbreak\n}\n}\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.skipped, 0)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
 body_unreachable_after_return_reports :: proc(t: ^testing.T) {
 	c: check_case
 	result, ok := check_source(t, &c, "package main\nf :: proc() -> int {\nx := 1\nreturn x\nx += 1\nreturn x\n}\n")

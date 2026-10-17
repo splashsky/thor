@@ -52,6 +52,9 @@ Body_Walker :: struct {
 	// both are freed with the walk.
 	labels:      [dynamic]Body_Label,
 	label_names: [dynamic]string,
+	// Deferred-block depth: returns and labeled branches report
+	// inside defers while loop and switch depth resets.
+	defers: int,
 	results:  Body_Results,
 	diverged: bool,
 	diverger: source.Span,
@@ -543,6 +546,14 @@ body_walk_single :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax
 	case .Type_Switch_Statement:
 		return false
 	case .Return_Statement:
+		if walker.defers > 0 {
+			body_check_defer_return(walker, node.span)
+			if walker.state.error != .None {
+				return false
+			}
+			stmt^ = semantic.Body_Stmt{kind = .Plain}
+			return true
+		}
 		if params_ok {
 			body_check_return(walker, active, id)
 		}
@@ -1281,7 +1292,45 @@ body_check_defer :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax
 		body_defer_clean(walker, node.span)
 	case .Expression_Statement:
 		body_check_deferred_value(walker, active, node.span, child)
+	case .Block_Statement:
+		body_check_defer_block(walker, active, child)
 	case:
+		return
+	}
+}
+
+// Reports one `return` inside a deferred block. The walk never
+// diverges: returns cannot run inside defers.
+body_check_defer_return :: proc(walker: ^Body_Walker, span: source.Span) {
+	state := walker.state
+	found, defer_error := semantic.check_defer_return(span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	if !body_fold_report(walker, found, defer_error) {
+		return
+	}
+	if !check_drain(state, found) {
+		return
+	}
+}
+
+// Walks one deferred block: statements check in a child scope
+// with loop and switch depth reset, so unlabeled branches answer
+// misplaced, labeled branches report, and returns report. The
+// block never completes or diverges the outer walk.
+body_check_defer_block :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.Node_ID) {
+	state := walker.state
+	saved_loops := walker.loops
+	saved_switches := walker.switches
+	walker.loops = 0
+	walker.switches = 0
+	walker.defers += 1
+	_, ok := body_walk_branch(walker, active, id, false)
+	walker.defers -= 1
+	walker.loops = saved_loops
+	walker.switches = saved_switches
+	if state.error != .None {
+		return
+	}
+	if !ok {
 		return
 	}
 }
@@ -1994,7 +2043,7 @@ body_check_labeled_branch :: proc(walker: ^Body_Walker, active: []syntax.Node, l
 			return
 		}
 	}
-	found, branch_error := semantic.check_labeled_branch(kind, name, target, target == .None, name_node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	found, branch_error := semantic.check_labeled_branch(kind, name, target, target == .None, walker.defers > 0, name_node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
 	if !body_fold_report(walker, found, branch_error) {
 		return
 	}
