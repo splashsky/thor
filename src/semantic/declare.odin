@@ -105,16 +105,16 @@ check_declare :: proc(artifact: Artifact, names: []Declare_Name, declared: Type_
 		return 0, data_error
 	}
 	for i in 0..<bound {
-		side, side_error := classify(artifact, values[i].value, description)
-		if side_error != .None {
-			return state.diagnostics, side_error
-		}
 		if values[i].poisoned {
 			if is_const {
 				emit_invalid_decl(&state, values[i].span, values[i].spelling)
 			}
 			types_out[i] = declared
 			continue
+		}
+		side, side_error := classify(artifact, values[i].value, description)
+		if side_error != .None {
+			return state.diagnostics, side_error
 		}
 		if is_const && side.constant == 0 {
 			types_out[i] = 0
@@ -186,10 +186,6 @@ check_assign :: proc(artifact: Artifact, targets: []Assign_Target, values: []Dec
 		return 0, data_error
 	}
 	for i in 0..<bound {
-		side, side_error := classify(artifact, values[i].value, description)
-		if side_error != .None {
-			return state.diagnostics, side_error
-		}
 		if targets[i].type == 0 {
 			return state.diagnostics, .Unresolved
 		}
@@ -199,6 +195,10 @@ check_assign :: proc(artifact: Artifact, targets: []Assign_Target, values: []Dec
 		}
 		if values[i].poisoned {
 			continue
+		}
+		side, side_error := classify(artifact, values[i].value, description)
+		if side_error != .None {
+			return state.diagnostics, side_error
 		}
 		goal, goal_error := type_identity(artifact, targets[i].type)
 		if goal_error != .None {

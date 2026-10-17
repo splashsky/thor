@@ -196,7 +196,8 @@ declared types, per-value default inference, zero initialization, and
 constant requirements. Values carry the driver-rendered source and
 folded spellings, the bare-identifier name when the value is one,
 and a poisoned flag suppressing follow-ons for already-reported
-values. Conversion failures tailor the tail by position (variable,
+values; poisoned values skip classification and conversion outright.
+Conversion failures tailor the tail by position (variable,
 constant, assignment): typed mismatches take the `Cannot assign`
 shape with the position tail, untyped failures take the `got` shape,
 integer overflow takes the numeric shape with the violated bound, and

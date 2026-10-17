@@ -959,7 +959,7 @@ body_check_local :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax
 			return
 		}
 		_ = symbol
-		if i < len(declare_types) {
+		if i < len(declare_types) && declare_types[i] != 0 {
 			if assign_error := semantic.artifact_assign_symbol_type(state.artifact, symbol, declare_types[i]); assign_error != .None {
 				state.error = .Artifact_Failure
 				return

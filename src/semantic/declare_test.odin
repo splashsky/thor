@@ -635,6 +635,31 @@ assigns_skip_poisoned_values :: proc(t: ^testing.T) {
 }
 
 @(test)
+poisoned_values_skip_classification :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	int_type := operator_int(t, artifact, true, 0)
+	if int_type == 0 {
+		return
+	}
+	names := [?]Declare_Name{{name = "y"}}
+	empty := [?]Declare_Value{{spelling = "nowhere", poisoned = true}}
+	types := [?]Type_ID{0}
+	diagnostics: declare_case
+	found, check_error := check_declare(artifact, names[:], 0, "", empty[:], false, false, {}, declare_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:], types[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 0)
+	testing.expect_value(t, types[0], Type_ID(0))
+	assign_diagnostics: declare_case
+	targets := [?]Assign_Target{declare_target("y", int_type, true)}
+	assign_found, assign_error := check_assign(artifact, targets[:], empty[:], false, .None, {}, {}, declare_description(), scratch, assign_diagnostics.messages[:], assign_diagnostics.labels[:], assign_diagnostics.text[:])
+	testing.expect_value(t, assign_error, Error.None)
+	testing.expect_value(t, assign_found, 0)
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
 assigns_convert_before_domain :: proc(t: ^testing.T) {
 	scratch := context.allocator
 	artifact, _ := create_artifact(context.allocator)

@@ -398,6 +398,134 @@ select_using_fields_stay_unchecked :: proc(t: ^testing.T) {
 }
 
 @(test)
+composite_positional_checks_without_findings :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nVec :: struct {x, y: int}\nv := Vec{1, 2}\n_ = v\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+composite_keyed_checks_without_findings :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nVec :: struct {x, y: int}\nv := Vec{x = 1}\n_ = v\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+composite_unknown_field_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nVec :: struct {x, y: int}\nv := Vec{x = 1, z = 2}\n_ = v\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM027")
+	testing.expect_value(t, c.messages[0].message, "Unknown field 'z' in structure literal")
+}
+
+@(test)
+composite_duplicate_field_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nVec :: struct {x, y: int}\nv := Vec{x = 1, x = 2}\n_ = v\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM027")
+	testing.expect_value(t, c.messages[0].message, "Duplicate field 'x' in structure literal")
+}
+
+@(test)
+composite_mixture_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nVec :: struct {x, y: int}\nv := Vec{1, y = 2}\n_ = v\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 2)
+	testing.expect_value(t, c.messages[0].code, "SEM027")
+	testing.expect_value(t, c.messages[0].message, "Mixture of 'field = value' and value elements in a literal is not allowed")
+	testing.expect_value(t, c.messages[1].code, "SEM027")
+	testing.expect_value(t, c.messages[1].message, "Too few values in structure literal, expected 2, got 1")
+}
+
+@(test)
+composite_too_few_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nVec :: struct {x, y: int}\nv := Vec{1}\n_ = v\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM027")
+	testing.expect_value(t, c.messages[0].message, "Too few values in structure literal, expected 2, got 1")
+}
+
+@(test)
+composite_too_many_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nVec :: struct {x, y: int}\nv := Vec{1, 2, 3}\n_ = v\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM027")
+	testing.expect_value(t, c.messages[0].message, "Too many values in structure literal, expected 2, got 3")
+}
+
+@(test)
+composite_conversion_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nVec :: struct {x, y: int}\nv := Vec{x = \"s\", y = 2}\n_ = v\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM027")
+	testing.expect_value(t, c.messages[0].message, "Cannot convert '\"s\"' to 'int' from 'untyped string', got \"s\"")
+}
+
+@(test)
+composite_undeclared_value_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nVec :: struct {x, y: int}\nv := Vec{x = nowhere}\n_ = v\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM025")
+	testing.expect_value(t, c.messages[0].message, "Undeclared name: nowhere")
+}
+
+@(test)
+body_poisoned_declare_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nf :: proc() {\nv := nowhere\n_ = v\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM025")
+	testing.expect_value(t, c.messages[0].message, "Undeclared name: nowhere")
+}
+
+@(test)
 slice_bounds_check_without_findings :: proc(t: ^testing.T) {
 	c: check_case
 	result, ok := check_source(t, &c, "package main\narr : [5]int\na := arr[1:3]\nb := arr[:]\nc := arr[2:]\nd := arr[:4]\n")
