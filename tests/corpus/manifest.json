@@ -13339,6 +13339,71 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "int_declare_generic_source",
+      "category": "body_rejection",
+      "path": "cases/int_declare_generic_source",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot assign value 'y' of type 'int' to 'D' in a variable declaration",
+      "diagnostic_position": {"offset": 67, "line": 7, "column": 9},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "int_declare_uint_source",
+      "category": "body_rejection",
+      "path": "cases/int_declare_uint_source",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot assign value 'y' of type 'uint' to 'D' in a variable declaration",
+      "diagnostic_position": {"offset": 69, "line": 7, "column": 9},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "int_return_generic_source",
+      "category": "body_rejection",
+      "path": "cases/int_return_generic_source",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot assign value 'y' of type 'int' to 'u8' in return statement",
+      "diagnostic_position": {"offset": 54, "line": 5, "column": 9},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "int_assign_generic_source",
+      "category": "body_rejection",
+      "path": "cases/int_assign_generic_source",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot assign value 'y' of type 'int' to 'u8' in assignment",
+      "diagnostic_position": {"offset": 56, "line": 6, "column": 6},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "int_declare_alias_source",
+      "category": "body_rejection",
+      "path": "cases/int_declare_alias_source",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot assign value 'y' of type 'int' to 'D' in a variable declaration",
+      "diagnostic_position": {"offset": 74, "line": 8, "column": 9},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "body_composite_clean",
       "category": "procedures",
       "path": "cases/body_composite_clean",
