@@ -12869,6 +12869,53 @@
       "diagnostic_contains": "Duplicate label with the name 'bl'",
       "diagnostic_position": {"offset": 67, "line": 7, "column": 2},
       "diagnostic_severity": "error"
+    },
+    {
+      "id": "body_defer_block_clean",
+      "category": "procedures",
+      "path": "cases/body_defer_block_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "body_defer_block_return",
+      "category": "body_rejection",
+      "path": "cases/body_defer_block_return",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'return' cannot be used within a defer statement",
+      "diagnostic_position": {"offset": 47, "line": 6, "column": 3},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "body_defer_block_labeled",
+      "category": "body_rejection",
+      "path": "cases/body_defer_block_labeled",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A labelled 'break' cannot be used within a 'defer'",
+      "diagnostic_position": {"offset": 77, "line": 6, "column": 10},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "body_defer_block_undeclared",
+      "category": "body_rejection",
+      "path": "cases/body_defer_block_undeclared",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Undeclared name: nowhere",
+      "diagnostic_position": {"offset": 51, "line": 6, "column": 7},
+      "diagnostic_severity": "error"
     }
   ]
 }
