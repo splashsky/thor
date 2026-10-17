@@ -12626,6 +12626,58 @@
       "mode": "check",
       "compile_exit": 0,
       "flags": []
+    },
+    {
+      "id": "body_local_undeclared",
+      "category": "body_rejection",
+      "path": "cases/body_local_undeclared",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Undeclared name: foo",
+      "diagnostic_position": {"offset": 43, "line": 4, "column": 9},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "body_local_bad_conversion",
+      "category": "body_rejection",
+      "path": "cases/body_local_bad_conversion",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert '\"s\"' to 'int' from 'untyped string'",
+      "diagnostic_position": {"offset": 39, "line": 4, "column": 12},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "body_assign_bad_conversion",
+      "category": "body_rejection",
+      "path": "cases/body_assign_bad_conversion",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert '\"s\"' to 'int' from 'untyped string'",
+      "diagnostic_position": {"offset": 41, "line": 5, "column": 6},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "body_assign_constant",
+      "category": "body_rejection",
+      "path": "cases/body_assign_constant",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot assign to 'x'",
+      "diagnostic_position": {"offset": 37, "line": 5, "column": 2},
+      "diagnostic_severity": "error"
     }
   ]
 }
