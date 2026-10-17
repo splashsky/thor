@@ -39,16 +39,22 @@ run :: proc(args: []string) -> int {
 		os.write_string(os.stderr, "thor: check pipeline failed\n")
 		return EXIT_FAILURE
 	}
-	rendered, render_ok := render_findings(&bundle, context.allocator)
-	defer if rendered != nil {
-		delete(rendered, context.allocator)
+	output: []u8
+	rendered := false
+	if parsed.json_errors {
+		output, rendered = encode_json_errors(&bundle, context.allocator)
+	} else {
+		output, rendered = render_findings(&bundle, context.allocator)
 	}
-	if !render_ok {
+	defer if output != nil {
+		delete(output, context.allocator)
+	}
+	if !rendered {
 		os.write_string(os.stderr, "thor: cannot render findings\n")
 		return EXIT_FAILURE
 	}
-	if len(rendered) > 0 {
-		os.write(os.stderr, rendered)
+	if len(output) > 0 {
+		os.write(os.stderr, output)
 	}
 	return exit_for(&bundle)
 }

@@ -27,10 +27,12 @@ MAX_FINDINGS :: 2048
 USAGE :: "usage: thor check <file>\n"
 
 // Parsed command line. `command` is always "check" and `path`
-// names the source file when parsing succeeds.
+// names the source file when parsing succeeds. `json_errors`
+// selects the structured error stream over human text.
 Arguments :: struct {
-	command: string,
-	path:    string,
+	command:     string,
+	path:        string,
+	json_errors: bool,
 }
 
 // How command-line parsing failed.
@@ -43,8 +45,9 @@ Argument_Error :: enum {
 }
 
 // Parses `os.args` including the program name. Only
-// `thor check <file>` is accepted; anything else explains
-// itself through the returned error.
+// `thor check <file> [--json-errors]` is accepted; anything else
+// explains itself through the returned error. Both `--json-errors`
+// and `-json-errors` spell the flag.
 @(private="package", require_results)
 parse_arguments :: proc(args: []string) -> (parsed: Arguments, error: Argument_Error) {
 	if len(args) < 2 {
@@ -56,10 +59,17 @@ parse_arguments :: proc(args: []string) -> (parsed: Arguments, error: Argument_E
 	if len(args) < 3 {
 		return {}, .Missing_Path
 	}
-	if len(args) > 3 {
+	if len(args) > 4 {
 		return {}, .Extra_Arguments
 	}
-	return Arguments{command = "check", path = args[2]}, .None
+	json_errors := false
+	if len(args) == 4 {
+		if args[3] != "--json-errors" && args[3] != "-json-errors" {
+			return {}, .Extra_Arguments
+		}
+		json_errors = true
+	}
+	return Arguments{command = "check", path = args[2], json_errors = json_errors}, .None
 }
 
 // Owned result of checking one source text. `messages` holds
@@ -218,6 +228,273 @@ exit_for :: proc(bundle: ^Check_Bundle) -> int {
 		return EXIT_FAILURE
 	}
 	return EXIT_CLEAN
+}
+
+// Growing JSON sink. The caller owns `data[:length]` once writing
+// finishes; a latched `failed` discards the content.
+@(private="package")
+Json_Buffer :: struct {
+	data:      []u8,
+	length:    int,
+	allocator: mem.Allocator,
+	failed:    bool,
+}
+
+// Appends exact bytes, growing geometrically. Any allocation
+// failure latches `failed` and drops the write.
+@(private="package")
+json_write :: proc(buffer: ^Json_Buffer, text: string) {
+	if buffer.failed || len(text) == 0 {
+		return
+	}
+	if len(buffer.data)-buffer.length < len(text) {
+		grown := max(len(buffer.data)*2, 256)
+		for grown-buffer.length < len(text) {
+			grown *= 2
+		}
+		grown_data := make([]u8, grown, buffer.allocator)
+		if grown_data == nil {
+			buffer.failed = true
+			return
+		}
+		copy(grown_data, buffer.data[:buffer.length])
+		delete(buffer.data, buffer.allocator)
+		buffer.data = grown_data
+	}
+	copy(buffer.data[buffer.length:], text)
+	buffer.length += len(text)
+}
+
+// Appends one unsigned decimal.
+@(private="package")
+json_number :: proc(buffer: ^Json_Buffer, value: u64) {
+	digits: [20]u8
+	width := 1
+	scaled := value
+	for scaled >= 10 {
+		width += 1
+		scaled /= 10
+	}
+	rest := value
+	for i := width - 1; i >= 0; i -= 1 {
+		digits[i] = '0' + u8(rest % 10)
+		rest /= 10
+	}
+	json_write(buffer, string(digits[:width]))
+}
+
+// One lowercase hexadecimal digit.
+@(private="package", require_results)
+hex_digit :: proc "contextless" (nibble: u8) -> u8 {
+	if nibble < 10 {
+		return '0' + nibble
+	}
+	return 'a' + nibble - 10
+}
+
+// Writes one unsigned decimal into `out`, returning the bytes
+// used. The caller guarantees room for 20 digits.
+@(private="package", require_results)
+append_number :: proc(out: []u8, value: u64) -> int {
+	width := 1
+	scaled := value
+	for scaled >= 10 {
+		width += 1
+		scaled /= 10
+	}
+	rest := value
+	for i := width - 1; i >= 0; i -= 1 {
+		out[i] = '0' + u8(rest % 10)
+		rest /= 10
+	}
+	return width
+}
+
+// Appends one JSON string literal with delimiters. Double
+// quotes, backslashes, and C0 controls escape; every other
+// byte passes through, so UTF-8 survives verbatim. Paths map
+// `\` to `/` when `slashes` is set, matching the reference
+// file field.
+@(private="package")
+json_string :: proc(buffer: ^Json_Buffer, text: string, slashes: bool) {
+	json_write(buffer, "\"")
+	json_escape_text(buffer, text, slashes)
+	json_write(buffer, "\"")
+}
+
+// Appends string content with JSON escapes but no delimiters,
+// so assembled lines escape exactly once.
+@(private="package")
+json_escape_text :: proc(buffer: ^Json_Buffer, text: string, slashes: bool) {
+	for i := 0; i < len(text); i += 1 {
+		c := text[i]
+		if slashes && c == '\\' {
+			json_write(buffer, "/")
+			continue
+		}
+		switch c {
+		case '"':
+			json_write(buffer, "\\\"")
+		case '\\':
+			json_write(buffer, "\\\\")
+		case '\n':
+			json_write(buffer, "\\n")
+		case '\r':
+			json_write(buffer, "\\r")
+		case '\t':
+			json_write(buffer, "\\t")
+		case 0x08:
+			json_write(buffer, "\\b")
+		case 0x0c:
+			json_write(buffer, "\\f")
+		case 0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x0b, 0x0e, 0x0f, 0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18, 0x19, 0x1a, 0x1b, 0x1c, 0x1d, 0x1e, 0x1f:
+			sequence := [6]u8{'\\', 'u', '0', '0', hex_digit(c >> 4), hex_digit(c & 15)}
+			json_write(buffer, string(sequence[:]))
+		case:
+			// Slicing one byte keeps this branch allocation-free;
+			// multi-byte UTF-8 passes through byte by byte.
+			json_write(buffer, text[i:i+1])
+		}
+	}
+}
+
+// Severity word for the `type` field.
+@(private="package", require_results)
+json_severity :: proc(severity: diagnostic.Severity) -> (string, bool) {
+	switch severity {
+	case .Error:
+		return "error", true
+	case .Warning:
+		return "warning", true
+	case .Info:
+		return "info", true
+	}
+	return "", false
+}
+
+// Appends one finding in the reference shape: severity, byte
+// offset with located line and columns, then the primary
+// message, `\tat` label locations, and verbatim notes. Help
+// text never appears in any probed reference stream, so it is
+// omitted.
+@(private="package")
+json_finding :: proc(buffer: ^Json_Buffer, message: diagnostic.Message, snapshot: source.Snapshot) {
+	word, word_ok := json_severity(message.severity)
+	if !word_ok {
+		buffer.failed = true
+		return
+	}
+	view, view_error := source.view(snapshot)
+	if view_error != .None {
+		buffer.failed = true
+		return
+	}
+	start, start_error := source.locate(snapshot, message.primary.start)
+	end, end_error := source.locate(snapshot, message.primary.end)
+	if start_error != .None || end_error != .None {
+		buffer.failed = true
+		return
+	}
+	if message.primary.file != view.file {
+		buffer.failed = true
+		return
+	}
+	json_write(buffer, "\t\t{\n\t\t\t\"type\": ")
+	json_string(buffer, word, false)
+	json_write(buffer, ",\n\t\t\t\"pos\": {\n\t\t\t\t\"file\": ")
+	json_string(buffer, view.name, true)
+	json_write(buffer, ",\n\t\t\t\t\"offset\": ")
+	json_number(buffer, message.primary.start)
+	json_write(buffer, ",\n\t\t\t\t\"line\": ")
+	json_number(buffer, start.line)
+	json_write(buffer, ",\n\t\t\t\t\"column\": ")
+	json_number(buffer, start.column)
+	json_write(buffer, ",\n\t\t\t\t\"end_column\": ")
+	json_number(buffer, end.column)
+	json_write(buffer, "\n\t\t\t},\n\t\t\t\"msgs\": [\n")
+	json_write(buffer, "\t\t\t\t")
+	json_string(buffer, message.message, false)
+	for label in message.labels {
+		if label.span.file != view.file {
+			buffer.failed = true
+			return
+		}
+		location, location_error := source.locate(snapshot, label.span.start)
+		if location_error != .None {
+			buffer.failed = true
+			return
+		}
+		// Assemble the location first so quotes and backslashes
+		// anywhere in the line escape exactly once below.
+		line := make([]u8, len(view.name)+len(label.message)+64, buffer.allocator)
+		if line == nil {
+			buffer.failed = true
+			return
+		}
+		at := 0
+		copy(line[at:], view.name)
+		at += len(view.name)
+		line[at] = '('
+		at += 1
+		at += append_number(line[at:], location.line)
+		line[at] = ':'
+		at += 1
+		at += append_number(line[at:], location.column)
+		line[at] = ')'
+		at += 1
+		if len(label.message) > 0 {
+			copy(line[at:], ": ")
+			at += 2
+			copy(line[at:], label.message)
+			at += len(label.message)
+		}
+		json_write(buffer, ",\n\t\t\t\t\"\\tat ")
+		json_escape_text(buffer, string(line[:at]), true)
+		delete(line, buffer.allocator)
+		json_write(buffer, "\"")
+	}
+	for note in message.notes {
+		json_write(buffer, ",\n\t\t\t\t")
+		json_string(buffer, note, false)
+	}
+	json_write(buffer, "\n\t\t\t]\n\t\t}")
+}
+
+// Encodes every finding in the reference `-json-errors` shape.
+// Clean runs encode to zero bytes, exactly like the reference.
+// The returned bytes are caller-owned. Any invalid message,
+// unlocatable span, or allocation failure reports false.
+@(private="package", require_results)
+encode_json_errors :: proc(bundle: ^Check_Bundle, allocator: mem.Allocator) -> (output: []u8, ok: bool) {
+	buffer := Json_Buffer{allocator = allocator}
+	if bundle.finding_count == 0 {
+		return nil, true
+	}
+	for message in bundle.messages[:bundle.finding_count] {
+		if !diagnostic.validate(message) {
+			return nil, false
+		}
+	}
+	json_write(&buffer, "{\n\t\"error_count\": ")
+	json_number(&buffer, u64(bundle.finding_count))
+	json_write(&buffer, ",\n\t\"errors\": [\n")
+	for message, i in bundle.messages[:bundle.finding_count] {
+		if i > 0 {
+			json_write(&buffer, ",\n")
+		}
+		json_finding(&buffer, message, bundle.snapshot)
+		if buffer.failed {
+			break
+		}
+	}
+	json_write(&buffer, "\n\t]\n}\n")
+	if buffer.failed {
+		if buffer.data != nil {
+			delete(buffer.data, allocator)
+		}
+		return nil, false
+	}
+	return buffer.data[:buffer.length], true
 }
 
 // Renders every finding with its source location. The returned

@@ -16,6 +16,17 @@ arguments_require_check_and_path :: proc(t: ^testing.T) {
 	testing.expect_value(t, no_error, Argument_Error.None)
 	testing.expect_value(t, parsed.command, "check")
 	testing.expect_value(t, parsed.path, "main.odin")
+	testing.expect_value(t, parsed.json_errors, false)
+	flagged, flag_error := parse_arguments([]string{"thor", "check", "main.odin", "--json-errors"})
+	testing.expect_value(t, flag_error, Argument_Error.None)
+	testing.expect_value(t, flagged.json_errors, true)
+	dashed, dash_error := parse_arguments([]string{"thor", "check", "main.odin", "-json-errors"})
+	testing.expect_value(t, dash_error, Argument_Error.None)
+	testing.expect_value(t, dashed.json_errors, true)
+	_, misplaced := parse_arguments([]string{"thor", "check", "main.odin", "--json-errors", "extra"})
+	testing.expect_value(t, misplaced, Argument_Error.Extra_Arguments)
+	_, unknown_flag := parse_arguments([]string{"thor", "check", "main.odin", "--text"})
+	testing.expect_value(t, unknown_flag, Argument_Error.Extra_Arguments)
 }
 
 @(test)
@@ -74,6 +85,49 @@ lexical_findings_survive_with_content :: proc(t: ^testing.T) {
 	}
 	testing.expect_value(t, render_ok, true)
 	testing.expect(t, len(rendered) > 0)
+}
+
+@(test)
+json_stream_matches_reference_shape :: proc(t: ^testing.T) {
+	bundle := check_text("main.odin", "package main\nbad :: ;\n", context.allocator)
+	defer check_free(&bundle)
+	testing.expect_value(t, bundle.tool_failure, "")
+	testing.expect_value(t, bundle.finding_count, 1)
+	encoded, encode_ok := encode_json_errors(&bundle, context.allocator)
+	defer if encoded != nil {
+		delete(encoded, context.allocator)
+	}
+	testing.expect_value(t, encode_ok, true)
+	expected := "{\n\t\"error_count\": 1,\n\t\"errors\": [\n\t\t{\n\t\t\t\"type\": \"error\",\n\t\t\t\"pos\": {\n\t\t\t\t\"file\": \"main.odin\",\n\t\t\t\t\"offset\": 20,\n\t\t\t\t\"line\": 2,\n\t\t\t\t\"column\": 8,\n\t\t\t\t\"end_column\": 9\n\t\t\t},\n\t\t\t\"msgs\": [\n\t\t\t\t\"The declaration needs a value after its initializer separator.\"\n\t\t\t]\n\t\t}\n\t]\n}\n"
+	testing.expect_value(t, string(encoded), expected)
+}
+
+@(test)
+json_stream_is_empty_when_clean :: proc(t: ^testing.T) {
+	bundle := check_text("main.odin", "package main\nmain :: proc() {\n}\n", context.allocator)
+	defer check_free(&bundle)
+	encoded, encode_ok := encode_json_errors(&bundle, context.allocator)
+	defer if encoded != nil {
+		delete(encoded, context.allocator)
+	}
+	testing.expect_value(t, encode_ok, true)
+	testing.expect_value(t, len(encoded), 0)
+}
+
+@(test)
+json_string_escapes_delimiters_and_controls :: proc(t: ^testing.T) {
+	buffer := Json_Buffer{allocator = context.allocator}
+	defer if buffer.data != nil {
+		delete(buffer.data, context.allocator)
+	}
+	json_string(&buffer, "say \"hi\" \\ bye\nnext\tcell\x01end", false)
+	testing.expect_value(t, string(buffer.data[:buffer.length]), "\"say \\\"hi\\\" \\\\ bye\\nnext\\tcell\\u0001end\"")
+	slashed := Json_Buffer{allocator = context.allocator}
+	defer if slashed.data != nil {
+		delete(slashed.data, context.allocator)
+	}
+	json_string(&slashed, "C:\\tmp\\x.odin", true)
+	testing.expect_value(t, string(slashed.data[:slashed.length]), "\"C:/tmp/x.odin\"")
 }
 
 @(test)

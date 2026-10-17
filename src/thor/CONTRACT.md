@@ -17,6 +17,13 @@ reuses `diagnostic` message data.
 - Render every finding to stderr and exit nonzero when any
   finding is an error or the pipeline cannot complete.
 - Standard output carries no findings in `check` mode.
+- `--json-errors` (also `-json-errors`) selects the reference
+  `-json-errors` stream shape: severity words, byte offsets
+  with located lines and columns, primary messages, `\tat`
+  label locations, and verbatim notes. Help text is omitted:
+  no probed reference stream carries it. Clean runs emit
+  zero bytes. Shape parity is structural; message wording
+  and span conventions converge slice by slice.
 
 ## Contract
 

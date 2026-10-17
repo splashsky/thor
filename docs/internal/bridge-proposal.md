@@ -54,7 +54,9 @@ in `diagnostic`.
    file, parse-error exit codes. No semantic yet.
 2. **P2 JSON error stream.** `--json-errors` flag emitting
    the corpus-compatible shape (positions, severities,
-   messages). Tests: byte-equal JSON for a fixed probe set.
+   messages). Tests: byte-exact encoder assertions plus
+   structural parity against reference bytes (shape, counts,
+   positions); wording parity rides with later slices.
 3. **P3 names and types (Slice A).** Driver resolves type
    expressions to `Type_ID`: builtins, composites, and `$T`
    via `artifact_poly` with recorded `$` spellings;
