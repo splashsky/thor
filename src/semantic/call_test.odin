@@ -157,6 +157,76 @@ calls_count_results :: proc(t: ^testing.T) {
 }
 
 @(test)
+calls_fill_result_types :: proc(t: ^testing.T) {
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	i32 := operator_int(t, artifact, true, 32)
+	boolean := operator_bool(t, artifact)
+	if i32 == 0 || boolean == 0 {
+		return
+	}
+	quiet := call_proc(t, artifact, {"x"}, {i32}, {}, 0)
+	multi := call_proc(t, artifact, {"x"}, {i32}, {}, boolean)
+	multi_info, multi_info_error := type_info(artifact, multi)
+	if quiet == 0 || multi == 0 || multi_info_error != .None {
+		return
+	}
+	second, second_error := artifact_symbol(artifact, "ok", multi_info.results, .Variable, boolean, false, {})
+	if second == 0 || second_error != .None {
+		return
+	}
+	types: [4]Type_ID
+	filled, fill_error := proc_result_types(artifact, multi, types[:])
+	testing.expect_value(t, fill_error, Error.None)
+	testing.expect_value(t, filled, 2)
+	testing.expect_value(t, types[0], boolean)
+	testing.expect_value(t, types[1], boolean)
+	empty: [4]Type_ID
+	void_filled, void_error := proc_result_types(artifact, quiet, empty[:])
+	testing.expect_value(t, void_error, Error.None)
+	testing.expect_value(t, void_filled, 0)
+	small: [1]Type_ID
+	_, small_error := proc_result_types(artifact, multi, small[:])
+	testing.expect_value(t, small_error, Error.Too_Large)
+	_, plain_error := proc_result_types(artifact, i32, types[:])
+	testing.expect_value(t, plain_error, Error.Invalid_Kind)
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+calls_report_result_use :: proc(t: ^testing.T) {
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	span := source.Span{}
+	void_case: call_case
+	void_found, void_error := check_call_result_use(artifact, span, "nores", 0, void_case.messages[:], void_case.labels[:], void_case.text[:])
+	testing.expect_value(t, void_error, Error.None)
+	testing.expect_value(t, void_found, 1)
+	testing.expect_value(t, void_case.messages[0].code, "SEM015")
+	testing.expect_value(t, void_case.messages[0].message, "'nores' call does not return a value and cannot be used as a value")
+	multi_case: call_case
+	multi_found, multi_error := check_call_result_use(artifact, span, "pair", 3, multi_case.messages[:], multi_case.labels[:], multi_case.text[:])
+	testing.expect_value(t, multi_error, Error.None)
+	testing.expect_value(t, multi_found, 1)
+	testing.expect_value(t, multi_case.messages[0].message, "3-valued expression found where single value expected")
+	single_case: call_case
+	single_found, single_error := check_call_result_use(artifact, span, "one", 1, single_case.messages[:], single_case.labels[:], single_case.text[:])
+	testing.expect_value(t, single_error, Error.None)
+	testing.expect_value(t, single_found, 0)
+	unary_case: call_case
+	unary_found, unary_error := check_void_unary_use(artifact, span, "-nores", unary_case.messages[:], unary_case.labels[:], unary_case.text[:])
+	testing.expect_value(t, unary_error, Error.None)
+	testing.expect_value(t, unary_found, 1)
+	testing.expect_value(t, unary_case.messages[0].message, "Expression has no value '-nores'")
+	compound_case: call_case
+	compound_found, compound_error := check_void_compound_use(artifact, span, "nores", compound_case.messages[:], compound_case.labels[:], compound_case.text[:])
+	testing.expect_value(t, compound_error, Error.None)
+	testing.expect_value(t, compound_found, 1)
+	testing.expect_value(t, compound_case.messages[0].message, "'nores' used as a value")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
 calls_suppress_converts_on_overflow :: proc(t: ^testing.T) {
 	scratch := context.allocator
 	artifact, _ := create_artifact(context.allocator)

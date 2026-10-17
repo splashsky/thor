@@ -82,6 +82,110 @@ proc_result_count :: proc(artifact: Artifact, callee: Type_ID) -> (int, Error) {
 	return count, .None
 }
 
+// Fills one procedure type's result types in symbol order for
+// drivers expanding multi-result calls. Overfull buffers and
+// untyped members fail; non-procedure types fail.
+@(require_results)
+proc_result_types :: proc(artifact: Artifact, callee: Type_ID, out: []Type_ID) -> (int, Error) {
+	canonical, canonical_error := type_identity(artifact, callee)
+	if canonical_error != .None {
+		return 0, canonical_error
+	}
+	info, info_error := type_info(artifact, canonical)
+	if info_error != .None {
+		return 0, info_error
+	}
+	if info.kind != .Proc {
+		return 0, .Invalid_Kind
+	}
+	data, data_error := artifact_data(artifact)
+	if data_error != .None {
+		return 0, data_error
+	}
+	count := 0
+	for symbol in data.symbols {
+		if symbol.scope != info.results {
+			continue
+		}
+		if count >= len(out) {
+			return 0, .Too_Large
+		}
+		if symbol.type == 0 {
+			return 0, .Dangling_Reference
+		}
+		out[count] = symbol.type
+		count += 1
+	}
+	return count, .None
+}
+
+// Reports one call result used where a value is required: void
+// calls cannot supply values, and multi-result calls need an
+// arity position that expands them. Single results report nothing.
+@(require_results)
+check_call_result_use :: proc(artifact: Artifact, span: source.Span, spelling: string, count: int, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	_ = artifact
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	if count == 0 {
+		emit_void_result(&state, span, spelling)
+	} else if count > 1 {
+		emit_multi_result(&state, span, count)
+	}
+	if state.exhausted {
+		return 0, .Exhausted
+	}
+	return drained(&state)
+}
+
+// Reports one void call used as a unary operand, which takes the
+// operator-specific shape.
+@(require_results)
+check_void_unary_use :: proc(artifact: Artifact, span: source.Span, spelling: string, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	_ = artifact
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	message, message_ok := compose_message(&state, "Expression has no value '", spelling, "'")
+	if !message_ok {
+		return 0, .Exhausted
+	}
+	append_message(&state, diagnostic.Message{"SEM015", .Error, span, message, nil, nil, "Use a call that returns a value."})
+	return drained(&state)
+}
+
+// Reports one void call used as a compound-assignment value or an
+// index, which share the trailing shape.
+@(require_results)
+check_void_compound_use :: proc(artifact: Artifact, span: source.Span, spelling: string, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	_ = artifact
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	message, message_ok := compose_message(&state, "'", spelling, "' used as a value")
+	if !message_ok {
+		return 0, .Exhausted
+	}
+	append_message(&state, diagnostic.Message{"SEM015", .Error, span, message, nil, nil, "Use a call that returns a value."})
+	return drained(&state)
+}
+
+@(private="package")
+emit_void_result :: proc(state: ^name_check_state, span: source.Span, spelling: string) {
+	message, message_ok := compose_message(state, "'", spelling, "' call does not return a value and cannot be used as a value")
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM015", .Error, span, message, nil, nil, "Use the call as a statement."})
+}
+
+@(private="package")
+emit_multi_result :: proc(state: ^name_check_state, span: source.Span, count: int) {
+	digits: [32]u8
+	message, message_ok := compose_message(state, render_u64(u64(count), digits[:]), "-valued expression found where single value expected", "")
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM015", .Error, span, message, nil, nil, "Bind each result to its own name."})
+}
+
 // One overload candidate supplied by the driver in declaration
 // order. The driver flattens nested groups, renders the signature
 // (`proc` type with defaults and results) and the declaration site

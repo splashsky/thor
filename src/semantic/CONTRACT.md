@@ -158,7 +158,12 @@ with representability enforced and score exact defaults first, then
 same-domain, then cross-domain conversion, while untyped bools toward
 integer goals (aliases resolved, distinct bindings unwrapped) report
 the legacy shape and rank closer than hard failures. Drivers read
-result counts to decide value positions. Procedure groups
+result counts to decide value positions and fill ordered result
+types for expansion; void calls and calls with three or more results
+used where one value is required report through the result-use
+shapes, while pairs expand through driver-owned arity wordings.
+Void calls as unary operands or as compound-assignment values and
+indices report through their own shapes. Procedure groups
 take driver-supplied members in declaration order with rendered
 signatures, qualified names, declaration sites, and parameter
 spellings; the driver flattens nested groups. A single member checks
