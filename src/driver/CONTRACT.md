@@ -52,8 +52,9 @@ initializer effects, labels, defer order, traps, and roots before default DCE.
 Procedure bodies check statement by statement through the driver. A non-generic
 procedure literal with an unnamed single result re-parses its body range into a
 walker-local statement list, declares its parameters and named result names in
-a fresh body scope, and walks only straight-line statements: single-name local
-declarations, assignments, bare expressions, defers, and returns. Body locals
+a fresh body scope, and walks statements in order: single-name local
+declarations, assignments, bare expressions, defers, returns, and
+if/when conditionals. Body locals
 declare through the file-level declaration entry with constant folding for
 error text, and a walker-local duplicate set lets them shadow file-level names
 without leaking across procedures; the body scope is restored when the walk
@@ -62,11 +63,19 @@ and assignments check through the ordinary entries; deferred blocks, control
 statements, and unresolvable callees stay silent. A valued return, or a bare
 return outside unnamed results, diverges the walk: the next statement reports
 the unreachable diagnostic at the return span and the rest stays unchecked.
-The first statement outside the straight-line shapes aborts the walk with no
-findings, so control flow never misreports. Calls, indexing, slicing, and
-selection inside bodies answer through the same file-level entry points, and
-forward file references resolve across fixpoint passes. Unlisted shapes keep
-the silent unchecked path.
+Conditionals check their conditions and walk their branches. `if`
+initializers declare in the statement scope for the condition and
+both branches; branch blocks open child scopes while taken `when`
+branches keep the enclosing one so their declarations stay visible.
+Only the taken `when` branch walks; anything untaken stays
+unchecked, and branch returns never diverge the outer walk. Branch
+statement trees accumulate in walk-owned storage for completion.
+The first statement outside the checked shapes aborts the walk with
+no findings, so deeper control flow never misreports. Calls,
+indexing, slicing, and selection inside bodies answer through the
+same file-level entry points, and forward file references resolve
+across fixpoint passes. Unlisted shapes keep the silent unchecked
+path.
 
 Call-policy directives retain hash/name/call provenance as statement or value
 wrappers with exact source/span/full-stream association. Decoded call literals
