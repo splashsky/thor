@@ -863,12 +863,12 @@ check_clean_parse :: proc(state: ^Check_State, range: syntax.Token_Range) -> (ro
 }
 
 // Reports whether an undeclared type name may still resolve: a
-// declared-but-untyped name (other than the declaration itself)
+// declared-but-untyped name (other than the dependent itself)
 // defers to a later fixpoint pass instead of reporting. Anything
 // absent, already typed, or self-referential reports at the site.
 @(private="package")
-check_defer_type :: proc(state: ^Check_State, decl: Check_Decl, name: string) -> bool {
-	if len(name) == 0 || name == decl.name {
+check_defer_name :: proc(state: ^Check_State, self: string, name: string) -> bool {
+	if len(name) == 0 || name == self {
 		return false
 	}
 	found, lookup_error := semantic.lookup_name(state.artifact, state.scope, name)
@@ -939,7 +939,7 @@ check_one :: proc(state: ^Check_State, index: int) -> Check_Step {
 		}
 		resolved, resolve_error := resolve_type(state.artifact, state.scope, state.snapshot, state.nodes[:parsed.node_count], parsed.type_node)
 		if resolve_error == .Undeclared_Name {
-			if check_defer_type(state, decl, resolved.missing_name) {
+			if check_defer_name(state, decl.name, resolved.missing_name) {
 				return .Deferred
 			}
 			_, use_diagnostics, use_error := semantic.check_use(state.artifact, state.scope, resolved.missing_name, resolved.missing_span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
