@@ -84,9 +84,11 @@ typed-against-untyped converts the untyped side toward the other domain,
 and typed clashes mismatch. String constants hold raw bytes; `+` over
 two strings concatenates, every comparison folds byte-wise, and all
 other string spellings unify like booleans with double-quoted value
-rendering. Binary violations report `SEM009` and unary
-violations `SEM010`; diagnostic wording that quotes reference source or
-type spellings is a documented delta in `operator-checking.md`.
+rendering. String constant pool text is the unquoted value; drivers
+render folded string spellings with their quotes. Binary violations
+report `SEM009` and unary violations `SEM010`; diagnostic wording
+that quotes reference source or type spellings is a documented delta
+in `operator-checking.md`.
 
 Selection resolves struct fields through one pointer dereference and
 `using` promotion in edge order, returning the field symbol's type,
@@ -97,11 +99,13 @@ under `SEM011`. External selection hides private fields. Indexing covers
 arrays with constant negativity and length checks, slices and strings
 without static bounds, pointers onto arrays, and maps with
 convert-or-equal keys, returning the element or value type; `u8` for
-string bytes. Index violations report `SEM012`. Slice expressions take
-optional bounds with index conversion and inclusive limits, report each
-failing bound, check constant order, and fold constant strings in
-range. Selection and indexing borrow operands for the call and retain
-nothing.
+string bytes. Index violations report `SEM012`: bounds carry the
+`got` fold, string folds render quoted, and structural types render
+from driver spellings. Slice expressions take optional bounds with
+driver-rendered bound spellings, index conversion, and inclusive
+limits; they report each failing bound, check constant order, and
+fold constant strings in range. Selection and indexing borrow
+operands for the call and retain nothing.
 
 Casts convert values into a resolved target type with constant
 representability enforced: integers check range, floats round once
@@ -131,10 +135,12 @@ constant requirements. Values carry the driver-rendered source and
 folded spellings, the bare-identifier name when the value is one,
 and a poisoned flag suppressing follow-ons for already-reported
 values. Conversion failures tailor the tail by position (variable,
-constant, assignment), take the `got` shape for untyped failures and
-the numeric shape with the violated bound for integer overflow, and
-note the declared name for identifier values in typed constant
-declarations. Assignments match mutable targets against values with
+constant, assignment): typed mismatches take the `Cannot assign`
+shape with the position tail, untyped failures take the `got` shape,
+integer overflow takes the numeric shape with the violated bound, and
+enum goals take the legacy shape quoting the source spelling; typed
+constant declarations additionally note the declared name for
+identifier values. Assignments match mutable targets against values with
 plain conversion or compound operators; conversion runs before
 validity, which uses compound spellings, while shifts and string
 concatenation reuse the operator slice's rules. Declaration and

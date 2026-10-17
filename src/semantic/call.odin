@@ -16,9 +16,11 @@ import "core:mem"
 // One call argument: an empty name marks a positional argument, and
 // the span locates the argument itself for diagnostics.
 Call_Argument :: struct {
-	name:  string,
-	span:  source.Span,
-	value: Operand,
+	name:     string,
+	span:     source.Span,
+	value:    Operand,
+	spelling: string,
+	folded:   string,
 }
 
 // Calls a procedure type with positional and named arguments. Missing
@@ -26,7 +28,7 @@ Call_Argument :: struct {
 // missing one without a default fails. Extra positionals fail once,
 // and every bound argument converts toward its parameter type.
 @(require_results)
-check_call :: proc(artifact: Artifact, callee: Type_ID, name: string, args: []Call_Argument, span: source.Span, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (result: Operand, diagnostics: int, error: Error) {
+check_call :: proc(artifact: Artifact, callee: Type_ID, name: string, args: []Call_Argument, span: source.Span, param_spellings: []string, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (result: Operand, diagnostics: int, error: Error) {
 	state := name_check_state{messages = messages, labels = labels, text = text}
 	canonical, canonical_error := type_identity(artifact, callee)
 	if canonical_error != .None {
@@ -40,7 +42,7 @@ check_call :: proc(artifact: Artifact, callee: Type_ID, name: string, args: []Ca
 		emit_not_callable(&state, span)
 		return {}, drained(&state)
 	}
-	_, ok := match_call_arguments(artifact, info, name, args, span, description, scratch, &state)
+	_, ok := match_call_arguments(artifact, info, name, args, span, param_spellings, description, scratch, &state)
 	if !ok {
 		return {}, drained(&state)
 	}
@@ -53,7 +55,7 @@ check_call :: proc(artifact: Artifact, callee: Type_ID, name: string, args: []Ca
 // with the group diagnostic. Duplicate signatures are a declaration
 // error, so ties only arise from genuinely ambiguous arguments.
 @(require_results)
-check_call_group :: proc(artifact: Artifact, group: Symbol_ID, args: []Call_Argument, span: source.Span, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (result: Operand, diagnostics: int, error: Error) {
+check_call_group :: proc(artifact: Artifact, group: Symbol_ID, args: []Call_Argument, span: source.Span, param_spellings: []string, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (result: Operand, diagnostics: int, error: Error) {
 	state := name_check_state{messages = messages, labels = labels, text = text}
 	data, data_error := artifact_data(artifact)
 	if data_error != .None {
@@ -78,7 +80,7 @@ check_call_group :: proc(artifact: Artifact, group: Symbol_ID, args: []Call_Argu
 		if info_error != .None {
 			return {}, state.diagnostics, info_error
 		}
-		_, ok := match_call_arguments(artifact, info, group_name, args, span, description, scratch, &state)
+		_, ok := match_call_arguments(artifact, info, group_name, args, span, param_spellings, description, scratch, &state)
 		if !ok {
 			return {}, drained(&state)
 		}
@@ -149,7 +151,7 @@ collect_group_procs :: proc(data: ^Artifact_Data, group: Symbol_ID, candidates: 
 // match. Scores prefer exact types, then same-domain conversion, then
 // cross-domain conversion, with defaulted parameters penalized.
 @(private="package", require_results)
-match_call_arguments :: proc(artifact: Artifact, info: Type_Info, name: string, args: []Call_Argument, span: source.Span, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (int, bool) {
+match_call_arguments :: proc(artifact: Artifact, info: Type_Info, name: string, args: []Call_Argument, span: source.Span, param_spellings: []string, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (int, bool) {
 	data, data_error := artifact_data(artifact)
 	if data_error != .None {
 		return 0, false
@@ -239,7 +241,11 @@ match_call_arguments :: proc(artifact: Artifact, info: Type_Info, name: string, 
 		if argument_error != .None {
 			return 0, false
 		}
-		points, argument_ok := check_call_argument(artifact, data, params[i], argument, args[bound[i]].span, description, scratch, state)
+		goal_spelling := ""
+		if i < len(param_spellings) {
+			goal_spelling = param_spellings[i]
+		}
+		points, argument_ok := check_call_argument(artifact, data, params[i], argument, args[bound[i]].span, args[bound[i]].spelling, args[bound[i]].folded, goal_spelling, description, scratch, state)
 		score += points
 		if !argument_ok {
 			ok = false
@@ -256,7 +262,7 @@ trial_call_arguments :: proc(artifact: Artifact, info: Type_Info, name: string, 
 	saved_labels := state.labels_used
 	saved_text := state.text_used
 	saved_exhausted := state.exhausted
-	score, ok := match_call_arguments(artifact, info, name, args, span, description, scratch, state)
+	score, ok := match_call_arguments(artifact, info, name, args, span, nil, description, scratch, state)
 	if !ok {
 		state.diagnostics = saved_diagnostics
 		state.labels_used = saved_labels
@@ -405,9 +411,11 @@ convert_argument :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Type_ID
 }
 
 // Converts one bound argument toward its parameter type for the
-// score, reporting SEM015 on failure.
+// score, reporting SEM015 on failure. Untyped failures take the
+// `got` shape, integer overflow the numeric shape with the violated
+// bound, and typed mismatches the procedure-argument tail.
 @(private="package", require_results)
-check_call_argument :: proc(artifact: Artifact, data: ^Artifact_Data, param: Symbol_ID, argument: Side, span: source.Span, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (int, bool) {
+check_call_argument :: proc(artifact: Artifact, data: ^Artifact_Data, param: Symbol_ID, argument: Side, span: source.Span, spelling, folded, goal_spelling: string, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (int, bool) {
 	goal := data.symbols[int(param) - 1].type
 	conversion, conversion_error := convert_argument(artifact, data, goal, argument, description, scratch)
 	if conversion_error != .None {
@@ -416,18 +424,26 @@ check_call_argument :: proc(artifact: Artifact, data: ^Artifact_Data, param: Sym
 		}
 		return 0, false
 	}
-	spelling := target_spelling(artifact, goal, description)
+	rendered := type_spelling_or(goal_spelling, artifact, goal, description)
 	switch conversion.kind {
 	case .Fits:
 		return conversion.score, true
 	case .Truncates:
-		emit_truncated_arg(state, span, conversion.shown, spelling)
+		emit_truncated_arg(state, span, spelling, rendered, conversion.shown)
 		return 0, false
 	case .Convert:
-		emit_convert_arg(state, span, conversion.value, spelling, conversion.source)
+		if goal_is_enum(artifact, goal) {
+			emit_enum_arg(state, span, spelling, rendered, conversion.source)
+			return 0, false
+		}
+		if signed, bits, int_ok := int_goal_bits(artifact, goal); int_ok && argument.class == .Untyped_Int {
+			emit_numeric_arg(state, span, spelling, folded, rendered, signed, bits, scratch)
+			return 0, false
+		}
+		emit_convert_arg(state, span, spelling, rendered, conversion.source, fold_or_spelling(folded, spelling))
 		return 0, false
 	case .Assign:
-		emit_assign_arg(state, span, argument, spelling, scratch)
+		emit_assign_arg(state, span, spelling, domain_name(argument), rendered)
 		return 0, false
 	}
 	return 0, false
@@ -459,8 +475,8 @@ proc_result_type :: proc(artifact: Artifact, info: Type_Info) -> Type_ID {
 
 // SEM015 emitters: procedure-call violations.
 @(private="package")
-emit_convert_arg :: proc(state: ^name_check_state, span: source.Span, value, spelling, source: string) {
-	message, message_ok := compose_convert_arg(state, value, spelling, source)
+emit_enum_arg :: proc(state: ^name_check_state, span: source.Span, spelling, goal, source: string) {
+	message, message_ok := compose_convert(state, spelling, goal, source)
 	if !message_ok {
 		state.exhausted = true
 		return
@@ -468,33 +484,14 @@ emit_convert_arg :: proc(state: ^name_check_state, span: source.Span, value, spe
 	append_message(state, diagnostic.Message{"SEM015", .Error, span, message, nil, nil, "Convert the argument to the parameter type explicitly."})
 }
 
-@(private="package", require_results)
-compose_convert_arg :: proc(state: ^name_check_state, value, spelling, source: string) -> (string, bool) {
-	before := "Cannot convert untyped value '"
-	middle := "' to '"
-	between := "' from '"
-	after := "'."
-	need := len(before) + len(value) + len(middle) + len(spelling) + len(between) + len(source) + len(after)
-	if state.text_used + need > len(state.text) {
-		return "", false
+@(private="package")
+emit_convert_arg :: proc(state: ^name_check_state, span: source.Span, spelling, goal, source, folded: string) {
+	message, message_ok := compose_got_convert(state, spelling, goal, source, folded)
+	if !message_ok {
+		state.exhausted = true
+		return
 	}
-	at := state.text_used
-	copy(state.text[at:], before)
-	at += len(before)
-	copy(state.text[at:], value)
-	at += len(value)
-	copy(state.text[at:], middle)
-	at += len(middle)
-	copy(state.text[at:], spelling)
-	at += len(spelling)
-	copy(state.text[at:], between)
-	at += len(between)
-	copy(state.text[at:], source)
-	at += len(source)
-	copy(state.text[at:], after)
-	at += len(after)
-	state.text_used = at
-	return string(state.text[at - need:at]), true
+	append_message(state, diagnostic.Message{"SEM015", .Error, span, message, nil, nil, "Convert the argument to the parameter type explicitly."})
 }
 
 @(private="package")
@@ -603,17 +600,8 @@ emit_duplicate_param :: proc(state: ^name_check_state, span: source.Span, name: 
 }
 
 @(private="package")
-emit_assign_arg :: proc(state: ^name_check_state, span: source.Span, argument: Side, spelling: string, scratch: mem.Allocator) {
-	value, value_ok := cast_value(argument, scratch)
-	if !value_ok {
-		state.exhausted = true
-		return
-	}
-	description := "the operand type"
-	if spelling != "" {
-		description = spelling
-	}
-	message, message_ok := compose_assign_arg(state, value, domain_name(argument), description)
+emit_assign_arg :: proc(state: ^name_check_state, span: source.Span, spelling, source, goal: string) {
+	message, message_ok := compose_assign_value(state, spelling, source, goal, " in a procedure argument")
 	if !message_ok {
 		state.exhausted = true
 		return
@@ -621,43 +609,31 @@ emit_assign_arg :: proc(state: ^name_check_state, span: source.Span, argument: S
 	append_message(state, diagnostic.Message{"SEM015", .Error, span, message, nil, nil, "Convert the argument to the parameter type explicitly."})
 }
 
-@(private="package", require_results)
-compose_assign_arg :: proc(state: ^name_check_state, value, source, description: string) -> (string, bool) {
-	before := "Cannot assign value "
-	middle := " of type '"
-	between := "' to '"
-	after := "' in a procedure argument."
-	need := len(before) + len(value) + len(middle) + len(source) + len(between) + len(description) + len(after)
-	if state.text_used + need > len(state.text) {
-		return "", false
-	}
-	at := state.text_used
-	copy(state.text[at:], before)
-	at += len(before)
-	copy(state.text[at:], value)
-	at += len(value)
-	copy(state.text[at:], middle)
-	at += len(middle)
-	copy(state.text[at:], source)
-	at += len(source)
-	copy(state.text[at:], between)
-	at += len(between)
-	copy(state.text[at:], description)
-	at += len(description)
-	copy(state.text[at:], after)
-	at += len(after)
-	state.text_used = at
-	return string(state.text[at - need:at]), true
-}
-
 @(private="package")
-emit_truncated_arg :: proc(state: ^name_check_state, span: source.Span, shown, spelling: string) {
-	message, message_ok := compose_truncated_arg(state, shown, spelling)
+emit_truncated_arg :: proc(state: ^name_check_state, span: source.Span, spelling, goal, shown: string) {
+	message, message_ok := compose_truncated_value(state, spelling, goal, shown)
 	if !message_ok {
 		state.exhausted = true
 		return
 	}
 	append_message(state, diagnostic.Message{"SEM015", .Error, span, message, nil, nil, "Pass a whole value for the parameter type."})
+}
+
+@(private="package")
+emit_numeric_arg :: proc(state: ^name_check_state, span: source.Span, spelling, folded, goal: string, signed: bool, bits: u16, scratch: mem.Allocator) {
+	first := fold_or_spelling(folded, spelling)
+	digits: [32]u8
+	bound, bound_ok := render_int_bound(signed, bits, is_negative(first), digits[:])
+	if !bound_ok {
+		state.exhausted = true
+		return
+	}
+	message, message_ok := compose_numeric_overflow(state, first, spelling, goal, bound)
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM015", .Error, span, message, nil, nil, "Pass a value the parameter type can represent."})
 }
 
 @(private="package", require_results)

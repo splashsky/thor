@@ -19,7 +19,7 @@ stmt_description :: proc() -> target.Description {
 
 @(private="package")
 stmt_value :: proc(t: ^testing.T, artifact: Artifact, text: string) -> Declare_Value {
-	return Declare_Value{value = Operand{constant = operator_const(t, artifact, 0, text)}}
+	return Declare_Value{value = Operand{constant = operator_const(t, artifact, 0, text)}, spelling = text, folded = text}
 }
 
 @(test)
@@ -33,7 +33,7 @@ defers_check_statements :: proc(t: ^testing.T) {
 	testing.expect_value(t, valued_error, Error.None)
 	testing.expect_value(t, valued_found, 1)
 	testing.expect_value(t, valued_diagnostics.messages[0].code, "SEM022")
-	testing.expect_value(t, valued_diagnostics.messages[0].message, "Expression is not used: '1 + 1'.")
+	testing.expect_value(t, valued_diagnostics.messages[0].message, "Expression is not used: '1 + 1'")
 }
 
 @(test)
@@ -42,28 +42,35 @@ switches_convert_cases :: proc(t: ^testing.T) {
 	artifact, _ := create_artifact(context.allocator)
 	defer destroy_artifact(&artifact)
 	int_type := operator_int(t, artifact, true, 0)
-	if int_type == 0 {
+	u8 := operator_int(t, artifact, false, 8)
+	if int_type == 0 || u8 == 0 {
 		return
 	}
 	diagnostics: stmt_case
-	whole := [?]Switch_Case{{value = Operand{constant = operator_const(t, artifact, 0, "1")}}}
-	found, check_error := check_switch(artifact, Operand{type = int_type}, true, whole[:], stmt_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	whole := [?]Switch_Case{{value = Operand{constant = operator_const(t, artifact, 0, "1")}, spelling = "1", folded = "1"}}
+	found, check_error := check_switch(artifact, Operand{type = int_type}, true, whole[:], "", stmt_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
 	testing.expect_value(t, check_error, Error.None)
 	testing.expect_value(t, found, 0)
 	word_diagnostics: stmt_case
-	word := [?]Switch_Case{{value = Operand{constant = operator_string_const(t, artifact, 0, "s")}}}
-	word_found, word_error := check_switch(artifact, Operand{type = int_type}, true, word[:], stmt_description(), scratch, word_diagnostics.messages[:], word_diagnostics.labels[:], word_diagnostics.text[:])
+	word := [?]Switch_Case{{value = Operand{constant = operator_string_const(t, artifact, 0, "s")}, spelling = "\"s\"", folded = "\"s\""}}
+	word_found, word_error := check_switch(artifact, Operand{type = int_type}, true, word[:], "", stmt_description(), scratch, word_diagnostics.messages[:], word_diagnostics.labels[:], word_diagnostics.text[:])
 	testing.expect_value(t, word_error, Error.None)
 	testing.expect_value(t, word_found, 1)
 	testing.expect_value(t, word_diagnostics.messages[0].code, "SEM021")
-	testing.expect_value(t, word_diagnostics.messages[0].message, "Cannot convert untyped value '\"s\"' to 'int' from 'untyped string'.")
+	testing.expect_value(t, word_diagnostics.messages[0].message, "Cannot convert '\"s\"' to 'int' from 'untyped string', got \"s\"")
 	typed_diagnostics: stmt_case
 	string_type := operator_string(t, artifact)
 	named := [?]Switch_Case{{value = Operand{type = string_type}}}
-	typed_found, typed_error := check_switch(artifact, Operand{type = int_type}, true, named[:], stmt_description(), scratch, typed_diagnostics.messages[:], typed_diagnostics.labels[:], typed_diagnostics.text[:])
+	typed_found, typed_error := check_switch(artifact, Operand{type = int_type}, true, named[:], "", stmt_description(), scratch, typed_diagnostics.messages[:], typed_diagnostics.labels[:], typed_diagnostics.text[:])
 	testing.expect_value(t, typed_error, Error.None)
 	testing.expect_value(t, typed_found, 1)
 	testing.expect_value(t, typed_diagnostics.messages[0].message, "Cannot compare expression. Mismatched types 'string' and 'int'.")
+	wide_diagnostics: stmt_case
+	wide := [?]Switch_Case{{value = Operand{constant = operator_const(t, artifact, 0, "300")}, spelling = "300", folded = "300"}}
+	wide_found, wide_error := check_switch(artifact, Operand{type = u8}, true, wide[:], "", stmt_description(), scratch, wide_diagnostics.messages[:], wide_diagnostics.labels[:], wide_diagnostics.text[:])
+	testing.expect_value(t, wide_error, Error.None)
+	testing.expect_value(t, wide_found, 1)
+	testing.expect_value(t, wide_diagnostics.messages[0].message, "Cannot convert numeric value '300' from '300' to 'u8' from 'untyped integer'\n\tThe maximum value that can be represented by 'u8' is '255'")
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
 }
 
@@ -81,11 +88,11 @@ switches_reject_duplicates :: proc(t: ^testing.T) {
 	first_span := source.Span{start = 10, end = 11}
 	second_span := source.Span{start = 20, end = 23}
 	pair := [?]Switch_Case{{value = Operand{constant = one}, span = first_span}, {value = Operand{constant = one}, span = second_span}}
-	found, check_error := check_switch(artifact, Operand{type = int_type}, true, pair[:], stmt_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	found, check_error := check_switch(artifact, Operand{type = int_type}, true, pair[:], "", stmt_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
 	testing.expect_value(t, check_error, Error.None)
 	testing.expect_value(t, found, 1)
 	testing.expect_value(t, diagnostics.messages[0].code, "SEM021")
-	testing.expect_value(t, diagnostics.messages[0].message, "Duplicate case '1'.")
+	testing.expect_value(t, diagnostics.messages[0].message, "Duplicate case '1'")
 	testing.expect_value(t, len(diagnostics.messages[0].labels), 1)
 	testing.expect_value(t, diagnostics.messages[0].labels[0].span, first_span)
 	testing.expect_value(t, diagnostics.messages[0].labels[0].message, "Previous case here.")
@@ -103,21 +110,21 @@ switches_check_tagless :: proc(t: ^testing.T) {
 	}
 	diagnostics: stmt_case
 	held := [?]Switch_Case{{value = Operand{constant = operator_bool_const(t, artifact, 0, true)}}}
-	found, check_error := check_switch(artifact, {}, false, held[:], stmt_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	found, check_error := check_switch(artifact, {}, false, held[:], "", stmt_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
 	testing.expect_value(t, check_error, Error.None)
 	testing.expect_value(t, found, 0)
 	typed_diagnostics: stmt_case
 	flowing := [?]Switch_Case{{value = Operand{type = int_type}}}
-	typed_found, typed_error := check_switch(artifact, {}, false, flowing[:], stmt_description(), scratch, typed_diagnostics.messages[:], typed_diagnostics.labels[:], typed_diagnostics.text[:])
+	typed_found, typed_error := check_switch(artifact, {}, false, flowing[:], "", stmt_description(), scratch, typed_diagnostics.messages[:], typed_diagnostics.labels[:], typed_diagnostics.text[:])
 	testing.expect_value(t, typed_error, Error.None)
 	testing.expect_value(t, typed_found, 0)
 	counted_diagnostics: stmt_case
 	counted := [?]Switch_Case{{value = Operand{constant = operator_const(t, artifact, 0, "1")}}}
-	counted_found, counted_error := check_switch(artifact, {}, false, counted[:], stmt_description(), scratch, counted_diagnostics.messages[:], counted_diagnostics.labels[:], counted_diagnostics.text[:])
+	counted_found, counted_error := check_switch(artifact, {}, false, counted[:], "", stmt_description(), scratch, counted_diagnostics.messages[:], counted_diagnostics.labels[:], counted_diagnostics.text[:])
 	testing.expect_value(t, counted_error, Error.None)
 	testing.expect_value(t, counted_found, 1)
 	testing.expect_value(t, counted_diagnostics.messages[0].code, "SEM021")
-	testing.expect_value(t, counted_diagnostics.messages[0].message, "Cannot convert untyped value '1' to 'untyped bool' from 'untyped integer'.")
+	testing.expect_value(t, counted_diagnostics.messages[0].message, "Cannot convert untyped value '1' to 'untyped bool' from 'untyped integer'")
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
 }
 
@@ -128,12 +135,12 @@ switches_infer_untyped_operands :: proc(t: ^testing.T) {
 	defer destroy_artifact(&artifact)
 	diagnostics: stmt_case
 	half, _ := artifact_constant_rational(artifact, 0, "3/2")
-	fraction := [?]Switch_Case{{value = Operand{constant = half}}}
-	found, check_error := check_switch(artifact, Operand{constant = operator_const(t, artifact, 0, "1")}, true, fraction[:], stmt_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	fraction := [?]Switch_Case{{value = Operand{constant = half}, spelling = "1.5"}}
+	found, check_error := check_switch(artifact, Operand{constant = operator_const(t, artifact, 0, "1")}, true, fraction[:], "", stmt_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
 	testing.expect_value(t, check_error, Error.None)
 	testing.expect_value(t, found, 1)
 	testing.expect_value(t, diagnostics.messages[0].code, "SEM021")
-	testing.expect_value(t, diagnostics.messages[0].message, "'3.0/2' truncated to 'int'.")
+	testing.expect_value(t, diagnostics.messages[0].message, "'1.5' truncated to 'int', got 3.0/2")
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
 }
 
@@ -144,7 +151,7 @@ branches_check_placement :: proc(t: ^testing.T) {
 	testing.expect_value(t, check_error, Error.None)
 	testing.expect_value(t, found, 1)
 	testing.expect_value(t, diagnostics.messages[0].code, "SEM021")
-	testing.expect_value(t, diagnostics.messages[0].message, "'break' only allowed in non-inline loops or 'switch' statements.")
+	testing.expect_value(t, diagnostics.messages[0].message, "'break' only allowed in non-inline loops or 'switch' statements")
 	loop_diagnostics: stmt_case
 	loop_found, loop_error := check_branch(.Break, true, false, false, {}, loop_diagnostics.messages[:], loop_diagnostics.labels[:], loop_diagnostics.text[:])
 	testing.expect_value(t, loop_error, Error.None)
@@ -157,7 +164,7 @@ branches_check_placement :: proc(t: ^testing.T) {
 	continue_found, continue_error := check_branch(.Continue, false, true, false, {}, continue_diagnostics.messages[:], continue_diagnostics.labels[:], continue_diagnostics.text[:])
 	testing.expect_value(t, continue_error, Error.None)
 	testing.expect_value(t, continue_found, 1)
-	testing.expect_value(t, continue_diagnostics.messages[0].message, "'continue' only allowed in non-inline loops.")
+	testing.expect_value(t, continue_diagnostics.messages[0].message, "'continue' only allowed in non-inline loops")
 	fall_diagnostics: stmt_case
 	fall_found, fall_error := check_branch(.Fallthrough, false, true, true, {}, fall_diagnostics.messages[:], fall_diagnostics.labels[:], fall_diagnostics.text[:])
 	testing.expect_value(t, fall_error, Error.None)
@@ -166,7 +173,7 @@ branches_check_placement :: proc(t: ^testing.T) {
 	early_found, early_error := check_branch(.Fallthrough, false, true, false, {}, early_diagnostics.messages[:], early_diagnostics.labels[:], early_diagnostics.text[:])
 	testing.expect_value(t, early_error, Error.None)
 	testing.expect_value(t, early_found, 1)
-	testing.expect_value(t, early_diagnostics.messages[0].message, "'fallthrough' statement in illegal position, expected at the end of a 'case' block.")
+	testing.expect_value(t, early_diagnostics.messages[0].message, "'fallthrough' statement in illegal position, expected at the end of a 'case' block")
 	_, invalid_error := check_branch(.Invalid, true, true, true, {}, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
 	testing.expect_value(t, invalid_error, Error.Invalid_Kind)
 }
@@ -252,15 +259,15 @@ fors_reject_bad_headers :: proc(t: ^testing.T) {
 	testing.expect_value(t, check_error, Error.None)
 	testing.expect_value(t, found, 1)
 	testing.expect_value(t, diagnostics.messages[0].code, "SEM020")
-	testing.expect_value(t, diagnostics.messages[0].message, "Cannot iterate over '5' of type 'untyped integer'.")
+	testing.expect_value(t, diagnostics.messages[0].message, "Cannot iterate over '5' of type 'untyped integer'")
 	testing.expect_value(t, types[0], Type_ID(0))
 	crowded_diagnostics: stmt_case
 	crowded_types := [?]Type_ID{0, 0}
 	crowded_found, crowded_error := check_for_in(artifact, Operand{constant = operator_const(t, artifact, 0, "5")}, {}, 3, {}, stmt_description(), scratch, crowded_diagnostics.messages[:], crowded_diagnostics.labels[:], crowded_diagnostics.text[:], crowded_types[:])
 	testing.expect_value(t, crowded_error, Error.None)
 	testing.expect_value(t, crowded_found, 2)
-	testing.expect_value(t, crowded_diagnostics.messages[0].message, "Expected a maximum of 2 identifiers, got 3.")
-	testing.expect_value(t, crowded_diagnostics.messages[1].message, "Cannot iterate over '5' of type 'untyped integer'.")
+	testing.expect_value(t, crowded_diagnostics.messages[0].message, "Expected a maximum of 2 identifiers, got 3")
+	testing.expect_value(t, crowded_diagnostics.messages[1].message, "Cannot iterate over '5' of type 'untyped integer'")
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
 }
 
@@ -281,7 +288,7 @@ fors_check_conditions :: proc(t: ^testing.T) {
 	testing.expect_value(t, counted_error, Error.None)
 	testing.expect_value(t, counted_found, 1)
 	testing.expect_value(t, counted_diagnostics.messages[0].code, "SEM020")
-	testing.expect_value(t, counted_diagnostics.messages[0].message, "Non-boolean condition in 'for' statement.")
+	testing.expect_value(t, counted_diagnostics.messages[0].message, "Non-boolean condition in 'for' statement")
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
 }
 
@@ -306,7 +313,7 @@ ifs_check_conditions :: proc(t: ^testing.T) {
 	testing.expect_value(t, counted_error, Error.None)
 	testing.expect_value(t, counted_found, 1)
 	testing.expect_value(t, counted_diagnostics.messages[0].code, "SEM019")
-	testing.expect_value(t, counted_diagnostics.messages[0].message, "Non-boolean condition in 'if' statement.")
+	testing.expect_value(t, counted_diagnostics.messages[0].message, "Non-boolean condition in 'if' statement")
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
 }
 
@@ -315,7 +322,8 @@ whens_check_conditions :: proc(t: ^testing.T) {
 	artifact, _ := create_artifact(context.allocator)
 	defer destroy_artifact(&artifact)
 	boolean := operator_bool(t, artifact)
-	if boolean == 0 {
+	int_type := operator_int(t, artifact, true, 0)
+	if boolean == 0 || int_type == 0 {
 		return
 	}
 	diagnostics: stmt_case
@@ -331,12 +339,18 @@ whens_check_conditions :: proc(t: ^testing.T) {
 	testing.expect_value(t, flowing_error, Error.None)
 	testing.expect_value(t, flowing_found, 1)
 	testing.expect_value(t, flowing_diagnostics.messages[0].code, "SEM019")
-	testing.expect_value(t, flowing_diagnostics.messages[0].message, "Non-constant condition in 'when' statement.")
+	testing.expect_value(t, flowing_diagnostics.messages[0].message, "Non-constant condition in 'when' statement")
 	counted_diagnostics: stmt_case
 	counted_found, counted_error := check_when(artifact, Operand{constant = operator_const(t, artifact, 0, "1")}, {}, stmt_description(), counted_diagnostics.messages[:], counted_diagnostics.labels[:], counted_diagnostics.text[:])
 	testing.expect_value(t, counted_error, Error.None)
 	testing.expect_value(t, counted_found, 1)
-	testing.expect_value(t, counted_diagnostics.messages[0].message, "Non-boolean condition in 'when' statement.")
+	testing.expect_value(t, counted_diagnostics.messages[0].message, "Non-boolean condition in 'when' statement")
+	runtime_diagnostics: stmt_case
+	runtime_found, runtime_error := check_when(artifact, Operand{type = int_type}, {}, stmt_description(), runtime_diagnostics.messages[:], runtime_diagnostics.labels[:], runtime_diagnostics.text[:])
+	testing.expect_value(t, runtime_error, Error.None)
+	testing.expect_value(t, runtime_found, 1)
+	testing.expect_value(t, runtime_diagnostics.messages[0].code, "SEM019")
+	testing.expect_value(t, runtime_diagnostics.messages[0].message, "Non-boolean condition in 'when' statement")
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
 }
 
@@ -353,15 +367,15 @@ returns_match_results :: proc(t: ^testing.T) {
 	diagnostics: stmt_case
 	results := [?]Type_ID{int_type, string_type}
 	values := [?]Declare_Value{stmt_value(t, artifact, "1"), {value = Operand{constant = operator_string_const(t, artifact, 0, "s")}}}
-	found, check_error := check_return(artifact, results[:], false, values[:], {}, stmt_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	found, check_error := check_return(artifact, results[:], nil, false, values[:], {}, stmt_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
 	testing.expect_value(t, check_error, Error.None)
 	testing.expect_value(t, found, 0)
 	bare_diagnostics: stmt_case
-	bare_found, bare_error := check_return(artifact, nil, false, nil, {}, stmt_description(), scratch, bare_diagnostics.messages[:], bare_diagnostics.labels[:], bare_diagnostics.text[:])
+	bare_found, bare_error := check_return(artifact, nil, nil, false, nil, {}, stmt_description(), scratch, bare_diagnostics.messages[:], bare_diagnostics.labels[:], bare_diagnostics.text[:])
 	testing.expect_value(t, bare_error, Error.None)
 	testing.expect_value(t, bare_found, 0)
 	named_diagnostics: stmt_case
-	named_found, named_error := check_return(artifact, results[:], true, nil, {}, stmt_description(), scratch, named_diagnostics.messages[:], named_diagnostics.labels[:], named_diagnostics.text[:])
+	named_found, named_error := check_return(artifact, results[:], nil, true, nil, {}, stmt_description(), scratch, named_diagnostics.messages[:], named_diagnostics.labels[:], named_diagnostics.text[:])
 	testing.expect_value(t, named_error, Error.None)
 	testing.expect_value(t, named_found, 0)
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
@@ -378,11 +392,11 @@ returns_reject_bare_unnamed :: proc(t: ^testing.T) {
 	}
 	diagnostics: stmt_case
 	results := [?]Type_ID{int_type}
-	found, check_error := check_return(artifact, results[:], false, nil, {}, stmt_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	found, check_error := check_return(artifact, results[:], nil, false, nil, {}, stmt_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
 	testing.expect_value(t, check_error, Error.None)
 	testing.expect_value(t, found, 1)
 	testing.expect_value(t, diagnostics.messages[0].code, "SEM018")
-	testing.expect_value(t, diagnostics.messages[0].message, "Expected 1 return values, got 0.")
+	testing.expect_value(t, diagnostics.messages[0].message, "Expected 1 return values, got 0")
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
 }
 
@@ -393,17 +407,17 @@ returns_reject_void_values :: proc(t: ^testing.T) {
 	defer destroy_artifact(&artifact)
 	diagnostics: stmt_case
 	one := [?]Declare_Value{stmt_value(t, artifact, "1")}
-	found, check_error := check_return(artifact, nil, false, one[:], {}, stmt_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	found, check_error := check_return(artifact, nil, nil, false, one[:], {}, stmt_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
 	testing.expect_value(t, check_error, Error.None)
 	testing.expect_value(t, found, 1)
 	testing.expect_value(t, diagnostics.messages[0].code, "SEM018")
-	testing.expect_value(t, diagnostics.messages[0].message, "No return values expected.")
+	testing.expect_value(t, diagnostics.messages[0].message, "No return values expected")
 	many_diagnostics: stmt_case
 	many := [?]Declare_Value{stmt_value(t, artifact, "1"), stmt_value(t, artifact, "2")}
-	many_found, many_error := check_return(artifact, nil, false, many[:], {}, stmt_description(), scratch, many_diagnostics.messages[:], many_diagnostics.labels[:], many_diagnostics.text[:])
+	many_found, many_error := check_return(artifact, nil, nil, false, many[:], {}, stmt_description(), scratch, many_diagnostics.messages[:], many_diagnostics.labels[:], many_diagnostics.text[:])
 	testing.expect_value(t, many_error, Error.None)
 	testing.expect_value(t, many_found, 1)
-	testing.expect_value(t, many_diagnostics.messages[0].message, "No return values expected.")
+	testing.expect_value(t, many_diagnostics.messages[0].message, "No return values expected")
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
 }
 
@@ -416,25 +430,73 @@ returns_convert_positions :: proc(t: ^testing.T) {
 	string_type := operator_string(t, artifact)
 	f64, _ := artifact_float(artifact, 64)
 	i32 := operator_int(t, artifact, true, 32)
-	if int_type == 0 || string_type == 0 || f64 == 0 || i32 == 0 {
+	u8 := operator_int(t, artifact, false, 8)
+	if int_type == 0 || string_type == 0 || f64 == 0 || i32 == 0 || u8 == 0 {
 		return
 	}
 	diagnostics: stmt_case
 	results := [?]Type_ID{int_type, string_type}
-	values := [?]Declare_Value{{value = Operand{constant = operator_string_const(t, artifact, 0, "s")}}, stmt_value(t, artifact, "1")}
-	found, check_error := check_return(artifact, results[:], false, values[:], {}, stmt_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	values := [?]Declare_Value{{value = Operand{constant = operator_string_const(t, artifact, 0, "s")}, spelling = "\"s\"", folded = "\"s\""}, stmt_value(t, artifact, "1")}
+	found, check_error := check_return(artifact, results[:], nil, false, values[:], {}, stmt_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
 	testing.expect_value(t, check_error, Error.None)
 	testing.expect_value(t, found, 2)
 	testing.expect_value(t, diagnostics.messages[0].code, "SEM018")
-	testing.expect_value(t, diagnostics.messages[0].message, "Cannot convert untyped value '\"s\"' to 'int' from 'untyped string'.")
-	testing.expect_value(t, diagnostics.messages[1].message, "Cannot convert untyped value '1' to 'string' from 'untyped integer'.")
+	testing.expect_value(t, diagnostics.messages[0].message, "Cannot convert '\"s\"' to 'int' from 'untyped string', got \"s\"")
+	testing.expect_value(t, diagnostics.messages[1].message, "Cannot convert '1' to 'string' from 'untyped integer', got 1")
 	typed_diagnostics: stmt_case
 	single := [?]Type_ID{f64}
-	five := [?]Declare_Value{{value = Operand{type = i32, constant = operator_const(t, artifact, i32, "5")}}}
-	typed_found, typed_error := check_return(artifact, single[:], false, five[:], {}, stmt_description(), scratch, typed_diagnostics.messages[:], typed_diagnostics.labels[:], typed_diagnostics.text[:])
+	five := [?]Declare_Value{{value = Operand{type = i32, constant = operator_const(t, artifact, i32, "5")}, spelling = "5"}}
+	typed_found, typed_error := check_return(artifact, single[:], nil, false, five[:], {}, stmt_description(), scratch, typed_diagnostics.messages[:], typed_diagnostics.labels[:], typed_diagnostics.text[:])
 	testing.expect_value(t, typed_error, Error.None)
 	testing.expect_value(t, typed_found, 1)
-	testing.expect_value(t, typed_diagnostics.messages[0].message, "Cannot assign value '5' of type 'i32' to 'f64' in return statement.")
+	testing.expect_value(t, typed_diagnostics.messages[0].message, "Cannot assign value '5' of type 'i32' to 'f64' in return statement")
+	wide_diagnostics: stmt_case
+	wide_results := [?]Type_ID{u8}
+	wide := [?]Declare_Value{stmt_value(t, artifact, "300")}
+	wide_found, wide_error := check_return(artifact, wide_results[:], nil, false, wide[:], {}, stmt_description(), scratch, wide_diagnostics.messages[:], wide_diagnostics.labels[:], wide_diagnostics.text[:])
+	testing.expect_value(t, wide_error, Error.None)
+	testing.expect_value(t, wide_found, 1)
+	testing.expect_value(t, wide_diagnostics.messages[0].message, "Cannot convert numeric value '300' from '300' to 'u8' from 'untyped integer'\n\tThe maximum value that can be represented by 'u8' is '255'")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+returns_reject_enum_mismatches :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	color := operator_enum(t, artifact, "0", "2")
+	if color == 0 {
+		return
+	}
+	diagnostics: stmt_case
+	results := [?]Type_ID{color}
+	spellings := [?]string{"E"}
+	values := [?]Declare_Value{{value = Operand{constant = operator_const(t, artifact, 0, "5")}, spelling = "C", folded = "5"}}
+	found, check_error := check_return(artifact, results[:], spellings[:], false, values[:], {}, stmt_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM018")
+	testing.expect_value(t, diagnostics.messages[0].message, "Cannot convert untyped value 'C' to 'E' from 'untyped integer'")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+switches_reject_enum_cases :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	color := operator_enum(t, artifact, "0", "2")
+	if color == 0 {
+		return
+	}
+	diagnostics: stmt_case
+	cases := [?]Switch_Case{{value = Operand{constant = operator_const(t, artifact, 0, "5")}, spelling = "C", folded = "5"}}
+	found, check_error := check_switch(artifact, Operand{type = color}, true, cases[:], "E", stmt_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM021")
+	testing.expect_value(t, diagnostics.messages[0].message, "Cannot convert untyped value 'C' to 'E' from 'untyped integer'")
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
 }
 
@@ -451,23 +513,23 @@ returns_report_arity :: proc(t: ^testing.T) {
 	diagnostics: stmt_case
 	single := [?]Type_ID{int_type}
 	pair := [?]Declare_Value{stmt_value(t, artifact, "1"), stmt_value(t, artifact, "2")}
-	found, check_error := check_return(artifact, single[:], false, pair[:], {}, stmt_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	found, check_error := check_return(artifact, single[:], nil, false, pair[:], {}, stmt_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
 	testing.expect_value(t, check_error, Error.None)
 	testing.expect_value(t, found, 1)
 	testing.expect_value(t, diagnostics.messages[0].code, "SEM018")
-	testing.expect_value(t, diagnostics.messages[0].message, "Expected 1 return values, got 2.")
+	testing.expect_value(t, diagnostics.messages[0].message, "Expected 1 return values, got 2")
 	untyped_diagnostics: stmt_case
 	dual := [?]Type_ID{int_type, int_type}
 	one := [?]Declare_Value{stmt_value(t, artifact, "1")}
-	untyped_found, untyped_error := check_return(artifact, dual[:], false, one[:], {}, stmt_description(), scratch, untyped_diagnostics.messages[:], untyped_diagnostics.labels[:], untyped_diagnostics.text[:])
+	untyped_found, untyped_error := check_return(artifact, dual[:], nil, false, one[:], {}, stmt_description(), scratch, untyped_diagnostics.messages[:], untyped_diagnostics.labels[:], untyped_diagnostics.text[:])
 	testing.expect_value(t, untyped_error, Error.None)
 	testing.expect_value(t, untyped_found, 1)
-	testing.expect_value(t, untyped_diagnostics.messages[0].message, "Expected 2 return values, got 1 (untyped integer).")
+	testing.expect_value(t, untyped_diagnostics.messages[0].message, "Expected 2 return values, got 1 (untyped integer)")
 	typed_diagnostics: stmt_case
-	five := [?]Declare_Value{{value = Operand{type = i32, constant = operator_const(t, artifact, i32, "5")}}}
-	typed_found, typed_error := check_return(artifact, dual[:], false, five[:], {}, stmt_description(), scratch, typed_diagnostics.messages[:], typed_diagnostics.labels[:], typed_diagnostics.text[:])
+	five := [?]Declare_Value{{value = Operand{type = i32, constant = operator_const(t, artifact, i32, "5")}, spelling = "5"}}
+	typed_found, typed_error := check_return(artifact, dual[:], nil, false, five[:], {}, stmt_description(), scratch, typed_diagnostics.messages[:], typed_diagnostics.labels[:], typed_diagnostics.text[:])
 	testing.expect_value(t, typed_error, Error.None)
 	testing.expect_value(t, typed_found, 1)
-	testing.expect_value(t, typed_diagnostics.messages[0].message, "Expected 2 return values, got 1 (i32).")
+	testing.expect_value(t, typed_diagnostics.messages[0].message, "Expected 2 return values, got 1 (i32)")
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
 }

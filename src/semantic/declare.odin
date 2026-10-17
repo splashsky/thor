@@ -53,10 +53,11 @@ Declare_Site :: enum {
 // One assignment target: its type must already be resolved, and only
 // mutable targets accept new values.
 Assign_Target :: struct {
-	name:    string,
-	span:    source.Span,
-	type:    Type_ID,
-	mutable: bool,
+	name:          string,
+	span:          source.Span,
+	type:          Type_ID,
+	mutable:       bool,
+	type_spelling: string,
 }
 
 // Compound assignment operators. There is no Xor_Assign: `^` parses as
@@ -80,7 +81,7 @@ Assign_Op :: enum {
 // Only the first missing value of an expanded call reports per name;
 // plain arity mismatches report the counts once.
 @(require_results)
-check_declare :: proc(artifact: Artifact, names: []Declare_Name, declared: Type_ID, values: []Declare_Value, expands: bool, is_const: bool, span: source.Span, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8, types_out: []Type_ID) -> (diagnostics: int, error: Error) {
+check_declare :: proc(artifact: Artifact, names: []Declare_Name, declared: Type_ID, declared_spelling: string, values: []Declare_Value, expands: bool, is_const: bool, span: source.Span, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8, types_out: []Type_ID) -> (diagnostics: int, error: Error) {
 	state := name_check_state{messages = messages, labels = labels, text = text}
 	if len(names) == 0 {
 		return drained(&state)
@@ -136,7 +137,11 @@ check_declare :: proc(artifact: Artifact, names: []Declare_Name, declared: Type_
 		if is_const {
 			site = .Constant
 		}
-		_ = convert_declare_value(artifact, data, goal, side, values[i], site, names[i].span, description, scratch, &state)
+		goal_spelling := ""
+		if goal == declared {
+			goal_spelling = declared_spelling
+		}
+		_ = convert_declare_value(artifact, data, goal, goal_spelling, side, values[i], site, names[i].span, description, scratch, &state)
 		types_out[i] = goal
 	}
 	for i in bound..<len(names) {
@@ -195,10 +200,10 @@ check_assign :: proc(artifact: Artifact, targets: []Assign_Target, values: []Dec
 			return state.diagnostics, goal_error
 		}
 		if op == .None {
-			_ = convert_declare_value(artifact, data, goal, side, values[i], .Assignment, {}, description, scratch, &state)
+			_ = convert_declare_value(artifact, data, goal, targets[i].type_spelling, side, values[i], .Assignment, {}, description, scratch, &state)
 			continue
 		}
-		if compound_error := check_compound_value(artifact, data, goal, side, values[i], targets[i].span, op, op_span, description, scratch, &state); compound_error != .None {
+		if compound_error := check_compound_value(artifact, data, goal, targets[i].type_spelling, side, values[i], targets[i].span, op, op_span, description, scratch, &state); compound_error != .None {
 			return state.diagnostics, compound_error
 		}
 	}
@@ -228,7 +233,7 @@ check_arity :: proc(state: ^name_check_state, span: source.Span, names: []Declar
 // the value diagnostic. Untyped integer overflow toward an integer
 // goal takes the numeric shape with the violated bound.
 @(private="package", require_results)
-convert_declare_value :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Type_ID, side: Side, value: Declare_Value, site: Declare_Site, name_span: source.Span, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> bool {
+convert_declare_value :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Type_ID, goal_spelling: string, side: Side, value: Declare_Value, site: Declare_Site, name_span: source.Span, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> bool {
 	conversion, conversion_error := convert_argument(artifact, data, goal, side, description, scratch)
 	if conversion_error != .None {
 		if conversion_error == .Allocation_Failed {
@@ -236,7 +241,7 @@ convert_declare_value :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Ty
 		}
 		return false
 	}
-	spelling := target_spelling(artifact, goal, description)
+	spelling := type_spelling_or(goal_spelling, artifact, goal, description)
 	if conversion.kind == .Fits {
 		return true
 	}
@@ -250,6 +255,10 @@ convert_declare_value :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Ty
 		emit_truncated_value(state, value.span, value.spelling, spelling, conversion.shown)
 		return false
 	case .Convert:
+		if goal_is_enum(artifact, goal) {
+			emit_declare_enum(state, value.span, value.spelling, spelling, conversion.source)
+			return false
+		}
 		if signed, bits, goal_ok := int_goal_bits(artifact, goal); goal_ok && side.class == .Untyped_Int {
 			emit_numeric_overflow(state, value.span, value, spelling, signed, bits, scratch)
 			return false
@@ -279,14 +288,46 @@ int_goal_bits :: proc(artifact: Artifact, goal: Type_ID) -> (signed: bool, bits:
 	return info.signed, info.bits, true
 }
 
+// Whether a conversion goal is an enum, which reports the legacy
+// shape instead of `got` or numeric.
+@(private="package", require_results)
+goal_is_enum :: proc(artifact: Artifact, goal: Type_ID) -> bool {
+	canonical, canonical_error := type_identity(artifact, goal)
+	if canonical_error != .None {
+		return false
+	}
+	info, info_error := type_info(artifact, canonical)
+	if info_error != .None {
+		return false
+	}
+	return info.kind == .Enum
+}
+
+// The driver-rendered type spelling when the driver knows it,
+// otherwise the checker's own rendering.
+@(private="package", require_results)
+type_spelling_or :: proc(spelling: string, artifact: Artifact, goal: Type_ID, description: target.Description) -> string {
+	if len(spelling) > 0 {
+		return spelling
+	}
+	return target_spelling(artifact, goal, description)
+}
+
 // The `got` spelling: the folded constant when the driver renders
 // one, otherwise the source spelling.
 @(private="package", require_results)
 declare_folded :: proc "contextless" (value: Declare_Value) -> string {
-	if len(value.folded) > 0 {
-		return value.folded
+	return fold_or_spelling(value.folded, value.spelling)
+}
+
+// Shared across value positions: the folded spelling when present,
+// otherwise the source spelling.
+@(private="package", require_results)
+fold_or_spelling :: proc "contextless" (folded, spelling: string) -> string {
+	if len(folded) > 0 {
+		return folded
 	}
-	return value.spelling
+	return spelling
 }
 
 // Checks one compound assignment: value conversion first, then
@@ -294,7 +335,7 @@ declare_folded :: proc "contextless" (value: Declare_Value) -> string {
 // slice's string and shift rules. Shifts convert the amount before
 // checking the target, mirroring binary shifts.
 @(private="package", require_results)
-check_compound_value :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Type_ID, side: Side, value: Declare_Value, target_span: source.Span, op: Assign_Op, op_span: source.Span, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> Error {
+check_compound_value :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Type_ID, goal_spelling: string, side: Side, value: Declare_Value, target_span: source.Span, op: Assign_Op, op_span: source.Span, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> Error {
 	info, info_error := type_info(artifact, goal)
 	if info_error != .None {
 		return info_error
@@ -319,7 +360,7 @@ check_compound_value :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Typ
 		}
 		return .None
 	}
-	if !convert_declare_value(artifact, data, goal, side, value, .Assignment, {}, description, scratch, state) {
+	if !convert_declare_value(artifact, data, goal, goal_spelling, side, value, .Assignment, {}, description, scratch, state) {
 		return .None
 	}
 	if !compound_domain_ok(info.kind, op) {
@@ -546,8 +587,8 @@ compose_const_assign :: proc(state: ^name_check_state, name, source, goal: strin
 }
 
 @(private="package")
-emit_declare_convert :: proc(state: ^name_check_state, span: source.Span, spelling, goal, source, folded: string) {
-	message, message_ok := compose_declare_convert(state, spelling, goal, source, folded)
+emit_declare_enum :: proc(state: ^name_check_state, span: source.Span, spelling, goal, source: string) {
+	message, message_ok := compose_convert(state, spelling, goal, source)
 	if !message_ok {
 		state.exhausted = true
 		return
@@ -555,8 +596,20 @@ emit_declare_convert :: proc(state: ^name_check_state, span: source.Span, spelli
 	append_message(state, diagnostic.Message{"SEM016", .Error, span, message, nil, nil, "Convert the value to the target type explicitly."})
 }
 
+@(private="package")
+emit_declare_convert :: proc(state: ^name_check_state, span: source.Span, spelling, goal, source, folded: string) {
+	message, message_ok := compose_got_convert(state, spelling, goal, source, folded)
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM016", .Error, span, message, nil, nil, "Convert the value to the target type explicitly."})
+}
+
+// Shared across value positions: the `got` shape quotes the source
+// spelling first and places the folded constant after `got`.
 @(private="package", require_results)
-compose_declare_convert :: proc(state: ^name_check_state, value, goal, source, folded: string) -> (string, bool) {
+compose_got_convert :: proc(state: ^name_check_state, value, goal, source, folded: string) -> (string, bool) {
 	before := "Cannot convert '"
 	middle := "' to '"
 	between := "' from '"
@@ -630,7 +683,7 @@ compose_truncated_value :: proc(state: ^name_check_state, spelling, goal, shown:
 emit_numeric_overflow :: proc(state: ^name_check_state, span: source.Span, value: Declare_Value, goal: string, signed: bool, bits: u16, scratch: mem.Allocator) {
 	first := declare_folded(value)
 	digits: [32]u8
-	bound, bound_ok := render_int_bound(signed, bits, is_negative(first), scratch, digits[:])
+	bound, bound_ok := render_int_bound(signed, bits, is_negative(first), digits[:])
 	if !bound_ok {
 		state.exhausted = true
 		return
@@ -651,9 +704,10 @@ is_negative :: proc "contextless" (text: string) -> bool {
 // Renders the violated integer bound: the minimum for negative
 // values, otherwise the maximum. A zero width means the platform
 // integer, rendered at 64 bits. Digits render into the caller's
-// buffer, which must outlive the composition.
+// buffer, which must outlive the composition; the buffer needs room
+// for a leading minus plus 20 magnitude digits.
 @(private="package", require_results)
-render_int_bound :: proc(signed: bool, bits: u16, minimum: bool, scratch: mem.Allocator, digits: []u8) -> (string, bool) {
+render_int_bound :: proc(signed: bool, bits: u16, minimum: bool, digits: []u8) -> (string, bool) {
 	width := bits
 	if width == 0 {
 		width = 64
@@ -665,18 +719,16 @@ render_int_bound :: proc(signed: bool, bits: u16, minimum: bool, scratch: mem.Al
 		if !signed {
 			return render_u64(0, digits), true
 		}
+		if len(digits) < 2 {
+			return "", false
+		}
 		magnitude := u64(1) << (width - 1)
-		text := render_u64(magnitude, digits)
+		text := render_u64(magnitude, digits[1:])
 		if len(text) == 0 {
 			return "", false
 		}
-		out := make([]u8, len(text) + 1, scratch)
-		if out == nil {
-			return "", false
-		}
-		out[0] = '-'
-		copy(out[1:], text)
-		return string(out), true
+		digits[0] = '-'
+		return string(digits[:len(text) + 1]), true
 	}
 	if !signed && width == 64 {
 		return render_u64(max(u64), digits), true
@@ -780,8 +832,7 @@ emit_compound_domain :: proc(state: ^name_check_state, span: source.Span, op: As
 compose_compound_domain :: proc(state: ^name_check_state, op, tail: string) -> (string, bool) {
 	before := "Operator '"
 	middle := "' is only allowed with "
-	after := ""
-	need := len(before) + len(op) + len(middle) + len(tail) + len(after)
+	need := len(before) + len(op) + len(middle) + len(tail)
 	if state.text_used + need > len(state.text) {
 		return "", false
 	}
@@ -794,8 +845,6 @@ compose_compound_domain :: proc(state: ^name_check_state, op, tail: string) -> (
 	at += len(middle)
 	copy(state.text[at:], tail)
 	at += len(tail)
-	copy(state.text[at:], after)
-	at += len(after)
 	state.text_used = at
 	return string(state.text[at - need:at]), true
 }

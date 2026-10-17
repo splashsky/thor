@@ -203,7 +203,7 @@ operators_convert_untyped_to_typed :: proc(t: ^testing.T) {
 	_, convert_found, convert_error := check_binary(artifact, .Add, tru, two, boolean, {}, operator_description(), scratch, convert_diagnostics.messages[:], convert_diagnostics.labels[:], convert_diagnostics.text[:])
 	testing.expect_value(t, convert_error, Error.None)
 	testing.expect_value(t, convert_found, 1)
-	testing.expect_value(t, convert_diagnostics.messages[0].message, "Cannot convert untyped value 'true' to 'untyped integer' from 'untyped bool'.")
+	testing.expect_value(t, convert_diagnostics.messages[0].message, "Cannot convert untyped value 'true' to 'untyped integer' from 'untyped bool'")
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
 }
 
@@ -573,12 +573,12 @@ operators_route_bool_arithmetic :: proc(t: ^testing.T) {
 	_, bool_target_found, bool_target_error := check_binary(artifact, .Add, tb, ui_one, boolean, {}, operator_description(), scratch, bool_target_diagnostics.messages[:], bool_target_diagnostics.labels[:], bool_target_diagnostics.text[:])
 	testing.expect_value(t, bool_target_error, Error.None)
 	testing.expect_value(t, bool_target_found, 1)
-	testing.expect_value(t, bool_target_diagnostics.messages[0].message, "Cannot convert untyped value '1' to 'bool' from 'untyped integer'.")
+	testing.expect_value(t, bool_target_diagnostics.messages[0].message, "Cannot convert untyped value '1' to 'bool' from 'untyped integer'")
 	typed_target_diagnostics: operator_case
 	_, typed_target_found, typed_target_error := check_binary(artifact, .Add, ub_true, ti_one, boolean, {}, operator_description(), scratch, typed_target_diagnostics.messages[:], typed_target_diagnostics.labels[:], typed_target_diagnostics.text[:])
 	testing.expect_value(t, typed_target_error, Error.None)
 	testing.expect_value(t, typed_target_found, 1)
-	testing.expect_value(t, typed_target_diagnostics.messages[0].message, "Cannot convert untyped value 'true' to 'i32' from 'untyped bool'.")
+	testing.expect_value(t, typed_target_diagnostics.messages[0].message, "Cannot convert untyped value 'true' to 'i32' from 'untyped bool'")
 	clash_diagnostics: operator_case
 	_, clash_found, clash_error := check_binary(artifact, .Add, tb, ti_one, boolean, {}, operator_description(), scratch, clash_diagnostics.messages[:], clash_diagnostics.labels[:], clash_diagnostics.text[:])
 	testing.expect_value(t, clash_error, Error.None)
@@ -606,12 +606,12 @@ operators_route_bool_comparison :: proc(t: ^testing.T) {
 	_, bool_target_found, bool_target_error := check_binary(artifact, .Eq, tb, ui_one, boolean, {}, operator_description(), scratch, bool_target_diagnostics.messages[:], bool_target_diagnostics.labels[:], bool_target_diagnostics.text[:])
 	testing.expect_value(t, bool_target_error, Error.None)
 	testing.expect_value(t, bool_target_found, 1)
-	testing.expect_value(t, bool_target_diagnostics.messages[0].message, "Cannot convert untyped value '1' to 'bool' from 'untyped integer'.")
+	testing.expect_value(t, bool_target_diagnostics.messages[0].message, "Cannot convert untyped value '1' to 'bool' from 'untyped integer'")
 	naked_diagnostics: operator_case
 	_, naked_found, naked_error := check_binary(artifact, .Eq, ub_true, ui_one, boolean, {}, operator_description(), scratch, naked_diagnostics.messages[:], naked_diagnostics.labels[:], naked_diagnostics.text[:])
 	testing.expect_value(t, naked_error, Error.None)
 	testing.expect_value(t, naked_found, 1)
-	testing.expect_value(t, naked_diagnostics.messages[0].message, "Cannot convert untyped value 'true' to 'untyped integer' from 'untyped bool'.")
+	testing.expect_value(t, naked_diagnostics.messages[0].message, "Cannot convert untyped value 'true' to 'untyped integer' from 'untyped bool'")
 	clash_diagnostics: operator_case
 	_, clash_found, clash_error := check_binary(artifact, .Eq, tb, ti_one, boolean, {}, operator_description(), scratch, clash_diagnostics.messages[:], clash_diagnostics.labels[:], clash_diagnostics.text[:])
 	testing.expect_value(t, clash_error, Error.None)
@@ -644,12 +644,12 @@ operators_route_bool_remainder :: proc(t: ^testing.T) {
 	_, left_found, left_error := check_binary(artifact, .Rem, tb, ui_one, boolean, {}, operator_description(), scratch, left_diagnostics.messages[:], left_diagnostics.labels[:], left_diagnostics.text[:])
 	testing.expect_value(t, left_error, Error.None)
 	testing.expect_value(t, left_found, 1)
-	testing.expect_value(t, left_diagnostics.messages[0].message, "Cannot convert untyped value '1' to 'bool' from 'untyped integer'.")
+	testing.expect_value(t, left_diagnostics.messages[0].message, "Cannot convert untyped value '1' to 'bool' from 'untyped integer'")
 	right_diagnostics: operator_case
 	_, right_found, right_error := check_binary(artifact, .Rem, ui_one, tb, boolean, {}, operator_description(), scratch, right_diagnostics.messages[:], right_diagnostics.labels[:], right_diagnostics.text[:])
 	testing.expect_value(t, right_error, Error.None)
 	testing.expect_value(t, right_found, 1)
-	testing.expect_value(t, right_diagnostics.messages[0].message, "Cannot convert untyped value '1' to 'bool' from 'untyped integer'.")
+	testing.expect_value(t, right_diagnostics.messages[0].message, "Cannot convert untyped value '1' to 'bool' from 'untyped integer'")
 	clash_diagnostics: operator_case
 	_, clash_found, clash_error := check_binary(artifact, .Rem, tb, ti_one, boolean, {}, operator_description(), scratch, clash_diagnostics.messages[:], clash_diagnostics.labels[:], clash_diagnostics.text[:])
 	testing.expect_value(t, clash_error, Error.None)
@@ -677,12 +677,12 @@ operators_route_bool_shifts :: proc(t: ^testing.T) {
 	_, left_found, left_error := check_binary(artifact, .Shl, ub_true, ui_one, boolean, {}, operator_description(), scratch, left_diagnostics.messages[:], left_diagnostics.labels[:], left_diagnostics.text[:])
 	testing.expect_value(t, left_error, Error.None)
 	testing.expect_value(t, left_found, 1)
-	testing.expect_value(t, left_diagnostics.messages[0].message, "Cannot convert untyped value 'true' to 'untyped integer' from 'untyped bool'.")
+	testing.expect_value(t, left_diagnostics.messages[0].message, "Cannot convert untyped value 'true' to 'untyped integer' from 'untyped bool'")
 	right_diagnostics: operator_case
 	_, right_found, right_error := check_binary(artifact, .Shl, ui_one, ub_true, boolean, {}, operator_description(), scratch, right_diagnostics.messages[:], right_diagnostics.labels[:], right_diagnostics.text[:])
 	testing.expect_value(t, right_error, Error.None)
 	testing.expect_value(t, right_found, 1)
-	testing.expect_value(t, right_diagnostics.messages[0].message, "Cannot convert untyped value 'true' to 'untyped integer' from 'untyped bool'.")
+	testing.expect_value(t, right_diagnostics.messages[0].message, "Cannot convert untyped value 'true' to 'untyped integer' from 'untyped bool'")
 	shifted_diagnostics: operator_case
 	_, shifted_found, shifted_error := check_binary(artifact, .Shl, tb, count, boolean, {}, operator_description(), scratch, shifted_diagnostics.messages[:], shifted_diagnostics.labels[:], shifted_diagnostics.text[:])
 	testing.expect_value(t, shifted_error, Error.None)
@@ -791,13 +791,13 @@ operators_compare_strings :: proc(t: ^testing.T) {
 	_, convert_found, convert_error := check_binary(artifact, .Eq, letter, one, boolean, {}, operator_description(), scratch, convert_diagnostics.messages[:], convert_diagnostics.labels[:], convert_diagnostics.text[:])
 	testing.expect_value(t, convert_error, Error.None)
 	testing.expect_value(t, convert_found, 1)
-	testing.expect_value(t, convert_diagnostics.messages[0].message, `Cannot convert untyped value '"a"' to 'untyped integer' from 'untyped string'.`)
+	testing.expect_value(t, convert_diagnostics.messages[0].message, `Cannot convert untyped value '"a"' to 'untyped integer' from 'untyped string'`)
 	typed_word := Operand{type = string_type, constant = operator_string_const(t, artifact, string_type, "s")}
 	typed_diagnostics: operator_case
 	_, typed_found, typed_error := check_binary(artifact, .Eq, typed_word, one, boolean, {}, operator_description(), scratch, typed_diagnostics.messages[:], typed_diagnostics.labels[:], typed_diagnostics.text[:])
 	testing.expect_value(t, typed_error, Error.None)
 	testing.expect_value(t, typed_found, 1)
-	testing.expect_value(t, typed_diagnostics.messages[0].message, "Cannot convert untyped value '1' to 'string' from 'untyped integer'.")
+	testing.expect_value(t, typed_diagnostics.messages[0].message, "Cannot convert untyped value '1' to 'string' from 'untyped integer'")
 	held, _, held_error := check_binary(artifact, .Eq, foo, typed_word, boolean, {}, operator_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
 	testing.expect_value(t, held_error, Error.None)
 	testing.expect_value(t, operator_text(t, artifact, held.constant), "false")
@@ -834,12 +834,12 @@ operators_route_string_remainder :: proc(t: ^testing.T) {
 	_, naked_found, naked_error := check_binary(artifact, .Rem, word, one, boolean, {}, operator_description(), scratch, naked_diagnostics.messages[:], naked_diagnostics.labels[:], naked_diagnostics.text[:])
 	testing.expect_value(t, naked_error, Error.None)
 	testing.expect_value(t, naked_found, 1)
-	testing.expect_value(t, naked_diagnostics.messages[0].message, `Cannot convert untyped value '"a"' to 'untyped integer' from 'untyped string'.`)
+	testing.expect_value(t, naked_diagnostics.messages[0].message, `Cannot convert untyped value '"a"' to 'untyped integer' from 'untyped string'`)
 	typed_diagnostics: operator_case
 	_, typed_found, typed_error := check_binary(artifact, .Rem, typed_word, one, boolean, {}, operator_description(), scratch, typed_diagnostics.messages[:], typed_diagnostics.labels[:], typed_diagnostics.text[:])
 	testing.expect_value(t, typed_error, Error.None)
 	testing.expect_value(t, typed_found, 1)
-	testing.expect_value(t, typed_diagnostics.messages[0].message, "Cannot convert untyped value '1' to 'string' from 'untyped integer'.")
+	testing.expect_value(t, typed_diagnostics.messages[0].message, "Cannot convert untyped value '1' to 'string' from 'untyped integer'")
 	clash_diagnostics: operator_case
 	_, clash_found, clash_error := check_binary(artifact, .Rem, typed_word, ti_one, boolean, {}, operator_description(), scratch, clash_diagnostics.messages[:], clash_diagnostics.labels[:], clash_diagnostics.text[:])
 	testing.expect_value(t, clash_error, Error.None)
@@ -878,12 +878,12 @@ operators_route_string_bitwise_logical :: proc(t: ^testing.T) {
 	_, bool_word_found, bool_word_error := check_binary(artifact, .Bit_And, tb, first, boolean, {}, operator_description(), scratch, bool_word_diagnostics.messages[:], bool_word_diagnostics.labels[:], bool_word_diagnostics.text[:])
 	testing.expect_value(t, bool_word_error, Error.None)
 	testing.expect_value(t, bool_word_found, 1)
-	testing.expect_value(t, bool_word_diagnostics.messages[0].message, `Cannot convert untyped value '"a"' to 'bool' from 'untyped string'.`)
+	testing.expect_value(t, bool_word_diagnostics.messages[0].message, `Cannot convert untyped value '"a"' to 'bool' from 'untyped string'`)
 	naked_diagnostics: operator_case
 	_, naked_found, naked_error := check_binary(artifact, .Bit_And, ub_true, one, boolean, {}, operator_description(), scratch, naked_diagnostics.messages[:], naked_diagnostics.labels[:], naked_diagnostics.text[:])
 	testing.expect_value(t, naked_error, Error.None)
 	testing.expect_value(t, naked_found, 1)
-	testing.expect_value(t, naked_diagnostics.messages[0].message, "Cannot convert untyped value 'true' to 'untyped integer' from 'untyped bool'.")
+	testing.expect_value(t, naked_diagnostics.messages[0].message, "Cannot convert untyped value 'true' to 'untyped integer' from 'untyped bool'")
 	logical_diagnostics: operator_case
 	_, logical_found, logical_error := check_binary(artifact, .And, first, second, boolean, {}, operator_description(), scratch, logical_diagnostics.messages[:], logical_diagnostics.labels[:], logical_diagnostics.text[:])
 	testing.expect_value(t, logical_error, Error.None)
@@ -894,7 +894,7 @@ operators_route_string_bitwise_logical :: proc(t: ^testing.T) {
 	_, mixed_found, mixed_error := check_binary(artifact, .And, tb, one, boolean, {}, operator_description(), scratch, mixed_diagnostics.messages[:], mixed_diagnostics.labels[:], mixed_diagnostics.text[:])
 	testing.expect_value(t, mixed_error, Error.None)
 	testing.expect_value(t, mixed_found, 1)
-	testing.expect_value(t, mixed_diagnostics.messages[0].message, "Cannot convert untyped value '1' to 'bool' from 'untyped integer'.")
+	testing.expect_value(t, mixed_diagnostics.messages[0].message, "Cannot convert untyped value '1' to 'bool' from 'untyped integer'")
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
 }
 
@@ -932,12 +932,12 @@ operators_check_string_unary_shifts :: proc(t: ^testing.T) {
 	_, left_found, left_error := check_binary(artifact, .Shl, word, one, boolean, {}, operator_description(), scratch, left_diagnostics.messages[:], left_diagnostics.labels[:], left_diagnostics.text[:])
 	testing.expect_value(t, left_error, Error.None)
 	testing.expect_value(t, left_found, 1)
-	testing.expect_value(t, left_diagnostics.messages[0].message, `Cannot convert untyped value '"a"' to 'untyped integer' from 'untyped string'.`)
+	testing.expect_value(t, left_diagnostics.messages[0].message, `Cannot convert untyped value '"a"' to 'untyped integer' from 'untyped string'`)
 	right_diagnostics: operator_case
 	_, right_found, right_error := check_binary(artifact, .Shl, one, word, boolean, {}, operator_description(), scratch, right_diagnostics.messages[:], right_diagnostics.labels[:], right_diagnostics.text[:])
 	testing.expect_value(t, right_error, Error.None)
 	testing.expect_value(t, right_found, 1)
-	testing.expect_value(t, right_diagnostics.messages[0].message, `Cannot convert untyped value '"a"' to 'untyped integer' from 'untyped string'.`)
+	testing.expect_value(t, right_diagnostics.messages[0].message, `Cannot convert untyped value '"a"' to 'untyped integer' from 'untyped string'`)
 	shifted_diagnostics: operator_case
 	_, shifted_found, shifted_error := check_binary(artifact, .Shl, typed_word, count, boolean, {}, operator_description(), scratch, shifted_diagnostics.messages[:], shifted_diagnostics.labels[:], shifted_diagnostics.text[:])
 	testing.expect_value(t, shifted_error, Error.None)

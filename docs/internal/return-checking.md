@@ -24,22 +24,23 @@ plain `got 2`.
 ## Conversion
 
 Matched values convert pairwise with the call slice's shared rules:
-untyped overflow fails, rationals truncate, and typed values must
-match (`Cannot assign value 'five' of type 'i32' to 'f64' in return
-statement.`). Each failing position reports at its own value span,
+untyped overflow fails with the numeric shape, rationals truncate
+with the `got` shape, other untyped mismatches take the same `got`
+shape, enum goals take the legacy shape, and typed values must match
+(`Cannot assign value 'five' of type 'i32' to 'f64' in return
+statement`). Each failing position reports at its own value span,
 so one return can carry several diagnostics.
 
 ## Deliberate diagnostic deltas
 
-Severity, location, and failure partitions match the reference in
-every probed case. Values render canonically rather than quoting
-source, with the usual decimal rationals and bare runtime values,
-and conversion tails are dropped. Whether results are named arrives
-as one flag because the parser rejects mixed named and unnamed
-results outright.
+Severity, location, failure partitions, and wording match the
+reference in every probed case. Values render with the driver
+spelling quoted first and the fold after `got`. Whether results are
+named arrives as one flag because the parser rejects mixed named and
+unnamed results outright. Suggestion second lines are not emitted.
 
 ## Tests
 
-Five return tests pin matching results with bare forms, unnamed bare
-returns, void values, per-position conversion, and arity with the
-single-value tail.
+Six return tests pin matching results with bare forms, unnamed bare
+returns, void values, per-position conversion, enum mismatches, and
+arity with the single-value tail.

@@ -95,17 +95,22 @@ in truncation display (`got 1`, `got 3.0/2`). Rationals are always
 reduced fractional forms in this model, so a whole float that the
 driver reduces to an integer checks as one. Type spellings fall back
 to `the operand type` outside builtins. The numeric-overflow detail
-folds into the message after a newline; sibling slices' terminal
-punctuation still rests on their earlier plain-text probes and
-should be re-verified byte-exact before their next change.
+folds into the message after a newline. Sibling value-position
+slices are byte-exact under shared `-json-errors` probes
+(`/tmp/refconv3`–`/tmp/refconv11`): untyped failures take the `got`
+shape with no site tail, integer overflow takes the numeric shape
+with the folded value first and the source spelling second, enum
+goals take the legacy shape quoting the source spelling, and typed
+mismatches take the `Cannot assign` shape with the position tail.
 
 ## Tests
 
-Sixteen declaration tests pin count matching with expanded
+Seventeen declaration tests pin count matching with expanded
 follow-ups, default inference, typed conversion, zero
 initialization, constant requirements, immutability, plain
 conversion, arithmetic/bitwise compounds, shift compounds with
 shared operator diagnostics, string compounds, malformed forms,
 position tails with the constant name-site note, constant spellings
-with numeric bounds, poisoned-value suppression, and
-conversion-before-domain compounds.
+with numeric bounds, poisoned-value suppression,
+conversion-before-domain compounds, and enum mismatches quoting
+source spellings.

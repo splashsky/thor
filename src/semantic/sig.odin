@@ -22,12 +22,15 @@ import "core:mem"
 Signature_Binding :: struct {
 	name:               string,
 	type:               Type_ID,
+	type_spelling:      string,
 	has_default:        bool,
 	default:            Operand,
 	default_span:       source.Span,
 	default_name:       string,
 	default_bare:       bool,
 	default_bare_param: bool,
+	default_spelling:   string,
+	default_folded:     string,
 }
 
 // Checks parameter and result bindings with defaults. Bindings
@@ -82,7 +85,7 @@ check_signature_binding :: proc(artifact: Artifact, binding: Signature_Binding, 
 	}
 	type_out[0] = goal
 	if !binding.default_bare && side.constant == 0 {
-		emit_default_const(state, binding.default_span, binding.name)
+		emit_default_const(state, binding.default_span, binding.default_spelling)
 		return .None
 	}
 	data, data_error := artifact_data(artifact)
@@ -96,18 +99,26 @@ check_signature_binding :: proc(artifact: Artifact, binding: Signature_Binding, 
 		}
 		return .None
 	}
-	spelling := target_spelling(artifact, goal, description)
+	spelling := type_spelling_or(binding.type_spelling, artifact, goal, description)
 	switch conversion.kind {
 	case .Fits:
 		return .None
 	case .Truncates:
-		emit_default_truncated(state, binding.default_span, conversion.shown, spelling)
+		emit_default_truncated(state, binding.default_span, binding.default_spelling, spelling, conversion.shown)
 		return .None
 	case .Convert:
-		emit_default_convert(state, binding.default_span, conversion.value, spelling, conversion.source)
+		if goal_is_enum(artifact, goal) {
+			emit_default_enum(state, binding.default_span, binding.default_spelling, spelling, conversion.source)
+			return .None
+		}
+		if signed, bits, int_ok := int_goal_bits(artifact, goal); int_ok && side.class == .Untyped_Int {
+			emit_default_numeric(state, binding.default_span, binding.default_spelling, binding.default_folded, spelling, signed, bits, scratch)
+			return .None
+		}
+		emit_default_convert(state, binding.default_span, binding.default_spelling, spelling, conversion.source, fold_or_spelling(binding.default_folded, binding.default_spelling))
 		return .None
 	case .Assign:
-		emit_default_assign(state, binding.default_span, binding, side, spelling, scratch)
+		emit_default_assign(state, binding.default_span, binding.default_spelling, domain_name(side), spelling)
 		return .None
 	}
 	return .None
@@ -129,7 +140,7 @@ quote_default_name :: proc(name: string, scratch: mem.Allocator) -> (string, boo
 // SEM017 emitters: signature violations.
 @(private="package")
 emit_default_param :: proc(state: ^name_check_state, span: source.Span) {
-	message, message_ok := compose_message(state, "Default parameter cannot be another parameter.", "", "")
+	message, message_ok := compose_message(state, "Default parameter cannot be another parameter", "", "")
 	if !message_ok {
 		state.exhausted = true
 		return
@@ -138,8 +149,8 @@ emit_default_param :: proc(state: ^name_check_state, span: source.Span) {
 }
 
 @(private="package")
-emit_default_const :: proc(state: ^name_check_state, span: source.Span, name: string) {
-	message, message_ok := compose_message(state, "Default parameter '", name, "' must be a constant.")
+emit_default_const :: proc(state: ^name_check_state, span: source.Span, spelling: string) {
+	message, message_ok := compose_message(state, "Default parameter must be a constant, got ", spelling, "")
 	if !message_ok {
 		state.exhausted = true
 		return
@@ -148,63 +159,8 @@ emit_default_const :: proc(state: ^name_check_state, span: source.Span, name: st
 }
 
 @(private="package")
-emit_default_assign :: proc(state: ^name_check_state, span: source.Span, binding: Signature_Binding, side: Side, spelling: string, scratch: mem.Allocator) {
-	shown := binding.default_name
-	if shown == "" {
-		rendered, rendered_ok := cast_value(side, scratch)
-		if !rendered_ok {
-			state.exhausted = true
-			return
-		}
-		shown = rendered
-	} else {
-		quoted, quoted_ok := quote_default_name(shown, scratch)
-		if !quoted_ok {
-			state.exhausted = true
-			return
-		}
-		shown = quoted
-	}
-	message, message_ok := compose_default_assign(state, shown, domain_name(side), spelling)
-	if !message_ok {
-		state.exhausted = true
-		return
-	}
-	append_message(state, diagnostic.Message{"SEM017", .Error, span, message, nil, nil, "Convert the default to the binding type explicitly."})
-}
-
-@(private="package", require_results)
-compose_default_assign :: proc(state: ^name_check_state, value, source, spelling: string) -> (string, bool) {
-	before := "Cannot assign value "
-	middle := " of type '"
-	between := "' to '"
-	after := "' in parameter value."
-	need := len(before) + len(value) + len(middle) + len(source) + len(between) + len(spelling) + len(after)
-	if state.text_used + need > len(state.text) {
-		return "", false
-	}
-	at := state.text_used
-	copy(state.text[at:], before)
-	at += len(before)
-	copy(state.text[at:], value)
-	at += len(value)
-	copy(state.text[at:], middle)
-	at += len(middle)
-	copy(state.text[at:], source)
-	at += len(source)
-	copy(state.text[at:], between)
-	at += len(between)
-	copy(state.text[at:], spelling)
-	at += len(spelling)
-	copy(state.text[at:], after)
-	at += len(after)
-	state.text_used = at
-	return string(state.text[at - need:at]), true
-}
-
-@(private="package")
-emit_default_convert :: proc(state: ^name_check_state, span: source.Span, value, spelling, source: string) {
-	message, message_ok := compose_convert_arg(state, value, spelling, source)
+emit_default_assign :: proc(state: ^name_check_state, span: source.Span, spelling, source, goal: string) {
+	message, message_ok := compose_assign_value(state, spelling, source, goal, " in parameter value")
 	if !message_ok {
 		state.exhausted = true
 		return
@@ -213,11 +169,48 @@ emit_default_convert :: proc(state: ^name_check_state, span: source.Span, value,
 }
 
 @(private="package")
-emit_default_truncated :: proc(state: ^name_check_state, span: source.Span, shown, spelling: string) {
-	message, message_ok := compose_truncated_arg(state, shown, spelling)
+emit_default_enum :: proc(state: ^name_check_state, span: source.Span, spelling, goal, source: string) {
+	message, message_ok := compose_convert(state, spelling, goal, source)
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM017", .Error, span, message, nil, nil, "Convert the default to the binding type explicitly."})
+}
+
+@(private="package")
+emit_default_convert :: proc(state: ^name_check_state, span: source.Span, spelling, goal, source, folded: string) {
+	message, message_ok := compose_got_convert(state, spelling, goal, source, folded)
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM017", .Error, span, message, nil, nil, "Convert the default to the binding type explicitly."})
+}
+
+@(private="package")
+emit_default_truncated :: proc(state: ^name_check_state, span: source.Span, spelling, goal, shown: string) {
+	message, message_ok := compose_truncated_value(state, spelling, goal, shown)
 	if !message_ok {
 		state.exhausted = true
 		return
 	}
 	append_message(state, diagnostic.Message{"SEM017", .Error, span, message, nil, nil, "Provide a whole default for the binding type."})
+}
+
+@(private="package")
+emit_default_numeric :: proc(state: ^name_check_state, span: source.Span, spelling, folded, goal: string, signed: bool, bits: u16, scratch: mem.Allocator) {
+	first := fold_or_spelling(folded, spelling)
+	digits: [32]u8
+	bound, bound_ok := render_int_bound(signed, bits, is_negative(first), digits[:])
+	if !bound_ok {
+		state.exhausted = true
+		return
+	}
+	message, message_ok := compose_numeric_overflow(state, first, spelling, goal, bound)
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM017", .Error, span, message, nil, nil, "Give the default a value the binding type can represent."})
 }

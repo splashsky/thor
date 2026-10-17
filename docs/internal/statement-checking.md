@@ -50,8 +50,9 @@ conditions.
 
 ## Switches
 
-Valued switches convert untyped cases toward the operand type and
-require identical types from typed cases
+Valued switches convert untyped cases toward the operand type with
+the call slice's shared rules (`got` shape, numeric shape, legacy
+shape for enum goals) and require identical types from typed cases
 (`Cannot compare expression. Mismatched types 'string' and 'int'.`).
 Untyped operands infer their default type first. Tagless switches
 convert untyped cases toward boolean and leave typed cases
@@ -64,8 +65,9 @@ with name lookup. Switch and branch violations report `SEM021`.
 
 ## Switch tests
 
-Five switch tests pin case conversion with mismatch, duplicates with
-labels, tagless quirks, untyped operands, and branch placement.
+Six switch tests pin case conversion with mismatch, enum cases,
+duplicates with labels, tagless quirks, untyped operands, and branch
+placement.
 
 ## Defers
 

@@ -54,28 +54,39 @@ signatures_convert_defaults :: proc(t: ^testing.T) {
 		return
 	}
 	diagnostics: sig_case
-	wide := [?]Signature_Binding{{name = "x", type = u8, has_default = true, default = Operand{constant = operator_const(t, artifact, 0, "300")}}}
+	wide := [?]Signature_Binding{{name = "x", type = u8, has_default = true, default = Operand{constant = operator_const(t, artifact, 0, "300")}, default_spelling = "300", default_folded = "300"}}
 	wide_types := [?]Type_ID{0}
 	wide_found, wide_error := check_signature(artifact, wide[:], nil, sig_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:], wide_types[:])
 	testing.expect_value(t, wide_error, Error.None)
 	testing.expect_value(t, wide_found, 1)
 	testing.expect_value(t, diagnostics.messages[0].code, "SEM017")
-	testing.expect_value(t, diagnostics.messages[0].message, "Cannot convert untyped value '300' to 'u8' from 'untyped integer'.")
+	testing.expect_value(t, diagnostics.messages[0].message, "Cannot convert numeric value '300' from '300' to 'u8' from 'untyped integer'\n\tThe maximum value that can be represented by 'u8' is '255'")
 	fraction_diagnostics: sig_case
 	half, _ := artifact_constant_rational(artifact, 0, "3/2")
-	fraction := [?]Signature_Binding{{name = "x", type = i32, has_default = true, default = Operand{constant = half}}}
+	fraction := [?]Signature_Binding{{name = "x", type = i32, has_default = true, default = Operand{constant = half}, default_spelling = "1.5"}}
 	fraction_types := [?]Type_ID{0}
 	fraction_found, fraction_error := check_signature(artifact, fraction[:], nil, sig_description(), scratch, fraction_diagnostics.messages[:], fraction_diagnostics.labels[:], fraction_diagnostics.text[:], fraction_types[:])
 	testing.expect_value(t, fraction_error, Error.None)
 	testing.expect_value(t, fraction_found, 1)
-	testing.expect_value(t, fraction_diagnostics.messages[0].message, "'3.0/2' truncated to 'i32'.")
+	testing.expect_value(t, fraction_diagnostics.messages[0].message, "'1.5' truncated to 'i32', got 3.0/2")
+	color := operator_enum(t, artifact, "0", "2")
+	if color == 0 {
+		return
+	}
+	hue_diagnostics: sig_case
+	hue := [?]Signature_Binding{{name = "hue", type = color, type_spelling = "Color", has_default = true, default = Operand{constant = operator_const(t, artifact, 0, "5")}, default_spelling = "C", default_folded = "5"}}
+	hue_types := [?]Type_ID{0}
+	hue_found, hue_error := check_signature(artifact, hue[:], nil, sig_description(), scratch, hue_diagnostics.messages[:], hue_diagnostics.labels[:], hue_diagnostics.text[:], hue_types[:])
+	testing.expect_value(t, hue_error, Error.None)
+	testing.expect_value(t, hue_found, 1)
+	testing.expect_value(t, hue_diagnostics.messages[0].message, "Cannot convert untyped value 'C' to 'Color' from 'untyped integer'")
 	typed_diagnostics: sig_case
-	five := [?]Signature_Binding{{name = "x", type = u8, has_default = true, default = Operand{type = int_type}, default_name = "y", default_bare = true}}
+	five := [?]Signature_Binding{{name = "x", type = u8, has_default = true, default = Operand{type = int_type}, default_name = "y", default_bare = true, default_spelling = "y"}}
 	typed_types := [?]Type_ID{0}
 	typed_found, typed_error := check_signature(artifact, five[:], nil, sig_description(), scratch, typed_diagnostics.messages[:], typed_diagnostics.labels[:], typed_diagnostics.text[:], typed_types[:])
 	testing.expect_value(t, typed_error, Error.None)
 	testing.expect_value(t, typed_found, 1)
-	testing.expect_value(t, typed_diagnostics.messages[0].message, "Cannot assign value 'y' of type 'i64' to 'u8' in parameter value.")
+	testing.expect_value(t, typed_diagnostics.messages[0].message, "Cannot assign value 'y' of type 'i64' to 'u8' in parameter value")
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
 }
 
@@ -95,7 +106,7 @@ signatures_reject_parameter_defaults :: proc(t: ^testing.T) {
 	testing.expect_value(t, check_error, Error.None)
 	testing.expect_value(t, found, 1)
 	testing.expect_value(t, diagnostics.messages[0].code, "SEM017")
-	testing.expect_value(t, diagnostics.messages[0].message, "Default parameter cannot be another parameter.")
+	testing.expect_value(t, diagnostics.messages[0].message, "Default parameter cannot be another parameter")
 	testing.expect_value(t, types[0], int_type)
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
 }
@@ -110,13 +121,13 @@ signatures_reject_compound_defaults :: proc(t: ^testing.T) {
 		return
 	}
 	diagnostics: sig_case
-	made := [?]Signature_Binding{{name = "b", type = int_type, has_default = true, default = Operand{type = int_type}}}
+	made := [?]Signature_Binding{{name = "b", type = int_type, has_default = true, default = Operand{type = int_type}, default_spelling = "f()"}}
 	types := [?]Type_ID{0}
 	found, check_error := check_signature(artifact, made[:], nil, sig_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:], types[:])
 	testing.expect_value(t, check_error, Error.None)
 	testing.expect_value(t, found, 1)
 	testing.expect_value(t, diagnostics.messages[0].code, "SEM017")
-	testing.expect_value(t, diagnostics.messages[0].message, "Default parameter 'b' must be a constant.")
+	testing.expect_value(t, diagnostics.messages[0].message, "Default parameter must be a constant, got f()")
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
 }
 
@@ -159,13 +170,13 @@ signatures_check_result_defaults :: proc(t: ^testing.T) {
 		return
 	}
 	diagnostics: sig_case
-	results := [?]Signature_Binding{{name = "c", type = u8, has_default = true, default = Operand{constant = operator_const(t, artifact, 0, "300")}}}
+	results := [?]Signature_Binding{{name = "c", type = u8, has_default = true, default = Operand{constant = operator_const(t, artifact, 0, "300")}, default_spelling = "300", default_folded = "300"}}
 	types := [?]Type_ID{0}
 	found, check_error := check_signature(artifact, nil, results[:], sig_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:], types[:])
 	testing.expect_value(t, check_error, Error.None)
 	testing.expect_value(t, found, 1)
 	testing.expect_value(t, diagnostics.messages[0].code, "SEM017")
-	testing.expect_value(t, diagnostics.messages[0].message, "Cannot convert untyped value '300' to 'u8' from 'untyped integer'.")
+	testing.expect_value(t, diagnostics.messages[0].message, "Cannot convert numeric value '300' from '300' to 'u8' from 'untyped integer'\n\tThe maximum value that can be represented by 'u8' is '255'")
 	testing.expect_value(t, types[0], u8)
 	param_diagnostics: sig_case
 	params := [?]Signature_Binding{{name = "a", type = int_type, has_default = true, default = Operand{constant = operator_const(t, artifact, 0, "1")}}}
@@ -174,7 +185,7 @@ signatures_check_result_defaults :: proc(t: ^testing.T) {
 	mixed_found, mixed_error := check_signature(artifact, params[:], mixed[:], sig_description(), scratch, param_diagnostics.messages[:], param_diagnostics.labels[:], param_diagnostics.text[:], mixed_types[:])
 	testing.expect_value(t, mixed_error, Error.None)
 	testing.expect_value(t, mixed_found, 1)
-	testing.expect_value(t, param_diagnostics.messages[0].message, "Default parameter cannot be another parameter.")
+	testing.expect_value(t, param_diagnostics.messages[0].message, "Default parameter cannot be another parameter")
 	testing.expect_value(t, mixed_types[1], int_type)
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
 }

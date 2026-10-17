@@ -2,7 +2,9 @@
 
 Reference: `odin` dev-2026-10-nightly:84bc3fc. Probes live outside the
 repo under `/tmp/refcall`–`/tmp/refcall9`, `/tmp/refgroup`–`/tmp/refgroup6`,
-and `/tmp/refconv`–`/tmp/refconv4`.
+`/tmp/refconv`–`/tmp/refconv4`, and `/tmp/refconv3`–`/tmp/refconv5`
+(value-shape quadrichotomy and tail sites, shared with the other
+value-position slices).
 
 `src/semantic/call.odin` checks direct calls (`check_call`) and
 procedure-group calls (`check_call_group`) over resolved procedure
@@ -28,16 +30,21 @@ with recorded defaults score without diagnostics.
 
 Typed arguments must equal the parameter type exactly; anything else
 fails (`Cannot assign value '5' of type 'i32' to 'f64' in a
-procedure argument.`). Missing parameters report without a trailing
+procedure argument`). Missing parameters report without a trailing
 period (`Parameter 'b' of type 'i32' is missing in procedure
 call`). Untyped constants convert with representability
 enforced: integers and floats widen within and across domains with
-overflow rejected, rationals fail as truncation (`'3.0/2' truncated
-to 'i32'.`), booleans and strings pass only into their own domain,
-and untyped values never convert into enums. Scores prefer exact
-defaults first, same-domain conversion next, and cross-domain
-conversion last, with defaulted parameters penalized; each match
-reports its score alongside success.
+overflow rejected (overflow takes the numeric shape with the violated
+bound), rationals fail as truncation quoting the argument spelling
+with the fold after `got` (`'3.0 / 2' truncated to 'i32', got
+3.0/2`), other untyped mismatches take the same `got` shape
+(`Cannot convert '"a"' to 'int' from 'untyped string', got "a"`),
+booleans and strings pass only into their own domain, and untyped
+values fail into enums with the legacy shape quoting the argument
+spelling (`Cannot convert untyped value 'C' to 'Color' from 'untyped
+integer'`). Scores prefer exact defaults first, same-domain
+conversion next, and cross-domain conversion last, with defaulted
+parameters penalized; each match reports its score alongside success.
 
 ## Procedure groups
 
@@ -54,14 +61,14 @@ against `(i32, i64)` and `(i64, i32)`.
 
 ## Deliberate diagnostic deltas
 
-Severity, location, and failure partitions match the reference in
-every probed case. Values render canonically rather than quoting
-call-site source (`'five'` arrives as `'5'`), rational truncation
-renders in decimal form (`'3.0/2'`), non-constant values render as
-the bare word value, and type spellings fall back to `the operand
-type` outside builtins (enums included). Counts render exactly
+Severity, location, failure partitions, and wording match the
+reference in every probed case. Values render with the driver
+argument spelling quoted first and the fold after `got`; type
+spellings fall back to `the operand type` outside builtins when the
+driver omits the parameter spelling. Counts render exactly
 (`got 3`), and one irreproducible `got 3` reading against a
-two-argument procedure is recorded as reference noise.
+two-argument procedure is recorded as reference noise. Suggestion
+second lines are not emitted.
 
 ## Tests
 

@@ -1682,7 +1682,7 @@ compose_convert :: proc(state: ^name_check_state, value, target, source: string)
 	before := "Cannot convert untyped value '"
 	middle := "' to '"
 	between := "' from '"
-	after := "'."
+	after := "'"
 	need := len(before) + len(value) + len(middle) + len(target) + len(between) + len(source) + len(after)
 	if state.text_used + need > len(state.text) {
 		return "", false

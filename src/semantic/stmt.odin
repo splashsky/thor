@@ -28,8 +28,10 @@ check_if :: proc(artifact: Artifact, condition: Operand, span: source.Span, desc
 	return drained(&state)
 }
 
-// Checks a `when` condition: a constant boolean value. Constantness
-// reports before the domain, matching the reference.
+// Checks a `when` condition: a constant boolean value. The domain
+// reports before constantness, matching the reference: a
+// non-constant non-boolean reports the domain, while only a
+// non-constant boolean reports constantness.
 @(require_results)
 check_when :: proc(artifact: Artifact, condition: Operand, span: source.Span, description: target.Description, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
 	state := name_check_state{messages = messages, labels = labels, text = text}
@@ -37,12 +39,12 @@ check_when :: proc(artifact: Artifact, condition: Operand, span: source.Span, de
 	if side_error != .None {
 		return state.diagnostics, side_error
 	}
-	if side.constant == 0 {
-		emit_nonconstant_when(&state, span)
-		return drained(&state)
-	}
 	if side.class != .Bool && side.class != .Untyped_Bool {
 		emit_nonboolean_when(&state, span)
+		return drained(&state)
+	}
+	if side.constant == 0 {
+		emit_nonconstant_when(&state, span)
 	}
 	return drained(&state)
 }
@@ -146,8 +148,10 @@ loop_target :: proc(artifact: Artifact, side: Side) -> (Type_Info, bool) {
 // One switch case value with its span. Only constant cases take part
 // in duplicate detection; the rest still convert.
 Switch_Case :: struct {
-	value: Operand,
-	span:  source.Span,
+	value:    Operand,
+	span:     source.Span,
+	spelling: string,
+	folded:   string,
 }
 
 // Checks a switch statement: valued switches convert untyped cases
@@ -156,7 +160,7 @@ Switch_Case :: struct {
 // and leave typed cases unchecked. Constant cases compare for
 // duplicates by value after conversion.
 @(require_results)
-check_switch :: proc(artifact: Artifact, operand: Operand, has_operand: bool, cases: []Switch_Case, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+check_switch :: proc(artifact: Artifact, operand: Operand, has_operand: bool, cases: []Switch_Case, goal_spelling: string, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
 	state := name_check_state{messages = messages, labels = labels, text = text}
 	goal: Type_ID = 0
 	if has_operand {
@@ -185,7 +189,7 @@ check_switch :: proc(artifact: Artifact, operand: Operand, has_operand: bool, ca
 		if side_error != .None {
 			return state.diagnostics, side_error
 		}
-		clean := check_switch_case(artifact, data, goal, has_operand, side, entry.span, description, scratch, &state)
+		clean := check_switch_case(artifact, data, goal, goal_spelling, has_operand, side, entry.span, entry.spelling, entry.folded, description, scratch, &state)
 		if !clean || side.constant == 0 {
 			continue
 		}
@@ -209,7 +213,7 @@ Seen_Case :: struct {
 // duplicate comparison. Tagless switches only validate untyped
 // values; typed values pass unchecked.
 @(private="package", require_results)
-check_switch_case :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Type_ID, has_operand: bool, side: Side, span: source.Span, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> bool {
+check_switch_case :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Type_ID, goal_spelling: string, has_operand: bool, side: Side, span: source.Span, spelling, folded: string, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> bool {
 	if !has_operand {
 		if side.type != 0 {
 			return true
@@ -217,7 +221,7 @@ check_switch_case :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Type_I
 		if side.class == .Untyped_Bool {
 			return true
 		}
-		emit_case_convert(state, span, side.text, "untyped bool", domain_name(side))
+		emit_case_tagless(state, span, side.text, domain_name(side))
 		return false
 	}
 	if side.type == 0 {
@@ -228,16 +232,24 @@ check_switch_case :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Type_I
 			}
 			return false
 		}
-		spelling := target_spelling(artifact, goal, description)
+		rendered := type_spelling_or(goal_spelling, artifact, goal, description)
 		#partial switch conversion.kind {
 		case .Fits:
 			return true
 		case .Truncates:
-			emit_case_truncated(state, span, conversion.shown, spelling)
+			emit_case_truncated(state, span, spelling, rendered, conversion.shown)
 		case .Convert:
-			emit_case_convert(state, span, conversion.value, spelling, conversion.source)
+			if goal_is_enum(artifact, goal) {
+				emit_case_enum(state, span, spelling, rendered, conversion.source)
+				return false
+			}
+			if signed, bits, int_ok := int_goal_bits(artifact, goal); int_ok && side.class == .Untyped_Int {
+				emit_case_numeric(state, span, spelling, folded, rendered, signed, bits, scratch)
+				return false
+			}
+			emit_case_convert(state, span, spelling, rendered, conversion.source, fold_or_spelling(folded, spelling))
 		case .Assign:
-			emit_case_mismatch(state, span, domain_name(side), spelling)
+			emit_case_mismatch(state, span, domain_name(side), rendered)
 		}
 		return false
 	}
@@ -361,7 +373,7 @@ check_for_cond :: proc(artifact: Artifact, condition: Operand, span: source.Span
 // Checks one return statement. The named flag tells whether the
 // procedure's results are named, which bare returns fill.
 @(require_results)
-check_return :: proc(artifact: Artifact, results: []Type_ID, named: bool, values: []Declare_Value, span: source.Span, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+check_return :: proc(artifact: Artifact, results: []Type_ID, result_spellings: []string, named: bool, values: []Declare_Value, span: source.Span, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
 	state := name_check_state{messages = messages, labels = labels, text = text}
 	if len(values) == 0 {
 		if len(results) == 0 || named {
@@ -402,16 +414,28 @@ check_return :: proc(artifact: Artifact, results: []Type_ID, named: bool, values
 			}
 			continue
 		}
-		spelling := target_spelling(artifact, results[i], description)
+		goal_spelling := ""
+		if i < len(result_spellings) {
+			goal_spelling = result_spellings[i]
+		}
+		spelling := type_spelling_or(goal_spelling, artifact, results[i], description)
 		switch conversion.kind {
 		case .Fits:
 			continue
 		case .Truncates:
-			emit_return_truncated(&state, values[i].span, conversion.shown, spelling)
+			emit_return_truncated(&state, values[i].span, values[i].spelling, spelling, conversion.shown)
 		case .Convert:
-			emit_return_convert(&state, values[i].span, conversion.value, spelling, conversion.source)
+			if goal_is_enum(artifact, results[i]) {
+				emit_return_enum(&state, values[i].span, values[i].spelling, spelling, conversion.source)
+				continue
+			}
+			if signed, bits, int_ok := int_goal_bits(artifact, results[i]); int_ok && side.class == .Untyped_Int {
+				emit_return_numeric(&state, values[i].span, values[i].spelling, values[i].folded, spelling, signed, bits, scratch)
+				continue
+			}
+			emit_return_convert(&state, values[i].span, values[i].spelling, spelling, conversion.source, fold_or_spelling(values[i].folded, values[i].spelling))
 		case .Assign:
-			emit_return_assign(&state, values[i].span, side, spelling, scratch)
+			emit_return_assign(&state, values[i].span, values[i].spelling, domain_name(side), spelling)
 		}
 	}
 	return drained(&state)
@@ -420,7 +444,7 @@ check_return :: proc(artifact: Artifact, results: []Type_ID, named: bool, values
 // SEM019 emitters: condition violations.
 @(private="package")
 emit_nonboolean_if :: proc(state: ^name_check_state, span: source.Span) {
-	message, message_ok := compose_message(state, "Non-boolean condition in 'if' statement.", "", "")
+	message, message_ok := compose_message(state, "Non-boolean condition in 'if' statement", "", "")
 	if !message_ok {
 		state.exhausted = true
 		return
@@ -430,7 +454,7 @@ emit_nonboolean_if :: proc(state: ^name_check_state, span: source.Span) {
 
 @(private="package")
 emit_nonconstant_when :: proc(state: ^name_check_state, span: source.Span) {
-	message, message_ok := compose_message(state, "Non-constant condition in 'when' statement.", "", "")
+	message, message_ok := compose_message(state, "Non-constant condition in 'when' statement", "", "")
 	if !message_ok {
 		state.exhausted = true
 		return
@@ -440,7 +464,7 @@ emit_nonconstant_when :: proc(state: ^name_check_state, span: source.Span) {
 
 @(private="package")
 emit_nonboolean_when :: proc(state: ^name_check_state, span: source.Span) {
-	message, message_ok := compose_message(state, "Non-boolean condition in 'when' statement.", "", "")
+	message, message_ok := compose_message(state, "Non-boolean condition in 'when' statement", "", "")
 	if !message_ok {
 		state.exhausted = true
 		return
@@ -465,8 +489,7 @@ emit_return_arity :: proc(state: ^name_check_state, span: source.Span, expected,
 compose_return_arity :: proc(state: ^name_check_state, expected, got, tail: string) -> (string, bool) {
 	before := "Expected "
 	middle := " return values, got "
-	after := "."
-	need := len(before) + len(expected) + len(middle) + len(got) + len(after)
+	need := len(before) + len(expected) + len(middle) + len(got)
 	if tail != "" {
 		need += 1 + len(tail) + 2
 	}
@@ -492,15 +515,13 @@ compose_return_arity :: proc(state: ^name_check_state, expected, got, tail: stri
 		copy(state.text[at:], ")")
 		at += 1
 	}
-	copy(state.text[at:], after)
-	at += len(after)
 	state.text_used = at
 	return string(state.text[at - need:at]), true
 }
 
 @(private="package")
 emit_no_results :: proc(state: ^name_check_state, span: source.Span) {
-	message, message_ok := compose_message(state, "No return values expected.", "", "")
+	message, message_ok := compose_message(state, "No return values expected", "", "")
 	if !message_ok {
 		state.exhausted = true
 		return
@@ -509,52 +530,8 @@ emit_no_results :: proc(state: ^name_check_state, span: source.Span) {
 }
 
 @(private="package")
-emit_return_assign :: proc(state: ^name_check_state, span: source.Span, side: Side, spelling: string, scratch: mem.Allocator) {
-	value, value_ok := cast_value(side, scratch)
-	if !value_ok {
-		state.exhausted = true
-		return
-	}
-	message, message_ok := compose_return_assign(state, value, domain_name(side), spelling)
-	if !message_ok {
-		state.exhausted = true
-		return
-	}
-	append_message(state, diagnostic.Message{"SEM018", .Error, span, message, nil, nil, "Convert the value to the result type explicitly."})
-}
-
-@(private="package", require_results)
-compose_return_assign :: proc(state: ^name_check_state, value, source, spelling: string) -> (string, bool) {
-	before := "Cannot assign value "
-	middle := " of type '"
-	between := "' to '"
-	after := "' in return statement."
-	need := len(before) + len(value) + len(middle) + len(source) + len(between) + len(spelling) + len(after)
-	if state.text_used + need > len(state.text) {
-		return "", false
-	}
-	at := state.text_used
-	copy(state.text[at:], before)
-	at += len(before)
-	copy(state.text[at:], value)
-	at += len(value)
-	copy(state.text[at:], middle)
-	at += len(middle)
-	copy(state.text[at:], source)
-	at += len(source)
-	copy(state.text[at:], between)
-	at += len(between)
-	copy(state.text[at:], spelling)
-	at += len(spelling)
-	copy(state.text[at:], after)
-	at += len(after)
-	state.text_used = at
-	return string(state.text[at - need:at]), true
-}
-
-@(private="package")
-emit_return_convert :: proc(state: ^name_check_state, span: source.Span, value, spelling, source: string) {
-	message, message_ok := compose_convert_arg(state, value, spelling, source)
+emit_return_assign :: proc(state: ^name_check_state, span: source.Span, spelling, source, goal: string) {
+	message, message_ok := compose_assign_value(state, spelling, source, goal, " in return statement")
 	if !message_ok {
 		state.exhausted = true
 		return
@@ -563,8 +540,28 @@ emit_return_convert :: proc(state: ^name_check_state, span: source.Span, value, 
 }
 
 @(private="package")
-emit_return_truncated :: proc(state: ^name_check_state, span: source.Span, shown, spelling: string) {
-	message, message_ok := compose_truncated_arg(state, shown, spelling)
+emit_return_enum :: proc(state: ^name_check_state, span: source.Span, spelling, goal, source: string) {
+	message, message_ok := compose_convert(state, spelling, goal, source)
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM018", .Error, span, message, nil, nil, "Convert the value to the result type explicitly."})
+}
+
+@(private="package")
+emit_return_convert :: proc(state: ^name_check_state, span: source.Span, spelling, goal, source, folded: string) {
+	message, message_ok := compose_got_convert(state, spelling, goal, source, folded)
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM018", .Error, span, message, nil, nil, "Convert the value to the result type explicitly."})
+}
+
+@(private="package")
+emit_return_truncated :: proc(state: ^name_check_state, span: source.Span, spelling, goal, shown: string) {
+	message, message_ok := compose_truncated_value(state, spelling, goal, shown)
 	if !message_ok {
 		state.exhausted = true
 		return
@@ -572,10 +569,27 @@ emit_return_truncated :: proc(state: ^name_check_state, span: source.Span, shown
 	append_message(state, diagnostic.Message{"SEM018", .Error, span, message, nil, nil, "Return a whole value for the result type."})
 }
 
+@(private="package")
+emit_return_numeric :: proc(state: ^name_check_state, span: source.Span, spelling, folded, goal: string, signed: bool, bits: u16, scratch: mem.Allocator) {
+	first := fold_or_spelling(folded, spelling)
+	digits: [32]u8
+	bound, bound_ok := render_int_bound(signed, bits, is_negative(first), digits[:])
+	if !bound_ok {
+		state.exhausted = true
+		return
+	}
+	message, message_ok := compose_numeric_overflow(state, first, spelling, goal, bound)
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM018", .Error, span, message, nil, nil, "Return a value the result type can represent."})
+}
+
 // SEM020 emitters: loop violations.
 @(private="package")
 emit_nonboolean_for :: proc(state: ^name_check_state, span: source.Span) {
-	message, message_ok := compose_message(state, "Non-boolean condition in 'for' statement.", "", "")
+	message, message_ok := compose_message(state, "Non-boolean condition in 'for' statement", "", "")
 	if !message_ok {
 		state.exhausted = true
 		return
@@ -602,7 +616,7 @@ emit_cannot_iterate :: proc(state: ^name_check_state, span: source.Span, side: S
 compose_cannot_iterate :: proc(state: ^name_check_state, value, domain: string) -> (string, bool) {
 	before := "Cannot iterate over "
 	middle := " of type '"
-	after := "'."
+	after := "'"
 	need := len(before) + len(value) + len(middle) + len(domain) + len(after)
 	if state.text_used + need > len(state.text) {
 		return "", false
@@ -636,8 +650,7 @@ emit_loop_arity :: proc(state: ^name_check_state, span: source.Span, count: int)
 @(private="package", require_results)
 compose_loop_arity :: proc(state: ^name_check_state, count: string) -> (string, bool) {
 	before := "Expected a maximum of 2 identifiers, got "
-	after := "."
-	need := len(before) + len(count) + len(after)
+	need := len(before) + len(count)
 	if state.text_used + need > len(state.text) {
 		return "", false
 	}
@@ -646,16 +659,14 @@ compose_loop_arity :: proc(state: ^name_check_state, count: string) -> (string, 
 	at += len(before)
 	copy(state.text[at:], count)
 	at += len(count)
-	copy(state.text[at:], after)
-	at += len(after)
 	state.text_used = at
 	return string(state.text[at - need:at]), true
 }
 
 // SEM021 emitters: switch and branch violations.
 @(private="package")
-emit_case_convert :: proc(state: ^name_check_state, span: source.Span, value, spelling, source: string) {
-	message, message_ok := compose_convert_arg(state, value, spelling, source)
+emit_case_enum :: proc(state: ^name_check_state, span: source.Span, spelling, goal, source: string) {
+	message, message_ok := compose_convert(state, spelling, goal, source)
 	if !message_ok {
 		state.exhausted = true
 		return
@@ -664,13 +675,75 @@ emit_case_convert :: proc(state: ^name_check_state, span: source.Span, value, sp
 }
 
 @(private="package")
-emit_case_truncated :: proc(state: ^name_check_state, span: source.Span, shown, spelling: string) {
-	message, message_ok := compose_truncated_arg(state, shown, spelling)
+emit_case_convert :: proc(state: ^name_check_state, span: source.Span, spelling, goal, source, folded: string) {
+	message, message_ok := compose_got_convert(state, spelling, goal, source, folded)
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM021", .Error, span, message, nil, nil, "Use a case value of the operand type."})
+}
+
+@(private="package")
+emit_case_truncated :: proc(state: ^name_check_state, span: source.Span, spelling, goal, shown: string) {
+	message, message_ok := compose_truncated_value(state, spelling, goal, shown)
 	if !message_ok {
 		state.exhausted = true
 		return
 	}
 	append_message(state, diagnostic.Message{"SEM021", .Error, span, message, nil, nil, "Use a whole case value for the operand type."})
+}
+
+@(private="package")
+emit_case_numeric :: proc(state: ^name_check_state, span: source.Span, spelling, folded, goal: string, signed: bool, bits: u16, scratch: mem.Allocator) {
+	first := fold_or_spelling(folded, spelling)
+	digits: [32]u8
+	bound, bound_ok := render_int_bound(signed, bits, is_negative(first), digits[:])
+	if !bound_ok {
+		state.exhausted = true
+		return
+	}
+	message, message_ok := compose_numeric_overflow(state, first, spelling, goal, bound)
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM021", .Error, span, message, nil, nil, "Use a case value the operand type can represent."})
+}
+
+// Tagless switches keep the legacy shape against `untyped bool`.
+@(private="package")
+emit_case_tagless :: proc(state: ^name_check_state, span: source.Span, value, source: string) {
+	message, message_ok := compose_case_tagless(state, value, source)
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM021", .Error, span, message, nil, nil, "Use a boolean case value."})
+}
+
+@(private="package", require_results)
+compose_case_tagless :: proc(state: ^name_check_state, value, source: string) -> (string, bool) {
+	before := "Cannot convert untyped value '"
+	middle := "' to 'untyped bool' from '"
+	after := "'"
+	need := len(before) + len(value) + len(middle) + len(source) + len(after)
+	if state.text_used + need > len(state.text) {
+		return "", false
+	}
+	at := state.text_used
+	copy(state.text[at:], before)
+	at += len(before)
+	copy(state.text[at:], value)
+	at += len(value)
+	copy(state.text[at:], middle)
+	at += len(middle)
+	copy(state.text[at:], source)
+	at += len(source)
+	copy(state.text[at:], after)
+	at += len(after)
+	state.text_used = at
+	return string(state.text[at - need:at]), true
 }
 
 @(private="package")
@@ -709,7 +782,7 @@ compose_case_mismatch :: proc(state: ^name_check_state, source, spelling: string
 
 @(private="package")
 emit_duplicate_case :: proc(state: ^name_check_state, span: source.Span, shown: string, slot: int) {
-	message, message_ok := compose_message(state, "Duplicate case ", shown, ".")
+	message, message_ok := compose_message(state, "Duplicate case ", shown, "")
 	if !message_ok {
 		state.exhausted = true
 		return
@@ -719,7 +792,7 @@ emit_duplicate_case :: proc(state: ^name_check_state, span: source.Span, shown: 
 
 @(private="package")
 emit_misplaced_break :: proc(state: ^name_check_state, span: source.Span) {
-	message, message_ok := compose_message(state, "'break' only allowed in non-inline loops or 'switch' statements.", "", "")
+	message, message_ok := compose_message(state, "'break' only allowed in non-inline loops or 'switch' statements", "", "")
 	if !message_ok {
 		state.exhausted = true
 		return
@@ -729,7 +802,7 @@ emit_misplaced_break :: proc(state: ^name_check_state, span: source.Span) {
 
 @(private="package")
 emit_misplaced_continue :: proc(state: ^name_check_state, span: source.Span) {
-	message, message_ok := compose_message(state, "'continue' only allowed in non-inline loops.", "", "")
+	message, message_ok := compose_message(state, "'continue' only allowed in non-inline loops", "", "")
 	if !message_ok {
 		state.exhausted = true
 		return
@@ -740,7 +813,7 @@ emit_misplaced_continue :: proc(state: ^name_check_state, span: source.Span) {
 // SEM022 emitters: defer violations.
 @(private="package")
 emit_unused_expression :: proc(state: ^name_check_state, span: source.Span, text: string) {
-	message, message_ok := compose_message(state, "Expression is not used: '", text, "'.")
+	message, message_ok := compose_message(state, "Expression is not used: '", text, "'")
 	if !message_ok {
 		state.exhausted = true
 		return
@@ -750,7 +823,7 @@ emit_unused_expression :: proc(state: ^name_check_state, span: source.Span, text
 
 @(private="package")
 emit_misplaced_fallthrough :: proc(state: ^name_check_state, span: source.Span) {
-	message, message_ok := compose_message(state, "'fallthrough' statement in illegal position, expected at the end of a 'case' block.", "", "")
+	message, message_ok := compose_message(state, "'fallthrough' statement in illegal position, expected at the end of a 'case' block", "", "")
 	if !message_ok {
 		state.exhausted = true
 		return

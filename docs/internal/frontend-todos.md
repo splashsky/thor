@@ -256,8 +256,18 @@ evidence, position tails, `got` and numeric-overflow shapes,
 constant spellings with the name-site note, poisoned-value
 suppression, conversion-before-domain compounds, and two corpus
 regressions. Sixteen declaration tests plus one operator expectation
-update; semantic suite 142/142. Polymorphism, builtins, and foreign
-stay open.
+update; semantic suite 142/142. Value-shape alignment done across
+all value-position slices under shared `-json-errors` probes
+(`/tmp/refconv3`–`/tmp/refconv11`): untyped failures take the `got`
+shape with no site tail, integer overflow quotes the folded value
+first with the source spelling second, enum goals take the legacy
+shape quoting the source spelling, typed mismatches take the
+`Cannot assign` shape with the position tail, bounds carry `, got
+N`, slice order drops its period, switch mismatch gains its period,
+and slice bounds take driver spellings. Seventeen declaration,
+six return, and six switch tests with named-enum pins; semantic
+suite 145/145 with four new corpus regressions (892 cases).
+Polymorphism, builtins, and foreign stay open.
 
 - [ ] Check expression types, operators, implicit conversions, selectors,
   addressability, dereference, index/slice/matrix operations, casts/transmutes,
