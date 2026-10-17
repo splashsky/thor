@@ -13237,6 +13237,108 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "enum_declare_clean",
+      "category": "procedures",
+      "path": "cases/enum_declare_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "enum_declare_unlisted",
+      "category": "body_rejection",
+      "path": "cases/enum_declare_unlisted",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value '1' to 'C' from 'untyped integer'",
+      "diagnostic_position": {"offset": 66, "line": 6, "column": 9},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "enum_declare_typed_mismatch",
+      "category": "body_rejection",
+      "path": "cases/enum_declare_typed_mismatch",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot assign value 'y' of type 'u8' to 'C' in a variable declaration",
+      "diagnostic_position": {"offset": 77, "line": 7, "column": 9},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "enum_declare_nil",
+      "category": "procedures",
+      "path": "cases/enum_declare_nil",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "enum_return_value",
+      "category": "procedures",
+      "path": "cases/enum_return_value",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "enum_return_unlisted",
+      "category": "body_rejection",
+      "path": "cases/enum_return_unlisted",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value '1' to 'C' from 'untyped integer'",
+      "diagnostic_position": {"offset": 71, "line": 6, "column": 9},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "enum_declare_duplicate",
+      "category": "body_rejection",
+      "path": "cases/enum_declare_duplicate",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'A' is already declared in this enumeration",
+      "diagnostic_position": {"offset": 28, "line": 3, "column": 15},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "enum_base_mismatch",
+      "category": "body_rejection",
+      "path": "cases/enum_base_mismatch",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Base type for enumeration must be an integer",
+      "diagnostic_position": {"offset": 19, "line": 3, "column": 6},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "enum_select_missing",
+      "category": "body_rejection",
+      "path": "cases/enum_select_missing",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Type 'C' has no field 'Nope'",
+      "diagnostic_position": {"offset": 58, "line": 6, "column": 7},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "body_composite_clean",
       "category": "procedures",
       "path": "cases/body_composite_clean",
