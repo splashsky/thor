@@ -306,6 +306,19 @@ Branch_Kind :: enum {
 	Invalid,
 }
 
+// Checks a `defer` statement: anything but a bare value expression
+// may defer, including calls, assignments, and control statements.
+// The text carries the driver-rendered statement spelling for the
+// diagnostic, which quotes it.
+@(require_results)
+check_defer :: proc(is_value: bool, text: string, span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, pool: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = pool}
+	if is_value {
+		emit_unused_expression(&state, span, text)
+	}
+	return drained(&state)
+}
+
 // Checks branch placement from driver nesting flags. Inline loops
 // count as outside for `break` and `continue`, matching the
 // reference, which only allows non-inline loops.
@@ -722,6 +735,17 @@ emit_misplaced_continue :: proc(state: ^name_check_state, span: source.Span) {
 		return
 	}
 	append_message(state, diagnostic.Message{"SEM021", .Error, span, message, nil, nil, "Move the 'continue' into a loop."})
+}
+
+// SEM022 emitters: defer violations.
+@(private="package")
+emit_unused_expression :: proc(state: ^name_check_state, span: source.Span, text: string) {
+	message, message_ok := compose_message(state, "Expression is not used: '", text, "'.")
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM022", .Error, span, message, nil, nil, "Defer a call or assignment instead."})
 }
 
 @(private="package")

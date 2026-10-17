@@ -242,7 +242,10 @@ semantic suite 128/128. Switch and branch slice done in
 `statement-checking.md` and `src/semantic/stmt.odin`: case
 conversion with mismatch, duplicates with labels, tagless quirks,
 branch placement, and `SEM021` violations. Five switch tests;
-semantic suite 133/133. Defers stay open.
+semantic suite 133/133. Defer slice done in `statement-checking.md`
+and `src/semantic/stmt.odin`: bare values rejected with quoted
+spelling under `SEM022`. One defer test; semantic suite 134/134.
+Procedure bodies, polymorphism, builtins, and foreign stay open.
 
 - [ ] Check expression types, operators, implicit conversions, selectors,
   addressability, dereference, index/slice/matrix operations, casts/transmutes,

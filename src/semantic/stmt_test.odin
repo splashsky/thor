@@ -23,6 +23,20 @@ stmt_value :: proc(t: ^testing.T, artifact: Artifact, text: string) -> Declare_V
 }
 
 @(test)
+defers_check_statements :: proc(t: ^testing.T) {
+	diagnostics: stmt_case
+	found, check_error := check_defer(false, "cleanup()", {}, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 0)
+	valued_diagnostics: stmt_case
+	valued_found, valued_error := check_defer(true, "1 + 1", {}, valued_diagnostics.messages[:], valued_diagnostics.labels[:], valued_diagnostics.text[:])
+	testing.expect_value(t, valued_error, Error.None)
+	testing.expect_value(t, valued_found, 1)
+	testing.expect_value(t, valued_diagnostics.messages[0].code, "SEM022")
+	testing.expect_value(t, valued_diagnostics.messages[0].message, "Expression is not used: '1 + 1'.")
+}
+
+@(test)
 switches_convert_cases :: proc(t: ^testing.T) {
 	scratch := context.allocator
 	artifact, _ := create_artifact(context.allocator)

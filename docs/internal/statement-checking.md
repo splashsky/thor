@@ -66,3 +66,13 @@ with name lookup. Switch and branch violations report `SEM021`.
 
 Five switch tests pin case conversion with mismatch, duplicates with
 labels, tagless quirks, untyped operands, and branch placement.
+
+## Defers
+
+Anything but a bare value expression may defer: calls, assignments,
+compounds, and control statements all pass, while a bare value
+reports (`Expression is not used: '1 + 1'.`). Bare values are fine
+as ordinary statements, so the rule is defer-specific; `defer`
+of a `return` is syntax. The diagnostic quotes the driver-rendered
+spelling. Defer violations report `SEM022`. One defer test pins
+both sides.
