@@ -8867,6 +8867,79 @@
       }
     },
     {
+      "id": "type_switch_clean",
+      "category": "procedures",
+      "path": "cases/type_switch_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "type_switch_unhandled",
+      "category": "body_rejection",
+      "path": "cases/type_switch_unhandled",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Unhandled switch case: string",
+      "diagnostic_position": {"offset": 67, "line": 6, "column": 2},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "type_switch_duplicate",
+      "category": "body_rejection",
+      "path": "cases/type_switch_duplicate",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Duplicate type case 'int'",
+      "diagnostic_position": {"offset": 108, "line": 9, "column": 7},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "type_switch_unknown",
+      "category": "body_rejection",
+      "path": "cases/type_switch_unknown",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Unknown variant type, got 'f32'",
+      "diagnostic_position": {"offset": 108, "line": 9, "column": 7},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "type_switch_fallthrough",
+      "category": "body_rejection",
+      "path": "cases/type_switch_fallthrough",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'fallthrough' statement not allowed within a type switch statement",
+      "diagnostic_position": {"offset": 104, "line": 9, "column": 3},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "type_switch_bad_tag",
+      "category": "body_rejection",
+      "path": "cases/type_switch_bad_tag",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Invalid type for this type switch expression, got 'int'",
+      "diagnostic_position": {"offset": 47, "line": 4, "column": 14},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "switch_fallthrough_defer",
       "category": "switch_statements",
       "path": "cases/switch_fallthrough_defer",

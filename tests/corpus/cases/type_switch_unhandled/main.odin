@@ -1,0 +1,13 @@
+package main
+
+Value :: union {int, string}
+
+f :: proc(u: Value) {
+	switch v in u {
+	case int:
+		_ = v
+	}
+}
+
+main :: proc() {
+}
