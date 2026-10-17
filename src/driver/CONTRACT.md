@@ -407,6 +407,10 @@ defaulted fields, duplicate names, and `$` variables fail the
 shape without findings. Dotted selections with one base and one
 name answer through the semantic field checker, so missing-field
 findings surface at the selection span; arrow selections and other
+shapes stay unchecked. Slices with one colon and at most one bound
+per side evaluate the base and each written bound in order and
+answer through the semantic slice checker, so bound findings
+surface at the subscript span; matrix indices and other subscript
 shapes stay unchecked. The
 provisional check-only target is 64-bit little-endian by explicit
 default, never inferred from the host; target flags ride with later

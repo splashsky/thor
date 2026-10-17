@@ -398,6 +398,46 @@ select_using_fields_stay_unchecked :: proc(t: ^testing.T) {
 }
 
 @(test)
+slice_bounds_check_without_findings :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\narr : [5]int\na := arr[1:3]\nb := arr[:]\nc := arr[2:]\nd := arr[:4]\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.checked, 5)
+	testing.expect_value(t, result.skipped, 0)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+slice_out_of_bounds_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\narr : [5]int\na := arr[1:9]\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.skipped, 0)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM012")
+	testing.expect_value(t, c.messages[0].message, "Index '9' is out of bounds range 0..=5, got 9")
+}
+
+@(test)
+slice_forward_arrays_resolve_in_order :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\na := arr[1:3]\narr : [5]int\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.checked, 2)
+	testing.expect_value(t, result.skipped, 0)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
 generic_forward_calls_resolve_in_order :: proc(t: ^testing.T) {
 	c: check_case
 	result, ok := check_source(t, &c, "package main\nx := identity(3)\nidentity :: proc(value: $T) -> T { return value }\n")
