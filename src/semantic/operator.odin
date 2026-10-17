@@ -538,11 +538,14 @@ domain_name :: proc "contextless" (side: Side) -> string {
 // Rendered source-domain name for typed-assign diagnostics: a value
 // whose canonical type is a generic integer keeps its declared
 // `int`/`uint` spelling instead of the target-resolved width that
-// classification records. Aliases resolve through type identity;
-// nominal types and anything unresolvable keep the domain_name
-// rendering, so distinct and enum sources are unchanged.
+// classification records, and a procedure value renders its
+// signature from the parameter/result scopes. Aliases resolve
+// through type identity; nominal types and anything unrenderable
+// keep the domain_name rendering, so distinct and enum sources are
+// unchanged. Procedure renderings are scratch-owned and live as long
+// as the caller's diagnostics.
 @(private="package", require_results)
-assign_source_name :: proc(artifact: Artifact, side: Side) -> string {
+assign_source_name :: proc(artifact: Artifact, side: Side, scratch: mem.Allocator) -> string {
 	if side.type != 0 {
 		canonical, canonical_error := type_identity(artifact, side.type)
 		if canonical_error == .None {
@@ -550,9 +553,218 @@ assign_source_name :: proc(artifact: Artifact, side: Side) -> string {
 			if info_error == .None && info.kind == .Integer && info.bits == 0 {
 				return integer_name(info.signed, 0)
 			}
+			if info_error == .None && info.kind == .Proc {
+				if rendered, rendered_ok := render_proc_source(artifact, info, scratch); rendered_ok {
+					return rendered
+				}
+			}
 		}
 	}
 	return domain_name(side)
+}
+
+// Reports whether a value's canonical type is a procedure type,
+// for the constant-declaration path that reports only the name-site
+// shape for procedure sources.
+@(private="package", require_results)
+side_is_proc_value :: proc(artifact: Artifact, side: Side) -> bool {
+	if side.type == 0 {
+		return false
+	}
+	canonical, canonical_error := type_identity(artifact, side.type)
+	if canonical_error != .None {
+		return false
+	}
+	info, info_error := type_info(artifact, canonical)
+	return info_error == .None && info.kind == .Proc
+}
+
+// Renders one procedure type in reference spelling: `proc` with the
+// normalized convention, parenthesized parameter types, and no
+// suffix for void, one bare type for a single result, or a
+// parenthesized list for several. Result names never render. Member
+// types come from the parameter/result scopes in symbol order;
+// anything beyond booleans, integers, floats, and strings, or any
+// unreadable scope or pool text, fails closed to the domain_name
+// fallback. The `c` convention normalizes to `cdecl` and `odin`
+// stays omitted per reference probes; other conventions render
+// verbatim with their stored quoting stripped.
+@(private="package", require_results)
+render_proc_source :: proc(artifact: Artifact, info: Type_Info, scratch: mem.Allocator) -> (string, bool) {
+	params: [32]Type_ID
+	param_count, param_ok := proc_source_members(artifact, info.params, params[:])
+	if !param_ok {
+		return "", false
+	}
+	results: [32]Type_ID
+	result_count, result_ok := proc_source_members(artifact, info.results, results[:])
+	if !result_ok {
+		return "", false
+	}
+	param_names: [32]string
+	for i in 0..<param_count {
+		name, name_ok := proc_source_element(artifact, params[i])
+		if !name_ok {
+			return "", false
+		}
+		param_names[i] = name
+	}
+	result_names: [32]string
+	for i in 0..<result_count {
+		name, name_ok := proc_source_element(artifact, results[i])
+		if !name_ok {
+			return "", false
+		}
+		result_names[i] = name
+	}
+	head, head_ok := proc_source_head(artifact, info, scratch)
+	if !head_ok {
+		return "", false
+	}
+	need := len(head) + 1
+	for i in 0..<param_count {
+		need += len(param_names[i]) + 2
+	}
+	need += 1
+	tail := 0
+	if result_count == 1 {
+		tail = 4 + len(result_names[0])
+	} else if result_count > 1 {
+		tail = 5
+		for i in 0..<result_count {
+			tail += len(result_names[i]) + 2
+		}
+		tail += 1
+	}
+	out := make([]u8, need + tail, scratch)
+	if out == nil {
+		return "", false
+	}
+	at := copy(out, head)
+	out[at] = '('
+	at += 1
+	for i in 0..<param_count {
+		if i > 0 {
+			copy(out[at:], ", ")
+			at += 2
+		}
+		at += copy(out[at:], param_names[i])
+	}
+	out[at] = ')'
+	at += 1
+	if result_count == 1 {
+		copy(out[at:], " -> ")
+		at += 4
+		at += copy(out[at:], result_names[0])
+	} else if result_count > 1 {
+		copy(out[at:], " -> (")
+		at += 5
+		for i in 0..<result_count {
+			if i > 0 {
+				copy(out[at:], ", ")
+				at += 2
+			}
+			at += copy(out[at:], result_names[i])
+		}
+		out[at] = ')'
+		at += 1
+	}
+	return string(out[:at]), true
+}
+
+// Collects one procedure scope's member types in symbol order. Zero
+// member types and overfull scopes fail closed.
+@(private="package", require_results)
+proc_source_members :: proc(artifact: Artifact, scope: Scope_ID, out: []Type_ID) -> (int, bool) {
+	data, data_error := artifact_data(artifact)
+	if data_error != .None {
+		return 0, false
+	}
+	count := 0
+	for symbol in data.symbols {
+		if symbol.scope != scope {
+			continue
+		}
+		if count >= len(out) || symbol.type == 0 {
+			return 0, false
+		}
+		out[count] = symbol.type
+		count += 1
+	}
+	return count, true
+}
+
+// Names one procedure signature element type. Only the scalar
+// reference spellings render; anything else keeps the fallback.
+@(private="package", require_results)
+proc_source_element :: proc(artifact: Artifact, id: Type_ID) -> (string, bool) {
+	canonical, canonical_error := type_identity(artifact, id)
+	if canonical_error != .None {
+		return "", false
+	}
+	info, info_error := type_info(artifact, canonical)
+	if info_error != .None {
+		return "", false
+	}
+	switch info.kind {
+	case .Boolean:
+		return "bool", true
+	case .Integer:
+		return integer_name(info.signed, info.bits), true
+	case .Float:
+		switch info.bits {
+		case 16:
+			return "f16", true
+		case 32:
+			return "f32", true
+		case 64:
+			return "f64", true
+		}
+		return "", false
+	case .String:
+		return "string", true
+	case .Invalid, .Void, .Alias, .Distinct, .Pointer, .Slice, .Array, .Map, .Struct, .Union, .Enum, .Bit_Set, .Proc, .Poly:
+		return "", false
+	}
+	return "", false
+}
+
+// Renders the `proc` head with the normalized convention and a
+// trailing space: `proc`, `proc "cdecl"`, or `proc "stdcall"`. The
+// stored convention is the raw quoted token, so one layer of double
+// quotes strips before the empty/`odin` omission and the `c` rename;
+// anything unreadable fails closed.
+@(private="package", require_results)
+proc_source_head :: proc(artifact: Artifact, info: Type_Info, scratch: mem.Allocator) -> (string, bool) {
+	data, data_error := artifact_data(artifact)
+	if data_error != .None {
+		return "", false
+	}
+	if info.conv_len == 0 {
+		return "proc", true
+	}
+	if u64(info.conv_off) + u64(info.conv_len) > u64(len(data.pool)) {
+		return "", false
+	}
+	stored := string(data.pool[info.conv_off:info.conv_off + info.conv_len])
+	inner := stored
+	if len(inner) >= 2 && inner[0] == '"' && inner[len(inner) - 1] == '"' {
+		inner = inner[1:len(inner) - 1]
+	}
+	switch inner {
+	case "", "odin":
+		return "proc", true
+	case "c":
+		inner = "cdecl"
+	}
+	head := make([]u8, len("proc \"\" ") + len(inner), scratch)
+	if head == nil {
+		return "", false
+	}
+	at := copy(head, "proc \"")
+	at += copy(head[at:], inner)
+	at += copy(head[at:], "\" ")
+	return string(head[:at]), true
 }
 
 @(private="package", require_results)

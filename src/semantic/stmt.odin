@@ -828,7 +828,7 @@ check_return :: proc(artifact: Artifact, results: []Type_ID, result_spellings: [
 				state.exhausted = true
 				continue
 			}
-			emit_return_assign(&state, values[i].span, values[i].spelling, assign_source_name(artifact, side), spelling, note)
+			emit_return_assign(&state, values[i].span, values[i].spelling, assign_source_name(artifact, side, scratch), spelling, note)
 		}
 	}
 	return drained(&state)

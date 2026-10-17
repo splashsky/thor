@@ -137,9 +137,11 @@ check_declare :: proc(artifact: Artifact, names: []Declare_Name, declared: Type_
 			if is_const && side.constant == 0 {
 				types_out[i] = 0
 				if declared != 0 && len(values[i].name) > 0 {
-					emit_const_assign(&state, names[i].span, values[i].name, assign_source_name(artifact, side), type_spelling_or(declared_spelling, artifact, declared, description))
+					emit_const_assign(&state, names[i].span, values[i].name, assign_source_name(artifact, side, scratch), type_spelling_or(declared_spelling, artifact, declared, description))
 				}
-				emit_const_value(&state, values[i].span, values[i].spelling)
+				if !side_is_proc_value(artifact, side) {
+					emit_const_value(&state, values[i].span, values[i].spelling)
+				}
 				continue
 			}
 		}
@@ -279,7 +281,7 @@ convert_declare_value :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Ty
 		return true
 	}
 	if site == .Constant && len(value.name) > 0 {
-		emit_const_assign(state, name_span, value.name, assign_source_name(artifact, side), spelling)
+		emit_const_assign(state, name_span, value.name, assign_source_name(artifact, side, scratch), spelling)
 	}
 	if conversion.close_variant != 0 {
 		close_spelling := target_spelling(artifact, conversion.close_variant, description)
@@ -316,7 +318,7 @@ convert_declare_value :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Ty
 			state.exhausted = true
 			return false
 		}
-		emit_assign_value(state, value.span, value.spelling, assign_source_name(artifact, side), spelling, site, note)
+		emit_assign_value(state, value.span, value.spelling, assign_source_name(artifact, side, scratch), spelling, site, note)
 		return false
 	}
 	return false

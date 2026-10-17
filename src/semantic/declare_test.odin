@@ -1296,6 +1296,141 @@ declares_reject_distinct_overflow_numeric :: proc(t: ^testing.T) {
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
 }
 
+// Builds one procedure type over fresh scopes with distinct member
+// names, mirroring the driver's signature scopes. Conventions pass
+// through opaquely exactly as the driver records them.
+@(private="package")
+declare_proc_type :: proc(t: ^testing.T, artifact: Artifact, convention: string, params: []Type_ID, results: []Type_ID) -> Type_ID {
+	root, _ := artifact_scope(artifact, 0, .Package)
+	params_scope, _ := artifact_scope(artifact, root, .Block)
+	results_scope, _ := artifact_scope(artifact, root, .Block)
+	if root == 0 || params_scope == 0 || results_scope == 0 {
+		return 0
+	}
+	member_names := "abcdef"
+	for param, i in params {
+		if i >= len(member_names) {
+			return 0
+		}
+		if id, error := artifact_symbol(artifact, member_names[i:i + 1], params_scope, .Variable, param, false, {}); id == 0 || error != .None {
+			return 0
+		}
+	}
+	for result, i in results {
+		if i >= len(member_names) {
+			return 0
+		}
+		if id, error := artifact_symbol(artifact, member_names[i:i + 1], results_scope, .Variable, result, false, {}); id == 0 || error != .None {
+			return 0
+		}
+	}
+	sig, sig_error := artifact_proc(artifact, params_scope, results_scope, convention)
+	if sig_error != .None {
+		return 0
+	}
+	return sig
+}
+
+@(test)
+declares_render_proc_mismatch_shapes :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	int_type := operator_int(t, artifact, true, 0)
+	boolean := operator_bool(t, artifact)
+	if int_type == 0 || boolean == 0 {
+		return
+	}
+	one_param := [?]Type_ID{int_type}
+	one_result := [?]Type_ID{int_type}
+	two_results := [?]Type_ID{int_type, boolean}
+	multi := declare_proc_type(t, artifact, "", one_param[:], two_results[:])
+	single := declare_proc_type(t, artifact, "", one_param[:], one_result[:])
+	quiet := declare_proc_type(t, artifact, "", one_param[:], nil)
+	cdecl := declare_proc_type(t, artifact, "\"c\"", one_param[:], one_result[:])
+	omitted := declare_proc_type(t, artifact, "\"odin\"", one_param[:], one_result[:])
+	stdcall := declare_proc_type(t, artifact, "\"stdcall\"", one_param[:], one_result[:])
+	if multi == 0 || single == 0 || quiet == 0 || cdecl == 0 || omitted == 0 || stdcall == 0 {
+		return
+	}
+	cases := [?]struct{sig: Type_ID, message: string}{
+		{multi, "Cannot assign value 'f' of type 'proc(int) -> (int, bool)' to 'int' in a variable declaration"},
+		{single, "Cannot assign value 'f' of type 'proc(int) -> int' to 'int' in a variable declaration"},
+		{quiet, "Cannot assign value 'f' of type 'proc(int)' to 'int' in a variable declaration"},
+		{cdecl, "Cannot assign value 'f' of type 'proc \"cdecl\" (int) -> int' to 'int' in a variable declaration"},
+		{omitted, "Cannot assign value 'f' of type 'proc(int) -> int' to 'int' in a variable declaration"},
+		{stdcall, "Cannot assign value 'f' of type 'proc \"stdcall\" (int) -> int' to 'int' in a variable declaration"},
+	}
+	for shape in cases {
+		diagnostics: declare_case
+		names := [?]Declare_Name{{name = "x"}}
+		values := [?]Declare_Value{{value = Operand{type = shape.sig}, spelling = "f", folded = "f"}}
+		types := [?]Type_ID{0}
+		found, check_error := check_declare(artifact, names[:], int_type, "int", values[:], false, false, {}, declare_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:], types[:])
+		testing.expect_value(t, check_error, Error.None)
+		testing.expect_value(t, found, 1)
+		testing.expect_value(t, diagnostics.messages[0].code, "SEM016")
+		testing.expect_value(t, diagnostics.messages[0].message, shape.message)
+	}
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+declares_report_single_shape_for_const_proc_source :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	int_type := operator_int(t, artifact, true, 0)
+	if int_type == 0 {
+		return
+	}
+	one_param := [?]Type_ID{int_type}
+	one_result := [?]Type_ID{int_type}
+	single := declare_proc_type(t, artifact, "", one_param[:], one_result[:])
+	if single == 0 {
+		return
+	}
+	diagnostics: declare_case
+	names := [?]Declare_Name{{name = "X"}}
+	values := [?]Declare_Value{{value = Operand{type = single}, spelling = "apply", folded = "apply", name = "apply"}}
+	types := [?]Type_ID{0}
+	found, check_error := check_declare(artifact, names[:], int_type, "int", values[:], false, true, {}, declare_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:], types[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM016")
+	testing.expect_value(t, diagnostics.messages[0].message, "Cannot assign 'apply' of type 'proc(int) -> int' to 'int'")
+	testing.expect_value(t, types[0], Type_ID(0))
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+declares_keep_fallback_for_unrenderable_proc_source :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	int_type := operator_int(t, artifact, true, 0)
+	pointer, _ := artifact_pointer(artifact, int_type)
+	if int_type == 0 || pointer == 0 {
+		return
+	}
+	pointer_param := [?]Type_ID{pointer}
+	one_result := [?]Type_ID{int_type}
+	pointed := declare_proc_type(t, artifact, "", pointer_param[:], one_result[:])
+	if pointed == 0 {
+		return
+	}
+	diagnostics: declare_case
+	names := [?]Declare_Name{{name = "x"}}
+	values := [?]Declare_Value{{value = Operand{type = pointed}, spelling = "f", folded = "f"}}
+	types := [?]Type_ID{0}
+	found, check_error := check_declare(artifact, names[:], int_type, "int", values[:], false, false, {}, declare_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:], types[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM016")
+	testing.expect_value(t, diagnostics.messages[0].message, "Cannot assign value 'f' of type 'the operand type' to 'int' in a variable declaration")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
 @(test)
 assigns_reject_bad_forms :: proc(t: ^testing.T) {
 	scratch := context.allocator

@@ -224,6 +224,13 @@ including nilability, union scoring, and integer bounds; typed
 constant declarations additionally note the declared name for
 identifier values, and typed constants with non-constant identifier
 values report that name-site shape before the not-constant shape.
+Procedure values render their signature as the mismatch source:
+`proc` with the normalized convention (`odin` omitted, `c`
+renamed to `cdecl`), parenthesized parameter types, and no suffix
+for void, one bare type for a single result, or a parenthesized
+list for several; unrenderable signatures keep the operand
+fallback. Typed constants bound to procedure values report only
+the name-site shape with no not-constant follow-up.
 Assignments match mutable targets against values with
 plain conversion or compound operators; compound operators need
 exactly one target and one value, and conversion runs before
