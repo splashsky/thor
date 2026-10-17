@@ -899,29 +899,92 @@ check_expand_value :: proc(state: ^Check_State, value: Check_Value, span: source
 // Gates one call value in a single-value position: fresh voids and
 // multi-result calls report, and the value arrives gated so later
 // positions never re-report. Anything else passes through.
+// Answers false only on tool failure.
 @(private="package")
-check_gate_call_value :: proc(state: ^Check_State, value: Check_Value, span: source.Span) -> (gated: Check_Value, ok: bool) {
+check_gate_call_value :: proc(state: ^Check_State, value: ^Check_Value, span: source.Span) -> bool {
 	if value.call_proc == 0 || value.gated || len(value.spelling) == 0 {
-		return value, true
+		return true
 	}
 	count, count_ok := check_call_result_count(state, value.call_proc)
 	if !count_ok {
-		return value, true
+		return true
 	}
 	if count == 0 {
 		if !check_report_void_use(state, span, value.spelling) {
-			return value, false
+			return false
 		}
 	} else if count > 1 {
 		if !check_report_multi_use(state, span, value.spelling, count) {
-			return value, false
+			return false
 		}
 	} else {
-		return value, true
+		return true
 	}
-	gated = value
-	gated.gated = true
-	return gated, true
+	value.gated = true
+	return true
+}
+
+// Answers whether one value is a multi-result call. Query
+// failures answer single to keep lists moving silently.
+@(private="package", require_results)
+check_is_multi_call :: proc(state: ^Check_State, value: Check_Value) -> bool {
+	if value.call_proc == 0 {
+		return false
+	}
+	count, count_ok := check_call_result_count(state, value.call_proc)
+	return count_ok && count > 1
+}
+
+// Answers one operator application whose side already reported:
+// the leftmost multi-result arity wins so later positions still
+// count, and anything else answers one already-reported position.
+@(private="package")
+check_propagate_gated :: proc(state: ^Check_State, left, right: Check_Value, spelling: string) -> Check_Value {
+	if check_is_multi_call(state, left) {
+		return Check_Value{operand = left.operand, spelling = spelling, ok = true, call_proc = left.call_proc, gated = true}
+	}
+	if check_is_multi_call(state, right) {
+		return Check_Value{operand = right.operand, spelling = spelling, ok = true, call_proc = right.call_proc, gated = true}
+	}
+	pick := left
+	if pick.call_proc == 0 {
+		pick = right
+	}
+	if pick.call_proc == 0 {
+		return Check_Value{spelling = spelling, poisoned = true, ok = true}
+	}
+	return Check_Value{operand = pick.operand, spelling = spelling, ok = true, call_proc = pick.call_proc, gated = true}
+}
+
+// Reports one fresh void call used as a unary operand.
+@(private="package")
+check_report_void_unary :: proc(state: ^Check_State, span: source.Span, spelling: string) -> bool {
+	found, call_error := semantic.check_void_unary_use(state.artifact, span, spelling, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	if call_error == .Exhausted {
+		state.error = .Capacity
+		return false
+	}
+	if call_error != .None {
+		state.error = .Artifact_Failure
+		return false
+	}
+	return check_drain(state, found)
+}
+
+// Reports one fresh multi-result call used as a unary operand,
+// spelling the operator and the call.
+@(private="package")
+check_report_unary_call :: proc(state: ^Check_State, op, spelling: string, span: source.Span) -> bool {
+	found, call_error := semantic.check_unary_call_operand(op, spelling, span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	if call_error == .Exhausted {
+		state.error = .Capacity
+		return false
+	}
+	if call_error != .None {
+		state.error = .Artifact_Failure
+		return false
+	}
+	return check_drain(state, found)
 }
 
 // Evaluates one binary expression. Deferred or poisoned sides propagate
@@ -956,6 +1019,20 @@ check_apply_binary :: proc(state: ^Check_State, node: syntax.Node, id: syntax.No
 	}
 	if lhs.deferred || rhs.deferred {
 		return Check_Value{spelling = spelling, deferred = true, ok = true}
+	}
+	left_node, left_ok := check_at(state.active, sides[0])
+	right_node, right_ok := check_at(state.active, sides[1])
+	if !left_ok || !right_ok {
+		return {ok = false}
+	}
+	if !check_gate_call_value(state, &lhs, left_node.span) {
+		return {ok = false}
+	}
+	if !check_gate_call_value(state, &rhs, right_node.span) {
+		return {ok = false}
+	}
+	if lhs.gated || rhs.gated {
+		return check_propagate_gated(state, lhs, rhs, spelling)
 	}
 	if lhs.poisoned || rhs.poisoned || lhs.is_nil || rhs.is_nil {
 		return Check_Value{spelling = spelling, poisoned = true, ok = true}
@@ -1015,6 +1092,31 @@ check_apply_unary :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Nod
 	}
 	if side.deferred {
 		return Check_Value{spelling = spelling, deferred = true, ok = true}
+	}
+	if side.call_proc != 0 && !side.gated {
+		side_node, side_ok := check_at(state.active, sides[0])
+		if !side_ok {
+			return {ok = false}
+		}
+		count, count_ok := check_call_result_count(state, side.call_proc)
+		if !count_ok {
+			return {ok = false}
+		}
+		if count == 0 {
+			if !check_report_void_unary(state, side_node.span, side.spelling) {
+				return {ok = false}
+			}
+			return Check_Value{spelling = spelling, ok = true, call_proc = side.call_proc, gated = true}
+		}
+		if count > 1 {
+			if !check_report_unary_call(state, op_text, side.spelling, operator.span) {
+				return {ok = false}
+			}
+			return Check_Value{operand = side.operand, spelling = spelling, ok = true, call_proc = side.call_proc}
+		}
+	}
+	if side.gated {
+		return Check_Value{operand = side.operand, spelling = spelling, ok = true, call_proc = side.call_proc, gated = true}
 	}
 	if side.poisoned || side.is_nil {
 		return Check_Value{spelling = spelling, poisoned = true, ok = true}
@@ -1609,11 +1711,10 @@ check_one :: proc(state: ^Check_State, index: int) -> Check_Step {
 	if value.poisoned {
 		return .Checked
 	}
-	gated, gate_ok := check_gate_call_value(state, value, decl.value_span)
-	if !gate_ok {
+	if !check_gate_call_value(state, &value, decl.value_span) {
 		return .Checked
 	}
-	if gated.gated {
+	if value.gated {
 		return .Checked
 	}
 	one := [1]semantic.Declare_Value{{decl.value_span, value.operand, value.spelling, value.folded, value.name, false, value.is_nil}}
@@ -1686,6 +1787,36 @@ check_sort :: proc(messages: []diagnostic.Message) {
 		}
 		messages[j] = held
 	}
+}
+
+// Compacts exact duplicate findings in place, answering the kept
+// count. Fixpoint retries re-walk bodies whose names never resolve,
+// so findings reported on every pass collapse to one; distinct
+// findings never share code, span, wording, and help together.
+@(private="package")
+check_dedup :: proc(messages: []diagnostic.Message) -> int {
+	kept := 0
+	for i := 0; i < len(messages); i += 1 {
+		duplicate := false
+		for j := 0; j < kept; j += 1 {
+			if messages[i].code == messages[j].code &&
+			   messages[i].severity == messages[j].severity &&
+			   messages[i].primary == messages[j].primary &&
+			   messages[i].message == messages[j].message &&
+			   messages[i].help == messages[j].help &&
+			   len(messages[i].labels) == 0 && len(messages[j].labels) == 0 &&
+			   len(messages[i].notes) == 0 && len(messages[j].notes) == 0 {
+				duplicate = true
+				break
+			}
+		}
+		if duplicate {
+			continue
+		}
+		messages[kept] = messages[i]
+		kept += 1
+	}
+	return kept
 }
 
 // Checks one file's value declarations through a semantic artifact the
@@ -1909,6 +2040,7 @@ check_unit :: proc(snapshot: source.Snapshot, tokens: []parser.Input_Token, raw:
 		return result
 	}
 	check_sort(state.messages[:state.msg_used])
+	state.msg_used = check_dedup(state.messages[:state.msg_used])
 	result.diagnostics = state.msg_used
 	return result
 }
