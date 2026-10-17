@@ -27,12 +27,15 @@ Body_Results :: struct {
 // procedure without retry; deferred values retry it; anything else
 // stays silent. A diverged walk reports once at the diverger span
 // when the next statement arrives, then skips the rest silently.
+// Branch statement trees accumulate in blocks for completion and
+// are freed with the walk.
 Body_Walker :: struct {
 	state:    ^Check_State,
 	active:   []syntax.Node,
 	scope:    semantic.Scope_ID,
 	scratch:  mem.Allocator,
 	declared: [dynamic]string,
+	blocks:   [dynamic][]semantic.Body_Stmt,
 	results:  Body_Results,
 	diverged: bool,
 	diverger: source.Span,
@@ -69,7 +72,18 @@ check_proc_completion :: proc(state: ^Check_State, index: int, proc_type, body: 
 	defer if declared != nil {
 		delete(declared[:], state.allocator)
 	}
-	walker := Body_Walker{state = state, scope = members, scratch = scratch, declared = declared, results = results}
+	blocks := make([dynamic][]semantic.Body_Stmt, 0, 8, state.allocator)
+	if blocks == nil {
+		state.error = .Capacity
+		return true, .Skipped
+	}
+	defer if blocks != nil {
+		for branch in blocks[:] {
+			delete(branch, state.allocator)
+		}
+		delete(blocks[:], state.allocator)
+	}
+	walker := Body_Walker{state = state, scope = members, scratch = scratch, declared = declared, blocks = blocks, results = results}
 	params_ok := body_declare_params(&walker, nodes, proc_type)
 	if state.error != .None {
 		return true, .Skipped
@@ -358,11 +372,12 @@ body_declare_results :: proc(walker: ^Body_Walker, nodes: []syntax.Node, proc_ty
 	return body_declare_param(walker, nodes, items[0])
 }
 
-// Walks straight-line body statements in order, checking each and
-// filling completion kinds. The first statement outside plain
-// declarations, assignments, expressions, defers, and returns
-// aborts the walk so control flow never misreports; completion runs
-// only on a completed walk.
+// Walks body statements in order, checking each and filling
+// completion kinds. Conditionals check their conditions and walk
+// their branches; anything outside plain declarations,
+// assignments, expressions, defers, returns, and if/when
+// statements aborts the walk so deeper control flow never
+// misreports; completion runs only on a completed walk.
 @(private="package")
 body_walk_statements :: proc(walker: ^Body_Walker, active: []syntax.Node, root: syntax.Node_ID, stmts: []semantic.Body_Stmt, params_ok: bool) -> bool {
 	kids: [BODY_KIDS]syntax.Node_ID
@@ -371,58 +386,88 @@ body_walk_statements :: proc(walker: ^Body_Walker, active: []syntax.Node, root: 
 		return false
 	}
 	for i := 0; i < count; i += 1 {
-		node, node_ok := check_at(active, kids[i])
-		if !node_ok {
+		if !body_walk_single(walker, active, kids[i], &stmts[i], params_ok) {
 			return false
 		}
-		if walker.dead || walker.diverged {
-			if walker.diverged {
-				walker.diverged = false
-				walker.dead = true
-				body_report_unreachable(walker)
-				if walker.state.error != .None {
-					return false
-				}
+	}
+	return true
+}
+
+// Checks one body statement in order, filling its completion kind.
+// Anything outside the checked shapes fails so the caller keeps
+// the unchecked path.
+body_walk_single :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.Node_ID, stmt: ^semantic.Body_Stmt, params_ok: bool) -> bool {
+	node, node_ok := check_at(active, id)
+	if !node_ok {
+		return false
+	}
+	if walker.dead || walker.diverged {
+		if walker.diverged {
+			walker.diverged = false
+			walker.dead = true
+			body_report_unreachable(walker)
+			if walker.state.error != .None {
+				return false
 			}
-			stmts[i] = semantic.Body_Stmt{kind = .Plain}
-			continue
 		}
-		kind: semantic.Body_Kind = .Plain
-		#partial switch node.kind {
-		case .Local_Declaration:
-			if params_ok {
-				body_check_local(walker, active, kids[i])
-			}
-		case .Assignment_Statement:
-			if params_ok {
-				body_check_assign(walker, active, kids[i])
-			}
-		case .Expression_Statement:
-			if params_ok {
-				body_check_expr(walker, active, kids[i])
-			}
-		case .Defer_Statement:
-			if params_ok {
-				body_check_defer(walker, active, kids[i])
-			}
-		case .Return_Statement:
-			if params_ok {
-				body_check_return(walker, active, kids[i])
-			}
-			if body_return_completes(walker, active, kids[i]) {
-				kind = .Return
-				body_note_diverged(walker, node.span)
-			} else if walker.results.count == 0 || walker.results.all_named {
-				body_note_diverged(walker, node.span)
-			}
-		case .Empty_Statement:
-		case:
+		stmt^ = semantic.Body_Stmt{kind = .Plain}
+		return true
+	}
+	kind: semantic.Body_Kind = .Plain
+	#partial switch node.kind {
+	case .Local_Declaration:
+		if params_ok {
+			body_check_local(walker, active, id)
+		}
+	case .Assignment_Statement:
+		if params_ok {
+			body_check_assign(walker, active, id)
+		}
+	case .Expression_Statement:
+		if params_ok {
+			body_check_expr(walker, active, id)
+		}
+	case .Defer_Statement:
+		if params_ok {
+			body_check_defer(walker, active, id)
+		}
+	case .If_Statement:
+		if params_ok {
+			body_check_if(walker, active, id, stmt)
+		} else {
 			return false
 		}
-		stmts[i] = semantic.Body_Stmt{kind = kind}
 		if walker.state.error != .None {
 			return false
 		}
+		return true
+	case .When_Statement:
+		if params_ok {
+			body_check_when(walker, active, id, stmt)
+		} else {
+			return false
+		}
+		if walker.state.error != .None {
+			return false
+		}
+		return true
+	case .Return_Statement:
+		if params_ok {
+			body_check_return(walker, active, id)
+		}
+		if body_return_completes(walker, active, id) {
+			kind = .Return
+			body_note_diverged(walker, node.span)
+		} else if walker.results.count == 0 || walker.results.all_named {
+			body_note_diverged(walker, node.span)
+		}
+	case .Empty_Statement:
+	case:
+		return false
+	}
+	stmt^ = semantic.Body_Stmt{kind = kind}
+	if walker.state.error != .None {
+		return false
 	}
 	return true
 }
@@ -1260,6 +1305,432 @@ body_unwrap_call :: proc(active: []syntax.Node, id: syntax.Node_ID) -> bool {
 		}
 		current = inner
 	}
+}
+
+// Opens one child block scope for branch checking. Scope failures
+// are internal and abort the walk.
+body_open_scope :: proc(walker: ^Body_Walker) -> bool {
+	state := walker.state
+	scope, scope_error := semantic.artifact_scope(state.artifact, walker.scope, .Block)
+	if scope_error != .None || scope == 0 {
+		state.error = .Artifact_Failure
+		return false
+	}
+	walker.scope = scope
+	return true
+}
+
+// Walks one branch body into a completion tree borrowing the
+// walker's block storage. Blocks open a child scope unless leak
+// keeps the enclosing one; do-bodies walk their single statement
+// in one. Anything else fails so the caller keeps the unchecked
+// path.
+body_walk_branch :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.Node_ID, leak: bool) -> (stmts: []semantic.Body_Stmt, ok: bool) {
+	state := walker.state
+	node, node_ok := check_at(active, id)
+	if !node_ok {
+		return nil, false
+	}
+	if node.kind != .Block_Statement && node.kind != .Do_Body {
+		return nil, false
+	}
+	saved_scope := walker.scope
+	saved_declared := len(walker.declared)
+	saved_diverged := walker.diverged
+	saved_diverger := walker.diverger
+	saved_dead := walker.dead
+	walker.diverged = false
+	walker.dead = false
+	defer {
+		if !leak {
+			walker.scope = saved_scope
+			state.scope = saved_scope
+			if len(walker.declared) > saved_declared {
+				resize(&walker.declared, saved_declared)
+			}
+		}
+		walker.diverged = saved_diverged
+		walker.diverger = saved_diverger
+		walker.dead = saved_dead
+	}
+	if !leak {
+		if !body_open_scope(walker) {
+			return nil, false
+		}
+		state.scope = walker.scope
+	}
+	kids: [BODY_KIDS]syntax.Node_ID
+	count := body_child_ids(active, id, kids[:])
+	if count < 0 {
+		return nil, false
+	}
+	values: [BODY_KIDS]syntax.Node_ID
+	value_count := 0
+	for i := 0; i < count; i += 1 {
+		child, child_ok := check_at(active, kids[i])
+		if !child_ok {
+			return nil, false
+		}
+		if child.kind == .Operator {
+			continue
+		}
+		if value_count >= BODY_KIDS {
+			return nil, false
+		}
+		values[value_count] = kids[i]
+		value_count += 1
+	}
+	if node.kind == .Do_Body && value_count != 1 {
+		return nil, false
+	}
+	tree := make([]semantic.Body_Stmt, value_count, state.allocator)
+	if value_count > 0 && tree == nil {
+		state.error = .Capacity
+		return nil, false
+	}
+	if append(&walker.blocks, tree) != 1 {
+		if tree != nil {
+			delete(tree, state.allocator)
+		}
+		state.error = .Capacity
+		return nil, false
+	}
+	for i := 0; i < value_count; i += 1 {
+		if !body_walk_single(walker, active, values[i], &tree[i], true) {
+			return nil, false
+		}
+	}
+	return tree, true
+}
+
+// Checks one `if` statement: the initializer declares in the
+// statement scope, the condition answers check_if, and both
+// branches walk for findings and completion. Anything outside
+// plain initializers, value conditions, and block, do, or
+// chained-conditional branches keeps the unchecked path.
+body_check_if :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.Node_ID, stmt: ^semantic.Body_Stmt) {
+	state := walker.state
+	stmt^ = semantic.Body_Stmt{kind = .Plain}
+	node, node_ok := check_at(active, id)
+	if !node_ok {
+		return
+	}
+	if node.kind != .If_Statement {
+		return
+	}
+	kids: [BODY_KIDS]syntax.Node_ID
+	count := body_child_ids(active, id, kids[:])
+	if count < 0 {
+		return
+	}
+	initializer: syntax.Node_ID
+	condition: syntax.Node_ID
+	then_branch: syntax.Node_ID
+	alternative: syntax.Node_ID
+	for i := 0; i < count; i += 1 {
+		child, child_ok := check_at(active, kids[i])
+		if !child_ok {
+			return
+		}
+		#partial switch child.kind {
+		case .Operator:
+		case .Condition:
+			if condition != 0 {
+				return
+			}
+			condition = kids[i]
+		case .Block_Statement, .Do_Body, .If_Statement, .When_Statement:
+			if child.kind == .Block_Statement || child.kind == .Do_Body {
+				if then_branch == 0 {
+					then_branch = kids[i]
+				} else if alternative == 0 {
+					alternative = kids[i]
+				} else {
+					return
+				}
+			} else if alternative == 0 {
+				alternative = kids[i]
+			} else {
+				return
+			}
+		case:
+			if initializer != 0 {
+				return
+			}
+			initializer = kids[i]
+		}
+	}
+	if condition == 0 || then_branch == 0 {
+		return
+	}
+	saved_scope := walker.scope
+	saved_declared := len(walker.declared)
+	if !body_open_scope(walker) {
+		return
+	}
+	state.scope = walker.scope
+	done := false
+	defer if !done {
+		walker.scope = saved_scope
+		state.scope = saved_scope
+		if len(walker.declared) > saved_declared {
+			resize(&walker.declared, saved_declared)
+		}
+	}
+	if initializer != 0 {
+		init_node, init_ok := check_at(active, initializer)
+		if !init_ok {
+			return
+		}
+		#partial switch init_node.kind {
+		case .Local_Declaration:
+			body_check_local(walker, active, initializer)
+		case .Assignment_Statement:
+			body_check_assign(walker, active, initializer)
+		case .Expression_Statement:
+			body_check_expr(walker, active, initializer)
+		case:
+			return
+		}
+		if state.error != .None {
+			return
+		}
+	}
+	value := body_condition_value(walker, active, condition)
+	if value == 0 {
+		return
+	}
+	if !body_check_if_condition(walker, active, value) {
+		return
+	}
+	then_body, then_ok := body_walk_branch(walker, active, then_branch, false)
+	if state.error != .None {
+		return
+	}
+	if !then_ok {
+		return
+	}
+	else_body: []semantic.Body_Stmt
+	if alternative != 0 {
+		alt_node, alt_ok := check_at(active, alternative)
+		if !alt_ok {
+			return
+		}
+		if alt_node.kind == .If_Statement || alt_node.kind == .When_Statement {
+			branch := make([]semantic.Body_Stmt, 1, state.allocator)
+			if branch == nil {
+				state.error = .Capacity
+				return
+			}
+			if append(&walker.blocks, branch) != 1 {
+				delete(branch, state.allocator)
+				state.error = .Capacity
+				return
+			}
+			if !body_walk_single(walker, active, alternative, &branch[0], true) {
+				return
+			}
+			else_body = branch
+		} else {
+			branch, branch_ok := body_walk_branch(walker, active, alternative, false)
+			if state.error != .None {
+				return
+			}
+			if !branch_ok {
+				return
+			}
+			else_body = branch
+		}
+	}
+	stmt^ = semantic.Body_Stmt{kind = .If, then_body = then_body, else_body = else_body}
+	walker.scope = saved_scope
+	state.scope = saved_scope
+	if len(walker.declared) > saved_declared {
+		resize(&walker.declared, saved_declared)
+	}
+	done = true
+}
+
+// Checks one `when` statement: the condition answers check_when
+// and folds to its branch. Only the taken branch walks, in the
+// enclosing scope so its declarations stay visible; anything
+// untaken stays unchecked. Anything outside a value condition
+// and block, do, or chained-conditional branches keeps the
+// unchecked path.
+body_check_when :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.Node_ID, stmt: ^semantic.Body_Stmt) {
+	state := walker.state
+	stmt^ = semantic.Body_Stmt{kind = .Plain}
+	node, node_ok := check_at(active, id)
+	if !node_ok {
+		return
+	}
+	if node.kind != .When_Statement {
+		return
+	}
+	kids: [BODY_KIDS]syntax.Node_ID
+	count := body_child_ids(active, id, kids[:])
+	if count < 0 {
+		return
+	}
+	condition: syntax.Node_ID
+	then_branch: syntax.Node_ID
+	alternative: syntax.Node_ID
+	for i := 0; i < count; i += 1 {
+		child, child_ok := check_at(active, kids[i])
+		if !child_ok {
+			return
+		}
+		#partial switch child.kind {
+		case .Operator:
+		case .Condition:
+			if condition != 0 {
+				return
+			}
+			condition = kids[i]
+		case .Block_Statement, .Do_Body:
+			if then_branch == 0 {
+				then_branch = kids[i]
+			} else if alternative == 0 {
+				alternative = kids[i]
+			} else {
+				return
+			}
+		case .If_Statement, .When_Statement:
+			if alternative == 0 {
+				alternative = kids[i]
+			} else {
+				return
+			}
+		case:
+			return
+		}
+	}
+	if condition == 0 || then_branch == 0 {
+		return
+	}
+	value := body_condition_value(walker, active, condition)
+	if value == 0 {
+		return
+	}
+	evaluated := check_eval(state, value, walker.scratch)
+	if !body_fold_value(walker, evaluated) {
+		return
+	}
+	value_node, value_ok := check_at(active, value)
+	if !value_ok {
+		return
+	}
+	found, when_error := semantic.check_when(state.artifact, evaluated.operand, value_node.span, state.description, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	if !body_fold_report(walker, found, when_error) {
+		return
+	}
+	if !check_drain(state, found) {
+		return
+	}
+	taken, taken_error := semantic.check_when_taken(state.artifact, evaluated.operand, state.description)
+	if taken_error != .None {
+		return
+	}
+	if taken == .Unknown {
+		return
+	}
+	take_then := taken == .True
+	branch_id := then_branch
+	if !take_then {
+		if alternative == 0 {
+			stmt^ = semantic.Body_Stmt{kind = .When, taken = taken}
+			return
+		}
+		branch_id = alternative
+	}
+	branch_node, branch_ok := check_at(active, branch_id)
+	if !branch_ok {
+		return
+	}
+	taken_body: []semantic.Body_Stmt
+	if branch_node.kind == .If_Statement || branch_node.kind == .When_Statement {
+		chain := make([]semantic.Body_Stmt, 1, state.allocator)
+		if chain == nil {
+			state.error = .Capacity
+			return
+		}
+		if append(&walker.blocks, chain) != 1 {
+			delete(chain, state.allocator)
+			state.error = .Capacity
+			return
+		}
+		if !body_walk_single(walker, active, branch_id, &chain[0], true) {
+			return
+		}
+		taken_body = chain
+	} else {
+		walked, walked_ok := body_walk_branch(walker, active, branch_id, true)
+		if state.error != .None {
+			return
+		}
+		if !walked_ok {
+			return
+		}
+		taken_body = walked
+	}
+	if take_then {
+		stmt^ = semantic.Body_Stmt{kind = .When, taken = taken, then_body = taken_body}
+	} else {
+		stmt^ = semantic.Body_Stmt{kind = .When, taken = taken, else_body = taken_body}
+	}
+}
+
+// Answers one condition's value node. Anything outside a single
+// value expression fails.
+body_condition_value :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.Node_ID) -> syntax.Node_ID {
+	kids: [BODY_KIDS]syntax.Node_ID
+	count := body_child_ids(active, id, kids[:])
+	if count < 0 {
+		return 0
+	}
+	value: syntax.Node_ID
+	for i := 0; i < count; i += 1 {
+		child, child_ok := check_at(active, kids[i])
+		if !child_ok {
+			return 0
+		}
+		if child.kind == .Operator {
+			continue
+		}
+		items: [BODY_KIDS]syntax.Node_ID
+		item_count := body_expr_ids(active, kids[i], items[:])
+		if item_count != 1 {
+			return 0
+		}
+		if value != 0 {
+			return 0
+		}
+		value = items[0]
+	}
+	return value
+}
+
+// Checks one `if` condition value through check_if at the value
+// span. Evaluation failures skip the statement; deferred and
+// poisoned values conclude it.
+body_check_if_condition :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.Node_ID) -> bool {
+	state := walker.state
+	evaluated := check_eval(state, id, walker.scratch)
+	if !body_fold_value(walker, evaluated) {
+		return false
+	}
+	value_node, value_ok := check_at(active, id)
+	if !value_ok {
+		return false
+	}
+	found, if_error := semantic.check_if(state.artifact, evaluated.operand, value_node.span, state.description, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	if !body_fold_report(walker, found, if_error) {
+		return false
+	}
+	if !check_drain(state, found) {
+		return false
+	}
+	return true
 }
 
 // Checks one return statement's values for findings. Arity against

@@ -28,6 +28,31 @@ check_if :: proc(artifact: Artifact, condition: Operand, span: source.Span, desc
 	return drained(&state)
 }
 
+// Folds one evaluated `when` condition to its branch: true or
+// false for constant booleans, unknown otherwise. Failures and
+// non-constant or non-boolean operands fold unknown; check_when
+// already reported those. Borrows nothing and retains nothing.
+@(require_results)
+check_when_taken :: proc(artifact: Artifact, condition: Operand, description: target.Description) -> (taken: Body_When, error: Error) {
+	side, side_error := classify(artifact, condition, description)
+	if side_error != .None {
+		return .Unknown, side_error
+	}
+	if side.constant == 0 {
+		return .Unknown, .None
+	}
+	if side.class != .Bool && side.class != .Untyped_Bool {
+		return .Unknown, .None
+	}
+	if side.has_text && side.text == "true" {
+		return .True, .None
+	}
+	if side.has_text && side.text == "false" {
+		return .False, .None
+	}
+	return .Unknown, .None
+}
+
 // Checks a `when` condition: a constant boolean value. The domain
 // reports before constantness, matching the reference: a
 // non-constant non-boolean reports the domain, while only a

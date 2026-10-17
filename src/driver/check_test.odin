@@ -543,15 +543,162 @@ body_void_procedures_need_no_return :: proc(t: ^testing.T) {
 }
 
 @(test)
-body_control_flow_stays_unchecked :: proc(t: ^testing.T) {
+body_if_else_completes_clean :: proc(t: ^testing.T) {
 	c: check_case
 	result, ok := check_source(t, &c, "package main\nf :: proc(c: bool) -> int {\nif c {\nreturn 1\n} else {\nreturn 2\n}\n}\n")
 	if !ok {
 		return
 	}
 	testing.expect_value(t, result.error, Check_Error.None)
-	testing.expect_value(t, result.skipped, 1)
+	testing.expect_value(t, result.skipped, 0)
 	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+body_if_bad_condition_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nf :: proc() {\nif 1 {\n}\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM019")
+	testing.expect_value(t, c.messages[0].message, "Non-boolean condition in 'if' statement")
+}
+
+@(test)
+body_if_branch_error_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nf :: proc(c: bool) {\nif c {\nreturn foo\n}\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM025")
+}
+
+@(test)
+body_if_locals_stay_in_branches :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nf :: proc(c: bool) {\nif c {\nx := 1\n_ = x\n}\n_ = x\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM025")
+}
+
+@(test)
+body_if_initializer_reaches_branches :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nf :: proc(a: int) {\nif x := a + 1; x > 0 {\n_ = x\n}\n_ = x\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM025")
+}
+
+@(test)
+body_when_taken_leaks_declarations :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nf :: proc() {\nwhen true {\nx := 1\n_ = x\n}\n_ = x\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.skipped, 0)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+body_when_untaken_hides_declarations :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nf :: proc() {\nwhen false {\nx := 1\n_ = x\n}\n_ = x\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM025")
+}
+
+@(test)
+body_when_untaken_skips_contents :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nf :: proc() {\nwhen false {\nreturn foo\n}\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.skipped, 0)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+body_when_bad_condition_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nf :: proc() {\nwhen 1 {\n}\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM019")
+	testing.expect_value(t, c.messages[0].message, "Non-boolean condition in 'when' statement")
+}
+
+@(test)
+body_when_nonconstant_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nf :: proc(c: bool) {\nwhen c {\n}\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM019")
+	testing.expect_value(t, c.messages[0].message, "Non-constant condition in 'when' statement")
+}
+
+@(test)
+body_when_taken_return_completes :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nf :: proc(c: bool) -> int {\nwhen true {\nreturn 1\n}\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.skipped, 0)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+body_when_untaken_return_missing :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nf :: proc(c: bool) -> int {\nwhen false {\nreturn 1\n}\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM023")
+}
+
+@(test)
+body_if_missing_else_missing_return :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nf :: proc(c: bool) -> int {\nif c {\nreturn 1\n}\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM023")
 }
 
 @(test)

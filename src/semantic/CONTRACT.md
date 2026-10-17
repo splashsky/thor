@@ -226,7 +226,9 @@ Return checking borrows operands and caller diagnostic buffers for
 the call and retains nothing.
 
 Conditions check boolean domains, with `when` additionally requiring
-constant values. Condition violations report `SEM019`. Loops iterate
+constant values; evaluated conditions fold to the taken branch,
+unknown unless a constant boolean. Condition violations report
+`SEM019`. Loops iterate
 arrays, slices, strings, and maps behind one pointer dereference,
 answering value/index or key/value types for one or two variables,
 with arity reporting before iterability. Loop violations report

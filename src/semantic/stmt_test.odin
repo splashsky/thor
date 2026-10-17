@@ -47,6 +47,22 @@ unreachable_return_reports :: proc(t: ^testing.T) {
 }
 
 @(test)
+when_taken_folds_constant_booleans :: proc(t: ^testing.T) {
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	truth, truth_error := check_when_taken(artifact, Operand{constant = operator_bool_const(t, artifact, 0, true)}, stmt_description())
+	testing.expect_value(t, truth_error, Error.None)
+	testing.expect_value(t, truth, Body_When.True)
+	falsity, falsity_error := check_when_taken(artifact, Operand{constant = operator_bool_const(t, artifact, 0, false)}, stmt_description())
+	testing.expect_value(t, falsity_error, Error.None)
+	testing.expect_value(t, falsity, Body_When.False)
+	plain, plain_error := check_when_taken(artifact, Operand{constant = operator_const(t, artifact, 0, "1")}, stmt_description())
+	testing.expect_value(t, plain_error, Error.None)
+	testing.expect_value(t, plain, Body_When.Unknown)
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
 defer_declaration_reports :: proc(t: ^testing.T) {
 	diagnostics: stmt_case
 	found, check_error := check_defer_declaration({}, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
