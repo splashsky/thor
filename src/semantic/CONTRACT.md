@@ -151,6 +151,14 @@ pairwise with the shared rules. Return violations report `SEM018`.
 Return checking borrows operands and caller diagnostic buffers for
 the call and retains nothing.
 
+Conditions check boolean domains, with `when` additionally requiring
+constant values. Condition violations report `SEM019`. Loops iterate
+arrays, slices, strings, and maps behind one pointer dereference,
+answering value/index or key/value types for one or two variables,
+with arity reporting before iterability. Loop violations report
+`SEM020`. Statement checking borrows operands and caller diagnostic
+buffers for the call and retains nothing.
+
 Allowed dependencies are defined in `config/architecture.json`. Public additions
 must update this contract, declare allocation and lifetime rules, and include
 focused producer/consumer tests. Internal declarations are package-private.

@@ -22,6 +22,175 @@ stmt_value :: proc(t: ^testing.T, artifact: Artifact, text: string) -> Declare_V
 }
 
 @(test)
+fors_iterate_arrays :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	int_type := operator_int(t, artifact, true, 0)
+	trio, _ := artifact_array(artifact, int_type, 3)
+	reference, _ := artifact_pointer(artifact, trio)
+	if int_type == 0 || trio == 0 || reference == 0 {
+		return
+	}
+	diagnostics: stmt_case
+	types := [?]Type_ID{0, 0}
+	found, check_error := check_for_in(artifact, Operand{type = trio}, {}, 1, {}, stmt_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:], types[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 0)
+	first_equal, _ := types_equal(artifact, types[0], int_type)
+	testing.expect_value(t, first_equal, true)
+	second_equal, _ := types_equal(artifact, types[1], int_type)
+	testing.expect_value(t, second_equal, true)
+	pointed_diagnostics: stmt_case
+	pointed_types := [?]Type_ID{0, 0}
+	pointed_found, pointed_error := check_for_in(artifact, Operand{type = reference}, {}, 2, {}, stmt_description(), scratch, pointed_diagnostics.messages[:], pointed_diagnostics.labels[:], pointed_diagnostics.text[:], pointed_types[:])
+	testing.expect_value(t, pointed_error, Error.None)
+	testing.expect_value(t, pointed_found, 0)
+	pointed_equal, _ := types_equal(artifact, pointed_types[0], int_type)
+	testing.expect_value(t, pointed_equal, true)
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+fors_iterate_maps_and_strings :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	int_type := operator_int(t, artifact, true, 0)
+	i32 := operator_int(t, artifact, true, 32)
+	string_type := operator_string(t, artifact)
+	table, _ := artifact_map(artifact, string_type, int_type)
+	if int_type == 0 || i32 == 0 || string_type == 0 || table == 0 {
+		return
+	}
+	diagnostics: stmt_case
+	types := [?]Type_ID{0, 0}
+	found, check_error := check_for_in(artifact, Operand{type = table}, {}, 1, {}, stmt_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:], types[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 0)
+	testing.expect_value(t, types[0], string_type)
+	keyed_diagnostics: stmt_case
+	keyed_types := [?]Type_ID{0, 0}
+	keyed_found, keyed_error := check_for_in(artifact, Operand{type = table}, {}, 2, {}, stmt_description(), scratch, keyed_diagnostics.messages[:], keyed_diagnostics.labels[:], keyed_diagnostics.text[:], keyed_types[:])
+	testing.expect_value(t, keyed_error, Error.None)
+	testing.expect_value(t, keyed_found, 0)
+	testing.expect_value(t, keyed_types[0], string_type)
+	keyed_equal, _ := types_equal(artifact, keyed_types[1], int_type)
+	testing.expect_value(t, keyed_equal, true)
+	word_diagnostics: stmt_case
+	word_types := [?]Type_ID{0, 0}
+	word_found, word_error := check_for_in(artifact, Operand{type = string_type}, {}, 2, {}, stmt_description(), scratch, word_diagnostics.messages[:], word_diagnostics.labels[:], word_diagnostics.text[:], word_types[:])
+	testing.expect_value(t, word_error, Error.None)
+	testing.expect_value(t, word_found, 0)
+	word_info, _ := type_info(artifact, word_types[0])
+	testing.expect_value(t, word_info.kind, Type_Kind.Distinct)
+	word_equal, _ := types_equal(artifact, word_info.elem_a, i32)
+	testing.expect_value(t, word_equal, true)
+	index_equal, _ := types_equal(artifact, word_types[1], int_type)
+	testing.expect_value(t, index_equal, true)
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+fors_reject_bad_headers :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	diagnostics: stmt_case
+	types := [?]Type_ID{0, 0}
+	found, check_error := check_for_in(artifact, Operand{constant = operator_const(t, artifact, 0, "5")}, {}, 1, {}, stmt_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:], types[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM020")
+	testing.expect_value(t, diagnostics.messages[0].message, "Cannot iterate over '5' of type 'untyped integer'.")
+	testing.expect_value(t, types[0], Type_ID(0))
+	crowded_diagnostics: stmt_case
+	crowded_types := [?]Type_ID{0, 0}
+	crowded_found, crowded_error := check_for_in(artifact, Operand{constant = operator_const(t, artifact, 0, "5")}, {}, 3, {}, stmt_description(), scratch, crowded_diagnostics.messages[:], crowded_diagnostics.labels[:], crowded_diagnostics.text[:], crowded_types[:])
+	testing.expect_value(t, crowded_error, Error.None)
+	testing.expect_value(t, crowded_found, 2)
+	testing.expect_value(t, crowded_diagnostics.messages[0].message, "Expected a maximum of 2 identifiers, got 3.")
+	testing.expect_value(t, crowded_diagnostics.messages[1].message, "Cannot iterate over '5' of type 'untyped integer'.")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+fors_check_conditions :: proc(t: ^testing.T) {
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	boolean := operator_bool(t, artifact)
+	if boolean == 0 {
+		return
+	}
+	diagnostics: stmt_case
+	found, check_error := check_for_cond(artifact, Operand{type = boolean}, {}, stmt_description(), diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 0)
+	counted_diagnostics: stmt_case
+	counted_found, counted_error := check_for_cond(artifact, Operand{constant = operator_const(t, artifact, 0, "1")}, {}, stmt_description(), counted_diagnostics.messages[:], counted_diagnostics.labels[:], counted_diagnostics.text[:])
+	testing.expect_value(t, counted_error, Error.None)
+	testing.expect_value(t, counted_found, 1)
+	testing.expect_value(t, counted_diagnostics.messages[0].code, "SEM020")
+	testing.expect_value(t, counted_diagnostics.messages[0].message, "Non-boolean condition in 'for' statement.")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+ifs_check_conditions :: proc(t: ^testing.T) {
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	boolean := operator_bool(t, artifact)
+	if boolean == 0 {
+		return
+	}
+	diagnostics: stmt_case
+	flowing_found, flowing_error := check_if(artifact, Operand{type = boolean}, {}, stmt_description(), diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, flowing_error, Error.None)
+	testing.expect_value(t, flowing_found, 0)
+	held_diagnostics: stmt_case
+	held_found, held_error := check_if(artifact, Operand{constant = operator_bool_const(t, artifact, 0, true)}, {}, stmt_description(), held_diagnostics.messages[:], held_diagnostics.labels[:], held_diagnostics.text[:])
+	testing.expect_value(t, held_error, Error.None)
+	testing.expect_value(t, held_found, 0)
+	counted_diagnostics: stmt_case
+	counted_found, counted_error := check_if(artifact, Operand{constant = operator_const(t, artifact, 0, "1")}, {}, stmt_description(), counted_diagnostics.messages[:], counted_diagnostics.labels[:], counted_diagnostics.text[:])
+	testing.expect_value(t, counted_error, Error.None)
+	testing.expect_value(t, counted_found, 1)
+	testing.expect_value(t, counted_diagnostics.messages[0].code, "SEM019")
+	testing.expect_value(t, counted_diagnostics.messages[0].message, "Non-boolean condition in 'if' statement.")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+whens_check_conditions :: proc(t: ^testing.T) {
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	boolean := operator_bool(t, artifact)
+	if boolean == 0 {
+		return
+	}
+	diagnostics: stmt_case
+	held_found, held_error := check_when(artifact, Operand{constant = operator_bool_const(t, artifact, 0, true)}, {}, stmt_description(), diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, held_error, Error.None)
+	testing.expect_value(t, held_found, 0)
+	typed_diagnostics: stmt_case
+	typed_found, typed_error := check_when(artifact, Operand{type = boolean, constant = operator_bool_const(t, artifact, boolean, true)}, {}, stmt_description(), typed_diagnostics.messages[:], typed_diagnostics.labels[:], typed_diagnostics.text[:])
+	testing.expect_value(t, typed_error, Error.None)
+	testing.expect_value(t, typed_found, 0)
+	flowing_diagnostics: stmt_case
+	flowing_found, flowing_error := check_when(artifact, Operand{type = boolean}, {}, stmt_description(), flowing_diagnostics.messages[:], flowing_diagnostics.labels[:], flowing_diagnostics.text[:])
+	testing.expect_value(t, flowing_error, Error.None)
+	testing.expect_value(t, flowing_found, 1)
+	testing.expect_value(t, flowing_diagnostics.messages[0].code, "SEM019")
+	testing.expect_value(t, flowing_diagnostics.messages[0].message, "Non-constant condition in 'when' statement.")
+	counted_diagnostics: stmt_case
+	counted_found, counted_error := check_when(artifact, Operand{constant = operator_const(t, artifact, 0, "1")}, {}, stmt_description(), counted_diagnostics.messages[:], counted_diagnostics.labels[:], counted_diagnostics.text[:])
+	testing.expect_value(t, counted_error, Error.None)
+	testing.expect_value(t, counted_found, 1)
+	testing.expect_value(t, counted_diagnostics.messages[0].message, "Non-boolean condition in 'when' statement.")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
 returns_match_results :: proc(t: ^testing.T) {
 	scratch := context.allocator
 	artifact, _ := create_artifact(context.allocator)

@@ -14,6 +14,149 @@ import "core:mem"
 // The void-call-as-value rule belongs with expression checking and
 // stays open.
 
+// Checks an `if` condition: any boolean value, constant or not.
+@(require_results)
+check_if :: proc(artifact: Artifact, condition: Operand, span: source.Span, description: target.Description, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	side, side_error := classify(artifact, condition, description)
+	if side_error != .None {
+		return state.diagnostics, side_error
+	}
+	if side.class != .Bool && side.class != .Untyped_Bool {
+		emit_nonboolean_if(&state, span)
+	}
+	return drained(&state)
+}
+
+// Checks a `when` condition: a constant boolean value. Constantness
+// reports before the domain, matching the reference.
+@(require_results)
+check_when :: proc(artifact: Artifact, condition: Operand, span: source.Span, description: target.Description, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	side, side_error := classify(artifact, condition, description)
+	if side_error != .None {
+		return state.diagnostics, side_error
+	}
+	if side.constant == 0 {
+		emit_nonconstant_when(&state, span)
+		return drained(&state)
+	}
+	if side.class != .Bool && side.class != .Untyped_Bool {
+		emit_nonboolean_when(&state, span)
+	}
+	return drained(&state)
+}
+
+// Checks a `for-in` header: one or two loop variables bind the value
+// and index types of an array, slice, string, or map, or the key and
+// value types of a map, answered through types_out. Ranges have no
+// expression representation yet. Arity reports before iterability,
+// matching the reference.
+@(require_results)
+check_for_in :: proc(artifact: Artifact, iterable: Operand, span: source.Span, var_count: int, extra_span: source.Span, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8, types_out: []Type_ID) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	if len(types_out) < 2 {
+		return 0, .Too_Small
+	}
+	if var_count < 1 {
+		return 0, .Invalid_Kind
+	}
+	types_out[0] = 0
+	types_out[1] = 0
+	arity_ok := true
+	if var_count > 2 {
+		arity_ok = false
+		emit_loop_arity(&state, extra_span, var_count)
+	}
+	side, side_error := classify(artifact, iterable, description)
+	if side_error != .None {
+		return state.diagnostics, side_error
+	}
+	base, base_ok := loop_target(artifact, side)
+	if !base_ok {
+		emit_cannot_iterate(&state, span, side, scratch)
+		return drained(&state)
+	}
+	if !arity_ok {
+		return drained(&state)
+	}
+	if base.kind == .Map {
+		types_out[0] = base.elem_a
+		types_out[1] = base.elem_b
+		return drained(&state)
+	}
+	value := base.elem_a
+	if base.kind == .String {
+		integer, integer_error := artifact_integer(artifact, true, 32)
+		if integer_error != .None {
+			return state.diagnostics, integer_error
+		}
+		rune, rune_error := artifact_distinct(artifact, integer)
+		if rune_error != .None {
+			return state.diagnostics, rune_error
+		}
+		value = rune
+	}
+	index, index_error := artifact_integer(artifact, true, 0)
+	if index_error != .None {
+		return state.diagnostics, index_error
+	}
+	types_out[0] = value
+	types_out[1] = index
+	return drained(&state)
+}
+
+// Resolves an iterable base behind one optional pointer dereference:
+// arrays, slices, strings, and maps iterate; anything else does not.
+@(private="package", require_results)
+loop_target :: proc(artifact: Artifact, side: Side) -> (Type_Info, bool) {
+	if side.type == 0 {
+		return {}, false
+	}
+	canonical, canonical_error := type_identity(artifact, side.type)
+	if canonical_error != .None {
+		return {}, false
+	}
+	info, info_error := type_info(artifact, canonical)
+	if info_error != .None {
+		return {}, false
+	}
+	if info.kind == .Pointer {
+		element, element_error := type_identity(artifact, info.elem_a)
+		if element_error != .None {
+			return {}, false
+		}
+		pointed, pointed_error := type_info(artifact, element)
+		if pointed_error != .None {
+			return {}, false
+		}
+		#partial switch pointed.kind {
+		case .Array, .Slice, .String, .Map:
+			return pointed, true
+		}
+		return {}, false
+	}
+	#partial switch info.kind {
+	case .Array, .Slice, .String, .Map:
+		return info, true
+	}
+	return {}, false
+}
+
+// Checks a `for` condition: any boolean value, constant or not.
+@(require_results)
+check_for_cond :: proc(artifact: Artifact, condition: Operand, span: source.Span, description: target.Description, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	side, side_error := classify(artifact, condition, description)
+	if side_error != .None {
+		return state.diagnostics, side_error
+	}
+	if side.class != .Bool && side.class != .Untyped_Bool {
+		emit_nonboolean_for(&state, span)
+	}
+	return drained(&state)
+}
+
 // Checks one return statement. The named flag tells whether the
 // procedure's results are named, which bare returns fill.
 @(require_results)
@@ -71,6 +214,37 @@ check_return :: proc(artifact: Artifact, results: []Type_ID, named: bool, values
 		}
 	}
 	return drained(&state)
+}
+
+// SEM019 emitters: condition violations.
+@(private="package")
+emit_nonboolean_if :: proc(state: ^name_check_state, span: source.Span) {
+	message, message_ok := compose_message(state, "Non-boolean condition in 'if' statement.", "", "")
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM019", .Error, span, message, nil, nil, "Use a boolean condition."})
+}
+
+@(private="package")
+emit_nonconstant_when :: proc(state: ^name_check_state, span: source.Span) {
+	message, message_ok := compose_message(state, "Non-constant condition in 'when' statement.", "", "")
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM019", .Error, span, message, nil, nil, "Use a compile-time known condition."})
+}
+
+@(private="package")
+emit_nonboolean_when :: proc(state: ^name_check_state, span: source.Span) {
+	message, message_ok := compose_message(state, "Non-boolean condition in 'when' statement.", "", "")
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM019", .Error, span, message, nil, nil, "Use a boolean condition."})
 }
 
 // SEM018 emitters: return violations.
@@ -195,4 +369,84 @@ emit_return_truncated :: proc(state: ^name_check_state, span: source.Span, shown
 		return
 	}
 	append_message(state, diagnostic.Message{"SEM018", .Error, span, message, nil, nil, "Return a whole value for the result type."})
+}
+
+// SEM020 emitters: loop violations.
+@(private="package")
+emit_nonboolean_for :: proc(state: ^name_check_state, span: source.Span) {
+	message, message_ok := compose_message(state, "Non-boolean condition in 'for' statement.", "", "")
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM020", .Error, span, message, nil, nil, "Use a boolean condition."})
+}
+
+@(private="package")
+emit_cannot_iterate :: proc(state: ^name_check_state, span: source.Span, side: Side, scratch: mem.Allocator) {
+	value, value_ok := cast_value(side, scratch)
+	if !value_ok {
+		state.exhausted = true
+		return
+	}
+	message, message_ok := compose_cannot_iterate(state, value, domain_name(side))
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM020", .Error, span, message, nil, nil, "Iterate over an array, slice, map, string, or range."})
+}
+
+@(private="package", require_results)
+compose_cannot_iterate :: proc(state: ^name_check_state, value, domain: string) -> (string, bool) {
+	before := "Cannot iterate over "
+	middle := " of type '"
+	after := "'."
+	need := len(before) + len(value) + len(middle) + len(domain) + len(after)
+	if state.text_used + need > len(state.text) {
+		return "", false
+	}
+	at := state.text_used
+	copy(state.text[at:], before)
+	at += len(before)
+	copy(state.text[at:], value)
+	at += len(value)
+	copy(state.text[at:], middle)
+	at += len(middle)
+	copy(state.text[at:], domain)
+	at += len(domain)
+	copy(state.text[at:], after)
+	at += len(after)
+	state.text_used = at
+	return string(state.text[at - need:at]), true
+}
+
+@(private="package")
+emit_loop_arity :: proc(state: ^name_check_state, span: source.Span, count: int) {
+	digits: [32]u8
+	message, message_ok := compose_loop_arity(state, render_u64(u64(count), digits[:]))
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM020", .Error, span, message, nil, nil, "Use one or two loop variables."})
+}
+
+@(private="package", require_results)
+compose_loop_arity :: proc(state: ^name_check_state, count: string) -> (string, bool) {
+	before := "Expected a maximum of 2 identifiers, got "
+	after := "."
+	need := len(before) + len(count) + len(after)
+	if state.text_used + need > len(state.text) {
+		return "", false
+	}
+	at := state.text_used
+	copy(state.text[at:], before)
+	at += len(before)
+	copy(state.text[at:], count)
+	at += len(count)
+	copy(state.text[at:], after)
+	at += len(after)
+	state.text_used = at
+	return string(state.text[at - need:at]), true
 }

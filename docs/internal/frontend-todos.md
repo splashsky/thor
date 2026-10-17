@@ -233,8 +233,12 @@ element or fresh-array results under `SEM011`. Three swizzle tests;
 semantic suite 117/117. Return slice done in `return-checking.md`
 and `src/semantic/stmt.odin`: arity with the single-value tail, bare
 returns for named results, and pairwise conversion with `SEM018`
-violations. Five return tests; semantic suite 122/122. Statements
-stay open.
+violations. Five return tests; semantic suite 122/122. Condition
+and loop slice done in `statement-checking.md` and
+`src/semantic/stmt.odin`: boolean `if`/`for` conditions, constant
+`when` conditions, iteration types with `rune`, ordered header
+diagnostics, and `SEM019`/`SEM020` violations. Six statement tests;
+semantic suite 128/128. Switches, branches, and defers stay open.
 
 - [ ] Check expression types, operators, implicit conversions, selectors,
   addressability, dereference, index/slice/matrix operations, casts/transmutes,
