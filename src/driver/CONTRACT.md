@@ -96,9 +96,12 @@ through the semantic switch entry with duplicates and extra
 defaults reported there, fallthrough keeps only non-final cases
 open, and type switches stay silent. A switch completes only
 with a default and every case completing. Labeled statements
-declare the label, report repeats, and walk the attached loop,
-switch, or conditional with the label pushed; other attachments
-keep the unchecked path. Labeled breaks and continues resolve
+declare the label, report repeats and blank names, and walk the
+attached loop, switch, conditional, or block with the label
+pushed; other attachments keep the unchecked path. A labeled
+block walks in a child scope, so its declarations stay inside,
+and it never diverges the outer walk: statements after the block
+always run again. Labeled breaks and continues resolve
 against the enclosing labels first, then scope names, and
 diverge on success. Branch statement trees accumulate in
 walk-owned storage for completion.
