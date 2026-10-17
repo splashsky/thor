@@ -8812,6 +8812,14 @@
       }
     },
     {
+      "id": "label_procedure_nested_clean",
+      "category": "procedures",
+      "path": "cases/label_procedure_nested_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
       "id": "switch_case_type_operand",
       "category": "switch_statement_rejection",
       "path": "cases/switch_case_type_operand",
