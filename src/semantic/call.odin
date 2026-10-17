@@ -42,119 +42,171 @@ check_call :: proc(artifact: Artifact, callee: Type_ID, name: string, args: []Ca
 		emit_not_callable(&state, span)
 		return {}, drained(&state)
 	}
-	_, ok := match_call_arguments(artifact, info, name, args, span, param_spellings, description, scratch, &state)
-	if !ok {
+	outcome := match_call_arguments(artifact, info, name, args, span, param_spellings, description, scratch, &state)
+	if outcome.blocked != 0 || outcome.hard != 0 || outcome.close != 0 {
 		return {}, drained(&state)
 	}
 	return Operand{type = proc_result_type(artifact, info)}, drained(&state)
 }
 
+// One overload candidate supplied by the driver in declaration
+// order. The driver flattens nested groups, renders the signature
+// (`proc` type with defaults and results) and the declaration site
+// (`path(line:col)`), and qualifies the display name with its package.
+// Parameter spellings render the rechecked winner's goal types when
+// the driver knows them.
+Call_Group_Member :: struct {
+	proc_type: Type_ID,
+	name:      string,
+	qualified: string,
+	signature: string,
+	location:  string,
+	params:    []string,
+}
+
 // Calls a procedure group, resolving the unique best overload. A
-// single member checks directly with errors surfacing; multiple
-// members trial silently with rollback, and zero or tied winners fail
-// with the group diagnostic. Duplicate signatures are a declaration
-// error, so ties only arise from genuinely ambiguous arguments.
+// single member checks directly with errors surfacing under the group
+// name; multiple members trial silently with rollback, eliminate
+// binding-blocked candidates, and rank survivors by (hard failures,
+// close failures, score). Zero survivors and hard-tied survivors fail
+// with the no-match diagnostic listing every member, clean-tied
+// survivors fail with the ambiguous diagnostic listing the tie, and a
+// unique survivor rechecks with errors surfacing unless fully clean.
+// Duplicate signatures are a declaration error, so success ties only
+// arise from genuinely ambiguous arguments. The call span locates
+// member diagnostics; the name span locates group diagnostics.
 @(require_results)
-check_call_group :: proc(artifact: Artifact, group: Symbol_ID, args: []Call_Argument, span: source.Span, param_spellings: []string, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (result: Operand, diagnostics: int, error: Error) {
+check_call_group :: proc(artifact: Artifact, name: string, members: []Call_Group_Member, args: []Call_Argument, span, name_span: source.Span, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (result: Operand, diagnostics: int, error: Error) {
 	state := name_check_state{messages = messages, labels = labels, text = text}
-	data, data_error := artifact_data(artifact)
-	if data_error != .None {
-		return {}, state.diagnostics, data_error
-	}
-	if group == 0 || u64(group) > u64(len(data.symbols)) {
-		return {}, state.diagnostics, .Invalid_Symbol
-	}
-	if data.symbols[int(group) - 1].kind != .Procedure_Group {
-		return {}, state.diagnostics, .Invalid_Symbol
-	}
-	candidates := make([dynamic]Type_ID, 0, 4, scratch)
-	defer delete(candidates)
-	if !collect_group_procs(data, group, &candidates, 0) {
-		group_name := member_name(data, data.symbols[int(group) - 1])
-		emit_no_match(&state, span, group_name)
+	if len(members) == 0 {
+		emit_no_match(&state, span, name)
 		return {}, drained(&state)
 	}
-	group_name := member_name(data, data.symbols[int(group) - 1])
-	if len(candidates) == 1 {
-		info, info_error := type_info(artifact, candidates[0])
+	if len(members) == 1 {
+		info, info_error := type_info(artifact, members[0].proc_type)
 		if info_error != .None {
 			return {}, state.diagnostics, info_error
 		}
-		_, ok := match_call_arguments(artifact, info, group_name, args, span, param_spellings, description, scratch, &state)
-		if !ok {
+		if info.kind != .Proc {
+			return {}, state.diagnostics, .Invalid_Symbol
+		}
+		outcome := match_call_arguments(artifact, info, name, args, span, members[0].params, description, scratch, &state)
+		if outcome.blocked != 0 || outcome.hard != 0 || outcome.close != 0 {
 			return {}, drained(&state)
 		}
 		return Operand{type = proc_result_type(artifact, info)}, drained(&state)
 	}
-	best := max(int)
-	winner: Type_ID = 0
-	tied := false
-	for candidate in candidates {
-		info, info_error := type_info(artifact, candidate)
+	trials := make([]Match_Result, len(members), scratch)
+	if trials == nil {
+		return {}, state.diagnostics, .Allocation_Failed
+	}
+	defer delete(trials, scratch)
+	for member, i in members {
+		info, info_error := type_info(artifact, member.proc_type)
 		if info_error != .None {
 			return {}, state.diagnostics, info_error
 		}
-		score, matched := trial_call_arguments(artifact, info, group_name, args, span, description, scratch, &state)
-		if !matched {
-			continue
+		if info.kind != .Proc {
+			return {}, state.diagnostics, .Invalid_Symbol
 		}
-		if score < best {
-			best = score
-			winner = candidate
+		trials[i] = trial_call_arguments(artifact, info, name, args, span, description, scratch, &state)
+	}
+	alive := make([dynamic]int, 0, len(members), scratch)
+	defer delete(alive)
+	for outcome, i in trials {
+		if outcome.blocked == 0 {
+			append(&alive, i)
+		}
+	}
+	if len(alive) == 0 {
+		emit_no_match_multi(&state, name_span, name, members, args, description, scratch, artifact)
+		return {}, drained(&state)
+	}
+	best := alive[0]
+	tied := false
+	for i in alive[1:] {
+		order := compare_trials(trials[i], trials[best])
+		if order < 0 {
+			best = i
 			tied = false
-		} else if score == best {
+		} else if order == 0 {
 			tied = true
 		}
 	}
-	if winner == 0 || tied {
-		emit_no_match(&state, span, group_name)
+	if tied {
+		if trials[best].hard != 0 {
+			emit_no_match_multi(&state, name_span, name, members, args, description, scratch, artifact)
+			return {}, drained(&state)
+		}
+		emit_ambiguous(&state, name_span, name, members, trials, best, args, description, scratch, artifact)
 		return {}, drained(&state)
 	}
-	winner_info, winner_error := type_info(artifact, winner)
+	if trials[best].close != 0 || trials[best].hard != 0 {
+		winner_info, winner_error := type_info(artifact, members[best].proc_type)
+		if winner_error != .None {
+			return {}, state.diagnostics, winner_error
+		}
+		_ = match_call_arguments(artifact, winner_info, name, args, span, members[best].params, description, scratch, &state)
+		return {}, drained(&state)
+	}
+	winner_info, winner_error := type_info(artifact, members[best].proc_type)
 	if winner_error != .None {
 		return {}, state.diagnostics, winner_error
 	}
 	return Operand{type = proc_result_type(artifact, winner_info)}, drained(&state)
 }
 
-// Flattens group members to procedure types in declaration order.
-// Nested groups recurse with a depth cap; exceeding it fails closed.
+// Orders trial outcomes lexicographically: fewer hard failures win,
+// then fewer close failures, then the lower conversion score.
 @(private="package", require_results)
-collect_group_procs :: proc(data: ^Artifact_Data, group: Symbol_ID, candidates: ^[dynamic]Type_ID, depth: int) -> bool {
-	if depth > 32 {
-		return false
+compare_trials :: proc "contextless" (a, b: Match_Result) -> int {
+	if a.hard != b.hard {
+		return -1 if a.hard < b.hard else 1
 	}
-	start := len(candidates)
-	for member in data.group_members {
-		if member.group != group {
-			continue
-		}
-		symbol := data.symbols[int(member.member) - 1]
-		if symbol.kind == .Procedure_Group {
-			if !collect_group_procs(data, member.member, candidates, depth + 1) {
-				return false
-			}
-			continue
-		}
-		if symbol.kind != .Procedure || symbol.type == 0 {
-			return false
-		}
-		append(candidates, symbol.type)
+	if a.close != b.close {
+		return -1 if a.close < b.close else 1
 	}
-	return len(candidates) > start
+	if a.score != b.score {
+		return -1 if a.score < b.score else 1
+	}
+	return 0
+}
+
+// One graded argument match: the conversion score plus the count of
+// blocked bindings (arity, name, and missing violations plus
+// untriable operands), close failures (untyped bool toward integer
+// goals, diagnosed with the legacy shape), and hard failures (every
+// other failed conversion). Clean means no failures of any kind;
+// groups eliminate blocked candidates first, then rank survivors by
+// (hard, close, score).
+Match_Result :: struct {
+	score:   int,
+	close:   int,
+	hard:    int,
+	blocked: int,
+}
+
+// One bound argument outcome: Fits converts cleanly, Close is an
+// untyped bool toward an integer goal, and Fails covers every other
+// failure including binding violations counted by the matcher.
+Arg_Match :: enum {
+	Fits,
+	Close,
+	Fails,
 }
 
 // Matches arguments against parameters in order: extra positionals
 // fail once, unknown and duplicate names fail each, and only the first
 // missing parameter without a default fails. Bound arguments convert
-// toward their parameter type for the score; any diagnostic fails the
-// match. Scores prefer exact types, then same-domain conversion, then
-// cross-domain conversion, with defaulted parameters penalized.
+// toward their parameter type for the score; binding violations block
+// the candidate while conversion failures grade into close and hard
+// counts. Scores prefer exact types, then same-domain conversion,
+// then cross-domain conversion, with defaulted parameters penalized.
 @(private="package", require_results)
-match_call_arguments :: proc(artifact: Artifact, info: Type_Info, name: string, args: []Call_Argument, span: source.Span, param_spellings: []string, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (int, bool) {
+match_call_arguments :: proc(artifact: Artifact, info: Type_Info, name: string, args: []Call_Argument, span: source.Span, param_spellings: []string, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> Match_Result {
 	data, data_error := artifact_data(artifact)
 	if data_error != .None {
-		return 0, false
+		return Match_Result{blocked = 1}
 	}
 	params := make([dynamic]Symbol_ID, 0, len(args) + 1, scratch)
 	defer delete(params)
@@ -168,8 +220,7 @@ match_call_arguments :: proc(artifact: Artifact, info: Type_Info, name: string, 
 	for i in 0..<len(params) {
 		bound[i] = -1
 	}
-	score := 0
-	ok := true
+	outcome: Match_Result
 	positionals := 0
 	for arg in args {
 		if arg.name == "" {
@@ -186,7 +237,7 @@ match_call_arguments :: proc(artifact: Artifact, info: Type_Info, name: string, 
 			if !overflowed {
 				emit_too_many(state, span, name, len(params), positionals)
 				overflowed = true
-				ok = false
+				outcome.blocked += 1
 			}
 			continue
 		}
@@ -206,12 +257,12 @@ match_call_arguments :: proc(artifact: Artifact, info: Type_Info, name: string, 
 		}
 		if target < 0 {
 			emit_unknown_param(state, arg.span, arg.name)
-			ok = false
+			outcome.blocked += 1
 			continue
 		}
 		if bound[target] >= 0 {
 			emit_duplicate_param(state, arg.span, arg.name)
-			ok = false
+			outcome.blocked += 1
 			continue
 		}
 		bound[target] = index
@@ -222,7 +273,7 @@ match_call_arguments :: proc(artifact: Artifact, info: Type_Info, name: string, 
 			continue
 		}
 		if has_param_default(data, params[i]) {
-			score += 1
+			outcome.score += 1
 			continue
 		}
 		if !missing_reported {
@@ -230,7 +281,7 @@ match_call_arguments :: proc(artifact: Artifact, info: Type_Info, name: string, 
 			param_spelling := param_type_spelling(artifact, data, params[i], description)
 			emit_missing_param(state, span, param_name, param_spelling)
 			missing_reported = true
-			ok = false
+			outcome.blocked += 1
 		}
 	}
 	for i in 0..<len(params) {
@@ -239,38 +290,42 @@ match_call_arguments :: proc(artifact: Artifact, info: Type_Info, name: string, 
 		}
 		argument, argument_error := classify(artifact, args[bound[i]].value, description)
 		if argument_error != .None {
-			return 0, false
+			return Match_Result{blocked = 1}
 		}
 		goal_spelling := ""
 		if i < len(param_spellings) {
 			goal_spelling = param_spellings[i]
 		}
-		points, argument_ok := check_call_argument(artifact, data, params[i], argument, args[bound[i]].span, args[bound[i]].spelling, args[bound[i]].folded, goal_spelling, description, scratch, state)
-		score += points
-		if !argument_ok {
-			ok = false
+		points, argument_match := check_call_argument(artifact, data, params[i], argument, args[bound[i]].span, args[bound[i]].spelling, args[bound[i]].folded, goal_spelling, description, scratch, state)
+		outcome.score += points
+		switch argument_match {
+		case .Fits:
+		case .Close:
+			outcome.close += 1
+		case .Fails:
+			outcome.hard += 1
 		}
 	}
-	return score, ok
+	return outcome
 }
 
-// Trials one overload with rollback: diagnostics vanish on failure,
-// and success never emits, so the winner needs no second pass.
+// Trials one overload with rollback: diagnostics vanish unless the
+// match is clean, and clean matches never emit, so a clean winner
+// needs no second pass.
 @(private="package", require_results)
-trial_call_arguments :: proc(artifact: Artifact, info: Type_Info, name: string, args: []Call_Argument, span: source.Span, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (int, bool) {
+trial_call_arguments :: proc(artifact: Artifact, info: Type_Info, name: string, args: []Call_Argument, span: source.Span, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> Match_Result {
 	saved_diagnostics := state.diagnostics
 	saved_labels := state.labels_used
 	saved_text := state.text_used
 	saved_exhausted := state.exhausted
-	score, ok := match_call_arguments(artifact, info, name, args, span, nil, description, scratch, state)
-	if !ok {
+	outcome := match_call_arguments(artifact, info, name, args, span, nil, description, scratch, state)
+	if outcome.blocked != 0 || outcome.close != 0 || outcome.hard != 0 {
 		state.diagnostics = saved_diagnostics
 		state.labels_used = saved_labels
 		state.text_used = saved_text
 		state.exhausted = saved_exhausted
-		return 0, false
 	}
-	return score, true
+	return outcome
 }
 
 // Whether a parameter carries a recorded default value.
@@ -288,11 +343,14 @@ has_param_default :: proc "contextless" (data: ^Artifact_Data, param: Symbol_ID)
 // calls and declarations share these conversion rules while reporting
 // their own diagnostics. Fits carries the overload score; Truncates
 // carries the rendered value; Convert carries the value text and its
-// untyped domain name.
+// untyped domain name. Close is an untyped bool toward an integer
+// goal: diagnosed with the legacy shape like Convert, but ranked
+// closer than hard failures in procedure-group trials.
 Conversion_Kind :: enum {
 	Fits,
 	Truncates,
 	Convert,
+	Close,
 	Assign,
 }
 
@@ -394,6 +452,9 @@ convert_argument :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Type_ID
 		if pinfo.kind == .Boolean {
 			return Conversion{kind = .Fits}, .None
 		}
+		if is_integer_goal(artifact, goal) {
+			return Conversion{kind = .Close, value = argument.text, source = "untyped bool"}, .None
+		}
 		return Conversion{kind = .Convert, value = argument.text, source = "untyped bool"}, .None
 	case .Untyped_String:
 		if pinfo.kind == .String {
@@ -413,40 +474,44 @@ convert_argument :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Type_ID
 // Converts one bound argument toward its parameter type for the
 // score, reporting SEM015 on failure. Untyped failures take the
 // `got` shape, integer overflow the numeric shape with the violated
-// bound, and typed mismatches the procedure-argument tail.
+// bound, untyped bools toward integer goals and enum goals the legacy
+// shape, and typed mismatches the procedure-argument tail.
 @(private="package", require_results)
-check_call_argument :: proc(artifact: Artifact, data: ^Artifact_Data, param: Symbol_ID, argument: Side, span: source.Span, spelling, folded, goal_spelling: string, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (int, bool) {
+check_call_argument :: proc(artifact: Artifact, data: ^Artifact_Data, param: Symbol_ID, argument: Side, span: source.Span, spelling, folded, goal_spelling: string, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (int, Arg_Match) {
 	goal := data.symbols[int(param) - 1].type
 	conversion, conversion_error := convert_argument(artifact, data, goal, argument, description, scratch)
 	if conversion_error != .None {
 		if conversion_error == .Allocation_Failed {
 			state.exhausted = true
 		}
-		return 0, false
+		return 0, .Fails
 	}
 	rendered := type_spelling_or(goal_spelling, artifact, goal, description)
 	switch conversion.kind {
 	case .Fits:
-		return conversion.score, true
+		return conversion.score, .Fits
 	case .Truncates:
 		emit_truncated_arg(state, span, spelling, rendered, conversion.shown)
-		return 0, false
+		return 0, .Fails
 	case .Convert:
 		if goal_is_enum(artifact, goal) {
 			emit_enum_arg(state, span, spelling, rendered, conversion.source)
-			return 0, false
+			return 0, .Fails
 		}
 		if signed, bits, int_ok := int_goal_bits(artifact, goal); int_ok && argument.class == .Untyped_Int {
 			emit_numeric_arg(state, span, spelling, folded, rendered, signed, bits, scratch)
-			return 0, false
+			return 0, .Fails
 		}
 		emit_convert_arg(state, span, spelling, rendered, conversion.source, fold_or_spelling(folded, spelling))
-		return 0, false
+		return 0, .Fails
+	case .Close:
+		emit_enum_arg(state, span, spelling, rendered, conversion.source)
+		return 0, .Close
 	case .Assign:
 		emit_assign_arg(state, span, spelling, domain_name(argument), rendered)
-		return 0, false
+		return 0, .Fails
 	}
-	return 0, false
+	return 0, .Fails
 }
 
 // Diagnostic spelling of a parameter type.
@@ -644,4 +709,174 @@ emit_no_match :: proc(state: ^name_check_state, span: source.Span, name: string)
 		return
 	}
 	append_message(state, diagnostic.Message{"SEM015", .Error, span, message, nil, nil, "Pass arguments matching one group member."})
+}
+
+// Reports tied group winners: the ambiguous head plus the given
+// argument types in call order and one bare-name candidate line per
+// tied member in declaration order. Continuation lines travel in
+// notes so structured renderers can join them verbatim.
+@(private="package")
+emit_ambiguous :: proc(state: ^name_check_state, span: source.Span, name: string, members: []Call_Group_Member, trials: []Match_Result, best: int, args: []Call_Argument, description: target.Description, scratch: mem.Allocator, artifact: Artifact) {
+	message, message_ok := compose_message(state, "Ambiguous procedure group call '", name, "' that match with the given arguments")
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	// Scratch-owned: the backing array escapes into the message and
+	// lives as long as the caller's diagnostics, like composed text.
+	notes := make([dynamic]string, 0, 2 + len(args) + len(members), scratch)
+	types_line, types_ok := compose_message(state, "\tGiven argument types:", "", "")
+	if !types_ok {
+		state.exhausted = true
+		return
+	}
+	append(&notes, types_line)
+	for arg in args {
+		bullet, bullet_ok := compose_arg_bullet(state, artifact, arg, description)
+		if !bullet_ok {
+			state.exhausted = true
+			return
+		}
+		append(&notes, bullet)
+	}
+	for member, i in members {
+		if compare_trials(trials[i], trials[best]) != 0 {
+			continue
+		}
+		display, display_ok := compose_candidate_line(state, member.name, member.signature, member.location, 0)
+		if !display_ok {
+			state.exhausted = true
+			return
+		}
+		append(&notes, display)
+	}
+	append_message(state, diagnostic.Message{"SEM015", .Error, span, message, nil, notes[:], "Pass arguments matching one group member."})
+}
+
+// Reports zero group winners: the no-match head plus the given
+// argument types (or the no-arguments line) and one qualified,
+// `at`-aligned candidate line per member in declaration order.
+@(private="package")
+emit_no_match_multi :: proc(state: ^name_check_state, span: source.Span, name: string, members: []Call_Group_Member, args: []Call_Argument, description: target.Description, scratch: mem.Allocator, artifact: Artifact) {
+	message, message_ok := compose_message(state, "No procedures or ambiguous call for procedure group '", name, "' that match with the given arguments.")
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	// Scratch-owned: the backing array escapes into the message and
+	// lives as long as the caller's diagnostics, like composed text.
+	notes := make([dynamic]string, 0, 3 + len(args) + len(members), scratch)
+	if len(args) == 0 {
+		empty, empty_ok := compose_message(state, "\tNo given arguments", "", "")
+		if !empty_ok {
+			state.exhausted = true
+			return
+		}
+		append(&notes, empty)
+	} else {
+		types_line, types_ok := compose_message(state, "\tGiven argument types:", "", "")
+		if !types_ok {
+			state.exhausted = true
+			return
+		}
+		append(&notes, types_line)
+		for arg in args {
+			bullet, bullet_ok := compose_arg_bullet(state, artifact, arg, description)
+			if !bullet_ok {
+				state.exhausted = true
+				return
+			}
+			append(&notes, bullet)
+		}
+	}
+	suggest, suggest_ok := compose_message(state, "Did you mean one of the following overloads?", "", "")
+	if !suggest_ok {
+		state.exhausted = true
+		return
+	}
+	append(&notes, suggest)
+	width := 0
+	for member in members {
+		length := len(member.qualified) + len(" :: ") + len(member.signature)
+		if length > width {
+			width = length
+		}
+	}
+	for member in members {
+		length := len(member.qualified) + len(" :: ") + len(member.signature)
+		display, display_ok := compose_candidate_line(state, member.qualified, member.signature, member.location, width - length)
+		if !display_ok {
+			state.exhausted = true
+			return
+		}
+		append(&notes, display)
+	}
+	append_message(state, diagnostic.Message{"SEM015", .Error, span, message, nil, notes[:], "Pass arguments matching one group member."})
+}
+
+// Renders one `\t • type` argument bullet in call order, naming
+// named arguments. Typed arguments render canonically; untyped
+// constants render their domain name.
+@(private="package", require_results)
+compose_arg_bullet :: proc(state: ^name_check_state, artifact: Artifact, arg: Call_Argument, description: target.Description) -> (string, bool) {
+	side, side_error := classify(artifact, arg.value, description)
+	if side_error != .None {
+		return "", false
+	}
+	type_text := domain_name(side)
+	if side.type != 0 {
+		type_text = target_spelling(artifact, side.type, description)
+	}
+	head := "\t • "
+	middle := ""
+	if len(arg.name) > 0 {
+		middle = " = "
+	}
+	need := len(head) + len(arg.name) + len(middle) + len(type_text)
+	if state.text_used + need > len(state.text) {
+		return "", false
+	}
+	at := state.text_used
+	copy(state.text[at:], head)
+	at += len(head)
+	copy(state.text[at:], arg.name)
+	at += len(arg.name)
+	copy(state.text[at:], middle)
+	at += len(middle)
+	copy(state.text[at:], type_text)
+	at += len(type_text)
+	state.text_used = at
+	return string(state.text[at - need:at]), true
+}
+
+// Renders one `\tname :: signature at location` candidate line,
+// padding `pad` spaces after the signature for `at` alignment.
+@(private="package", require_results)
+compose_candidate_line :: proc(state: ^name_check_state, name, signature, location: string, pad: int) -> (string, bool) {
+	head := "\t"
+	middle := " :: "
+	between := " at "
+	need := len(head) + len(name) + len(middle) + len(signature) + pad + len(between) + len(location)
+	if state.text_used + need > len(state.text) {
+		return "", false
+	}
+	at := state.text_used
+	copy(state.text[at:], head)
+	at += len(head)
+	copy(state.text[at:], name)
+	at += len(name)
+	copy(state.text[at:], middle)
+	at += len(middle)
+	copy(state.text[at:], signature)
+	at += len(signature)
+	for _ in 0..<pad {
+		state.text[at] = ' '
+		at += 1
+	}
+	copy(state.text[at:], between)
+	at += len(between)
+	copy(state.text[at:], location)
+	at += len(location)
+	state.text_used = at
+	return string(state.text[at - need:at]), true
 }

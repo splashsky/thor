@@ -59,34 +59,11 @@ call_proc :: proc(t: ^testing.T, artifact: Artifact, names: []string, types: []T
 	return id
 }
 
-// Builds a procedure group with one member symbol per type.
+// Builds one group member display. Tests supply literal signatures,
+// locations, and parameter spellings since drivers render them.
 @(private="package")
-call_group :: proc(t: ^testing.T, artifact: Artifact, name: string, member_names: []string, member_types: []Type_ID) -> Symbol_ID {
-	root, _ := artifact_scope(artifact, 0, .Package)
-	if root == 0 {
-		return 0
-	}
-	group, group_error := artifact_symbol(artifact, name, root, .Procedure_Group, 0, false, {})
-	if !testing.expect_value(t, group_error, Error.None) {
-		return 0
-	}
-	if group == 0 {
-		return 0
-	}
-	for member_name, i in member_names {
-		member, member_error := artifact_symbol(artifact, member_name, root, .Procedure, member_types[i], false, {})
-		if !testing.expect_value(t, member_error, Error.None) {
-			return 0
-		}
-		if member == 0 {
-			return 0
-		}
-		link_error := artifact_proc_group_member(artifact, group, member)
-		if !testing.expect_value(t, link_error, Error.None) {
-			return 0
-		}
-	}
-	return group
+group_member :: proc(proc_type: Type_ID, name, qualified, signature, location: string, params: []string) -> Call_Group_Member {
+	return Call_Group_Member{proc_type = proc_type, name = name, qualified = qualified, signature = signature, location = location, params = params}
 }
 
 @(private="package")
@@ -352,13 +329,13 @@ groups_resolve_best_overload :: proc(t: ^testing.T) {
 	if i32 == 0 || f64 == 0 || string_type == 0 || ints == 0 || floats == 0 {
 		return
 	}
-	mix := call_group(t, artifact, "mix", {"ints", "floats"}, {ints, floats})
-	if mix == 0 {
-		return
+	members := [?]Call_Group_Member{
+		group_member(ints, "ints", "test.ints", "proc(a, b: i32) -> i32", "test.odin(1:1)", {"i32", "i32"}),
+		group_member(floats, "floats", "test.floats", "proc(x: f64) -> f64", "test.odin(2:1)", {"f64"}),
 	}
 	diagnostics: call_case
 	pair := [?]Call_Argument{call_int_arg(t, artifact, "1"), call_int_arg(t, artifact, "2")}
-	made, found, made_error := check_call_group(artifact, mix, pair[:], {}, nil, call_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	made, found, made_error := check_call_group(artifact, "mix", members[:], pair[:], {}, {}, call_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
 	testing.expect_value(t, made_error, Error.None)
 	testing.expect_value(t, found, 0)
 	testing.expect_value(t, made.type, i32)
@@ -368,17 +345,17 @@ groups_resolve_best_overload :: proc(t: ^testing.T) {
 		return
 	}
 	single := [?]Call_Argument{{value = Operand{constant = half}}}
-	single_made, single_found, single_error := check_call_group(artifact, mix, single[:], {}, nil, call_description(), scratch, single_diagnostics.messages[:], single_diagnostics.labels[:], single_diagnostics.text[:])
+	single_made, single_found, single_error := check_call_group(artifact, "mix", members[:], single[:], {}, {}, call_description(), scratch, single_diagnostics.messages[:], single_diagnostics.labels[:], single_diagnostics.text[:])
 	testing.expect_value(t, single_error, Error.None)
 	testing.expect_value(t, single_found, 0)
 	testing.expect_value(t, single_made.type, f64)
 	miss_diagnostics: call_case
-	miss := [?]Call_Argument{{value = Operand{constant = operator_string_const(t, artifact, 0, "hi")}}}
-	_, miss_found, miss_error := check_call_group(artifact, mix, miss[:], {}, nil, call_description(), scratch, miss_diagnostics.messages[:], miss_diagnostics.labels[:], miss_diagnostics.text[:])
+	miss := [?]Call_Argument{{value = Operand{constant = operator_string_const(t, artifact, 0, "hi")}, spelling = `"hi"`, folded = `"hi"`}}
+	_, miss_found, miss_error := check_call_group(artifact, "mix", members[:], miss[:], {}, {}, call_description(), scratch, miss_diagnostics.messages[:], miss_diagnostics.labels[:], miss_diagnostics.text[:])
 	testing.expect_value(t, miss_error, Error.None)
 	testing.expect_value(t, miss_found, 1)
 	testing.expect_value(t, miss_diagnostics.messages[0].code, "SEM015")
-	testing.expect_value(t, miss_diagnostics.messages[0].message, "No procedures or ambiguous call for procedure group 'mix' that match with the given arguments.")
+	testing.expect_value(t, miss_diagnostics.messages[0].message, `Cannot convert '"hi"' to 'f64' from 'untyped string', got "hi"`)
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
 }
 
@@ -394,17 +371,23 @@ groups_reject_ambiguous_overloads :: proc(t: ^testing.T) {
 	if i32 == 0 || i64 == 0 || first == 0 || second == 0 {
 		return
 	}
-	tie := call_group(t, artifact, "tie", {"first", "second"}, {first, second})
-	if tie == 0 {
-		return
+	members := [?]Call_Group_Member{
+		group_member(first, "first", "test.first", "proc(a: i32, b: i64)", "test.odin(1:1)", {"i32", "i64"}),
+		group_member(second, "second", "test.second", "proc(a: i64, b: i32)", "test.odin(2:1)", {"i64", "i32"}),
 	}
 	diagnostics: call_case
 	pair := [?]Call_Argument{call_int_arg(t, artifact, "1"), call_int_arg(t, artifact, "2")}
-	_, found, check_error := check_call_group(artifact, tie, pair[:], {}, nil, call_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	_, found, check_error := check_call_group(artifact, "tie", members[:], pair[:], {}, {}, call_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
 	testing.expect_value(t, check_error, Error.None)
 	testing.expect_value(t, found, 1)
 	testing.expect_value(t, diagnostics.messages[0].code, "SEM015")
-	testing.expect_value(t, diagnostics.messages[0].message, "No procedures or ambiguous call for procedure group 'tie' that match with the given arguments.")
+	testing.expect_value(t, diagnostics.messages[0].message, "Ambiguous procedure group call 'tie' that match with the given arguments")
+	testing.expect_value(t, len(diagnostics.messages[0].notes), 5)
+	testing.expect_value(t, diagnostics.messages[0].notes[0], "\tGiven argument types:")
+	testing.expect_value(t, diagnostics.messages[0].notes[1], "\t • untyped integer")
+	testing.expect_value(t, diagnostics.messages[0].notes[2], "\t • untyped integer")
+	testing.expect_value(t, diagnostics.messages[0].notes[3], "\tfirst :: proc(a: i32, b: i64) at test.odin(1:1)")
+	testing.expect_value(t, diagnostics.messages[0].notes[4], "\tsecond :: proc(a: i64, b: i32) at test.odin(2:1)")
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
 }
 
@@ -418,13 +401,12 @@ groups_surface_single_member_errors :: proc(t: ^testing.T) {
 	if i32 == 0 || add == 0 {
 		return
 	}
-	solo := call_group(t, artifact, "solo", {"add"}, {add})
-	if solo == 0 {
-		return
+	members := [?]Call_Group_Member{
+		group_member(add, "add", "test.add", "proc(a, b: i32)", "test.odin(1:1)", {"i32", "i32"}),
 	}
 	diagnostics: call_case
 	many := [?]Call_Argument{call_int_arg(t, artifact, "1"), call_int_arg(t, artifact, "2"), call_int_arg(t, artifact, "3")}
-	_, found, check_error := check_call_group(artifact, solo, many[:], {}, nil, call_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	_, found, check_error := check_call_group(artifact, "solo", members[:], many[:], {}, {}, call_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
 	testing.expect_value(t, check_error, Error.None)
 	testing.expect_value(t, found, 1)
 	testing.expect_value(t, diagnostics.messages[0].code, "SEM015")
@@ -437,18 +419,287 @@ groups_reject_empty_groups :: proc(t: ^testing.T) {
 	scratch := context.allocator
 	artifact, _ := create_artifact(context.allocator)
 	defer destroy_artifact(&artifact)
-	root, _ := artifact_scope(artifact, 0, .Package)
-	empty, empty_error := artifact_symbol(artifact, "empty", root, .Procedure_Group, 0, false, {})
-	testing.expect_value(t, empty_error, Error.None)
-	if root == 0 || empty == 0 {
-		return
-	}
 	diagnostics: call_case
 	one := [?]Call_Argument{call_int_arg(t, artifact, "1")}
-	_, found, check_error := check_call_group(artifact, empty, one[:], {}, nil, call_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	_, found, check_error := check_call_group(artifact, "empty", nil, one[:], {}, {}, call_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
 	testing.expect_value(t, check_error, Error.None)
 	testing.expect_value(t, found, 1)
 	testing.expect_value(t, diagnostics.messages[0].code, "SEM015")
 	testing.expect_value(t, diagnostics.messages[0].message, "No procedures or ambiguous call for procedure group 'empty' that match with the given arguments.")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+groups_surface_close_bool_winner :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	i32 := operator_int(t, artifact, true, 32)
+	string_type := operator_string(t, artifact)
+	integer := call_proc(t, artifact, {"a"}, {i32}, {}, 0)
+	text := call_proc(t, artifact, {"a"}, {string_type}, {}, 0)
+	if i32 == 0 || string_type == 0 || integer == 0 || text == 0 {
+		return
+	}
+	members := [?]Call_Group_Member{
+		group_member(integer, "integer", "test.integer", "proc(a: i32)", "test.odin(1:1)", {"i32"}),
+		group_member(text, "text", "test.text", "proc(a: string)", "test.odin(2:1)", {"string"}),
+	}
+	diagnostics: call_case
+	flag := [?]Call_Argument{{value = Operand{constant = operator_bool_const(t, artifact, 0, true)}, spelling = "true", folded = "true"}}
+	_, found, check_error := check_call_group(artifact, "mix", members[:], flag[:], {}, {}, call_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM015")
+	testing.expect_value(t, diagnostics.messages[0].message, "Cannot convert untyped value 'true' to 'i32' from 'untyped bool'")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+groups_reject_close_bool_tie :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	i32 := operator_int(t, artifact, true, 32)
+	i64 := operator_int(t, artifact, true, 64)
+	narrow := call_proc(t, artifact, {"a"}, {i32}, {}, 0)
+	wide := call_proc(t, artifact, {"a"}, {i64}, {}, 0)
+	if i32 == 0 || i64 == 0 || narrow == 0 || wide == 0 {
+		return
+	}
+	members := [?]Call_Group_Member{
+		group_member(narrow, "narrow", "test.narrow", "proc(a: i32)", "test.odin(1:1)", {"i32"}),
+		group_member(wide, "wide", "test.wide", "proc(a: i64)", "test.odin(2:1)", {"i64"}),
+	}
+	diagnostics: call_case
+	flag := [?]Call_Argument{{value = Operand{constant = operator_bool_const(t, artifact, 0, true)}, spelling = "true", folded = "true"}}
+	_, found, check_error := check_call_group(artifact, "mix", members[:], flag[:], {}, {}, call_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM015")
+	testing.expect_value(t, diagnostics.messages[0].message, "Ambiguous procedure group call 'mix' that match with the given arguments")
+	testing.expect_value(t, len(diagnostics.messages[0].notes), 4)
+	testing.expect_value(t, diagnostics.messages[0].notes[0], "\tGiven argument types:")
+	testing.expect_value(t, diagnostics.messages[0].notes[1], "\t • untyped bool")
+	testing.expect_value(t, diagnostics.messages[0].notes[2], "\tnarrow :: proc(a: i32) at test.odin(1:1)")
+	testing.expect_value(t, diagnostics.messages[0].notes[3], "\twide :: proc(a: i64) at test.odin(2:1)")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+groups_reject_hard_tie_without_match :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	i32 := operator_int(t, artifact, true, 32)
+	string_type := operator_string(t, artifact)
+	integer := call_proc(t, artifact, {"a"}, {i32}, {}, 0)
+	text := call_proc(t, artifact, {"a"}, {string_type}, {}, 0)
+	if i32 == 0 || string_type == 0 || integer == 0 || text == 0 {
+		return
+	}
+	members := [?]Call_Group_Member{
+		group_member(integer, "integer", "test.integer", "proc(a: i32)", "test.odin(1:1)", {"i32"}),
+		group_member(text, "text", "test.text", "proc(a: string)", "test.odin(2:1)", {"string"}),
+	}
+	diagnostics: call_case
+	half, _ := artifact_constant_rational(artifact, 0, "9/2")
+	if half == 0 {
+		return
+	}
+	fraction := [?]Call_Argument{{value = Operand{constant = half}, spelling = "4.5", folded = "9/2"}}
+	_, found, check_error := check_call_group(artifact, "mix", members[:], fraction[:], {}, {}, call_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM015")
+	testing.expect_value(t, diagnostics.messages[0].message, "No procedures or ambiguous call for procedure group 'mix' that match with the given arguments.")
+	testing.expect_value(t, len(diagnostics.messages[0].notes), 5)
+	testing.expect_value(t, diagnostics.messages[0].notes[0], "\tGiven argument types:")
+	testing.expect_value(t, diagnostics.messages[0].notes[1], "\t • untyped float")
+	testing.expect_value(t, diagnostics.messages[0].notes[2], "Did you mean one of the following overloads?")
+	testing.expect_value(t, diagnostics.messages[0].notes[3], "\ttest.integer :: proc(a: i32) at test.odin(1:1)")
+	testing.expect_value(t, diagnostics.messages[0].notes[4], "\ttest.text :: proc(a: string) at test.odin(2:1)")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+groups_surface_binding_survivor_error :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	i32 := operator_int(t, artifact, true, 32)
+	string_type := operator_string(t, artifact)
+	pair := call_proc(t, artifact, {"a", "b"}, {i32, i32}, {}, 0)
+	text := call_proc(t, artifact, {"a"}, {string_type}, {}, 0)
+	if i32 == 0 || string_type == 0 || pair == 0 || text == 0 {
+		return
+	}
+	members := [?]Call_Group_Member{
+		group_member(pair, "pair", "test.pair", "proc(a, b: i32)", "test.odin(1:1)", {"i32", "i32"}),
+		group_member(text, "text", "test.text", "proc(a: string)", "test.odin(2:1)", {"string"}),
+	}
+	diagnostics: call_case
+	flag := [?]Call_Argument{{value = Operand{constant = operator_bool_const(t, artifact, 0, true)}, spelling = "true", folded = "true"}}
+	_, found, check_error := check_call_group(artifact, "mix", members[:], flag[:], {}, {}, call_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM015")
+	testing.expect_value(t, diagnostics.messages[0].message, "Cannot convert 'true' to 'string' from 'untyped bool', got true")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+groups_report_no_given_arguments :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	i32 := operator_int(t, artifact, true, 32)
+	string_type := operator_string(t, artifact)
+	integer := call_proc(t, artifact, {"a"}, {i32}, {}, 0)
+	text := call_proc(t, artifact, {"a"}, {string_type}, {}, 0)
+	if i32 == 0 || string_type == 0 || integer == 0 || text == 0 {
+		return
+	}
+	members := [?]Call_Group_Member{
+		group_member(integer, "integer", "test.integer", "proc(a: i32)", "test.odin(1:1)", {"i32"}),
+		group_member(text, "text", "test.text", "proc(a: string)", "test.odin(2:1)", {"string"}),
+	}
+	diagnostics: call_case
+	_, found, check_error := check_call_group(artifact, "mix", members[:], nil, {}, {}, call_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM015")
+	testing.expect_value(t, diagnostics.messages[0].message, "No procedures or ambiguous call for procedure group 'mix' that match with the given arguments.")
+	testing.expect_value(t, len(diagnostics.messages[0].notes), 4)
+	testing.expect_value(t, diagnostics.messages[0].notes[0], "\tNo given arguments")
+	testing.expect_value(t, diagnostics.messages[0].notes[1], "Did you mean one of the following overloads?")
+	testing.expect_value(t, diagnostics.messages[0].notes[2], "\ttest.integer :: proc(a: i32) at test.odin(1:1)")
+	testing.expect_value(t, diagnostics.messages[0].notes[3], "\ttest.text :: proc(a: string) at test.odin(2:1)")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+groups_name_named_argument_types :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	i32 := operator_int(t, artifact, true, 32)
+	string_type := operator_string(t, artifact)
+	integer := call_proc(t, artifact, {"a"}, {i32}, {}, 0)
+	text := call_proc(t, artifact, {"a"}, {string_type}, {}, 0)
+	if i32 == 0 || string_type == 0 || integer == 0 || text == 0 {
+		return
+	}
+	members := [?]Call_Group_Member{
+		group_member(integer, "integer", "test.integer", "proc(a: i32)", "test.odin(1:1)", {"i32"}),
+		group_member(text, "text", "test.text", "proc(a: string)", "test.odin(2:1)", {"string"}),
+	}
+	diagnostics: call_case
+	args := [?]Call_Argument{
+		{name = "q", value = Operand{constant = operator_const(t, artifact, 0, "1")}},
+		{name = "w", value = Operand{constant = operator_const(t, artifact, 0, "2")}},
+	}
+	_, found, check_error := check_call_group(artifact, "mix", members[:], args[:], {}, {}, call_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM015")
+	testing.expect_value(t, diagnostics.messages[0].message, "No procedures or ambiguous call for procedure group 'mix' that match with the given arguments.")
+	testing.expect_value(t, len(diagnostics.messages[0].notes), 6)
+	testing.expect_value(t, diagnostics.messages[0].notes[0], "\tGiven argument types:")
+	testing.expect_value(t, diagnostics.messages[0].notes[1], "\t • q = untyped integer")
+	testing.expect_value(t, diagnostics.messages[0].notes[2], "\t • w = untyped integer")
+	testing.expect_value(t, diagnostics.messages[0].notes[3], "Did you mean one of the following overloads?")
+	testing.expect_value(t, diagnostics.messages[0].notes[4], "\ttest.integer :: proc(a: i32) at test.odin(1:1)")
+	testing.expect_value(t, diagnostics.messages[0].notes[5], "\ttest.text :: proc(a: string) at test.odin(2:1)")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+groups_report_typed_argument_types :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	i32 := operator_int(t, artifact, true, 32)
+	boolean := operator_bool(t, artifact)
+	string_type := operator_string(t, artifact)
+	text := call_proc(t, artifact, {"a"}, {string_type}, {}, 0)
+	flag := call_proc(t, artifact, {"a"}, {boolean}, {}, 0)
+	if i32 == 0 || boolean == 0 || string_type == 0 || text == 0 || flag == 0 {
+		return
+	}
+	members := [?]Call_Group_Member{
+		group_member(text, "text", "test.text", "proc(a: string)", "test.odin(1:1)", {"string"}),
+		group_member(flag, "flag", "test.flag", "proc(a: bool)", "test.odin(2:1)", {"bool"}),
+	}
+	diagnostics: call_case
+	args := [?]Call_Argument{{value = Operand{type = i32}}}
+	_, found, check_error := check_call_group(artifact, "mix", members[:], args[:], {}, {}, call_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM015")
+	testing.expect_value(t, diagnostics.messages[0].message, "No procedures or ambiguous call for procedure group 'mix' that match with the given arguments.")
+	testing.expect_value(t, len(diagnostics.messages[0].notes), 5)
+	testing.expect_value(t, diagnostics.messages[0].notes[0], "\tGiven argument types:")
+	testing.expect_value(t, diagnostics.messages[0].notes[1], "\t • i32")
+	testing.expect_value(t, diagnostics.messages[0].notes[2], "Did you mean one of the following overloads?")
+	testing.expect_value(t, diagnostics.messages[0].notes[3], "\ttest.text :: proc(a: string) at test.odin(1:1)")
+	testing.expect_value(t, diagnostics.messages[0].notes[4], "\ttest.flag :: proc(a: bool)   at test.odin(2:1)")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+groups_accept_distinct_integer_bool :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	i32 := operator_int(t, artifact, true, 32)
+	string_type := operator_string(t, artifact)
+	rune_type, rune_error := artifact_distinct(artifact, i32)
+	testing.expect_value(t, rune_error, Error.None)
+	integer := call_proc(t, artifact, {"a"}, {rune_type}, {}, 0)
+	text := call_proc(t, artifact, {"a"}, {string_type}, {}, 0)
+	if i32 == 0 || string_type == 0 || rune_type == 0 || integer == 0 || text == 0 {
+		return
+	}
+	members := [?]Call_Group_Member{
+		group_member(integer, "integer", "test.integer", "proc(a: rune)", "test.odin(1:1)", {"rune"}),
+		group_member(text, "text", "test.text", "proc(a: string)", "test.odin(2:1)", {"string"}),
+	}
+	diagnostics: call_case
+	flag := [?]Call_Argument{{value = Operand{constant = operator_bool_const(t, artifact, 0, true)}, spelling = "true", folded = "true"}}
+	_, found, check_error := check_call_group(artifact, "mix", members[:], flag[:], {}, {}, call_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM015")
+	testing.expect_value(t, diagnostics.messages[0].message, "Cannot convert untyped value 'true' to 'rune' from 'untyped bool'")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+calls_reject_bool_to_integer_legacy :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	i32 := operator_int(t, artifact, true, 32)
+	f64, _ := artifact_float(artifact, 64)
+	take_int := call_proc(t, artifact, {"a"}, {i32}, {}, 0)
+	take_float := call_proc(t, artifact, {"a"}, {f64}, {}, 0)
+	if i32 == 0 || f64 == 0 || take_int == 0 || take_float == 0 {
+		return
+	}
+	int_diagnostics: call_case
+	int_arg := [?]Call_Argument{{value = Operand{constant = operator_bool_const(t, artifact, 0, true)}, spelling = "true", folded = "true"}}
+	_, int_found, int_error := check_call(artifact, take_int, "take", int_arg[:], {}, {"i32"}, call_description(), scratch, int_diagnostics.messages[:], int_diagnostics.labels[:], int_diagnostics.text[:])
+	testing.expect_value(t, int_error, Error.None)
+	testing.expect_value(t, int_found, 1)
+	testing.expect_value(t, int_diagnostics.messages[0].code, "SEM015")
+	testing.expect_value(t, int_diagnostics.messages[0].message, "Cannot convert untyped value 'true' to 'i32' from 'untyped bool'")
+	float_diagnostics: call_case
+	float_arg := [?]Call_Argument{{value = Operand{constant = operator_bool_const(t, artifact, 0, true)}, spelling = "true", folded = "true"}}
+	_, float_found, float_error := check_call(artifact, take_float, "take", float_arg[:], {}, {"f64"}, call_description(), scratch, float_diagnostics.messages[:], float_diagnostics.labels[:], float_diagnostics.text[:])
+	testing.expect_value(t, float_error, Error.None)
+	testing.expect_value(t, float_found, 1)
+	testing.expect_value(t, float_diagnostics.messages[0].code, "SEM015")
+	testing.expect_value(t, float_diagnostics.messages[0].message, "Cannot convert 'true' to 'f64' from 'untyped bool', got true")
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
 }

@@ -271,8 +271,14 @@ floats convert silently wherever integers convert via exact rational
 division, with canonical integer folds in bounds and shifts, float
 shift folding, and driver-quoted shift diagnostics; semantic suite
 147/147 with one new corpus regression (894 cases). Procedure-group
-multi-line diagnostics, polymorphism, builtins, and foreign stay
-open.
+multi-line diagnostics done in `call-checking.md` and
+`src/semantic/call.odin` under thirty-one `/tmp/refgrp` probes:
+driver-supplied members, binding elimination, (hard, close, score)
+ranking with untyped-bool toward integer goals close, ambiguous and
+no-match multi-line notes with bullets and aligned candidates, and
+the bool legacy shape in every value position; semantic suite 160/160
+with three new corpus regressions (897 cases). Polymorphism,
+builtins, and foreign stay open.
 
 - [ ] Check expression types, operators, implicit conversions, selectors,
   addressability, dereference, index/slice/matrix operations, casts/transmutes,

@@ -12346,6 +12346,39 @@
       "diagnostic_contains": "Index '9.0' is out of bounds range 0..<3, got 9",
       "diagnostic_position": {"offset": 49, "line": 4, "column": 8},
       "diagnostic_severity": "error"
+    },
+    {
+      "id": "group_ambiguous_call",
+      "category": "procedure_rejection",
+      "path": "cases/group_ambiguous_call",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Ambiguous procedure group call 'mix' that match with the given arguments",
+      "diagnostic_position": {"offset": 125, "line": 8, "column": 2},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "group_no_matching_overload",
+      "category": "procedure_rejection",
+      "path": "cases/group_no_matching_overload",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "No procedures or ambiguous call for procedure group 'mix' that match with the given arguments",
+      "diagnostic_position": {"offset": 125, "line": 8, "column": 2},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "group_bool_close_winner",
+      "category": "procedure_rejection",
+      "path": "cases/group_bool_close_winner",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value 'true' to 'i32' from 'untyped bool'",
+      "diagnostic_position": {"offset": 116, "line": 8, "column": 6},
+      "diagnostic_severity": "error"
     }
   ]
 }

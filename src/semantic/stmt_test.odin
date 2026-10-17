@@ -382,6 +382,46 @@ returns_match_results :: proc(t: ^testing.T) {
 }
 
 @(test)
+returns_reject_bool_to_integer_legacy :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	i32 := operator_int(t, artifact, true, 32)
+	if i32 == 0 {
+		return
+	}
+	diagnostics: stmt_case
+	results := [?]Type_ID{i32}
+	spellings := [?]string{"i32"}
+	values := [?]Declare_Value{{value = Operand{constant = operator_bool_const(t, artifact, 0, true)}, spelling = "true", folded = "true"}}
+	found, check_error := check_return(artifact, results[:], spellings[:], false, values[:], {}, stmt_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM018")
+	testing.expect_value(t, diagnostics.messages[0].message, "Cannot convert untyped value 'true' to 'i32' from 'untyped bool'")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+switches_reject_bool_case_legacy :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	i32 := operator_int(t, artifact, true, 32)
+	if i32 == 0 {
+		return
+	}
+	diagnostics: stmt_case
+	flag := [?]Switch_Case{{value = Operand{constant = operator_bool_const(t, artifact, 0, true)}, spelling = "true", folded = "true"}}
+	found, check_error := check_switch(artifact, Operand{type = i32}, true, flag[:], "", stmt_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM021")
+	testing.expect_value(t, diagnostics.messages[0].message, "Cannot convert untyped value 'true' to 'i32' from 'untyped bool'")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
 returns_reject_bare_unnamed :: proc(t: ^testing.T) {
 	scratch := context.allocator
 	artifact, _ := create_artifact(context.allocator)

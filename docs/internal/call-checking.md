@@ -4,7 +4,9 @@ Reference: `odin` dev-2026-10-nightly:84bc3fc. Probes live outside the
 repo under `/tmp/refcall`–`/tmp/refcall9`, `/tmp/refgroup`–`/tmp/refgroup6`,
 `/tmp/refconv`–`/tmp/refconv4`, and `/tmp/refconv3`–`/tmp/refconv5`
 (value-shape quadrichotomy and tail sites, shared with the other
-value-position slices).
+value-position slices), plus `/tmp/refgrp` (thirty-one procedure-group
+probes: ambiguous and no-match multi-line shapes, the bool/integer
+closeness ranking, elimination, bullets, spans, and rendering).
 
 `src/semantic/call.odin` checks direct calls (`check_call`) and
 procedure-group calls (`check_call_group`) over resolved procedure
@@ -43,22 +45,47 @@ take the same `got` shape
 booleans and strings pass only into their own domain, and untyped
 values fail into enums with the legacy shape quoting the argument
 spelling (`Cannot convert untyped value 'C' to 'Color' from 'untyped
-integer'`). Scores prefer exact defaults first, same-domain
-conversion next, and cross-domain conversion last, with defaulted
-parameters penalized; each match reports its score alongside success.
+integer'`). Untyped bools toward integer goals (aliases resolved,
+distinct bindings unwrapped) also take the legacy shape
+(`Cannot convert untyped value 'true' to 'i32' from 'untyped bool'`)
+and rank as close failures, below hard failures but above silence;
+bools toward every other goal take the `got` shape. Scores prefer
+exact defaults first, same-domain conversion next, and cross-domain
+conversion last, with defaulted parameters penalized; each match
+reports its score alongside success.
 
 ## Procedure groups
 
-Group members flatten in declaration order with nested groups
-recursed to a depth cap. A single member checks directly with its
-errors surfacing under the group name. Multiple members trial
-silently: each trial rolls diagnostics back by counter, and the
-unique lowest score wins without a second pass. Zero winners and
-tied winners fail alike (`No procedures or ambiguous call for
-procedure group 'mix' that match with the given arguments.`).
-Duplicate signatures are a declaration error reported elsewhere, so
-ties only arise from genuinely ambiguous arguments such as `(1, 2)`
-against `(i32, i64)` and `(i64, i32)`.
+The driver supplies members in declaration order with rendered
+signatures, qualified names, declaration sites, and parameter
+spellings; nested-group flattening and duplicate-signature
+declaration errors are driver responsibilities. A single member
+checks directly with its errors surfacing under the group name.
+Multiple members trial silently with rollback, eliminate
+binding-blocked candidates (arity, name, and missing violations),
+and rank survivors by hard failures, then close failures, then
+score. Zero survivors and hard-tied survivors fail with the no-match
+diagnostic (`No procedures or ambiguous call for procedure group
+'mix' that match with the given arguments.`); clean-tied survivors
+fail with the ambiguous diagnostic (`Ambiguous procedure group call
+'mix' that match with the given arguments`); a unique survivor
+rechecks with errors surfacing unless fully clean, answering the
+first result type. Duplicate signatures are a declaration error
+reported elsewhere, so success ties only arise from genuinely
+ambiguous arguments such as `(1, 2)` against `(i32, i64)` and
+`(i64, i32)`, and close ties from untyped bools against two integer
+kinds. Group diagnostics span the callee name. Continuation lines
+travel in diagnostic notes for verbatim structured rendering
+(`msgs` arrays join the head line with the notes): the given
+argument types in call order (` • untyped integer`, named as
+` • q = untyped integer`, `No given arguments` for empty calls,
+typed arguments canonical such as ` • i32` or ` • Foo` while `byte`
+renders `u8`), then for ambiguous calls one bare-name candidate
+line per tied member (`mix_a :: proc(a: i32, b: i64) at
+path(3:1)`), and for no-match calls the `Did you mean one of the
+following overloads?` line plus one qualified, `at`-aligned
+candidate line per member (`main.mix_a :: proc(a: i32)    at
+path(3:1)`).
 
 ## Deliberate diagnostic deltas
 
@@ -69,12 +96,21 @@ spellings fall back to `the operand type` outside builtins when the
 driver omits the parameter spelling. Counts render exactly
 (`got 3`), and one irreproducible `got 3` reading against a
 two-argument procedure is recorded as reference noise. Suggestion
-second lines are not emitted.
+second lines are not emitted. Closeness ranking covers the probed
+table only (untyped bool toward signed, unsigned, machine, and
+distinct integer goals); untested pairs such as bools toward enum or
+distinct-enum goals rank as hard failures, and nil operands have no
+model yet. Hard-count ordering among several failing survivors is a
+reasonable extension beyond the probed ties.
 
 ## Tests
 
-Twelve call tests pin positional/named matching, arity errors,
+Twenty-two call tests pin positional/named matching, arity errors,
 unknown and duplicate names, untyped conversion with overflow,
-enum and truncation rejection, defaults, multiple diagnostics per
-call, non-procedure callees, best-overload resolution with result
-types, ambiguity, single-member error surfacing, and empty groups.
+enum and truncation rejection, bool-to-integer legacy rejection,
+defaults, multiple diagnostics per call, non-procedure callees,
+best-overload resolution with result types, ambiguous multi-line
+notes, no-match multi-line notes with alignment, empty and named
+argument bullets, typed bullets, binding survivor surfacing, close
+bool winners and ties, hard ties, distinct-integer bools,
+single-member error surfacing, and empty groups.

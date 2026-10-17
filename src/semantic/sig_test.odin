@@ -112,6 +112,26 @@ signatures_reject_parameter_defaults :: proc(t: ^testing.T) {
 }
 
 @(test)
+signatures_reject_bool_default_legacy :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	i32 := operator_int(t, artifact, true, 32)
+	if i32 == 0 {
+		return
+	}
+	diagnostics: sig_case
+	flag := [?]Signature_Binding{{name = "x", type = i32, has_default = true, default = Operand{constant = operator_bool_const(t, artifact, 0, true)}, default_spelling = "true", default_folded = "true"}}
+	types := [?]Type_ID{0}
+	found, check_error := check_signature(artifact, flag[:], nil, sig_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:], types[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM017")
+	testing.expect_value(t, diagnostics.messages[0].message, "Cannot convert untyped value 'true' to 'i32' from 'untyped bool'")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
 signatures_reject_compound_defaults :: proc(t: ^testing.T) {
 	scratch := context.allocator
 	artifact, _ := create_artifact(context.allocator)

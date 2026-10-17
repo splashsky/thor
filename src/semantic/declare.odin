@@ -265,6 +265,9 @@ convert_declare_value :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Ty
 		}
 		emit_declare_convert(state, value.span, value.spelling, spelling, conversion.source, declare_folded(value))
 		return false
+	case .Close:
+		emit_declare_enum(state, value.span, value.spelling, spelling, conversion.source)
+		return false
 	case .Assign:
 		emit_assign_value(state, value.span, value.spelling, domain_name(side), spelling, site)
 		return false
@@ -286,6 +289,37 @@ int_goal_bits :: proc(artifact: Artifact, goal: Type_ID) -> (signed: bool, bits:
 		return false, 0, false
 	}
 	return info.signed, info.bits, true
+}
+
+// Whether a conversion goal has integer kind after unwrapping
+// distinct bindings. Untyped bools report the legacy shape toward
+// these goals and rank closer than hard failures in group trials;
+// aliases already resolve through type identity.
+@(private="package", require_results)
+is_integer_goal :: proc(artifact: Artifact, goal: Type_ID) -> bool {
+	canonical, canonical_error := type_identity(artifact, goal)
+	if canonical_error != .None {
+		return false
+	}
+	current := canonical
+	for _ in 0..=64 {
+		info, info_error := type_info(artifact, current)
+		if info_error != .None {
+			return false
+		}
+		#partial switch info.kind {
+		case .Integer:
+			return true
+		case .Distinct:
+			if info.elem_a == 0 {
+				return false
+			}
+			current = info.elem_a
+		case:
+			return false
+		}
+	}
+	return false
 }
 
 // Whether a conversion goal is an enum, which reports the legacy

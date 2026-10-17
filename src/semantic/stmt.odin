@@ -248,6 +248,9 @@ check_switch_case :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Type_I
 				return false
 			}
 			emit_case_convert(state, span, spelling, rendered, conversion.source, fold_or_spelling(folded, spelling))
+		case .Close:
+			emit_case_enum(state, span, spelling, rendered, conversion.source)
+			return false
 		case .Assign:
 			emit_case_mismatch(state, span, domain_name(side), rendered)
 		}
@@ -434,6 +437,9 @@ check_return :: proc(artifact: Artifact, results: []Type_ID, result_spellings: [
 				continue
 			}
 			emit_return_convert(&state, values[i].span, values[i].spelling, spelling, conversion.source, fold_or_spelling(values[i].folded, values[i].spelling))
+		case .Close:
+			emit_return_enum(&state, values[i].span, values[i].spelling, spelling, conversion.source)
+			continue
 		case .Assign:
 			emit_return_assign(&state, values[i].span, values[i].spelling, domain_name(side), spelling)
 		}

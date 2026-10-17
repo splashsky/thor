@@ -126,12 +126,24 @@ duplicate names fail each, only the first missing parameter without
 a recorded default fails, and defaults fill the rest. Typed
 arguments must equal the parameter type; untyped constants convert
 with representability enforced and score exact defaults first, then
-same-domain, then cross-domain conversion. Procedure groups flatten
-members in declaration order, trial silently with rollback, and take
-the unique lowest score; zero or tied winners fail. Successful calls
-answer the first result type, or the zero operand for void. Call
-violations report `SEM015`. Call checking borrows operands and caller
-diagnostic buffers for the call and retains nothing.
+same-domain, then cross-domain conversion, while untyped bools toward
+integer goals (aliases resolved, distinct bindings unwrapped) report
+the legacy shape and rank closer than hard failures. Procedure groups
+take driver-supplied members in declaration order with rendered
+signatures, qualified names, declaration sites, and parameter
+spellings; the driver flattens nested groups. A single member checks
+directly; multiple members trial silently with rollback, eliminate
+binding-blocked candidates, and rank survivors by hard failures, then
+close failures, then score. Zero survivors and hard-tied survivors
+fail with the no-match diagnostic, clean-tied survivors with the
+ambiguous diagnostic, and a unique survivor rechecks with errors
+surfacing unless fully clean, in which case it answers the first
+result type, or the zero operand for void. Group diagnostics span the
+callee name and carry continuation lines (argument types, candidate
+overloads) in diagnostic notes for verbatim structured rendering.
+Call violations report `SEM015`. Call checking borrows operands and
+caller diagnostic buffers for the call and retains nothing except
+scratch-owned note storage living as long as the diagnostics.
 
 Declarations match names against expanded values with optional
 declared types, per-value default inference, zero initialization, and
@@ -142,7 +154,8 @@ values. Conversion failures tailor the tail by position (variable,
 constant, assignment): typed mismatches take the `Cannot assign`
 shape with the position tail, untyped failures take the `got` shape,
 integer overflow takes the numeric shape with the violated bound, and
-enum goals take the legacy shape quoting the source spelling; typed
+enum goals plus untyped bools toward integer goals take the legacy
+shape quoting the source spelling; typed
 constant declarations additionally note the declared name for
 identifier values. Assignments match mutable targets against values with
 plain conversion or compound operators; conversion runs before

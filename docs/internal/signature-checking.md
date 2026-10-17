@@ -48,6 +48,7 @@ see.
 
 ## Tests
 
-Six signature tests pin plain bindings, default conversion with bare
-names, parameter references, compound constant requirements, default
-inference, and symmetric result defaults.
+Seven signature tests pin plain bindings, default conversion with
+bare names, parameter references, compound constant requirements,
+default inference, symmetric result defaults, and bool defaults
+toward integer goals with the legacy shape.
