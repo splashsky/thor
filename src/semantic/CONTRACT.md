@@ -233,7 +233,10 @@ nothing.
 
 Returns compare counts against the procedure's result types, with
 bare returns filling named results only, then convert matched values
-pairwise with the shared rules. Count-only bare returns report
+pairwise with the shared rules. `nil` values convert through the
+shared nilable rules with the single-value arity tail naming
+`untyped nil`, and union results take the union tails with the
+driver-rendered result spelling. Count-only bare returns report
 against the result count without types. Return violations report
 `SEM018`.
 Return checking borrows operands and caller diagnostic buffers for

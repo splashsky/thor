@@ -1838,6 +1838,47 @@ file_typed_nil_clean :: proc(t: ^testing.T) {
 }
 
 @(test)
+body_return_nil_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nValue :: union {int, string}\nget :: proc() -> ^int {\nreturn nil\n}\nget_value :: proc() -> Value {\nreturn nil\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.skipped, 0)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+body_return_nil_rejects :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nf :: proc() -> int {\nreturn nil\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM018")
+	testing.expect_value(t, c.messages[0].message, "Cannot convert untyped value 'nil' to 'int' from 'untyped nil'")
+}
+
+@(test)
+body_return_union_unlisted_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nValue :: union {int, string}\nf :: proc() -> Value {\nreturn 1.5\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM018")
+	testing.expect_value(t, c.messages[0].message, "Cannot convert untyped value '1.5' to 'Value' from 'untyped float'")
+	testing.expect_value(t, len(c.messages[0].notes), 2)
+	testing.expect_value(t, c.messages[0].notes[0], "'Value' is a union which only accepts the following types:")
+	testing.expect_value(t, c.messages[0].notes[1], "\t'int' or 'string'")
+}
+
+@(test)
 file_untyped_nil_reports :: proc(t: ^testing.T) {
 	c: check_case
 	result, ok := check_source(t, &c, "package main\nx := nil\nmain :: proc() {\n}\n")

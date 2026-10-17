@@ -18,11 +18,13 @@ BODY_KIDS :: 64
 
 // One procedure result: whether every result binds a name,
 // plus the single result type for return checking. Zero means
-// void or unresolvable, which keeps return values unchecked.
+// void or unresolvable, which keeps return values unchecked. The
+// spelling renders the result type in diagnostics.
 Body_Results :: struct {
-	count:       int,
-	all_named:   bool,
-	result_type: semantic.Type_ID,
+	count:           int,
+	all_named:       bool,
+	result_type:     semantic.Type_ID,
+	result_spelling: string,
 }
 
 // One body walk: the swapped buffer and scope, the names declared
@@ -448,7 +450,16 @@ body_resolve_results :: proc(walker: ^Body_Walker, nodes: []syntax.Node, proc_ty
 	if !resolve_ok {
 		return
 	}
+	type_node_ref, type_ok := check_at(nodes, type_node)
+	if !type_ok {
+		return
+	}
+	type_spelling, spelling_ok := check_node_text(state, type_node_ref)
+	if !spelling_ok {
+		return
+	}
 	walker.results.result_type = resolved
+	walker.results.result_spelling = type_spelling
 }
 
 // Declares named result names in the body scope so bodies can
@@ -3427,6 +3438,7 @@ body_check_return :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 	evaluated_folded: [BODY_KIDS]string
 	evaluated_names: [BODY_KIDS]string
 	evaluated_poisoned: [BODY_KIDS]bool
+	evaluated_nil: [BODY_KIDS]bool
 	evaluated_spans: [BODY_KIDS]source.Span
 	for i := 0; i < value_count; i += 1 {
 		value := check_eval(state, values[i], walker.scratch)
@@ -3449,6 +3461,7 @@ body_check_return :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 		evaluated_folded[i] = value.folded
 		evaluated_names[i] = value.name
 		evaluated_poisoned[i] = value.poisoned
+		evaluated_nil[i] = value.is_nil
 		evaluated_spans[i] = target.span
 	}
 	return_values := make([]semantic.Declare_Value, value_count, state.allocator)
@@ -3460,10 +3473,11 @@ body_check_return :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 		delete(return_values, state.allocator)
 	}
 	for i := 0; i < value_count; i += 1 {
-		return_values[i] = semantic.Declare_Value{span = evaluated_spans[i], value = evaluated[i], spelling = evaluated_spellings[i], folded = evaluated_folded[i], name = evaluated_names[i], poisoned = evaluated_poisoned[i]}
+		return_values[i] = semantic.Declare_Value{span = evaluated_spans[i], value = evaluated[i], spelling = evaluated_spellings[i], folded = evaluated_folded[i], name = evaluated_names[i], poisoned = evaluated_poisoned[i], is_nil = evaluated_nil[i]}
 	}
 	results := [?]semantic.Type_ID{walker.results.result_type}
-	found, return_error := semantic.check_return(state.artifact, results[:], nil, walker.results.all_named, return_values, node.span, state.description, walker.scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	spellings := [?]string{walker.results.result_spelling}
+	found, return_error := semantic.check_return(state.artifact, results[:], spellings[:], walker.results.all_named, return_values, node.span, state.description, walker.scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
 	if !body_fold_report(walker, found, return_error) {
 		return
 	}
@@ -3491,7 +3505,7 @@ body_check_void_values :: proc(walker: ^Body_Walker, active: []syntax.Node, valu
 	if !spelling_ok {
 		return
 	}
-	one := [?]semantic.Declare_Value{{span = first.span, value = value.operand, spelling = spelling, folded = value.folded, name = value.name, poisoned = value.poisoned}}
+	one := [?]semantic.Declare_Value{{span = first.span, value = value.operand, spelling = spelling, folded = value.folded, name = value.name, poisoned = value.poisoned, is_nil = value.is_nil}}
 	found, return_error := semantic.check_return(state.artifact, nil, nil, false, one[:], span, state.description, walker.scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
 	if !body_fold_report(walker, found, return_error) {
 		return

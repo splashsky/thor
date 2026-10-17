@@ -941,3 +941,184 @@ returns_report_arity :: proc(t: ^testing.T) {
 	testing.expect_value(t, typed_diagnostics.messages[0].message, "Expected 2 return values, got 1 (i32)")
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
 }
+
+@(test)
+returns_accept_nil_pointer :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	int_type := operator_int(t, artifact, true, 0)
+	pointer, _ := artifact_pointer(artifact, int_type)
+	if int_type == 0 || pointer == 0 {
+		return
+	}
+	diagnostics: stmt_case
+	results := [?]Type_ID{pointer}
+	values := [?]Declare_Value{{spelling = "nil", folded = "nil", is_nil = true}}
+	found, check_error := check_return(artifact, results[:], nil, false, values[:], {}, stmt_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 0)
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+returns_reject_nil_to_integer :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	int_type := operator_int(t, artifact, true, 0)
+	if int_type == 0 {
+		return
+	}
+	diagnostics: stmt_case
+	results := [?]Type_ID{int_type}
+	spellings := [?]string{"int"}
+	values := [?]Declare_Value{{spelling = "nil", folded = "nil", is_nil = true}}
+	found, check_error := check_return(artifact, results[:], spellings[:], false, values[:], {}, stmt_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM018")
+	testing.expect_value(t, diagnostics.messages[0].message, "Cannot convert untyped value 'nil' to 'int' from 'untyped nil'")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+returns_accept_nil_union :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	int_type := operator_int(t, artifact, true, 0)
+	string_type := operator_string(t, artifact)
+	tagged := declare_union(t, artifact, {int_type, string_type})
+	if int_type == 0 || string_type == 0 || tagged == 0 {
+		return
+	}
+	diagnostics: stmt_case
+	results := [?]Type_ID{tagged}
+	values := [?]Declare_Value{{spelling = "nil", folded = "nil", is_nil = true}}
+	found, check_error := check_return(artifact, results[:], nil, false, values[:], {}, stmt_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 0)
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+returns_accept_union_variants :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	int_type := operator_int(t, artifact, true, 0)
+	string_type := operator_string(t, artifact)
+	tagged := declare_union(t, artifact, {int_type, string_type})
+	if int_type == 0 || string_type == 0 || tagged == 0 {
+		return
+	}
+	diagnostics: stmt_case
+	results := [?]Type_ID{tagged}
+	values := [?]Declare_Value{stmt_value(t, artifact, "7")}
+	found, check_error := check_return(artifact, results[:], nil, false, values[:], {}, stmt_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 0)
+	typed_diagnostics: stmt_case
+	typed := [?]Declare_Value{{value = Operand{type = int_type}, spelling = "i", folded = "i"}}
+	typed_found, typed_error := check_return(artifact, results[:], nil, false, typed[:], {}, stmt_description(), scratch, typed_diagnostics.messages[:], typed_diagnostics.labels[:], typed_diagnostics.text[:])
+	testing.expect_value(t, typed_error, Error.None)
+	testing.expect_value(t, typed_found, 0)
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+returns_reject_union_unlisted :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	int_type := operator_int(t, artifact, true, 0)
+	string_type := operator_string(t, artifact)
+	tagged := declare_union(t, artifact, {int_type, string_type})
+	if int_type == 0 || string_type == 0 || tagged == 0 {
+		return
+	}
+	diagnostics: stmt_case
+	results := [?]Type_ID{tagged}
+	spellings := [?]string{"Value"}
+	half, _ := artifact_constant_rational(artifact, 0, "3/2")
+	values := [?]Declare_Value{{value = Operand{constant = half}, spelling = "1.5", folded = "1.5"}}
+	found, check_error := check_return(artifact, results[:], spellings[:], false, values[:], {}, stmt_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM018")
+	testing.expect_value(t, diagnostics.messages[0].message, "Cannot convert untyped value '1.5' to 'Value' from 'untyped float'")
+	testing.expect_value(t, len(diagnostics.messages[0].notes), 2)
+	testing.expect_value(t, diagnostics.messages[0].notes[0], "'Value' is a union which only accepts the following types:")
+	testing.expect_value(t, diagnostics.messages[0].notes[1], "\t'int' or 'string'")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+returns_report_union_ambiguous :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	small := operator_int(t, artifact, false, 8)
+	wide := operator_int(t, artifact, false, 16)
+	tagged := declare_union(t, artifact, {small, wide})
+	if small == 0 || wide == 0 || tagged == 0 {
+		return
+	}
+	diagnostics: stmt_case
+	results := [?]Type_ID{tagged}
+	spellings := [?]string{"A"}
+	values := [?]Declare_Value{stmt_value(t, artifact, "1")}
+	found, check_error := check_return(artifact, results[:], spellings[:], false, values[:], {}, stmt_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM018")
+	testing.expect_value(t, diagnostics.messages[0].message, "Cannot convert untyped value '1' to 'A' from 'untyped integer'")
+	testing.expect_value(t, len(diagnostics.messages[0].notes), 2)
+	testing.expect_value(t, diagnostics.messages[0].notes[0], "Ambiguous type conversion to 'A', which variant did you mean:")
+	testing.expect_value(t, diagnostics.messages[0].notes[1], "\t'u8' or 'u16'")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+returns_report_union_close_variant :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	int_type := operator_int(t, artifact, true, 0)
+	string_type := operator_string(t, artifact)
+	tagged := declare_union(t, artifact, {int_type, string_type})
+	if int_type == 0 || string_type == 0 || tagged == 0 {
+		return
+	}
+	diagnostics: stmt_case
+	results := [?]Type_ID{tagged}
+	values := [?]Declare_Value{{value = Operand{constant = operator_bool_const(t, artifact, 0, true)}, spelling = "true", folded = "true"}}
+	found, check_error := check_return(artifact, results[:], nil, false, values[:], {}, stmt_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM018")
+	testing.expect_value(t, diagnostics.messages[0].message, "Cannot convert untyped value 'true' to 'int' from 'untyped bool'")
+	testing.expect_value(t, len(diagnostics.messages[0].notes), 0)
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+returns_reject_nil_arity_tail :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	int_type := operator_int(t, artifact, true, 0)
+	if int_type == 0 {
+		return
+	}
+	diagnostics: stmt_case
+	results := [?]Type_ID{int_type, int_type}
+	values := [?]Declare_Value{{spelling = "nil", folded = "nil", is_nil = true}}
+	found, check_error := check_return(artifact, results[:], nil, false, values[:], {}, stmt_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM018")
+	testing.expect_value(t, diagnostics.messages[0].message, "Expected 2 return values, got 1 (untyped nil)")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}

@@ -863,32 +863,41 @@ emit_declare_union :: proc(state: ^name_check_state, span: source.Span, value_sp
 		state.exhausted = true
 		return
 	}
-	spellings := make([]string, len(variants), scratch)
-	if len(variants) > 0 && spellings == nil {
+	notes, notes_ok := compose_union_notes(state, goal_spelling, variants, ambiguous, artifact, description, scratch)
+	if !notes_ok {
 		state.exhausted = true
 		return
+	}
+	append_message(state, diagnostic.Message{"SEM016", .Error, span, head, nil, notes, "Convert the value to the target type explicitly."})
+}
+
+// Builds one union tail: the ambiguous or only-accepts header plus
+// one tabbed quoted variant line in declaration order.
+// Scratch-owned; lives as long as the caller's diagnostics.
+@(private="package", require_results)
+compose_union_notes :: proc(state: ^name_check_state, goal_spelling: string, variants: []Type_ID, ambiguous: bool, artifact: Artifact, description: target.Description, scratch: mem.Allocator) -> (notes: []string, ok: bool) {
+	spellings := make([]string, len(variants), scratch)
+	if len(variants) > 0 && spellings == nil {
+		return nil, false
 	}
 	for variant, i in variants {
 		spellings[i] = target_spelling(artifact, variant, description)
 	}
 	header, header_ok := compose_union_header(state, goal_spelling, ambiguous)
 	if !header_ok {
-		state.exhausted = true
-		return
+		return nil, false
 	}
 	list, list_ok := compose_union_list(state, spellings)
 	if !list_ok {
-		state.exhausted = true
-		return
+		return nil, false
 	}
-	notes := make([dynamic]string, 0, 2, scratch)
-	if notes == nil {
-		state.exhausted = true
-		return
+	out := make([dynamic]string, 0, 2, scratch)
+	if out == nil {
+		return nil, false
 	}
-	append(&notes, header)
-	append(&notes, list)
-	append_message(state, diagnostic.Message{"SEM016", .Error, span, head, nil, notes[:], "Convert the value to the target type explicitly."})
+	append(&out, header)
+	append(&out, list)
+	return out[:], true
 }
 
 // Renders one union tail header: the ambiguous prompt or the

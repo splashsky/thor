@@ -755,11 +755,15 @@ check_return :: proc(artifact: Artifact, results: []Type_ID, result_spellings: [
 	if len(results) != len(values) {
 		tail := ""
 		if len(values) == 1 {
-			only, only_error := classify(artifact, values[0].value, description)
-			if only_error != .None {
-				return state.diagnostics, only_error
+			if values[0].is_nil {
+				tail = "untyped nil"
+			} else {
+				only, only_error := classify(artifact, values[0].value, description)
+				if only_error != .None {
+					return state.diagnostics, only_error
+				}
+				tail = domain_name(only)
 			}
-			tail = domain_name(only)
 		}
 		emit_return_arity(&state, span, len(results), len(values), tail)
 		return drained(&state)
@@ -769,9 +773,15 @@ check_return :: proc(artifact: Artifact, results: []Type_ID, result_spellings: [
 		return 0, data_error
 	}
 	for i in 0..<len(values) {
-		side, side_error := classify(artifact, values[i].value, description)
-		if side_error != .None {
-			return state.diagnostics, side_error
+		side: Side
+		if values[i].is_nil {
+			side = Side{class = .Untyped_Nil, text = values[i].spelling, has_text = true}
+		} else {
+			classified, side_error := classify(artifact, values[i].value, description)
+			if side_error != .None {
+				return state.diagnostics, side_error
+			}
+			side = classified
 		}
 		conversion, conversion_error := convert_argument(artifact, data, results[i], side, description, scratch)
 		if conversion_error != .None {
@@ -785,6 +795,15 @@ check_return :: proc(artifact: Artifact, results: []Type_ID, result_spellings: [
 			goal_spelling = result_spellings[i]
 		}
 		spelling := type_spelling_or(goal_spelling, artifact, results[i], description)
+		if conversion.close_variant != 0 {
+			close_spelling := target_spelling(artifact, conversion.close_variant, description)
+			emit_return_enum(&state, values[i].span, values[i].spelling, close_spelling, conversion.source)
+			continue
+		}
+		if conversion.list_variants != nil {
+			emit_return_union(&state, values[i].span, values[i].spelling, spelling, conversion.source, conversion.list_variants, conversion.list_ambiguous, artifact, description, scratch)
+			continue
+		}
 		switch conversion.kind {
 		case .Fits:
 			continue
@@ -918,7 +937,25 @@ emit_return_enum :: proc(state: ^name_check_state, span: source.Span, spelling, 
 	append_message(state, diagnostic.Message{"SEM018", .Error, span, message, nil, nil, "Convert the value to the result type explicitly."})
 }
 
+// Reports a union conversion failure in return position: the
+// conversion head with the result spelling, then the ambiguous or
+// only-accepts tail. Continuation lines travel in notes so
+// structured renderers can join them verbatim.
 @(private="package")
+emit_return_union :: proc(state: ^name_check_state, span: source.Span, value_spelling, goal_spelling, source: string, variants: []Type_ID, ambiguous: bool, artifact: Artifact, description: target.Description, scratch: mem.Allocator) {
+	head, head_ok := compose_convert(state, value_spelling, goal_spelling, source)
+	if !head_ok {
+		state.exhausted = true
+		return
+	}
+	notes, notes_ok := compose_union_notes(state, goal_spelling, variants, ambiguous, artifact, description, scratch)
+	if !notes_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM018", .Error, span, head, nil, notes, "Convert the value to the result type explicitly."})
+}
+
 emit_return_convert :: proc(state: ^name_check_state, span: source.Span, spelling, goal, source, folded: string) {
 	message, message_ok := compose_got_convert(state, spelling, goal, source, folded)
 	if !message_ok {
