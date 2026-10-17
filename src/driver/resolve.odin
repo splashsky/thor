@@ -58,17 +58,51 @@ resolve_type :: proc(artifact: semantic.Artifact, scope: semantic.Scope_ID, snap
 	return result, .None
 }
 
+// Resolves one type expression like `resolve_type`, collecting
+// freshly minted `$` variables into `minted` in first-appearance
+// order. Callers sharing one scope across parts get reuse plus an
+// ordered variable list for generic signatures.
+@(private="package", require_results)
+resolve_pattern :: proc(artifact: semantic.Artifact, scope: semantic.Scope_ID, snapshot: source.Snapshot, nodes: []syntax.Node, root: syntax.Node_ID, minted: ^[dynamic]semantic.Type_ID) -> (result: Resolve_Result, error: Resolve_Error) {
+	view, view_error := source.view(snapshot)
+	if view_error != .None {
+		return {}, .Artifact_Failure
+	}
+	resolver := Resolver{artifact = artifact, scope = scope, text = view.text, nodes = nodes, minted = minted, poly_fallback = true}
+	pattern, spec := resolve_node(&resolver, root, 0)
+	if resolver.error != .None {
+		result.missing_name = resolver.failure_name
+		result.missing_span = resolver.failure_span
+		return result, resolver.error
+	}
+	root_node, root_ok := resolve_at(nodes, root)
+	if !root_ok || u64(root_node.span.end) > u64(len(view.text)) {
+		return {}, .Unsupported_Shape
+	}
+	result.pattern = pattern
+	result.spec = spec
+	result.spelling = view.text[root_node.span.start:root_node.span.end]
+	return result, .None
+}
+
 // Threaded resolution state. Failures latch the first error;
-// later work short-circuits on it.
+// later work short-circuits on it. A non-nil minted list collects
+// freshly minted `$` variables in first-appearance order; reuses
+// never append. When poly fallback is set, a plain identifier
+// also resolves through an in-scope `$` variable minted earlier,
+// so result and later parameter positions can reference declared
+// variables without the sigil.
 @(private="package")
 Resolver :: struct {
-	artifact:     semantic.Artifact,
-	scope:        semantic.Scope_ID,
-	text:         string,
-	nodes:        []syntax.Node,
-	error:        Resolve_Error,
-	failure_name: string,
-	failure_span: source.Span,
+	artifact:      semantic.Artifact,
+	scope:         semantic.Scope_ID,
+	text:          string,
+	nodes:         []syntax.Node,
+	error:         Resolve_Error,
+	failure_name:  string,
+	failure_span:  source.Span,
+	minted:        ^[dynamic]semantic.Type_ID,
+	poly_fallback: bool,
 }
 
 // Maximum composite nesting. Deeper shapes fail closed.
@@ -144,11 +178,47 @@ resolve_poly :: proc(resolver: ^Resolver, name: string, span: source.Span) -> (s
 		return 0, false
 	}
 	variable, poly_error := semantic.artifact_poly(resolver.artifact, name)
-	if poly_error != .None {
+	if poly_error != .None || variable == 0 {
 		return 0, false
+	}
+	if resolver.minted != nil {
+		// This toolchain's append answers an element count: one
+		// appended element reports 1 and an allocation failure 0.
+		if append(resolver.minted, variable) != 1 {
+			return 0, false
+		}
 	}
 	_, symbol_error := semantic.artifact_symbol(resolver.artifact, key, resolver.scope, .Type_Name, variable, false, span)
 	if symbol_error != .None {
+		return 0, false
+	}
+	return variable, true
+}
+
+// Answers an already-minted `$` variable for a plain name without
+// minting: signature positions after the declaration reference
+// variables without the sigil. Anything absent or not a variable
+// fails so the caller reports the plain name as undeclared.
+@(private="package", require_results)
+resolve_poly_ref :: proc(resolver: ^Resolver, name: string) -> (semantic.Type_ID, bool) {
+	spelling := make([]u8, len(name)+1, context.allocator)
+	defer delete(spelling, context.allocator)
+	if spelling == nil {
+		return 0, false
+	}
+	spelling[0] = '$'
+	copy(spelling[1:], name)
+	key := string(spelling)
+	existing, lookup_error := semantic.lookup_name(resolver.artifact, resolver.scope, key)
+	if lookup_error != .None || existing == 0 {
+		return 0, false
+	}
+	kind, kind_error := semantic.symbol_kind(resolver.artifact, existing)
+	if kind_error != .None || kind != .Type_Name {
+		return 0, false
+	}
+	variable, type_error := semantic.symbol_type(resolver.artifact, existing)
+	if type_error != .None || variable == 0 {
 		return 0, false
 	}
 	return variable, true
@@ -277,6 +347,11 @@ resolve_node :: proc(resolver: ^Resolver, id: syntax.Node_ID, depth: int) -> (pa
 		}
 		found, lookup_error := semantic.lookup_name(resolver.artifact, resolver.scope, text)
 		if lookup_error != .None || found == 0 {
+			if resolver.poly_fallback {
+				if variable, variable_ok := resolve_poly_ref(resolver, text); variable_ok {
+					return variable, 0
+				}
+			}
 			resolver.error = .Undeclared_Name
 			resolver.failure_name = text
 			resolver.failure_span = node.span
