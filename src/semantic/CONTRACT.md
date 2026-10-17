@@ -156,7 +156,11 @@ arguments toward substituted patterns with the shared conversion
 rules. Untyped sides bind their default type and typed sides bind
 exactly; specialization patterns match composite kinds and bind
 nested variables, mismatching with their own diagnostic and
-skipping conversion for that argument. Variables no argument
+skipping conversion for that argument. Fixed array lengths match
+exactly in patterns and specializations: plain-pattern conflicts
+report `Cannot determine polymorphic type from parameter` while
+specialization conflicts reuse the constraint diagnostic, both
+with `[<count>]<element>` argument spellings. Variables no argument
 determines report at their first defaulted parameter; defaults never
 infer. The first failing driver-evaluated where condition reports at
 its declaration span with the condition, the definitions, and the

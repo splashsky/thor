@@ -208,25 +208,33 @@ substitute_poly :: proc(artifact: Artifact, id: Type_ID, vars, types: []Type_ID,
 // First binding wins per variable; later arguments convert toward
 // inferred types instead of conflicting. A specialization mismatch
 // reports `Argument's type ... does not satisfy the polymorphic
-// constraint ...` and skips conversion for that argument.
+// constraint ...` and skips conversion for that argument. A
+// concrete array-length conflict in the pattern reports mismatch
+// for the caller to diagnose.
 @(private="package", require_results)
-infer_poly_arg :: proc(artifact: Artifact, param: Poly_Param, side: Side, vars: []Type_ID, types: []Type_ID, description: target.Description, span: source.Span, state: ^name_check_state) -> (skip: bool, error: Error) {
+infer_poly_arg :: proc(artifact: Artifact, param: Poly_Param, side: Side, vars: []Type_ID, types: []Type_ID, description: target.Description, span: source.Span, state: ^name_check_state) -> (skip: bool, mismatch: bool, error: Error) {
 	if param.spec != 0 {
 		matched, match_error := match_poly_spec(artifact, param.spec, param.spec_spelling, side, vars, types, description, span, state)
 		if match_error != .None {
-			return false, match_error
+			return false, false, match_error
 		}
 		if !matched {
-			return true, .None
+			return true, false, .None
 		}
 	}
-	return false, infer_poly_pattern(artifact, param.pattern, side, vars, types, 0)
+	pattern_mismatch, pattern_error := infer_poly_pattern(artifact, param.pattern, side, vars, types, 0)
+	if pattern_error != .None {
+		return false, false, pattern_error
+	}
+	return false, pattern_mismatch, .None
 }
 
 // Matches a specialization pattern against an argument type,
 // binding nested variables. Untyped arguments never satisfy
 // composite specializations; typed arguments must share the
-// composite kind, descending through elements.
+// composite kind, descending through elements. Fixed array
+// lengths must match exactly; a length conflict reports the
+// constraint like any other kind conflict.
 @(private="package", require_results)
 match_poly_spec :: proc(artifact: Artifact, spec: Type_ID, spelling: string, side: Side, vars: []Type_ID, types: []Type_ID, description: target.Description, span: source.Span, state: ^name_check_state) -> (bool, Error) {
 	if side.type == 0 {
@@ -242,23 +250,78 @@ match_poly_spec :: proc(artifact: Artifact, spec: Type_ID, spelling: string, sid
 		return false, arg_error
 	}
 	switch spec_info.kind {
-	case .Slice, .Pointer, .Array:
-		if arg_info.kind != spec_info.kind {
-			emit_poly_spec(state, span, target_spelling(artifact, side.type, description), spelling)
+	case .Array:
+		if arg_info.kind != .Array {
+			argument, argument_ok := compose_poly_arg_text(state, artifact, side.type, description)
+			if !argument_ok {
+				state.exhausted = true
+				return false, .None
+			}
+			emit_poly_spec(state, span, argument, spelling)
 			return false, .None
 		}
-		return true, infer_poly_pattern(artifact, spec_info.elem_a, Side{type = arg_info.elem_a}, vars, types, 0)
+		if spec_info.count != arg_info.count {
+			argument, argument_ok := compose_poly_arg_text(state, artifact, side.type, description)
+			if !argument_ok {
+				state.exhausted = true
+				return false, .None
+			}
+			emit_poly_spec(state, span, argument, spelling)
+			return false, .None
+		}
+		return match_poly_element(artifact, spec_info.elem_a, Side{type = arg_info.elem_a}, vars, types, spelling, span, description, state)
+	case .Slice, .Pointer:
+		if arg_info.kind != spec_info.kind {
+			argument, argument_ok := compose_poly_arg_text(state, artifact, side.type, description)
+			if !argument_ok {
+				state.exhausted = true
+				return false, .None
+			}
+			emit_poly_spec(state, span, argument, spelling)
+			return false, .None
+		}
+		return match_poly_element(artifact, spec_info.elem_a, Side{type = arg_info.elem_a}, vars, types, spelling, span, description, state)
 	case .Map:
 		if arg_info.kind != .Map {
-			emit_poly_spec(state, span, target_spelling(artifact, side.type, description), spelling)
+			argument, argument_ok := compose_poly_arg_text(state, artifact, side.type, description)
+			if !argument_ok {
+				state.exhausted = true
+				return false, .None
+			}
+			emit_poly_spec(state, span, argument, spelling)
 			return false, .None
 		}
-		if infer_poly_pattern(artifact, spec_info.elem_a, Side{type = arg_info.elem_a}, vars, types, 0) != .None {
+		key_ok, key_error := match_poly_element(artifact, spec_info.elem_a, Side{type = arg_info.elem_a}, vars, types, spelling, span, description, state)
+		if key_error != .None {
 			return false, .Dangling_Reference
 		}
-		return true, infer_poly_pattern(artifact, spec_info.elem_b, Side{type = arg_info.elem_b}, vars, types, 0)
+		if !key_ok {
+			return false, .None
+		}
+		return match_poly_element(artifact, spec_info.elem_b, Side{type = arg_info.elem_b}, vars, types, spelling, span, description, state)
 	case .Invalid, .Void, .Boolean, .Integer, .Float, .Alias, .Distinct, .Poly, .String, .Struct, .Union, .Enum, .Bit_Set, .Proc:
 		return true, .None
+	}
+	return true, .None
+}
+
+// Descends one specialization element. Inference errors fail the
+// match; a concrete array-length conflict reports the constraint
+// with the element spelling and fails the match.
+@(private="package", require_results)
+match_poly_element :: proc(artifact: Artifact, pattern: Type_ID, side: Side, vars: []Type_ID, types: []Type_ID, spelling: string, span: source.Span, description: target.Description, state: ^name_check_state) -> (bool, Error) {
+	element_mismatch, element_error := infer_poly_pattern(artifact, pattern, side, vars, types, 0)
+	if element_error != .None {
+		return false, element_error
+	}
+	if element_mismatch {
+		argument, argument_ok := compose_poly_arg_text(state, artifact, side.type, description)
+		if !argument_ok {
+			state.exhausted = true
+			return false, .None
+		}
+		emit_poly_spec(state, span, argument, spelling)
+		return false, .None
 	}
 	return true, .None
 }
@@ -266,57 +329,73 @@ match_poly_spec :: proc(artifact: Artifact, spec: Type_ID, spelling: string, sid
 // Binds variables from a pattern against an argument side,
 // descending through composite elements. Untyped sides bind their
 // default type; typed sides bind exactly; composites without a
-// matching typed shape bind nothing.
+// matching typed shape bind nothing. Fixed array lengths must
+// match exactly: a concrete length conflict reports mismatch for
+// the caller to diagnose, since lengths carry no inference of
+// their own yet.
 @(private="package", require_results)
-infer_poly_pattern :: proc(artifact: Artifact, pattern: Type_ID, side: Side, vars: []Type_ID, types: []Type_ID, depth: int) -> Error {
+infer_poly_pattern :: proc(artifact: Artifact, pattern: Type_ID, side: Side, vars: []Type_ID, types: []Type_ID, depth: int) -> (mismatch: bool, error: Error) {
 	if depth > 64 {
-		return .Dangling_Reference
+		return false, .Dangling_Reference
 	}
 	pattern_info, pattern_error := type_info(artifact, pattern)
 	if pattern_error != .None {
-		return pattern_error
+		return false, pattern_error
 	}
 	if pattern_info.kind == .Poly {
 		for variable, i in vars {
 			if variable == pattern && i < len(types) && types[i] == 0 {
 				bound, bound_error := infer_default_type(artifact, side)
 				if bound_error != .None {
-					return bound_error
+					return false, bound_error
 				}
 				types[i] = bound
-				return .None
+				return false, .None
 			}
 		}
-		return .None
+		return false, .None
 	}
 	if side.type == 0 {
-		return .None
+		return false, .None
 	}
 	arg_info, arg_error := type_info(artifact, side.type)
 	if arg_error != .None {
-		return arg_error
+		return false, arg_error
 	}
 	switch pattern_info.kind {
-	case .Pointer, .Slice, .Array:
+	case .Array:
+		if arg_info.kind != .Array {
+			return false, .None
+		}
+		if pattern_info.count != arg_info.count {
+			return true, .None
+		}
+		elem_side := Side{type = arg_info.elem_a}
+		return infer_poly_pattern(artifact, pattern_info.elem_a, elem_side, vars, types, depth + 1)
+	case .Pointer, .Slice:
 		if arg_info.kind != pattern_info.kind {
-			return .None
+			return false, .None
 		}
 		elem_side := Side{type = arg_info.elem_a}
 		return infer_poly_pattern(artifact, pattern_info.elem_a, elem_side, vars, types, depth + 1)
 	case .Map:
 		if arg_info.kind != .Map {
-			return .None
+			return false, .None
 		}
 		key_side := Side{type = arg_info.elem_a}
-		if infer_poly_pattern(artifact, pattern_info.elem_a, key_side, vars, types, depth + 1) != .None {
-			return .Dangling_Reference
+		key_mismatch, key_error := infer_poly_pattern(artifact, pattern_info.elem_a, key_side, vars, types, depth + 1)
+		if key_error != .None {
+			return false, .Dangling_Reference
+		}
+		if key_mismatch {
+			return true, .None
 		}
 		value_side := Side{type = arg_info.elem_b}
 		return infer_poly_pattern(artifact, pattern_info.elem_b, value_side, vars, types, depth + 1)
 	case .Invalid, .Void, .Boolean, .Integer, .Float, .Alias, .Distinct, .Poly, .String, .Struct, .Union, .Enum, .Bit_Set, .Proc:
-		return .None
+		return false, .None
 	}
-	return .None
+	return false, .None
 }
 
 // Instantiates a polymorphic call: binds arguments positionally and
@@ -325,8 +404,10 @@ infer_poly_pattern :: proc(artifact: Artifact, pattern: Type_ID, side: Side, var
 // reports uninferred variables at their first defaulted parameter,
 // converts bound arguments toward substituted patterns, checks the
 // first failing where condition, and answers the substituted result
-// type. Defaults never infer; a lone survivor of binding elimination
-// rechecks like procedure groups.
+// type. Fixed array lengths must match exactly; a length conflict
+// reports `Cannot determine polymorphic type from parameter` and
+// skips conversion for that argument. Defaults never infer; a lone
+// survivor of binding elimination rechecks like procedure groups.
 @(require_results)
 check_poly_call :: proc(artifact: Artifact, name: string, params: []Poly_Param, vars: []Type_ID, result: Type_ID, wheres: []Poly_Where, args: []Call_Argument, span: source.Span, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (result_operand: Operand, diagnostics: int, error: Error) {
 	state := name_check_state{messages = messages, labels = labels, text = text}
@@ -421,11 +502,21 @@ check_poly_call :: proc(artifact: Artifact, name: string, params: []Poly_Param, 
 		if argument_error != .None {
 			return {}, state.diagnostics, .None
 		}
-		arg_skip, infer_error := infer_poly_arg(artifact, params[i], argument, vars, types, description, args[bound[i]].span, &state)
+		arg_skip, arg_mismatch, infer_error := infer_poly_arg(artifact, params[i], argument, vars, types, description, args[bound[i]].span, &state)
 		if infer_error != .None {
 			return {}, state.diagnostics, infer_error
 		}
-		skipped[i] = arg_skip
+		if arg_mismatch {
+			argument_text, argument_ok := compose_poly_arg_text(&state, artifact, argument.type, description)
+			if !argument_ok {
+				state.exhausted = true
+				return {}, state.diagnostics, .None
+			}
+			emit_poly_determine(&state, args[bound[i]].span, argument_text, params[i].spelling)
+			skipped[i] = true
+		} else {
+			skipped[i] = arg_skip
+		}
 	}
 	for variable, i in vars {
 		if i >= len(types) || types[i] != 0 {
@@ -594,6 +685,79 @@ compose_poly_spec_message :: proc(state: ^name_check_state, argument, spec: stri
 	at += len(middle)
 	copy(state.text[at:], spec)
 	at += len(spec)
+	copy(state.text[at:], tail)
+	at += len(tail)
+	state.text_used = at
+	return string(state.text[at - need:at]), true
+}
+
+// Renders one argument type for polymorphic mismatch messages:
+// fixed arrays spell `[<count>]<element>` with the shared goal
+// spelling for the element; every other kind falls back to the
+// shared spelling unchanged.
+@(private="package", require_results)
+compose_poly_arg_text :: proc(state: ^name_check_state, artifact: Artifact, id: Type_ID, description: target.Description) -> (string, bool) {
+	info, info_error := type_info(artifact, id)
+	if info_error != .None || info.kind != .Array {
+		return target_spelling(artifact, id, description), true
+	}
+	digits: [32]u8
+	count_text := render_u64(info.count, digits[:])
+	element, element_ok := compose_poly_arg_text(state, artifact, info.elem_a, description)
+	if !element_ok {
+		return "", false
+	}
+	open := "["
+	close := "]"
+	need := len(open) + len(count_text) + len(close) + len(element)
+	if state.text_used + need > len(state.text) {
+		return "", false
+	}
+	at := state.text_used
+	copy(state.text[at:], open)
+	at += len(open)
+	copy(state.text[at:], count_text)
+	at += len(count_text)
+	copy(state.text[at:], close)
+	at += len(close)
+	copy(state.text[at:], element)
+	at += len(element)
+	state.text_used = at
+	return string(state.text[at - need:at]), true
+}
+
+// Reports a bound argument whose concrete composite shape misses
+// the parameter pattern: fixed array lengths must match exactly.
+@(private="package")
+emit_poly_determine :: proc(state: ^name_check_state, span: source.Span, argument, pattern: string) {
+	full, full_ok := compose_poly_determine_message(state, argument, pattern)
+	if !full_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM024", .Error, span, full, nil, nil, "Use an argument with a matching array length."})
+}
+
+// Renders `Cannot determine polymorphic type from parameter:
+// '<arg>' to '<pattern>'`.
+@(private="package", require_results)
+compose_poly_determine_message :: proc(state: ^name_check_state, argument, pattern: string) -> (string, bool) {
+	head := "Cannot determine polymorphic type from parameter: '"
+	middle := "' to '"
+	tail := "'"
+	need := len(head) + len(argument) + len(middle) + len(pattern) + len(tail)
+	if state.text_used + need > len(state.text) {
+		return "", false
+	}
+	at := state.text_used
+	copy(state.text[at:], head)
+	at += len(head)
+	copy(state.text[at:], argument)
+	at += len(argument)
+	copy(state.text[at:], middle)
+	at += len(middle)
+	copy(state.text[at:], pattern)
+	at += len(pattern)
 	copy(state.text[at:], tail)
 	at += len(tail)
 	state.text_used = at

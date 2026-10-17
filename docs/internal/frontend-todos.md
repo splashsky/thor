@@ -283,9 +283,14 @@ under thirty-five `/tmp/refpoly` probes: Poly type variables with
 Type_ID identity, declaration-reference checks, call-site inference
 with first-binding winning, specialization matching, substitution,
 and where-clause failure diagnostics; semantic suite with sixteen
-new tests and two new corpus regressions (899 cases). Array-length
-inference, generic bodies, builtins, foreign, and reflection stay
-open.
+new tests and two new corpus regressions (899 cases). Concrete
+array-length enforcement done in `src/semantic/poly.odin` under
+fifteen `/tmp/refpoly2` probes: matching lengths bind, plain
+patterns report `Cannot determine polymorphic type from
+parameter`, and fixed-length specializations reuse the constraint
+diagnostic; semantic suite with four new tests and two new corpus
+regressions (901 cases). `$N` length variables, generic bodies,
+builtins, foreign, and reflection stay open.
 
 - [ ] Check expression types, operators, implicit conversions, selectors,
   addressability, dereference, index/slice/matrix operations, casts/transmutes,

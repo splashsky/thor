@@ -4,7 +4,10 @@ Reference: `odin` dev-2026-10-nightly:84bc3fc. Probes live outside the
 repo under `/tmp/refpoly` (thirty-five files: instantiation timing,
 where truth and shape, inference defaults and failures,
 specializations, value parameters, recursion, declaration errors,
-and determinism reruns).
+and determinism reruns) and `/tmp/refpoly2` (fifteen files:
+array-length inference and conflicts, explicit value parameters,
+generic-body errors at instantiation, recursion acceptance,
+procedure-group syntax, and fixed-length specializations).
 
 ## Scope
 
@@ -74,7 +77,17 @@ nested variables (`$T/[]$E` against `[]int` binds both). Untyped
 arguments never satisfy composite specializations, and mismatches
 report `Argument's type 'untyped string' does not satisfy the
 polymorphic constraint '[]$E'` at the argument span, skipping
-conversion for that argument. Substitution rebuilds first-order
+conversion for that argument. Fixed array lengths match exactly:
+`[2]$T` against `[3]int` reports `Cannot determine polymorphic
+type from parameter: '[3]int' to '[2]$T'` (`SEM024`) at the
+argument span with `[<count>]<element>` argument spellings, while
+a fixed-length specialization such as `$T/[2]$E` reuses the
+constraint diagnostic (`Argument's type '[3]int' does not satisfy
+the polymorphic constraint '[2]$E'`). Nested conflicts quote the
+outermost spellings. `$N` length variables have no artifact
+encoding yet (`Type_Info.count` is a plain `u64`), so length
+inference from arguments stays open pending a driver-owned
+representation decision. Substitution rebuilds first-order
 composites around inferred types and answers substituted result
 types; unlisted and uninferred variables keep their identity while
 structs, unions, procedures, and array lengths pass through.
@@ -106,6 +119,8 @@ cannot travel in diagnostic notes (notes must be non-empty), so
 they are skipped in structured rendering. Rune literals arrive as
 integers and infer `int` instead of `rune`. Nil has no constant
 model, so nil inference and its two declaration-adjacent
-diagnostics stay deferred. Array-length variables, generic bodies,
-recursion cycles beyond plain re-instantiation, and polymorphic
-procedure groups stay open.
+diagnostics stay deferred. `$N` length variables (no artifact
+encoding yet), generic bodies, recursion cycles beyond plain
+re-instantiation, and polymorphic procedure groups stay open.
+Concrete array-length enforcement probed clean for matching
+lengths, plain-pattern conflicts, and specialization conflicts.

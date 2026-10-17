@@ -12401,6 +12401,28 @@
       "diagnostic_contains": "Cannot infer the polymorphic type '$T' from this argument",
       "diagnostic_position": {"offset": 42, "line": 3, "column": 29},
       "diagnostic_severity": "error"
+    },
+    {
+      "id": "poly_array_length_mismatch",
+      "category": "procedure_rejection",
+      "path": "cases/poly_array_length_mismatch",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot determine polymorphic type from parameter: '[3]int' to '[2]$T'",
+      "diagnostic_position": {"offset": 96, "line": 8, "column": 16},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "poly_spec_length_mismatch",
+      "category": "procedure_rejection",
+      "path": "cases/poly_spec_length_mismatch",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Argument's type '[3]int' does not satisfy the polymorphic constraint '[2]$E'",
+      "diagnostic_position": {"offset": 89, "line": 8, "column": 11},
+      "diagnostic_severity": "error"
     }
   ]
 }

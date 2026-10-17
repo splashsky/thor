@@ -392,3 +392,104 @@ poly_substitutes_nested_patterns :: proc(t: ^testing.T) {
 	testing.expect_value(t, kept, poly_e)
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
 }
+
+@(test)
+poly_calls_accept_matching_array_lengths :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	dyn := operator_int(t, artifact, true, 0)
+	poly, _ := artifact_poly(artifact, "T")
+	array_pattern, _ := artifact_array(artifact, poly, 2)
+	array_arg, _ := artifact_array(artifact, dyn, 2)
+	if dyn == 0 || poly == 0 || array_pattern == 0 || array_arg == 0 {
+		return
+	}
+	params := [?]Poly_Param{poly_param("a", array_pattern, "[2]$T")}
+	variables := [?]Type_ID{poly}
+	diagnostics: poly_case
+	args := [?]Call_Argument{{value = Operand{type = array_arg}}}
+	made, found, made_error := check_poly_call(artifact, "first", params[:], variables[:], poly, nil, args[:], {}, call_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, made_error, Error.None)
+	testing.expect_value(t, found, 0)
+	testing.expect_value(t, made.type, dyn)
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+poly_calls_reject_array_length_mismatch :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	dyn := operator_int(t, artifact, true, 0)
+	poly, _ := artifact_poly(artifact, "T")
+	array_pattern, _ := artifact_array(artifact, poly, 2)
+	array_arg, _ := artifact_array(artifact, dyn, 3)
+	if dyn == 0 || poly == 0 || array_pattern == 0 || array_arg == 0 {
+		return
+	}
+	params := [?]Poly_Param{poly_param("a", array_pattern, "[2]$T")}
+	variables := [?]Type_ID{poly}
+	diagnostics: poly_case
+	args := [?]Call_Argument{{value = Operand{type = array_arg}}}
+	_, found, check_error := check_poly_call(artifact, "take_two", params[:], variables[:], poly, nil, args[:], {}, call_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM024")
+	testing.expect_value(t, diagnostics.messages[0].message, "Cannot determine polymorphic type from parameter: '[3]int' to '[2]$T'")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+poly_calls_reject_spec_array_length_mismatch :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	dyn := operator_int(t, artifact, true, 0)
+	poly_t, _ := artifact_poly(artifact, "T")
+	poly_e, _ := artifact_poly(artifact, "E")
+	array_spec, _ := artifact_array(artifact, poly_e, 2)
+	array_arg, _ := artifact_array(artifact, dyn, 3)
+	if dyn == 0 || poly_t == 0 || poly_e == 0 || array_spec == 0 || array_arg == 0 {
+		return
+	}
+	param := poly_param("a", poly_t, "$T")
+	param.spec = array_spec
+	param.spec_spelling = "[2]$E"
+	params := [?]Poly_Param{param}
+	variables := [?]Type_ID{poly_t, poly_e}
+	diagnostics: poly_case
+	args := [?]Call_Argument{{value = Operand{type = array_arg}}}
+	_, found, check_error := check_poly_call(artifact, "get", params[:], variables[:], poly_e, nil, args[:], {}, call_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM024")
+	testing.expect_value(t, diagnostics.messages[0].message, "Argument's type '[3]int' does not satisfy the polymorphic constraint '[2]$E'")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+poly_calls_reject_nested_array_length_mismatch :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	dyn := operator_int(t, artifact, true, 0)
+	poly, _ := artifact_poly(artifact, "T")
+	inner_pattern, _ := artifact_array(artifact, poly, 3)
+	array_pattern, _ := artifact_array(artifact, inner_pattern, 2)
+	inner_arg, _ := artifact_array(artifact, dyn, 4)
+	array_arg, _ := artifact_array(artifact, inner_arg, 2)
+	if dyn == 0 || poly == 0 || array_pattern == 0 || array_arg == 0 {
+		return
+	}
+	params := [?]Poly_Param{poly_param("a", array_pattern, "[2][3]$T")}
+	variables := [?]Type_ID{poly}
+	diagnostics: poly_case
+	args := [?]Call_Argument{{value = Operand{type = array_arg}}}
+	_, found, check_error := check_poly_call(artifact, "first", params[:], variables[:], poly, nil, args[:], {}, call_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM024")
+	testing.expect_value(t, diagnostics.messages[0].message, "Cannot determine polymorphic type from parameter: '[2][4]int' to '[2][3]$T'")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
