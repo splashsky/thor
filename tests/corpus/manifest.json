@@ -13211,6 +13211,32 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "distinct_declare_cast_note",
+      "category": "body_rejection",
+      "path": "cases/distinct_declare_cast_note",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Suggestion: The expression may be directly casted to type D",
+      "diagnostic_position": {"offset": 65, "line": 7, "column": 9},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "distinct_return_cast_note",
+      "category": "body_rejection",
+      "path": "cases/distinct_return_cast_note",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Suggestion: The expression may be directly casted to type D",
+      "diagnostic_position": {"offset": 70, "line": 7, "column": 9},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "body_composite_clean",
       "category": "procedures",
       "path": "cases/body_composite_clean",
