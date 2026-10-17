@@ -230,9 +230,9 @@ constant values; evaluated conditions fold to the taken branch,
 unknown unless a constant boolean. Condition violations report
 `SEM019`. Loops iterate
 arrays, slices, strings, and maps behind one pointer dereference,
-answering value/index or key/value types for one or two variables,
-with arity reporting before iterability. Loop violations report
-`SEM020`. Switches convert untyped cases toward valued operands and
+defaulting untyped iterables first and answering value/index or
+key/value types for one or two variables, with arity reporting
+before iterability. Loop violations report `SEM020`. Switches convert untyped cases toward valued operands and
 boolean for tagless switches while typed cases must match, with
 constant duplicates labeled; branches check placement from nesting
 flags. Switch and branch violations report `SEM021`. Defers accept
@@ -248,7 +248,8 @@ unconditional loops inherit completion, and switches need a default
 with every case completing; procedures with no results or all-named
 results are exempt. Body-completion violations report `SEM023`. Body
 checking borrows the driver's statement tree for the call and
-retains nothing. Statements after a `return` report separately;
+retains nothing. Statements after a `return`, `break`, or
+`continue` report separately with the diverging keyword;
 unreachable violations report `SEM026`.
 
 Allowed dependencies are defined in `config/architecture.json`. Public additions

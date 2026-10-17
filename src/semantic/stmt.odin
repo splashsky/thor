@@ -76,9 +76,10 @@ check_when :: proc(artifact: Artifact, condition: Operand, span: source.Span, de
 
 // Checks a `for-in` header: one or two loop variables bind the value
 // and index types of an array, slice, string, or map, or the key and
-// value types of a map, answered through types_out. Ranges have no
-// expression representation yet. Arity reports before iterability,
-// matching the reference.
+// value types of a map, answered through types_out. Extra variables
+// never bind, but the first two still do. Ranges have no expression
+// representation yet. Arity reports before iterability, matching
+// the reference.
 @(require_results)
 check_for_in :: proc(artifact: Artifact, iterable: Operand, span: source.Span, var_count: int, extra_span: source.Span, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8, types_out: []Type_ID) -> (diagnostics: int, error: Error) {
 	state := name_check_state{messages = messages, labels = labels, text = text}
@@ -90,9 +91,7 @@ check_for_in :: proc(artifact: Artifact, iterable: Operand, span: source.Span, v
 	}
 	types_out[0] = 0
 	types_out[1] = 0
-	arity_ok := true
 	if var_count > 2 {
-		arity_ok = false
 		emit_loop_arity(&state, extra_span, var_count)
 	}
 	side, side_error := classify(artifact, iterable, description)
@@ -102,9 +101,6 @@ check_for_in :: proc(artifact: Artifact, iterable: Operand, span: source.Span, v
 	base, base_ok := loop_target(artifact, side)
 	if !base_ok {
 		emit_cannot_iterate(&state, span, side, scratch)
-		return drained(&state)
-	}
-	if !arity_ok {
 		return drained(&state)
 	}
 	if base.kind == .Map {
@@ -137,10 +133,15 @@ check_for_in :: proc(artifact: Artifact, iterable: Operand, span: source.Span, v
 // arrays, slices, strings, and maps iterate; anything else does not.
 @(private="package", require_results)
 loop_target :: proc(artifact: Artifact, side: Side) -> (Type_Info, bool) {
-	if side.type == 0 {
-		return {}, false
+	operand_type := side.type
+	if operand_type == 0 {
+		inferred, inferred_error := infer_default_type(artifact, side)
+		if inferred_error != .None || inferred == 0 {
+			return {}, false
+		}
+		operand_type = inferred
 	}
-	canonical, canonical_error := type_identity(artifact, side.type)
+	canonical, canonical_error := type_identity(artifact, operand_type)
 	if canonical_error != .None {
 		return {}, false
 	}
@@ -344,6 +345,19 @@ Branch_Kind :: enum {
 	Continue,
 	Fallthrough,
 	Invalid,
+}
+
+// Reports statements after a `break` or `continue`: they never
+// execute. Unreachable violations report `SEM026`. Borrows caller
+// diagnostic buffers for the call and retains nothing.
+@(require_results)
+check_unreachable_branch :: proc(kind: Branch_Kind, span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	if kind != .Break && kind != .Continue {
+		return 0, .Invalid_Kind
+	}
+	emit_unreachable_branch(&state, kind, span)
+	return drained(&state)
 }
 
 // Reports statements after a `return`: they never execute.
@@ -884,6 +898,20 @@ emit_defer_declaration :: proc(state: ^name_check_state, span: source.Span) {
 }
 
 // SEM026 emitters: unreachable statements.
+@(private="package")
+emit_unreachable_branch :: proc(state: ^name_check_state, kind: Branch_Kind, span: source.Span) {
+	word := "break"
+	if kind == .Continue {
+		word = "continue"
+	}
+	message, message_ok := compose_message(state, "Statements after this '", word, "' are never executed")
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM026", .Error, span, message, nil, nil, "Remove the unreachable statements."})
+}
+
 @(private="package")
 emit_unreachable_return :: proc(state: ^name_check_state, span: source.Span) {
 	message, message_ok := compose_message(state, "Statements after this 'return' are never executed", "", "")

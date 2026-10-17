@@ -39,7 +39,11 @@ Body_Walker :: struct {
 	results:  Body_Results,
 	diverged: bool,
 	diverger: source.Span,
+	// Diverging keyword for the unreachable diagnostic: break or
+	// continue from branches, anything else means return.
+	diverge_branch: semantic.Branch_Kind,
 	dead:     bool,
+	loops:    int,
 	reported: bool,
 	deferred: bool,
 }
@@ -451,15 +455,35 @@ body_walk_single :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax
 			return false
 		}
 		return true
+	case .For_Statement, .Range_For_Statement:
+		if params_ok {
+			body_check_for(walker, active, id, stmt)
+		} else {
+			return false
+		}
+		if walker.state.error != .None {
+			return false
+		}
+		return true
+	case .Branch_Statement:
+		if params_ok {
+			body_check_branch(walker, active, id)
+		} else {
+			return false
+		}
+		if walker.state.error != .None {
+			return false
+		}
+		return true
 	case .Return_Statement:
 		if params_ok {
 			body_check_return(walker, active, id)
 		}
 		if body_return_completes(walker, active, id) {
 			kind = .Return
-			body_note_diverged(walker, node.span)
+			body_note_diverged(walker, node.span, .Invalid)
 		} else if walker.results.count == 0 || walker.results.all_named {
-			body_note_diverged(walker, node.span)
+			body_note_diverged(walker, node.span, .Invalid)
 		}
 	case .Empty_Statement:
 	case:
@@ -474,16 +498,31 @@ body_walk_single :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax
 
 // Notes one diverged path: any later statement in the walk is
 // unreachable. The caller already excluded bare returns with
-// unnamed results, which never diverge.
-body_note_diverged :: proc(walker: ^Body_Walker, span: source.Span) {
+// unnamed results, which never diverge. Fallthrough never
+// diverges; only returns, breaks, and continues arrive.
+body_note_diverged :: proc(walker: ^Body_Walker, span: source.Span, kind: semantic.Branch_Kind) {
+	if kind == .Fallthrough {
+		return
+	}
 	walker.diverged = true
 	walker.diverger = span
+	walker.diverge_branch = kind
 }
 
-// Reports statements after the diverged return. Earlier findings
-// never suppress it.
+// Reports statements after the diverged return or branch. Earlier
+// findings never suppress it.
 body_report_unreachable :: proc(walker: ^Body_Walker) {
 	state := walker.state
+	if walker.diverge_branch == .Break || walker.diverge_branch == .Continue {
+		found, unreachable_error := semantic.check_unreachable_branch(walker.diverge_branch, walker.diverger, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if !body_fold_report(walker, found, unreachable_error) {
+			return
+		}
+		if !check_drain(state, found) {
+			return
+		}
+		return
+	}
 	found, unreachable_error := semantic.check_unreachable_return(walker.diverger, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
 	if !body_fold_report(walker, found, unreachable_error) {
 		return
@@ -1338,6 +1377,7 @@ body_walk_branch :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax
 	saved_declared := len(walker.declared)
 	saved_diverged := walker.diverged
 	saved_diverger := walker.diverger
+	saved_branch := walker.diverge_branch
 	saved_dead := walker.dead
 	walker.diverged = false
 	walker.dead = false
@@ -1351,6 +1391,7 @@ body_walk_branch :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax
 		}
 		walker.diverged = saved_diverged
 		walker.diverger = saved_diverger
+		walker.diverge_branch = saved_branch
 		walker.dead = saved_dead
 	}
 	if !leak {
@@ -1678,6 +1719,360 @@ body_check_when :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.
 	} else {
 		stmt^ = semantic.Body_Stmt{kind = .When, taken = taken, else_body = taken_body}
 	}
+}
+
+// Checks one branch statement: unlabeled breaks and continues
+// answer placement from the loop depth and diverge on success;
+// anything labeled or misplaced stays silent after reporting.
+body_check_branch :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.Node_ID) {
+	state := walker.state
+	node, node_ok := check_at(active, id)
+	if !node_ok {
+		return
+	}
+	kids: [BODY_KIDS]syntax.Node_ID
+	count := body_child_ids(active, id, kids[:])
+	if count < 0 {
+		return
+	}
+	operator: syntax.Node_ID
+	for i := 0; i < count; i += 1 {
+		child, child_ok := check_at(active, kids[i])
+		if !child_ok {
+			return
+		}
+		if child.kind == .Operator {
+			if operator != 0 {
+				return
+			}
+			operator = kids[i]
+		} else {
+			return
+		}
+	}
+	if operator == 0 {
+		return
+	}
+	op_node, op_ok := check_at(active, operator)
+	if !op_ok {
+		return
+	}
+	op_text, text_ok := check_node_text(state, op_node)
+	if !text_ok {
+		return
+	}
+	kind: semantic.Branch_Kind = .Invalid
+	switch op_text {
+	case "break":
+		kind = .Break
+	case "continue":
+		kind = .Continue
+	case "fallthrough":
+		kind = .Fallthrough
+	case:
+		return
+	}
+	if kind == .Invalid {
+		return
+	}
+	found, branch_error := semantic.check_branch(kind, walker.loops > 0, false, false, node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	if !body_fold_report(walker, found, branch_error) {
+		return
+	}
+	if !check_drain(state, found) {
+		return
+	}
+	if found == 0 {
+		body_note_diverged(walker, node.span, kind)
+	}
+}
+
+// Checks one `for` statement: the header declares in the loop
+// scope in source order, the body walks one deeper, and only
+// unconditional loops inherit completion. Anything outside plain
+// headers and block or do bodies keeps the unchecked path.
+body_check_for :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.Node_ID, stmt: ^semantic.Body_Stmt) {
+	state := walker.state
+	stmt^ = semantic.Body_Stmt{kind = .Plain}
+	node, node_ok := check_at(active, id)
+	if !node_ok {
+		return
+	}
+	if node.kind != .For_Statement && node.kind != .Range_For_Statement {
+		return
+	}
+	kids: [BODY_KIDS]syntax.Node_ID
+	count := body_child_ids(active, id, kids[:])
+	if count < 0 {
+		return
+	}
+	initializer: syntax.Node_ID
+	condition: syntax.Node_ID
+	post: syntax.Node_ID
+	iteration: syntax.Node_ID
+	body: syntax.Node_ID
+	seps := 0
+	for i := 0; i < count; i += 1 {
+		child, child_ok := check_at(active, kids[i])
+		if !child_ok {
+			return
+		}
+		if child.kind == .Operator {
+			if text, text_ok := check_node_text(state, child); text_ok && text == ";" {
+				seps += 1
+			}
+			continue
+		}
+		#partial switch child.kind {
+		case .Condition:
+			if condition != 0 {
+				return
+			}
+			condition = kids[i]
+		case .Iteration_Clause:
+			if iteration != 0 {
+				return
+			}
+			iteration = kids[i]
+		case .Block_Statement, .Do_Body:
+			if body != 0 {
+				return
+			}
+			body = kids[i]
+		case:
+			if iteration != 0 || seps >= 2 {
+				return
+			}
+			if seps == 0 {
+				if initializer != 0 {
+					return
+				}
+				initializer = kids[i]
+			} else {
+				if post != 0 {
+					return
+				}
+				post = kids[i]
+			}
+		}
+	}
+	if body == 0 {
+		return
+	}
+	saved_scope := walker.scope
+	saved_declared := len(walker.declared)
+	if !body_open_scope(walker) {
+		return
+	}
+	state.scope = walker.scope
+	done := false
+	defer if !done {
+		walker.scope = saved_scope
+		state.scope = saved_scope
+		if len(walker.declared) > saved_declared {
+			resize(&walker.declared, saved_declared)
+		}
+	}
+	if iteration != 0 {
+		if condition != 0 || post != 0 {
+			return
+		}
+		if initializer != 0 {
+			init_node, init_ok := check_at(active, initializer)
+			if !init_ok {
+				return
+			}
+			#partial switch init_node.kind {
+			case .Local_Declaration:
+				body_check_local(walker, active, initializer)
+			case .Assignment_Statement:
+				body_check_assign(walker, active, initializer)
+			case .Expression_Statement:
+				body_check_expr(walker, active, initializer)
+			case:
+				return
+			}
+			if state.error != .None {
+				return
+			}
+		}
+		if !body_check_iteration(walker, active, iteration) {
+			return
+		}
+	} else {
+		if initializer != 0 {
+			init_node, init_ok := check_at(active, initializer)
+			if !init_ok {
+				return
+			}
+			#partial switch init_node.kind {
+			case .Local_Declaration:
+				body_check_local(walker, active, initializer)
+			case .Assignment_Statement:
+				body_check_assign(walker, active, initializer)
+			case .Expression_Statement:
+				body_check_expr(walker, active, initializer)
+			case:
+				return
+			}
+			if state.error != .None {
+				return
+			}
+		}
+		if condition != 0 {
+			value := body_condition_value(walker, active, condition)
+			if value == 0 {
+				return
+			}
+			if !body_check_for_condition(walker, active, value) {
+				return
+			}
+		}
+		if post != 0 {
+			post_node, post_ok := check_at(active, post)
+			if !post_ok {
+				return
+			}
+			#partial switch post_node.kind {
+			case .Local_Declaration:
+				body_check_local(walker, active, post)
+			case .Assignment_Statement:
+				body_check_assign(walker, active, post)
+			case .Expression_Statement:
+				body_check_expr(walker, active, post)
+			case:
+				return
+			}
+			if state.error != .None {
+				return
+			}
+		}
+	}
+	walker.loops += 1
+	tree, tree_ok := body_walk_branch(walker, active, body, false)
+	walker.loops -= 1
+	if state.error != .None {
+		return
+	}
+	if !tree_ok {
+		return
+	}
+	stmt^ = semantic.Body_Stmt{kind = .Loop, loop_body = tree, infinite = condition == 0 && iteration == 0}
+	walker.scope = saved_scope
+	state.scope = saved_scope
+	if len(walker.declared) > saved_declared {
+		resize(&walker.declared, saved_declared)
+	}
+	done = true
+}
+
+// Checks one `for` condition value through check_for_cond at the
+// value span. Evaluation failures skip the statement; deferred
+// and poisoned values conclude it.
+body_check_for_condition :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.Node_ID) -> bool {
+	state := walker.state
+	evaluated := check_eval(state, id, walker.scratch)
+	if !body_fold_value(walker, evaluated) {
+		return false
+	}
+	value_node, value_ok := check_at(active, id)
+	if !value_ok {
+		return false
+	}
+	found, cond_error := semantic.check_for_cond(state.artifact, evaluated.operand, value_node.span, state.description, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	if !body_fold_report(walker, found, cond_error) {
+		return false
+	}
+	if !check_drain(state, found) {
+		return false
+	}
+	return true
+}
+
+// Checks one range header: evaluates the iterable, answers the
+// loop variables through check_for_in, and declares the bound
+// ones. Unbound names stay undeclared so their uses report.
+body_check_iteration :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.Node_ID) -> bool {
+	state := walker.state
+	kids: [BODY_KIDS]syntax.Node_ID
+	count := body_child_ids(active, id, kids[:])
+	if count < 0 {
+		return false
+	}
+	bindings: syntax.Node_ID
+	iterable: syntax.Node_ID
+	for i := 0; i < count; i += 1 {
+		child, child_ok := check_at(active, kids[i])
+		if !child_ok {
+			return false
+		}
+		if child.kind == .Operator {
+			continue
+		}
+		if bindings == 0 {
+			bindings = kids[i]
+		} else if iterable == 0 {
+			iterable = kids[i]
+		} else {
+			return false
+		}
+	}
+	if bindings == 0 || iterable == 0 {
+		return false
+	}
+	name_kids: [BODY_KIDS]syntax.Node_ID
+	name_count := body_expr_ids(active, bindings, name_kids[:])
+	if name_count <= 0 {
+		return false
+	}
+	value_kids: [BODY_KIDS]syntax.Node_ID
+	if body_expr_ids(active, iterable, value_kids[:]) != 1 {
+		return false
+	}
+	names: [BODY_KIDS]string
+	spans: [BODY_KIDS]source.Span
+	for i := 0; i < name_count; i += 1 {
+		name_node, name_ok := check_at(active, name_kids[i])
+		if !name_ok || (name_node.kind != .Identifier_Expression && name_node.kind != .Name) {
+			return false
+		}
+		name_text, text_ok := check_node_text(state, name_node)
+		if !text_ok || len(name_text) == 0 {
+			return false
+		}
+		names[i] = name_text
+		spans[i] = name_node.span
+	}
+	evaluated := check_eval(state, value_kids[0], walker.scratch)
+	if !body_fold_value(walker, evaluated) {
+		return false
+	}
+	iterable_node, iterable_ok := check_at(active, value_kids[0])
+	if !iterable_ok {
+		return false
+	}
+	extra := source.Span{}
+	if name_count > 2 {
+		extra = spans[2]
+	}
+	types: [2]semantic.Type_ID
+	found, iter_error := semantic.check_for_in(state.artifact, evaluated.operand, iterable_node.span, name_count, extra, state.description, walker.scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:], types[:])
+	if !body_fold_report(walker, found, iter_error) {
+		return false
+	}
+	if !check_drain(state, found) {
+		return false
+	}
+	bound := name_count if name_count < 2 else 2
+	for i := 0; i < bound; i += 1 {
+		if names[i] == "_" || types[i] == 0 {
+			continue
+		}
+		if !body_declare_name(walker, names[i], spans[i], types[i]) {
+			return false
+		}
+	}
+	return true
 }
 
 // Answers one condition's value node. Anything outside a single

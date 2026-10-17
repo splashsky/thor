@@ -47,6 +47,21 @@ unreachable_return_reports :: proc(t: ^testing.T) {
 }
 
 @(test)
+unreachable_branch_reports_keyword :: proc(t: ^testing.T) {
+	diagnostics: stmt_case
+	found, check_error := check_unreachable_branch(.Break, {}, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM026")
+	testing.expect_value(t, diagnostics.messages[0].message, "Statements after this 'break' are never executed")
+	next_diagnostics: stmt_case
+	next_found, next_error := check_unreachable_branch(.Continue, {}, next_diagnostics.messages[:], next_diagnostics.labels[:], next_diagnostics.text[:])
+	testing.expect_value(t, next_error, Error.None)
+	testing.expect_value(t, next_found, 1)
+	testing.expect_value(t, next_diagnostics.messages[0].message, "Statements after this 'continue' are never executed")
+}
+
+@(test)
 when_taken_folds_constant_booleans :: proc(t: ^testing.T) {
 	artifact, _ := create_artifact(context.allocator)
 	defer destroy_artifact(&artifact)
@@ -280,6 +295,30 @@ fors_iterate_maps_and_strings :: proc(t: ^testing.T) {
 	word_equal, _ := types_equal(artifact, word_info.elem_a, i32)
 	testing.expect_value(t, word_equal, true)
 	index_equal, _ := types_equal(artifact, word_types[1], int_type)
+	testing.expect_value(t, index_equal, true)
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+fors_iterate_untyped_strings :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	int_type := operator_int(t, artifact, true, 0)
+	i32 := operator_int(t, artifact, true, 32)
+	if int_type == 0 || i32 == 0 {
+		return
+	}
+	diagnostics: stmt_case
+	types := [?]Type_ID{0, 0}
+	found, check_error := check_for_in(artifact, Operand{constant = operator_string_const(t, artifact, 0, "hi")}, {}, 2, {}, stmt_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:], types[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 0)
+	value_info, _ := type_info(artifact, types[0])
+	testing.expect_value(t, value_info.kind, Type_Kind.Distinct)
+	value_equal, _ := types_equal(artifact, value_info.elem_a, i32)
+	testing.expect_value(t, value_equal, true)
+	index_equal, _ := types_equal(artifact, types[1], int_type)
 	testing.expect_value(t, index_equal, true)
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
 }
