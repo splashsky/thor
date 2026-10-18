@@ -417,6 +417,19 @@ check_binary_op :: proc(text: string) -> (semantic.Binary_Op, bool) {
 	return .Invalid, false
 }
 
+// Answers whether one binary operation compares its sides, which
+// take the call shape, rather than combining them, which takes
+// the compound value-use shape.
+@(private="package", require_results)
+check_binary_is_comparison :: proc(op: semantic.Binary_Op) -> bool {
+	#partial switch op {
+	case .Eq, .Ne, .Lt, .Le, .Gt, .Ge:
+		return true
+	case:
+		return false
+	}
+}
+
 // Maps written operator text to a unary operation. Dereference keeps
 // its selection meaning and stays unsupported.
 @(private="package", require_results)
@@ -936,24 +949,61 @@ check_is_multi_call :: proc(state: ^Check_State, value: Check_Value) -> bool {
 }
 
 // Answers one operator application whose side already reported:
-// the leftmost multi-result arity wins so later positions still
-// count, and anything else answers one already-reported position.
+// a left multi-result call keeps its arity so later positions
+// still count, and anything else answers one poisoned position
+// so already-reported sides stay silent downstream.
 @(private="package")
 check_propagate_gated :: proc(state: ^Check_State, left, right: Check_Value, spelling: string) -> Check_Value {
 	if check_is_multi_call(state, left) {
 		return Check_Value{operand = left.operand, spelling = spelling, ok = true, call_proc = left.call_proc, gated = true}
 	}
-	if check_is_multi_call(state, right) {
-		return Check_Value{operand = right.operand, spelling = spelling, ok = true, call_proc = right.call_proc, gated = true}
+	return Check_Value{spelling = spelling, poisoned = true, ok = true}
+}
+
+// Folds one semantic reporter outcome into control flow: capacity
+// and artifact failures latch tool state, and anything else drains
+// reported findings.
+@(private="package")
+check_reported :: proc(state: ^Check_State, found: int, call_error: semantic.Error) -> bool {
+	if call_error == .Exhausted {
+		state.error = .Capacity
+		return false
 	}
-	pick := left
-	if pick.call_proc == 0 {
-		pick = right
+	if call_error != .None {
+		state.error = .Artifact_Failure
+		return false
 	}
-	if pick.call_proc == 0 {
-		return Check_Value{spelling = spelling, poisoned = true, ok = true}
+	return check_drain(state, found)
+}
+
+// Gates one call value in a compound-style single-value position
+// (indices, slice bounds, range bounds): fresh voids take the
+// value-use shape and fresh multi-result calls the N-valued shape.
+// Anything else passes through. Answers false only on tool
+// failure.
+@(private="package")
+check_gate_compound_value :: proc(state: ^Check_State, value: ^Check_Value, span: source.Span) -> bool {
+	if value.call_proc == 0 || value.gated || len(value.spelling) == 0 {
+		return true
 	}
-	return Check_Value{operand = pick.operand, spelling = spelling, ok = true, call_proc = pick.call_proc, gated = true}
+	count, count_ok := check_call_result_count(state, value.call_proc)
+	if !count_ok {
+		return true
+	}
+	if count == 0 {
+		found, call_error := semantic.check_void_compound_use(state.artifact, span, value.spelling, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if !check_reported(state, found, call_error) {
+			return false
+		}
+	} else if count > 1 {
+		if !check_report_multi_use(state, span, value.spelling, count) {
+			return false
+		}
+	} else {
+		return true
+	}
+	value.gated = true
+	return true
 }
 
 // Reports one fresh void call used as a unary operand.
@@ -1025,11 +1075,20 @@ check_apply_binary :: proc(state: ^Check_State, node: syntax.Node, id: syntax.No
 	if !left_ok || !right_ok {
 		return {ok = false}
 	}
-	if !check_gate_call_value(state, &lhs, left_node.span) {
-		return {ok = false}
-	}
-	if !check_gate_call_value(state, &rhs, right_node.span) {
-		return {ok = false}
+	if check_binary_is_comparison(op) {
+		if !check_gate_call_value(state, &lhs, left_node.span) {
+			return {ok = false}
+		}
+		if !check_gate_call_value(state, &rhs, right_node.span) {
+			return {ok = false}
+		}
+	} else {
+		if !check_gate_compound_value(state, &lhs, left_node.span) {
+			return {ok = false}
+		}
+		if !check_gate_compound_value(state, &rhs, right_node.span) {
+			return {ok = false}
+		}
 	}
 	if lhs.gated || rhs.gated {
 		return check_propagate_gated(state, lhs, rhs, spelling)
@@ -1112,7 +1171,7 @@ check_apply_unary :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Nod
 			if !check_report_unary_call(state, op_text, side.spelling, operator.span) {
 				return {ok = false}
 			}
-			return Check_Value{operand = side.operand, spelling = spelling, ok = true, call_proc = side.call_proc}
+			return Check_Value{operand = side.operand, spelling = spelling, ok = true, call_proc = side.call_proc, gated = true}
 		}
 	}
 	if side.gated {

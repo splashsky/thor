@@ -566,10 +566,20 @@ selects_report_call_bases :: proc(t: ^testing.T) {
 	testing.expect_value(t, found, 1)
 	testing.expect_value(t, diagnostics.messages[0].code, "SEM011")
 	testing.expect_value(t, diagnostics.messages[0].message, "Cannot use a selector expression on 0-value expression")
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	signed := operator_int(t, artifact, true, 0)
+	boolean := operator_bool(t, artifact)
+	if signed == 0 || boolean == 0 {
+		return
+	}
 	field_diagnostics: select_case
-	field_found, field_error := check_select_call_field({}, "two(1)", "int, bool", "x", field_diagnostics.messages[:], field_diagnostics.labels[:], field_diagnostics.text[:])
+	results := [?]Type_ID{signed, boolean}
+	field_found, field_error := check_select_call_field(artifact, {}, "two(1)", results[:], "x", scratch, field_diagnostics.messages[:], field_diagnostics.labels[:], field_diagnostics.text[:])
 	testing.expect_value(t, field_error, Error.None)
 	testing.expect_value(t, field_found, 1)
 	testing.expect_value(t, field_diagnostics.messages[0].code, "SEM011")
 	testing.expect_value(t, field_diagnostics.messages[0].message, "'two(1)' of type 'int, bool' has no field 'x'")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
 }

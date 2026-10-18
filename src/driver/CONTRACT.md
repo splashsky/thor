@@ -78,8 +78,10 @@ their type and walk entries in order with the first entry setting
 the keyed or positional mode: minority entries report mixture and
 drop, positional entries after mixture report separately, and
 accepted values evaluate and convert in order with positional
-arity checked at the end; other composites keep the unchecked
-path. Unresolvable field types still evaluate but skip conversion.
+arity checked at the end; keyed call entries gate void and
+multi-result calls at the value span without converting, while
+positional call entries splice results in order; other composites
+keep the unchecked path. Unresolvable field types still evaluate but skip conversion.
 A valued return, or a bare
 return outside unnamed results, diverges the walk: the next statement reports
 the unreachable diagnostic at the return span and the rest stays unchecked.

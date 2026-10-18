@@ -2904,6 +2904,12 @@ body_check_for_condition :: proc(walker: ^Body_Walker, active: []syntax.Node, id
 	if !value_ok {
 		return false
 	}
+	if !check_gate_call_value(state, &evaluated, value_node.span) {
+		return false
+	}
+	if evaluated.gated {
+		return true
+	}
 	found, cond_error := semantic.check_for_cond(state.artifact, evaluated.operand, value_node.span, state.description, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
 	if !body_fold_report(walker, found, cond_error) {
 		return false
@@ -3567,6 +3573,7 @@ body_check_switch :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 		}
 	}
 	operand := semantic.Operand{}
+	tag_gated := false
 	if tag != 0 {
 		wrapper_kids: [BODY_KIDS]syntax.Node_ID
 		wrapper_count := body_child_ids(active, tag, wrapper_kids[:])
@@ -3598,10 +3605,18 @@ body_check_switch :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 		if !body_fold_value(walker, tagged) {
 			return
 		}
-		if _, tag_ok := check_at(active, tag_values[0]); !tag_ok {
+		tag_node, tag_ok := check_at(active, tag_values[0])
+		if !tag_ok {
 			return
 		}
-		operand = tagged.operand
+		if !check_gate_call_value(state, &tagged, tag_node.span) {
+			return
+		}
+		if tagged.gated {
+			tag_gated = true
+		} else {
+			operand = tagged.operand
+		}
 	}
 	clauses: [BODY_KIDS]syntax.Node_ID
 	clause_count := 0
@@ -3685,6 +3700,12 @@ body_check_switch :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 			if !item_ok {
 				return
 			}
+			if !check_gate_compound_value(state, &evaluated, item_node.span) {
+				return
+			}
+			if evaluated.gated {
+				continue
+			}
 			spelling, spelling_ok := check_node_text(state, item_node)
 			if !spelling_ok {
 				return
@@ -3697,12 +3718,14 @@ body_check_switch :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 			case_count += 1
 		}
 	}
-	found, switch_error := semantic.check_switch(state.artifact, operand, tag != 0, switch_cases[:case_count], "", state.description, walker.scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
-	if !body_fold_report(walker, found, switch_error) {
-		return
-	}
-	if !check_drain(state, found) {
-		return
+	if !tag_gated {
+		found, switch_error := semantic.check_switch(state.artifact, operand, tag != 0, switch_cases[:case_count], "", state.description, walker.scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if !body_fold_report(walker, found, switch_error) {
+			return
+		}
+		if !check_drain(state, found) {
+			return
+		}
 	}
 	completed := make([]semantic.Body_Case, clause_count, state.allocator)
 	if clause_count > 0 && completed == nil {
@@ -3850,6 +3873,12 @@ body_check_if_condition :: proc(walker: ^Body_Walker, active: []syntax.Node, id:
 	value_node, value_ok := check_at(active, id)
 	if !value_ok {
 		return false
+	}
+	if !check_gate_call_value(state, &evaluated, value_node.span) {
+		return false
+	}
+	if evaluated.gated {
+		return true
 	}
 	found, if_error := semantic.check_if(state.artifact, evaluated.operand, value_node.span, state.description, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
 	if !body_fold_report(walker, found, if_error) {

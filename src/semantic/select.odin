@@ -699,14 +699,54 @@ check_select_void_base :: proc(span: source.Span, messages: []diagnostic.Message
 // Reports one field selection on a multi-result call, spelling the
 // joined result types since tuples carry no fields.
 @(require_results)
-check_select_call_field :: proc(span: source.Span, spelling, results, field: string, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+check_select_call_field :: proc(artifact: Artifact, span: source.Span, spelling: string, results: []Type_ID, field: string, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
 	state := name_check_state{messages = messages, labels = labels, text = text}
-	message, message_ok := compose_has_no_field(&state, spelling, results, field)
+	joined, join_ok := join_result_spellings(artifact, results, scratch)
+	if !join_ok {
+		return 0, .Exhausted
+	}
+	message, message_ok := compose_has_no_field(&state, spelling, joined, field)
 	if !message_ok {
 		return 0, .Exhausted
 	}
 	append_message(&state, diagnostic.Message{"SEM011", .Error, span, message, nil, nil, "Bind each result to its own name."})
 	return drained(&state)
+}
+
+// Joins one result type list with commas for multi-result messages,
+// rendering each element in reference source spelling.
+@(private="package", require_results)
+join_result_spellings :: proc(artifact: Artifact, results: []Type_ID, scratch: mem.Allocator) -> (joined: string, ok: bool) {
+	total := 0
+	spellings := make([]string, len(results), scratch)
+	if len(results) > 0 && spellings == nil {
+		return "", false
+	}
+	for result, i in results {
+		element, element_ok := proc_source_element(artifact, result)
+		if !element_ok {
+			return "", false
+		}
+		spellings[i] = element
+		total += len(element)
+		if i + 1 < len(results) {
+			total += 2
+		}
+	}
+	out := make([]u8, total, scratch)
+	if total > 0 && out == nil {
+		return "", false
+	}
+	at := 0
+	for spelling, i in spellings {
+		copy(out[at:], spelling)
+		at += len(spelling)
+		if i + 1 < len(spellings) {
+			copy(out[at:], ", ")
+			at += 2
+		}
+	}
+	return string(out), true
 }
 
 @(private="package")
