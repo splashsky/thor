@@ -13852,6 +13852,58 @@
       "mode": "check",
       "compile_exit": 0,
       "flags": []
+    },
+    {
+      "id": "call_gate_slice_order",
+      "category": "procedure_rejection",
+      "path": "cases/call_gate_slice_order",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Invalid slice indices: [2 > 0]",
+      "diagnostic_position": {"offset": 108, "line": 8, "column": 16},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "call_gate_index_base",
+      "category": "procedure_rejection",
+      "path": "cases/call_gate_index_base",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'nores(1)' call does not return a value and cannot be used as a value",
+      "diagnostic_position": {"offset": 119, "line": 11, "column": 6},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "for_range_stop",
+      "category": "loop_statement_rejection",
+      "path": "cases/for_range_stop",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Undeclared name: badvar",
+      "diagnostic_position": {"offset": 97, "line": 8, "column": 11},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "call_gate_slice_bounds",
+      "category": "procedure_rejection",
+      "path": "cases/call_gate_slice_bounds",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "2-valued expression found where single value expected",
+      "diagnostic_position": {"offset": 100, "line": 8, "column": 8},
+      "diagnostic_severity": "error"
     }
   ]
 }
