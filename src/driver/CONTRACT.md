@@ -92,8 +92,12 @@ branches keep the enclosing one so their declarations stay visible.
 Only the taken `when` branch walks; anything untaken stays
 unchecked, and branch returns never diverge the outer walk. Loops
 check headers in source order in the loop scope: initializers,
-conditions, and posts, or range bindings answered through the
-loop header with only bound names declared. Bodies walk one scope
+conditions, and posts, numeric-range bounds gated per bound with
+integer names declared, or iteration bindings answered through the
+loop header with only bound names declared. Void call iterables
+report once while multi-result calls splat results into names;
+reported or poisoned headers leave names undeclared while their
+bodies still walk. Bodies walk one scope
 deeper with the loop depth held; unlabeled breaks and continues
 validate against it and diverge, while anything labeled or
 misplaced reports without diverging. Only unconditional loops

@@ -951,11 +951,13 @@ check_is_multi_call :: proc(state: ^Check_State, value: Check_Value) -> bool {
 // Answers one operator application whose side already reported:
 // a left multi-result call keeps its arity so later positions
 // still count, and anything else answers one poisoned position
-// so already-reported sides stay silent downstream.
+// so already-reported sides stay silent downstream. The answer
+// carries no operand: side types describe the failed operands,
+// never the abandoned application.
 @(private="package")
 check_propagate_gated :: proc(state: ^Check_State, left, right: Check_Value, spelling: string) -> Check_Value {
 	if check_is_multi_call(state, left) {
-		return Check_Value{operand = left.operand, spelling = spelling, ok = true, call_proc = left.call_proc, gated = true}
+		return Check_Value{spelling = spelling, ok = true, call_proc = left.call_proc, gated = true}
 	}
 	return Check_Value{spelling = spelling, poisoned = true, ok = true}
 }

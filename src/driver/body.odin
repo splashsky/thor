@@ -2956,10 +2956,6 @@ body_check_iteration :: proc(walker: ^Body_Walker, active: []syntax.Node, id: sy
 	if name_count <= 0 {
 		return false
 	}
-	value_kids: [BODY_KIDS]syntax.Node_ID
-	if body_expr_ids(active, iterable, value_kids[:]) != 1 {
-		return false
-	}
 	names: [BODY_KIDS]string
 	spans: [BODY_KIDS]source.Span
 	for i := 0; i < name_count; i += 1 {
@@ -2974,13 +2970,69 @@ body_check_iteration :: proc(walker: ^Body_Walker, active: []syntax.Node, id: sy
 		names[i] = name_text
 		spans[i] = name_node.span
 	}
-	evaluated := check_eval(state, value_kids[0], walker.scratch)
-	if !body_fold_value(walker, evaluated) {
+	range_node, range_node_ok := check_at(active, iterable)
+	if !range_node_ok {
 		return false
+	}
+	if range_node.kind == .Range_Expression {
+		return body_check_range_header(walker, active, iterable, names[:name_count], spans[:name_count])
+	}
+	value_kids: [BODY_KIDS]syntax.Node_ID
+	if body_expr_ids(active, iterable, value_kids[:]) != 1 {
+		return false
+	}
+	evaluated := check_eval(state, value_kids[0], walker.scratch)
+	if !evaluated.ok {
+		return false
+	}
+	if evaluated.deferred {
+		walker.deferred = true
+		return false
+	}
+	if evaluated.poisoned {
+		walker.reported = true
+		return true
 	}
 	iterable_node, iterable_ok := check_at(active, value_kids[0])
 	if !iterable_ok {
 		return false
+	}
+	if evaluated.call_proc != 0 && !evaluated.gated && len(evaluated.spelling) > 0 {
+		made, made_ok := check_call_result_count(state, evaluated.call_proc)
+		if !made_ok {
+			return false
+		}
+		if made == 0 {
+			if !check_report_void_use(state, iterable_node.span, evaluated.spelling) {
+				return false
+			}
+			evaluated.gated = true
+		}
+	}
+	if evaluated.gated {
+		if evaluated.operand.type != 0 {
+			if name_count > 1 {
+				found, max_error := semantic.check_loop_max_names(1, name_count, spans[1], state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+				if !body_fold_report(walker, found, max_error) {
+					return false
+				}
+				if !check_drain(state, found) {
+					return false
+				}
+			}
+			for i := 0; i < name_count; i += 1 {
+				if names[i] == "_" {
+					continue
+				}
+				if !body_declare_name(walker, names[i], spans[i], evaluated.operand.type) {
+					return false
+				}
+			}
+		}
+		return true
+	}
+	if check_is_multi_call(state, evaluated) {
+		return body_check_splat_header(walker, names[:name_count], spans[:name_count], evaluated, iterable_node.span)
 	}
 	extra := source.Span{}
 	if name_count > 2 {
@@ -3000,6 +3052,179 @@ body_check_iteration :: proc(walker: ^Body_Walker, active: []syntax.Node, id: sy
 			continue
 		}
 		if !body_declare_name(walker, names[i], spans[i], types[i]) {
+			return false
+		}
+	}
+	return true
+}
+
+// Checks one numeric-range header: both bounds evaluate with the
+// compound gate, and clean bounds declare integer names. Gated or
+// poisoned bounds leave names undeclared while the body still
+// walks. Anything else fails so the caller keeps the unchecked
+// path.
+body_check_range_header :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.Node_ID, names: []string, spans: []source.Span) -> bool {
+	state := walker.state
+	bounds: [2]syntax.Node_ID
+	if check_operands(state, id, bounds[:]) != 2 {
+		return false
+	}
+	poisoned := false
+	for b := 0; b < 2; b += 1 {
+		bound := check_eval(state, bounds[b], walker.scratch)
+		if !bound.ok {
+			return false
+		}
+		if bound.deferred {
+			walker.deferred = true
+			return false
+		}
+		if bound.poisoned {
+			walker.reported = true
+			poisoned = true
+			continue
+		}
+		bound_node, bound_ok := check_at(active, bounds[b])
+		if !bound_ok {
+			return false
+		}
+		if !check_gate_compound_value(state, &bound, bound_node.span) {
+			return false
+		}
+		if bound.gated {
+			return true
+		}
+	}
+	if poisoned {
+		return true
+	}
+	index, index_error := semantic.artifact_integer(state.artifact, true, 0)
+	if index_error != .None || index == 0 {
+		return true
+	}
+	if len(names) > 2 {
+		found, max_error := semantic.check_loop_max_names(2, len(names), spans[2], state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if !body_fold_report(walker, found, max_error) {
+			return false
+		}
+		if !check_drain(state, found) {
+			return false
+		}
+	}
+	bound_count := len(names) if len(names) < 2 else 2
+	for i := 0; i < bound_count; i += 1 {
+		if names[i] == "_" {
+			continue
+		}
+		if !body_declare_name(walker, names[i], spans[i], index) {
+			return false
+		}
+	}
+	return true
+}
+
+// Answers whether one splat iterable's final result is boolean,
+// failing closed on tool failure so callers stay silent.
+body_splat_final_bool :: proc(walker: ^Body_Walker, last: semantic.Type_ID) -> (is_bool, ok: bool) {
+	state := walker.state
+	boolean, boolean_error := semantic.artifact_type(state.artifact, .Boolean)
+	if boolean_error != .None || boolean == 0 {
+		return false, false
+	}
+	equal, equal_error := semantic.types_equal(state.artifact, last, boolean)
+	if equal_error != .None {
+		return false, false
+	}
+	return equal, true
+}
+
+// Checks one for-in header over a multi-result call: one name
+// takes the first result behind a boolean final, several names
+// take leading results behind matching counts, and count
+// mismatches still bind what fits. Final-type failures leave
+// names undeclared while the body still walks.
+body_check_splat_header :: proc(walker: ^Body_Walker, names: []string, spans: []source.Span, value: Check_Value, span: source.Span) -> bool {
+	state := walker.state
+	made, made_ok := check_call_result_count(state, value.call_proc)
+	if !made_ok || made <= 1 {
+		return true
+	}
+	results := make([]semantic.Type_ID, made, walker.scratch)
+	if results == nil {
+		state.error = .Capacity
+		return false
+	}
+	filled, fill_error := semantic.proc_result_types(state.artifact, value.call_proc, results)
+	if fill_error != .None || filled != made {
+		return true
+	}
+	if len(names) == 1 {
+		final_bool, final_ok := body_splat_final_bool(walker, results[made-1])
+		if !final_ok {
+			return true
+		}
+		if !final_bool {
+			found, final_error := semantic.check_loop_final_bool(state.artifact, span, made, results[made-1], state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+			if !body_fold_report(walker, found, final_error) {
+				return false
+			}
+			if !check_drain(state, found) {
+				return false
+			}
+			return true
+		}
+		if names[0] != "_" {
+			if !body_declare_name(walker, names[0], spans[0], results[0]) {
+				return false
+			}
+		}
+		return true
+	}
+	if made != len(names) + 1 {
+		found, max_error := semantic.check_loop_max_names(len(names) - 1, len(names), spans[len(names)-1], state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if !body_fold_report(walker, found, max_error) {
+			return false
+		}
+		if !check_drain(state, found) {
+			return false
+		}
+		rhs_found, rhs_error := semantic.check_loop_splat_rhs(state.artifact, span, len(names) + 1, results, walker.scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if !body_fold_report(walker, rhs_found, rhs_error) {
+			return false
+		}
+		if !check_drain(state, rhs_found) {
+			return false
+		}
+		kept := len(names) if len(names) < made else made
+		for i := 0; i < kept; i += 1 {
+			if names[i] == "_" {
+				continue
+			}
+			if !body_declare_name(walker, names[i], spans[i], results[i]) {
+				return false
+			}
+		}
+		return true
+	}
+	final_bool, final_ok := body_splat_final_bool(walker, results[made-1])
+	if !final_ok {
+		return true
+	}
+	if !final_bool {
+		found, final_error := semantic.check_loop_final_bool(state.artifact, span, made, results[made-1], state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if !body_fold_report(walker, found, final_error) {
+			return false
+		}
+		if !check_drain(state, found) {
+			return false
+		}
+		return true
+	}
+	for i := 0; i < len(names); i += 1 {
+		if names[i] == "_" {
+			continue
+		}
+		if !body_declare_name(walker, names[i], spans[i], results[i]) {
 			return false
 		}
 	}
