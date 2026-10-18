@@ -1184,6 +1184,39 @@ returns_report_union_close_variant :: proc(t: ^testing.T) {
 }
 
 @(test)
+loops_report_splat_shapes :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	signed := operator_int(t, artifact, true, 0)
+	boolean := operator_bool(t, artifact)
+	if signed == 0 || boolean == 0 {
+		return
+	}
+	span := source.Span{}
+	max_case: stmt_case
+	max_found, max_error := check_loop_max_names(1, 2, span, max_case.messages[:], max_case.labels[:], max_case.text[:])
+	testing.expect_value(t, max_error, Error.None)
+	testing.expect_value(t, max_found, 1)
+	testing.expect_value(t, max_case.messages[0].code, "SEM020")
+	testing.expect_value(t, max_case.messages[0].message, "Expected a maximum of 1 identifiers, got 2")
+	rhs_case: stmt_case
+	results := [?]Type_ID{signed, boolean}
+	rhs_found, rhs_error := check_loop_splat_rhs(artifact, span, 3, results[:], scratch, rhs_case.messages[:], rhs_case.labels[:], rhs_case.text[:])
+	testing.expect_value(t, rhs_error, Error.None)
+	testing.expect_value(t, rhs_found, 1)
+	testing.expect_value(t, rhs_case.messages[0].code, "SEM020")
+	testing.expect_value(t, rhs_case.messages[0].message, "Expected a 3-valued expression on the rhs, got (int, bool)")
+	final_case: stmt_case
+	final_found, final_error := check_loop_final_bool(artifact, span, 2, signed, final_case.messages[:], final_case.labels[:], final_case.text[:])
+	testing.expect_value(t, final_error, Error.None)
+	testing.expect_value(t, final_found, 1)
+	testing.expect_value(t, final_case.messages[0].code, "SEM020")
+	testing.expect_value(t, final_case.messages[0].message, "The final type of 2-valued expression must be a boolean, got int")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
 returns_reject_nil_arity_tail :: proc(t: ^testing.T) {
 	scratch := context.allocator
 	artifact, _ := create_artifact(context.allocator)

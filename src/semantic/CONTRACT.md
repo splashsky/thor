@@ -287,7 +287,11 @@ unknown unless a constant boolean. Condition violations report
 arrays, slices, strings, and maps behind one pointer dereference,
 defaulting untyped iterables first and answering value/index or
 key/value types for one or two variables, with arity reporting
-before iterability. Loop violations report `SEM020`. Switches convert untyped cases toward valued operands and
+before iterability. Multi-result calls iterate by splat: one name
+takes the first result behind a boolean final, several names take
+leading results behind matching counts, and count mismatches still
+bind what fits while final-type failures bind nothing. Loop
+violations report `SEM020`. Switches convert untyped cases toward valued operands and
 boolean for tagless switches while typed cases must match, with
 constant duplicates labeled; branches check placement from nesting
 flags, and second defaults report against the first. Type

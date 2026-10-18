@@ -1094,6 +1094,124 @@ compose_loop_arity :: proc(state: ^name_check_state, count: string) -> (string, 
 	return string(state.text[at - need:at]), true
 }
 
+// Reports one loop binding-count violation against an explicit
+// maximum, which range and multi-result call headers decide per
+// shape.
+@(require_results)
+check_loop_max_names :: proc(max, count: int, span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	digits_max: [32]u8
+	digits_count: [32]u8
+	message, message_ok := compose_loop_max_names(&state, render_u64(u64(max), digits_max[:]), render_u64(u64(count), digits_count[:]))
+	if !message_ok {
+		return 0, .Exhausted
+	}
+	append_message(&state, diagnostic.Message{"SEM020", .Error, span, message, nil, nil, "Use fewer loop variables."})
+	return drained(&state)
+}
+
+@(private="package", require_results)
+compose_loop_max_names :: proc(state: ^name_check_state, max, count: string) -> (string, bool) {
+	before := "Expected a maximum of "
+	middle := " identifiers, got "
+	need := len(before) + len(max) + len(middle) + len(count)
+	if state.text_used + need > len(state.text) {
+		return "", false
+	}
+	at := state.text_used
+	copy(state.text[at:], before)
+	at += len(before)
+	copy(state.text[at:], max)
+	at += len(max)
+	copy(state.text[at:], middle)
+	at += len(middle)
+	copy(state.text[at:], count)
+	at += len(count)
+	state.text_used = at
+	return string(state.text[at - need:at]), true
+}
+
+// Reports one for-in iterable whose multi-result call count does
+// not fit the bound names, spelling the joined result types.
+@(require_results)
+check_loop_splat_rhs :: proc(artifact: Artifact, span: source.Span, expected: int, results: []Type_ID, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	joined, join_ok := join_result_spellings(artifact, results, scratch)
+	if !join_ok {
+		return 0, .Exhausted
+	}
+	digits: [32]u8
+	message, message_ok := compose_loop_splat_rhs(&state, render_u64(u64(expected), digits[:]), joined)
+	if !message_ok {
+		return 0, .Exhausted
+	}
+	append_message(&state, diagnostic.Message{"SEM020", .Error, span, message, nil, nil, "Match the loop variables to the call results."})
+	return drained(&state)
+}
+
+@(private="package", require_results)
+compose_loop_splat_rhs :: proc(state: ^name_check_state, expected, results: string) -> (string, bool) {
+	before := "Expected a "
+	middle := "-valued expression on the rhs, got ("
+	after := ")"
+	need := len(before) + len(expected) + len(middle) + len(results) + len(after)
+	if state.text_used + need > len(state.text) {
+		return "", false
+	}
+	at := state.text_used
+	copy(state.text[at:], before)
+	at += len(before)
+	copy(state.text[at:], expected)
+	at += len(expected)
+	copy(state.text[at:], middle)
+	at += len(middle)
+	copy(state.text[at:], results)
+	at += len(results)
+	copy(state.text[at:], after)
+	at += len(after)
+	state.text_used = at
+	return string(state.text[at - need:at]), true
+}
+
+// Reports one multi-result for-in iterable whose final result is
+// not boolean, spelling the offending result type.
+@(require_results)
+check_loop_final_bool :: proc(artifact: Artifact, span: source.Span, count: int, final: Type_ID, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	element, element_ok := proc_source_element(artifact, final)
+	if !element_ok {
+		return 0, .Exhausted
+	}
+	digits: [32]u8
+	message, message_ok := compose_loop_final_bool(&state, render_u64(u64(count), digits[:]), element)
+	if !message_ok {
+		return 0, .Exhausted
+	}
+	append_message(&state, diagnostic.Message{"SEM020", .Error, span, message, nil, nil, "End the call results with a boolean condition."})
+	return drained(&state)
+}
+
+@(private="package", require_results)
+compose_loop_final_bool :: proc(state: ^name_check_state, count, element: string) -> (string, bool) {
+	before := "The final type of "
+	middle := "-valued expression must be a boolean, got "
+	need := len(before) + len(count) + len(middle) + len(element)
+	if state.text_used + need > len(state.text) {
+		return "", false
+	}
+	at := state.text_used
+	copy(state.text[at:], before)
+	at += len(before)
+	copy(state.text[at:], count)
+	at += len(count)
+	copy(state.text[at:], middle)
+	at += len(middle)
+	copy(state.text[at:], element)
+	at += len(element)
+	state.text_used = at
+	return string(state.text[at - need:at]), true
+}
+
 // SEM021 emitters: switch and branch violations.
 @(private="package")
 emit_case_enum :: proc(state: ^name_check_state, span: source.Span, spelling, goal, source: string) {
