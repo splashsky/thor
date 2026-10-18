@@ -360,6 +360,79 @@ body_gate_range_arity_reports :: proc(t: ^testing.T) {
 }
 
 @(test)
+body_gate_slice_both_bounds_report :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\ntwo :: proc(x: int) -> (int, bool) {\nreturn x, true\n}\nf :: proc(s: string) {\n_ = s[two(1):two(2)]\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 2)
+	testing.expect_value(t, c.messages[0].code, "SEM015")
+	testing.expect_value(t, c.messages[0].message, "2-valued expression found where single value expected")
+	testing.expect_value(t, c.messages[1].code, "SEM015")
+	testing.expect_value(t, c.messages[1].message, "2-valued expression found where single value expected")
+}
+
+@(test)
+body_gate_slice_zero_continues_order :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\ntwo :: proc(x: int) -> (int, bool) {\nreturn x, true\n}\nf :: proc(s: string) {\n_ = s[2:two(1)]\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 2)
+	testing.expect_value(t, c.messages[0].code, "SEM012")
+	testing.expect_value(t, c.messages[0].message, "Invalid slice indices: [2 > 0]")
+	testing.expect_value(t, c.messages[1].code, "SEM015")
+	testing.expect_value(t, c.messages[1].message, "2-valued expression found where single value expected")
+}
+
+@(test)
+body_gate_slice_poisoned_abandons :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\ntwo :: proc(x: int) -> (int, bool) {\nreturn x, true\n}\nf :: proc(s: string) {\n_ = s[two(1):badvar]\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 2)
+	testing.expect_value(t, c.messages[0].code, "SEM015")
+	testing.expect_value(t, c.messages[0].message, "2-valued expression found where single value expected")
+	testing.expect_value(t, c.messages[1].code, "SEM025")
+	testing.expect_value(t, c.messages[1].message, "Undeclared name: badvar")
+}
+
+@(test)
+body_gate_index_base_stops :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\ntwo :: proc(x: int) -> (int, bool) {\nreturn x, true\n}\nnores :: proc(x: int) {\n}\nmain :: proc() {\n_ = nores(1)[two(2)]\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM015")
+	testing.expect_value(t, c.messages[0].message, "'nores(1)' call does not return a value and cannot be used as a value")
+}
+
+@(test)
+body_gate_range_poisoned_stops :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\ntwo :: proc(x: int) -> (int, bool) {\nreturn x, true\n}\nmain :: proc() {\nfor i in badvar..<two(1) {\n_ = i\n}\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 2)
+	testing.expect_value(t, c.messages[0].code, "SEM025")
+	testing.expect_value(t, c.messages[0].message, "Undeclared name: badvar")
+	testing.expect_value(t, c.messages[1].code, "SEM025")
+	testing.expect_value(t, c.messages[1].message, "Undeclared name: i")
+}
+
+@(test)
 body_expand_void_reports_once :: proc(t: ^testing.T) {
 	c: check_case
 	result, ok := check_source(t, &c, "package main\nnores :: proc(x: int) {\n}\nmain :: proc() {\n_ = nores(1)\n}\n")
