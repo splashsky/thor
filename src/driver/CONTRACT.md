@@ -93,11 +93,11 @@ Only the taken `when` branch walks; anything untaken stays
 unchecked, and branch returns never diverge the outer walk. Loops
 check headers in source order in the loop scope: initializers,
 conditions, and posts, numeric-range bounds gated per bound with
-integer names declared, or iteration bindings answered through the
-loop header with only bound names declared. Void call iterables
-report once while multi-result calls splat results into names;
-reported or poisoned headers leave names undeclared while their
-bodies still walk. Bodies walk one scope
+integer names declared, stopping at the first failed bound, or
+iteration bindings answered through the loop header with only
+bound names declared. Void call iterables report once while
+multi-result calls splat results into names; reported or poisoned
+headers leave names undeclared while their bodies still walk. Bodies walk one scope
 deeper with the loop depth held; unlabeled breaks and continues
 validate against it and diverge, while anything labeled or
 misplaced reports without diverging. Only unconditional loops
@@ -511,8 +511,11 @@ type-position shape; arrow selections and other shapes stay
 unchecked. Slices with one colon and at most one bound
 per side evaluate the base and each written bound in order and
 answer through the semantic slice checker, so bound findings
-surface at the subscript span; matrix indices and other subscript
-shapes stay unchecked. A `::` value resolving cleanly as a type
+surface at the subscript span; failed bases stop before the bounds
+evaluate, both bounds gate in source order with reported bounds
+continuing as zero for order checking, and poisoned bounds abandon
+the slice; matrix indices and other subscript shapes stay
+unchecked. A `::` value resolving cleanly as a type
 rekindles its symbol to a type name and assigns the type, so named
 aggregates and aliases declare usable types; `enum {...}` values
 resolve through the enum entry with an integer base (explicit, else

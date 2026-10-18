@@ -417,6 +417,22 @@ check_binary_op :: proc(text: string) -> (semantic.Binary_Op, bool) {
 	return .Invalid, false
 }
 
+// Answers one constant-zero integer operand for an already-reported
+// slice bound, so order checking still sees the reference recovery
+// value. Answers false when the artifact cannot mint the constant.
+@(private="package")
+check_zero_bound :: proc(state: ^Check_State) -> (semantic.Operand, bool) {
+	index, index_error := semantic.artifact_integer(state.artifact, true, 0)
+	if index_error != .None || index == 0 {
+		return {}, false
+	}
+	id, constant_error := semantic.artifact_constant_integer(state.artifact, 0, "0")
+	if constant_error != .None || id == 0 {
+		return {}, false
+	}
+	return semantic.Operand{type = index, constant = id}, true
+}
+
 // Answers whether one binary operation compares its sides, which
 // take the call shape, rather than combining them, which takes
 // the compound value-use shape.

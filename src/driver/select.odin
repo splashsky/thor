@@ -599,6 +599,16 @@ check_slice_expr :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node
 	if !check_gate_call_value(state, &base, slice_base_node.span) {
 		return {ok = false}
 	}
+	if base.gated {
+		text, text_ok := check_node_text(state, node)
+		if !text_ok {
+			return {ok = false}
+		}
+		return {operand = base.operand, spelling = text, ok = true, call_proc = base.call_proc, gated = true}
+	}
+	if base.poisoned {
+		return {poisoned = true, ok = true}
+	}
 	low: Maybe(semantic.Operand)
 	low_spelling := ""
 	if low_id != 0 {
@@ -617,20 +627,21 @@ check_slice_expr :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node
 			return {ok = false}
 		}
 		if evaluated.gated {
-			text, text_ok := check_node_text(state, node)
-			if !text_ok {
-				return {ok = false}
+			zero, zero_ok := check_zero_bound(state)
+			if !zero_ok {
+				return {poisoned = true, ok = true}
 			}
-			return {spelling = text, poisoned = true, ok = true}
-		}
-		if evaluated.poisoned {
-			return {poisoned = true, ok = true}
+			low = zero
+		} else {
+			if evaluated.poisoned {
+				return {poisoned = true, ok = true}
+			}
+			low = evaluated.operand
 		}
 		text, text_ok := check_node_text(state, low_node)
 		if !text_ok {
 			return {ok = false}
 		}
-		low = evaluated.operand
 		low_spelling = text
 	}
 	high: Maybe(semantic.Operand)
@@ -651,31 +662,22 @@ check_slice_expr :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node
 			return {ok = false}
 		}
 		if evaluated.gated {
-			text, text_ok := check_node_text(state, node)
-			if !text_ok {
-				return {ok = false}
+			zero, zero_ok := check_zero_bound(state)
+			if !zero_ok {
+				return {poisoned = true, ok = true}
 			}
-			return {spelling = text, poisoned = true, ok = true}
-		}
-		if evaluated.poisoned {
-			return {poisoned = true, ok = true}
+			high = zero
+		} else {
+			if evaluated.poisoned {
+				return {poisoned = true, ok = true}
+			}
+			high = evaluated.operand
 		}
 		text, text_ok := check_node_text(state, high_node)
 		if !text_ok {
 			return {ok = false}
 		}
-		high = evaluated.operand
 		high_spelling = text
-	}
-	if base.gated {
-		text, text_ok := check_node_text(state, node)
-		if !text_ok {
-			return {ok = false}
-		}
-		return {operand = base.operand, spelling = text, ok = true, call_proc = base.call_proc, gated = true}
-	}
-	if base.poisoned {
-		return {poisoned = true, ok = true}
 	}
 	base_spelling, base_text_ok := check_node_text(state, slice_base_node)
 	if !base_text_ok {
@@ -733,6 +735,16 @@ check_index_expr :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node
 	if !check_gate_call_value(state, &base, index_base_node.span) {
 		return {ok = false}
 	}
+	if base.gated {
+		text, text_ok := check_node_text(state, node)
+		if !text_ok {
+			return {ok = false}
+		}
+		return {operand = base.operand, spelling = text, ok = true, call_proc = base.call_proc, gated = true}
+	}
+	if base.poisoned {
+		return {poisoned = true, ok = true}
+	}
 	index := check_eval(state, indices[0], scratch)
 	if !index.ok {
 		return {ok = false}
@@ -753,16 +765,6 @@ check_index_expr :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node
 			return {ok = false}
 		}
 		return {spelling = text, poisoned = true, ok = true}
-	}
-	if base.gated {
-		text, text_ok := check_node_text(state, node)
-		if !text_ok {
-			return {ok = false}
-		}
-		return {operand = base.operand, spelling = text, ok = true, call_proc = base.call_proc, gated = true}
-	}
-	if base.poisoned {
-		return {poisoned = true, ok = true}
 	}
 	if index.poisoned {
 		return {poisoned = true, ok = true}

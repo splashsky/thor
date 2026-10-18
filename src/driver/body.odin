@@ -3069,7 +3069,6 @@ body_check_range_header :: proc(walker: ^Body_Walker, active: []syntax.Node, id:
 	if check_operands(state, id, bounds[:]) != 2 {
 		return false
 	}
-	poisoned := false
 	for b := 0; b < 2; b += 1 {
 		bound := check_eval(state, bounds[b], walker.scratch)
 		if !bound.ok {
@@ -3081,8 +3080,7 @@ body_check_range_header :: proc(walker: ^Body_Walker, active: []syntax.Node, id:
 		}
 		if bound.poisoned {
 			walker.reported = true
-			poisoned = true
-			continue
+			return true
 		}
 		bound_node, bound_ok := check_at(active, bounds[b])
 		if !bound_ok {
@@ -3094,9 +3092,6 @@ body_check_range_header :: proc(walker: ^Body_Walker, active: []syntax.Node, id:
 		if bound.gated {
 			return true
 		}
-	}
-	if poisoned {
-		return true
 	}
 	index, index_error := semantic.artifact_integer(state.artifact, true, 0)
 	if index_error != .None || index == 0 {
