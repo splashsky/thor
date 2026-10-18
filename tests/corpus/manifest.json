@@ -13763,6 +13763,95 @@
       "diagnostic_contains": "Cannot convert numeric value '300' from '300' to 'u8' from 'untyped integer'",
       "diagnostic_position": {"offset": 85, "line": 8, "column": 12},
       "diagnostic_severity": "error"
+    },
+    {
+      "id": "call_gate_cond_multi",
+      "category": "procedure_rejection",
+      "path": "cases/call_gate_cond_multi",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "2-valued expression found where single value expected",
+      "diagnostic_position": {"offset": 91, "line": 8, "column": 5},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "call_gate_binary_width",
+      "category": "procedure_rejection",
+      "path": "cases/call_gate_binary_width",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "2-valued expression found where single value expected",
+      "diagnostic_position": {"offset": 96, "line": 8, "column": 10},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "call_gate_select_multi",
+      "category": "procedure_rejection",
+      "path": "cases/call_gate_select_multi",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'two(1)' of type 'int, bool' has no field 'x'",
+      "diagnostic_position": {"offset": 92, "line": 8, "column": 6},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "call_gate_composite_splice",
+      "category": "procedures",
+      "path": "cases/call_gate_composite_splice",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "for_splat_clean",
+      "category": "loop_statements",
+      "path": "cases/for_splat_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "for_splat_final",
+      "category": "loop_statement_rejection",
+      "path": "cases/for_splat_final",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "The final type of 2-valued expression must be a boolean, got int",
+      "diagnostic_position": {"offset": 94, "line": 8, "column": 11},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "for_range_multi",
+      "category": "loop_statement_rejection",
+      "path": "cases/for_range_multi",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "2-valued expression found where single value expected",
+      "diagnostic_position": {"offset": 101, "line": 8, "column": 15},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "for_range_clean",
+      "category": "loop_statements",
+      "path": "cases/for_range_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
     }
   ]
 }
