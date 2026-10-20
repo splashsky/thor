@@ -21203,6 +21203,74 @@
         "column": 2
       },
       "diagnostic_severity": "error"
+    },
+    {
+      "id": "unknown_directive_hash_int_reject",
+      "category": "directive_error",
+      "path": "cases/unknown_directive_hash_int_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Syntax Error: Unknown tag directive used: '1'",
+      "diagnostic_position": {
+        "offset": 13,
+        "line": 2,
+        "column": 1
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "unknown_directive_hash_stmt_reject",
+      "category": "directive_error",
+      "path": "cases/unknown_directive_hash_stmt_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Syntax Error: Unknown tag directive used: '1'",
+      "diagnostic_position": {
+        "offset": 30,
+        "line": 3,
+        "column": 1
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "unknown_directive_type_position_reject",
+      "category": "directive_error",
+      "path": "cases/unknown_directive_type_position_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Syntax Error: Expected ';', got identifier",
+      "diagnostic_position": {
+        "offset": 41,
+        "line": 3,
+        "column": 12
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "unknown_directive_foreign_body_reject",
+      "category": "directive_error",
+      "path": "cases/unknown_directive_foreign_body_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Syntax Error: Unknown tag directive used: 'unknown'",
+      "diagnostic_position": {
+        "offset": 27,
+        "line": 3,
+        "column": 1
+      },
+      "diagnostic_severity": "error"
     }
   ]
 }
