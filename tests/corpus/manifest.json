@@ -21016,6 +21016,40 @@
       "mode": "check",
       "compile_exit": 0,
       "flags": []
+    },
+    {
+      "id": "cast_nominal_sides_reject",
+      "category": "expression_rejection",
+      "path": "cases/cast_nominal_sides_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot cast 's' as 'U' from 'S'",
+      "diagnostic_position": {
+        "offset": 93,
+        "line": 6,
+        "column": 8
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "compound_struct_goal_reject",
+      "category": "expression_rejection",
+      "path": "cases/compound_struct_goal_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value '1' to 'S' from 'untyped integer'",
+      "diagnostic_position": {
+        "offset": 66,
+        "line": 5,
+        "column": 6
+      },
+      "diagnostic_severity": "error"
     }
   ]
 }
