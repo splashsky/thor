@@ -57,6 +57,13 @@ Unary_Op :: enum {
 	Complement,
 }
 
+// Which mismatch shape a type clash reports: plain binary wording,
+// or the comparison wording naming both operand domains.
+Mismatch_Style :: enum {
+	Binary,
+	Compare,
+}
+
 // Operand classification after canonicalization.
 Value_Class :: enum {
 	Invalid,
@@ -96,6 +103,16 @@ Side :: struct {
 // results; the span covers the operator for diagnostics.
 @(require_results)
 check_binary :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Operand, bool_type: Type_ID, span: source.Span, lhs_spelling, rhs_spelling: string, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (result: Operand, diagnostics: int, error: Error) {
+	return check_binary_wide(artifact, op, lhs, rhs, bool_type, span, span, span, span, lhs_spelling, rhs_spelling, description, scratch, messages, labels, text)
+}
+
+// Checks a binary expression like `check_binary`, with a whole span
+// covering the full expression: constant-leading string
+// concatenations locate the whole binary, shift failures locate at
+// the offending operand, and every other failure keeps the
+// operator span.
+@(require_results)
+check_binary_wide :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Operand, bool_type: Type_ID, span, whole_span, lhs_span, rhs_span: source.Span, lhs_spelling, rhs_spelling: string, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (result: Operand, diagnostics: int, error: Error) {
 	state := name_check_state{messages = messages, labels = labels, text = text}
 	if op == .Invalid {
 		return {}, state.diagnostics, .Invalid_Kind
@@ -113,17 +130,17 @@ check_binary :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Operand, bool_
 	}
 	switch op {
 	case .Add, .Sub, .Mul, .Quo:
-		return check_arithmetic(artifact, op, left, right, span, description, scratch, &state)
+		return check_arithmetic(artifact, op, left, right, span, whole_span, lhs_span, rhs_span, lhs_spelling, rhs_spelling, description, scratch, &state)
 	case .Rem:
-		return check_remainder(artifact, left, right, span, description, scratch, &state)
+		return check_remainder(artifact, left, right, span, lhs_span, rhs_span, lhs_spelling, rhs_spelling, description, scratch, &state)
 	case .Shl, .Shr:
-		return check_shift(artifact, op, left, right, span, lhs_spelling, rhs_spelling, description, scratch, &state)
+		return check_shift(artifact, op, left, right, span, lhs_span, rhs_span, lhs_spelling, rhs_spelling, description, scratch, &state)
 	case .Bit_And, .Bit_Or, .Bit_Xor, .And_Not:
-		return check_bitwise(artifact, op, left, right, span, description, scratch, &state)
+		return check_bitwise(artifact, op, left, right, span, lhs_span, rhs_span, lhs_spelling, rhs_spelling, description, scratch, &state)
 	case .And, .Or:
-		return check_logical(artifact, op, left, right, bool_type, span, scratch, &state)
+		return check_logical(artifact, op, left, right, bool_type, span, lhs_span, rhs_span, lhs_spelling, rhs_spelling, description, scratch, &state)
 	case .Eq, .Ne, .Lt, .Le, .Gt, .Ge:
-		return check_comparison(artifact, op, left, right, bool_type, span, description, scratch, &state)
+		return check_comparison(artifact, op, left, right, bool_type, span, whole_span, lhs_span, rhs_span, lhs_spelling, rhs_spelling, description, scratch, &state)
 	case .Invalid:
 		return {}, state.diagnostics, .Invalid_Kind
 	}
@@ -132,7 +149,7 @@ check_binary :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Operand, bool_
 
 // Checks a unary expression, recording a folded constant when possible.
 @(require_results)
-check_unary :: proc(artifact: Artifact, op: Unary_Op, operand: Operand, span: source.Span, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (result: Operand, diagnostics: int, error: Error) {
+check_unary :: proc(artifact: Artifact, op: Unary_Op, operand: Operand, span: source.Span, operand_spelling: string, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (result: Operand, diagnostics: int, error: Error) {
 	state := name_check_state{messages = messages, labels = labels, text = text}
 	if op == .Invalid {
 		return {}, state.diagnostics, .Invalid_Kind
@@ -143,11 +160,11 @@ check_unary :: proc(artifact: Artifact, op: Unary_Op, operand: Operand, span: so
 	}
 	switch op {
 	case .Pos:
-		return check_unary_pos(artifact, side, span, scratch, &state)
+		return check_unary_pos(artifact, side, span, operand_spelling, scratch, &state)
 	case .Neg:
-		return check_unary_neg(artifact, side, span, description, scratch, &state)
+		return check_unary_neg(artifact, side, span, operand_spelling, description, scratch, &state)
 	case .Not:
-		return check_unary_not(artifact, side, span, scratch, &state)
+		return check_unary_not(artifact, side, span, operand_spelling, scratch, &state)
 	case .Complement:
 		return check_unary_complement(artifact, side, span, description, scratch, &state)
 	case .Invalid:
@@ -240,7 +257,7 @@ classify :: proc(artifact: Artifact, operand: Operand, description: target.Descr
 		side.class = .String
 	case .Bit_Set:
 		side.class = .Bit_Set
-	case .Void, .Alias, .Distinct, .Poly, .Pointer, .Slice, .Array, .Map, .Struct, .Union, .Proc, .Invalid:
+	case .Void, .Alias, .Distinct, .Poly, .Pointer, .Multi_Pointer, .Slice, .Array, .Map, .Struct, .Union, .Proc, .Any, .CString, .Typeid, .Invalid:
 		side.class = .Other
 	}
 	if operand.constant != 0 {
@@ -297,14 +314,17 @@ Domain :: struct {
 // on use, never to enums, and no implicit conversion between typed
 // values. Booleans and strings convert by typedness instead of
 // rejecting up front; only concatenation and comparison fold above.
+// Conversion direction is always toward the typed side (or toward
+// the right side when both are untyped): the converting side keeps
+// its written spelling in the diagnostic head and its own span,
+// with the canonical fold after `got`.
 @(private="package", require_results)
-unify_numeric :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, span: source.Span, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (Domain, bool) {
+unify_numeric :: proc(artifact: Artifact, op: Binary_Op, mismatch: Mismatch_Style, lhs, rhs: Side, span, whole_span, lhs_span, rhs_span: source.Span, lhs_spelling, rhs_spelling: string, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (Domain, bool) {
 	if lhs.class == .Other || rhs.class == .Other {
-		emit_undefined(state, span, op)
-		return {}, false
+		return unify_other(artifact, op, mismatch, lhs, rhs, span, whole_span, lhs_span, rhs_span, lhs_spelling, rhs_spelling, description, scratch, state)
 	}
 	if lhs.class == .Enum || rhs.class == .Enum {
-		return unify_enum(artifact, lhs, rhs, span, state)
+		return unify_enum(artifact, op, mismatch, lhs, rhs, span, whole_span, lhs_span, rhs_span, lhs_spelling, rhs_spelling, description, scratch, state)
 	}
 	if is_string_side(lhs) || is_string_side(rhs) {
 		if is_string_side(lhs) && is_string_side(rhs) {
@@ -313,37 +333,48 @@ unify_numeric :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, span: s
 		}
 		word := lhs
 		outsider := rhs
+		outsider_spelling := rhs_spelling
+		outsider_span := rhs_span
 		if is_string_side(rhs) {
 			word = rhs
 			outsider = lhs
+			outsider_spelling = lhs_spelling
+			outsider_span = lhs_span
 		}
 		if word.type == 0 && outsider.type == 0 {
-			return unify_untyped(op, lhs, rhs, span, scratch, state)
+			return unify_untyped(op, lhs, rhs, span, lhs_spelling, lhs_span, scratch, state)
 		}
 		if outsider.type == 0 {
-			value, value_ok := convert_value(outsider, scratch)
-			if !value_ok {
+			shown, shown_ok := binary_shown(outsider_spelling, outsider, scratch)
+			folded, folded_ok := convert_value(outsider, scratch)
+			if !shown_ok || !folded_ok {
 				state.exhausted = true
 				return {}, false
 			}
-			emit_convert(state, span, value, domain_name(word), domain_name(outsider))
+			emit_binary_convert(state, outsider_span, shown, assign_source_name(artifact, word, description, scratch), untyped_name(outsider), folded)
 			return {}, false
 		}
 		if word.type == 0 {
-			value, value_ok := convert_value(word, scratch)
-			if !value_ok {
+			word_spelling := lhs_spelling
+			word_span := lhs_span
+			if is_string_side(rhs) {
+				word_spelling = rhs_spelling
+				word_span = rhs_span
+			}
+			shown, shown_ok := binary_shown(word_spelling, word, scratch)
+			folded, folded_ok := convert_value(word, scratch)
+			if !shown_ok || !folded_ok {
 				state.exhausted = true
 				return {}, false
 			}
-			emit_convert(state, span, value, domain_name(outsider), domain_name(word))
+			emit_binary_convert(state, word_span, shown, assign_source_name(artifact, outsider, description, scratch), untyped_name(word), folded)
 			return {}, false
 		}
-		emit_mismatch(state, span)
+		report_mismatch(state, mismatch, artifact, op, lhs, rhs, span, whole_span, lhs_span, lhs_spelling, rhs_spelling, description, scratch)
 		return {}, false
 	}
 	if lhs.class == .Bit_Set || rhs.class == .Bit_Set {
-		emit_undefined(state, span, op)
-		return {}, false
+		return unify_bit_set(artifact, op, mismatch, lhs, rhs, span, whole_span, lhs_span, rhs_span, lhs_spelling, rhs_spelling, description, scratch, state)
 	}
 	if is_bool_side(lhs) || is_bool_side(rhs) {
 		if is_bool_side(lhs) && is_bool_side(rhs) {
@@ -357,24 +388,24 @@ unify_numeric :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, span: s
 			outsider = lhs
 		}
 		if boolean.type == 0 && outsider.type == 0 {
-			return unify_untyped(op, lhs, rhs, span, scratch, state)
+			return unify_untyped(op, lhs, rhs, span, lhs_spelling, lhs_span, scratch, state)
 		}
 		if outsider.class == .Untyped_Bool {
 			emit_numeric_only(state, span, op)
 			return {}, false
 		}
-		convert_bool_mixed(op, boolean, outsider, span, scratch, state)
+		convert_bool_mixed(artifact, op, mismatch, lhs, rhs, span, whole_span, lhs_span, rhs_span, lhs_spelling, rhs_spelling, description, scratch, state)
 		return {}, false
 	}
 	ltyped := lhs.class == .Integer || lhs.class == .Float
 	rtyped := rhs.class == .Integer || rhs.class == .Float
 	if !ltyped && !rtyped {
-		return unify_untyped(op, lhs, rhs, span, scratch, state)
+		return unify_untyped(op, lhs, rhs, span, lhs_spelling, lhs_span, scratch, state)
 	}
 	if ltyped && rtyped {
 		equal, equal_error := types_equal(artifact, lhs.type, rhs.type)
 		if equal_error != .None || !equal {
-			emit_mismatch(state, span)
+			report_mismatch(state, mismatch, artifact, op, lhs, rhs, span, whole_span, lhs_span, lhs_spelling, rhs_spelling, description, scratch)
 			return {}, false
 		}
 		if lhs.class == .Float {
@@ -384,9 +415,13 @@ unify_numeric :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, span: s
 	}
 	typed := lhs
 	untyped := rhs
+	untyped_spelling := rhs_spelling
+	untyped_span := rhs_span
 	if !ltyped {
 		typed = rhs
 		untyped = lhs
+		untyped_spelling = lhs_spelling
+		untyped_span = lhs_span
 	}
 	if untyped.class == .Untyped_Bool {
 		emit_convert(state, span, untyped.text, domain_name(typed), "untyped bool")
@@ -394,22 +429,62 @@ unify_numeric :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, span: s
 	}
 	if typed.class == .Float {
 		if _, float_error := const_to_float(untyped.text, typed.bits, scratch); float_error != .None {
-			emit_convert(state, span, untyped.text, domain_name(typed), domain_name(untyped))
+			emit_binary_numeric(state, untyped_span, untyped, untyped_spelling, assign_source_name(artifact, typed, description, scratch), nil, scratch)
 			return {}, false
 		}
 		return Domain{type = typed.type, float = true, float_w = typed.bits}, true
 	}
 	if _, fit_error := const_to_integer(untyped.text, typed.signed, typed.bits, description, scratch); fit_error != .None {
-		emit_convert(state, span, untyped.text, domain_name(typed), domain_name(untyped))
+		goal := assign_source_name(artifact, typed, description, scratch)
+		if untyped.class == .Untyped_Float {
+			shown, shown_ok := binary_shown(untyped_spelling, untyped, scratch)
+			rendered, render_error := render_cast_truncation(untyped.text, scratch)
+			if !shown_ok || render_error != .None {
+				state.exhausted = true
+				return {}, false
+			}
+			emit_binary_truncated(state, untyped_span, shown, goal, rendered)
+			return {}, false
+		}
+		notes, notes_ok := binary_bound_notes(state, untyped, goal, typed.signed, typed.bits, scratch)
+		if !notes_ok {
+			state.exhausted = true
+			return {}, false
+		}
+		emit_binary_numeric(state, untyped_span, untyped, untyped_spelling, goal, notes, scratch)
 		return {}, false
 	}
 	return Domain{type = typed.type, signed = typed.signed, bits = typed.bits}, true
 }
 
-// Untyped-only domain: integers stay integers, anything float becomes
-// float, and booleans fail conversion to the numeric domain.
+// Bound, negative, and suggestion notes for one integer goal in
+// binary position, following the reference order: the violated
+// bound (worded as the maximum even for the minimum) unless a
+// negative value meets an unsigned goal, which takes the negative
+// note with the wrapped suggestion instead.
 @(private="package", require_results)
-unify_untyped :: proc(op: Binary_Op, lhs, rhs: Side, span: source.Span, scratch: mem.Allocator, state: ^name_check_state) -> (Domain, bool) {
+binary_bound_notes :: proc(state: ^name_check_state, untyped: Side, goal: string, signed: bool, bits: u16, scratch: mem.Allocator) -> (notes: []string, ok: bool) {
+	lines := make([dynamic]string, 0, 3, scratch)
+	if lines == nil {
+		return nil, false
+	}
+	negative := is_negative(untyped.text)
+	magnitude := ""
+	if negative {
+		magnitude = untyped.text[1:]
+	}
+	if !append_cast_bound_notes(state, &lines, negative, magnitude, goal, Cast_Note_Rule{mode = .Integer, signed = signed, bits = bits}, scratch) {
+		return nil, false
+	}
+	return lines[:], true
+}
+
+// Untyped-only domain: integers stay integers, anything float becomes
+// float, and booleans fail conversion to the numeric domain. Failed
+// conversions always convert the left side toward the right side's
+// domain, keeping the left side's written spelling and span.
+@(private="package", require_results)
+unify_untyped :: proc(op: Binary_Op, lhs, rhs: Side, span: source.Span, lhs_spelling: string, lhs_span: source.Span, scratch: mem.Allocator, state: ^name_check_state) -> (Domain, bool) {
 	if lhs.class != .Untyped_Int && lhs.class != .Untyped_Float && lhs.class != .Untyped_Bool && lhs.class != .Untyped_String {
 		emit_undefined(state, span, op)
 		return {}, false
@@ -419,18 +494,12 @@ unify_untyped :: proc(op: Binary_Op, lhs, rhs: Side, span: source.Span, scratch:
 		return {}, false
 	}
 	if lhs.class == .Untyped_String || rhs.class == .Untyped_String {
-		word := lhs
-		other := rhs
-		if rhs.class == .Untyped_String {
-			word = rhs
-			other = lhs
-		}
-		value, value_ok := convert_value(word, scratch)
-		if !value_ok {
+		shown, shown_ok := binary_shown(lhs_spelling, lhs, scratch)
+		if !shown_ok {
 			state.exhausted = true
 			return {}, false
 		}
-		emit_convert(state, span, value, untyped_name(other), "untyped string")
+		emit_convert(state, lhs_span, shown, untyped_name(rhs), untyped_name(lhs))
 		return {}, false
 	}
 	if lhs.class == .Untyped_Bool && rhs.class == .Untyped_Bool {
@@ -438,15 +507,12 @@ unify_untyped :: proc(op: Binary_Op, lhs, rhs: Side, span: source.Span, scratch:
 		return {}, false
 	}
 	if lhs.class == .Untyped_Bool || rhs.class == .Untyped_Bool {
-		bad := lhs
-		if lhs.class != .Untyped_Bool {
-			bad = rhs
+		shown, shown_ok := binary_shown(lhs_spelling, lhs, scratch)
+		if !shown_ok {
+			state.exhausted = true
+			return {}, false
 		}
-		other := rhs
-		if rhs.class == .Untyped_Bool {
-			other = lhs
-		}
-		emit_convert(state, span, bad.text, untyped_name(other), "untyped bool")
+		emit_convert(state, lhs_span, shown, untyped_name(rhs), untyped_name(lhs))
 		return {}, false
 	}
 	if lhs.class == .Untyped_Float || rhs.class == .Untyped_Float {
@@ -474,27 +540,200 @@ untyped_name :: proc "contextless" (side: Side) -> string {
 	return "untyped integer"
 }
 
-// Enum unification: both sides the same enum stay in it; untyped values
-// never convert to an enum and typed outsiders mismatch.
+// Aggregate and nominal operands: an untyped side converts toward
+// the typed goal naming its declared spelling at the converting
+// span, same-typed pairs fold equality and take the operator's
+// domain error under addition, and every other valid typed pairing
+// mismatches in the caller's style. Anything unmapped keeps the
+// legacy undefined.
 @(private="package", require_results)
-unify_enum :: proc(artifact: Artifact, lhs, rhs: Side, span: source.Span, state: ^name_check_state) -> (Domain, bool) {
+unify_other :: proc(artifact: Artifact, op: Binary_Op, mismatch: Mismatch_Style, lhs, rhs: Side, span, whole_span, lhs_span, rhs_span: source.Span, lhs_spelling, rhs_spelling: string, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (Domain, bool) {
+	typed := lhs
+	untyped := rhs
+	untyped_spelling := rhs_spelling
+	untyped_span := rhs_span
+	if lhs.type == 0 && rhs.type != 0 {
+		typed = rhs
+		untyped = lhs
+		untyped_spelling = lhs_spelling
+		untyped_span = lhs_span
+	}
+	// `cstring` against an untyped string literal concludes
+	// cleanly under comparison: the reference accepts `s == "lit"`,
+	// `s != "lit"`, and `s < "lit"` with no diagnostic.
+	// Arithmetic keeps the conversion below (`s + "x"` takes its
+	// own concatenation shape at the arithmetic call site), so
+	// only the compare style concludes here.
+	if mismatch == .Compare && typed.type != 0 && untyped.type == 0 && typed.class == .Other && untyped.class == .Untyped_String {
+		if kind, kind_ok := canonical_type_kind(artifact, typed.type); kind_ok && kind == .CString {
+			return Domain{type = typed.type}, true
+		}
+	}
+	if typed.type != 0 && untyped.type == 0 && typed.class == .Other {
+		shown, shown_ok := binary_shown(untyped_spelling, untyped, scratch)
+		if !shown_ok {
+			state.exhausted = true
+			return {}, false
+		}
+		// `any` goals take the binary got-shape for every untyped
+		// class: the reference reports `Cannot convert '1' to
+		// 'any' from 'untyped integer', got 1` at the literal span
+		// for equality, order, and arithmetic alike. Fractional
+		// rationals fold through the truncation renderer (`got
+		// 3.0/2`), matching the numeric conversion pair form.
+		if kind, kind_ok := canonical_type_kind(artifact, typed.type); kind_ok && kind == .Any {
+			folded := untyped.text
+			if untyped.class == .Untyped_Float {
+				rendered, render_error := render_cast_truncation(untyped.text, scratch)
+				if render_error != .None {
+					state.exhausted = true
+					return {}, false
+				}
+				folded = rendered
+			} else {
+				value, value_ok := convert_value(untyped, scratch)
+				if !value_ok {
+					state.exhausted = true
+					return {}, false
+				}
+				folded = value
+			}
+			emit_binary_convert(state, untyped_span, shown, assign_source_name(artifact, typed, description, scratch), untyped_name(untyped), folded)
+			return {}, false
+		}
+		emit_convert(state, untyped_span, shown, assign_source_name(artifact, typed, description, scratch), untyped_name(untyped))
+		return {}, false
+	}
+	if lhs.type != 0 && rhs.type != 0 && lhs.class == .Other && rhs.class == .Other {
+		equal, equal_error := types_equal(artifact, lhs.type, rhs.type)
+		if equal_error == .None && equal {
+			if op == .Eq || op == .Ne {
+				return Domain{type = lhs.type}, true
+			}
+			if op == .Add {
+				emit_numeric_only(state, span, op)
+				return {}, false
+			}
+		} else if equal_error == .None {
+			report_mismatch(state, mismatch, artifact, op, lhs, rhs, span, whole_span, lhs_span, lhs_spelling, rhs_spelling, description, scratch)
+			return {}, false
+		}
+	}
+	if lhs.type != 0 && rhs.type != 0 && lhs.class != .Invalid && rhs.class != .Invalid {
+		report_mismatch(state, mismatch, artifact, op, lhs, rhs, span, whole_span, lhs_span, lhs_spelling, rhs_spelling, description, scratch)
+		return {}, false
+	}
+	emit_undefined(state, span, op)
+	return {}, false
+}
+
+// Enum unification: both sides the same enum stay in it; untyped
+// values convert toward the named goal and typed outsiders
+// mismatch in the caller's style.
+@(private="package", require_results)
+unify_enum :: proc(artifact: Artifact, op: Binary_Op, mismatch: Mismatch_Style, lhs, rhs: Side, span, whole_span, lhs_span, rhs_span: source.Span, lhs_spelling, rhs_spelling: string, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (Domain, bool) {
 	if lhs.class == .Enum && rhs.class == .Enum {
 		equal, equal_error := types_equal(artifact, lhs.type, rhs.type)
 		if equal_error != .None || !equal {
-			emit_mismatch(state, span)
+			report_mismatch(state, mismatch, artifact, op, lhs, rhs, span, whole_span, lhs_span, lhs_spelling, rhs_spelling, description, scratch)
 			return {}, false
 		}
 		return Domain{type = lhs.type, enum_type = lhs.type, signed = lhs.signed, bits = lhs.bits}, true
 	}
 	bad := rhs
+	bad_spelling := rhs_spelling
+	bad_span := rhs_span
 	if rhs.class == .Enum {
 		bad = lhs
+		bad_spelling = lhs_spelling
+		bad_span = lhs_span
 	}
 	if bad.type == 0 {
-		emit_convert(state, span, bad.text, "the operand type", domain_name(bad))
+		shown, shown_ok := binary_shown(bad_spelling, bad, scratch)
+		if !shown_ok {
+			state.exhausted = true
+			return {}, false
+		}
+		goal := lhs
+		if rhs.class == .Enum {
+			goal = rhs
+		}
+		emit_convert(state, bad_span, shown, assign_source_name(artifact, goal, description, scratch), untyped_name(bad))
 		return {}, false
 	}
-	emit_mismatch(state, span)
+	report_mismatch(state, mismatch, artifact, op, lhs, rhs, span, whole_span, lhs_span, lhs_spelling, rhs_spelling, description, scratch)
+	return {}, false
+}
+
+// Bit-set unification: same-typed pairs in comparisons conclude
+// before this runs, so both bit sets here either mismatch or meet
+// under arithmetic; untyped values convert toward the structural
+// goal and typed outsiders mismatch in the caller's style, exactly
+// like enums. Same-typed pairs under `+` and `-` conclude cleanly
+// answering the set while `*` and `/` take the dedicated bit-set
+// shape; every other arithmetic pairing keeps the legacy
+// undefined shape, and the clean domain folds nothing downstream
+// since bit-set sides never carry text.
+@(private="package", require_results)
+unify_bit_set :: proc(artifact: Artifact, op: Binary_Op, mismatch: Mismatch_Style, lhs, rhs: Side, span, whole_span, lhs_span, rhs_span: source.Span, lhs_spelling, rhs_spelling: string, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (Domain, bool) {
+	if lhs.class == .Bit_Set && rhs.class == .Bit_Set {
+		if mismatch == .Compare {
+			equal, equal_error := types_equal(artifact, lhs.type, rhs.type)
+			if equal_error == .None && equal {
+				return Domain{type = lhs.type}, true
+			}
+		} else {
+			// Same-typed pairs under `+` and `-` conclude cleanly
+			// answering the set; `*` and `/` take the dedicated
+			// bit-set shape at the operator span. Mixed sets
+			// mismatch in the caller's style under every
+			// arithmetic operator; only unprovable pairings keep
+			// the legacy undefined shape. Bit-set sides never
+			// carry text, so the domain folds nothing downstream.
+			if op == .Add || op == .Sub {
+				equal, equal_error := types_equal(artifact, lhs.type, rhs.type)
+				if equal_error == .None && equal {
+					return Domain{type = lhs.type}, true
+				}
+			}
+			if op == .Mul || op == .Quo {
+				equal, equal_error := types_equal(artifact, lhs.type, rhs.type)
+				if equal_error == .None && equal {
+					emit_bit_set_operator(state, span, op)
+					return {}, false
+				}
+			}
+			equal, equal_error := types_equal(artifact, lhs.type, rhs.type)
+			if equal_error == .None && !equal {
+				report_mismatch(state, mismatch, artifact, op, lhs, rhs, span, whole_span, lhs_span, lhs_spelling, rhs_spelling, description, scratch)
+				return {}, false
+			}
+			emit_undefined(state, span, op)
+			return {}, false
+		}
+	}
+	bad := rhs
+	bad_spelling := rhs_spelling
+	bad_span := rhs_span
+	if rhs.class == .Bit_Set {
+		bad = lhs
+		bad_spelling = lhs_spelling
+		bad_span = lhs_span
+	}
+	if bad.type == 0 {
+		shown, shown_ok := binary_shown(bad_spelling, bad, scratch)
+		if !shown_ok {
+			state.exhausted = true
+			return {}, false
+		}
+		goal := lhs
+		if rhs.class == .Bit_Set {
+			goal = rhs
+		}
+		emit_convert(state, bad_span, shown, assign_source_name(artifact, goal, description, scratch), untyped_name(bad))
+		return {}, false
+	}
+	report_mismatch(state, mismatch, artifact, op, lhs, rhs, span, whole_span, lhs_span, lhs_spelling, rhs_spelling, description, scratch)
 	return {}, false
 }
 
@@ -538,14 +777,16 @@ domain_name :: proc "contextless" (side: Side) -> string {
 // Rendered source-domain name for typed-assign diagnostics: a value
 // whose canonical type is a generic integer keeps its declared
 // `int`/`uint` spelling instead of the target-resolved width that
-// classification records, and a procedure value renders its
-// signature from the parameter/result scopes. Aliases resolve
-// through type identity; nominal types and anything unrenderable
-// keep the domain_name rendering, so distinct and enum sources are
-// unchanged. Procedure renderings are scratch-owned and live as long
-// as the caller's diagnostics.
+// classification records, a procedure value renders its signature
+// from the parameter/result scopes, an array value renders its
+// count and element, and a pointer value renders its `^` element.
+// Aliases resolve through type identity; nominal types and
+// anything unrenderable keep the domain_name rendering, so
+// distinct and enum sources are unchanged. Procedure, array, and
+// pointer renderings are scratch-owned and live as long as the
+// caller's diagnostics.
 @(private="package", require_results)
-assign_source_name :: proc(artifact: Artifact, side: Side, scratch: mem.Allocator) -> string {
+assign_source_name :: proc(artifact: Artifact, side: Side, description: target.Description, scratch: mem.Allocator) -> string {
 	if side.type != 0 {
 		canonical, canonical_error := type_identity(artifact, side.type)
 		if canonical_error == .None {
@@ -553,14 +794,150 @@ assign_source_name :: proc(artifact: Artifact, side: Side, scratch: mem.Allocato
 			if info_error == .None && info.kind == .Integer && info.bits == 0 {
 				return integer_name(info.signed, 0)
 			}
+			if info_error == .None && (info.kind == .Pointer || info.kind == .Multi_Pointer) {
+				if rendered, rendered_ok := render_member_type(artifact, canonical, description, scratch); rendered_ok {
+					return rendered
+				}
+			}
 			if info_error == .None && info.kind == .Proc {
+				if nominal, nominal_ok := render_member_nominal(artifact, canonical, scratch); nominal_ok {
+					return nominal
+				}
 				if rendered, rendered_ok := render_proc_source(artifact, info, scratch); rendered_ok {
 					return rendered
+				}
+			}
+			if info_error == .None && info.kind == .Array {
+				if rendered, rendered_ok := render_array_source(artifact, canonical, scratch, 0); rendered_ok {
+					return rendered
+				}
+			}
+			// Bit-set goals render structurally: the reference names
+			// `bit_set[E]` even through an alias, so the element keeps
+			// its nominal spelling while the set itself never does.
+			if info_error == .None && info.kind == .Bit_Set {
+				if rendered, rendered_ok := render_bit_set_source(artifact, canonical, description, scratch); rendered_ok {
+					return rendered
+				}
+			}
+			if info_error == .None {
+				#partial switch info.kind {
+				case .Struct, .Enum, .Map, .Slice, .Distinct, .Union, .Any, .CString, .Typeid:
+					if rendered, rendered_ok := render_member_type(artifact, canonical, description, scratch); rendered_ok {
+						return rendered
+					}
 				}
 			}
 		}
 	}
 	return domain_name(side)
+}
+
+// Renders one array type in reference spelling: `[<count>]<element>`
+// over scratch-owned text. Integers, floats, booleans, strings, and
+// named variables spell as they do in the scalar renderings;
+// nested arrays recurse with a diagnostic-only depth guard, and
+// anything else fails closed to the domain fallback.
+@(private="package", require_results)
+render_array_source :: proc(artifact: Artifact, id: Type_ID, scratch: mem.Allocator, depth: int) -> (string, bool) {
+	if depth > 32 {
+		return "", false
+	}
+	info, info_error := type_info(artifact, id)
+	if info_error != .None || info.kind != .Array {
+		return "", false
+	}
+	element, element_ok := render_array_element(artifact, info.elem_a, scratch, depth)
+	if !element_ok {
+		return "", false
+	}
+	digits: [24]u8
+	count_text := render_u64(info.count, digits[:])
+	if len(count_text) == 0 {
+		return "", false
+	}
+	out := make([]u8, 2 + len(count_text) + len(element), scratch)
+	if out == nil {
+		return "", false
+	}
+	at := copy(out, "[")
+	at += copy(out[at:], count_text)
+	at += copy(out[at:], "]")
+	at += copy(out[at:], element)
+	return string(out[:at]), true
+}
+
+// Renders one array element for source names: scalars reuse the
+// member spelling, nested arrays recurse, and named variables
+// borrow the pool name. Nominal and composite elements stay
+// outside source names and fail.
+@(private="package", require_results)
+render_array_element :: proc(artifact: Artifact, id: Type_ID, scratch: mem.Allocator, depth: int) -> (string, bool) {
+	canonical, canonical_error := type_identity(artifact, id)
+	if canonical_error != .None {
+		return "", false
+	}
+	info, info_error := type_info(artifact, canonical)
+	if info_error != .None {
+		return "", false
+	}
+	switch info.kind {
+	case .Array:
+		return render_array_source(artifact, canonical, scratch, depth + 1)
+	case .Poly:
+		name, name_error := poly_name(artifact, canonical)
+		if name_error != .None {
+			return "", false
+		}
+		return name, true
+	case .Boolean, .Integer, .Float, .String:
+		return proc_source_element(artifact, canonical)
+	case .Invalid, .Void, .Alias, .Distinct, .Pointer, .Multi_Pointer, .Slice, .Map, .Struct, .Union, .Enum, .Bit_Set, .Proc, .Any, .CString, .Typeid:
+		return "", false
+	}
+	return "", false
+}
+
+// Renders one bit-set type in reference spelling:
+// `bit_set[Elem]` with the element's nominal spelling, plus
+// `; Backing` with the backing's nominal spelling when the
+// set carries an explicit backing. Range forms (no element)
+// and unreadable names fail closed to the caller's fallback.
+// Scratch owns the rendered text for the call.
+@(private="package", require_results)
+render_bit_set_source :: proc(artifact: Artifact, id: Type_ID, description: target.Description, scratch: mem.Allocator) -> (string, bool) {
+	info, info_error := type_info(artifact, id)
+	if info_error != .None || info.kind != .Bit_Set || info.elem_a == 0 {
+		return "", false
+	}
+	element, element_ok := render_member_nominal(artifact, info.elem_a, scratch)
+	if !element_ok {
+		return "", false
+	}
+	backing := ""
+	if info.elem_b != 0 {
+		backed, backed_ok := render_deref_type(artifact, info.elem_b, description, scratch)
+		if !backed_ok {
+			return "", false
+		}
+		backing = backed
+	}
+	need := 8 + len(element) + 1
+	if len(backing) > 0 {
+		need += 2 + len(backing)
+	}
+	out := make([]u8, need, scratch)
+	if out == nil {
+		return "", false
+	}
+	at := copy(out, "bit_set[")
+	at += copy(out[at:], element)
+	if len(backing) > 0 {
+		at += copy(out[at:], "; ")
+		at += copy(out[at:], backing)
+	}
+	at += copy(out[at:], "]")
+	return string(out[:at]), true
 }
 
 // Reports whether a value's canonical type is a procedure type,
@@ -672,6 +1049,420 @@ render_proc_source :: proc(artifact: Artifact, info: Type_Info, scratch: mem.All
 	return string(out[:at]), true
 }
 
+// Renders one concrete procedure type as a group candidate
+// signature: `proc` with named (`name: type`, defaulted named
+// parameters appending the written `= value`) or bare parameters,
+// then a bare result (`-> type`) for one synthesized result or a
+// parenthesized list otherwise (blank results render `: `-prefixed),
+// and no convention. Result synthesis leaves an empty span, so
+// explicit names — including `result` — keep their parentheses.
+// Unnamed defaulted parameters render bare without their default;
+// unrenderable types, empty default spellings on named defaulted
+// parameters, overfull scopes, and unreadable members fail closed.
+@(require_results)
+render_group_signature :: proc(artifact: Artifact, proc_type: Type_ID, description: target.Description, scratch: mem.Allocator) -> (string, bool) {
+	data, data_error := artifact_data(artifact)
+	if data_error != .None {
+		return "", false
+	}
+	info, info_error := type_info(artifact, proc_type)
+	if info_error != .None || info.kind != .Proc {
+		return "", false
+	}
+	param_ids: [32]Symbol_ID
+	param_count := 0
+	for symbol, i in data.symbols {
+		if symbol.scope != info.params {
+			continue
+		}
+		if param_count >= len(param_ids) {
+			return "", false
+		}
+		param_ids[param_count] = Symbol_ID(i + 1)
+		param_count += 1
+	}
+	results: [32]Symbol
+	result_count := 0
+	for symbol in data.symbols {
+		if symbol.scope != info.results {
+			continue
+		}
+		if result_count >= len(results) {
+			return "", false
+		}
+		results[result_count] = symbol
+		result_count += 1
+	}
+	param_names: [32]string
+	param_texts: [32]string
+	param_defaults: [32]string
+	need := len("proc(")
+	for i in 0..<param_count {
+		symbol := data.symbols[int(param_ids[i]) - 1]
+		name := member_name(data, symbol)
+		spelling, spelling_ok := render_member_type(artifact, symbol.type, description, scratch)
+		if !spelling_ok {
+			return "", false
+		}
+		param_names[i] = name
+		param_texts[i] = spelling
+		need += len(spelling) + 2
+		if len(name) > 0 {
+			need += len(name) + 2
+			if has_param_default(data, param_ids[i]) {
+				written, written_ok := group_default_text(data, param_ids[i])
+				if !written_ok || len(written) == 0 {
+					return "", false
+				}
+				param_defaults[i] = written
+				need += len(" = ") + len(written)
+			}
+		}
+	}
+	need += 1
+	result_names: [32]string
+	result_texts: [32]string
+	bare := result_count == 1 && results[0].span.start == 0 && results[0].span.end == 0
+	for i in 0..<result_count {
+		name := member_name(data, results[i])
+		spelling, spelling_ok := render_member_type(artifact, results[i].type, description, scratch)
+		if !spelling_ok {
+			return "", false
+		}
+		result_names[i] = name
+		result_texts[i] = spelling
+		need += len(spelling) + 2
+		if bare {
+			continue
+		}
+		need += 2
+		if len(name) > 0 {
+			need += len(name)
+		}
+	}
+	if bare {
+		need += len(" -> ") + len(result_texts[0])
+	} else if result_count > 0 {
+		need += len(" -> (") + len(")")
+	}
+	out := make([]u8, need, scratch)
+	if out == nil {
+		return "", false
+	}
+	at := copy(out, "proc(")
+	for i in 0..<param_count {
+		if i > 0 {
+			at += copy(out[at:], ", ")
+		}
+		if len(param_names[i]) > 0 {
+			at += copy(out[at:], param_names[i])
+			at += copy(out[at:], ": ")
+		}
+		at += copy(out[at:], param_texts[i])
+		if len(param_defaults[i]) > 0 {
+			at += copy(out[at:], " = ")
+			at += copy(out[at:], param_defaults[i])
+		}
+	}
+	at += copy(out[at:], ")")
+	if bare {
+		at += copy(out[at:], " -> ")
+		at += copy(out[at:], result_texts[0])
+	} else if result_count > 0 {
+		at += copy(out[at:], " -> (")
+		for i in 0..<result_count {
+			if i > 0 {
+				at += copy(out[at:], ", ")
+			}
+			if len(result_names[i]) > 0 {
+				at += copy(out[at:], result_names[i])
+				at += copy(out[at:], ": ")
+			} else {
+				at += copy(out[at:], ": ")
+			}
+			at += copy(out[at:], result_texts[i])
+		}
+		at += copy(out[at:], ")")
+	}
+	return string(out[:at]), true
+}
+
+// Answers one parameter's written default spelling from the
+// recorded defaults, or empty when it has none. Dangling pool
+// bounds fail.
+@(private="package", require_results)
+group_default_text :: proc(data: ^Artifact_Data, param: Symbol_ID) -> (string, bool) {
+	for given in data.defaults {
+		if given.symbol != param {
+			continue
+		}
+		if u64(given.text_off) + u64(given.text_len) > u64(len(data.pool)) {
+			return "", false
+		}
+		return string(data.pool[given.text_off:given.text_off + given.text_len]), true
+	}
+	return "", true
+}
+
+// Renders one member type in reference spelling for group
+// membership diagnostics: builtins by name, arrays, slices,
+// pointers, multi-pointers, and maps recursively, unions as
+// brace lists in symbol order, and nominal types by their first
+// type-name in symbol order, with aliases resolved through identity.
+// Anything else fails, as do unreadable storage, overfull
+// unions, and nesting past the depth guard. Scratch-owned,
+// living as long as the caller's diagnostics.
+@(require_results)
+render_member_type :: proc(artifact: Artifact, id: Type_ID, description: target.Description, scratch: mem.Allocator) -> (string, bool) {
+	return render_member_depth(artifact, id, description, scratch, 0)
+}
+
+// Renders one dereference-operand type in reference spelling for
+// the `Cannot dereference` diagnostic: unions keep their nominal
+// name instead of expanding to a brace list, procedures render
+// their signature, and bit sets render as `bit_set[Elem]`.
+// Anything else renders through render_member_type. Fails when
+// nothing renders, so callers stay silent instead of guessing.
+@(require_results)
+render_deref_type :: proc(artifact: Artifact, id: Type_ID, description: target.Description, scratch: mem.Allocator) -> (string, bool) {
+	canonical, canonical_error := type_identity(artifact, id)
+	if canonical_error != .None || canonical == 0 {
+		return "", false
+	}
+	info, info_error := type_info(artifact, canonical)
+	if info_error != .None {
+		return "", false
+	}
+	#partial switch info.kind {
+	case .Union:
+		if named, named_ok := render_member_nominal(artifact, canonical, scratch); named_ok {
+			return named, true
+		}
+	case .Proc:
+		if rendered, rendered_ok := render_proc_source(artifact, info, scratch); rendered_ok {
+			return rendered, true
+		}
+		return "", false
+	case .Bit_Set:
+		if rendered, rendered_ok := render_bit_set_source(artifact, canonical, description, scratch); rendered_ok {
+			return rendered, true
+		}
+		return "", false
+	}
+	return render_member_type(artifact, canonical, description, scratch)
+}
+
+// Renders one member type with a diagnostic-only depth guard:
+// every nominal cycle passes through a name, so the guard only
+// stops corrupted storage.
+@(private="package", require_results)
+render_member_depth :: proc(artifact: Artifact, id: Type_ID, description: target.Description, scratch: mem.Allocator, depth: int) -> (string, bool) {
+	if depth > 32 {
+		return "", false
+	}
+	canonical, canonical_error := type_identity(artifact, id)
+	if canonical_error != .None {
+		return "", false
+	}
+	info, info_error := type_info(artifact, canonical)
+	if info_error != .None {
+		return "", false
+	}
+	switch info.kind {
+	case .Integer:
+		if info.bits == 0 {
+			if info.signed {
+				return "int", true
+			}
+			return "uint", true
+		}
+		width, width_error := integer_width(info, description)
+		if width_error != .None {
+			return "", false
+		}
+		switch width {
+		case 8, 16, 32, 64, 128:
+			return integer_name(info.signed, width), true
+		}
+		return "", false
+	case .Float:
+		switch info.bits {
+		case 16:
+			return "f16", true
+		case 32:
+			return "f32", true
+		case 64:
+			return "f64", true
+		}
+		return "", false
+	case .Boolean:
+		return "bool", true
+	case .String:
+		return "string", true
+	case .Any:
+		return "any", true
+	case .CString:
+		return "cstring", true
+	case .Typeid:
+		return "typeid", true
+	case .Array:
+		digits: [24]u8
+		count_text := render_u64(info.count, digits[:])
+		if len(count_text) == 0 {
+			return "", false
+		}
+		element, element_ok := render_member_depth(artifact, info.elem_a, description, scratch, depth + 1)
+		if !element_ok {
+			return "", false
+		}
+		out := make([]u8, 2 + len(count_text) + len(element), scratch)
+		if out == nil {
+			return "", false
+		}
+		at := copy(out, "[")
+		at += copy(out[at:], count_text)
+		at += copy(out[at:], "]")
+		at += copy(out[at:], element)
+		return string(out[:at]), true
+	case .Slice:
+		element, element_ok := render_member_depth(artifact, info.elem_a, description, scratch, depth + 1)
+		if !element_ok {
+			return "", false
+		}
+		out := make([]u8, 2 + len(element), scratch)
+		if out == nil {
+			return "", false
+		}
+		at := copy(out, "[]")
+		at += copy(out[at:], element)
+		return string(out[:at]), true
+	case .Pointer:
+		element, element_ok := render_member_depth(artifact, info.elem_a, description, scratch, depth + 1)
+		if !element_ok {
+			return "", false
+		}
+		out := make([]u8, 1 + len(element), scratch)
+		if out == nil {
+			return "", false
+		}
+		out[0] = '^'
+		copy(out[1:], element)
+		return string(out[:]), true
+	case .Multi_Pointer:
+		element, element_ok := render_member_depth(artifact, info.elem_a, description, scratch, depth + 1)
+		if !element_ok {
+			return "", false
+		}
+		out := make([]u8, len("[^]") + len(element), scratch)
+		if out == nil {
+			return "", false
+		}
+		at := copy(out, "[^]")
+		at += copy(out[at:], element)
+		return string(out[:at]), true
+	case .Map:
+		key, key_ok := render_member_depth(artifact, info.elem_a, description, scratch, depth + 1)
+		if !key_ok {
+			return "", false
+		}
+		value, value_ok := render_member_depth(artifact, info.elem_b, description, scratch, depth + 1)
+		if !value_ok {
+			return "", false
+		}
+		out := make([]u8, 4 + len(key) + 1 + len(value), scratch)
+		if out == nil {
+			return "", false
+		}
+		at := copy(out, "map[")
+		at += copy(out[at:], key)
+		at += copy(out[at:], "]")
+		at += copy(out[at:], value)
+		return string(out[:at]), true
+	case .Struct, .Distinct, .Enum, .Proc:
+		return render_member_nominal(artifact, canonical, scratch)
+	case .Union:
+		return render_member_union(artifact, info, description, scratch, depth)
+	case .Invalid, .Void, .Alias, .Poly, .Bit_Set:
+		return "", false
+	}
+	return "", false
+}
+
+// Names one nominal type by its first type-name in symbol order.
+// Aliases of nominals answer the earliest declaration, so `T2 ::
+// S` still renders `S`; blank names are skipped and anonymous
+// composites fail. The name copies into scratch.
+@(private="package", require_results)
+render_member_nominal :: proc(artifact: Artifact, id: Type_ID, scratch: mem.Allocator) -> (string, bool) {
+	data, data_error := artifact_data(artifact)
+	if data_error != .None {
+		return "", false
+	}
+	for symbol in data.symbols {
+		if symbol.kind != .Type_Name || symbol.type != id {
+			continue
+		}
+		name := member_name(data, symbol)
+		if len(name) == 0 {
+			continue
+		}
+		out := make([]u8, len(name), scratch)
+		if out == nil {
+			return "", false
+		}
+		copy(out, name)
+		return string(out), true
+	}
+	return "", false
+}
+
+// Renders one union type as a brace list in symbol order:
+// `union {A, B}`. Overfull variant lists and missing or
+// unrenderable variants fail closed.
+@(private="package", require_results)
+render_member_union :: proc(artifact: Artifact, info: Type_Info, description: target.Description, scratch: mem.Allocator, depth: int) -> (string, bool) {
+	data, data_error := artifact_data(artifact)
+	if data_error != .None {
+		return "", false
+	}
+	variants: [32]string
+	count := 0
+	for symbol in data.symbols {
+		if symbol.scope != info.members {
+			continue
+		}
+		if count >= len(variants) || symbol.type == 0 {
+			return "", false
+		}
+		spelling, spelling_ok := render_member_depth(artifact, symbol.type, description, scratch, depth + 1)
+		if !spelling_ok {
+			return "", false
+		}
+		variants[count] = spelling
+		count += 1
+	}
+	if count == 0 {
+		return "", false
+	}
+	need := len("union {") + len("}")
+	for i in 0..<count {
+		need += len(variants[i]) + 2
+	}
+	out := make([]u8, need, scratch)
+	if out == nil {
+		return "", false
+	}
+	at := copy(out, "union {")
+	for i in 0..<count {
+		if i > 0 {
+			at += copy(out[at:], ", ")
+		}
+		at += copy(out[at:], variants[i])
+	}
+	at += copy(out[at:], "}")
+	return string(out[:at]), true
+}
+
 // Collects one procedure scope's member types in symbol order. Zero
 // member types and overfull scopes fail closed.
 @(private="package", require_results)
@@ -723,7 +1514,7 @@ proc_source_element :: proc(artifact: Artifact, id: Type_ID) -> (string, bool) {
 		return "", false
 	case .String:
 		return "string", true
-	case .Invalid, .Void, .Alias, .Distinct, .Pointer, .Slice, .Array, .Map, .Struct, .Union, .Enum, .Bit_Set, .Proc, .Poly:
+	case .Invalid, .Void, .Alias, .Distinct, .Pointer, .Multi_Pointer, .Slice, .Array, .Map, .Struct, .Union, .Enum, .Bit_Set, .Proc, .Poly, .Any, .CString, .Typeid:
 		return "", false
 	}
 	return "", false
@@ -808,16 +1599,55 @@ integer_name :: proc "contextless" (signed: bool, bits: u16) -> string {
 // Arithmetic + - * / with string concatenation first: both strings
 // concatenate under + and take the operator's domain error otherwise,
 // while mixed strings unify for conversion diagnostics below.
+// Whether one `+` side is a `cstring` value meeting a
+// concatenable partner: another `cstring` or an untyped string
+// literal. `cstring` never counts as a string side, so this
+// pairing needs its own predicate; anything else (such as a
+// typed outsider) keeps the legacy mismatch below.
 @(private="package", require_results)
-check_arithmetic :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, span: source.Span, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (Operand, int, Error) {
+is_cstring_concat :: proc(artifact: Artifact, lhs, rhs: Side) -> bool {
+	lhs_cstring := false
+	if lhs.type != 0 {
+		if kind, kind_ok := canonical_type_kind(artifact, lhs.type); kind_ok && kind == .CString {
+			lhs_cstring = true
+		}
+	}
+	rhs_cstring := false
+	if rhs.type != 0 {
+		if kind, kind_ok := canonical_type_kind(artifact, rhs.type); kind_ok && kind == .CString {
+			rhs_cstring = true
+		}
+	}
+	if lhs_cstring && rhs_cstring {
+		return true
+	}
+	if lhs_cstring && rhs.class == .Untyped_String {
+		return true
+	}
+	if rhs_cstring && lhs.class == .Untyped_String {
+		return true
+	}
+	return false
+}
+
+@(private="package", require_results)
+check_arithmetic :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, span, whole_span, lhs_span, rhs_span: source.Span, lhs_spelling, rhs_spelling: string, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (Operand, int, Error) {
 	if is_string_side(lhs) && is_string_side(rhs) {
 		if op == .Add {
-			return fold_concat(artifact, lhs, rhs, span, scratch, state)
+			return fold_concat(artifact, lhs, rhs, span, whole_span, scratch, state)
 		}
 		emit_numeric_only(state, span, op)
 		return {}, drained(state)
 	}
-	domain, unified := unify_numeric(artifact, op, lhs, rhs, span, description, scratch, state)
+	// `cstring` addition takes the concatenation shape: neither
+	// side is ever constant, so folding always reports the
+	// non-constant misuse with the reference span rule (the whole
+	// binary when the leading side carries text, the operator
+	// point otherwise), matching `s + "x"` and `"x" + s`.
+	if op == .Add && is_cstring_concat(artifact, lhs, rhs) {
+		return fold_concat(artifact, lhs, rhs, span, whole_span, scratch, state)
+	}
+	domain, unified := unify_numeric(artifact, op, .Binary, lhs, rhs, span, span, lhs_span, rhs_span, lhs_spelling, rhs_spelling, description, scratch, state)
 	if !unified {
 		return {}, drained(state)
 	}
@@ -830,15 +1660,21 @@ check_arithmetic :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, span
 // String concatenation over raw bytes: both sides must be constant,
 // since the reference rejects runtime concatenation. The typed side
 // wins when only one side is typed, and both untyped stay
-// unconstrained.
+// unconstrained. A constant leading side locates the whole binary
+// while every other misuse keeps the operator span, matching the
+// reference failure positions.
 @(private="package", require_results)
-fold_concat :: proc(artifact: Artifact, lhs, rhs: Side, span: source.Span, scratch: mem.Allocator, state: ^name_check_state) -> (Operand, int, Error) {
+fold_concat :: proc(artifact: Artifact, lhs, rhs: Side, span, whole_span: source.Span, scratch: mem.Allocator, state: ^name_check_state) -> (Operand, int, Error) {
 	result_type := lhs.type
 	if result_type == 0 {
 		result_type = rhs.type
 	}
 	if !lhs.has_text || !rhs.has_text {
-		emit_nonconstant_concat(state, span)
+		if lhs.has_text {
+			emit_nonconstant_concat(state, whole_span, true)
+		} else {
+			emit_nonconstant_concat(state, span, false)
+		}
 		return {}, drained(state)
 	}
 	total := len(lhs.text) + len(rhs.text)
@@ -981,6 +1817,15 @@ fold_float :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, domain: Do
 		}
 		if fold_error != .None {
 			return {}, state.diagnostics, fold_error
+		}
+		if !is_rational_text(folded) {
+			// A whole-valued fold (`1.5 + 1.5`) keeps its float domain
+			// with a unit denominator, matching literal recording.
+			paired, paired_ok := const_unit_pair(folded, scratch)
+			if !paired_ok {
+				return {}, state.diagnostics, .Allocation_Failed
+			}
+			folded = paired
 		}
 		recorded, recorded_error := artifact_constant_rational(artifact, 0, folded)
 		if recorded_error != .None {
@@ -1159,16 +2004,18 @@ is_zero_text :: proc "contextless" (text: string) -> bool {
 // unchecked, and typed signed or non-integer counts rejected.
 // Fractional floats fail the range in binary shifts and truncate toward
 // uint in compound assignment; the count renders from the driver
-// spelling. Non-constant counts check but never fold.
+// spelling. Operand failures locate at the offending operand while
+// the operator span covers only result fitting; the whole span
+// stays the caller anchor. Non-constant counts check but never fold.
 @(private="package", require_results)
-check_shift :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, span: source.Span, lhs_spelling, rhs_spelling: string, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (Operand, int, Error) {
+check_shift :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, span, lhs_span, rhs_span: source.Span, lhs_spelling, rhs_spelling: string, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (Operand, int, Error) {
 	if lhs.class == .Untyped_Bool || lhs.class == .Untyped_String {
 		value, value_ok := convert_value(lhs, scratch)
 		if !value_ok {
 			state.exhausted = true
 			return {}, drained(state)
 		}
-		emit_convert(state, span, value, "untyped integer", domain_name(lhs))
+		emit_convert(state, lhs_span, value, "untyped integer", domain_name(lhs))
 		return {}, drained(state)
 	}
 	if rhs.class == .Untyped_Bool || rhs.class == .Untyped_String {
@@ -1177,14 +2024,27 @@ check_shift :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, span: sou
 			state.exhausted = true
 			return {}, drained(state)
 		}
-		emit_convert(state, span, value, "untyped integer", domain_name(rhs))
+		emit_convert(state, rhs_span, value, "untyped integer", domain_name(rhs))
 		return {}, drained(state)
+	}
+	// Bit-set bases validate the count first: the reference
+	// reports a bad bit-set count (`b << c`) at the count span
+	// and only rejects the base once the count passes
+	// (`b << 1`). Every other base keeps the legacy order below.
+	if lhs.class == .Bit_Set {
+		_, _, _, first_ok, first_error := check_shift_count(rhs, rhs_span, rhs_spelling, description, scratch, state, false)
+		if first_error != .None {
+			return {}, state.diagnostics, first_error
+		}
+		if !first_ok {
+			return {}, drained(state)
+		}
 	}
 	if lhs.class != .Untyped_Int && lhs.class != .Untyped_Float && lhs.class != .Integer {
-		emit_shifted(state, span, lhs_spelling, lhs)
+		emit_shifted(state, lhs_span, lhs_spelling, lhs)
 		return {}, drained(state)
 	}
-	count_text, count, has_count, count_ok, count_error := check_shift_count(rhs, span, rhs_spelling, description, scratch, state, false)
+	count_text, count, has_count, count_ok, count_error := check_shift_count(rhs, rhs_span, rhs_spelling, description, scratch, state, false)
 	if count_error != .None {
 		return {}, state.diagnostics, count_error
 	}
@@ -1262,17 +2122,18 @@ quoted_shift_count :: proc(state: ^name_check_state, side: Side, spelling: strin
 // untyped integers in [0, 1024], whole untyped floats in [0, 1024],
 // unsigned typed integers unchecked, and typed signed or non-integer
 // counts rejected. Fractional floats fail the range in binary shifts
-// and truncate toward uint in compound assignment. Returns the count
-// text for folding when the count is a known constant.
+// and truncate toward uint in compound assignment. Every count
+// finding locates at the count span. Returns the count text for
+// folding when the count is a known constant.
 @(private="package", require_results)
 
-check_shift_count :: proc(rhs: Side, span: source.Span, spelling: string, description: target.Description, scratch: mem.Allocator, state: ^name_check_state, truncate_floats: bool) -> (text: string, count: u64, has_count: bool, ok: bool, error: Error) {
+check_shift_count :: proc(rhs: Side, count_span: source.Span, spelling: string, description: target.Description, scratch: mem.Allocator, state: ^name_check_state, truncate_floats: bool) -> (text: string, count: u64, has_count: bool, ok: bool, error: Error) {
 	switch rhs.class {
 	case .Untyped_Int:
 		if !rhs.has_text {
 			return "", 0, false, false, .Invalid_Value
 		}
-		amount, amount_ok, amount_error := check_shift_range(rhs, span, spelling, description, scratch, state)
+		amount, amount_ok, amount_error := check_shift_range(rhs, count_span, spelling, description, scratch, state)
 		if amount_error != .None {
 			return "", 0, false, false, amount_error
 		}
@@ -1288,7 +2149,7 @@ check_shift_count :: proc(rhs: Side, span: source.Span, spelling: string, descri
 				state.exhausted = true
 				return "", 0, false, false, .None
 			}
-			emit_shift_range(state, span, quoted)
+			emit_shift_range(state, count_span, quoted)
 			return "", 0, false, false, .None
 		}
 		if value_error == .Overflow {
@@ -1297,7 +2158,7 @@ check_shift_count :: proc(rhs: Side, span: source.Span, spelling: string, descri
 				state.exhausted = true
 				return "", 0, false, false, .None
 			}
-			emit_shift_range(state, span, quoted)
+			emit_shift_range(state, count_span, quoted)
 			return "", 0, false, false, .None
 		}
 		if value_error != .None {
@@ -1313,7 +2174,7 @@ check_shift_count :: proc(rhs: Side, span: source.Span, spelling: string, descri
 			if shown_error != .None {
 				return "", 0, false, false, shown_error
 			}
-			emit_truncated_operand(state, span, spelling, shown, "uint")
+			emit_truncated_operand(state, count_span, spelling, shown, "uint")
 			return "", 0, false, false, .None
 		}
 		if value > 1024 {
@@ -1322,7 +2183,7 @@ check_shift_count :: proc(rhs: Side, span: source.Span, spelling: string, descri
 				state.exhausted = true
 				return "", 0, false, false, .None
 			}
-			emit_shift_range(state, span, quoted)
+			emit_shift_range(state, count_span, quoted)
 			return "", 0, false, false, .None
 		}
 		if state.text_used + 21 > len(state.text) {
@@ -1343,13 +2204,13 @@ check_shift_count :: proc(rhs: Side, span: source.Span, spelling: string, descri
 				state.exhausted = true
 				return "", 0, false, false, .None
 			}
-			emit_unsigned_count(state, span, quoted)
+			emit_unsigned_count(state, count_span, quoted)
 			return "", 0, false, false, .None
 		}
 		if !rhs.has_text {
 			return "", 0, false, true, .None
 		}
-		amount, amount_ok, amount_error := check_shift_range(rhs, span, spelling, description, scratch, state)
+		amount, amount_ok, amount_error := check_shift_range(rhs, count_span, spelling, description, scratch, state)
 		if amount_error != .None {
 			return "", 0, false, false, amount_error
 		}
@@ -1363,7 +2224,7 @@ check_shift_count :: proc(rhs: Side, span: source.Span, spelling: string, descri
 			state.exhausted = true
 			return "", 0, false, false, .None
 		}
-		emit_unsigned_count(state, span, quoted)
+		emit_unsigned_count(state, count_span, quoted)
 		return "", 0, false, false, .None
 	}
 	return "", 0, false, false, .None
@@ -1372,7 +2233,9 @@ check_shift_count :: proc(rhs: Side, span: source.Span, spelling: string, descri
 // Parses an integer shift count against [0, 1024], naming the value in
 // both diagnostics.
 @(private="package", require_results)
-check_shift_range :: proc(side: Side, span: source.Span, spelling: string, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (count: u64, ok: bool, error: Error) {
+// Validates one untyped-integer shift count against the range,
+// locating findings at the count span.
+check_shift_range :: proc(side: Side, count_span: source.Span, spelling: string, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (count: u64, ok: bool, error: Error) {
 	shown, shown_ok := quoted_shift_count(state, side, spelling, scratch)
 	if !shown_ok {
 		state.exhausted = true
@@ -1383,34 +2246,50 @@ check_shift_range :: proc(side: Side, span: source.Span, spelling: string, descr
 		return 0, false, order_error
 	}
 	if order < 0 {
-		emit_negative_count(state, span, shown)
+		emit_negative_count(state, count_span, shown)
 		return 0, false, .None
 	}
 	parsed, parsed_error := const_to_integer(side.text, false, 64, description, scratch)
 	if parsed_error == .Overflow {
-		emit_shift_range(state, span, shown)
+		emit_shift_range(state, count_span, shown)
 		return 0, false, .None
 	}
 	if parsed_error != .None {
 		return 0, false, parsed_error
 	}
 	if parsed > 1024 {
-		emit_shift_range(state, span, shown)
+		emit_shift_range(state, count_span, shown)
 		return 0, false, .None
 	}
 	return parsed, true, .None
 }
 
-// Bitwise &, |, ~ (xor), and &~ over integers, same-enum pairs, and
-// bools. Untyped negatives fold with infinite two's-complement
-// semantics; typed results range-check against their width.
+// Bitwise &, |, ~ (xor), and &~ over integers, same-enum pairs,
+// same-typed bit sets, and bools. Untyped negatives fold with
+// infinite two's-complement semantics; typed results range-check
+// against their width.
 @(private="package", require_results)
-check_bitwise :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, span: source.Span, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (Operand, int, Error) {
+check_bitwise :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, span, lhs_span, rhs_span: source.Span, lhs_spelling, rhs_spelling: string, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (Operand, int, Error) {
 	if is_bool_side(lhs) || is_bool_side(rhs) {
-		return check_bitwise_bool(artifact, op, lhs, rhs, span, scratch, state)
+		return check_bitwise_bool(artifact, op, lhs, rhs, span, lhs_span, rhs_span, lhs_spelling, rhs_spelling, description, scratch, state)
+	}
+	// Only a string against a string rejects up front: exactly one
+	// string side converts like arithmetic, toward the typed side
+	// or the right side when both are untyped. String sides never
+	// unify, so the domain answers nothing on this path.
+	if is_string_side(lhs) && is_string_side(rhs) {
+		emit_integers_bools_bitsets(state, span, op_text(op))
+		return {}, drained(state)
 	}
 	if is_string_side(lhs) || is_string_side(rhs) {
-		emit_integers_bools_bitsets(state, span, op_text(op))
+		_, _ = unify_numeric(artifact, op, .Binary, lhs, rhs, span, span, lhs_span, rhs_span, lhs_spelling, rhs_spelling, description, scratch, state)
+		return {}, drained(state)
+	}
+	// Exactly one aggregate or enum side with an untyped other
+	// converts like arithmetic; every other aggregate pairing
+	// keeps the legacy shape below.
+	if (lhs.class == .Other || rhs.class == .Other || lhs.class == .Enum || rhs.class == .Enum) && (lhs.type == 0 || rhs.type == 0) {
+		_, _ = unify_numeric(artifact, op, .Binary, lhs, rhs, span, span, lhs_span, rhs_span, lhs_spelling, rhs_spelling, description, scratch, state)
 		return {}, drained(state)
 	}
 	if lhs.class == .Enum || rhs.class == .Enum {
@@ -1425,11 +2304,21 @@ check_bitwise :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, span: s
 		}
 		return fold_bitwise(artifact, op, lhs, rhs, lhs.type, lhs.signed, lhs.bits, span, description, scratch, state)
 	}
+	// Same-typed bit-set pairs conclude cleanly for every
+	// bitwise operator: the reference accepts `|`, `&`, `~`,
+	// and `&~` with no folding and no diagnostics. Mixed sets
+	// keep the legacy shape below.
+	if lhs.class == .Bit_Set && rhs.class == .Bit_Set {
+		equal, equal_error := types_equal(artifact, lhs.type, rhs.type)
+		if equal_error == .None && equal {
+			return Operand{type = lhs.type}, drained(state)
+		}
+	}
 	if !is_bitwise_side(lhs) || !is_bitwise_side(rhs) {
 		emit_undefined(state, span, op)
 		return {}, drained(state)
 	}
-	domain, unified := unify_numeric(artifact, op, lhs, rhs, span, description, scratch, state)
+	domain, unified := unify_numeric(artifact, op, .Binary, lhs, rhs, span, span, lhs_span, rhs_span, lhs_spelling, rhs_spelling, description, scratch, state)
 	if !unified {
 		return {}, drained(state)
 	}
@@ -1448,9 +2337,9 @@ is_bitwise_side :: proc(side: Side) -> bool {
 // Boolean bitwise as logic: & is and, | is or, ~ (xor) is inequality,
 // and &~ masks with negation.
 @(private="package", require_results)
-check_bitwise_bool :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, span: source.Span, scratch: mem.Allocator, state: ^name_check_state) -> (Operand, int, Error) {
+check_bitwise_bool :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, span, lhs_span, rhs_span: source.Span, lhs_spelling, rhs_spelling: string, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (Operand, int, Error) {
 	if !is_bool_side(lhs) || !is_bool_side(rhs) {
-		convert_bool_mixed(op, lhs, rhs, span, scratch, state)
+		convert_bool_mixed(artifact, op, .Binary, lhs, rhs, span, span, lhs_span, rhs_span, lhs_spelling, rhs_spelling, description, scratch, state)
 		return {}, drained(state)
 	}
 	bool_type := lhs.type
@@ -1493,36 +2382,69 @@ is_string_side :: proc(side: Side) -> bool {
 // pairs delegate to untyped unification for the diagnostic. Exactly one
 // side is boolean on entry; pairs never reach this helper.
 @(private="package")
-convert_bool_mixed :: proc(op: Binary_Op, lhs, rhs: Side, span: source.Span, scratch: mem.Allocator, state: ^name_check_state) {
+// Boolean-mixed conversion toward the typed side (or the right side
+// when both are untyped): the converting side keeps its written
+// spelling and span. Typed goals take the `got` tail except an
+// untyped boolean toward a typed integer, which keeps the plain
+// untyped-value shape; unmapped goal classes keep the legacy shape.
+convert_bool_mixed :: proc(artifact: Artifact, op: Binary_Op, mismatch: Mismatch_Style, lhs, rhs: Side, span, whole_span, lhs_span, rhs_span: source.Span, lhs_spelling, rhs_spelling: string, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) {
 	boolean := lhs
 	outsider := rhs
+	boolean_spelling := lhs_spelling
+	boolean_span := lhs_span
+	outsider_spelling := rhs_spelling
+	outsider_span := rhs_span
 	if is_bool_side(rhs) {
 		boolean = rhs
 		outsider = lhs
+		boolean_spelling = rhs_spelling
+		boolean_span = rhs_span
+		outsider_spelling = lhs_spelling
+		outsider_span = lhs_span
 	}
 	if boolean.type == 0 && outsider.type == 0 {
-		_, _ = unify_untyped(op, lhs, rhs, span, scratch, state)
+		_, _ = unify_untyped(op, lhs, rhs, span, lhs_spelling, lhs_span, scratch, state)
 		return
 	}
 	if outsider.type == 0 {
-		value, value_ok := convert_value(outsider, scratch)
-		if !value_ok {
+		shown, shown_ok := binary_shown(outsider_spelling, outsider, scratch)
+		folded, folded_ok := convert_value(outsider, scratch)
+		if !shown_ok || !folded_ok {
 			state.exhausted = true
 			return
 		}
-		emit_convert(state, span, value, "bool", domain_name(outsider))
+		emit_binary_convert(state, outsider_span, shown, assign_source_name(artifact, boolean, description, scratch), untyped_name(outsider), folded)
 		return
 	}
 	if boolean.type == 0 {
-		value, value_ok := convert_value(boolean, scratch)
-		if !value_ok {
+		goal := assign_source_name(artifact, outsider, description, scratch)
+		shown, shown_ok := binary_shown(boolean_spelling, boolean, scratch)
+		if !shown_ok {
 			state.exhausted = true
 			return
 		}
-		emit_convert(state, span, value, domain_name(outsider), domain_name(boolean))
+		if outsider.class == .Integer {
+			emit_convert(state, boolean_span, shown, goal, untyped_name(boolean))
+			return
+		}
+		if outsider.class == .Float || outsider.class == .Bool || outsider.class == .String {
+			folded, folded_ok := convert_value(boolean, scratch)
+			if !folded_ok {
+				state.exhausted = true
+				return
+			}
+			emit_binary_convert(state, boolean_span, shown, goal, untyped_name(boolean), folded)
+			return
+		}
+		legacy_shown, legacy_ok := binary_shown(boolean_spelling, boolean, scratch)
+		if !legacy_ok {
+			state.exhausted = true
+			return
+		}
+		emit_convert(state, boolean_span, legacy_shown, assign_source_name(artifact, outsider, description, scratch), untyped_name(boolean))
 		return
 	}
-	emit_mismatch(state, span)
+	report_mismatch(state, mismatch, artifact, op, lhs, rhs, span, whole_span, lhs_span, lhs_spelling, rhs_spelling, description, scratch)
 }
 
 // Diagnostic rendering of a converted value: string bytes quote with
@@ -1619,11 +2541,11 @@ typed_result_side :: proc(lhs, rhs: Side, result_type: Type_ID) -> Side {
 
 // Logical && and || over booleans with constant folding.
 @(private="package", require_results)
-check_logical :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, bool_type: Type_ID, span: source.Span, scratch: mem.Allocator, state: ^name_check_state) -> (Operand, int, Error) {
+check_logical :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, bool_type: Type_ID, span, lhs_span, rhs_span: source.Span, lhs_spelling, rhs_spelling: string, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (Operand, int, Error) {
 	_ = scratch
 	if !is_bool_side(lhs) || !is_bool_side(rhs) {
 		if is_bool_side(lhs) != is_bool_side(rhs) {
-			convert_bool_mixed(op, lhs, rhs, span, scratch, state)
+			convert_bool_mixed(artifact, op, .Binary, lhs, rhs, span, span, lhs_span, rhs_span, lhs_spelling, rhs_spelling, description, scratch, state)
 			return {}, drained(state)
 		}
 		emit_boolean_with(state, span, op_text(op))
@@ -1654,12 +2576,514 @@ record_bool :: proc(artifact: Artifact, bool_type: Type_ID, held: bool, state: ^
 	return Operand{type = bool_type, constant = recorded}, drained(state)
 }
 
+// Nil comparisons: `nil` against `nil` never compares, and
+// equality against a non-nilable goal converts the nil spelling
+// toward the goal while nilable goals (pointers, procedures,
+// maps, slices, enums, bit sets, unions, `any`, `cstring`,
+// `typeid`) compare for equality with no folding. Ordered
+// operators never order against `nil`: a nilable goal on the
+// right of the operator names the goal itself when it is not
+// simply comparable (slices, maps, right-`nil` `any`), takes
+// the pairwise shape for `typeid` from either side, concludes
+// cleanly for right-`nil` `cstring`, and names `nil` otherwise,
+// while a non-nilable goal converts the nil spelling toward
+// the goal. Incomparability locates the whole comparison and
+// conversions locate the nil operand; comparison violations
+// report `SEM009`. The caller routes only comparisons with at
+// least one `Untyped_Nil` side here. Borrows caller diagnostic
+// buffers for the call and retains nothing.
+@(private="package", require_results)
+check_nil_compare :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, bool_type: Type_ID, whole_span, lhs_span, rhs_span: source.Span, lhs_spelling, rhs_spelling: string, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (Operand, int, Error) {
+	ordered := op == .Lt || op == .Le || op == .Gt || op == .Ge
+	nil_left := lhs.class == .Untyped_Nil
+	nil_right := rhs.class == .Untyped_Nil
+	if nil_left && nil_right {
+		emit_compare_nil(state, whole_span, op)
+		return {}, drained(state)
+	}
+	other := rhs
+	nil_side := lhs
+	nil_span := lhs_span
+	nil_spelling := lhs_spelling
+	if nil_right && !nil_left {
+		other = lhs
+		nil_side = rhs
+		nil_span = rhs_span
+		nil_spelling = rhs_spelling
+	}
+	nilable := false
+	names_goal := false
+	goal := ""
+	if other.type != 0 {
+		canonical, canonical_error := type_identity(artifact, other.type)
+		if canonical_error != .None {
+			return {}, state.diagnostics, canonical_error
+		}
+		nilable = compare_nil_accepts(artifact, canonical)
+		if ordered && !nil_left && nilable && compare_nil_names_goal(artifact, canonical) {
+			names_goal = true
+			goal = assign_source_name(artifact, other, description, scratch)
+		}
+	}
+	if ordered {
+		if names_goal {
+			emit_incomparable(state, whole_span, goal, op)
+			return {}, drained(state)
+		}
+		// Ordered `nil` against the new plain kinds keeps each
+		// kind's own shape: right-`nil` against `any` is not
+		// simply comparable, `typeid` orders in the pairwise
+		// shape from either side, and right-`nil` against
+		// `cstring` concludes cleanly. Left-`nil` against `any`
+		// or `cstring` keeps the nilable shape below; the
+		// equality path accepts all three through the predicate
+		// above.
+		if other.type != 0 {
+			if kind, kind_ok := canonical_type_kind(artifact, other.type); kind_ok {
+				name := assign_source_name(artifact, other, description, scratch)
+				if kind == .Any && nil_right {
+					emit_incomparable(state, whole_span, name, op)
+					return {}, drained(state)
+				}
+				if kind == .Typeid {
+					emit_compare_unordered(state, whole_span, op, name, name)
+					return {}, drained(state)
+				}
+				if kind == .CString && nil_right {
+					return Operand{type = bool_type}, drained(state)
+				}
+			}
+		}
+		if nilable {
+			emit_compare_nil(state, whole_span, op)
+			return {}, drained(state)
+		}
+	} else if nilable {
+		return Operand{type = bool_type}, drained(state)
+	}
+	emit_convert(state, nil_span, nil_spelling, assign_source_name(artifact, other, description, scratch), untyped_name(nil_side))
+	return {}, drained(state)
+}
+
+// Whether a canonical comparison goal accepts `nil` for
+// equality: the call-nilable goals plus unions, bit sets,
+// `any`, `cstring`, and `typeid`, whose zero value is `nil`.
+// Distinct bindings unwrap to their base. Kept separate from
+// the call predicate because calls convert `nil` toward union
+// goals through their own path.
+@(private="package", require_results)
+compare_nil_accepts :: proc(artifact: Artifact, canonical: Type_ID) -> bool {
+	unwrapped, unwrap_ok := unwrap_distinct(artifact, canonical)
+	if !unwrap_ok {
+		return false
+	}
+	info, info_error := type_info(artifact, unwrapped)
+	if info_error != .None {
+		return false
+	}
+	#partial switch info.kind {
+	case .Pointer, .Multi_Pointer, .Proc, .Map, .Slice, .Enum, .Bit_Set, .Union, .Any, .CString, .Typeid:
+		return true
+	}
+	return false
+}
+
+// Answers the canonical kind of one type for the `any`,
+// `cstring`, and `typeid` checking arms: identity failures
+// close the arm instead of guessing.
+@(private="package", require_results)
+canonical_type_kind :: proc(artifact: Artifact, id: Type_ID) -> (Type_Kind, bool) {
+	canonical, canonical_error := type_identity(artifact, id)
+	if canonical_error != .None || canonical == 0 {
+		return .Invalid, false
+	}
+	info, info_error := type_info(artifact, canonical)
+	if info_error != .None {
+		return .Invalid, false
+	}
+	unwrapped := canonical
+	if info.kind == .Distinct {
+		nested, nested_ok := unwrap_distinct(artifact, canonical)
+		if !nested_ok {
+			return .Invalid, false
+		}
+		unwrapped = nested
+	}
+	nested_info, nested_error := type_info(artifact, unwrapped)
+	if nested_error != .None {
+		return .Invalid, false
+	}
+	return nested_info.kind, true
+}
+
+// Whether an ordered comparison with `nil` on the right names
+// the goal instead of `nil`: slices and maps accept equality
+// with `nil` but are not simply comparable, so ordering one
+// reports the goal type at the whole comparison. Every other
+// nilable goal names `nil`; `nil` on the left always names
+// `nil`, so the caller checks this only for nil-right order.
+@(private="package", require_results)
+compare_nil_names_goal :: proc(artifact: Artifact, canonical: Type_ID) -> bool {
+	unwrapped, unwrap_ok := unwrap_distinct(artifact, canonical)
+	if !unwrap_ok {
+		return false
+	}
+	info, info_error := type_info(artifact, unwrapped)
+	if info_error != .None {
+		return false
+	}
+	#partial switch info.kind {
+	case .Map, .Slice:
+		return true
+	}
+	return false
+}
+
+// Comparisons against `nil` from the driver: the driver keeps
+// `nil` as an untyped marker instead of an operand, so this
+// entry builds the nil side directly and classifies only the
+// live side. Both-`nil` ignores the live operand and reports at
+// the whole span; otherwise the nil side takes the caller's nil
+// span and spelling. Borrows caller diagnostic buffers for the
+// call and retains nothing.
+@(require_results)
+check_nil_comparison :: proc(artifact: Artifact, op: Binary_Op, live: Operand, live_spelling, nil_spelling: string, bool_type: Type_ID, span, whole_span, live_span, nil_span: source.Span, nil_first, both_nil: bool, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (result: Operand, diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	if op == .Invalid {
+		return {}, state.diagnostics, .Invalid_Kind
+	}
+	if fail := check_bool_type(artifact, bool_type); fail != .None {
+		return {}, state.diagnostics, fail
+	}
+	nil_side := Side{class = .Untyped_Nil, text = nil_spelling, has_text = len(nil_spelling) > 0}
+	if both_nil {
+		return check_comparison(artifact, op, nil_side, nil_side, bool_type, span, whole_span, nil_span, nil_span, nil_spelling, nil_spelling, description, scratch, &state)
+	}
+	live_side, live_error := classify(artifact, live, description)
+	if live_error != .None {
+		return {}, state.diagnostics, live_error
+	}
+	if nil_first {
+		return check_comparison(artifact, op, nil_side, live_side, bool_type, span, whole_span, nil_span, live_span, nil_spelling, live_spelling, description, scratch, &state)
+	}
+	return check_comparison(artifact, op, live_side, nil_side, bool_type, span, whole_span, live_span, nil_span, live_spelling, nil_spelling, description, scratch, &state)
+}
+
+// Non-comparison operators with a `nil` side from the driver:
+// the driver keeps `nil` as an untyped marker instead of an
+// operand, so this entry builds the nil side directly and
+// classifies only the live side, mirroring check_nil_comparison.
+// Both-`nil` keeps the numeric-only shape at a point at the
+// operator; a typed live side converts `nil` toward its goal
+// at the nil span unless the goal accepts `nil` (pointers,
+// procedures, maps, slices, enums, bit sets, unions), which
+// mismatches in the binary style at a point at the operator;
+// an untyped live side converts toward the right side at the
+// left span. Shifts aim a nil count at the untyped-integer
+// count goal instead of the base type; a nil shift base
+// checks only the count, since the reference reports count
+// problems before base problems (a valid count reports
+// nothing: the value stays untyped). Borrows
+// caller diagnostic buffers for the call and retains nothing.
+@(require_results)
+check_nil_binary :: proc(artifact: Artifact, op: Binary_Op, live: Operand, live_spelling, nil_spelling: string, op_span, live_span, nil_span: source.Span, nil_first, both_nil: bool, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	if op == .Invalid {
+		return state.diagnostics, .Invalid_Kind
+	}
+	nil_side := Side{class = .Untyped_Nil, text = nil_spelling, has_text = len(nil_spelling) > 0}
+	point := source.Span{op_span.file, op_span.start, op_span.start}
+	count_goal := Side{class = .Untyped_Int}
+	if both_nil {
+		if op == .Shl || op == .Shr {
+			shown, shown_ok := binary_shown(nil_spelling, nil_side, scratch)
+			if !shown_ok {
+				state.exhausted = true
+				return state.diagnostics, .None
+			}
+			emit_convert(&state, nil_span, shown, untyped_name(count_goal), untyped_name(nil_side))
+			return state.diagnostics, .None
+		}
+		emit_numeric_only(&state, point, op)
+		return state.diagnostics, .None
+	}
+	live_side, live_error := classify(artifact, live, description)
+	if live_error != .None {
+		return state.diagnostics, live_error
+	}
+	if (op == .Shl || op == .Shr) && nil_first && !both_nil {
+		_, _, _, _, count_error := check_shift_count(live_side, live_span, live_spelling, description, scratch, &state, false)
+		if count_error != .None {
+			return state.diagnostics, count_error
+		}
+		return state.diagnostics, .None
+	}
+	if live.type == 0 {
+		if nil_first {
+			shown, shown_ok := binary_shown(nil_spelling, nil_side, scratch)
+			if !shown_ok {
+				state.exhausted = true
+				return state.diagnostics, .None
+			}
+			emit_convert(&state, nil_span, shown, untyped_name(live_side), untyped_name(nil_side))
+		} else {
+			shown, shown_ok := binary_shown(live_spelling, live_side, scratch)
+			if !shown_ok {
+				state.exhausted = true
+				return state.diagnostics, .None
+			}
+			emit_convert(&state, live_span, shown, untyped_name(nil_side), untyped_name(live_side))
+		}
+		return state.diagnostics, .None
+	}
+	if (op == .Shl || op == .Shr) && !nil_first {
+		shown, shown_ok := binary_shown(nil_spelling, nil_side, scratch)
+		if !shown_ok {
+			state.exhausted = true
+			return state.diagnostics, .None
+		}
+		emit_convert(&state, nil_span, shown, untyped_name(count_goal), untyped_name(nil_side))
+		return state.diagnostics, .None
+	}
+	canonical, canonical_error := type_identity(artifact, live.type)
+	if canonical_error != .None {
+		return state.diagnostics, canonical_error
+	}
+	if compare_nil_accepts(artifact, canonical) {
+		if nil_first {
+			emit_binary_mismatch(&state, point, op, nil_spelling, live_spelling, untyped_name(nil_side), assign_source_name(artifact, live_side, description, scratch))
+		} else {
+			emit_binary_mismatch(&state, point, op, live_spelling, nil_spelling, assign_source_name(artifact, live_side, description, scratch), untyped_name(nil_side))
+		}
+		return state.diagnostics, .None
+	}
+	shown, shown_ok := binary_shown(nil_spelling, nil_side, scratch)
+	if !shown_ok {
+		state.exhausted = true
+		return state.diagnostics, .None
+	}
+	emit_convert(&state, nil_span, shown, assign_source_name(artifact, live_side, description, scratch), untyped_name(nil_side))
+	return state.diagnostics, .None
+}
+
+// Unary operators over `nil` from the driver: the driver keeps
+// `nil` as an untyped marker instead of an operand, so this
+// entry reports directly from the operator and the spelling.
+// Signed negation and positive assertion name the spelling in
+// the not-allowed shape at a point at the operator; logical
+// not keeps the boolean-only shape; complement keeps the
+// integers-booleans-bitsets shape. Address and dereference
+// never arrive here: their own checkers own `nil` sides.
+// Borrows caller diagnostic buffers for the call and retains
+// nothing.
+@(require_results)
+check_nil_unary :: proc(op: Unary_Op, nil_spelling: string, op_span: source.Span, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	if op == .Invalid {
+		return state.diagnostics, .Invalid_Kind
+	}
+	point := source.Span{op_span.file, op_span.start, op_span.start}
+	switch op {
+	case .Pos:
+		emit_unary_nil(&state, point, "+", nil_spelling)
+	case .Neg:
+		emit_unary_nil(&state, point, "-", nil_spelling)
+	case .Not:
+		emit_boolean_only(&state, point, "!", nil_spelling, false, scratch)
+	case .Complement:
+		emit_integers_bools_bitsets(&state, point, "~")
+	case .Invalid:
+		return state.diagnostics, .Invalid_Kind
+	}
+	return state.diagnostics, .None
+}
+
+// Unary sign over `nil`: the reference names the written
+// spelling in the not-allowed shape, so the head composes
+// exactly like the call-operand shape with a correction in
+// the unary voice.
+@(private="package")
+emit_unary_nil :: proc(state: ^name_check_state, span: source.Span, symbol, spelling: string) {
+	message, message_ok := compose_unary_call_operand(state, symbol, spelling)
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM010", .Error, span, message, nil, nil, "Use a typed operand."})
+}
+
+@(private="package")
+emit_compare_nil :: proc(state: ^name_check_state, span: source.Span, op: Binary_Op) {
+	message, message_ok := compose_not_comparable(state, "untyped nil", op_text(op))
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM009", .Error, span, message, nil, nil, "Compare nilable values for equality only."})
+}
+
+// Ordered comparison against a nilable goal that is not simply
+// comparable: the reference names the goal type (slices, maps)
+// at the whole comparison instead of `nil`.
+@(private="package")
+emit_incomparable :: proc(state: ^name_check_state, span: source.Span, goal: string, op: Binary_Op) {
+	message, message_ok := compose_not_comparable(state, goal, op_text(op))
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM009", .Error, span, message, nil, nil, "Ordered operators need simply comparable operands."})
+}
+
+@(private="package", require_results)
+compose_not_comparable :: proc(state: ^name_check_state, type_name, symbol: string) -> (string, bool) {
+	before := "Cannot compare expression. Type '"
+	middle := "' is not simply comparable, so operator '"
+	after := "' is not defined for it."
+	need := len(before) + len(type_name) + len(middle) + len(symbol) + len(after)
+	if state.text_used + need > len(state.text) {
+		return "", false
+	}
+	at := state.text_used
+	copy(state.text[at:], before)
+	at += len(before)
+	copy(state.text[at:], type_name)
+	at += len(type_name)
+	copy(state.text[at:], middle)
+	at += len(middle)
+	copy(state.text[at:], symbol)
+	at += len(symbol)
+	copy(state.text[at:], after)
+	at += len(after)
+	state.text_used = at
+	return string(state.text[at - need:at]), true
+}
+
+// Names one side of a same-type ordered pair for the pairwise
+// shape: the declared nominal name when one exists (`Value`,
+// `S`, `P`, `D`), otherwise the structural rendering
+// (`[2]int`). Scratch-owned; the caller drains.
+@(private="package", require_results)
+compare_pair_name :: proc(artifact: Artifact, side: Side, description: target.Description, scratch: mem.Allocator) -> string {
+	if side.type != 0 {
+		canonical, canonical_error := type_identity(artifact, side.type)
+		if canonical_error == .None {
+			if nominal, nominal_ok := render_member_nominal(artifact, canonical, scratch); nominal_ok {
+				return nominal
+			}
+		}
+	}
+	return assign_source_name(artifact, side, description, scratch)
+}
+
+// Same-canonical-type aggregate comparisons, which keep the
+// established unification below for every other pairing:
+// slices and maps are never simply comparable under equality
+// or order, pointers order cleanly with no folding, structs,
+// unions, procedures, and arrays take the pairwise ordered
+// shape with nominal names, bit sets conclude cleanly for both
+// equality and order, `any` names itself incomparable for both
+// alike, and integer-base distinct values order like their
+// base (folding only when both sides carry text). Mixed types
+// and anything unmapped answer false so the caller keeps the
+// legacy paths. The caller drains emitted diagnostics;
+// scratch owns the rendered names for the call.
+@(private="package", require_results)
+check_same_aggregate :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, bool_type: Type_ID, whole_span: source.Span, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (done: bool, result: Operand, error: Error) {
+	ordered := op == .Lt || op == .Le || op == .Gt || op == .Ge
+	if lhs.type == 0 || rhs.type == 0 {
+		return false, {}, .None
+	}
+	same, same_error := types_equal(artifact, lhs.type, rhs.type)
+	if same_error != .None || !same {
+		return false, {}, .None
+	}
+	canonical, canonical_error := type_identity(artifact, lhs.type)
+	if canonical_error != .None {
+		return false, {}, .None
+	}
+	canonical_info, canonical_info_error := type_info(artifact, canonical)
+	if canonical_info_error != .None {
+		return false, {}, .None
+	}
+	base := canonical
+	if canonical_info.kind == .Distinct {
+		unwrapped, unwrap_ok := unwrap_distinct(artifact, canonical)
+		if !unwrap_ok {
+			return false, {}, .None
+		}
+		base = unwrapped
+	}
+	info, info_error := type_info(artifact, base)
+	if info_error != .None {
+		return false, {}, .None
+	}
+	#partial switch info.kind {
+	case .Slice, .Map:
+		emit_incomparable(state, whole_span, assign_source_name(artifact, lhs, description, scratch), op)
+		return true, {}, .None
+	case .Pointer, .Multi_Pointer:
+		if ordered {
+			return true, Operand{type = bool_type}, .None
+		}
+	case .Struct, .Union, .Proc, .Array:
+		if ordered {
+			emit_compare_unordered(state, whole_span, op, compare_pair_name(artifact, lhs, description, scratch), compare_pair_name(artifact, rhs, description, scratch))
+			return true, {}, .None
+		}
+	// Bit sets compare cleanly for equality and order alike:
+	// the reference accepts same-type `==` and `<` with no
+	// folding and no diagnostics, so the arm concludes instead
+	// of falling through to the legacy undefined shape.
+	case .Bit_Set:
+		return true, Operand{type = bool_type}, .None
+	// `any` is never simply comparable: same-type equality and
+	// order alike name it in the incomparable shape at the whole
+	// comparison, matching the reference for `v == v` and `v < v`.
+	case .Any:
+		emit_incomparable(state, whole_span, assign_source_name(artifact, lhs, description, scratch), op)
+		return true, {}, .None
+	// `cstring` compares cleanly for equality and order alike:
+	// the reference accepts `s == r` and `s < r` with no folding
+	// and no diagnostics, so the arm concludes instead of
+	// falling through to the legacy undefined shape.
+	case .CString:
+		return true, Operand{type = bool_type}, .None
+	// `typeid` equality concludes cleanly while order takes the
+	// pairwise shape: the reference accepts `t == u` but reports
+	// `t < u` with the operator undefined between the two
+	// identities at the whole comparison.
+	case .Typeid:
+		if ordered {
+			emit_compare_unordered(state, whole_span, op, compare_pair_name(artifact, lhs, description, scratch), compare_pair_name(artifact, rhs, description, scratch))
+			return true, {}, .None
+		}
+		return true, Operand{type = bool_type}, .None
+	case .Integer:
+		if ordered && canonical_info.kind == .Distinct {
+			if lhs.has_text && rhs.has_text {
+				folded, _, fold_error := fold_int_compare(artifact, op, lhs, rhs, bool_type, scratch, state)
+				if fold_error != .None {
+					return true, {}, fold_error
+				}
+				return true, folded, .None
+			}
+			return true, Operand{type = bool_type}, .None
+		}
+	}
+	return false, {}, .None
+}
+
 // Comparisons fold across numerics, enums, and bools; strings compare
 // without folding until string constants exist. Ordered comparisons
-// reject booleans; NaN never equals, not even itself.
+// reject booleans; NaN never equals, not even itself. `nil` sides
+// check in the nil comparator above.
 @(private="package", require_results)
-check_comparison :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, bool_type: Type_ID, span: source.Span, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (Operand, int, Error) {
+check_comparison :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, bool_type: Type_ID, span, whole_span, lhs_span, rhs_span: source.Span, lhs_spelling, rhs_spelling: string, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (Operand, int, Error) {
 	ordered := op == .Lt || op == .Le || op == .Gt || op == .Ge
+	if lhs.class == .Untyped_Nil || rhs.class == .Untyped_Nil {
+		return check_nil_compare(artifact, op, lhs, rhs, bool_type, whole_span, lhs_span, rhs_span, lhs_spelling, rhs_spelling, description, scratch, state)
+	}
 	if is_bool_side(lhs) && is_bool_side(rhs) {
 		if lhs.class != .Bool && lhs.class != .Untyped_Bool {
 			emit_mismatch(state, span)
@@ -1670,7 +3094,28 @@ check_comparison :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, bool
 			return {}, drained(state)
 		}
 		if ordered {
-			emit_unordered_bool(state, span, op)
+			// Both sides boolean but ordered: the reference names
+			// the operator with both domains. Untyped pairs keep
+			// untyped names; any typed side lends its declared
+			// name to both, unless two typed sides disagree,
+			// which keeps the legacy mismatch.
+			if lhs.type == 0 && rhs.type == 0 {
+				emit_compare_unordered(state, whole_span, op, untyped_name(lhs), untyped_name(rhs))
+				return {}, drained(state)
+			}
+			if lhs.type != 0 && rhs.type != 0 {
+				equal, equal_error := types_equal(artifact, lhs.type, rhs.type)
+				if equal_error != .None || !equal {
+					emit_mismatch(state, span)
+					return {}, drained(state)
+				}
+			}
+			typed := lhs
+			if lhs.type == 0 {
+				typed = rhs
+			}
+			name := assign_source_name(artifact, typed, description, scratch)
+			emit_compare_unordered(state, whole_span, op, name, name)
 			return {}, drained(state)
 		}
 		if !lhs.has_text || !rhs.has_text {
@@ -1686,7 +3131,29 @@ check_comparison :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, bool
 		}
 		return record_bool(artifact, bool_type, compare_strings_hold(op, lhs.text, rhs.text), state)
 	}
-	domain, unified := unify_numeric(artifact, op, lhs, rhs, span, description, scratch, state)
+	if done, found, same_error := check_same_aggregate(artifact, op, lhs, rhs, bool_type, whole_span, description, scratch, state); done {
+		if same_error != .None {
+			return {}, state.diagnostics, same_error
+		}
+		return found, drained(state)
+	}
+	// `any` against any other typed side is never simply
+	// comparable: the reference names the `any` side rather
+	// than the left side at the whole comparison for `v == i`
+	// and `i == v` alike. Untyped partners keep the conversion
+	// below, so both sides must be typed here; arithmetic never
+	// reaches this path and keeps its mismatch.
+	if lhs.type != 0 && rhs.type != 0 {
+		if kind, kind_ok := canonical_type_kind(artifact, lhs.type); kind_ok && kind == .Any {
+			emit_incomparable(state, whole_span, assign_source_name(artifact, lhs, description, scratch), op)
+			return {}, drained(state)
+		}
+		if kind, kind_ok := canonical_type_kind(artifact, rhs.type); kind_ok && kind == .Any {
+			emit_incomparable(state, whole_span, assign_source_name(artifact, rhs, description, scratch), op)
+			return {}, drained(state)
+		}
+	}
+	domain, unified := unify_numeric(artifact, op, .Compare, lhs, rhs, span, whole_span, lhs_span, rhs_span, lhs_spelling, rhs_spelling, description, scratch, state)
 	if !unified {
 		return {}, drained(state)
 	}
@@ -1758,15 +3225,19 @@ fold_float_compare :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, do
 }
 
 // Unary plus is the identity over numerics, preserving type and value.
-// Identity reuses the source constant: the type never changes.
+// Identity reuses the source constant: the type never changes. Bit sets
+// take the reference spelling shape instead of the defined shape.
 @(private="package", require_results)
-check_unary_pos :: proc(artifact: Artifact, side: Side, span: source.Span, scratch: mem.Allocator, state: ^name_check_state) -> (Operand, int, Error) {
+check_unary_pos :: proc(artifact: Artifact, side: Side, span: source.Span, spelling: string, scratch: mem.Allocator, state: ^name_check_state) -> (Operand, int, Error) {
 	_ = artifact
 	_ = scratch
 	switch side.class {
 	case .Untyped_Int, .Untyped_Float, .Integer, .Float, .Enum:
 		return Operand{type = side.type, constant = side.constant}, drained(state)
-	case .Untyped_Bool, .Bool, .Untyped_String, .String, .Bit_Set, .Other, .Invalid, .Untyped_Nil:
+	case .Bit_Set:
+		emit_unary_bit_set(state, span, "+", spelling)
+		return {}, drained(state)
+	case .Untyped_Bool, .Bool, .Untyped_String, .String, .Other, .Invalid, .Untyped_Nil:
 		emit_unary_defined(state, span, "+", "numeric expressions")
 		return {}, drained(state)
 	}
@@ -1775,9 +3246,10 @@ check_unary_pos :: proc(artifact: Artifact, side: Side, span: source.Span, scrat
 
 // Unary minus over numerics: integers and rationals negate exactly,
 // float-bits flip the sign bit, and unsigned typed constants fail while
-// enums and non-constants pass through.
+// enums and non-constants pass through. Bit sets take the reference
+// spelling shape instead of the defined shape.
 @(private="package", require_results)
-check_unary_neg :: proc(artifact: Artifact, side: Side, span: source.Span, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (Operand, int, Error) {
+check_unary_neg :: proc(artifact: Artifact, side: Side, span: source.Span, spelling: string, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (Operand, int, Error) {
 	switch side.class {
 	case .Untyped_Int, .Untyped_Float:
 		if !side.has_text {
@@ -1841,7 +3313,13 @@ check_unary_neg :: proc(artifact: Artifact, side: Side, span: source.Span, descr
 		}
 		kind := Constant_Kind.Rational
 		if !is_rational_text(negated) {
-			kind = .Integer
+			// A whole-valued negation (`-3.0`) keeps its float domain
+			// with a unit denominator, matching literal recording.
+			paired, paired_ok := const_unit_pair(negated, scratch)
+			if !paired_ok {
+				return {}, state.diagnostics, .Allocation_Failed
+			}
+			negated = paired
 		}
 		recorded, recorded_error := artifact_constant_text(artifact, side.type, kind, negated)
 		if recorded_error != .None {
@@ -1863,7 +3341,10 @@ check_unary_neg :: proc(artifact: Artifact, side: Side, span: source.Span, descr
 			return {}, state.diagnostics, recorded_error
 		}
 		return Operand{type = side.type, constant = recorded}, drained(state)
-	case .Untyped_Bool, .Bool, .Untyped_String, .String, .Bit_Set, .Other, .Invalid, .Untyped_Nil:
+	case .Bit_Set:
+		emit_unary_bit_set(state, span, "-", spelling)
+		return {}, drained(state)
+	case .Untyped_Bool, .Bool, .Untyped_String, .String, .Other, .Invalid, .Untyped_Nil:
 		emit_unary_defined(state, span, "-", "numeric expressions")
 		return {}, drained(state)
 	}
@@ -1895,12 +3376,14 @@ float_sign_shift :: proc "contextless" (width: u16) -> u64 {
 	return 0
 }
 
-// Logical not over booleans with constant folding.
+// Logical not over booleans with constant folding. Integer
+// operands take the reference suggestion notes naming the written
+// spelling; every other kind keeps the head alone.
 @(private="package", require_results)
-check_unary_not :: proc(artifact: Artifact, side: Side, span: source.Span, scratch: mem.Allocator, state: ^name_check_state) -> (Operand, int, Error) {
-	_ = scratch
+check_unary_not :: proc(artifact: Artifact, side: Side, span: source.Span, spelling: string, scratch: mem.Allocator, state: ^name_check_state) -> (Operand, int, Error) {
 	if side.class != .Untyped_Bool && side.class != .Bool {
-		emit_boolean_only(state, span, "!")
+		integer := side.class == .Integer || side.class == .Untyped_Int
+		emit_boolean_only(state, span, "!", spelling, integer, scratch)
 		return {}, drained(state)
 	}
 	if !side.has_text {
@@ -1970,6 +3453,151 @@ emit_mismatch :: proc(state: ^name_check_state, span: source.Span) {
 	append_message(state, diagnostic.Message{"SEM009", .Error, span, message, nil, nil, "Convert one side to the other's type explicitly."})
 }
 
+// Reports one typed clash in the caller's mismatch style: binary
+// wording naming the written expression with both operand domains
+// at the operator span, or the comparison wording naming both
+// domains across the whole binary. Binary callers pass the
+// operator span as the whole span, which that style ignores.
+@(private="package")
+report_mismatch :: proc(state: ^name_check_state, style: Mismatch_Style, artifact: Artifact, op: Binary_Op, lhs, rhs: Side, span, whole_span, lhs_span: source.Span, lhs_spelling, rhs_spelling: string, description: target.Description, scratch: mem.Allocator) {
+	if style == .Compare {
+		emit_compare_mismatch(state, whole_span, assign_source_name(artifact, lhs, description, scratch), assign_source_name(artifact, rhs, description, scratch))
+		return
+	}
+	emit_binary_mismatch(state, span, op, lhs_spelling, rhs_spelling, assign_source_name(artifact, lhs, description, scratch), assign_source_name(artifact, rhs, description, scratch))
+}
+
+// Typed clash outside comparisons: the reference names the written
+// expression with both operand domains at a point at the operator.
+// Missing spellings keep the legacy plain shape instead of
+// guessing source text.
+@(private="package")
+emit_binary_mismatch :: proc(state: ^name_check_state, span: source.Span, op: Binary_Op, lhs_spelling, rhs_spelling, lhs_name, rhs_name: string) {
+	if len(lhs_spelling) == 0 || len(rhs_spelling) == 0 {
+		emit_mismatch(state, span)
+		return
+	}
+	message, message_ok := compose_binary_mismatch(state, lhs_spelling, op_text(op), rhs_spelling, lhs_name, rhs_name)
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	point := source.Span{span.file, span.start, span.start}
+	append_message(state, diagnostic.Message{"SEM009", .Error, point, message, nil, nil, "Convert one side to the other's type explicitly."})
+}
+
+@(private="package", require_results)
+compose_binary_mismatch :: proc(state: ^name_check_state, lhs_spelling, symbol, rhs_spelling, lhs_name, rhs_name: string) -> (string, bool) {
+	before := "Mismatched types in binary expression '"
+	middle := "' : '"
+	between := "' vs '"
+	after := "'"
+	need := len(before) + len(lhs_spelling) + 1 + len(symbol) + 1 + len(rhs_spelling) + len(middle) + len(lhs_name) + len(between) + len(rhs_name) + len(after)
+	if state.text_used + need > len(state.text) {
+		return "", false
+	}
+	at := state.text_used
+	copy(state.text[at:], before)
+	at += len(before)
+	copy(state.text[at:], lhs_spelling)
+	at += len(lhs_spelling)
+	state.text[at] = ' '
+	at += 1
+	copy(state.text[at:], symbol)
+	at += len(symbol)
+	state.text[at] = ' '
+	at += 1
+	copy(state.text[at:], rhs_spelling)
+	at += len(rhs_spelling)
+	copy(state.text[at:], middle)
+	at += len(middle)
+	copy(state.text[at:], lhs_name)
+	at += len(lhs_name)
+	copy(state.text[at:], between)
+	at += len(between)
+	copy(state.text[at:], rhs_name)
+	at += len(rhs_name)
+	copy(state.text[at:], after)
+	at += len(after)
+	state.text_used = at
+	return string(state.text[at - need:at]), true
+}
+
+@(private="package")
+emit_compare_mismatch :: proc(state: ^name_check_state, span: source.Span, lhs_name, rhs_name: string) {
+	message, message_ok := compose_compare_mismatch(state, lhs_name, rhs_name)
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM009", .Error, span, message, nil, nil, "Compare operands of the same type."})
+}
+
+@(private="package", require_results)
+compose_compare_mismatch :: proc(state: ^name_check_state, lhs_name, rhs_name: string) -> (string, bool) {
+	before := "Cannot compare expression. Mismatched types '"
+	middle := "' and '"
+	after := "'."
+	need := len(before) + len(lhs_name) + len(middle) + len(rhs_name) + len(after)
+	if state.text_used + need > len(state.text) {
+		return "", false
+	}
+	at := state.text_used
+	copy(state.text[at:], before)
+	at += len(before)
+	copy(state.text[at:], lhs_name)
+	at += len(lhs_name)
+	copy(state.text[at:], middle)
+	at += len(middle)
+	copy(state.text[at:], rhs_name)
+	at += len(rhs_name)
+	copy(state.text[at:], after)
+	at += len(after)
+	state.text_used = at
+	return string(state.text[at - need:at]), true
+}
+
+// Ordered comparison over boolean sides: the reference names the
+// operator with both operand domains.
+@(private="package")
+emit_compare_unordered :: proc(state: ^name_check_state, span: source.Span, op: Binary_Op, lhs_name, rhs_name: string) {
+	message, message_ok := compose_compare_unordered(state, op_text(op), lhs_name, rhs_name)
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM009", .Error, span, message, nil, nil, "Compare booleans for equality only."})
+}
+
+@(private="package", require_results)
+compose_compare_unordered :: proc(state: ^name_check_state, symbol, lhs_name, rhs_name: string) -> (string, bool) {
+	before := "Cannot compare expression. Operator '"
+	middle := "' not defined between the types '"
+	between := "' and '"
+	after := "'."
+	need := len(before) + len(symbol) + len(middle) + len(lhs_name) + len(between) + len(rhs_name) + len(after)
+	if state.text_used + need > len(state.text) {
+		return "", false
+	}
+	at := state.text_used
+	copy(state.text[at:], before)
+	at += len(before)
+	copy(state.text[at:], symbol)
+	at += len(symbol)
+	copy(state.text[at:], middle)
+	at += len(middle)
+	copy(state.text[at:], lhs_name)
+	at += len(lhs_name)
+	copy(state.text[at:], between)
+	at += len(between)
+	copy(state.text[at:], rhs_name)
+	at += len(rhs_name)
+	copy(state.text[at:], after)
+	at += len(after)
+	state.text_used = at
+	return string(state.text[at - need:at]), true
+}
+
 @(private="package")
 emit_convert :: proc(state: ^name_check_state, span: source.Span, value, target, source: string) {
 	message, message_ok := compose_convert(state, value, target, source)
@@ -1978,6 +3606,104 @@ emit_convert :: proc(state: ^name_check_state, span: source.Span, value, target,
 		return
 	}
 	append_message(state, diagnostic.Message{"SEM009", .Error, span, message, nil, nil, "Convert the value to the operand type explicitly."})
+}
+
+// Failed conversion toward a typed operand: the head quotes the
+// converting side's written spelling with the typed goal and the
+// untyped source, and the canonical fold follows `got`, matching
+// the reference conversion shape in binary position.
+@(private="package")
+emit_binary_convert :: proc(state: ^name_check_state, span: source.Span, spelling, goal, source, folded: string) {
+	message, message_ok := compose_got_convert(state, spelling, goal, source, folded)
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM009", .Error, span, message, nil, nil, "Convert the value to the operand type explicitly."})
+}
+
+// Written spelling of a converting binary side for diagnostic
+// heads: the driver's spelling when present, otherwise the
+// canonical diagnostic rendering. The reference always quotes
+// source, so the fallback keeps the historical rendering.
+@(private="package", require_results)
+binary_shown :: proc(spelling: string, side: Side, scratch: mem.Allocator) -> (string, bool) {
+	if len(spelling) > 0 {
+		return spelling, true
+	}
+	return convert_value(side, scratch)
+}
+
+// Failed numeric conversion toward a typed operand: the head names
+// the canonical value with the written spelling, the declared goal,
+// and the untyped source. Integer goals carry the bound, negative,
+// and suggestion notes; float goals stay head-only. Fractional
+// rationals render through the truncation renderer in the head,
+// matching the reference pair form.
+@(private="package")
+emit_binary_numeric :: proc(state: ^name_check_state, span: source.Span, untyped: Side, spelling, goal: string, notes: []string, scratch: mem.Allocator) {
+	first := untyped.text
+	if untyped.class == .Untyped_Float {
+		rendered, render_error := render_cast_truncation(untyped.text, scratch)
+		if render_error != .None {
+			state.exhausted = true
+			return
+		}
+		first = rendered
+	}
+	shown, shown_ok := binary_shown(spelling, untyped, scratch)
+	message, message_ok := compose_binary_numeric(state, first, shown, goal, untyped_name(untyped))
+	if !shown_ok || !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM009", .Error, span, message, nil, notes, "Pick a value the target type can represent."})
+}
+
+@(private="package", require_results)
+compose_binary_numeric :: proc(state: ^name_check_state, first, spelling, goal, source: string) -> (string, bool) {
+	before := "Cannot convert numeric value '"
+	middle := "' from '"
+	between := "' to '"
+	domain := "' from '"
+	after := "'"
+	need := len(before) + len(first) + len(middle) + len(spelling) + len(between) + len(goal) + len(domain) + len(source) + len(after)
+	if state.text_used + need > len(state.text) {
+		return "", false
+	}
+	at := state.text_used
+	copy(state.text[at:], before)
+	at += len(before)
+	copy(state.text[at:], first)
+	at += len(first)
+	copy(state.text[at:], middle)
+	at += len(middle)
+	copy(state.text[at:], spelling)
+	at += len(spelling)
+	copy(state.text[at:], between)
+	at += len(between)
+	copy(state.text[at:], goal)
+	at += len(goal)
+	copy(state.text[at:], domain)
+	at += len(domain)
+	copy(state.text[at:], source)
+	at += len(source)
+	copy(state.text[at:], after)
+	at += len(after)
+	state.text_used = at
+	return string(state.text[at - need:at]), true
+}
+
+// Fractional value toward an integer goal in binary position: the
+// written spelling with the truncation rendering.
+@(private="package")
+emit_binary_truncated :: proc(state: ^name_check_state, span: source.Span, spelling, goal, rendered: string) {
+	message, message_ok := compose_truncated_value(state, spelling, goal, rendered)
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM009", .Error, span, message, nil, nil, "Provide a whole value for the target type."})
 }
 
 @(private="package", require_results)
@@ -2019,9 +3745,23 @@ emit_undefined :: proc(state: ^name_check_state, span: source.Span, op: Binary_O
 	append_message(state, diagnostic.Message{"SEM009", .Error, span, message, nil, nil, "Use operands the operator accepts."})
 }
 
+// Rejected arithmetic over same-typed bit sets: the reference
+// accepts `+` and `-` but reports `*` and `/` with the operator
+// named against bit sets at a point at the operator.
+@(private="package")
+emit_bit_set_operator :: proc(state: ^name_check_state, span: source.Span, op: Binary_Op) {
+	message, message_ok := compose_message(state, "Operator '", op_text(op), "' is not allowed with bit sets")
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	point := source.Span{span.file, span.start, span.start}
+	append_message(state, diagnostic.Message{"SEM009", .Error, point, message, nil, nil, "Use '+' or '-' for bit sets."})
+}
+
 @(private="package")
 emit_division_by_zero :: proc(state: ^name_check_state, span: source.Span) {
-	message, message_ok := compose_message(state, "Division by zero not allowed.", "", "")
+	message, message_ok := compose_message(state, "Division by zero not allowed", "", "")
 	if !message_ok {
 		state.exhausted = true
 		return
@@ -2065,7 +3805,7 @@ compose_representable :: proc(state: ^name_check_state, value, target: string) -
 
 @(private="package")
 emit_integers_only :: proc(state: ^name_check_state, span: source.Span, symbol: string) {
-	message, message_ok := compose_message(state, "Operator '", symbol, "' is only allowed with integers.")
+	message, message_ok := compose_message(state, "Operator '", symbol, "' is only allowed with integers")
 	if !message_ok {
 		state.exhausted = true
 		return
@@ -2075,7 +3815,7 @@ emit_integers_only :: proc(state: ^name_check_state, span: source.Span, symbol: 
 
 @(private="package")
 emit_numeric_only :: proc(state: ^name_check_state, span: source.Span, op: Binary_Op) {
-	message, message_ok := compose_message(state, "Operator '", op_text(op), "' is only allowed with numeric expressions.")
+	message, message_ok := compose_message(state, "Operator '", op_text(op), "' is only allowed with numeric expressions")
 	if !message_ok {
 		state.exhausted = true
 		return
@@ -2084,13 +3824,20 @@ emit_numeric_only :: proc(state: ^name_check_state, span: source.Span, op: Binar
 }
 
 @(private="package")
-emit_nonconstant_concat :: proc(state: ^name_check_state, span: source.Span) {
+emit_nonconstant_concat :: proc(state: ^name_check_state, span: source.Span, whole: bool) {
 	message, message_ok := compose_message(state, "String concatenation is only allowed with constant strings", "", "")
 	if !message_ok {
 		state.exhausted = true
 		return
 	}
-	append_message(state, diagnostic.Message{"SEM009", .Error, span, message, nil, nil, "Concatenate constant strings only."})
+	// Operator misuse locates a point at the operator, matching the
+	// redeclaration point-span precedent, while a constant leading
+	// side keeps the whole binary span it arrived with.
+	point := span
+	if !whole {
+		point = source.Span{span.file, span.start, span.start}
+	}
+	append_message(state, diagnostic.Message{"SEM009", .Error, point, message, nil, nil, "Concatenate constant strings only."})
 }
 
 @(private="package")
@@ -2229,33 +3976,62 @@ emit_truncated_operand :: proc(state: ^name_check_state, span: source.Span, spel
 }
 
 @(private="package")
-emit_boolean_only :: proc(state: ^name_check_state, span: source.Span, symbol: string) {
-	message, message_ok := compose_message(state, "Operator '", symbol, "' is only allowed on boolean expressions.")
+emit_boolean_only :: proc(state: ^name_check_state, span: source.Span, symbol, spelling: string, integer: bool, scratch: mem.Allocator) {
+	message, message_ok := compose_message(state, "Operator '", symbol, "' is only allowed on boolean expressions")
 	if !message_ok {
 		state.exhausted = true
 		return
 	}
-	append_message(state, diagnostic.Message{"SEM009", .Error, span, message, nil, nil, "Use boolean operands."})
+	notes: []string
+	if integer && len(spelling) > 0 {
+		composed, composed_ok := compose_not_suggestions(state, spelling, scratch)
+		if !composed_ok {
+			state.exhausted = true
+			return
+		}
+		notes = composed
+	}
+	append_message(state, diagnostic.Message{"SEM009", .Error, span, message, nil, notes, "Use boolean operands."})
+}
+
+// `!` over an integer operand: the reference suggests comparing
+// against zero with the written spelling, then the bitwise-not
+// operator, before any other finding.
+@(private="package", require_results)
+compose_not_suggestions :: proc(state: ^name_check_state, spelling: string, scratch: mem.Allocator) -> (notes: []string, ok: bool) {
+	head := "\tSuggestion: Did you mean to do one of the following?"
+	tail := "\t\tUse of the bitwise not operator '~'?"
+	before := "\t\t'"
+	middle := " == 0'?"
+	compare := make([]u8, len(before) + len(spelling) + len(middle), scratch)
+	if compare == nil {
+		return nil, false
+	}
+	at := 0
+	copy(compare[at:], before)
+	at += len(before)
+	copy(compare[at:], spelling)
+	at += len(spelling)
+	copy(compare[at:], middle)
+	at += len(middle)
+	lines := make([dynamic]string, 0, 3, scratch)
+	if lines == nil {
+		return nil, false
+	}
+	append(&lines, head)
+	append(&lines, string(compare))
+	append(&lines, tail)
+	return lines[:], true
 }
 
 @(private="package")
 emit_boolean_with :: proc(state: ^name_check_state, span: source.Span, symbol: string) {
-	message, message_ok := compose_message(state, "Operator '", symbol, "' is only allowed with boolean expressions.")
+	message, message_ok := compose_message(state, "Operator '", symbol, "' is only allowed with boolean expressions")
 	if !message_ok {
 		state.exhausted = true
 		return
 	}
 	append_message(state, diagnostic.Message{"SEM009", .Error, span, message, nil, nil, "Use boolean operands."})
-}
-
-@(private="package")
-emit_unordered_bool :: proc(state: ^name_check_state, span: source.Span, op: Binary_Op) {
-	message, message_ok := compose_message(state, "Operator '", op_text(op), "' is not defined between booleans.")
-	if !message_ok {
-		state.exhausted = true
-		return
-	}
-	append_message(state, diagnostic.Message{"SEM009", .Error, span, message, nil, nil, "Compare booleans for equality only."})
 }
 
 // SEM010 emitters: unary operator violations.
@@ -2269,12 +4045,26 @@ emit_unary_defined :: proc(state: ^name_check_state, span: source.Span, symbol, 
 	append_message(state, diagnostic.Message{"SEM010", .Error, span, message, nil, nil, "Use an operand the operator accepts."})
 }
 
+// Rejected sign over bit sets: the reference names the written
+// operand spelling in the not-allowed shape at a point at the
+// operator, with no correction. The message composes exactly like
+// the call-operand shape with the sign in the unary voice.
+@(private="package")
+emit_unary_bit_set :: proc(state: ^name_check_state, span: source.Span, symbol, spelling: string) {
+	message, message_ok := compose_unary_call_operand(state, symbol, spelling)
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	point := source.Span{span.file, span.start, span.start}
+	append_message(state, diagnostic.Message{"SEM010", .Error, point, message, nil, nil, ""})
+}
+
 @(private="package", require_results)
 compose_unary_defined :: proc(state: ^name_check_state, symbol, kinds: string) -> (string, bool) {
 	before := "Operator '"
 	middle := "' is only allowed with "
-	after := "."
-	need := len(before) + len(symbol) + len(middle) + len(kinds) + len(after)
+	need := len(before) + len(symbol) + len(middle) + len(kinds)
 	if state.text_used + need > len(state.text) {
 		return "", false
 	}
@@ -2287,8 +4077,6 @@ compose_unary_defined :: proc(state: ^name_check_state, symbol, kinds: string) -
 	at += len(middle)
 	copy(state.text[at:], kinds)
 	at += len(kinds)
-	copy(state.text[at:], after)
-	at += len(after)
 	state.text_used = at
 	return string(state.text[at - need:at]), true
 }
@@ -2361,7 +4149,7 @@ emit_untyped_complement :: proc(state: ^name_check_state, span: source.Span, val
 
 @(private="package")
 emit_integers_bools_bitsets :: proc(state: ^name_check_state, span: source.Span, symbol: string) {
-	message, message_ok := compose_message(state, "Operator '", symbol, "' is only allowed with integers, booleans, or bit sets.")
+	message, message_ok := compose_message(state, "Operator '", symbol, "' is only allowed with integers, booleans, or bit sets")
 	if !message_ok {
 		state.exhausted = true
 		return
@@ -2399,7 +4187,7 @@ compare_inf :: proc "contextless" (op: Binary_Op, a_neg: bool, a_class: Float_Cl
 // Remainder over integer domains only: enums, floats, and the rest fail
 // with the integers-only diagnostic before unification.
 @(private="package", require_results)
-check_remainder :: proc(artifact: Artifact, lhs, rhs: Side, span: source.Span, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (Operand, int, Error) {
+check_remainder :: proc(artifact: Artifact, lhs, rhs: Side, span, lhs_span, rhs_span: source.Span, lhs_spelling, rhs_spelling: string, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (Operand, int, Error) {
 	if !is_integer_side(lhs) || !is_integer_side(rhs) {
 		if (is_bool_side(lhs) || is_string_side(lhs)) && (is_bool_side(rhs) || is_string_side(rhs)) {
 			emit_integers_only(state, span, "%")
@@ -2408,10 +4196,13 @@ check_remainder :: proc(artifact: Artifact, lhs, rhs: Side, span: source.Span, d
 		if (is_bool_side(lhs) || is_bool_side(rhs) || is_string_side(lhs) || is_string_side(rhs)) && (lhs.type == 0 || rhs.type == 0) {
 			// Conversion candidates (true % 1, b % 1, "a" % s): unification
 			// reports the failed conversion below.
+		} else if (lhs.class == .Other || rhs.class == .Other) && (lhs.type == 0 || rhs.type == 0) {
+			// Aggregate candidates (s % 1): unification reports the
+			// failed conversion below.
 		} else if lhs.type != 0 && rhs.type != 0 {
 			equal, equal_error := types_equal(artifact, lhs.type, rhs.type)
 			if equal_error == .None && !equal {
-				emit_mismatch(state, span)
+				emit_binary_mismatch(state, span, .Rem, lhs_spelling, rhs_spelling, assign_source_name(artifact, lhs, description, scratch), assign_source_name(artifact, rhs, description, scratch))
 				return {}, drained(state)
 			}
 			emit_integers_only(state, span, "%")
@@ -2421,7 +4212,7 @@ check_remainder :: proc(artifact: Artifact, lhs, rhs: Side, span: source.Span, d
 			return {}, drained(state)
 		}
 	}
-	domain, unified := unify_numeric(artifact, .Rem, lhs, rhs, span, description, scratch, state)
+	domain, unified := unify_numeric(artifact, .Rem, .Binary, lhs, rhs, span, span, lhs_span, rhs_span, lhs_spelling, rhs_spelling, description, scratch, state)
 	if !unified {
 		return {}, drained(state)
 	}

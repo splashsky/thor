@@ -266,7 +266,12 @@ check_switch_case :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Type_I
 			emit_case_truncated(state, span, spelling, rendered, conversion.shown)
 		case .Convert:
 			if goal_is_enum(artifact, goal) {
-				emit_case_enum(state, span, spelling, rendered, conversion.source)
+				notes, notes_ok := compose_enum_suggest_notes(state, artifact, goal, side.class == .Untyped_String, scratch)
+				if !notes_ok {
+					state.exhausted = true
+					return false
+				}
+				emit_case_enum(state, span, spelling, rendered, conversion.source, notes)
 				return false
 			}
 			if signed, bits, int_ok := int_goal_bits(artifact, goal); int_ok && side.class == .Untyped_Int {
@@ -275,7 +280,12 @@ check_switch_case :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Type_I
 			}
 			emit_case_convert(state, span, spelling, rendered, conversion.source, fold_or_spelling(folded, spelling))
 		case .Close:
-			emit_case_enum(state, span, spelling, rendered, conversion.source)
+			close_notes, close_notes_ok := compose_enum_suggest_notes(state, artifact, goal, side.class == .Untyped_String, scratch)
+			if !close_notes_ok {
+				state.exhausted = true
+				return false
+			}
+			emit_case_enum(state, span, spelling, rendered, conversion.source, close_notes)
 			return false
 		case .Assign:
 			emit_case_mismatch(state, span, domain_name(side), rendered)
@@ -289,7 +299,7 @@ check_switch_case :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Type_I
 	if equal {
 		return true
 	}
-	emit_case_mismatch(state, span, domain_name(side), target_spelling(artifact, goal, description))
+	emit_case_mismatch(state, span, target_spelling(artifact, side.type, description), target_spelling(artifact, goal, description))
 	return false
 }
 
@@ -312,7 +322,7 @@ check_duplicate_case :: proc(state: ^name_check_state, seen: [dynamic]Seen_Case,
 			state.exhausted = true
 			return
 		}
-		state.labels[slot] = diagnostic.Label{prior.span, "Previous case here."}
+		state.labels[slot] = diagnostic.Label{prior.span, "previous case"}
 		emit_duplicate_case(state, span, shown, slot)
 		return
 	}
@@ -777,6 +787,11 @@ check_return :: proc(artifact: Artifact, results: []Type_ID, result_spellings: [
 		if sibling_suppressed(siblings, values[i].span, i) {
 			continue
 		}
+		if len(values[i].invalid_text) > 0 {
+			emit_return_type(&state, values[i].span, values[i].invalid_text)
+			note_sibling_failure(&siblings, values[i].span, i)
+			continue
+		}
 		if values[i].poisoned {
 			note_sibling_failure(&siblings, values[i].span, i)
 			continue
@@ -806,7 +821,13 @@ check_return :: proc(artifact: Artifact, results: []Type_ID, result_spellings: [
 		spelling := type_spelling_or(goal_spelling, artifact, results[i], description)
 		if conversion.close_variant != 0 {
 			close_spelling := target_spelling(artifact, conversion.close_variant, description)
-			emit_return_enum(&state, values[i].span, values[i].spelling, close_spelling, conversion.source)
+			close_notes, close_notes_ok := compose_enum_suggest_notes(&state, artifact, conversion.close_variant, side.class == .Untyped_String, scratch)
+			if !close_notes_ok {
+				state.exhausted = true
+				note_sibling_failure(&siblings, values[i].span, i)
+				continue
+			}
+			emit_return_enum(&state, values[i].span, values[i].spelling, close_spelling, conversion.source, close_notes)
 			continue
 		}
 		if conversion.list_variants != nil {
@@ -821,7 +842,13 @@ check_return :: proc(artifact: Artifact, results: []Type_ID, result_spellings: [
 			emit_return_truncated(&state, values[i].span, values[i].spelling, spelling, conversion.shown)
 		case .Convert:
 			if goal_is_enum(artifact, results[i]) {
-				emit_return_enum(&state, values[i].span, values[i].spelling, spelling, conversion.source)
+				notes, notes_ok := compose_enum_suggest_notes(&state, artifact, results[i], side.class == .Untyped_String, scratch)
+				if !notes_ok {
+					state.exhausted = true
+					note_sibling_failure(&siblings, values[i].span, i)
+					continue
+				}
+				emit_return_enum(&state, values[i].span, values[i].spelling, spelling, conversion.source, notes)
 				note_sibling_failure(&siblings, values[i].span, i)
 				continue
 			}
@@ -832,7 +859,13 @@ check_return :: proc(artifact: Artifact, results: []Type_ID, result_spellings: [
 			}
 			emit_return_convert(&state, values[i].span, values[i].spelling, spelling, conversion.source, fold_or_spelling(values[i].folded, values[i].spelling))
 		case .Close:
-			emit_return_enum(&state, values[i].span, values[i].spelling, spelling, conversion.source)
+			close_notes, close_notes_ok := compose_enum_suggest_notes(&state, artifact, results[i], side.class == .Untyped_String, scratch)
+			if !close_notes_ok {
+				state.exhausted = true
+				note_sibling_failure(&siblings, values[i].span, i)
+				continue
+			}
+			emit_return_enum(&state, values[i].span, values[i].spelling, spelling, conversion.source, close_notes)
 			note_sibling_failure(&siblings, values[i].span, i)
 			continue
 		case .Assign:
@@ -842,7 +875,7 @@ check_return :: proc(artifact: Artifact, results: []Type_ID, result_spellings: [
 				note_sibling_failure(&siblings, values[i].span, i)
 				continue
 			}
-			emit_return_assign(&state, values[i].span, values[i].spelling, assign_source_name(artifact, side, scratch), spelling, note)
+			emit_return_assign(&state, values[i].span, values[i].spelling, assign_source_name(artifact, side, description, scratch), spelling, note, scratch)
 		}
 		note_sibling_failure(&siblings, values[i].span, i)
 	}
@@ -937,8 +970,21 @@ emit_no_results :: proc(state: ^name_check_state, span: source.Span) {
 	append_message(state, diagnostic.Message{"SEM018", .Error, span, message, nil, nil, "Drop the return values."})
 }
 
+// Reports one return value that is a type, not a value: the
+// reference names the rendered type with the return-statement
+// tail instead of converting.
 @(private="package")
-emit_return_assign :: proc(state: ^name_check_state, span: source.Span, spelling, source, goal: string, note: string) {
+emit_return_type :: proc(state: ^name_check_state, span: source.Span, rendered: string) {
+	message, message_ok := compose_message(state, "Cannot assign '", rendered, "', a type, to return statement")
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM018", .Error, span, message, nil, nil, "Use a value instead of a type."})
+}
+
+@(private="package")
+emit_return_assign :: proc(state: ^name_check_state, span: source.Span, spelling, source, goal: string, note: string, scratch: mem.Allocator) {
 	message, message_ok := compose_assign_value(state, spelling, source, goal, " in return statement")
 	if !message_ok {
 		state.exhausted = true
@@ -946,20 +992,24 @@ emit_return_assign :: proc(state: ^name_check_state, span: source.Span, spelling
 	}
 	notes: []string
 	if len(note) > 0 {
-		fixed := [1]string{note}
-		notes = fixed[:]
+		owned, own_ok := own_note(note, scratch)
+		if !own_ok {
+			state.exhausted = true
+			return
+		}
+		notes = owned
 	}
 	append_message(state, diagnostic.Message{"SEM018", .Error, span, message, nil, notes, "Convert the value to the result type explicitly."})
 }
 
 @(private="package")
-emit_return_enum :: proc(state: ^name_check_state, span: source.Span, spelling, goal, source: string) {
+emit_return_enum :: proc(state: ^name_check_state, span: source.Span, spelling, goal, source: string, notes: []string) {
 	message, message_ok := compose_convert(state, spelling, goal, source)
 	if !message_ok {
 		state.exhausted = true
 		return
 	}
-	append_message(state, diagnostic.Message{"SEM018", .Error, span, message, nil, nil, "Convert the value to the result type explicitly."})
+	append_message(state, diagnostic.Message{"SEM018", .Error, span, message, nil, notes, "Convert the value to the result type explicitly."})
 }
 
 // Reports a union conversion failure in return position: the
@@ -1003,18 +1053,16 @@ emit_return_truncated :: proc(state: ^name_check_state, span: source.Span, spell
 @(private="package")
 emit_return_numeric :: proc(state: ^name_check_state, span: source.Span, spelling, folded, goal: string, signed: bool, bits: u16, scratch: mem.Allocator) {
 	first := fold_or_spelling(folded, spelling)
+	head, head_ok := compose_numeric_head(state, first, spelling, goal)
 	digits: [32]u8
 	bound, bound_ok := render_int_bound(signed, bits, is_negative(first), digits[:])
-	if !bound_ok {
+	note, note_ok := compose_numeric_bound_note(state, goal, bound)
+	notes, notes_ok := own_note(note, scratch)
+	if !head_ok || !bound_ok || !note_ok || !notes_ok {
 		state.exhausted = true
 		return
 	}
-	message, message_ok := compose_numeric_overflow(state, first, spelling, goal, bound)
-	if !message_ok {
-		state.exhausted = true
-		return
-	}
-	append_message(state, diagnostic.Message{"SEM018", .Error, span, message, nil, nil, "Return a value the result type can represent."})
+	append_message(state, diagnostic.Message{"SEM018", .Error, span, head, nil, notes, "Return a value the result type can represent."})
 }
 
 // SEM020 emitters: loop violations.
@@ -1214,13 +1262,13 @@ compose_loop_final_bool :: proc(state: ^name_check_state, count, element: string
 
 // SEM021 emitters: switch and branch violations.
 @(private="package")
-emit_case_enum :: proc(state: ^name_check_state, span: source.Span, spelling, goal, source: string) {
+emit_case_enum :: proc(state: ^name_check_state, span: source.Span, spelling, goal, source: string, notes: []string) {
 	message, message_ok := compose_convert(state, spelling, goal, source)
 	if !message_ok {
 		state.exhausted = true
 		return
 	}
-	append_message(state, diagnostic.Message{"SEM021", .Error, span, message, nil, nil, "Use a case value of the operand type."})
+	append_message(state, diagnostic.Message{"SEM021", .Error, span, message, nil, notes, "Use a case value of the operand type."})
 }
 
 @(private="package")
@@ -1246,18 +1294,16 @@ emit_case_truncated :: proc(state: ^name_check_state, span: source.Span, spellin
 @(private="package")
 emit_case_numeric :: proc(state: ^name_check_state, span: source.Span, spelling, folded, goal: string, signed: bool, bits: u16, scratch: mem.Allocator) {
 	first := fold_or_spelling(folded, spelling)
+	head, head_ok := compose_numeric_head(state, first, spelling, goal)
 	digits: [32]u8
 	bound, bound_ok := render_int_bound(signed, bits, is_negative(first), digits[:])
-	if !bound_ok {
+	note, note_ok := compose_numeric_bound_note(state, goal, bound)
+	notes, notes_ok := own_note(note, scratch)
+	if !head_ok || !bound_ok || !note_ok || !notes_ok {
 		state.exhausted = true
 		return
 	}
-	message, message_ok := compose_numeric_overflow(state, first, spelling, goal, bound)
-	if !message_ok {
-		state.exhausted = true
-		return
-	}
-	append_message(state, diagnostic.Message{"SEM021", .Error, span, message, nil, nil, "Use a case value the operand type can represent."})
+	append_message(state, diagnostic.Message{"SEM021", .Error, span, head, nil, notes, "Use a case value the operand type can represent."})
 }
 
 // Tagless switches keep the legacy shape against `untyped bool`.
@@ -1388,7 +1434,7 @@ emit_duplicate_type_case :: proc(state: ^name_check_state, span, prior: source.S
 		state.exhausted = true
 		return
 	}
-	state.labels[slot] = diagnostic.Label{prior, "Previous type case here."}
+	state.labels[slot] = diagnostic.Label{prior, "previous type case"}
 	append_message(state, diagnostic.Message{"SEM021", .Error, span, message, state.labels[slot:slot + 1], nil, "Remove or merge the repeated type case."})
 }
 
@@ -1400,7 +1446,7 @@ emit_duplicate_nil_case :: proc(state: ^name_check_state, span, prior: source.Sp
 		state.exhausted = true
 		return
 	}
-	state.labels[slot] = diagnostic.Label{prior, "Previous 'nil' case here."}
+	state.labels[slot] = diagnostic.Label{prior, " 'nil' was already previously seen"}
 	append_message(state, diagnostic.Message{"SEM021", .Error, span, message, state.labels[slot:slot + 1], nil, "Remove the repeated 'nil' case."})
 }
 
@@ -1425,12 +1471,13 @@ emit_type_switch_fallthrough :: proc(state: ^name_check_state, span: source.Span
 }
 
 // Reports the variants a non-partial type switch leaves uncovered:
-// one missing variant names the switch span with the partial
-// suggestion, several list each variant in union order. Variant
-// lines travel in notes so structured renderers join them
-// verbatim.
+// one missing variant names a point at the switch start with the
+// partial suggestion, several list each variant in union order.
+// Variant lines travel in notes so structured renderers join
+// them verbatim.
 @(private="package")
 emit_unhandled_variants :: proc(state: ^name_check_state, span: source.Span, variants: []Type_ID, cover: []bool, artifact: Artifact, description: target.Description, scratch: mem.Allocator) {
+	point := source.Span{span.file, span.start, span.start}
 	missing := 0
 	for i := 0; i < len(variants); i += 1 {
 		if !cover[i] {
@@ -1460,7 +1507,7 @@ emit_unhandled_variants :: proc(state: ^name_check_state, span: source.Span, var
 				return
 			}
 			append(&notes, suggest)
-			append_message(state, diagnostic.Message{"SEM021", .Error, span, message, nil, notes[:], "List the missing variant or mark the switch '#partial'."})
+			append_message(state, diagnostic.Message{"SEM021", .Error, point, message, nil, notes[:], "List the missing variant or mark the switch '#partial'."})
 			return
 		}
 		return
@@ -1485,7 +1532,7 @@ emit_unhandled_variants :: proc(state: ^name_check_state, span: source.Span, var
 		}
 		append(&notes, line)
 	}
-	append_message(state, diagnostic.Message{"SEM021", .Error, span, message, nil, notes[:], "List each missing variant or mark the switch '#partial'."})
+	append_message(state, diagnostic.Message{"SEM021", .Error, point, message, nil, notes[:], "List each missing variant or mark the switch '#partial'."})
 }
 
 @(private="package")

@@ -1,6 +1,7 @@
 package semantic
 
 import "../diagnostic"
+import "../source"
 import "core:testing"
 
 @(private="package")
@@ -88,6 +89,68 @@ direct_duplicates_report_sem001 :: proc(t: ^testing.T) {
 	testing.expect_value(t, c.messages[0].code, "SEM001")
 	testing.expect(t, len(c.messages[0].labels) == 1, "redeclaration names its previous declaration")
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+direct_duplicates_report_point_primary :: proc(t: ^testing.T) {
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	root := lookup_scope(t, artifact, 0, .Package)
+	integer, _ := artifact_integer(artifact, true, 0)
+	first, first_error := artifact_symbol(artifact, "x", root, .Variable, integer, false, source.Span{1, 20, 21})
+	second, second_error := artifact_symbol(artifact, "x", root, .Variable, integer, false, source.Span{1, 27, 28})
+	testing.expect_value(t, first_error, Error.None)
+	testing.expect_value(t, second_error, Error.None)
+	if first == 0 || second == 0 {
+		return
+	}
+	c: lookup_case
+	count, check_error := validate_names(artifact, c.messages[:], c.labels[:], c.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, count, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM001")
+	testing.expect_value(t, c.messages[0].primary.start, u64(27))
+	testing.expect_value(t, c.messages[0].primary.end, u64(27))
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+result_shadow_reports_sem030 :: proc(t: ^testing.T) {
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	root := lookup_scope(t, artifact, 0, .Package)
+	sig := lookup_scope(t, artifact, root, .Block)
+	integer, _ := artifact_integer(artifact, true, 0)
+	made, symbol_error := artifact_symbol(artifact, "res", sig, .Variable, integer, false, source.Span{1, 31, 34})
+	testing.expect_value(t, symbol_error, Error.None)
+	if made == 0 || sig == 0 {
+		return
+	}
+	c: lookup_case
+	count, check_error := check_result_shadow(artifact, made, "res", source.Span{1, 43, 43}, c.messages[:], c.labels[:], c.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, count, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM030")
+	testing.expect_value(t, c.messages[0].message, "Direct shadowing of the named return value 'res' in this scope")
+	testing.expect_value(t, c.messages[0].primary.start, u64(43))
+	testing.expect_value(t, c.messages[0].primary.end, u64(43))
+	testing.expect(t, len(c.messages[0].labels) == 1, "result shadow names its result declaration")
+	testing.expect_value(t, c.messages[0].labels[0].span.start, u64(31))
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+reported_only_undeclared_shapes :: proc(t: ^testing.T) {
+	one := [?]diagnostic.Message{{code = "SEM025", severity = .Error, primary = source.Span{1, 7, 21}}}
+	testing.expect(t, reported_only_undeclared(one[:], 7), "leading undeclared suppresses")
+	two := [?]diagnostic.Message{{code = "SEM025", severity = .Error, primary = source.Span{1, 7, 16}}, {code = "SEM025", severity = .Error, primary = source.Span{1, 19, 29}}}
+	testing.expect(t, reported_only_undeclared(two[:], 7), "paired undeclared suppresses")
+	late := [?]diagnostic.Message{{code = "SEM025", severity = .Error, primary = source.Span{1, 11, 25}}}
+	testing.expect(t, !reported_only_undeclared(late[:], 7), "trailing undeclared keeps the follow-on")
+	mixed := [?]diagnostic.Message{{code = "SEM025", severity = .Error, primary = source.Span{1, 7, 16}}, {code = "SEM009", severity = .Error, primary = source.Span{1, 9, 10}}}
+	testing.expect(t, !reported_only_undeclared(mixed[:], 7), "other failures keep the follow-on")
+	empty := [?]diagnostic.Message{}
+	testing.expect(t, !reported_only_undeclared(empty[:], 7), "silence keeps the follow-on")
 }
 
 @(test)

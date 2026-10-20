@@ -1,7 +1,9 @@
 package semantic
 
 import "../diagnostic"
+import "../source"
 import "../target"
+import "core:mem"
 import "core:testing"
 
 @(private="package")
@@ -567,18 +569,18 @@ composites_convert_entry_values :: proc(t: ^testing.T) {
 	testing.expect_value(t, fields_error, Error.None)
 	testing.expect_value(t, field_count, 2)
 	diagnostics: aggregate_case
-	clean_found, clean_error := check_composite_value(artifact, entries[0].field, Operand{constant = operator_const(t, artifact, 0, "1")}, {}, "1", "1", "", test_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	clean_found, clean_error := check_composite_value(artifact, entries[0].field, Operand{constant = operator_const(t, artifact, 0, "1")}, {}, "1", "1", "", " in a structure literal", test_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
 	testing.expect_value(t, clean_error, Error.None)
 	testing.expect_value(t, clean_found, 0)
 	convert_diagnostics: aggregate_case
-	convert_found, convert_error := check_composite_value(artifact, entries[0].field, Operand{constant = operator_string_const(t, artifact, 0, "s")}, {}, "\"s\"", "\"s\"", "", test_description(), scratch, convert_diagnostics.messages[:], convert_diagnostics.labels[:], convert_diagnostics.text[:])
+	convert_found, convert_error := check_composite_value(artifact, entries[0].field, Operand{constant = operator_string_const(t, artifact, 0, "s")}, {}, "\"s\"", "\"s\"", "", " in a structure literal", test_description(), scratch, convert_diagnostics.messages[:], convert_diagnostics.labels[:], convert_diagnostics.text[:])
 	testing.expect_value(t, convert_error, Error.None)
 	testing.expect_value(t, convert_found, 1)
 	testing.expect_value(t, convert_diagnostics.messages[0].code, "SEM027")
 	testing.expect_value(t, convert_diagnostics.messages[0].message, "Cannot convert '\"s\"' to 'int' from 'untyped string', got \"s\"")
 	typed_diagnostics: aggregate_case
 	string_type := operator_string(t, artifact)
-	typed_found, typed_error := check_composite_value(artifact, entries[0].field, Operand{type = string_type}, {}, "s", "s", "", test_description(), scratch, typed_diagnostics.messages[:], typed_diagnostics.labels[:], typed_diagnostics.text[:])
+	typed_found, typed_error := check_composite_value(artifact, entries[0].field, Operand{type = string_type}, {}, "s", "s", "", " in a structure literal", test_description(), scratch, typed_diagnostics.messages[:], typed_diagnostics.labels[:], typed_diagnostics.text[:])
 	testing.expect_value(t, typed_error, Error.None)
 	testing.expect_value(t, typed_found, 1)
 	testing.expect_value(t, typed_diagnostics.messages[0].code, "SEM027")
@@ -618,4 +620,448 @@ composites_check_mixture_and_arity :: proc(t: ^testing.T) {
 	testing.expect_value(t, even_found, 0)
 }
 
+@(test)
+composites_check_array_and_map_shapes :: proc(t: ^testing.T) {
+	few_diagnostics: aggregate_case
+	few_found, few_error := check_array_few(3, 2, {}, few_diagnostics.messages[:], few_diagnostics.labels[:], few_diagnostics.text[:])
+	testing.expect_value(t, few_error, Error.None)
+	testing.expect_value(t, few_found, 1)
+	testing.expect_value(t, few_diagnostics.messages[0].code, "SEM027")
+	testing.expect_value(t, few_diagnostics.messages[0].message, "Expected 3 values for this array literal, got 2")
+	full_diagnostics: aggregate_case
+	full_found, full_error := check_array_few(3, 3, {}, full_diagnostics.messages[:], full_diagnostics.labels[:], full_diagnostics.text[:])
+	testing.expect_value(t, full_error, Error.None)
+	testing.expect_value(t, full_found, 0)
+	extra_diagnostics: aggregate_case
+	extra_found, extra_error := check_array_extra(3, 3, {}, extra_diagnostics.messages[:], extra_diagnostics.labels[:], extra_diagnostics.text[:])
+	testing.expect_value(t, extra_error, Error.None)
+	testing.expect_value(t, extra_found, 1)
+	testing.expect_value(t, extra_diagnostics.messages[0].code, "SEM027")
+	testing.expect_value(t, extra_diagnostics.messages[0].message, "Index 3 is out of bounds (>= 3) for array literal")
+	designator_diagnostics: aggregate_case
+	designator_found, designator_error := check_array_designator(false, 5, 3, {}, designator_diagnostics.messages[:], designator_diagnostics.labels[:], designator_diagnostics.text[:])
+	testing.expect_value(t, designator_error, Error.None)
+	testing.expect_value(t, designator_found, 1)
+	testing.expect_value(t, designator_diagnostics.messages[0].code, "SEM027")
+	testing.expect_value(t, designator_diagnostics.messages[0].message, "Index 5 is out of bounds (0..<3) for array literal")
+	signed_diagnostics: aggregate_case
+	signed_found, signed_error := check_array_designator(true, 1, 3, {}, signed_diagnostics.messages[:], signed_diagnostics.labels[:], signed_diagnostics.text[:])
+	testing.expect_value(t, signed_error, Error.None)
+	testing.expect_value(t, signed_found, 1)
+	testing.expect_value(t, signed_diagnostics.messages[0].code, "SEM027")
+	testing.expect_value(t, signed_diagnostics.messages[0].message, "Index -1 is out of bounds (0..<3) for array literal")
+	field_diagnostics: aggregate_case
+	field_found, field_error := check_array_field({}, field_diagnostics.messages[:], field_diagnostics.labels[:], field_diagnostics.text[:])
+	testing.expect_value(t, field_error, Error.None)
+	testing.expect_value(t, field_found, 1)
+	testing.expect_value(t, field_diagnostics.messages[0].code, "SEM027")
+	testing.expect_value(t, field_diagnostics.messages[0].message, "Expected a constant integer as an array field")
+	duplicate_diagnostics: aggregate_case
+	duplicate_found, duplicate_error := check_array_duplicate(1, "array", {}, duplicate_diagnostics.messages[:], duplicate_diagnostics.labels[:], duplicate_diagnostics.text[:])
+	testing.expect_value(t, duplicate_error, Error.None)
+	testing.expect_value(t, duplicate_found, 1)
+	testing.expect_value(t, duplicate_diagnostics.messages[0].code, "SEM027")
+	testing.expect_value(t, duplicate_diagnostics.messages[0].message, "Duplicate field index 1 for array literal")
+	positional_diagnostics: aggregate_case
+	positional_found, positional_error := check_map_positional({}, positional_diagnostics.messages[:], positional_diagnostics.labels[:], positional_diagnostics.text[:])
+	testing.expect_value(t, positional_error, Error.None)
+	testing.expect_value(t, positional_found, 1)
+	testing.expect_value(t, positional_diagnostics.messages[0].code, "SEM027")
+	testing.expect_value(t, positional_diagnostics.messages[0].message, "Only 'field = value' elements are allowed in a map literal")
+}
 
+@(test)
+enum_successor_text_steps_small_decimals :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	// Tabs separate input from expected text; an empty expected
+	// text means the big-arithmetic fallback must answer.
+	cases := [?]string{
+		"0\t1", "7\t8", "99\t100", "-3\t-2", "-1\t0",
+		"-0\t1", "007\t8", "9223372036854775806\t9223372036854775807",
+		"9223372036854775807\t", "9223372036854775808\t",
+		"-9223372036854775808\t-9223372036854775807",
+		"-9223372036854775809\t", "\t", "abc\t", "1/2\t", "0x10\t",
+	}
+	for entry in cases {
+		tab := 0
+		for tab < len(entry) && entry[tab] != '\t' {
+			tab += 1
+		}
+		if !testing.expect(t, tab < len(entry), "case must carry a tab") {
+			continue
+		}
+		previous := entry[:tab]
+		want := entry[tab + 1:]
+		owned, ok := enum_successor_text(previous, scratch)
+		if len(want) == 0 {
+			testing.expect(t, !ok, "out-of-range text must take the fallback")
+			continue
+		}
+		if !testing.expect(t, ok, "small decimal must step textually") {
+			continue
+		}
+		testing.expect_value(t, string(owned), want)
+		delete(owned, scratch)
+	}
+}
+
+@(test)
+enum_value_fits_text_matches_widths :: proc(t: ^testing.T) {
+	// Input, signed, bits, and whether the value fits; widths
+	// past 64 bits and non-decimals stay unknown to the caller.
+	fits_cases := [?][2]string{
+		{"255", "true"}, {"0", "true"}, {"256", "false"}, {"-1", "false"},
+	}
+	for entry in fits_cases {
+		fits, known := enum_value_fits_text(entry[0], false, 8, 64)
+		testing.expect(t, known, "u8 decimals must decide without big arithmetic")
+		testing.expect_value(t, fits, entry[1] == "true")
+	}
+	signed_cases := [?][2]string{
+		{"127", "true"}, {"-128", "true"}, {"0", "true"},
+		{"128", "false"}, {"-129", "false"},
+	}
+	for entry in signed_cases {
+		fits, known := enum_value_fits_text(entry[0], true, 8, 64)
+		testing.expect(t, known, "i8 decimals must decide without big arithmetic")
+		testing.expect_value(t, fits, entry[1] == "true")
+	}
+	pointer_fits, pointer_known := enum_value_fits_text("0", true, 0, 64)
+	testing.expect(t, pointer_known, "zero width resolves through the pointer width")
+	testing.expect_value(t, pointer_fits, true)
+	big_fits, big_known := enum_value_fits_text("9223372036854775808", true, 64, 64)
+	testing.expect(t, !big_known, "magnitudes past i64 keep the big path")
+	testing.expect_value(t, big_fits, false)
+	_, odd_known := enum_value_fits_text("1/2", true, 64, 64)
+	testing.expect(t, !odd_known, "non-decimals keep the big path")
+	_, no_width_known := enum_value_fits_text("1", true, 0, 0)
+	testing.expect(t, !no_width_known, "unknown widths keep the big path")
+}
+
+@(test)
+enum_suggest_notes_lists_members_in_order :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	fields := aggregate_member_scope(t, artifact)
+	base, _ := artifact_integer(artifact, true, 0)
+	enumeration, _ := artifact_enum(artifact, fields, base)
+	if fields == 0 || base == 0 || enumeration == 0 {
+		return
+	}
+	entries := [?]Enum_Entry{
+		{name = "A", span = {}},
+		{name = "B", span = {}},
+		{name = "C", span = {}},
+		{name = "D", span = {}},
+	}
+	diagnostics: aggregate_case
+	found, check_error := check_enum_values(artifact, enumeration, entries[:], test_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 0)
+	state := name_check_state{messages = diagnostics.messages[:], labels = diagnostics.labels[:], text = diagnostics.text[:]}
+	notes, notes_ok := compose_enum_suggest_notes(&state, artifact, enumeration, true, scratch)
+	testing.expect(t, notes_ok, "recorded members must suggest")
+	want := [?]string{
+		"\tSuggestion: Did you mean?",
+		"\t\t.A", "\t\t.B", "\t\t.C", "\t\t.D",
+	}
+	testing.expect_value(t, len(notes), len(want))
+	for note, i in notes {
+		if i < len(want) {
+			testing.expect_value(t, note, want[i])
+		}
+	}
+	quiet, quiet_ok := compose_enum_suggest_notes(&state, artifact, enumeration, false, scratch)
+	testing.expect(t, quiet_ok, "other sources keep the head-only shape")
+	testing.expect_value(t, len(quiet), 0)
+	int_type, _ := artifact_integer(artifact, true, 32)
+	plain, plain_ok := compose_enum_suggest_notes(&state, artifact, int_type, true, scratch)
+	testing.expect(t, plain_ok, "non-enum goals keep the head-only shape")
+	testing.expect_value(t, len(plain), 0)
+}
+
+@(test)
+enum_suggest_notes_caps_long_lists :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	fields := aggregate_member_scope(t, artifact)
+	base, _ := artifact_integer(artifact, true, 0)
+	enumeration, _ := artifact_enum(artifact, fields, base)
+	if fields == 0 || base == 0 || enumeration == 0 {
+		return
+	}
+	names: [12][8]u8
+	entries: [12]Enum_Entry
+	for i in 0..<12 {
+		digits: [8]u8
+		width := render_u64(u64(i), digits[:])
+		names[i][0] = 'M'
+		copy(names[i][1:], width)
+		entries[i] = Enum_Entry{name = string(names[i][:len(width) + 1])}
+	}
+	diagnostics: aggregate_case
+	found, check_error := check_enum_values(artifact, enumeration, entries[:], test_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 0)
+	state := name_check_state{messages = diagnostics.messages[:], labels = diagnostics.labels[:], text = diagnostics.text[:]}
+	notes, notes_ok := compose_enum_suggest_notes(&state, artifact, enumeration, true, scratch)
+	testing.expect(t, notes_ok, "long lists must cap with a tail")
+	testing.expect_value(t, len(notes), 12)
+	if len(notes) == 12 {
+		testing.expect_value(t, notes[0], "\tSuggestion: Did you mean?")
+		testing.expect_value(t, notes[10], "\t\t.M9")
+		testing.expect_value(t, notes[11], "\t\t... and 2 more ...")
+	}
+}
+
+@(test)
+enum_values_sequence_scales_on_small_scratch :: proc(t: ^testing.T) {
+	// Forty implicit members on a 4KB arena: big-arithmetic
+	// stepping and fitting burn kilobytes per member and exhaust
+	// this budget, while the textual paths cost bytes each.
+	arena_bytes: [4096]u8
+	arena: mem.Arena
+	mem.arena_init(&arena, arena_bytes[:])
+	scratch := mem.arena_allocator(&arena)
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	fields := aggregate_member_scope(t, artifact)
+	base, _ := artifact_integer(artifact, true, 0)
+	enumeration, _ := artifact_enum(artifact, fields, base)
+	if fields == 0 || base == 0 || enumeration == 0 {
+		return
+	}
+	names: [40][8]u8
+	entries: [40]Enum_Entry
+	for i in 0..<40 {
+		digits: [8]u8
+		width := render_u64(u64(i), digits[:])
+		names[i][0] = 'M'
+		copy(names[i][1:], width)
+		entries[i] = Enum_Entry{name = string(names[i][:len(width) + 1])}
+	}
+	diagnostics: aggregate_case
+	found, check_error := check_enum_values(artifact, enumeration, entries[:], test_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 0)
+	data, _ := artifact_data(artifact)
+	if !testing.expect(t, data != nil, "artifact data must be readable") {
+		return
+	}
+	testing.expect_value(t, len(data.enum_values), 40)
+	for row, i in data.enum_values {
+		constant := data.constants[int(row.value) - 1]
+		got := string(data.pool[constant.text_off:constant.text_off + constant.text_len])
+		digits: [8]u8
+		testing.expect_value(t, got, render_u64(u64(i), digits[:]))
+	}
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+
+
+@(test)
+composites_reject_scalar_goals :: proc(t: ^testing.T) {
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	int_type := operator_int(t, artifact, true, 0)
+	boolean := operator_bool(t, artifact)
+	enumeration := operator_enum(t, artifact, "0", "1")
+	if int_type == 0 || boolean == 0 || enumeration == 0 {
+		return
+	}
+	whole := source.Span{1, 5, 13}
+	// Valued integer lists report the illegal shape naming the base.
+	int_diagnostics: aggregate_case
+	handled, int_found, int_error := check_composite_scalar(artifact, int_type, "int", whole, false, test_description(), context.allocator, int_diagnostics.messages[:], int_diagnostics.labels[:], int_diagnostics.text[:])
+	testing.expect_value(t, int_error, Error.None)
+	testing.expect_value(t, handled, true)
+	testing.expect_value(t, int_found, 1)
+	testing.expect_value(t, int_diagnostics.messages[0].code, "SEM027")
+	testing.expect_value(t, int_diagnostics.messages[0].message, "Illegal compound literal, int cannot be used as a compound literal with fields")
+	testing.expect_value(t, int_diagnostics.messages[0].primary.start, u64(5))
+	testing.expect_value(t, int_diagnostics.messages[0].primary.end, u64(13))
+	// Valued boolean lists name their own base the same way.
+	bool_diagnostics: aggregate_case
+	bool_handled, bool_found, bool_error := check_composite_scalar(artifact, boolean, "bool", whole, false, test_description(), context.allocator, bool_diagnostics.messages[:], bool_diagnostics.labels[:], bool_diagnostics.text[:])
+	testing.expect_value(t, bool_error, Error.None)
+	testing.expect_value(t, bool_handled, true)
+	testing.expect_value(t, bool_found, 1)
+	testing.expect_value(t, bool_diagnostics.messages[0].message, "Illegal compound literal, bool cannot be used as a compound literal with fields")
+	// Valued enumerations take the invalid shape naming the head spelling.
+	enum_diagnostics: aggregate_case
+	enum_handled, enum_found, enum_error := check_composite_scalar(artifact, enumeration, "E", whole, false, test_description(), context.allocator, enum_diagnostics.messages[:], enum_diagnostics.labels[:], enum_diagnostics.text[:])
+	testing.expect_value(t, enum_error, Error.None)
+	testing.expect_value(t, enum_handled, true)
+	testing.expect_value(t, enum_found, 1)
+	testing.expect_value(t, enum_diagnostics.messages[0].code, "SEM027")
+	testing.expect_value(t, enum_diagnostics.messages[0].message, "Invalid compound literal type 'E'")
+	// Empty lists conclude cleanly with no diagnostics.
+	empty_diagnostics: aggregate_case
+	empty_handled, empty_found, empty_error := check_composite_scalar(artifact, int_type, "int", whole, true, test_description(), context.allocator, empty_diagnostics.messages[:], empty_diagnostics.labels[:], empty_diagnostics.text[:])
+	testing.expect_value(t, empty_error, Error.None)
+	testing.expect_value(t, empty_handled, true)
+	testing.expect_value(t, empty_found, 0)
+	// Valued pointer lists take the invalid shape naming the
+	// rendered type.
+	pointer, pointer_error := artifact_pointer(artifact, int_type)
+	if !testing.expect_value(t, pointer_error, Error.None) || pointer == 0 {
+		return
+	}
+	other_diagnostics: aggregate_case
+	other_handled, other_found, other_error := check_composite_scalar(artifact, pointer, "P", whole, false, test_description(), context.allocator, other_diagnostics.messages[:], other_diagnostics.labels[:], other_diagnostics.text[:])
+	testing.expect_value(t, other_error, Error.None)
+	testing.expect_value(t, other_handled, true)
+	testing.expect_value(t, other_found, 1)
+	testing.expect_value(t, other_diagnostics.messages[0].code, "SEM027")
+	testing.expect_value(t, other_diagnostics.messages[0].message, "Invalid compound literal type '^int'")
+	testing.expect_value(t, other_diagnostics.messages[0].primary.start, u64(5))
+	testing.expect_value(t, other_diagnostics.messages[0].primary.end, u64(13))
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+composites_invalid_head :: proc(t: ^testing.T) {
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	span := source.Span{1, 37, 47}
+	diagnostics: aggregate_case
+	found, found_error := check_composite_invalid_head(span, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, found_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM027")
+	testing.expect_value(t, diagnostics.messages[0].message, "Illegal compound literal, invalid type cannot be used as a compound literal with fields")
+	testing.expect_value(t, diagnostics.messages[0].primary.start, u64(37))
+	testing.expect_value(t, diagnostics.messages[0].primary.end, u64(47))
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+composites_any_arity :: proc(t: ^testing.T) {
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	brace := source.Span{1, 40, 41}
+	excess := source.Span{1, 42, 43}
+	// Exact pairs conclude cleanly with no diagnostics.
+	even_diagnostics: aggregate_case
+	even_found, even_error := check_any_arity(2, brace, excess, even_diagnostics.messages[:], even_diagnostics.labels[:], even_diagnostics.text[:])
+	testing.expect_value(t, even_error, Error.None)
+	testing.expect_value(t, even_found, 0)
+	// Empty lists conclude cleanly with no diagnostics.
+	empty_diagnostics: aggregate_case
+	empty_found, empty_error := check_any_arity(0, brace, excess, empty_diagnostics.messages[:], empty_diagnostics.labels[:], empty_diagnostics.text[:])
+	testing.expect_value(t, empty_error, Error.None)
+	testing.expect_value(t, empty_found, 0)
+	// Short lists report the shortage at the brace point.
+	few_diagnostics: aggregate_case
+	few_found, few_error := check_any_arity(1, brace, excess, few_diagnostics.messages[:], few_diagnostics.labels[:], few_diagnostics.text[:])
+	testing.expect_value(t, few_error, Error.None)
+	testing.expect_value(t, few_found, 1)
+	testing.expect_value(t, few_diagnostics.messages[0].code, "SEM027")
+	testing.expect_value(t, few_diagnostics.messages[0].message, "Too few values in 'any' literal, expected 2, got 1")
+	testing.expect_value(t, few_diagnostics.messages[0].primary.start, u64(40))
+	testing.expect_value(t, few_diagnostics.messages[0].primary.end, u64(40))
+	// Long lists report at the first excess entry span.
+	many_diagnostics: aggregate_case
+	many_found, many_error := check_any_arity(3, brace, excess, many_diagnostics.messages[:], many_diagnostics.labels[:], many_diagnostics.text[:])
+	testing.expect_value(t, many_error, Error.None)
+	testing.expect_value(t, many_found, 1)
+	testing.expect_value(t, many_diagnostics.messages[0].message, "Too many values in 'any' literal, expected 2")
+	testing.expect_value(t, many_diagnostics.messages[0].primary.start, u64(42))
+	testing.expect_value(t, many_diagnostics.messages[0].primary.end, u64(43))
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+composites_any_slots :: proc(t: ^testing.T) {
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	int_type, _ := artifact_integer(artifact, true, 0)
+	pointer, _ := artifact_pointer(artifact, int_type)
+	typeid_type, _ := artifact_type(artifact, .Typeid)
+	one, _ := artifact_constant_integer(artifact, 0, "1")
+	if int_type == 0 || pointer == 0 || typeid_type == 0 || one == 0 {
+		return
+	}
+	span := source.Span{1, 42, 43}
+	// Pointers fit the rawptr slot and typeids the typeid slot.
+	clean_diagnostics: aggregate_case
+	clean_found, clean_error := check_any_slot(artifact, 0, Operand{type = pointer}, span, "p", "", test_description(), context.allocator, clean_diagnostics.messages[:], clean_diagnostics.labels[:], clean_diagnostics.text[:])
+	testing.expect_value(t, clean_error, Error.None)
+	testing.expect_value(t, clean_found, 0)
+	typed_diagnostics: aggregate_case
+	typed_found, typed_error := check_any_slot(artifact, 1, Operand{type = typeid_type}, span, "v", "", test_description(), context.allocator, typed_diagnostics.messages[:], typed_diagnostics.labels[:], typed_diagnostics.text[:])
+	testing.expect_value(t, typed_error, Error.None)
+	testing.expect_value(t, typed_found, 0)
+	// Typed mismatches take the assign shape naming the goal.
+	assign_diagnostics: aggregate_case
+	assign_found, assign_error := check_any_slot(artifact, 0, Operand{type = int_type}, span, "v", "", test_description(), context.allocator, assign_diagnostics.messages[:], assign_diagnostics.labels[:], assign_diagnostics.text[:])
+	testing.expect_value(t, assign_error, Error.None)
+	testing.expect_value(t, assign_found, 1)
+	testing.expect_value(t, assign_diagnostics.messages[0].code, "SEM027")
+	testing.expect_value(t, assign_diagnostics.messages[0].message, "Cannot assign value 'v' of type 'int' to 'rawptr' in an 'any' literal")
+	// Untyped constants take the `got` convert shape.
+	convert_diagnostics: aggregate_case
+	convert_found, convert_error := check_any_slot(artifact, 0, Operand{constant = one}, span, "1", "1", test_description(), context.allocator, convert_diagnostics.messages[:], convert_diagnostics.labels[:], convert_diagnostics.text[:])
+	testing.expect_value(t, convert_error, Error.None)
+	testing.expect_value(t, convert_found, 1)
+	testing.expect_value(t, convert_diagnostics.messages[0].message, "Cannot convert '1' to 'rawptr' from 'untyped integer', got 1")
+	// Mixture, unknown, and duplicate names take the any-named shapes.
+	mix_diagnostics: aggregate_case
+	mix_found, mix_error := check_any_mixture(span, mix_diagnostics.messages[:], mix_diagnostics.labels[:], mix_diagnostics.text[:])
+	testing.expect_value(t, mix_error, Error.None)
+	testing.expect_value(t, mix_found, 1)
+	testing.expect_value(t, mix_diagnostics.messages[0].message, "Mixture of 'field = value' and value elements in a 'any' literal is not allowed")
+	unknown_diagnostics: aggregate_case
+	unknown_found, unknown_error := check_any_field(span, "foo", false, unknown_diagnostics.messages[:], unknown_diagnostics.labels[:], unknown_diagnostics.text[:])
+	testing.expect_value(t, unknown_error, Error.None)
+	testing.expect_value(t, unknown_found, 1)
+	testing.expect_value(t, unknown_diagnostics.messages[0].message, "Unknown field 'foo' in 'any' literal")
+	duplicate_diagnostics: aggregate_case
+	duplicate_found, duplicate_error := check_any_field(span, "data", true, duplicate_diagnostics.messages[:], duplicate_diagnostics.labels[:], duplicate_diagnostics.text[:])
+	testing.expect_value(t, duplicate_error, Error.None)
+	testing.expect_value(t, duplicate_found, 1)
+	testing.expect_value(t, duplicate_diagnostics.messages[0].message, "Duplicate field 'data' in 'any' literal")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+composites_reject_new_kind_goals :: proc(t: ^testing.T) {
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	cstring_type, cstring_type_error := artifact_type(artifact, .CString)
+	typeid_type, typeid_type_error := artifact_type(artifact, .Typeid)
+	if !testing.expect_value(t, cstring_type_error, Error.None) || cstring_type == 0 {
+		return
+	}
+	if !testing.expect_value(t, typeid_type_error, Error.None) || typeid_type == 0 {
+		return
+	}
+	whole := source.Span{1, 5, 17}
+	// Valued cstring lists report the illegal shape naming the base.
+	cstring_diagnostics: aggregate_case
+	cstring_handled, cstring_found, cstring_error := check_composite_scalar(artifact, cstring_type, "cstring", whole, false, test_description(), context.allocator, cstring_diagnostics.messages[:], cstring_diagnostics.labels[:], cstring_diagnostics.text[:])
+	testing.expect_value(t, cstring_error, Error.None)
+	testing.expect_value(t, cstring_handled, true)
+	testing.expect_value(t, cstring_found, 1)
+	testing.expect_value(t, cstring_diagnostics.messages[0].code, "SEM027")
+	testing.expect_value(t, cstring_diagnostics.messages[0].message, "Illegal compound literal, cstring cannot be used as a compound literal with fields")
+	testing.expect_value(t, cstring_diagnostics.messages[0].primary.start, u64(5))
+	testing.expect_value(t, cstring_diagnostics.messages[0].primary.end, u64(17))
+	// Valued typeid lists name their own base the same way.
+	typeid_diagnostics: aggregate_case
+	typeid_handled, typeid_found, typeid_error := check_composite_scalar(artifact, typeid_type, "T", whole, false, test_description(), context.allocator, typeid_diagnostics.messages[:], typeid_diagnostics.labels[:], typeid_diagnostics.text[:])
+	testing.expect_value(t, typeid_error, Error.None)
+	testing.expect_value(t, typeid_handled, true)
+	testing.expect_value(t, typeid_found, 1)
+	testing.expect_value(t, typeid_diagnostics.messages[0].message, "Illegal compound literal, typeid cannot be used as a compound literal with fields")
+	// Empty lists conclude cleanly with no diagnostics.
+	empty_diagnostics: aggregate_case
+	empty_handled, empty_found, empty_error := check_composite_scalar(artifact, cstring_type, "cstring", whole, true, test_description(), context.allocator, empty_diagnostics.messages[:], empty_diagnostics.labels[:], empty_diagnostics.text[:])
+	testing.expect_value(t, empty_error, Error.None)
+	testing.expect_value(t, empty_handled, true)
+	testing.expect_value(t, empty_found, 0)
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}

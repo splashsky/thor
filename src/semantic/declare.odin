@@ -39,9 +39,19 @@ Declare_Value :: struct {
 	folded:   string,
 	name:     string,
 	poisoned: bool,
+	// The value's evaluation reported only undeclared names
+	// starting at its own position, or a bare use still does not
+	// resolve, so a constant follow-on would double-report the
+	// same failure.
+	only_undeclared: bool,
 	// The value is the `nil` literal, which carries no operand: it
 	// converts toward nilable goals and reports otherwise.
 	is_nil: bool,
+	// Invalid-type rendering (such as `^invalid type`) for values
+	// the driver evaluated to a type instead of a value: these
+	// skip conversion and report the assign-a-type shape. Empty
+	// for valid values.
+	invalid_text: string,
 }
 
 // Conversion-failure position: selects the `Cannot assign` tail,
@@ -113,9 +123,23 @@ check_declare :: proc(artifact: Artifact, names: []Declare_Name, declared: Type_
 			types_out[i] = declared
 			continue
 		}
+		if len(values[i].invalid_text) > 0 {
+			// Constant declarations never report assign-a-type:
+			// a constant type value aliases through the driver
+			// path, and anything else already reported at its
+			// own site, matching the reference.
+			if !is_const {
+				emit_invalid_type_decl(&state, values[i].span, values[i].invalid_text, names[i].name, declared == 0, scratch)
+			}
+			note_sibling_failure(&siblings, values[i].span, i)
+			types_out[i] = declared
+			continue
+		}
 		if values[i].poisoned {
 			note_sibling_failure(&siblings, values[i].span, i)
-			if is_const {
+			// Undeclared-only failures already concluded at the use;
+			// anything else keeps the invalid-declaration shape.
+			if is_const && !values[i].only_undeclared {
 				emit_invalid_decl(&state, values[i].span, values[i].spelling)
 			}
 			types_out[i] = declared
@@ -143,7 +167,7 @@ check_declare :: proc(artifact: Artifact, names: []Declare_Name, declared: Type_
 			if is_const && side.constant == 0 {
 				types_out[i] = 0
 				if declared != 0 && len(values[i].name) > 0 {
-					emit_const_assign(&state, names[i].span, values[i].name, assign_source_name(artifact, side, scratch), type_spelling_or(declared_spelling, artifact, declared, description))
+					emit_const_assign(&state, names[i].span, values[i].name, assign_source_name(artifact, side, description, scratch), type_spelling_or(declared_spelling, artifact, declared, description))
 				}
 				if !side_is_proc_value(artifact, side) {
 					emit_const_value(&state, values[i].span, values[i].spelling)
@@ -189,6 +213,8 @@ check_declare :: proc(artifact: Artifact, names: []Declare_Name, declared: Type_
 // operator validity, then converts, reusing the operator slice's
 // shift and string-concatenation rules.
 @(require_results)
+// Count mismatches locate the first target name, matching the
+// reference, rather than the whole assignment statement.
 check_assign :: proc(artifact: Artifact, targets: []Assign_Target, values: []Declare_Value, expands: bool, op: Assign_Op, op_span: source.Span, span: source.Span, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
 	state := name_check_state{messages = messages, labels = labels, text = text}
 	if op == .Invalid {
@@ -197,8 +223,9 @@ check_assign :: proc(artifact: Artifact, targets: []Assign_Target, values: []Dec
 	if len(targets) == 0 {
 		return drained(&state)
 	}
+	at := targets[0].span
 	if len(values) == 0 {
-		emit_count_mismatch(&state, span, len(targets), 0)
+		emit_count_mismatch(&state, at, len(targets), 0)
 		return drained(&state)
 	}
 	if op != .None && (len(targets) != 1 || len(values) != 1) {
@@ -213,7 +240,7 @@ check_assign :: proc(artifact: Artifact, targets: []Assign_Target, values: []Dec
 	for target, i in targets {
 		names[i] = Declare_Name{target.name, target.span}
 	}
-	bound := check_arity(&state, span, names, len(values), expands)
+	bound := check_arity(&state, at, names, len(values), expands)
 	data, data_error := artifact_data(artifact)
 	if data_error != .None {
 		return 0, data_error
@@ -228,6 +255,11 @@ check_assign :: proc(artifact: Artifact, targets: []Assign_Target, values: []Dec
 			continue
 		}
 		if sibling_suppressed(siblings, values[i].span, i) {
+			continue
+		}
+		if len(values[i].invalid_text) > 0 {
+			emit_invalid_type_assign(&state, values[i].span, values[i].invalid_text)
+			note_sibling_failure(&siblings, values[i].span, i)
 			continue
 		}
 		if values[i].poisoned {
@@ -298,11 +330,16 @@ convert_declare_value :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Ty
 		return true
 	}
 	if site == .Constant && len(value.name) > 0 {
-		emit_const_assign(state, name_span, value.name, assign_source_name(artifact, side, scratch), spelling)
+		emit_const_assign(state, name_span, value.name, assign_source_name(artifact, side, description, scratch), spelling)
 	}
 	if conversion.close_variant != 0 {
 		close_spelling := target_spelling(artifact, conversion.close_variant, description)
-		emit_declare_enum(state, value.span, value.spelling, close_spelling, conversion.source)
+		close_notes, close_notes_ok := compose_enum_suggest_notes(state, artifact, conversion.close_variant, side.class == .Untyped_String, scratch)
+		if !close_notes_ok {
+			state.exhausted = true
+			return false
+		}
+		emit_declare_enum(state, value.span, value.spelling, close_spelling, conversion.source, close_notes)
 		return false
 	}
 	if conversion.list_variants != nil {
@@ -317,7 +354,12 @@ convert_declare_value :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Ty
 		return false
 	case .Convert:
 		if goal_is_enum(artifact, goal) {
-			emit_declare_enum(state, value.span, value.spelling, spelling, conversion.source)
+			notes, notes_ok := compose_enum_suggest_notes(state, artifact, goal, side.class == .Untyped_String, scratch)
+			if !notes_ok {
+				state.exhausted = true
+				return false
+			}
+			emit_declare_enum(state, value.span, value.spelling, spelling, conversion.source, notes)
 			return false
 		}
 		if signed, bits, goal_ok := int_goal_bits(artifact, goal); goal_ok && side.class == .Untyped_Int {
@@ -327,7 +369,12 @@ convert_declare_value :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Ty
 		emit_declare_convert(state, value.span, value.spelling, spelling, conversion.source, declare_folded(value))
 		return false
 	case .Close:
-		emit_declare_enum(state, value.span, value.spelling, spelling, conversion.source)
+		close_notes, close_notes_ok := compose_enum_suggest_notes(state, artifact, goal, side.class == .Untyped_String, scratch)
+		if !close_notes_ok {
+			state.exhausted = true
+			return false
+		}
+		emit_declare_enum(state, value.span, value.spelling, spelling, conversion.source, close_notes)
 		return false
 	case .Assign:
 		note, note_ok := assign_cast_note(artifact, goal, side.type, state, spelling)
@@ -335,7 +382,7 @@ convert_declare_value :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Ty
 			state.exhausted = true
 			return false
 		}
-		emit_assign_value(state, value.span, value.spelling, assign_source_name(artifact, side, scratch), spelling, site, note)
+		emit_assign_value(state, value.span, value.spelling, assign_source_name(artifact, side, description, scratch), spelling, site, note, scratch)
 		return false
 	}
 	return false
@@ -468,7 +515,7 @@ check_compound_value :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Typ
 		return .None
 	}
 	if info.kind == .String {
-		emit_nonconstant_concat(state, op_span)
+		emit_nonconstant_concat(state, op_span, false)
 	}
 	return .None
 }
@@ -492,7 +539,7 @@ compound_domain_ok :: proc "contextless" (kind: Type_Kind, op: Assign_Op) -> boo
 		return op == .Add
 	case .Boolean, .Bit_Set:
 		return op == .Bit_And || op == .Bit_Or
-	case .Invalid, .Void, .Alias, .Distinct, .Poly, .Pointer, .Slice, .Array, .Map, .Struct, .Union, .Enum, .Proc:
+	case .Invalid, .Void, .Alias, .Distinct, .Poly, .Pointer, .Multi_Pointer, .Slice, .Array, .Map, .Struct, .Union, .Enum, .Proc, .Any, .CString, .Typeid:
 		return false
 	}
 	return false
@@ -596,7 +643,7 @@ emit_missing_expression :: proc(state: ^name_check_state, span: source.Span, nam
 }
 
 @(private="package")
-emit_assign_value :: proc(state: ^name_check_state, span: source.Span, spelling, source, goal: string, site: Declare_Site, note: string) {
+emit_assign_value :: proc(state: ^name_check_state, span: source.Span, spelling, source, goal: string, site: Declare_Site, note: string, scratch: mem.Allocator) {
 	tail := " in assignment"
 	switch site {
 	case .Variable:
@@ -613,8 +660,12 @@ emit_assign_value :: proc(state: ^name_check_state, span: source.Span, spelling,
 	}
 	notes: []string
 	if len(note) > 0 {
-		fixed := [1]string{note}
-		notes = fixed[:]
+		owned, own_ok := own_note(note, scratch)
+		if !own_ok {
+			state.exhausted = true
+			return
+		}
+		notes = owned
 	}
 	append_message(state, diagnostic.Message{"SEM016", .Error, span, message, nil, notes, "Convert the value to the target type explicitly."})
 }
@@ -692,13 +743,13 @@ compose_const_assign :: proc(state: ^name_check_state, name, source, goal: strin
 }
 
 @(private="package")
-emit_declare_enum :: proc(state: ^name_check_state, span: source.Span, spelling, goal, source: string) {
+emit_declare_enum :: proc(state: ^name_check_state, span: source.Span, spelling, goal, source: string, notes: []string) {
 	message, message_ok := compose_convert(state, spelling, goal, source)
 	if !message_ok {
 		state.exhausted = true
 		return
 	}
-	append_message(state, diagnostic.Message{"SEM016", .Error, span, message, nil, nil, "Convert the value to the target type explicitly."})
+	append_message(state, diagnostic.Message{"SEM016", .Error, span, message, nil, notes, "Convert the value to the target type explicitly."})
 }
 
 @(private="package")
@@ -783,22 +834,63 @@ compose_truncated_value :: proc(state: ^name_check_state, spelling, goal, shown:
 // Integer overflow of an untyped constant toward an integer goal:
 // the numeric shape with the violated bound. The reference always
 // words the detail as the maximum, even when the minimum bound is
-// the violated one.
+// the violated one, except a negative value toward an unsigned
+// goal, which takes the negative note with the wrapped suggestion
+// when it sits below the maximum instead.
 @(private="package")
 emit_numeric_overflow :: proc(state: ^name_check_state, span: source.Span, value: Declare_Value, goal: string, signed: bool, bits: u16, scratch: mem.Allocator) {
 	first := declare_folded(value)
+	if !signed && is_negative(first) {
+		emit_negative_overflow(state, span, first, value.spelling, goal, bits, scratch)
+		return
+	}
+	head, head_ok := compose_numeric_head(state, first, value.spelling, goal)
 	digits: [32]u8
 	bound, bound_ok := render_int_bound(signed, bits, is_negative(first), digits[:])
-	if !bound_ok {
+	note, note_ok := compose_numeric_bound_note(state, goal, bound)
+	notes, notes_ok := own_note(note, scratch)
+	if !head_ok || !bound_ok || !note_ok || !notes_ok {
 		state.exhausted = true
 		return
 	}
-	message, message_ok := compose_numeric_overflow(state, first, value.spelling, goal, bound)
-	if !message_ok {
+	append_message(state, diagnostic.Message{"SEM016", .Error, span, head, nil, notes, "Pick a value the target type can represent."})
+}
+
+// Negative constant toward an unsigned goal: the numeric head
+// with the negative note, plus the wrapped `~T(N)` suggestion
+// from the shared complement rule when the magnitude sits below
+// the maximum. Continuation lines travel in notes so structured
+// renderers can join them verbatim.
+@(private="package")
+emit_negative_overflow :: proc(state: ^name_check_state, span: source.Span, first, spelling, goal: string, bits: u16, scratch: mem.Allocator) {
+	head, head_ok := compose_numeric_head(state, first, spelling, goal)
+	negative, negative_ok := compose_message(state, "\tA negative value cannot be represented by the unsigned integer type '", goal, "'")
+	if !head_ok || !negative_ok {
 		state.exhausted = true
 		return
 	}
-	append_message(state, diagnostic.Message{"SEM016", .Error, span, message, nil, nil, "Pick a value the target type can represent."})
+	complement: [32]u8
+	if suggest, suggest_ok := cast_complement_text(first[1:], bits, complement[:]); suggest_ok {
+		parens, parens_ok := compose_message(state, "(", suggest, ")")
+		hint, hint_ok := compose_message(state, "\tSuggestion: ~", goal, parens)
+		if !parens_ok || !hint_ok {
+			state.exhausted = true
+			return
+		}
+		notes, notes_ok := own_notes(negative, hint, scratch)
+		if !notes_ok {
+			state.exhausted = true
+			return
+		}
+		append_message(state, diagnostic.Message{"SEM016", .Error, span, head, nil, notes, "Pick a value the target type can represent."})
+		return
+	}
+	notes, notes_ok := own_note(negative, scratch)
+	if !notes_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM016", .Error, span, head, nil, notes, "Pick a value the target type can represent."})
 }
 
 @(private="package", require_results)
@@ -846,14 +938,12 @@ render_int_bound :: proc(signed: bool, bits: u16, minimum: bool, digits: []u8) -
 }
 
 @(private="package", require_results)
-compose_numeric_overflow :: proc(state: ^name_check_state, first, spelling, goal, bound: string) -> (string, bool) {
+compose_numeric_head :: proc(state: ^name_check_state, first, spelling, goal: string) -> (string, bool) {
 	before := "Cannot convert numeric value '"
 	middle := "' from '"
 	between := "' to '"
-	domain := "' from 'untyped integer'\n\tThe maximum value that can be represented by '"
-	tail := "' is '"
-	after := "'"
-	need := len(before) + len(first) + len(middle) + len(spelling) + len(between) + len(goal) + len(domain) + len(goal) + len(tail) + len(bound) + len(after)
+	after := "' from 'untyped integer'"
+	need := len(before) + len(first) + len(middle) + len(spelling) + len(between) + len(goal) + len(after)
 	if state.text_used + need > len(state.text) {
 		return "", false
 	}
@@ -870,18 +960,21 @@ compose_numeric_overflow :: proc(state: ^name_check_state, first, spelling, goal
 	at += len(between)
 	copy(state.text[at:], goal)
 	at += len(goal)
-	copy(state.text[at:], domain)
-	at += len(domain)
-	copy(state.text[at:], goal)
-	at += len(goal)
-	copy(state.text[at:], tail)
-	at += len(tail)
-	copy(state.text[at:], bound)
-	at += len(bound)
 	copy(state.text[at:], after)
 	at += len(after)
 	state.text_used = at
 	return string(state.text[at - need:at]), true
+}
+
+@(private="package", require_results)
+compose_numeric_bound_note :: proc(state: ^name_check_state, goal, bound: string) -> (string, bool) {
+	tail, tail_ok := compose_message(state, "' is '", bound, "'")
+	head, head_ok := compose_message(state, "The maximum value that can be represented by '", goal, tail)
+	line, line_ok := compose_message(state, "\t", head, "")
+	if !tail_ok || !head_ok || !line_ok {
+		return "", false
+	}
+	return line, true
 }
 
 // Reports a union conversion failure: the conversion head with the
@@ -1019,6 +1112,71 @@ emit_invalid_decl :: proc(state: ^name_check_state, span: source.Span, spelling:
 		return
 	}
 	append_message(state, diagnostic.Message{"SEM016", .Error, span, message, nil, nil, "Give the declaration a valid value."})
+}
+
+// Reports one invalid-type declaration value: the driver evaluated
+// a type where a value belongs, so conversion never runs and the
+// name keeps its declared type. Inferred declarations also carry
+// the inference note naming the variable, matching the reference;
+// annotated and constant declarations never do.
+@(private="package")
+emit_invalid_type_decl :: proc(state: ^name_check_state, span: source.Span, rendered, name: string, infer_note: bool, scratch: mem.Allocator) {
+	message, message_ok := compose_invalid_type_decl(state, rendered, name)
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	notes: []string
+	if infer_note && len(name) > 0 {
+		note, note_ok := compose_message(state, "\tThe type of the variable '", name, "' cannot be inferred as a type and does not have a default type")
+		if !note_ok {
+			state.exhausted = true
+			return
+		}
+		owned, own_ok := own_note(note, scratch)
+		if !own_ok {
+			state.exhausted = true
+			return
+		}
+		notes = owned
+	}
+	append_message(state, diagnostic.Message{"SEM016", .Error, span, message, nil, notes, "Use a value instead of a type."})
+}
+
+@(private="package", require_results)
+compose_invalid_type_decl :: proc(state: ^name_check_state, rendered, name: string) -> (string, bool) {
+	before := "Cannot assign a type '"
+	middle := "' to variable '"
+	after := "'"
+	need := len(before) + len(rendered) + len(middle) + len(name) + len(after)
+	if state.text_used + need > len(state.text) {
+		return "", false
+	}
+	at := state.text_used
+	copy(state.text[at:], before)
+	at += len(before)
+	copy(state.text[at:], rendered)
+	at += len(rendered)
+	copy(state.text[at:], middle)
+	at += len(middle)
+	copy(state.text[at:], name)
+	at += len(name)
+	copy(state.text[at:], after)
+	at += len(after)
+	state.text_used = at
+	return string(state.text[at - need:at]), true
+}
+
+// Reports one invalid-type assignment value with the assignment
+// tail instead of the declaration one.
+@(private="package")
+emit_invalid_type_assign :: proc(state: ^name_check_state, span: source.Span, rendered: string) {
+	message, message_ok := compose_message(state, "Cannot assign '", rendered, "', a type, to assignment")
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM016", .Error, span, message, nil, nil, "Use a value instead of a type."})
 }
 
 @(private="package")

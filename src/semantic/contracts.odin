@@ -36,10 +36,14 @@ Symbol_Kind :: enum {
 
 // Default value of one procedure parameter for call checking: the
 // declaration checker records the constant, and calls fill missing
-// trailing arguments from it.
+// trailing arguments from it. The written default spelling rides
+// along as pool text for candidate signatures, which render
+// defaults verbatim; an empty spelling renders nothing.
 Symbol_Default :: struct {
-	symbol: Symbol_ID,
-	value:  Constant_ID,
+	symbol:   Symbol_ID,
+	value:    Constant_ID,
+	text_off: u32,
+	text_len: u32,
 }
 
 // One member of a procedure group for overload resolution. Members
@@ -66,6 +70,10 @@ Type_Kind :: enum {
 	Alias,
 	Distinct,
 	Pointer,
+	// Multi-pointer `[^]T`: dereferencing one is an error (index
+	// `mp[0]` instead) while indexing, nilability, and rendering
+	// follow the slice/pointer rules at each use site.
+	Multi_Pointer,
 	Slice,
 	Array,
 	Map,
@@ -74,6 +82,19 @@ Type_Kind :: enum {
 	Enum,
 	Bit_Set,
 	String,
+	// `any` holds any value with its runtime type tag; it is not
+	// simply comparable, so comparisons name it in the
+	// incomparable shape while arithmetic keeps the mismatch.
+	Any,
+	// `cstring` is a read-only nil-terminated string pointer:
+	// comparisons against untyped string literals conclude
+	// cleanly, while `+` with a literal takes the non-constant
+	// concatenation shape. It classifies as `.Other`, never as
+	// a string side, so concat folding stays string-only.
+	CString,
+	// `typeid` names a type identity value: same-spelling
+	// equality concludes cleanly, distinct spellings mismatch.
+	Typeid,
 	Proc,
 	Poly,
 }

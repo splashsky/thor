@@ -10,19 +10,25 @@ import "core:mem"
 // constant representability enforced; transmutes reinterpret bits
 // between equal-sized types and never fold. Construction failures
 // return Errors; language violations report SEM013 (cast) and SEM014
-// (transmute) into caller buffers. Result types without names render
-// as builtin spellings where known and "the operand type" otherwise.
+// (transmute) into caller buffers. Conversion calls (`T(v)`) check
+// through the same cast with driver-supplied source spellings, so
+// heads quote the written value while notes quote canonical texts.
+// Goal types render nominally (`MyInt`, `Color`) with builtin
+// spellings where known and "the operand type" otherwise.
 
 // Casts a value to a resolved target type. Identical types pass
 // through; numeric casts convert with constant bounds enforced, bools
 // convert only from bools and non-constant integers, strings convert
 // only from strings and u8 slices, enums convert through their base,
-// and pointers convert only through unsigned pointer-sized integers
-// (structurally: the nominal `uintptr` has no registry yet, so `uint`
-// passes too). Constant results fold when representable; everything
-// else answers the target type alone.
+// distinct bindings convert through their base domain keeping the
+// nominal spelling, and pointers convert only through unsigned
+// pointer-sized integers (structurally: the nominal `uintptr` has no
+// registry yet, so `uint` passes too). Constant results fold when
+// representable; everything else answers the target type alone. A
+// non-empty spelling quotes the written source value in the head
+// (conversion calls); empty spellings quote the canonical value.
 @(require_results)
-check_cast :: proc(artifact: Artifact, goal: Type_ID, value: Operand, span: source.Span, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (result: Operand, diagnostics: int, error: Error) {
+check_cast :: proc(artifact: Artifact, goal: Type_ID, value: Operand, spelling: string, span: source.Span, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (result: Operand, diagnostics: int, error: Error) {
 	state := name_check_state{messages = messages, labels = labels, text = text}
 	if goal == 0 {
 		return {}, state.diagnostics, .Invalid_Type
@@ -47,49 +53,188 @@ check_cast :: proc(artifact: Artifact, goal: Type_ID, value: Operand, span: sour
 		if equal {
 			return Operand{type = goal, constant = side.constant}, drained(&state)
 		}
+		// Distinct types convert explicitly with their base in both
+		// directions: distinct sources toward their base goal and
+		// base sources toward their distinct goal conclude cleanly.
+		source_base, source_ok := unwrap_distinct(artifact, side.type)
+		if source_ok && source_base != 0 {
+			base_equal, base_error := types_equal(artifact, source_base, canonical)
+			if base_error != .None {
+				return {}, state.diagnostics, base_error
+			}
+			if base_equal {
+				return Operand{type = goal, constant = side.constant}, drained(&state)
+			}
+		}
+		goal_base, goal_ok := unwrap_distinct(artifact, canonical)
+		if goal_ok && goal_base != 0 {
+			base_equal, base_error := types_equal(artifact, side.type, goal_base)
+			if base_error != .None {
+				return {}, state.diagnostics, base_error
+			}
+			if base_equal {
+				return Operand{type = goal, constant = side.constant}, drained(&state)
+			}
+		}
+	}
+	target_name := cast_goal_spelling(artifact, goal, description, scratch)
+	shown := spelling
+	if len(shown) == 0 {
+		shown_value, shown_ok := cast_value(side, scratch)
+		if !shown_ok {
+			state.exhausted = true
+			return {}, state.diagnostics, .None
+		}
+		shown = shown_value
+	} else {
+		quoted, quoted_ok := quote_cast_spelling(shown, scratch)
+		if !quoted_ok {
+			state.exhausted = true
+			return {}, state.diagnostics, .None
+		}
+		shown = quoted
+	}
+	// `any` sources convert only toward `any` goals (handled by the
+	// same-type rule above): every other goal fails head-only naming
+	// the source `any`, since the dynamic value has no static shape
+	// to convert.
+	if side.type != 0 {
+		source_info, source_error := type_info(artifact, side.type)
+		if source_error != .None {
+			return {}, state.diagnostics, source_error
+		}
+		if source_info.kind == .Any {
+			message, message_ok := compose_cast_failed(&state, shown, target_name, "any")
+			if !message_ok {
+				state.exhausted = true
+				return {}, state.diagnostics, .None
+			}
+			append_message(&state, diagnostic.Message{"SEM013", .Error, span, message, nil, nil, "Convert the value to a compatible type first."})
+			return {}, drained(&state)
+		}
 	}
 	switch info.kind {
 	case .Integer:
-		return cast_to_integer(artifact, goal, info.signed, info.bits, side, span, description, scratch, &state)
+		return cast_to_integer(artifact, goal, info.signed, info.bits, side, target_name, shown, Cast_Note_Rule{mode = .Integer, signed = info.signed, bits = info.bits}, span, description, scratch, &state)
 	case .Float:
-		return cast_to_float(artifact, goal, info.bits, side, span, description, scratch, &state)
+		return cast_to_float(artifact, goal, info.bits, side, target_name, shown, Cast_Note_Rule{mode = .Float, bits = info.bits}, span, description, scratch, &state)
 	case .Boolean:
-		return cast_to_boolean(artifact, goal, side, span, scratch, &state)
+		return cast_to_boolean(artifact, goal, side, target_name, shown, Cast_Note_Rule{mode = .Bool}, span, scratch, &state)
 	case .String:
-		return cast_to_string(artifact, goal, side, span, scratch, &state)
+		return cast_to_string(artifact, goal, side, target_name, shown, Cast_Note_Rule{mode = .String}, span, scratch, &state)
 	case .Enum:
 		base, base_error := enum_base_info(artifact, info)
 		if base_error != .None {
 			return {}, state.diagnostics, base_error
 		}
-		return cast_to_integer(artifact, goal, base.signed, base.bits, side, span, description, scratch, &state)
+		return cast_to_integer(artifact, goal, base.signed, base.bits, side, target_name, shown, Cast_Note_Rule{mode = .Enum, signed = base.signed, bits = base.bits}, span, description, scratch, &state)
+	case .Distinct:
+		return cast_distinct(artifact, goal, canonical, side, target_name, shown, span, description, scratch, &state)
 	case .Pointer:
-		return cast_to_pointer(artifact, goal, side, span, scratch, &state)
-	case .Void, .Alias, .Distinct, .Poly, .Slice, .Array, .Map, .Struct, .Union, .Bit_Set, .Proc, .Invalid:
-		emit_cast_failed(&state, span, side, target_spelling(artifact, goal, description), scratch)
+		return cast_to_pointer(artifact, goal, side, "the operand type", shown, Cast_Note_Rule{}, span, scratch, &state)
+	case .CString:
+		return cast_to_cstring(artifact, goal, side, target_name, shown, span, scratch, &state)
+	// Multi-pointer casts fail closed: no bit rule models them,
+	// so they report like every other unsupported cast goal, with
+	// the cannot note naming the canonical value.
+	case .Void, .Alias, .Poly, .Multi_Pointer, .Slice, .Array, .Map, .Struct, .Union, .Bit_Set, .Proc, .Any, .Typeid, .Invalid:
+		emit_cast_failed(&state, span, side, shown, target_name, Cast_Note_Rule{mode = .Other}, scratch)
 		return {}, drained(&state)
 	}
 	return {}, drained(&state)
 }
 
+// Casts toward a distinct binding through its base domain while the
+// head and notes keep the nominal spelling: integers take the full
+// integer notes, enums the enum notes, floats, booleans, and strings
+// theirs, and anything else fails with the nominal cannot note.
+// Chained bindings unwrap to the first non-distinct base.
+@(private="package", require_results)
+cast_distinct :: proc(artifact: Artifact, goal, canonical: Type_ID, side: Side, target_name, shown: string, span: source.Span, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (Operand, int, Error) {
+	base := canonical
+	for i in 0..=8 {
+		base_info, base_error := type_info(artifact, base)
+		if base_error != .None {
+			return {}, state.diagnostics, base_error
+		}
+		if base_info.kind != .Distinct {
+			break
+		}
+		if base_info.elem_a == 0 {
+			return {}, state.diagnostics, .Dangling_Reference
+		}
+		base = base_info.elem_a
+		_ = i
+	}
+	base_info, base_error := type_info(artifact, base)
+	if base_error != .None {
+		return {}, state.diagnostics, base_error
+	}
+	switch base_info.kind {
+	case .Integer:
+		return cast_to_integer(artifact, goal, base_info.signed, base_info.bits, side, target_name, shown, Cast_Note_Rule{mode = .Integer, signed = base_info.signed, bits = base_info.bits}, span, description, scratch, state)
+	case .Float:
+		return cast_to_float(artifact, goal, base_info.bits, side, target_name, shown, Cast_Note_Rule{mode = .Float, bits = base_info.bits}, span, description, scratch, state)
+	case .Boolean:
+		return cast_to_boolean(artifact, goal, side, target_name, shown, Cast_Note_Rule{mode = .Bool}, span, scratch, state)
+	case .String:
+		return cast_to_string(artifact, goal, side, target_name, shown, Cast_Note_Rule{mode = .String}, span, scratch, state)
+	case .Enum:
+		enum_base, enum_error := enum_base_info(artifact, base_info)
+		if enum_error != .None {
+			return {}, state.diagnostics, enum_error
+		}
+		return cast_to_integer(artifact, goal, enum_base.signed, enum_base.bits, side, target_name, shown, Cast_Note_Rule{mode = .Enum, signed = enum_base.signed, bits = enum_base.bits}, span, description, scratch, state)
+	case .Pointer:
+		return cast_to_pointer(artifact, goal, side, "the operand type", shown, Cast_Note_Rule{}, span, scratch, state)
+	case .Void, .Alias, .Distinct, .Poly, .Multi_Pointer, .Slice, .Array, .Map, .Struct, .Union, .Bit_Set, .Proc, .Any, .CString, .Typeid, .Invalid:
+		emit_cast_failed(state, span, side, shown, target_name, Cast_Note_Rule{mode = .Other}, scratch)
+		return {}, drained(state)
+	}
+	return {}, drained(state)
+}
+
 // Reinterprets the bits of a typed value as the target type. Both
 // sides need sizes from explicit extents with fat-pointer headers for
-// strings and slices; mismatched sizes fail naming both byte counts,
-// and untyped values fail outright. Transmutes never fold.
+// strings, slices, and `any`; mismatched sizes fail in the reference
+// spelling naming the written operand and both byte counts, and
+// untyped values fail outright. Transmutes never fold.
 @(require_results)
-check_transmute :: proc(artifact: Artifact, goal: Type_ID, value: Operand, prims: Primitive_Extents, span: source.Span, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (result: Operand, diagnostics: int, error: Error) {
+check_transmute :: proc(artifact: Artifact, goal: Type_ID, value: Operand, spelling: string, prims: Primitive_Extents, span: source.Span, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (result: Operand, diagnostics: int, error: Error) {
 	state := name_check_state{messages = messages, labels = labels, text = text}
-	_ = scratch
 	if goal == 0 {
 		return {}, state.diagnostics, .Invalid_Type
 	}
 	side, side_error := classify(artifact, value, description)
 	if side_error != .None {
+		// The driver sends the empty operand only for `nil`, which
+		// the reference reports through the untyped shape naming
+		// the written spelling.
+		if side_error == .Invalid_Value && value == (Operand{}) {
+			emit_transmute_untyped(&state, span, spelling)
+			return {}, drained(&state)
+		}
 		return {}, state.diagnostics, side_error
 	}
 	if side.type == 0 {
 		emit_transmute_untyped(&state, span, side.text)
 		return {}, drained(&state)
+	}
+	shown := spelling
+	if len(shown) == 0 {
+		shown_value, shown_ok := cast_value(side, scratch)
+		if !shown_ok {
+			state.exhausted = true
+			return {}, state.diagnostics, .None
+		}
+		shown = shown_value
+	} else {
+		quoted, quoted_ok := quote_cast_spelling(shown, scratch)
+		if !quoted_ok {
+			state.exhausted = true
+			return {}, state.diagnostics, .None
+		}
+		shown = quoted
 	}
 	from_size, from_error := transmute_size(artifact, side.type, prims, description)
 	if from_error != .None {
@@ -100,7 +245,7 @@ check_transmute :: proc(artifact: Artifact, goal: Type_ID, value: Operand, prims
 		return {}, state.diagnostics, to_error
 	}
 	if from_size != to_size {
-		emit_transmute_size(&state, span, from_size, to_size)
+		emit_transmute_size(&state, span, shown, cast_goal_spelling(artifact, goal, description, scratch), from_size, to_size)
 		return {}, drained(&state)
 	}
 	return Operand{type = goal}, drained(&state)
@@ -111,10 +256,9 @@ check_transmute :: proc(artifact: Artifact, goal: Type_ID, value: Operand, prims
 // rationals and float bits truncate-fail, booleans fold to 1 and 0,
 // and non-constant numerics pass for runtime conversion.
 @(private="package", require_results)
-cast_to_integer :: proc(artifact: Artifact, goal: Type_ID, signed: bool, bits: u16, side: Side, span: source.Span, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (Operand, int, Error) {
-	target_name := target_spelling(artifact, goal, description)
+cast_to_integer :: proc(artifact: Artifact, goal: Type_ID, signed: bool, bits: u16, side: Side, target_name, shown: string, rule: Cast_Note_Rule, span: source.Span, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (Operand, int, Error) {
 	if side.has_fp {
-		return cast_float_bits_to_integer(artifact, goal, side, span, description, scratch, state)
+		return cast_float_bits_to_integer(artifact, goal, side, target_name, shown, rule, span, description, scratch, state)
 	}
 	if side.type != 0 {
 		source, source_error := type_identity(artifact, side.type)
@@ -129,7 +273,7 @@ cast_to_integer :: proc(artifact: Artifact, goal: Type_ID, signed: bool, bits: u
 			if !signed && bits == 0 {
 				return Operand{type = goal}, drained(state)
 			}
-			emit_cast_failed(state, span, side, target_name, scratch)
+			emit_cast_failed(state, span, side, shown, target_name, rule, scratch)
 			return {}, drained(state)
 		}
 	}
@@ -140,7 +284,7 @@ cast_to_integer :: proc(artifact: Artifact, goal: Type_ID, signed: bool, bits: u
 		}
 		_, value_error := const_to_integer(side.text, signed, bits, description, scratch)
 		if value_error == .Overflow {
-			emit_cast_failed(state, span, side, target_name, scratch)
+			emit_cast_failed(state, span, side, shown, target_name, rule, scratch)
 			return {}, drained(state)
 		}
 		if value_error != .None {
@@ -156,8 +300,25 @@ cast_to_integer :: proc(artifact: Artifact, goal: Type_ID, signed: bool, bits: u
 			return Operand{type = goal}, drained(state)
 		}
 		_, value_error := const_to_integer(side.text, signed, bits, description, scratch)
-		if value_error == .Truncates || value_error == .Overflow {
-			emit_cast_failed(state, span, side, target_name, scratch)
+		if value_error == .Truncates {
+			// Truly fractional values render through the truncation
+			// renderer with no bound notes.
+			rendered, render_error := render_cast_truncation(side.text, scratch)
+			if render_error != .None {
+				return {}, state.diagnostics, render_error
+			}
+			emit_cast_truncated(state, span, shown, rendered, side.text, target_name, domain_name(side), rule, false, scratch)
+			return {}, drained(state)
+		}
+		if value_error == .Overflow {
+			// Whole pairs (`1500/1` from `1.5e3`) name the reduced
+			// integer in truncation form with the integer notes;
+			// anything else fails with the cannot shape.
+			if whole, whole_error := const_whole_pair(side.text, scratch); whole_error == .None {
+				emit_cast_truncated(state, span, shown, whole, side.text, target_name, domain_name(side), rule, true, scratch)
+				return {}, drained(state)
+			}
+			emit_cast_failed(state, span, side, shown, target_name, rule, scratch)
 			return {}, drained(state)
 		}
 		if value_error != .None {
@@ -191,23 +352,26 @@ cast_to_integer :: proc(artifact: Artifact, goal: Type_ID, signed: bool, bits: u
 		}
 		return Operand{type = goal, constant = recorded}, drained(state)
 	case .Untyped_String, .String, .Bit_Set, .Other, .Invalid, .Untyped_Nil:
-		emit_cast_failed(state, span, side, target_name, scratch)
+		emit_cast_failed(state, span, side, shown, target_name, rule, scratch)
 		return {}, drained(state)
 	}
 	return Operand{type = goal}, drained(state)
 }
 
 // Casts float-bits constants into an integer target: NaN and infinities
-// fail, finite values convert exactly with fractionals rejected.
+// fail, finite values convert exactly with fractionals rejected. The
+// truncation note carries our exact decimal expansion; the reference
+// prints unrelated text here (probed), so this shape stays a
+// documented delta.
 @(private="package", require_results)
-cast_float_bits_to_integer :: proc(artifact: Artifact, goal: Type_ID, side: Side, span: source.Span, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (Operand, int, Error) {
-	target_name := target_spelling(artifact, goal, description)
+cast_float_bits_to_integer :: proc(artifact: Artifact, goal: Type_ID, side: Side, target_name, shown: string, rule: Cast_Note_Rule, span: source.Span, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (Operand, int, Error) {
+	_ = description
 	class, _, class_error := const_float_classify(side.fp_bits, side.fp_width)
 	if class_error != .None {
 		return {}, state.diagnostics, class_error
 	}
 	if class == .Nan || class == .Inf {
-		emit_cast_failed(state, span, side, target_name, scratch)
+		emit_cast_failed(state, span, side, shown, target_name, rule, scratch)
 		return {}, drained(state)
 	}
 	decoded := make([]u8, 1024, scratch)
@@ -217,7 +381,12 @@ cast_float_bits_to_integer :: proc(artifact: Artifact, goal: Type_ID, side: Side
 	}
 	text, text_error := float_bits_to_integer(side.fp_bits, side.fp_width, decoded, scratch)
 	if text_error == .Truncates {
-		emit_cast_failed(state, span, side, target_name, scratch)
+		exact, exact_ok := convert_value(side, scratch)
+		if !exact_ok {
+			state.exhausted = true
+			return {}, drained(state)
+		}
+		emit_cast_decoded(state, span, shown, exact, target_name, domain_name(side), scratch)
 		return {}, drained(state)
 	}
 	if text_error != .None {
@@ -235,10 +404,9 @@ cast_float_bits_to_integer :: proc(artifact: Artifact, goal: Type_ID, side: Side
 // across widths with NaN and infinities preserved. Non-constant
 // numerics pass for runtime conversion.
 @(private="package", require_results)
-cast_to_float :: proc(artifact: Artifact, goal: Type_ID, bits: u16, side: Side, span: source.Span, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (Operand, int, Error) {
-	target_name := target_spelling(artifact, goal, description)
+cast_to_float :: proc(artifact: Artifact, goal: Type_ID, bits: u16, side: Side, target_name, shown: string, rule: Cast_Note_Rule, span: source.Span, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (Operand, int, Error) {
 	if side.has_fp {
-		return cast_float_bits_to_float(artifact, goal, bits, side, span, description, scratch, state)
+		return cast_float_bits_to_float(artifact, goal, bits, side, target_name, shown, rule, span, description, scratch, state)
 	}
 	switch side.class {
 	case .Untyped_Int, .Untyped_Float, .Integer, .Float, .Enum:
@@ -247,7 +415,7 @@ cast_to_float :: proc(artifact: Artifact, goal: Type_ID, bits: u16, side: Side, 
 		}
 		payload, payload_error := const_to_float(side.text, bits, scratch)
 		if payload_error == .Overflow {
-			emit_cast_failed(state, span, side, target_name, scratch)
+			emit_cast_failed(state, span, side, shown, target_name, rule, scratch)
 			return {}, drained(state)
 		}
 		if payload_error != .None {
@@ -259,7 +427,7 @@ cast_to_float :: proc(artifact: Artifact, goal: Type_ID, bits: u16, side: Side, 
 		}
 		return Operand{type = goal, constant = recorded}, drained(state)
 	case .Untyped_Bool, .Bool, .Untyped_String, .String, .Bit_Set, .Other, .Invalid, .Untyped_Nil:
-		emit_cast_failed(state, span, side, target_name, scratch)
+		emit_cast_failed(state, span, side, shown, target_name, rule, scratch)
 		return {}, drained(state)
 	}
 	return Operand{type = goal}, drained(state)
@@ -268,7 +436,7 @@ cast_to_float :: proc(artifact: Artifact, goal: Type_ID, bits: u16, side: Side, 
 // Re-rounds float bits into a new width, preserving NaN and infinities
 // and folding same-width values by copying the payload.
 @(private="package", require_results)
-cast_float_bits_to_float :: proc(artifact: Artifact, goal: Type_ID, bits: u16, side: Side, span: source.Span, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (Operand, int, Error) {
+cast_float_bits_to_float :: proc(artifact: Artifact, goal: Type_ID, bits: u16, side: Side, target_name, shown: string, rule: Cast_Note_Rule, span: source.Span, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (Operand, int, Error) {
 	if side.fp_width == bits {
 		recorded, recorded_error := artifact_constant_bits(artifact, goal, bits, side.fp_bits)
 		if recorded_error != .None {
@@ -303,10 +471,9 @@ cast_float_bits_to_float :: proc(artifact: Artifact, goal: Type_ID, bits: u16, s
 		if exact_error != .None {
 			return {}, state.diagnostics, exact_error
 		}
-		target_name := target_spelling(artifact, goal, description)
 		rounded, rounded_error := const_to_float(exact, bits, scratch)
 		if rounded_error == .Overflow {
-			emit_cast_failed(state, span, side, target_name, scratch)
+			emit_cast_failed(state, span, side, shown, target_name, rule, scratch)
 			return {}, drained(state)
 		}
 		if rounded_error != .None {
@@ -325,9 +492,9 @@ cast_float_bits_to_float :: proc(artifact: Artifact, goal: Type_ID, bits: u16, s
 // pass for runtime truth, and integer constants always fail, even 0
 // and 1. Everything else fails outright.
 @(private="package", require_results)
-cast_to_boolean :: proc(artifact: Artifact, goal: Type_ID, side: Side, span: source.Span, scratch: mem.Allocator, state: ^name_check_state) -> (Operand, int, Error) {
+cast_to_boolean :: proc(artifact: Artifact, goal: Type_ID, side: Side, target_name, shown: string, rule: Cast_Note_Rule, span: source.Span, scratch: mem.Allocator, state: ^name_check_state) -> (Operand, int, Error) {
 	if side.has_fp {
-		emit_cast_failed(state, span, side, "bool", scratch)
+		emit_cast_failed(state, span, side, shown, target_name, rule, scratch)
 		return {}, drained(state)
 	}
 	switch side.class {
@@ -344,10 +511,10 @@ cast_to_boolean :: proc(artifact: Artifact, goal: Type_ID, side: Side, span: sou
 		if !side.has_text {
 			return Operand{type = goal}, drained(state)
 		}
-		emit_cast_failed(state, span, side, "bool", scratch)
+		emit_cast_failed(state, span, side, shown, target_name, rule, scratch)
 		return {}, drained(state)
 	case .Untyped_Float, .Float, .Untyped_String, .String, .Bit_Set, .Other, .Invalid, .Untyped_Nil:
-		emit_cast_failed(state, span, side, "bool", scratch)
+		emit_cast_failed(state, span, side, shown, target_name, rule, scratch)
 		return {}, drained(state)
 	}
 	return Operand{type = goal}, drained(state)
@@ -356,7 +523,10 @@ cast_to_boolean :: proc(artifact: Artifact, goal: Type_ID, side: Side, span: sou
 // Casts into a string: strings pass through and u8 slices convert as
 // runtime views. Everything else fails.
 @(private="package", require_results)
-cast_to_string :: proc(artifact: Artifact, goal: Type_ID, side: Side, span: source.Span, scratch: mem.Allocator, state: ^name_check_state) -> (Operand, int, Error) {
+// Casts toward a string: string values and u8 slices convert,
+// cstrings convert at runtime answering the goal, and untyped
+// strings record. Every other source fails in the caller's shape.
+cast_to_string :: proc(artifact: Artifact, goal: Type_ID, side: Side, target_name, shown: string, rule: Cast_Note_Rule, span: source.Span, scratch: mem.Allocator, state: ^name_check_state) -> (Operand, int, Error) {
 	if side.class == .Untyped_String || side.class == .String {
 		if !side.has_text {
 			return Operand{type = goal}, drained(state)
@@ -376,6 +546,9 @@ cast_to_string :: proc(artifact: Artifact, goal: Type_ID, side: Side, span: sour
 		if info_error != .None {
 			return {}, state.diagnostics, info_error
 		}
+		if info.kind == .CString {
+			return Operand{type = goal}, drained(state)
+		}
 		if info.kind == .Slice {
 			element, element_error := type_identity(artifact, info.elem_a)
 			if element_error != .None {
@@ -390,15 +563,68 @@ cast_to_string :: proc(artifact: Artifact, goal: Type_ID, side: Side, span: sour
 			}
 		}
 	}
-	emit_cast_failed(state, span, side, "string", scratch)
+	emit_cast_failed(state, span, side, shown, target_name, rule, scratch)
 	return {}, drained(state)
+}
+
+// Casts toward a cstring: untyped string constants convert,
+// recording the constant when it carries text. Every other source
+// keeps the established failure shape.
+@(private="package", require_results)
+cast_to_cstring :: proc(artifact: Artifact, goal: Type_ID, side: Side, target_name, shown: string, span: source.Span, scratch: mem.Allocator, state: ^name_check_state) -> (Operand, int, Error) {
+	if side.class == .Untyped_String {
+		if !side.has_text {
+			return Operand{type = goal}, drained(state)
+		}
+		recorded, recorded_error := artifact_constant_string(artifact, goal, side.text)
+		if recorded_error != .None {
+			return {}, state.diagnostics, recorded_error
+		}
+		return Operand{type = goal, constant = recorded}, drained(state)
+	}
+	emit_cast_failed(state, span, side, shown, target_name, Cast_Note_Rule{mode = .Other}, scratch)
+	return {}, drained(state)
+}
+
+// Casts `nil` toward a goal: nilable goals (pointers, procedures,
+// maps, slices, enums, `any`, `cstring`, and `typeid` through
+// their bases) conclude cleanly answering the goal, while every
+// other goal fails head-only naming `nil` from `untyped nil`.
+// Reports `SEM013`. Borrows caller diagnostic buffers for the call
+// and retains nothing.
+@(require_results)
+check_cast_nil :: proc(artifact: Artifact, goal: Type_ID, span: source.Span, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (result: Operand, diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	if goal == 0 {
+		return {}, state.diagnostics, .Invalid_Type
+	}
+	canonical, canonical_error := type_identity(artifact, goal)
+	if canonical_error != .None {
+		return {}, state.diagnostics, canonical_error
+	}
+	if goal_is_nilable(artifact, canonical) {
+		return Operand{type = goal}, drained(&state)
+	}
+	target_name := cast_goal_spelling(artifact, goal, description, scratch)
+	shown, shown_ok := quote_cast_spelling("nil", scratch)
+	if !shown_ok {
+		state.exhausted = true
+		return {}, state.diagnostics, .None
+	}
+	message, message_ok := compose_cast_failed(&state, shown, target_name, "untyped nil")
+	if !message_ok {
+		state.exhausted = true
+		return {}, state.diagnostics, .None
+	}
+	append_message(&state, diagnostic.Message{"SEM013", .Error, span, message, nil, nil, "Convert the value to a compatible type first."})
+	return {}, drained(&state)
 }
 
 // Casts into a pointer: pointers pass through and unsigned
 // pointer-sized integers convert. Every other integer, including
 // signed and explicitly sized ones, fails with the uintptr guidance.
 @(private="package", require_results)
-cast_to_pointer :: proc(artifact: Artifact, goal: Type_ID, side: Side, span: source.Span, scratch: mem.Allocator, state: ^name_check_state) -> (Operand, int, Error) {
+cast_to_pointer :: proc(artifact: Artifact, goal: Type_ID, side: Side, target_name, shown: string, rule: Cast_Note_Rule, span: source.Span, scratch: mem.Allocator, state: ^name_check_state) -> (Operand, int, Error) {
 	if side.type != 0 {
 		canonical, canonical_error := type_identity(artifact, side.type)
 		if canonical_error != .None {
@@ -415,13 +641,14 @@ cast_to_pointer :: proc(artifact: Artifact, goal: Type_ID, side: Side, span: sou
 			return Operand{type = goal}, drained(state)
 		}
 	}
-	emit_cast_failed(state, span, side, "the operand type", scratch)
+	emit_cast_failed(state, span, side, shown, target_name, rule, scratch)
 	return {}, drained(state)
 }
 
 // Transmute size in bytes: aggregate layout where it exists, explicit
-// fat-pointer headers for strings and slices, a single pointer for
-// maps. Procedures have no agreed size here and fail.
+// fat-pointer headers for strings, slices, and `any`, a single
+// pointer for maps, cstrings, and typeids. Procedures have no
+// agreed size here and fail.
 @(private="package", require_results)
 transmute_size :: proc(artifact: Artifact, id: Type_ID, prims: Primitive_Extents, description: target.Description) -> (u64, Error) {
 	canonical, canonical_error := type_identity(artifact, id)
@@ -433,7 +660,7 @@ transmute_size :: proc(artifact: Artifact, id: Type_ID, prims: Primitive_Extents
 		return 0, info_error
 	}
 	switch info.kind {
-	case .String, .Slice:
+	case .String, .Slice, .Any:
 		if prims.pointer_sized.size == 0 {
 			return 0, .Invalid_Type
 		}
@@ -441,14 +668,14 @@ transmute_size :: proc(artifact: Artifact, id: Type_ID, prims: Primitive_Extents
 			return 0, .Overflow
 		}
 		return 2 * prims.pointer_sized.size, .None
-	case .Map:
+	case .Map, .CString, .Typeid:
 		if prims.pointer_sized.size == 0 {
 			return 0, .Invalid_Type
 		}
 		return prims.pointer_sized.size, .None
 	case .Proc, .Void, .Invalid:
 		return 0, .Invalid_Kind
-	case .Boolean, .Integer, .Float, .Alias, .Distinct, .Poly, .Pointer, .Array, .Struct, .Union, .Enum, .Bit_Set:
+	case .Boolean, .Integer, .Float, .Alias, .Distinct, .Poly, .Pointer, .Multi_Pointer, .Array, .Struct, .Union, .Enum, .Bit_Set:
 		size, _, extent_error := type_extent(artifact, canonical, prims, description)
 		if extent_error != .None {
 			return 0, extent_error
@@ -497,6 +724,12 @@ target_spelling :: proc(artifact: Artifact, goal: Type_ID, description: target.D
 		return "bool"
 	case .String:
 		return "string"
+	case .Any:
+		return "any"
+	case .CString:
+		return "cstring"
+	case .Typeid:
+		return "typeid"
 	case .Enum:
 		return "the operand type"
 	case .Poly:
@@ -507,7 +740,7 @@ target_spelling :: proc(artifact: Artifact, goal: Type_ID, description: target.D
 			return "the operand type"
 		}
 		return name
-	case .Void, .Alias, .Distinct, .Pointer, .Slice, .Array, .Map, .Struct, .Union, .Bit_Set, .Proc, .Invalid:
+	case .Void, .Alias, .Distinct, .Pointer, .Multi_Pointer, .Slice, .Array, .Map, .Struct, .Union, .Bit_Set, .Proc, .Invalid:
 		return "the operand type"
 	}
 	return "the operand type"
@@ -534,20 +767,489 @@ cast_value :: proc(side: Side, scratch: mem.Allocator) -> (string, bool) {
 	return string(out), true
 }
 
-// SEM013 emitters: cast violations.
-@(private="package")
-emit_cast_failed :: proc(state: ^name_check_state, span: source.Span, side: Side, target_name: string, scratch: mem.Allocator) {
-	value, value_ok := cast_value(side, scratch)
-	if !value_ok {
-		state.exhausted = true
-		return
+// Which notes a failed cast carries: integers take the bound,
+// negative, and suggestion notes; enums, floats, booleans, strings,
+// and other goals take the cannot note alone; pointer and
+// unsupported paths stay head-only.
+Cast_Note_Mode :: enum {
+	None,
+	Integer,
+	Enum,
+	Float,
+	Bool,
+	String,
+	Other,
+}
+
+// Note rule for one failed cast: the goal kind plus the integer
+// width facts the bound and suggestion notes need. A zero width
+// means the platform integer, resolved at 64 bits.
+Cast_Note_Rule :: struct {
+	mode:   Cast_Note_Mode,
+	signed: bool,
+	bits:   u16,
+}
+
+// Conversion-call argument-shape violations for the driver:
+// missing and extra arguments, a lone `field = value`, and mixed
+// positional and named arguments.
+Conversion_Arity :: enum {
+	Missing,
+	Too_Many,
+	Named_Field,
+	Mixture,
+}
+
+// Reports one conversion-call arity violation naming the goal the
+// way cast heads do. Construction failures return Errors; language
+// violations report SEM013 into caller buffers.
+@(require_results)
+check_conversion_arity :: proc(artifact: Artifact, goal: Type_ID, arity: Conversion_Arity, span: source.Span, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	spelling := cast_goal_spelling(artifact, goal, description, scratch)
+	head := ""
+	head_ok := false
+	help := "Pass exactly one value to convert."
+	switch arity {
+	case .Missing:
+		head, head_ok = compose_message(&state, "Missing argument in conversion to '", spelling, "'")
+	case .Too_Many:
+		head, head_ok = compose_message(&state, "Too many arguments in conversion to '", spelling, "'")
+	case .Named_Field:
+		head, head_ok = compose_message(&state, "'field = value' cannot be used in a type conversion", "", "")
+		help = "Pass a single positional value to convert."
+	case .Mixture:
+		head, head_ok = compose_message(&state, "Mixture of 'field = value' and value elements in a type conversion is not allowed", "", "")
+		help = "Pass a single positional value to convert."
 	}
-	message, message_ok := compose_cast_failed(state, value, target_name, domain_name(side))
+	if !head_ok {
+		state.exhausted = true
+		return state.diagnostics, .None
+	}
+	append_message(&state, diagnostic.Message{"SEM013", .Error, span, head, nil, nil, help})
+	return drained(&state)
+}
+
+// Reports one `typeid_of` argument violation: arities other than one
+// report at the call-end point, while a non-type argument reports at
+// the argument span. Construction failures return Errors; language
+// violations report SEM013 into caller buffers.
+@(require_results)
+check_typeid_of_arity :: proc(got: int, point: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	if got == 1 {
+		return drained(&state)
+	}
+	digits: [32]u8
+	head := ""
+	head_ok := false
+	if got == 0 {
+		head, head_ok = compose_typeid_of_arity(&state, "Too few arguments for 'typeid_of', expected 1, got ", render_u64(u64(got), digits[:]))
+	} else {
+		head, head_ok = compose_typeid_of_arity(&state, "Too many arguments for 'typeid_of', expected 1, got ", render_u64(u64(got), digits[:]))
+	}
+	if !head_ok {
+		state.exhausted = true
+		return state.diagnostics, .None
+	}
+	append_message(&state, diagnostic.Message{"SEM013", .Error, point, head, nil, nil, "Pass exactly one type."})
+	return drained(&state)
+}
+
+@(private="package", require_results)
+compose_typeid_of_arity :: proc(state: ^name_check_state, before, got: string) -> (string, bool) {
+	need := len(before) + len(got)
+	if state.text_used + need > len(state.text) {
+		return "", false
+	}
+	at := state.text_used
+	copy(state.text[at:], before)
+	at += len(before)
+	copy(state.text[at:], got)
+	at += len(got)
+	state.text_used = at
+	return string(state.text[at - need:at]), true
+}
+
+// Reports one `typeid_of` call whose argument is not a type, at the
+// argument span. Construction failures return Errors; language
+// violations report SEM013 into caller buffers.
+@(require_results)
+check_typeid_of_expected :: proc(span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	message, message_ok := compose_message(&state, "Expected a type for 'typeid_of'", "", "")
+	if !message_ok {
+		state.exhausted = true
+		return state.diagnostics, .None
+	}
+	append_message(&state, diagnostic.Message{"SEM013", .Error, span, message, nil, nil, "Pass a type to 'typeid_of'."})
+	return drained(&state)
+}
+
+// Diagnostic spelling of a cast or conversion goal: nominals by
+// name (`MyInt`, `Color`), aliases resolved (`A :: int` renders
+// `int`), builtins by name, and the operand-type fallback where
+// nothing renders. Scratch-owned, living as long as the caller's
+// diagnostics.
+@(private="package", require_results)
+cast_goal_spelling :: proc(artifact: Artifact, goal: Type_ID, description: target.Description, scratch: mem.Allocator) -> string {
+	if rendered, rendered_ok := render_member_type(artifact, goal, description, scratch); rendered_ok {
+		return rendered
+	}
+	return target_spelling(artifact, goal, description)
+}
+
+// Quotes one written source spelling for a cast head.
+// Scratch-owned.
+@(private="package", require_results)
+quote_cast_spelling :: proc(spelling: string, scratch: mem.Allocator) -> (string, bool) {
+	out := make([]u8, len(spelling) + 2, scratch)
+	if out == nil {
+		return "", false
+	}
+	out[0] = '\''
+	copy(out[1:], spelling)
+	out[len(out) - 1] = '\''
+	return string(out), true
+}
+
+// Answers the `~T(N)` suggestion number for a negative integer
+// constant toward an unsigned goal: the wrapped magnitude when it
+// sits below the maximum, so `-1` toward `u8` suggests `~u8(0)`
+// while `-255` stays silent. Anything unparsable or out of range
+// fails so the caller keeps the negative note alone.
+@(private="package", require_results)
+cast_complement_text :: proc(magnitude: string, bits: u16, out: []u8) -> (string, bool) {
+	if len(magnitude) == 0 {
+		return "", false
+	}
+	for i in 0..<len(magnitude) {
+		if magnitude[i] < '0' || magnitude[i] > '9' {
+			return "", false
+		}
+	}
+	nonzero := false
+	for i in 0..<len(magnitude) {
+		if magnitude[i] != '0' {
+			nonzero = true
+			break
+		}
+	}
+	if !nonzero {
+		return "", false
+	}
+	width := bits
+	if width == 0 {
+		width = 64
+	}
+	threshold: u64
+	if width >= 64 {
+		threshold = max(u64) - 1
+	} else {
+		threshold = (u64(1) << width) - 2
+	}
+	digits: [32]u8
+	limit := render_u64(threshold, digits[:])
+	if len(limit) == 0 {
+		return "", false
+	}
+	if len(magnitude) > len(limit) {
+		return "", false
+	}
+	if len(magnitude) == len(limit) && magnitude > limit {
+		return "", false
+	}
+	if len(magnitude) + 1 > len(out) {
+		return "", false
+	}
+	copy(out, magnitude)
+	at := len(magnitude) - 1
+	for {
+		if out[at] > '0' {
+			out[at] -= 1
+			break
+		}
+		out[at] = '9'
+		if at == 0 {
+			return "", false
+		}
+		at -= 1
+	}
+	result := string(out[:len(magnitude)])
+	if len(result) > 1 && result[0] == '0' {
+		result = result[1:]
+	}
+	return result, true
+}
+
+// SEM013 emitters: cast violations with the reference note matrix.
+// Heads never carry a trailing period. The cannot note quotes the
+// canonical value (fractional rationals toward non-integer goals
+// render through the truncation renderer first); integer goals add
+// the violated bound, and unsigned integer goals with negative
+// constants the negative and suggestion notes. Non-constant sides
+// stay head-only.
+@(private="package")
+emit_cast_failed :: proc(state: ^name_check_state, span: source.Span, side: Side, shown, target_name: string, rule: Cast_Note_Rule, scratch: mem.Allocator) {
+	message, message_ok := compose_cast_failed(state, shown, target_name, domain_name(side))
 	if !message_ok {
 		state.exhausted = true
 		return
 	}
-	append_message(state, diagnostic.Message{"SEM013", .Error, span, message, nil, nil, "Convert the value to a compatible type first."})
+	notes: []string
+	if rule.mode != .None && (side.has_text || side.has_fp) {
+		made, made_ok := compose_cast_notes(state, side, target_name, rule, scratch)
+		if !made_ok {
+			state.exhausted = true
+			return
+		}
+		notes = made
+	}
+	append_message(state, diagnostic.Message{"SEM013", .Error, span, message, nil, notes, "Convert the value to a compatible type first."})
+}
+
+// Composes the cannot, bound, negative, and suggestion notes for
+// one failed cast in reference order. Every line carries its own
+// tab and borrows the message pool, so the slice lives as long as
+// the caller's diagnostics.
+@(private="package", require_results)
+compose_cast_notes :: proc(state: ^name_check_state, side: Side, target_name: string, rule: Cast_Note_Rule, scratch: mem.Allocator) -> ([]string, bool) {
+	lines := make([dynamic]string, 0, 4, scratch)
+	if lines == nil {
+		return nil, false
+	}
+	shown := ""
+	if side.has_text && !side.has_fp && rule.mode != .None && is_rational_text(side.text) {
+		// Whole pairs (`1500/1` from `1.5e3`) name the reduced
+		// integer everywhere; only truly fractional values render
+		// through the truncation renderer, and only outside
+		// integer goals.
+		whole_out := make([]u8, len(side.text) + 1, scratch)
+		if whole_out == nil {
+			return nil, false
+		}
+		if whole, whole_error := const_whole_text(side.text, whole_out, scratch); whole_error == .None {
+			quoted, quoted_ok := quote_cast_spelling(whole, scratch)
+			if !quoted_ok {
+				return nil, false
+			}
+			shown = quoted
+		} else if rule.mode != .Integer {
+			rendered, render_error := render_cast_truncation(side.text, scratch)
+			if render_error != .None {
+				return nil, false
+			}
+			quoted, quoted_ok := quote_cast_spelling(rendered, scratch)
+			if !quoted_ok {
+				return nil, false
+			}
+			shown = quoted
+		} else {
+			canonical, canonical_ok := cast_value(side, scratch)
+			if !canonical_ok {
+				return nil, false
+			}
+			shown = canonical
+		}
+	} else {
+		canonical, canonical_ok := cast_value(side, scratch)
+		if !canonical_ok {
+			return nil, false
+		}
+		shown = canonical
+	}
+	cannot_tail, cannot_tail_ok := compose_message(state, " cannot be represented as the type '", target_name, "'")
+	cannot_line, cannot_line_ok := compose_message(state, "\t", shown, cannot_tail)
+	if !cannot_tail_ok || !cannot_line_ok {
+		return nil, false
+	}
+	append(&lines, cannot_line)
+	// Bound notes need a numeric source: strings and other
+	// non-integer constants take the cannot note alone.
+	if rule.mode == .Integer && side.has_text && !side.has_fp && (side.class == .Untyped_Int || side.class == .Integer) {
+		negative := is_negative(side.text)
+		magnitude := ""
+		if negative {
+			magnitude = side.text[1:]
+		}
+		if !append_cast_bound_notes(state, &lines, negative, magnitude, target_name, rule, scratch) {
+			return nil, false
+		}
+	}
+	if len(lines) == 0 {
+		return nil, true
+	}
+	return lines[:], true
+}
+
+// Reports one fractional rational with the truncation note, or a
+// whole pair the same way plus the integer notes when the goal is
+// an integer type. The caller supplies the note text (the reduced
+// integer for whole pairs, the truncation rendering otherwise)
+// alongside the raw constant text for the non-integer fallback.
+@(private="package")
+emit_cast_truncated :: proc(state: ^name_check_state, span: source.Span, shown, rendered, text, target_name, source: string, rule: Cast_Note_Rule, whole: bool, scratch: mem.Allocator) {
+	message, message_ok := compose_cast_failed(state, shown, target_name, source)
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	lines := make([dynamic]string, 0, 4, scratch)
+	if lines == nil {
+		state.exhausted = true
+		return
+	}
+	// Non-integer goals never take truncation form: whole pairs
+	// and fractions alike fail with the cannot note quoting the
+	// rendered text.
+	if rule.mode != .Integer {
+		shown_text := rendered
+		if !whole {
+			rendered_text, render_error := render_cast_truncation(text, scratch)
+			if render_error != .None {
+				state.exhausted = true
+				return
+			}
+			shown_text = rendered_text
+		}
+		quoted, quoted_ok := quote_cast_spelling(shown_text, scratch)
+		tail, tail_ok := compose_message(state, " cannot be represented as the type '", target_name, "'")
+		line, line_ok := compose_message(state, "\t", quoted, tail)
+		if !quoted_ok || !tail_ok || !line_ok {
+			state.exhausted = true
+			return
+		}
+		append(&lines, line)
+	} else {
+		tail, tail_ok := compose_message(state, " cannot be represented without truncation/rounding as the type '", target_name, "'")
+		line, line_ok := compose_message(state, "\t", rendered, tail)
+		if !tail_ok || !line_ok {
+			state.exhausted = true
+			return
+		}
+		append(&lines, line)
+		if whole && rule.mode == .Integer {
+			negative := len(rendered) > 0 && rendered[0] == '-'
+			magnitude := ""
+			if negative {
+				magnitude = rendered[1:]
+			}
+			if !append_cast_bound_notes(state, &lines, negative, magnitude, target_name, rule, scratch) {
+				state.exhausted = true
+				return
+			}
+		}
+	}
+	if len(lines) == 0 {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM013", .Error, span, message, nil, lines[:], "Convert the value to a compatible type first."})
+}
+
+// Appends the bound, negative, and suggestion notes for one
+// integer goal in reference order: the violated bound (worded as
+// the maximum even for the minimum) unless a negative value meets
+// an unsigned goal, which takes the negative note with the wrapped
+// suggestion when it sits below the maximum instead.
+@(private="package", require_results)
+append_cast_bound_notes :: proc(state: ^name_check_state, lines: ^[dynamic]string, negative: bool, magnitude, target_name: string, rule: Cast_Note_Rule, scratch: mem.Allocator) -> bool {
+	if rule.signed || !negative {
+		digits: [32]u8
+		bound, bound_ok := render_int_bound(rule.signed, rule.bits, negative, digits[:])
+		if !bound_ok {
+			return false
+		}
+		bound_tail, bound_tail_ok := compose_message(state, "' is '", bound, "'")
+		bound_head, bound_head_ok := compose_message(state, "The maximum value that can be represented by '", target_name, bound_tail)
+		bound_line, bound_line_ok := compose_message(state, "\t", bound_head, "")
+		if !bound_tail_ok || !bound_head_ok || !bound_line_ok {
+			return false
+		}
+		append(lines, bound_line)
+	}
+	if !rule.signed && negative {
+		negative_line, negative_line_ok := compose_cast_note_line(state, "A negative value cannot be represented by the unsigned integer type '", target_name, "'")
+		if !negative_line_ok {
+			return false
+		}
+		append(lines, negative_line)
+		complement: [32]u8
+		suggest, suggest_ok := cast_complement_text(magnitude, rule.bits, complement[:])
+		if suggest_ok {
+			parens, parens_ok := compose_message(state, "(", suggest, ")")
+			head, head_ok := compose_message(state, "Suggestion: ~", target_name, parens)
+			line, line_ok := compose_message(state, "\t", head, "")
+			if !parens_ok || !head_ok || !line_ok {
+				return false
+			}
+			append(lines, line)
+		}
+	}
+	return true
+}
+
+// Composes one tabbed note line from three message-pool parts.
+@(private="package", require_results)
+compose_cast_note_line :: proc(state: ^name_check_state, before, name, after: string) -> (string, bool) {
+	inner, inner_ok := compose_message(state, before, name, after)
+	if !inner_ok {
+		return "", false
+	}
+	return compose_message(state, "\t", inner, "")
+}
+
+// Reports one float-bits constant that truncates toward an integer
+// goal with the exact decimal expansion in the truncation note.
+@(private="package")
+emit_cast_decoded :: proc(state: ^name_check_state, span: source.Span, shown, exact, target_name, source: string, scratch: mem.Allocator) {
+	message, message_ok := compose_cast_failed(state, shown, target_name, source)
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	tail, tail_ok := compose_message(state, " cannot be represented without truncation/rounding as the type '", target_name, "'")
+	line, line_ok := compose_message(state, "\t", exact, tail)
+	if !tail_ok || !line_ok {
+		state.exhausted = true
+		return
+	}
+	notes, notes_ok := own_note(line, scratch)
+	if !notes_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM013", .Error, span, message, nil, notes, "Convert the value to a compatible type first."})
+}
+
+// Answers the reduced integer for a whole rational pair (`1500`
+// for `1500/1`); anything else fails, so plain integers and truly
+// fractional values keep their own shapes.
+@(private="package", require_results)
+const_whole_pair :: proc(text: string, scratch: mem.Allocator) -> (string, Error) {
+	if !is_rational_text(text) {
+		return "", .Truncates
+	}
+	out := make([]u8, len(text) + 1, scratch)
+	if out == nil {
+		return "", .Exhausted
+	}
+	return const_whole_text(text, out, scratch)
+}
+
+// Renders one rational constant through the truncation renderer
+// into scratch. Fails closed when the renderer does.
+@(private="package", require_results)
+render_cast_truncation :: proc(text: string, scratch: mem.Allocator) -> (string, Error) {
+	out := make([]u8, len(text) + 8, scratch)
+	if out == nil {
+		return "", .Exhausted
+	}
+	rendered, render_error := const_render_truncation(text, out)
+	if render_error != .None {
+		return "", render_error
+	}
+	return rendered, .None
 }
 
 @(private="package", require_results)
@@ -555,7 +1257,7 @@ compose_cast_failed :: proc(state: ^name_check_state, value, target_name, source
 	before := "Cannot cast "
 	middle := " as '"
 	between := "' from '"
-	after := "'."
+	after := "'"
 	need := len(before) + len(value) + len(middle) + len(target_name) + len(between) + len(source) + len(after)
 	if state.text_used + need > len(state.text) {
 		return "", false
@@ -582,7 +1284,7 @@ compose_cast_failed :: proc(state: ^name_check_state, value, target_name, source
 // SEM014 emitters: transmute violations.
 @(private="package")
 emit_transmute_untyped :: proc(state: ^name_check_state, span: source.Span, value: string) {
-	message, message_ok := compose_message(state, "Cannot transmute untyped value '", value, "'.")
+	message, message_ok := compose_message(state, "Cannot transmute untyped expression: '", value, "'")
 	if !message_ok {
 		state.exhausted = true
 		return
@@ -591,35 +1293,44 @@ emit_transmute_untyped :: proc(state: ^name_check_state, span: source.Span, valu
 }
 
 @(private="package")
-emit_transmute_size :: proc(state: ^name_check_state, span: source.Span, from_size, to_size: u64) {
+emit_transmute_size :: proc(state: ^name_check_state, span: source.Span, shown, target: string, from_size, to_size: u64) {
 	small: [32]u8
 	large: [32]u8
 	from_text := render_u64(from_size, small[:])
 	to_text := render_u64(to_size, large[:])
-	message, message_ok := compose_transmute_size(state, from_text, to_text)
+	message, message_ok := compose_transmute_size(state, shown, target, from_text, to_text)
 	if !message_ok {
 		state.exhausted = true
 		return
 	}
-	append_message(state, diagnostic.Message{"SEM014", .Error, span, message, nil, nil, "Transmute between equal-sized types."})
+	append_message(state, diagnostic.Message{"SEM014", .Error, span, message, nil, nil, ""})
 }
 
 @(private="package", require_results)
-compose_transmute_size :: proc(state: ^name_check_state, from_text, to_text: string) -> (string, bool) {
-	before := "Transmuted types must have equal size, got "
-	middle := " vs "
-	after := " bytes."
-	need := len(before) + len(from_text) + len(middle) + len(to_text) + len(after)
+compose_transmute_size :: proc(state: ^name_check_state, shown, target, from_text, to_text: string) -> (string, bool) {
+	before := "Cannot transmute "
+	middle := " to '"
+	between := "', "
+	after := " bytes"
+	need := len(before) + len(shown) + len(middle) + len(target) + len(between) + len(from_text) + len(" vs ") + len(to_text) + len(after)
 	if state.text_used + need > len(state.text) {
 		return "", false
 	}
 	at := state.text_used
 	copy(state.text[at:], before)
 	at += len(before)
-	copy(state.text[at:], from_text)
-	at += len(from_text)
+	copy(state.text[at:], shown)
+	at += len(shown)
 	copy(state.text[at:], middle)
 	at += len(middle)
+	copy(state.text[at:], target)
+	at += len(target)
+	copy(state.text[at:], between)
+	at += len(between)
+	copy(state.text[at:], from_text)
+	at += len(from_text)
+	copy(state.text[at:], " vs ")
+	at += len(" vs ")
 	copy(state.text[at:], to_text)
 	at += len(to_text)
 	copy(state.text[at:], after)

@@ -273,7 +273,7 @@ artifact_type :: proc(artifact: Artifact, kind: Type_Kind) -> (Type_ID, Error) {
 	if data_error != .None {
 		return 0, data_error
 	}
-	if kind != .Void && kind != .Boolean && kind != .String {
+	if kind != .Void && kind != .Boolean && kind != .String && kind != .Any && kind != .CString && kind != .Typeid {
 		return 0, .Invalid_Kind
 	}
 	return append_type(data, Type_Info{kind = kind})
@@ -403,7 +403,14 @@ valid_constant_text :: proc(kind: Constant_Kind, text: string) -> bool {
 		if !valid_canonical_int(num) || !valid_canonical_int(den) {
 			return false
 		}
-		if den == "0" || den == "1" || den[0] == '-' || num == "0" {
+		if den == "0" || den[0] == '-' {
+			return false
+		}
+		// Whole-valued decimal literals record with a unit denominator
+		// (`3.0` arrives as `3/1`) so their float domain survives; zero
+		// takes the same shape (`0/1`) while every other zero numerator
+		// stays invalid.
+		if num == "0" && den != "1" {
 			return false
 		}
 		return true
@@ -471,6 +478,21 @@ scope_info :: proc "contextless" (artifact: Artifact, id: Scope_ID) -> (Scope, E
 	return data.scopes[int(id) - 1], .None
 }
 
+// Answers the parent of a scope, or zero for a root scope with no
+// parent. Unknown scopes fail with Invalid_Scope and answer zero,
+// so declaration checkers can walk the scope chain on Handles.
+@(require_results)
+scope_parent :: proc "contextless" (artifact: Artifact, id: Scope_ID) -> (Scope_ID, Error) {
+	data, data_error := artifact_data(artifact)
+	if data_error != .None {
+		return 0, data_error
+	}
+	if id == 0 || u64(id) > u64(len(data.scopes)) {
+		return 0, .Invalid_Scope
+	}
+	return data.scopes[int(id) - 1].parent, .None
+}
+
 @(require_results)
 symbol_info :: proc "contextless" (artifact: Artifact, id: Symbol_ID) -> (Symbol, Error) {
 	data, data_error := artifact_data(artifact)
@@ -513,6 +535,20 @@ symbol_type :: proc "contextless" (artifact: Artifact, id: Symbol_ID) -> (Type_I
 		return 0, .Invalid_Symbol
 	}
 	return data.symbols[int(id) - 1].type, .None
+}
+
+// Answers the scope that owns a symbol. Scope 0 with an Invalid_Symbol
+// error means the id names no recorded symbol.
+@(require_results)
+symbol_scope :: proc "contextless" (artifact: Artifact, id: Symbol_ID) -> (Scope_ID, Error) {
+	data, data_error := artifact_data(artifact)
+	if data_error != .None {
+		return 0, data_error
+	}
+	if id == 0 || u64(id) > u64(len(data.symbols)) {
+		return 0, .Invalid_Symbol
+	}
+	return data.symbols[int(id) - 1].scope, .None
 }
 
 // Answers the kind recorded for a symbol.

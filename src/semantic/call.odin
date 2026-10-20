@@ -27,6 +27,18 @@ Call_Argument :: struct {
 	// Already-reported arguments skip conversion but still count
 	// for arity; later siblings of a failed expansion suppress.
 	poisoned: bool,
+	// Whether the driver vouches the argument expression is
+	// addressable (a variable or a field/index/deref chain over
+	// one, with no constants or call results): only addressable
+	// arguments earn the address-taking hint on direct
+	// mismatches. Group suggestions ignore this bit and follow
+	// the conversion rules alone.
+	addressable: bool,
+	// Invalid-type rendering (such as `^invalid type`) for
+	// arguments the driver evaluated to a type instead of a
+	// value: these skip conversion and report the assign-a-type
+	// shape. Empty for valid arguments.
+	invalid_text: string,
 }
 
 // Calls a procedure type with positional and named arguments. Missing
@@ -54,6 +66,91 @@ check_call :: proc(artifact: Artifact, callee: Type_ID, name: string, args: []Ca
 		return {}, drained(&state)
 	}
 	return Operand{type = proc_result_type(artifact, info)}, drained(&state)
+}
+
+// Reports one call against a callee whose type is not a procedure:
+// names the callee and renders its type the way member diagnostics
+// do, so untyped constants keep their domain (`untyped integer`)
+// while values keep their nominal or structural spelling (`Color`,
+// `^int`). Construction failures return Errors; language
+// violations report SEM015 into caller buffers.
+@(require_results)
+check_call_callee :: proc(artifact: Artifact, name: string, callee: Type_ID, constant: Constant_ID, span: source.Span, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	spelling := callee_type_spelling(artifact, callee, constant, description, scratch)
+	emit_not_procedure(&state, span, name, spelling)
+	return drained(&state)
+}
+
+// Renders one non-procedure callee's type: a typeless constant
+// answers its domain, anything else its member spelling, with the
+// operand-type fallback where nothing renders. A constant carrying
+// its own type is already annotated, so only typeless constants
+// take the domain shape. Scratch-owned, living as long as the
+// caller's diagnostics.
+@(private="package", require_results)
+callee_type_spelling :: proc(artifact: Artifact, callee: Type_ID, constant: Constant_ID, description: target.Description, scratch: mem.Allocator) -> string {
+	if constant != 0 {
+		if data, data_error := artifact_data(artifact); data_error == .None {
+			if u64(constant) <= u64(len(data.constants)) {
+				info := data.constants[int(constant) - 1]
+				if info.type == 0 {
+					switch info.kind {
+					case .Integer:
+						return "untyped integer"
+					case .Rational, .Float_Bits:
+						return "untyped float"
+					case .Boolean:
+						return "untyped bool"
+					case .String:
+						return "untyped string"
+					case .Empty:
+					}
+				}
+			}
+		}
+	}
+	if rendered, rendered_ok := render_member_type(artifact, callee, description, scratch); rendered_ok {
+		return rendered
+	}
+	if rendered, rendered_ok := render_deref_type(artifact, callee, description, scratch); rendered_ok {
+		return rendered
+	}
+	return "the operand type"
+}
+
+@(private="package")
+emit_not_procedure :: proc(state: ^name_check_state, span: source.Span, name, spelling: string) {
+	message, message_ok := compose_not_procedure(state, name, spelling)
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM015", .Error, span, message, nil, nil, "Call a procedure or procedure group instead."})
+}
+
+@(private="package", require_results)
+compose_not_procedure :: proc(state: ^name_check_state, name, spelling: string) -> (string, bool) {
+	before := "Cannot call a non-procedure: '"
+	middle := "' of type '"
+	after := "'"
+	need := len(before) + len(name) + len(middle) + len(spelling) + len(after)
+	if state.text_used + need > len(state.text) {
+		return "", false
+	}
+	at := state.text_used
+	copy(state.text[at:], before)
+	at += len(before)
+	copy(state.text[at:], name)
+	at += len(name)
+	copy(state.text[at:], middle)
+	at += len(middle)
+	copy(state.text[at:], spelling)
+	at += len(spelling)
+	copy(state.text[at:], after)
+	at += len(after)
+	state.text_used = at
+	return string(state.text[at - need:at]), true
 }
 
 // Counts one procedure type's results for drivers deciding value
@@ -189,6 +286,17 @@ emit_multi_result :: proc(state: ^name_check_state, span: source.Span, count: in
 	append_message(state, diagnostic.Message{"SEM015", .Error, span, message, nil, nil, "Bind each result to its own name."})
 }
 
+// Driver-triaged generic outcome for one group member: concrete
+// members trial here, while generics arrive classified by the
+// driver's silent inference (clean winners, failed rechecks, or
+// blocked skips) with a zero procedure type.
+Group_Generic :: enum u8 {
+	Concrete,
+	Clean,
+	Failed,
+	Blocked,
+}
+
 // One overload candidate supplied by the driver in declaration
 // order. The driver flattens nested groups, renders the signature
 // (`proc` type with defaults and results) and the declaration site
@@ -202,54 +310,91 @@ Call_Group_Member :: struct {
 	signature: string,
 	location:  string,
 	params:    []string,
+	generic:   Group_Generic,
 }
 
 // Calls a procedure group, resolving the unique best overload. A
 // single member checks directly with errors surfacing under the group
 // name; multiple members trial silently with rollback, eliminate
 // binding-blocked candidates, and rank survivors by (hard failures,
-// close failures, score). Zero survivors and hard-tied survivors fail
-// with the no-match diagnostic listing every member, clean-tied
-// survivors fail with the ambiguous diagnostic listing the tie, and a
-// unique survivor rechecks with errors surfacing unless fully clean.
-// Duplicate signatures are a declaration error, so success ties only
-// arise from genuinely ambiguous arguments. The call span locates
-// member diagnostics; the name span locates group diagnostics.
+// close failures, score). Single values splat toward fixed array
+// goals with the element rules, scoring past the element
+// conversion. Concrete members trial here; driver-triaged generics
+// arrive classified (clean, failed, or blocked) with a zero
+// procedure type and never trial. A clean concrete winner beats
+// everything; without one, a clean generic wins; without either,
+// failed generics cancel concrete surfacing (a lone concrete
+// failure surfaces only with no failed generic), and several hard
+// failures never surface. Zero survivors and hard-tied survivors
+// fail with the no-match diagnostic listing the display-filtered
+// members, clean-tied survivors fail with the ambiguous diagnostic
+// listing the tie, and a unique lone survivor rechecks with errors
+// surfacing unless fully clean.
+// No supplied members report the no-match head with the argument
+// lines but no suggestions, since there is nothing to suggest.
+// The winner answers the selected member's procedure type so drivers
+// can fan out results exactly like a direct call; generic winners
+// answer the member index instead with a zero type; paths selecting
+// no member answer zero with a negative index. Duplicate signatures
+// are a declaration error, so success ties only arise from genuinely
+// ambiguous arguments.
+// The call span locates member diagnostics; the name span locates
+// group diagnostics.
 @(require_results)
-check_call_group :: proc(artifact: Artifact, name: string, members: []Call_Group_Member, args: []Call_Argument, span, name_span: source.Span, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (result: Operand, diagnostics: int, error: Error) {
+check_call_group :: proc(artifact: Artifact, name: string, members: []Call_Group_Member, args: []Call_Argument, span, name_span: source.Span, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (result: Operand, winner: Type_ID, generic: int, diagnostics: int, error: Error) {
 	state := name_check_state{messages = messages, labels = labels, text = text}
 	if len(members) == 0 {
-		emit_no_match(&state, span, name)
-		return {}, drained(&state)
+		emit_no_match_multi(&state, name_span, name, members, args, description, scratch, artifact)
+		return {}, 0, -1, drained(&state)
 	}
 	if len(members) == 1 {
 		info, info_error := type_info(artifact, members[0].proc_type)
 		if info_error != .None {
-			return {}, state.diagnostics, info_error
+			return {}, members[0].proc_type, -1, state.diagnostics, info_error
 		}
 		if info.kind != .Proc {
-			return {}, state.diagnostics, .Invalid_Symbol
+			return {}, members[0].proc_type, -1, state.diagnostics, .Invalid_Symbol
 		}
 		outcome := match_call_arguments(artifact, info, name, args, span, members[0].params, description, scratch, &state)
 		if outcome.blocked != 0 || outcome.hard != 0 || outcome.close != 0 {
-			return {}, drained(&state)
+			return {}, members[0].proc_type, -1, drained(&state)
 		}
-		return Operand{type = proc_result_type(artifact, info)}, drained(&state)
+		return Operand{type = proc_result_type(artifact, info)}, members[0].proc_type, -1, drained(&state)
 	}
 	trials := make([]Match_Result, len(members), scratch)
 	if trials == nil {
-		return {}, state.diagnostics, .Allocation_Failed
+		return {}, 0, -1, state.diagnostics, .Allocation_Failed
 	}
 	defer delete(trials, scratch)
 	for member, i in members {
+		if member.proc_type == 0 {
+			trials[i] = Match_Result{blocked = 1}
+			continue
+		}
 		info, info_error := type_info(artifact, member.proc_type)
 		if info_error != .None {
-			return {}, state.diagnostics, info_error
+			return {}, 0, -1, state.diagnostics, info_error
 		}
 		if info.kind != .Proc {
-			return {}, state.diagnostics, .Invalid_Symbol
+			return {}, 0, -1, state.diagnostics, .Invalid_Symbol
 		}
 		trials[i] = trial_call_arguments(artifact, info, name, args, span, description, scratch, &state)
+	}
+	generic_clean := -1
+	generic_failed := 0
+	generic_recheck := -1
+	for member, i in members {
+		#partial switch member.generic {
+		case .Clean:
+			if generic_clean < 0 {
+				generic_clean = i
+			}
+		case .Failed:
+			generic_failed += 1
+			if generic_recheck < 0 {
+				generic_recheck = i
+			}
+		}
 	}
 	alive := make([dynamic]int, 0, len(members), scratch)
 	defer delete(alive)
@@ -259,8 +404,14 @@ check_call_group :: proc(artifact: Artifact, name: string, members: []Call_Group
 		}
 	}
 	if len(alive) == 0 {
+		if generic_clean >= 0 {
+			return {}, 0, generic_clean, drained(&state)
+		}
+		if generic_failed == 1 {
+			return {}, 0, generic_recheck, drained(&state)
+		}
 		emit_no_match_multi(&state, name_span, name, members, args, description, scratch, artifact)
-		return {}, drained(&state)
+		return {}, 0, -1, drained(&state)
 	}
 	best := alive[0]
 	tied := false
@@ -276,24 +427,37 @@ check_call_group :: proc(artifact: Artifact, name: string, members: []Call_Group
 	if tied {
 		if trials[best].hard != 0 {
 			emit_no_match_multi(&state, name_span, name, members, args, description, scratch, artifact)
-			return {}, drained(&state)
+			return {}, 0, -1, drained(&state)
 		}
 		emit_ambiguous(&state, name_span, name, members, trials, best, args, description, scratch, artifact)
-		return {}, drained(&state)
+		return {}, 0, -1, drained(&state)
 	}
-	if trials[best].close != 0 || trials[best].hard != 0 {
+	if trials[best].close == 0 && trials[best].hard == 0 {
 		winner_info, winner_error := type_info(artifact, members[best].proc_type)
 		if winner_error != .None {
-			return {}, state.diagnostics, winner_error
+			return {}, 0, -1, state.diagnostics, winner_error
 		}
-		_ = match_call_arguments(artifact, winner_info, name, args, span, members[best].params, description, scratch, &state)
-		return {}, drained(&state)
+		return Operand{type = proc_result_type(artifact, winner_info)}, members[best].proc_type, -1, drained(&state)
+	}
+	if generic_clean >= 0 {
+		return {}, 0, generic_clean, drained(&state)
+	}
+	hard_failers := 0
+	for i in alive {
+		if trials[i].hard != 0 {
+			hard_failers += 1
+		}
+	}
+	if generic_failed > 0 || hard_failers >= 2 {
+		emit_no_match_multi(&state, name_span, name, members, args, description, scratch, artifact)
+		return {}, 0, -1, drained(&state)
 	}
 	winner_info, winner_error := type_info(artifact, members[best].proc_type)
 	if winner_error != .None {
-		return {}, state.diagnostics, winner_error
+		return {}, 0, -1, state.diagnostics, winner_error
 	}
-	return Operand{type = proc_result_type(artifact, winner_info)}, drained(&state)
+	_ = match_call_arguments(artifact, winner_info, name, args, span, members[best].params, description, scratch, &state)
+	return {}, members[best].proc_type, -1, drained(&state)
 }
 
 // Orders trial outcomes lexicographically: fewer hard failures win,
@@ -435,6 +599,12 @@ match_call_arguments :: proc(artifact: Artifact, info: Type_Info, name: string, 
 		if sibling_suppressed(siblings, args[bound[i]].span, bound[i]) {
 			continue
 		}
+		if len(args[bound[i]].invalid_text) > 0 {
+			emit_invalid_type_arg(state, args[bound[i]].span, args[bound[i]].invalid_text)
+			outcome.hard += 1
+			note_sibling_failure(&siblings, args[bound[i]].span, bound[i])
+			continue
+		}
 		if args[bound[i]].poisoned {
 			note_sibling_failure(&siblings, args[bound[i]].span, bound[i])
 			continue
@@ -447,7 +617,7 @@ match_call_arguments :: proc(artifact: Artifact, info: Type_Info, name: string, 
 		if i < len(param_spellings) {
 			goal_spelling = param_spellings[i]
 		}
-		points, argument_match := check_call_argument(artifact, data, data.symbols[int(params[i]) - 1].type, argument, args[bound[i]].span, args[bound[i]].spelling, args[bound[i]].folded, goal_spelling, description, scratch, state)
+		points, argument_match := check_call_argument(artifact, data, data.symbols[int(params[i]) - 1].type, argument, args[bound[i]].span, args[bound[i]].spelling, args[bound[i]].folded, goal_spelling, args[bound[i]].addressable, description, scratch, state)
 		outcome.score += points
 		switch argument_match {
 		case .Fits:
@@ -524,9 +694,14 @@ Conversion :: struct {
 // Converts one value toward a goal type. Typed values must equal the
 // goal exactly; untyped constants convert with representability
 // enforced, scoring exact defaults first, same-domain conversion
-// next, and cross-domain conversion last.
+// next, and cross-domain conversion last. Type 0 (a stubbed
+// unresolvable signature) never fits: every argument reports the
+// plain mismatch shape, whose goal spelling renders `invalid type`.
 @(private="package", require_results)
 convert_argument :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Type_ID, argument: Side, description: target.Description, scratch: mem.Allocator) -> (Conversion, Error) {
+	if goal == 0 {
+		return Conversion{kind = .Assign}, .None
+	}
 	canonical, canonical_error := type_identity(artifact, goal)
 	if canonical_error != .None {
 		return {}, canonical_error
@@ -544,6 +719,9 @@ convert_argument :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Type_ID
 	}
 	if pinfo.kind == .Union {
 		return convert_union_argument(artifact, data, canonical, argument, description, scratch)
+	}
+	if pinfo.kind == .Array && pinfo.elem_a != 0 {
+		return convert_splat_argument(artifact, data, canonical, pinfo.elem_a, argument, description, scratch)
 	}
 	if argument.type != 0 {
 		equal, equal_error := types_equal(artifact, argument.type, canonical)
@@ -645,11 +823,54 @@ convert_argument :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Type_ID
 	return Conversion{kind = .Assign}, .None
 }
 
+// Converts one value toward a fixed array by filling every element
+// from the single value. Typed values must equal the array or its
+// element type; untyped constants convert toward the element with
+// the ordinary rules, so representability still fails. Splat fits
+// score past the element conversion, so exact matches win. Only
+// fixed arrays splat: slices, maps, and other composites keep
+// their own failures, and the caller reports against the array
+// goal.
+@(private="package", require_results)
+convert_splat_argument :: proc(artifact: Artifact, data: ^Artifact_Data, goal, elem: Type_ID, argument: Side, description: target.Description, scratch: mem.Allocator) -> (Conversion, Error) {
+	if argument.type != 0 {
+		whole, whole_error := types_equal(artifact, argument.type, goal)
+		if whole_error != .None {
+			return {}, whole_error
+		}
+		if whole {
+			return Conversion{kind = .Fits}, .None
+		}
+		equal, equal_error := types_equal(artifact, argument.type, elem)
+		if equal_error != .None {
+			return {}, equal_error
+		}
+		if equal {
+			return Conversion{kind = .Fits, score = 2}, .None
+		}
+		return Conversion{kind = .Assign}, .None
+	}
+	conversion, conversion_error := convert_argument(artifact, data, elem, argument, description, scratch)
+	if conversion_error != .None {
+		return {}, conversion_error
+	}
+	// Fractional values never splat: truncation toward an element
+	// reports the plain conversion failure against the array goal.
+	if conversion.kind == .Truncates {
+		return Conversion{kind = .Convert, value = argument.text, source = domain_name(argument)}, .None
+	}
+	if conversion.kind == .Fits {
+		conversion.score += 2
+	}
+	return conversion, .None
+}
+
 // Whether a canonical goal type accepts `nil` as a value: pointers,
 // procedures, maps, slices, and enums (where `nil` is the zero
-// value). Unions accept `nil` through their own conversion; every
-// other goal reports the legacy conversion shape. Distinct bindings
-// unwrap to their base.
+// value), plus `any`, `cstring`, and `typeid`, whose zero value
+// is `nil` per the reference. Unions accept `nil` through their
+// own conversion; every other goal reports the legacy conversion
+// shape. Distinct bindings unwrap to their base.
 @(private="package", require_results)
 goal_is_nilable :: proc(artifact: Artifact, canonical: Type_ID) -> bool {
 	unwrapped, unwrap_ok := unwrap_distinct(artifact, canonical)
@@ -661,10 +882,63 @@ goal_is_nilable :: proc(artifact: Artifact, canonical: Type_ID) -> bool {
 		return false
 	}
 	#partial switch info.kind {
-	case .Pointer, .Proc, .Map, .Slice, .Enum:
+	case .Pointer, .Multi_Pointer, .Proc, .Map, .Slice, .Enum, .Any, .CString, .Typeid:
 		return true
 	}
 	return false
+}
+
+// Whether a call conversion goal reports the legacy shape instead
+// of `got` or numeric: enums plus the composite goals the reference
+// names without a folded value (fixed arrays, slices, structs, and
+// pointers). Maps and every other goal keep their own shapes.
+@(private="package", require_results)
+goal_is_legacy_shape :: proc(artifact: Artifact, goal: Type_ID) -> bool {
+	canonical, canonical_error := type_identity(artifact, goal)
+	if canonical_error != .None {
+		return false
+	}
+	info, info_error := type_info(artifact, canonical)
+	if info_error != .None {
+		return false
+	}
+	#partial switch info.kind {
+	case .Enum, .Array, .Slice, .Struct, .Pointer, .Multi_Pointer:
+		return true
+	}
+	return false
+}
+
+// Diagnostic spelling of a call goal: the driver spelling when the
+// driver knows one, reference spellings for the composite and enum
+// goals the builtin printer cannot name, and the builtin printer
+// otherwise. Unrenderable goals keep the operand type. Type 0
+// (a stubbed unresolvable signature) spells `invalid type`,
+// matching the reference compiler's goal rendering.
+@(private="package", require_results)
+call_goal_spelling :: proc(spelling: string, artifact: Artifact, goal: Type_ID, description: target.Description, scratch: mem.Allocator) -> string {
+	if len(spelling) > 0 {
+		return spelling
+	}
+	if goal == 0 {
+		return "invalid type"
+	}
+	canonical, canonical_error := type_identity(artifact, goal)
+	if canonical_error != .None {
+		return target_spelling(artifact, goal, description)
+	}
+	info, info_error := type_info(artifact, canonical)
+	if info_error != .None {
+		return target_spelling(artifact, goal, description)
+	}
+	#partial switch info.kind {
+	case .Pointer, .Multi_Pointer, .Slice, .Array, .Map, .Struct, .Union, .Enum:
+		rendered, rendered_ok := render_member_type(artifact, canonical, description, scratch)
+		if rendered_ok {
+			return rendered
+		}
+	}
+	return target_spelling(artifact, goal, description)
 }
 
 // Suggests an explicit cast when a typed-assign failure only fails
@@ -672,6 +946,62 @@ goal_is_nilable :: proc(artifact: Artifact, canonical: Type_ID) -> bool {
 // note text, or empty when no cast applies. Composed into the
 // caller's message state.
 @(private="package", require_results)
+// Suggests taking an addressable argument's address when the goal
+// is a pointer to exactly the argument's type, spelling ``&`` plus
+// the argument text. Constants, call results, and compound
+// expressions never hint (the driver only vouches variables and
+// field/index/deref chains), nor do untyped values, which take the
+// conversion shapes instead. Anything inapplicable answers empty
+// without failing; only text exhaustion fails.
+pointer_hint_note :: proc(artifact: Artifact, goal: Type_ID, argument: Side, spelling: string, addressable: bool, state: ^name_check_state) -> (string, bool) {
+	if !addressable || argument.type == 0 || argument.constant != 0 {
+		return "", true
+	}
+	canonical, canonical_error := type_identity(artifact, goal)
+	if canonical_error != .None {
+		return "", true
+	}
+	info, info_error := type_info(artifact, canonical)
+	if info_error != .None || info.kind != .Pointer {
+		return "", true
+	}
+	equal, equal_error := types_equal(artifact, argument.type, info.elem_a)
+	if equal_error != .None || !equal {
+		return "", true
+	}
+	return compose_message(state, "\tSuggestion: Did you mean `&", spelling, "`")
+}
+
+// Suggests stripping one leading `&` (or appending `^`) when a
+// pointer-typed argument misses a non-pointer goal naming exactly
+// its pointee: `&v` against `int` becomes `v`, while a
+// parenthesized `(&v)` becomes `(&v)^`. Goals the pointee cannot
+// name stay silent, as do constants and untyped arguments, which
+// take the conversion shapes instead. Anything inapplicable
+// answers empty without failing; only text exhaustion fails.
+@(private="package", require_results)
+pointer_strip_note :: proc(artifact: Artifact, goal: Type_ID, argument: Side, spelling: string, state: ^name_check_state) -> (string, bool) {
+	if len(spelling) == 0 || argument.type == 0 || argument.constant != 0 {
+		return "", true
+	}
+	canonical, canonical_error := type_identity(artifact, argument.type)
+	if canonical_error != .None {
+		return "", true
+	}
+	info, info_error := type_info(artifact, canonical)
+	if info_error != .None || info.kind != .Pointer || info.elem_a == 0 {
+		return "", true
+	}
+	equal, equal_error := types_equal(artifact, info.elem_a, goal)
+	if equal_error != .None || !equal {
+		return "", true
+	}
+	if spelling[0] == '&' {
+		return compose_message(state, "\tSuggestion: Did you mean `", spelling[1:], "`")
+	}
+	return compose_message(state, "\tSuggestion: Did you mean `", spelling, "^`")
+}
+
 assign_cast_note :: proc(artifact: Artifact, goal, source: Type_ID, state: ^name_check_state, goal_spelling: string) -> (string, bool) {
 	unwrapped_goal, goal_ok := unwrap_distinct(artifact, goal)
 	unwrapped_source, source_ok := unwrap_distinct(artifact, source)
@@ -825,9 +1155,11 @@ union_select_variants :: proc(variants: []Type_ID, slots: []int, scratch: mem.Al
 // score, reporting SEM015 on failure. Untyped failures take the
 // `got` shape, integer overflow the numeric shape with the violated
 // bound, untyped bools toward integer goals and enum goals the legacy
-// shape, and typed mismatches the procedure-argument tail.
+// shape, and typed mismatches the procedure-argument tail. A typed
+// non-constant addressable argument against a pointer goal naming
+// exactly its type hints at taking the address instead of casting.
 @(private="package", require_results)
-check_call_argument :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Type_ID, argument: Side, span: source.Span, spelling, folded, goal_spelling: string, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (int, Arg_Match) {
+check_call_argument :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Type_ID, argument: Side, span: source.Span, spelling, folded, goal_spelling: string, addressable: bool, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (int, Arg_Match) {
 	conversion, conversion_error := convert_argument(artifact, data, goal, argument, description, scratch)
 	if conversion_error != .None {
 		if conversion_error == .Allocation_Failed {
@@ -835,7 +1167,7 @@ check_call_argument :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Type
 		}
 		return 0, .Fails
 	}
-	rendered := type_spelling_or(goal_spelling, artifact, goal, description)
+	rendered := call_goal_spelling(goal_spelling, artifact, goal, description, scratch)
 	switch conversion.kind {
 	case .Fits:
 		return conversion.score, .Fits
@@ -843,8 +1175,13 @@ check_call_argument :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Type
 		emit_truncated_arg(state, span, spelling, rendered, conversion.shown)
 		return 0, .Fails
 	case .Convert:
-		if goal_is_enum(artifact, goal) {
-			emit_enum_arg(state, span, spelling, rendered, conversion.source)
+		if goal_is_legacy_shape(artifact, goal) {
+			notes, notes_ok := compose_enum_suggest_notes(state, artifact, goal, argument.class == .Untyped_String, scratch)
+			if !notes_ok {
+				state.exhausted = true
+				return 0, .Fails
+			}
+			emit_enum_arg(state, span, spelling, rendered, conversion.source, notes)
 			return 0, .Fails
 		}
 		if signed, bits, int_ok := int_goal_bits(artifact, goal); int_ok && argument.class == .Untyped_Int {
@@ -854,18 +1191,41 @@ check_call_argument :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Type
 		emit_convert_arg(state, span, spelling, rendered, conversion.source, fold_or_spelling(folded, spelling))
 		return 0, .Fails
 	case .Close:
-		emit_enum_arg(state, span, spelling, rendered, conversion.source)
+		close_notes, close_notes_ok := compose_enum_suggest_notes(state, artifact, goal, argument.class == .Untyped_String, scratch)
+		if !close_notes_ok {
+			state.exhausted = true
+			return 0, .Fails
+		}
+		emit_enum_arg(state, span, spelling, rendered, conversion.source, close_notes)
 		return 0, .Close
 	case .Assign:
-		note, note_ok := assign_cast_note(artifact, goal, argument.type, state, rendered)
+		note, note_ok := pointer_hint_note(artifact, goal, argument, spelling, addressable, state)
+		if note_ok && len(note) == 0 {
+			note, note_ok = pointer_strip_note(artifact, goal, argument, spelling, state)
+		}
+		if note_ok && len(note) == 0 {
+			note, note_ok = assign_cast_note(artifact, goal, argument.type, state, rendered)
+		}
 		if !note_ok {
 			state.exhausted = true
 			return 0, .Fails
 		}
-		emit_assign_arg(state, span, spelling, assign_source_name(artifact, argument, scratch), rendered, note)
+		emit_assign_arg(state, span, spelling, assign_source_name(artifact, argument, description, scratch), rendered, note, scratch)
 		return 0, .Fails
 	}
 	return 0, .Fails
+}
+
+// Reports one invalid-type argument: the driver evaluated a type
+// where a value belongs, so conversion never runs.
+@(private="package")
+emit_invalid_type_arg :: proc(state: ^name_check_state, span: source.Span, rendered: string) {
+	message, message_ok := compose_message(state, "Cannot assign '", rendered, "', a type, to a procedure argument")
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM015", .Error, span, message, nil, nil, "Use a value instead of a type."})
 }
 
 // Diagnostic spelling of a parameter type.
@@ -894,13 +1254,13 @@ proc_result_type :: proc(artifact: Artifact, info: Type_Info) -> Type_ID {
 
 // SEM015 emitters: procedure-call violations.
 @(private="package")
-emit_enum_arg :: proc(state: ^name_check_state, span: source.Span, spelling, goal, source: string) {
+emit_enum_arg :: proc(state: ^name_check_state, span: source.Span, spelling, goal, source: string, notes: []string) {
 	message, message_ok := compose_convert(state, spelling, goal, source)
 	if !message_ok {
 		state.exhausted = true
 		return
 	}
-	append_message(state, diagnostic.Message{"SEM015", .Error, span, message, nil, nil, "Convert the argument to the parameter type explicitly."})
+	append_message(state, diagnostic.Message{"SEM015", .Error, span, message, nil, notes, "Convert the argument to the parameter type explicitly."})
 }
 
 @(private="package")
@@ -1019,7 +1379,7 @@ emit_duplicate_param :: proc(state: ^name_check_state, span: source.Span, name: 
 }
 
 @(private="package")
-emit_assign_arg :: proc(state: ^name_check_state, span: source.Span, spelling, source, goal: string, note: string) {
+emit_assign_arg :: proc(state: ^name_check_state, span: source.Span, spelling, source, goal: string, note: string, scratch: mem.Allocator) {
 	message, message_ok := compose_assign_value(state, spelling, source, goal, " in a procedure argument")
 	if !message_ok {
 		state.exhausted = true
@@ -1027,8 +1387,12 @@ emit_assign_arg :: proc(state: ^name_check_state, span: source.Span, spelling, s
 	}
 	notes: []string
 	if len(note) > 0 {
-		fixed := [1]string{note}
-		notes = fixed[:]
+		owned, own_ok := own_note(note, scratch)
+		if !own_ok {
+			state.exhausted = true
+			return
+		}
+		notes = owned
 	}
 	append_message(state, diagnostic.Message{"SEM015", .Error, span, message, nil, notes, "Convert the argument to the parameter type explicitly."})
 }
@@ -1046,28 +1410,16 @@ emit_truncated_arg :: proc(state: ^name_check_state, span: source.Span, spelling
 @(private="package")
 emit_numeric_arg :: proc(state: ^name_check_state, span: source.Span, spelling, folded, goal: string, signed: bool, bits: u16, scratch: mem.Allocator) {
 	first := fold_or_spelling(folded, spelling)
+	head, head_ok := compose_numeric_head(state, first, spelling, goal)
 	digits: [32]u8
 	bound, bound_ok := render_int_bound(signed, bits, is_negative(first), digits[:])
-	if !bound_ok {
+	note, note_ok := compose_numeric_bound_note(state, goal, bound)
+	notes, notes_ok := own_note(note, scratch)
+	if !head_ok || !bound_ok || !note_ok || !notes_ok {
 		state.exhausted = true
 		return
 	}
-	message, message_ok := compose_numeric_overflow(state, first, spelling, goal, bound)
-	if !message_ok {
-		state.exhausted = true
-		return
-	}
-	append_message(state, diagnostic.Message{"SEM015", .Error, span, message, nil, nil, "Pass a value the parameter type can represent."})
-}
-
-@(private="package")
-emit_no_match :: proc(state: ^name_check_state, span: source.Span, name: string) {
-	message, message_ok := compose_message(state, "No procedures or ambiguous call for procedure group '", name, "' that match with the given arguments.")
-	if !message_ok {
-		state.exhausted = true
-		return
-	}
-	append_message(state, diagnostic.Message{"SEM015", .Error, span, message, nil, nil, "Pass arguments matching one group member."})
+	append_message(state, diagnostic.Message{"SEM015", .Error, span, head, nil, notes, "Pass a value the parameter type can represent."})
 }
 
 // Reports tied group winners: the ambiguous head plus the given
@@ -1091,18 +1443,20 @@ emit_ambiguous :: proc(state: ^name_check_state, span: source.Span, name: string
 	}
 	append(&notes, types_line)
 	for arg in args {
-		bullet, bullet_ok := compose_arg_bullet(state, artifact, arg, description)
+		bullet, bullet_ok := compose_arg_bullet(state, artifact, arg, description, scratch)
 		if !bullet_ok {
 			state.exhausted = true
 			return
 		}
-		append(&notes, bullet)
+		if len(bullet) > 0 {
+			append(&notes, bullet)
+		}
 	}
 	for member, i in members {
 		if compare_trials(trials[i], trials[best]) != 0 {
 			continue
 		}
-		display, display_ok := compose_candidate_line(state, member.name, member.signature, member.location, 0)
+		display, display_ok := compose_candidate_line(state, member.name, member.signature, member.location, 0, 0)
 		if !display_ok {
 			state.exhausted = true
 			return
@@ -1114,10 +1468,34 @@ emit_ambiguous :: proc(state: ^name_check_state, span: source.Span, name: string
 
 // Reports zero group winners: the no-match head plus the given
 // argument types (or the no-arguments line) and one qualified,
-// `at`-aligned candidate line per member in declaration order.
+// `at`-aligned candidate line per member in declaration order. When
+// some member would take a positional argument's address, the head
+// names that mismatched argument at its span and a suggestion block
+// replaces the given-types list ahead of the candidates.
 @(private="package")
 emit_no_match_multi :: proc(state: ^name_check_state, span: source.Span, name: string, members: []Call_Group_Member, args: []Call_Argument, description: target.Description, scratch: mem.Allocator, artifact: Artifact) {
-	message, message_ok := compose_message(state, "No procedures or ambiguous call for procedure group '", name, "' that match with the given arguments.")
+	suggest_at := group_pointer_suggestion(artifact, members, args, description, scratch)
+	at_span := span
+	message := ""
+	message_ok := false
+	if suggest_at < 0 {
+		message, message_ok = compose_message(state, "No procedures or ambiguous call for procedure group '", name, "' that match with the given arguments")
+	} else {
+		number: [8]u8
+		n := suggest_at + 1
+		end := len(number)
+		for n > 0 {
+			end -= 1
+			number[end] = u8(n % 10) + '0'
+			n /= 10
+		}
+		head, head_ok := compose_message(state, "mismatched argument #", string(number[end:]), " in call to '")
+		message_ok = head_ok
+		if head_ok {
+			message, message_ok = compose_message(state, head, name, "'")
+		}
+		at_span = args[suggest_at].span
+	}
 	if !message_ok {
 		state.exhausted = true
 		return
@@ -1125,7 +1503,16 @@ emit_no_match_multi :: proc(state: ^name_check_state, span: source.Span, name: s
 	// Scratch-owned: the backing array escapes into the message and
 	// lives as long as the caller's diagnostics, like composed text.
 	notes := make([dynamic]string, 0, 3 + len(args) + len(members), scratch)
-	if len(args) == 0 {
+	if suggest_at >= 0 {
+		suggestion, suggestion_ok := compose_message(state, "\tSuggestion:", "", "")
+		call_line, call_ok := compose_pointer_suggestion(name, args, suggest_at, scratch)
+		if !suggestion_ok || !call_ok {
+			state.exhausted = true
+			return
+		}
+		append(&notes, suggestion)
+		append(&notes, call_line)
+	} else if len(args) == 0 {
 		empty, empty_ok := compose_message(state, "\tNo given arguments", "", "")
 		if !empty_ok {
 			state.exhausted = true
@@ -1140,51 +1527,340 @@ emit_no_match_multi :: proc(state: ^name_check_state, span: source.Span, name: s
 		}
 		append(&notes, types_line)
 		for arg in args {
-			bullet, bullet_ok := compose_arg_bullet(state, artifact, arg, description)
+			bullet, bullet_ok := compose_arg_bullet(state, artifact, arg, description, scratch)
 			if !bullet_ok {
 				state.exhausted = true
 				return
 			}
-			append(&notes, bullet)
+			if len(bullet) > 0 {
+				append(&notes, bullet)
+			}
 		}
 	}
-	suggest, suggest_ok := compose_message(state, "Did you mean one of the following overloads?", "", "")
-	if !suggest_ok {
+	shown, shown_error := filter_display_members(artifact, members, args, description, scratch)
+	if shown_error != .None {
 		state.exhausted = true
 		return
 	}
-	append(&notes, suggest)
-	width := 0
-	for member in members {
-		length := len(member.qualified) + len(" :: ") + len(member.signature)
-		if length > width {
-			width = length
+	if len(shown) > 0 {
+		suggest, suggest_ok := compose_message(state, "Did you mean one of the following overloads?", "", "")
+		if !suggest_ok {
+			state.exhausted = true
+			return
+		}
+		append(&notes, suggest)
+	}
+	name_width := 0
+	sig_width := 0
+	for i in shown {
+		if len(members[i].qualified) > name_width {
+			name_width = len(members[i].qualified)
+		}
+		if len(members[i].signature) > sig_width {
+			sig_width = len(members[i].signature)
 		}
 	}
-	for member in members {
-		length := len(member.qualified) + len(" :: ") + len(member.signature)
-		display, display_ok := compose_candidate_line(state, member.qualified, member.signature, member.location, width - length)
+	for i in shown {
+		display, display_ok := compose_candidate_line(state, members[i].qualified, members[i].signature, members[i].location, name_width - len(members[i].qualified), sig_width - len(members[i].signature))
 		if !display_ok {
 			state.exhausted = true
 			return
 		}
 		append(&notes, display)
 	}
-	append_message(state, diagnostic.Message{"SEM015", .Error, span, message, nil, notes[:], "Pass arguments matching one group member."})
+	append_message(state, diagnostic.Message{"SEM015", .Error, at_span, message, nil, notes[:], "Pass arguments matching one group member."})
+}
+
+// Answers the argument index whose address some member would
+// take, or -1: the first positional slot (by positional order, so
+// named arguments never shift it) where a concrete member's
+// parameter is a pointer whose element the argument converts to
+// exactly. Typed arguments match by identity, untyped constants by
+// exact representability through the shared conversion rules, and
+// untyped bools toward integer goals count. Anything unreadable,
+// unevaluated, named, spelling-free, or past every member's arity
+// answers -1 without failing.
+@(private="package", require_results)
+group_pointer_suggestion :: proc(artifact: Artifact, members: []Call_Group_Member, args: []Call_Argument, description: target.Description, scratch: mem.Allocator) -> int {
+	data, data_error := artifact_data(artifact)
+	if data_error != .None {
+		return -1
+	}
+	position := 0
+	for arg, index in args {
+		if len(arg.name) > 0 {
+			continue
+		}
+		slot := position
+		position += 1
+		if len(arg.spelling) == 0 {
+			continue
+		}
+		side, side_error := classify(artifact, arg.value, description)
+		if side_error != .None {
+			continue
+		}
+		for member in members {
+			if member.proc_type == 0 {
+				continue
+			}
+			param, param_error := group_param_at(artifact, member.proc_type, slot)
+			if param_error != .None || param == 0 {
+				continue
+			}
+			canonical, canonical_error := type_identity(artifact, param)
+			if canonical_error != .None {
+				continue
+			}
+			info, info_error := type_info(artifact, canonical)
+			if info_error != .None || info.kind != .Pointer {
+				continue
+			}
+			if pointer_arg_suggestible(artifact, data, info.elem_a, side, description, scratch) {
+				return index
+			}
+		}
+	}
+	return -1
+}
+
+// Whether an argument converts exactly toward a pointed-to element
+// type: typed arguments by identity (distinct types never equal
+// their base), untyped constants by exact representability through
+// the shared conversion rules (untyped bools toward integer goals
+// count, fractional floats do not). Anything else answers false.
+@(private="package", require_results)
+pointer_arg_suggestible :: proc(artifact: Artifact, data: ^Artifact_Data, elem: Type_ID, side: Side, description: target.Description, scratch: mem.Allocator) -> bool {
+	if side.type != 0 {
+		equal, equal_error := types_equal(artifact, side.type, elem)
+		return equal_error == .None && equal
+	}
+	conversion, conversion_error := convert_argument(artifact, data, elem, side, description, scratch)
+	if conversion_error != .None {
+		return false
+	}
+	return conversion.kind == .Fits || conversion.kind == .Close
+}
+
+// The parameter type at a positional slot, or 0 past the arity.
+// Zero procedure types (driver-triaged generics) answer 0;
+// non-procedure types fail. Slots follow declaration order, the
+// same order positional binding uses.
+@(private="package", require_results)
+group_param_at :: proc(artifact: Artifact, proc_type: Type_ID, slot: int) -> (Type_ID, Error) {
+	if proc_type == 0 || slot < 0 {
+		return 0, .None
+	}
+	data, data_error := artifact_data(artifact)
+	if data_error != .None {
+		return 0, data_error
+	}
+	info, info_error := type_info(artifact, proc_type)
+	if info_error != .None {
+		return 0, info_error
+	}
+	if info.kind != .Proc {
+		return 0, .Invalid_Kind
+	}
+	at := 0
+	for symbol in data.symbols {
+		if symbol.scope == info.params {
+			if at == slot {
+				return symbol.type, .None
+			}
+			at += 1
+		}
+	}
+	return 0, .None
+}
+
+// Composes the address-taking suggestion line: the group name with
+// every argument spelling in order, `&`-prefixed on the target
+// slot. Named arguments keep their `name = ` prefix; the target is
+// always positional. Scratch-owned like other composed text.
+@(private="package", require_results)
+compose_pointer_suggestion :: proc(name: string, args: []Call_Argument, target: int, scratch: mem.Allocator) -> (string, bool) {
+	need := len("\t\t") + len(name) + len("()") + 1
+	for arg in args {
+		need += len(arg.spelling) + len(arg.name) + len(" = ") + len(", ")
+	}
+	out := make([]u8, need, scratch)
+	if out == nil {
+		return "", false
+	}
+	at := copy(out, "\t\t")
+	at += copy(out[at:], name)
+	at += copy(out[at:], "(")
+	for arg, i in args {
+		if i > 0 {
+			at += copy(out[at:], ", ")
+		}
+		if len(arg.name) > 0 {
+			at += copy(out[at:], arg.name)
+			at += copy(out[at:], " = ")
+		} else if i == target {
+			at += copy(out[at:], "&")
+		}
+		at += copy(out[at:], arg.spelling)
+	}
+	at += copy(out[at:], ")")
+	return string(out[:at]), true
+}
+
+// Selects the no-match candidate rows: with a typed composite or
+// nominal first argument only members whose first parameter is
+// identical render, otherwise members whose first parameter could
+// take the first argument (scalar, pointer, distinct, and
+// polymorphic goals, or members without parameters), falling back
+// to every member when the filter empties. Calls without arguments
+// list every member. Scratch-owned, living as long as the
+// caller's diagnostics.
+@(private="package", require_results)
+filter_display_members :: proc(artifact: Artifact, members: []Call_Group_Member, args: []Call_Argument, description: target.Description, scratch: mem.Allocator) -> ([]int, Error) {
+	shown := make([dynamic]int, 0, len(members), scratch)
+	if len(members) > 0 && shown == nil {
+		return nil, .Allocation_Failed
+	}
+	if len(args) == 0 {
+		for i in 0..<len(members) {
+			append(&shown, i)
+		}
+		return shown[:], .None
+	}
+	first, first_error := classify(artifact, args[0].value, description)
+	if first_error != .None {
+		// Unevaluated arguments hide nothing: list every member
+		// rather than failing the whole diagnostic.
+		for i in 0..<len(members) {
+			append(&shown, i)
+		}
+		return shown[:], .None
+	}
+	strict := false
+	if first.type != 0 {
+		canonical, canonical_error := type_identity(artifact, first.type)
+		if canonical_error != .None {
+			return nil, canonical_error
+		}
+		info, info_error := type_info(artifact, canonical)
+		if info_error != .None {
+			return nil, info_error
+		}
+		#partial switch info.kind {
+		case .Boolean, .Integer, .Float, .String:
+		case:
+			strict = true
+		}
+	}
+	if strict {
+		for member, i in members {
+			param, param_error := group_first_param(artifact, member.proc_type)
+			if param_error != .None {
+				return nil, param_error
+			}
+			if param == 0 {
+				continue
+			}
+			equal, equal_error := types_equal(artifact, first.type, param)
+			if equal_error != .None {
+				return nil, equal_error
+			}
+			if equal {
+				append(&shown, i)
+			}
+		}
+		if len(shown) > 0 {
+			return shown[:], .None
+		}
+		if strict {
+			for i in 0..<len(members) {
+				append(&shown, i)
+			}
+			return shown[:], .None
+		}
+	}
+	for member, i in members {
+		param, param_error := group_first_param(artifact, member.proc_type)
+		if param_error != .None {
+			return nil, param_error
+		}
+		if group_param_tryable(artifact, param) {
+			append(&shown, i)
+		}
+	}
+	if len(shown) == 0 {
+		for i in 0..<len(members) {
+			append(&shown, i)
+		}
+	}
+	return shown[:], .None
+}
+
+// First parameter type of a procedure type, or 0 when it takes
+// none. Zero types (driver-triaged generics) answer 0 so the
+// display filter keeps them; non-procedure types fail.
+@(private="package", require_results)
+group_first_param :: proc(artifact: Artifact, proc_type: Type_ID) -> (Type_ID, Error) {
+	if proc_type == 0 {
+		return 0, .None
+	}
+	data, data_error := artifact_data(artifact)
+	if data_error != .None {
+		return 0, data_error
+	}
+	info, info_error := type_info(artifact, proc_type)
+	if info_error != .None {
+		return 0, info_error
+	}
+	if info.kind != .Proc {
+		return 0, .Invalid_Kind
+	}
+	for symbol in data.symbols {
+		if symbol.scope == info.params {
+			return symbol.type, .None
+		}
+	}
+	return 0, .None
+}
+
+// Whether a first parameter could take an unmatched first
+// argument: scalar, pointer, distinct, and polymorphic goals stay
+// listed while composite and enum goals drop. Members without
+// parameters always stay. Unreadable types fail closed.
+@(private="package", require_results)
+group_param_tryable :: proc(artifact: Artifact, param: Type_ID) -> bool {
+	if param == 0 {
+		return true
+	}
+	canonical, canonical_error := type_identity(artifact, param)
+	if canonical_error != .None {
+		return false
+	}
+	info, info_error := type_info(artifact, canonical)
+	if info_error != .None {
+		return false
+	}
+	#partial switch info.kind {
+	case .Boolean, .Integer, .Float, .String, .Pointer, .Multi_Pointer, .Distinct, .Poly:
+		return true
+	}
+	return false
 }
 
 // Renders one `\t • type` argument bullet in call order, naming
 // named arguments. Typed arguments render canonically; untyped
-// constants render their domain name.
+// constants render their domain name. Unevaluated arguments answer
+// empty without failing so callers can skip the bullet instead of
+// failing the whole diagnostic.
 @(private="package", require_results)
-compose_arg_bullet :: proc(state: ^name_check_state, artifact: Artifact, arg: Call_Argument, description: target.Description) -> (string, bool) {
+compose_arg_bullet :: proc(state: ^name_check_state, artifact: Artifact, arg: Call_Argument, description: target.Description, scratch: mem.Allocator) -> (string, bool) {
 	side, side_error := classify(artifact, arg.value, description)
 	if side_error != .None {
-		return "", false
+		return "", true
 	}
 	type_text := domain_name(side)
 	if side.type != 0 {
-		type_text = target_spelling(artifact, side.type, description)
+		type_text = call_goal_spelling("", artifact, side.type, description, scratch)
 	}
 	head := "\t • "
 	middle := ""
@@ -1209,13 +1885,14 @@ compose_arg_bullet :: proc(state: ^name_check_state, artifact: Artifact, arg: Ca
 }
 
 // Renders one `\tname :: signature at location` candidate line,
-// padding `pad` spaces after the signature for `at` alignment.
+// padding `name_pad` spaces after the name for `::` alignment and
+// `pad` spaces after the signature for `at` alignment.
 @(private="package", require_results)
-compose_candidate_line :: proc(state: ^name_check_state, name, signature, location: string, pad: int) -> (string, bool) {
+compose_candidate_line :: proc(state: ^name_check_state, name, signature, location: string, name_pad, pad: int) -> (string, bool) {
 	head := "\t"
 	middle := " :: "
 	between := " at "
-	need := len(head) + len(name) + len(middle) + len(signature) + pad + len(between) + len(location)
+	need := len(head) + len(name) + name_pad + len(middle) + len(signature) + pad + len(between) + len(location)
 	if state.text_used + need > len(state.text) {
 		return "", false
 	}
@@ -1224,6 +1901,10 @@ compose_candidate_line :: proc(state: ^name_check_state, name, signature, locati
 	at += len(head)
 	copy(state.text[at:], name)
 	at += len(name)
+	for _ in 0..<name_pad {
+		state.text[at] = ' '
+		at += 1
+	}
 	copy(state.text[at:], middle)
 	at += len(middle)
 	copy(state.text[at:], signature)

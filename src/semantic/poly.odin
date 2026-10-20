@@ -22,7 +22,13 @@ import "core:mem"
 // variables, an optional specialization pattern binding further
 // variables, the driver type spelling, and an optional default.
 // Value parameters such as `$N: int` are ordinary slots with concrete
-// patterns; only bare variables infer.
+// patterns; only bare variables infer. `length_bound` marks a
+// call-time copy whose outermost array length the driver bound from
+// a `$N` argument, with the composed `[V]element` spelling: when the
+// element mentions no polymorphic variable, inference descends
+// without count-matching so conversion reports the length failure,
+// while variable elements keep the inference miss the reference
+// reports. Recorded patterns never set it.
 Poly_Param :: struct {
 	name:             string,
 	pattern:          Type_ID,
@@ -33,6 +39,7 @@ Poly_Param :: struct {
 	default:          Operand,
 	default_span:     source.Span,
 	default_spelling: string,
+	length_bound:     bool,
 }
 
 // One driver-evaluated where condition in source order. The caller
@@ -126,7 +133,7 @@ collect_poly_refs :: proc(artifact: Artifact, id: Type_ID, depth: int, refs: ^[d
 	case .Poly:
 		append(refs, id)
 		return .None
-	case .Alias, .Distinct, .Pointer, .Slice:
+	case .Alias, .Distinct, .Pointer, .Multi_Pointer, .Slice:
 		return collect_poly_refs(artifact, info.elem_a, depth + 1, refs)
 	case .Array:
 		return collect_poly_refs(artifact, info.elem_a, depth + 1, refs)
@@ -135,7 +142,7 @@ collect_poly_refs :: proc(artifact: Artifact, id: Type_ID, depth: int, refs: ^[d
 			return .Dangling_Reference
 		}
 		return collect_poly_refs(artifact, info.elem_b, depth + 1, refs)
-	case .Invalid, .Void, .Boolean, .Integer, .Float, .String, .Struct, .Union, .Enum, .Bit_Set, .Proc:
+	case .Invalid, .Void, .Boolean, .Integer, .Float, .String, .Struct, .Union, .Enum, .Bit_Set, .Proc, .Any, .CString, .Typeid:
 		return .None
 	}
 	return .None
@@ -144,8 +151,10 @@ collect_poly_refs :: proc(artifact: Artifact, id: Type_ID, depth: int, refs: ^[d
 // Substitutes inferred types for variables, rebuilding first-order
 // composites around substituted elements. Unlisted and uninferred
 // variables keep their identity; structs, unions, procedures, and
-// array lengths stay outside instantiation and pass through.
-@(private="package", require_results)
+// array lengths stay outside instantiation and pass through. The
+// driver applies this per call slot to check generic bodies against
+// each unique instantiation.
+@(require_results)
 substitute_poly :: proc(artifact: Artifact, id: Type_ID, vars, types: []Type_ID, depth: int) -> (Type_ID, Error) {
 	if id == 0 {
 		return 0, .None
@@ -187,6 +196,12 @@ substitute_poly :: proc(artifact: Artifact, id: Type_ID, vars, types: []Type_ID,
 			return 0, elem_error
 		}
 		return artifact_pointer(artifact, elem)
+	case .Multi_Pointer:
+		elem, elem_error := substitute_poly(artifact, info.elem_a, vars, types, depth + 1)
+		if elem_error != .None {
+			return 0, elem_error
+		}
+		return artifact_multi_pointer(artifact, elem)
 	case .Slice:
 		elem, elem_error := substitute_poly(artifact, info.elem_a, vars, types, depth + 1)
 		if elem_error != .None {
@@ -209,7 +224,7 @@ substitute_poly :: proc(artifact: Artifact, id: Type_ID, vars, types: []Type_ID,
 			return 0, value_error
 		}
 		return artifact_map(artifact, key, value)
-	case .Invalid, .Void, .Boolean, .Integer, .Float, .String, .Struct, .Union, .Enum, .Bit_Set, .Proc:
+	case .Invalid, .Void, .Boolean, .Integer, .Float, .String, .Struct, .Union, .Enum, .Bit_Set, .Proc, .Any, .CString, .Typeid:
 		return id, .None
 	}
 	return id, .None
@@ -234,7 +249,7 @@ infer_poly_arg :: proc(artifact: Artifact, param: Poly_Param, side: Side, vars: 
 			return true, false, .None
 		}
 	}
-	pattern_mismatch, pattern_error := infer_poly_pattern(artifact, param.pattern, side, vars, types, 0)
+	pattern_mismatch, pattern_error := infer_poly_pattern(artifact, param.pattern, side, vars, types, 0, param.length_bound)
 	if pattern_error != .None {
 		return false, false, pattern_error
 	}
@@ -282,7 +297,7 @@ match_poly_spec :: proc(artifact: Artifact, spec: Type_ID, spelling: string, sid
 			return false, .None
 		}
 		return match_poly_element(artifact, spec_info.elem_a, Side{type = arg_info.elem_a}, vars, types, spelling, span, description, state)
-	case .Slice, .Pointer:
+	case .Slice, .Pointer, .Multi_Pointer:
 		if arg_info.kind != spec_info.kind {
 			argument, argument_ok := compose_poly_arg_text(state, artifact, side.type, description)
 			if !argument_ok {
@@ -311,7 +326,7 @@ match_poly_spec :: proc(artifact: Artifact, spec: Type_ID, spelling: string, sid
 			return false, .None
 		}
 		return match_poly_element(artifact, spec_info.elem_b, Side{type = arg_info.elem_b}, vars, types, spelling, span, description, state)
-	case .Invalid, .Void, .Boolean, .Integer, .Float, .Alias, .Distinct, .Poly, .String, .Struct, .Union, .Enum, .Bit_Set, .Proc:
+	case .Invalid, .Void, .Boolean, .Integer, .Float, .Alias, .Distinct, .Poly, .String, .Struct, .Union, .Enum, .Bit_Set, .Proc, .Any, .CString, .Typeid:
 		return true, .None
 	}
 	return true, .None
@@ -322,7 +337,7 @@ match_poly_spec :: proc(artifact: Artifact, spec: Type_ID, spelling: string, sid
 // with the element spelling and fails the match.
 @(private="package", require_results)
 match_poly_element :: proc(artifact: Artifact, pattern: Type_ID, side: Side, vars: []Type_ID, types: []Type_ID, spelling: string, span: source.Span, description: target.Description, state: ^name_check_state) -> (bool, Error) {
-	element_mismatch, element_error := infer_poly_pattern(artifact, pattern, side, vars, types, 0)
+	element_mismatch, element_error := infer_poly_pattern(artifact, pattern, side, vars, types, 0, false)
 	if element_error != .None {
 		return false, element_error
 	}
@@ -338,15 +353,45 @@ match_poly_element :: proc(artifact: Artifact, pattern: Type_ID, side: Side, var
 	return true, .None
 }
 
+// Reports whether a pattern mentions a polymorphic variable at
+// any depth: unreadable types answer true so callers keep the
+// conservative inference miss. The driver uses this to leave
+// polymorphic values untyped in generic body walks, so
+// instantiation-dependent operations stay silent instead of
+// misreporting against the unsubstituted variable.
+@(require_results)
+pattern_has_poly_var :: proc(artifact: Artifact, id: Type_ID, depth: int) -> bool {
+	if depth > 64 {
+		return true
+	}
+	info, info_error := type_info(artifact, id)
+	if info_error != .None {
+		return true
+	}
+	switch info.kind {
+	case .Poly:
+		return true
+	case .Alias, .Distinct, .Pointer, .Multi_Pointer, .Slice, .Array:
+		return pattern_has_poly_var(artifact, info.elem_a, depth + 1)
+	case .Map:
+		return pattern_has_poly_var(artifact, info.elem_a, depth + 1) || pattern_has_poly_var(artifact, info.elem_b, depth + 1)
+	case .Invalid, .Void, .Boolean, .Integer, .Float, .String, .Struct, .Union, .Enum, .Bit_Set, .Proc, .Any, .CString, .Typeid:
+		return false
+	}
+	return false
+}
 // Binds variables from a pattern against an argument side,
 // descending through composite elements. Untyped sides bind their
 // default type; typed sides bind exactly; composites without a
 // matching typed shape bind nothing. Fixed array lengths must
 // match exactly: a concrete length conflict reports mismatch for
 // the caller to diagnose, since lengths carry no inference of
-// their own yet.
+// their own yet. A length bound from a `$N` argument skips the
+// outermost count check when the element mentions no polymorphic
+// variable: the driver already fixed the goal, so only the element
+// descends and conversion reports the failure.
 @(private="package", require_results)
-infer_poly_pattern :: proc(artifact: Artifact, pattern: Type_ID, side: Side, vars: []Type_ID, types: []Type_ID, depth: int) -> (mismatch: bool, error: Error) {
+infer_poly_pattern :: proc(artifact: Artifact, pattern: Type_ID, side: Side, vars: []Type_ID, types: []Type_ID, depth: int, length_bound: bool) -> (mismatch: bool, error: Error) {
 	if depth > 64 {
 		return false, .Dangling_Reference
 	}
@@ -380,22 +425,24 @@ infer_poly_pattern :: proc(artifact: Artifact, pattern: Type_ID, side: Side, var
 			return false, .None
 		}
 		if pattern_info.count != arg_info.count {
-			return true, .None
+			if !length_bound || pattern_has_poly_var(artifact, pattern_info.elem_a, 0) {
+				return true, .None
+			}
 		}
 		elem_side := Side{type = arg_info.elem_a}
-		return infer_poly_pattern(artifact, pattern_info.elem_a, elem_side, vars, types, depth + 1)
-	case .Pointer, .Slice:
+		return infer_poly_pattern(artifact, pattern_info.elem_a, elem_side, vars, types, depth + 1, false)
+	case .Pointer, .Multi_Pointer, .Slice:
 		if arg_info.kind != pattern_info.kind {
 			return false, .None
 		}
 		elem_side := Side{type = arg_info.elem_a}
-		return infer_poly_pattern(artifact, pattern_info.elem_a, elem_side, vars, types, depth + 1)
+		return infer_poly_pattern(artifact, pattern_info.elem_a, elem_side, vars, types, depth + 1, false)
 	case .Map:
 		if arg_info.kind != .Map {
 			return false, .None
 		}
 		key_side := Side{type = arg_info.elem_a}
-		key_mismatch, key_error := infer_poly_pattern(artifact, pattern_info.elem_a, key_side, vars, types, depth + 1)
+		key_mismatch, key_error := infer_poly_pattern(artifact, pattern_info.elem_a, key_side, vars, types, depth + 1, false)
 		if key_error != .None {
 			return false, .Dangling_Reference
 		}
@@ -403,11 +450,68 @@ infer_poly_pattern :: proc(artifact: Artifact, pattern: Type_ID, side: Side, var
 			return true, .None
 		}
 		value_side := Side{type = arg_info.elem_b}
-		return infer_poly_pattern(artifact, pattern_info.elem_b, value_side, vars, types, depth + 1)
-	case .Invalid, .Void, .Boolean, .Integer, .Float, .Alias, .Distinct, .Poly, .String, .Struct, .Union, .Enum, .Bit_Set, .Proc:
+		return infer_poly_pattern(artifact, pattern_info.elem_b, value_side, vars, types, depth + 1, false)
+	case .Invalid, .Void, .Boolean, .Integer, .Float, .Alias, .Distinct, .Poly, .String, .Struct, .Union, .Enum, .Bit_Set, .Proc, .Any, .CString, .Typeid:
 		return false, .None
 	}
 	return false, .None
+}
+
+// Outcome of reading one call argument as a `$N` array length in
+// element counts: bound lengths carry the count; negative and
+// overflowing integers name their own failures; non-constant
+// integers need constness; anything else is not an integer at all.
+Poly_Length_Status :: enum {
+	Bound,
+	Negative,
+	Too_Large,
+	Not_Constant,
+	Not_Integer,
+}
+
+// Reads one call argument as a `$N` array length: integer constants
+// bind, negative ones report Negative, integers past 64 bits report
+// Too_Large, non-constant integers report Not_Constant, and every
+// other shape reports Not_Integer, constant or not. Classification
+// failures return an Error for the caller to treat as an unbound
+// length without findings, matching the call loop's silent bailout.
+@(require_results)
+poly_length_value :: proc(artifact: Artifact, value: Operand, description: target.Description) -> (count: u64, status: Poly_Length_Status, error: Error) {
+	side, side_error := classify(artifact, value, description)
+	if side_error != .None {
+		return 0, .Not_Constant, side_error
+	}
+	if side.class != .Integer && side.class != .Untyped_Int {
+		return 0, .Not_Integer, .None
+	}
+	if side.constant == 0 || !side.has_text {
+		return 0, .Not_Constant, .None
+	}
+	text := side.text
+	if len(text) == 0 {
+		return 0, .Not_Constant, .Invalid_Value
+	}
+	if text[0] == '-' {
+		return 0, .Negative, .None
+	}
+	// Canonical integers are digits without leading zeros, so more
+	// than 20 digits always overflow and exactly 20 compare against
+	// the maximum; shorter runs cannot overflow.
+	maximum := "18446744073709551615"
+	if len(text) > len(maximum) {
+		return 0, .Too_Large, .None
+	}
+	if len(text) == len(maximum) && text > maximum {
+		return 0, .Too_Large, .None
+	}
+	bound := u64(0)
+	for i := 0; i < len(text); i += 1 {
+		if text[i] < '0' || text[i] > '9' {
+			return 0, .Not_Constant, .Invalid_Value
+		}
+		bound = bound*10 + u64(text[i]-'0')
+	}
+	return bound, .Bound, .None
 }
 
 // Instantiates a polymorphic call: binds arguments positionally and
@@ -416,12 +520,15 @@ infer_poly_pattern :: proc(artifact: Artifact, pattern: Type_ID, side: Side, var
 // reports uninferred variables at their first defaulted parameter,
 // converts bound arguments toward substituted patterns, checks the
 // first failing where condition, and answers the substituted result
-// type. Fixed array lengths must match exactly; a length conflict
+// type. When inferred holds one slot per variable, it receives the
+// inferred types (zero for uninferred) on every return, so the
+// driver can check generic bodies per instantiation; anything else
+// leaves inference unobserved. Fixed array lengths must match exactly; a length conflict
 // reports `Cannot determine polymorphic type from parameter` and
 // skips conversion for that argument. Defaults never infer; a lone
 // survivor of binding elimination rechecks like procedure groups.
 @(require_results)
-check_poly_call :: proc(artifact: Artifact, name: string, params: []Poly_Param, vars: []Type_ID, result: Type_ID, wheres: []Poly_Where, args: []Call_Argument, span: source.Span, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (result_operand: Operand, diagnostics: int, error: Error) {
+check_poly_call :: proc(artifact: Artifact, name: string, params: []Poly_Param, vars: []Type_ID, result: Type_ID, wheres: []Poly_Where, args: []Call_Argument, span: source.Span, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8, inferred: []Type_ID) -> (result_operand: Operand, diagnostics: int, error: Error) {
 	state := name_check_state{messages = messages, labels = labels, text = text}
 	data, data_error := artifact_data(artifact)
 	if data_error != .None {
@@ -436,6 +543,9 @@ check_poly_call :: proc(artifact: Artifact, name: string, params: []Poly_Param, 
 	}
 	defer if types != nil {
 		delete(types, scratch)
+	}
+	defer if len(inferred) == len(types) {
+		copy(inferred, types)
 	}
 	bound := make([]int, len(params), scratch)
 	if bound == nil {
@@ -571,7 +681,11 @@ check_poly_call :: proc(artifact: Artifact, name: string, params: []Poly_Param, 
 		if goal_error != .None {
 			return {}, state.diagnostics, goal_error
 		}
-		_, _ = check_call_argument(artifact, data, goal, argument, args[bound[i]].span, args[bound[i]].spelling, args[bound[i]].folded, "", description, scratch, &state)
+		goal_spelling := ""
+		if params[i].length_bound {
+			goal_spelling = params[i].spelling
+		}
+		_, _ = check_call_argument(artifact, data, goal, argument, args[bound[i]].span, args[bound[i]].spelling, args[bound[i]].folded, goal_spelling, args[bound[i]].addressable, description, scratch, &state)
 	}
 	for clause in wheres {
 		switch clause.verdict {
@@ -837,4 +951,71 @@ emit_poly_malformed :: proc(state: ^name_check_state, clause: Poly_Where, scratc
 	notes := make([]string, 1, scratch)
 	notes[0] = caller
 	append_message(state, diagnostic.Message{"SEM024", .Error, clause.span, message, nil, notes, "Write a constant boolean condition over the polymorphic parameters."})
+}
+
+// Reports a default on a `$` parameter: type parameters span the
+// declared type while constant parameters span the default value,
+// and the caller chooses which span to pass.
+@(require_results)
+check_poly_param_default :: proc(is_type_param: bool, span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	message := "Constant parameters cannot have a default value"
+	help := "Remove the default value from the constant parameter."
+	if is_type_param {
+		message = "A type parameter may not have a default value"
+		help = "Remove the default value from the type parameter."
+	}
+	append_message(&state, diagnostic.Message{"SEM024", .Error, span, message, nil, nil, help})
+	return drained(&state)
+}
+
+// Reports a non-constant argument for a `$N` value parameter,
+// naming the argument spelling the reference names.
+@(require_results)
+check_poly_const_arg :: proc(spelling: string, span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	message, message_ok := compose_message(&state, "Expected a constant value for this polymorphic name parameter, got ", spelling, "")
+	if !message_ok {
+		state.exhausted = true
+		return drained(&state)
+	}
+	append_message(&state, diagnostic.Message{"SEM024", .Error, span, message, nil, nil, "Pass a compile-time constant value for the parameter."})
+	return drained(&state)
+}
+
+// Reports an array length that is not a constant integer: a bare
+// name blames the offending scope name while an empty one blames
+// the instantiation value.
+@(require_results)
+check_poly_length_count :: proc(name: string, span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	middle := ""
+	if len(name) > 0 {
+		middle = ", got "
+	}
+	message, message_ok := compose_message(&state, "Array count must be a constant integer", middle, name)
+	if !message_ok {
+		state.exhausted = true
+		return drained(&state)
+	}
+	append_message(&state, diagnostic.Message{"SEM024", .Error, span, message, nil, nil, "Use a constant integer array length."})
+	return drained(&state)
+}
+
+// Reports a bound `$N` value outside the array-length domain,
+// rendering the folded value text the reference renders.
+@(require_results)
+check_poly_length_bound :: proc(negative: bool, value_text: string, span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	head := "Array count too large, "
+	if negative {
+		head = "Invalid negative array count, "
+	}
+	message, message_ok := compose_message(&state, head, value_text, "")
+	if !message_ok {
+		state.exhausted = true
+		return drained(&state)
+	}
+	append_message(&state, diagnostic.Message{"SEM024", .Error, span, message, nil, nil, "Use a constant integer array length."})
+	return drained(&state)
 }

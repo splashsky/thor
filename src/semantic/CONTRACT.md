@@ -34,7 +34,11 @@ outside stay undeclared while constants, procedures, and package
 names keep resolving. `validate_names` reports SEM001 direct redeclarations,
 SEM002 direct-against-using collisions, and SEM003 using-against-using
 collisions with previous locations as bare labels; import aliases stay with
-assembly. Lookup resolves only valid programs and never silences a
+assembly. The SEM001 primary collapses the later name to a point,
+matching the reference. `check_result_shadow` reports SEM030 when a
+procedure body directly redeclares a named result, carrying the result
+declaration as the label; the caller owns the shadowing decision.
+Lookup resolves only valid programs and never silences a
 collision. `check_use` resolves one value use or reports SEM025:
 blank `_` is never a value and anything unresolvable is an undeclared
 name, so callers never fabricate operands for unknown names.
@@ -47,14 +51,46 @@ cycles are impossible by construction. Pointer-sized integers resolve
 against an explicit target description, never the host. Aggregates build
 over member scopes whose field symbols reuse lookup and duplicate
 checking; procedure types carry parameter and result scopes with opaque
-conventions. Separately declared aggregates and signatures compare
-nominally while aliases stay transparent. Polymorphic type variables
+conventions. Separately declared aggregates compare nominally while
+aliases stay transparent; procedure signatures instead compare
+structurally over parameter/result shapes plus the normalized calling
+convention, so separately declared identical signatures are mutually
+assignable and comparable. Named procedure types render nominally
+with structural fallback. Multi-pointer `[^]T` types
+mint beside pointers with element equality, pointer-sized extents,
+slice-like indexing, pointer-like nilability, and `[^]element`
+member rendering; dereferencing one is a driver-level error while
+casts and slices fail closed, and substitutions rebuild the element.
+Polymorphic type variables
 mint fresh Poly kinds pooling their declared `$` name, so identity is
 the Type_ID and identically named variables never compare equal;
 unsubstituted variables fail closed everywhere except inference,
-substitution, and their own spellings. Read-only `symbol_type` and
-`symbol_kind` answer a symbol's recorded type and kind, so consumers of
-declaration checkers can implement declared-type lookups on Handles.
+substitution, and their own spellings. `pattern_has_poly_var`
+reports whether a pattern mentions a variable at any depth
+(unreadable types answer true), so the driver can leave
+polymorphic values untyped in generic body walks. `substitute_poly`
+rebuilds patterns around inferred types for the driver's per-call
+slots, keeping unlisted and uninferred variables identical.
+Plain `Any`, `CString`, and `Typeid` kinds mint beside the other
+builtins with no storage: `any` holds any value with its runtime
+tag and is never simply comparable, `cstring` is a read-only
+nil-terminated string pointer that compares cleanly against
+literals and pairs, and `typeid` names a type identity that
+compares cleanly for equality but takes the pairwise ordered
+shape. All three accept `nil` for equality and as a value at
+every conversion site (declaration, call, assignment, return)
+through the shared nilable predicate; casts, transmutes,
+slices, and layout fail closed for them while substitution,
+generic matching, and declaration-compound checks treat them
+as atomic leaves.
+`check_poly_call` answers the substituted result type and, when
+given one slot per variable, reports the inferred types back for
+per-instantiation body walks. Read-only `symbol_type`,
+`symbol_scope`, and `symbol_kind` answer a symbol's recorded type,
+owning scope, and kind, so consumers of declaration checkers can
+implement declared-type lookups on Handles. Read-only
+`scope_parent` answers a scope's parent (zero for roots), so
+declaration checkers can walk the scope chain on Handles.
 Invalid symbols fail with Invalid_Symbol and contribute no findings.
 `artifact_assign_symbol_type` fills a recorded-but-uninferred type once
 its value checks, so drivers can record names before values and keep
@@ -79,7 +115,13 @@ without re-lexing.
 Enums build over a member scope with an integer base and record each
 value as an `Enum_Value` row pairing the `Constant`-kind member symbol
 with its integer constant; implicit values continue from the last
-recorded one and conversion failures report `SEM004`. Unions record
+recorded one and conversion failures report `SEM004`. Small signed
+64-bit decimals step and fit-check textually without big-arithmetic
+scratch; anything else keeps the exact big-arithmetic path, and
+allocation failures propagate as errors, never as `SEM004`. Untyped
+string conversions toward an enum goal carry `Did you mean?` member
+notes in declaration order (ten shown, then an `... and N more ...`
+tail); every other source keeps the head-only shape. Unions record
 each variant as a blank member symbol with duplicate detection
 reporting `SEM005` and non-pointer variants under `#shared_nil`
 reporting `SEM006`. Bit sets record their width in bits with range
@@ -94,6 +136,21 @@ expression sites when rendering diagnostics. Struct composite
 literals answer ordered fields for entry checking: unknown and
 repeated names, keyed/positional mixture, positional arity, and
 per-value conversion with the shared rules report `SEM027`.
+Fixed-array literals check positional values against the element
+type with per-entry bounds (`check_array_extra`), whole-literal
+short counts (`check_array_few`), constant-integer designators
+with entry-span bounds and repeats (`check_array_designator`,
+`check_array_field`, `check_array_duplicate`), and the same
+shared conversion with the array place tail; slices check the
+same without counts, and map literals check keys and values
+with positional entries rejected (`check_map_positional`).
+Scalar and enumeration goals take the scalar rule
+(`check_composite_scalar`): empty lists conclude cleanly as
+the zero value while valued lists report at the whole
+literal, the illegal form naming the unwrapped base for
+integers, floats, booleans, and strings and the invalid form
+naming the head spelling for enumerations; every other goal
+answers unhandled.
 
 Operators check over classified operand sides borrowed for the call:
 `check_binary` and `check_unary` take artifact-owned constants and types
@@ -101,23 +158,110 @@ plus caller-owned diagnostic buffers, retain nothing, and return folded
 constants only when both sides are constant. Typed operands never
 convert implicitly; untyped operands convert on use, never into enums.
 Finite typed-float results that overflow the width round to a signed
-infinity, while untyped overflow fails at the typed conversion. Boolean
-sides unify by typedness: pairs fold equality and reject ordering,
-typed-against-untyped converts the untyped side toward the other domain,
-and typed clashes mismatch. String constants hold raw bytes; `+` over
-two strings concatenates, every comparison folds byte-wise, and all
-other string spellings unify like booleans with double-quoted value
-rendering. String constant pool text is the unquoted value; drivers
-render folded string spellings with their quotes. Rational pool texts
-are integer pairs with a denominator above one; drivers normalize
-decimal literals to lowest-terms pairs (`1.5` arrives as `3/2`, whole
-values with a denominator above one such as `20/10`), and the checker
-divides exactly, accepting whole values wherever integers convert.
+infinity, while untyped overflow fails at the typed conversion. Failed
+conversions always convert toward the typed side, or toward the right
+side when both sides are untyped: the converting side keeps its
+written spelling in the diagnostic head and its own span. Conversions
+toward a typed goal take the `got` tail with the canonical fold,
+except an untyped boolean toward a typed integer, which keeps the
+plain untyped-value shape; both-untyped failures keep the plain
+shape. Typed goals name the declared spelling (`int`, `i64`, `f32`,
+`bool`, `string`, `any`, `cstring`, `typeid`); aggregate and nominal goals name the nominal
+spelling (`S`, `E`, `map[string]int`, `^int`, `[]int`) rendered
+through the member renderer, except bit-set goals, which render
+structurally (`bit_set[E]`) even through aliases per the reference;
+untyped values convert toward that structural goal while typed
+outsiders mismatch, and every other valid typed pairing
+with an aggregate side mismatches in the caller's style; bitwise
+operators convert exactly one string side
+like arithmetic and reject string-against-string with the
+integers-booleans-bit-sets shape. Numeric overflow toward a typed
+integer or float takes the numeric-value head (canonical value,
+written spelling, declared goal, untyped source) with the
+bound/negative/suggestion notes for integer goals and head-only
+for float goals; fractional values toward integer goals take the
+truncation shape with the written spelling and the pair rendering. String constants hold raw bytes;
+`+` over two strings concatenates, every comparison folds byte-wise,
+and all other string spellings unify like booleans with
+double-quoted value rendering. String constant pool text is the
+unquoted value; drivers render folded string spellings with their
+quotes. Rational pool texts are integer pairs with a positive
+denominator, lowest terms above one; whole-valued decimal literals
+additionally record as `num/1` (so `3.0` arrives as `3/1`) so their
+float domain survives recording, and drivers normalize other decimal
+literals to lowest-terms pairs (`1.5` arrives as `3/2`, whole values
+with a denominator above one such as `20/10`); the checker divides
+exactly, accepting whole values wherever integers convert.
 Binary violations report `SEM009` and unary violations `SEM010`;
+non-constant concatenation locates a point at the operator,
+except a constant leading side, which locates the whole binary
+(`check_binary_wide` takes the operator, whole, and both operand
+spans plus both spellings; `check_binary` passes the operator span
+for every span). Typed clashes under comparison operators report
+the comparison wording with both operand domains across the
+whole binary; ordered boolean comparisons name the operator
+with both domains the same way. Comparisons against `nil` check
+through `check_nil_comparison`, which builds the nil side
+directly (the driver keeps `nil` as an untyped marker instead
+of an operand) and classifies only the live side: `nil`
+against `nil` never compares, equality against a non-nilable
+goal converts the nil spelling toward the goal at the nil span
+while nilable goals (pointers, procedures, maps, slices,
+enums, bit sets, unions, `any`, `cstring`, `typeid`) answer
+the boolean type, and ordered operators never order against
+`nil`, naming `nil` at the whole comparison except slices
+and maps on the right of the operator, which name the goal
+itself, right-`nil` `any`, which names `any` incomparable,
+`typeid` from either side, which takes the pairwise shape,
+and right-`nil` `cstring`, which answers the boolean type.
+Non-comparison
+operators with a `nil` side check through `check_nil_binary`,
+which builds the nil side the same way: both-`nil` keeps the
+numeric-only shape at a point at the operator, a typed live
+side converts `nil` toward its goal at the nil span unless
+the goal accepts `nil`, which mismatches in the binary style
+at a point at the operator, an untyped live side converts
+toward the right side at the left span, and shifts aim a nil
+count at the untyped-integer count goal. Unary operators over
+`nil` check through `check_nil_unary`, which reports from the
+operator and the spelling: signs name the spelling in the
+not-allowed shape, logical not keeps the boolean-only shape,
+and complement keeps the integers-booleans-bitsets shape,
+all at a point at the operator. Same-canonical-type
+aggregate pairs check through `check_same_aggregate` before
+unification: slices and maps report the incomparable shape
+under equality and order, pointers order cleanly answering
+the boolean type, structs, unions, procedures, and arrays
+take the pairwise ordered shape with nominal names, bit sets
+conclude cleanly answering the boolean type for equality and
+order alike, same-typed bit sets conclude cleanly answering
+the set under `+`, `-`, `|`, `&`, `~`, and `&~` while `*` and
+`/` take the dedicated bit-set shape at the operator point,
+bit-set shift counts validate before the base (bad counts
+report at the count, clean counts reject the base),
+`any` names itself incomparable for both alike,
+`cstring` concludes cleanly for both alike, `typeid` concludes
+cleanly for equality but takes the pairwise ordered shape,
+and
+integer-base distinct values order like their base with
+folding only for textual sides; mixed types keep the
+established paths, except a typed side against `any`, which
+names the `any` side incomparable. `cstring` against an
+untyped string literal concludes cleanly under comparison
+while `+` with a literal or another `cstring` takes the
+non-constant concatenation shape; untyped values toward an
+`any` goal convert in the `got` shape with the canonical fold
+at the literal span for every untyped class. All other operators name the
+written expression with both operand domains at a point at the
+operator (`Mismatched types in binary expression 's % x' :
+'string' vs 'int'`), falling back to the plain wording when a
+spelling is missing;
 diagnostic wording that quotes reference source or type spellings is
 a documented delta in `operator-checking.md`. Multi-result calls as
 unary operands report through the call-operand shape spelling the
-call text.
+call text. Logical-not over an integer operand appends the
+suggestion notes naming the written spelling; other operand kinds
+keep the head alone.
 
 Selection resolves struct fields through one pointer dereference and
 `using` promotion in edge order, returning the field symbol's type,
@@ -132,7 +276,8 @@ hides private fields. Void calls as selection bases report the
 0-value shape, and multi-result calls the missing-field shape with
 the driver-joined result types. Indexing covers
 arrays with constant negativity and length checks, slices and strings
-without static bounds, pointers onto arrays, and maps with
+without static bounds, pointers onto arrays, multi-pointers like
+slices answering the element type, and maps with
 convert-or-equal keys, returning the element or value type; `u8` for
 string bytes. Index violations report `SEM012`: bounds carry the
 `got` fold, string folds render quoted, and structural types render
@@ -145,11 +290,24 @@ operands for the call and retain nothing.
 Casts convert values into a resolved target type with constant
 representability enforced: integers check range, floats round once
 with overflow rejected, booleans pass only bools and runtime integers,
-strings pass strings and u8 slices, enums convert through their base,
-and pointers convert through unsigned pointer-sized integers.
-Representable constants fold; transmutes reinterpret bits between
-equal-sized types from explicit extents and never fold. Cast
-violations report `SEM013` and transmute violations `SEM014`.
+strings pass strings and u8 slices, enums convert through their base
+without variant checks, distinct bindings convert through their base
+domain keeping the nominal spelling, and pointers convert through
+unsigned pointer-sized integers. Representable constants fold;
+transmutes reinterpret bits between equal-sized types from explicit
+extents and never fold. Cast violations report `SEM013` and transmute
+violations `SEM014`. Cast heads quote the driver-supplied source
+spelling when present, else the canonical value, with no trailing
+period; failures carry the cannot note (fractional rationals toward
+non-integer goals render through the truncation renderer, whole
+pairs name the reduced integer), integer goals add the violated bound
+worded as the maximum, and unsigned integer goals with small negative
+constants the negative and wrapped-suggestion notes instead;
+non-constant sides stay head-only. Typed float-bits truncations carry
+our exact decimal expansion, a documented delta: the reference prints
+unrelated text there. Conversion calls check arities through
+`check_conversion_arity` with the same goal spelling: missing and
+extra arguments, lone `field = value`, and mixed arguments.
 
 Calls match positional and named arguments against parameter symbols
 in order: extra positionals fail once with exact counts and suppress
@@ -170,19 +328,96 @@ Void calls as unary operands or as compound-assignment values and
 indices report through their own shapes. Procedure groups
 take driver-supplied members in declaration order with rendered
 signatures, qualified names, declaration sites, and parameter
-spellings; the driver flattens nested groups. A single member checks
+spellings; members naming groups are rejected by membership
+validation. `render_group_signature` renders one concrete
+procedure type as a candidate signature: named (`name: type`,
+defaulted named parameters appending the written `= value`) or
+bare parameters, a bare result for one synthesized result or a
+parenthesized list otherwise (blank results render `: `-prefixed),
+and no convention; unnamed defaulted parameters render bare without
+their default, and unrenderable types, empty default spellings on
+named defaulted parameters, overfull scopes, and unreadable members
+fail closed. Default spellings arrive recorded with the parameter
+constant as pool text. A single member checks
 directly; multiple members trial silently with rollback, eliminate
 binding-blocked candidates, and rank survivors by hard failures, then
-close failures, then score. Zero survivors and hard-tied survivors
+close failures, then score. Concrete members trial here;
+driver-triaged generics arrive classified (clean, failed, or
+blocked) with a zero procedure type and never trial: a clean
+concrete winner beats everything, without one a clean generic wins
+by member index, without either failed generics cancel concrete
+surfacing, and several hard failures never surface (a lone
+concrete failure rechecks only with no failed generic). Single values splat toward fixed array
+goals with the element conversion rules (fractional values fail
+without truncation; slices never splat), scoring past the element
+conversion so exact matches win. Conversion failures toward enum,
+fixed array, slice, and struct goals report the legacy shape;
+other goals keep the `got`, numeric, and assign shapes with
+reference spellings for the composite goals. Type 0 goals (stubbed
+unresolvable signatures) never fit and take the plain assign shape,
+spelling the goal `invalid type`. Zero survivors and hard-tied survivors
 fail with the no-match diagnostic, clean-tied survivors with the
-ambiguous diagnostic, and a unique survivor rechecks with errors
+ambiguous diagnostic, and a unique lone survivor rechecks with errors
 surfacing unless fully clean, in which case it answers the first
-result type, or the zero operand for void. Group diagnostics span the
-callee name and carry continuation lines (argument types, candidate
-overloads) in diagnostic notes for verbatim structured rendering.
+result type, or the zero operand for void; generic winners answer
+the member index with a zero type for the driver's instantiation
+walk. The no-match diagnostic
+lists display-filtered members: with a typed composite or nominal
+first argument only members with an identical first parameter,
+otherwise members whose first parameter could take the first
+argument (scalar, pointer, distinct, and polymorphic goals, or no
+parameters), falling back to every member when the filter empties;
+calls without arguments list every member. The winner answers the
+selected member's procedure type so callers fan out results exactly
+like a direct call, or zero when no member was selected. No
+supplied members report the no-match head with the argument lines
+but no suggestions. When some member would take a positional
+argument's address, the no-match head names that mismatched
+argument (`mismatched argument #<n> in call to '<name>'`) at the
+argument span and a suggestion block (`\tSuggestion:`,
+`\t\t<name>(<args with & on the target>)`) replaces the
+argument-type lines ahead of the candidates. The scan takes the
+first positional slot (positional order, so named arguments never
+shift it) where a concrete member's parameter is a pointer whose
+element the argument converts to exactly: typed arguments by
+identity, untyped constants by exact representability through the
+shared conversion rules (untyped bools toward integer goals
+count). Anything unreadable, unevaluated, named, spelling-free, or
+past every member's arity takes the plain no-match. A typed
+non-constant addressable direct argument against a pointer goal
+naming exactly its type hints ``&<spelling>`` on the assign
+diagnostic instead of the cast note; untyped values keep the
+conversion shapes. Unevaluated arguments carry no type: their
+bullets are omitted and display falls back to every member rather
+than failing the diagnostic. `render_member_type` renders one member type
+in reference spelling for membership diagnostics (builtins,
+arrays, slices, pointers, multi-pointers, maps, brace-list unions,
+and nominal types by first type-name with aliases resolved;
+anything else
+fails closed) on caller scratch. `render_deref_type` renders one
+dereference-operand type for the `Cannot dereference` diagnostic:
+unions keep their nominal name instead of expanding, procedures
+render their signature, bit sets render as `bit_set[Elem]`, and
+anything else renders through `render_member_type`, failing when
+nothing renders so callers stay silent instead of guessing. `proc_shape_match` compares
+procedure shapes for duplication (parameter and result types in
+order, ignoring names, defaults, and conventions, with any
+polymorphic variable equal to any other). Group diagnostics span the
+callee name (the suggested argument for mismatched-argument heads)
+and carry continuation lines (argument types, candidate
+overloads) in diagnostic notes for verbatim structured rendering;
+no-match candidate lines align the `::` and `at` columns while
+ambiguous ties carry no padding.
 Call violations report `SEM015`. Call checking borrows operands and
 caller diagnostic buffers for the call and retains nothing except
 scratch-owned note storage living as long as the diagnostics.
+`check_call_callee` reports one call against a non-procedure callee,
+naming the callee with its member spelling at the given span:
+typeless constants answer their untyped domain while values keep
+their nominal or structural spelling.
+Single-note emitters copy through `own_note` so escaping slices
+outlive the call; a stack-backed note slice would dangle and fail
+rendering validation.
 
 Polymorphic calls bind positionally and by name with the call
 slice's binding diagnostics, infer variables from bound arguments
@@ -195,7 +430,17 @@ skipping conversion for that argument. Fixed array lengths match
 exactly in patterns and specializations: plain-pattern conflicts
 report `Cannot determine polymorphic type from parameter` while
 specialization conflicts reuse the constraint diagnostic, both
-with `[<count>]<element>` argument spellings. Variables no argument
+with `[<count>]<element>` argument spellings. Array lengths bound
+from `$N` arguments descend without count-matching when the element
+mentions no polymorphic variable, so conversion reports the length
+failure against the driver's composed `[V]element` goal spelling;
+variable elements keep the inference miss. Length values read from
+call arguments through `poly_length_value` in element counts,
+distinguishing bound, negative, overflowing, non-constant, and
+non-integer shapes for the driver's instantiation diagnostics. The
+`$` declaration and call shapes (parameter defaults, non-constant
+arguments, invalid counts and bounds) live beside the other
+`SEM024` emitters. Variables no argument
 determines report at their first defaulted parameter; defaults never
 infer. The first failing driver-evaluated where condition reports at
 its declaration span with the condition, the definitions, and the
@@ -214,8 +459,14 @@ declared types, per-value default inference, zero initialization, and
 constant requirements. Values carry the driver-rendered source and
 folded spellings, the bare-identifier name when the value is one,
 a poisoned flag suppressing follow-ons for already-reported values,
-and a nil flag marking the `nil` literal, which carries no operand;
-poisoned values skip classification and conversion outright. Values
+an only-undeclared flag marking poisoned values whose evaluation
+reported only undeclared names starting at the value's own position
+(or a bare use that still does not resolve), and a nil flag marking
+the `nil` literal, which carries no operand; poisoned values skip
+classification and conversion outright, and poisoned constants skip
+the invalid-declaration follow-on only when only-undeclared holds.
+`reported_only_undeclared` answers the window predicate over
+drained findings. Values
 sharing one source span expand from one multi-result expression, so
 a conversion failure or an already-reported value suppresses only
 the later siblings of that same expansion; empty spans never group.
@@ -228,10 +479,18 @@ is the zero value) while other goals take the legacy shape. Conversion failures 
 (variable, constant, assignment): typed mismatches take the `Cannot
 assign` shape with the position tail, quoting generic integer
 sources with their declared `int`/`uint` spelling rather than the
-target-resolved width, untyped failures take the `got`
-shape, integer overflow takes the numeric shape with the violated
-bound, and enum goals plus untyped bools toward integer goals take the
-legacy shape quoting the source spelling. Union goals score each
+target-resolved width and array sources with their count and element
+spellings, untyped failures take the `got`
+shape, integer overflow takes the numeric head with the violated
+bound as a note (a negative value toward an unsigned goal takes
+the negative note with the wrapped suggestion when it sits below
+the maximum instead), and enum goals plus untyped bools toward
+integer goals take the legacy shape quoting the source spelling. Values carrying an
+invalid-type rendering report the assign-a-type shape naming the
+rendered type instead of converting; inferred declarations append
+the inference note naming the variable while annotated
+declarations never do, and constant declarations stay silent for
+invalid types whose site already reported. Union goals score each
 variant with the shared rules, where the unique best fit wins, tied
 fits and multiple close matches report ambiguous, a lone close match
 reports with the variant spelling, and anything else lists every
@@ -246,14 +505,18 @@ Procedure values render their signature as the mismatch source:
 renamed to `cdecl`), parenthesized parameter types, and no suffix
 for void, one bare type for a single result, or a parenthesized
 list for several; unrenderable signatures keep the operand
-fallback. Typed constants bound to procedure values report only
+fallback. Pointer and multi-pointer sources render their element
+through member rendering against the target description, keeping
+the operand fallback when unrenderable. Typed constants bound to
+procedure values report only
 the name-site shape with no not-constant follow-up.
 Assignments match mutable targets against values with
 plain conversion or compound operators; compound operators need
 exactly one target and one value, and conversion runs before
 validity, which uses compound spellings, while shifts and string
 concatenation reuse the operator slice's rules. Declaration and
-assignment violations report `SEM016`. Declaration checking borrows
+assignment violations report `SEM016`, with plain-assignment
+count mismatches located at the first target name. Declaration checking borrows
 operands and caller diagnostic buffers for the call, answers one
 type per name, and retains nothing.
 
@@ -261,7 +524,9 @@ Signatures check parameter and result bindings with defaults: bare
 identifiers may name anything but another parameter, compound
 defaults must be constant, and every default converts toward its
 binding type with the shared conversion rules, inferring the type
-when the binding leaves it out. Calling conventions are
+when the binding leaves it out. Recorded parameter defaults carry
+the written spelling as pool text alongside the constant for
+candidate signatures. Calling conventions are
 syntax-owned. Signature violations report `SEM017`. Signature
 checking borrows operands and caller diagnostic buffers for the call,
 answers one type per binding with parameters first, and retains
@@ -275,7 +540,9 @@ shared nilable rules with the single-value arity tail naming
 driver-rendered result spelling. Already-reported values skip
 conversion while still counting, and values sharing one source span
 follow the expansion sibling rule. Count-only bare returns report
-against the result count without types. Return violations report
+against the result count without types. Values carrying an
+invalid-type rendering report the return-statement tail naming
+the rendered type instead of converting. Return violations report
 `SEM018`.
 Return checking borrows operands and caller diagnostic buffers for
 the call and retains nothing.
@@ -292,14 +559,16 @@ takes the first result behind a boolean final, several names take
 leading results behind matching counts, and count mismatches still
 bind what fits while final-type failures bind nothing. Loop
 violations report `SEM020`. Switches convert untyped cases toward valued operands and
-boolean for tagless switches while typed cases must match, with
+boolean for tagless switches while typed cases must match, naming
+both declared domains on mismatch, with
 constant duplicates labeled; branches check placement from nesting
 flags, and second defaults report against the first. Type
 switches check union tags with per-item types: non-union tags
 report at the tag, non-type items and unknown variants report at
 the item, repeated types and `nil` report against the first, and
-uncovered variants report at the switch unless partial, with the
-exhaustiveness finding before item findings; second type-switch
+uncovered variants report at a point at the switch start
+unless partial, with the exhaustiveness finding before item
+findings; second type-switch
 defaults report capitalized against the first, and type-switch
 `fallthrough` reports zero-width at the branch start. Labeled
 branches resolve against the driver-supplied target, with scope

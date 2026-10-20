@@ -2,6 +2,7 @@ package semantic
 
 import "../diagnostic"
 import "../source"
+import "core:mem"
 
 // Declaration collection and name lookup over one artifact. Lookup walks
 // the scope chain from the inside out with forward references working
@@ -178,6 +179,62 @@ check_use :: proc(artifact: Artifact, scope: Scope_ID, name: string, span: sourc
 	return found, state.diagnostics, .None
 }
 
+// Answers whether a drained batch reports only undeclared names
+// starting at the value's own position, so constant declarations
+// can skip a follow-on that would double-report the same failure:
+// a leading undeclared name means the value never got off the
+// ground, while anything else means the composition itself ran
+// and stays invalid. Empty batches answer false: silence keeps
+// the existing invalid-declaration shape.
+@(require_results)
+reported_only_undeclared :: proc(messages: []diagnostic.Message, start: u64) -> bool {
+	if len(messages) == 0 {
+		return false
+	}
+	if messages[0].code != "SEM025" || messages[0].primary.start != start {
+		return false
+	}
+	for message in messages {
+		if message.code != "SEM025" {
+			return false
+		}
+	}
+	return true
+}
+
+// Reports one direct shadowing of a named procedure result: the
+// rejected declaration's point span carries SEM030 with the result's
+// declaration riding along as the label, so later uses keep seeing
+// the original binding. The caller owns the shadowing decision;
+// construction failures return Errors and exhausted caller buffers
+// stop with the recorded count and Exhausted.
+@(require_results)
+check_result_shadow :: proc(artifact: Artifact, result: Symbol_ID, name: string, span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	data, data_error := artifact_data(artifact)
+	if data_error != .None {
+		return 0, data_error
+	}
+	if result == 0 || u64(result) > u64(len(data.symbols)) {
+		return 0, .Invalid_Symbol
+	}
+	message, message_ok := compose_message(&state, "Direct shadowing of the named return value '", name, "' in this scope")
+	if !message_ok {
+		return 0, .Exhausted
+	}
+	label, label_ok := reserve_label(&state)
+	if !label_ok {
+		state.exhausted = true
+		return state.diagnostics, .Exhausted
+	}
+	state.labels[label] = diagnostic.Label{data.symbols[int(result) - 1].span, ""}
+	append_message(&state, diagnostic.Message{"SEM030", .Error, span, message, state.labels[label:label + 1], nil, ""})
+	if state.exhausted {
+		return state.diagnostics, .Exhausted
+	}
+	return state.diagnostics, .None
+}
+
 @(private="package", require_results)
 is_blank :: proc "contextless" (name: string) -> bool {
 	return name == "_"
@@ -233,7 +290,8 @@ check_scope_names :: proc(data: ^Artifact_Data, state: ^name_check_state, scope:
 				continue
 			}
 			if member_name(data, previous) == name {
-				emit_redeclaration(state, "SEM001", symbol.span, previous.span, "", name, "Give each declaration in a scope a distinct name.")
+				point := source.Span{symbol.span.file, symbol.span.start, symbol.span.start}
+				emit_redeclaration(state, "SEM001", point, previous.span, "", name, "Give each declaration in a scope a distinct name.")
 				break
 			}
 		}
@@ -450,6 +508,35 @@ append_message :: proc(state: ^name_check_state, message: diagnostic.Message) {
 	state.diagnostics += 1
 }
 
+// Copies one note into scratch-owned storage so the escaping slice
+// stays valid as long as the caller's diagnostics, like composed
+// text. A stack-backed note slice dangles after return and fails
+// rendering validation, so every single-note emitter goes through
+// here instead of slicing a local array.
+@(private="package", require_results)
+own_note :: proc(note: string, scratch: mem.Allocator) -> (notes: []string, ok: bool) {
+	owned := make([dynamic]string, 0, 1, scratch)
+	if owned == nil {
+		return nil, false
+	}
+	append(&owned, note)
+	return owned[:], true
+}
+
+// Copies two notes into scratch-owned storage under the same
+// contract as `own_note`, so two-line details stay valid as
+// long as the caller's diagnostics.
+@(private="package", require_results)
+own_notes :: proc(first, second: string, scratch: mem.Allocator) -> (notes: []string, ok: bool) {
+	owned := make([dynamic]string, 0, 2, scratch)
+	if owned == nil {
+		return nil, false
+	}
+	append(&owned, first)
+	append(&owned, second)
+	return owned[:], true
+}
+
 // One recorded expansion-sibling failure: values sharing one source
 // span expand from one multi-result expression, so a failure
 // suppresses only the later siblings of that same expansion.
@@ -495,8 +582,10 @@ symbol_name_raw :: proc "contextless" (data: ^Artifact_Data, id: Symbol_ID) -> (
 
 // Records a default value for one procedure parameter. The declaration
 // checker records the constant; calls fill missing arguments from it.
+// The written spelling is stored as pool text for candidate
+// signatures; an empty spelling records the constant with no text.
 @(require_results)
-artifact_param_default :: proc(artifact: Artifact, symbol: Symbol_ID, value: Constant_ID) -> Error {
+artifact_param_default :: proc(artifact: Artifact, symbol: Symbol_ID, value: Constant_ID, text: string) -> Error {
 	data, data_error := artifact_writable(artifact)
 	if data_error != .None {
 		return data_error
@@ -510,13 +599,15 @@ artifact_param_default :: proc(artifact: Artifact, symbol: Symbol_ID, value: Con
 	if value == 0 || u64(value) > u64(len(data.constants)) {
 		return .Invalid_Constant
 	}
-	if u64(len(data.defaults)) >= u64(max(u32)) {
+	if u64(len(data.defaults)) >= u64(max(u32)) || u64(len(data.pool)) + u64(len(text)) > u64(max(u32)) {
 		return .Too_Large
 	}
-	if reserve(&data.defaults, len(data.defaults) + 1) != nil {
+	if reserve(&data.pool, len(data.pool) + len(text)) != nil || reserve(&data.defaults, len(data.defaults) + 1) != nil {
 		return .Allocation_Failed
 	}
-	append(&data.defaults, Symbol_Default{symbol, value})
+	off := u32(len(data.pool))
+	append(&data.pool, text)
+	append(&data.defaults, Symbol_Default{symbol = symbol, value = value, text_off = off, text_len = u32(len(text))})
 	return .None
 }
 

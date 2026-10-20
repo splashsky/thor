@@ -381,25 +381,50 @@ check_enum_values :: proc(artifact: Artifact, enum_type: Type_ID, entries: []Enu
 			}
 			value = explicit
 		} else if have_previous {
-			next := make([]u8, len(previous) + 2, scratch)
-			stepped, stepped_error := const_add(previous, "1", next, scratch)
-			if stepped_error != .None {
-				delete(next, scratch)
+			fast, fast_ok := enum_successor_text(previous, scratch)
+			if fast_ok {
 				if stepping != nil {
-				delete(stepping, scratch)
+					delete(stepping, scratch)
+				}
+				stepping = fast
+				value = string(fast)
+			} else {
+				next := make([]u8, len(previous) + 2, scratch)
+				stepped, stepped_error := const_add(previous, "1", next, scratch)
+				if stepped_error != .None {
+					delete(next, scratch)
+					if stepping != nil {
+					delete(stepping, scratch)
+				}
+					return state.diagnostics, stepped_error
+				}
+				if stepping != nil {
+					delete(stepping, scratch)
+				}
+				stepping, value = next, stepped
 			}
-				return state.diagnostics, stepped_error
-			}
-			if stepping != nil {
-				delete(stepping, scratch)
-			}
-			stepping, value = next, stepped
 		} else {
 			value = "0"
 		}
-		if _, fit_error := const_to_integer(value, base.signed, u16(width), description, scratch); fit_error != .None {
-			emit_enum_value(&state, entry.span, value, fit_error)
+		fits, known := enum_value_fits_text(value, base.signed, u16(width), description.pointer_bits)
+		if known && !fits {
+			emit_enum_value(&state, entry.span, value, .Overflow)
 			continue
+		}
+		if !known {
+			if _, fit_error := const_to_integer(value, base.signed, u16(width), description, scratch); fit_error != .None {
+				// An exhausted scratch arena is a tool failure, not
+				// a value property: propagating keeps the capacity
+				// signal instead of misreporting "does not fit".
+				if fit_error == .Allocation_Failed {
+					if stepping != nil {
+						delete(stepping, scratch)
+					}
+					return state.diagnostics, fit_error
+				}
+				emit_enum_value(&state, entry.span, value, fit_error)
+				continue
+			}
 		}
 		symbol, symbol_error := artifact_symbol(artifact, entry.name, info.members, .Constant, enum_type, entry.private, entry.span)
 		if symbol_error != .None {
@@ -430,6 +455,227 @@ check_enum_values :: proc(artifact: Artifact, enum_type: Type_ID, entries: []Enu
 		return state.diagnostics, .Exhausted
 	}
 	return state.diagnostics, .None
+}
+
+// Parses one plain signed 64-bit decimal (`-?[0-9]+`) without
+// allocation. Anything else, including empty text and magnitudes
+// past the signed 64-bit range, answers false.
+@(private="package", require_results)
+parse_decimal_i64 :: proc "contextless" (text: string) -> (value: i64, ok: bool) {
+	digits := text
+	negative := false
+	if len(digits) > 0 && digits[0] == '-' {
+		negative = true
+		digits = digits[1:]
+	}
+	if len(digits) == 0 {
+		return 0, false
+	}
+	// Signed 64-bit magnitude bound: 2^63 for negatives (whose
+	// negation reaches min(i64)), 2^63 - 1 otherwise.
+	limit := u64(max(i64))
+	if negative {
+		limit += 1
+	}
+	magnitude: u64
+	for i := 0; i < len(digits); i += 1 {
+		c := digits[i]
+		if c < '0' || c > '9' {
+			return 0, false
+		}
+		digit := u64(c - '0')
+		if magnitude > (limit - digit) / 10 {
+			return 0, false
+		}
+		magnitude = magnitude * 10 + digit
+	}
+	if negative {
+		if magnitude == limit {
+			return min(i64), true
+		}
+		return -i64(magnitude), true
+	}
+	return i64(magnitude), true
+}
+
+// Answers whether one integer value text fits a signed or unsigned
+// width without big arithmetic, so long member lists never burn
+// the declaration arena on their fit checks. Width 0 resolves
+// through the pointer width the way the big path does; unknown
+// widths and non-decimal texts answer unknown and the caller keeps
+// the big-arithmetic check.
+@(private="package", require_results)
+enum_value_fits_text :: proc "contextless" (text: string, signed: bool, bits: u16, pointer_bits: u16) -> (fits, known: bool) {
+	value, value_ok := parse_decimal_i64(text)
+	if !value_ok {
+		return false, false
+	}
+	width := bits
+	if width == 0 {
+		if pointer_bits == 0 {
+			return false, false
+		}
+		width = pointer_bits
+	}
+	if width > 64 {
+		return false, false
+	}
+	if !signed {
+		if value < 0 {
+			return false, true
+		}
+		if width >= 64 {
+			return true, true
+		}
+		return u64(value) < (u64(1) << width), true
+	}
+	if width >= 64 {
+		return true, true
+	}
+	shift := width - 1
+	// Width 1 signed spans -1..0; larger widths are symmetric.
+	low := -i64(u64(1) << shift)
+	high := i64((u64(1) << shift) - 1)
+	return value >= low && value <= high, true
+}
+
+// Successor text of one implicit enum value without big
+// arithmetic: a plain signed 64-bit decimal steps textually into a
+// scratch-owned buffer, so long member lists cost bytes per member
+// instead of big-integer temporaries per member on the declaration
+// arena. Anything outside signed 64-bit decimals (huge magnitudes,
+// odd spellings) or an exhausted scratch arena answers false and
+// the caller keeps the big-arithmetic path.
+@(private="package", require_results)
+enum_successor_text :: proc(previous: string, scratch: mem.Allocator) -> ([]u8, bool) {
+	value, value_ok := parse_decimal_i64(previous)
+	if !value_ok {
+		return nil, false
+	}
+	if value == max(i64) {
+		return nil, false
+	}
+	next := value + 1
+	rendered: [32]u8
+	text := ""
+	if next < 0 {
+		mag := u64(-(next + 1)) + 1
+		head := render_u64(mag, rendered[1:])
+		if len(head) == 0 {
+			return nil, false
+		}
+		rendered[0] = '-'
+		text = string(rendered[:len(head) + 1])
+	} else {
+		text = render_u64(u64(next), rendered[:])
+		if len(text) == 0 {
+			return nil, false
+		}
+	}
+	owned := make([]u8, len(text), scratch)
+	if owned == nil {
+		return nil, false
+	}
+	copy(owned, text)
+	return owned, true
+}
+
+// Members shown before the `... and N more ...` tail. The
+// reference lists ten, with the tail appearing once ten or more
+// members exist (ten shows `... and 0 more ...`).
+ENUM_SUGGEST_SHOWN :: 10
+
+// Builds one `Did you mean?` member list for an untyped-string
+// conversion toward an enum goal: the suggestion header plus one
+// tabbed `.Member` line per member in declaration order. Anything
+// else (other sources, non-enum goals) answers no notes without
+// failing, so those emitters keep their exact head-only shape;
+// unreadable artifacts, foreign members, and exhausted buffers
+// answer false. Member text composes into the caller's text and
+// the list is scratch-owned, living as long as the diagnostics.
+@(private="package", require_results)
+compose_enum_suggest_notes :: proc(state: ^name_check_state, artifact: Artifact, goal: Type_ID, suggest: bool, scratch: mem.Allocator) -> (notes: []string, ok: bool) {
+	if !suggest {
+		return nil, true
+	}
+	data, data_error := artifact_data(artifact)
+	if data_error != .None {
+		return nil, false
+	}
+	canonical, canonical_error := type_identity(artifact, goal)
+	if canonical_error != .None {
+		return nil, false
+	}
+	info, info_error := type_info(artifact, canonical)
+	if info_error != .None || info.kind != .Enum {
+		return nil, true
+	}
+	total := 0
+	for row in data.enum_values {
+		if row.owner == canonical {
+			total += 1
+		}
+	}
+	shown := min(total, ENUM_SUGGEST_SHOWN)
+	out := make([dynamic]string, 0, shown + 2, scratch)
+	if out == nil {
+		return nil, false
+	}
+	if append(&out, "\tSuggestion: Did you mean?") != 1 {
+		return nil, false
+	}
+	kept := 0
+	for row in data.enum_values {
+		if kept >= shown {
+			break
+		}
+		if row.owner != canonical {
+			continue
+		}
+		if row.symbol == 0 || u64(row.symbol) > u64(len(data.symbols)) {
+			return nil, false
+		}
+		name := member_name(data, data.symbols[int(row.symbol) - 1])
+		need := 3 + len(name)
+		if len(name) == 0 || state.text_used + need > len(state.text) {
+			return nil, false
+		}
+		at := state.text_used
+		copy(state.text[at:], "\t\t.")
+		at += 3
+		copy(state.text[at:], name)
+		at += len(name)
+		state.text_used = at
+		if append(&out, string(state.text[at - need:at])) != 1 {
+			return nil, false
+		}
+		kept += 1
+	}
+	if total >= ENUM_SUGGEST_SHOWN {
+		digits: [32]u8
+		count := render_u64(u64(total - ENUM_SUGGEST_SHOWN), digits[:])
+		if len(count) == 0 {
+			return nil, false
+		}
+		before := "\t\t... and "
+		after := " more ..."
+		need := len(before) + len(count) + len(after)
+		if state.text_used + need > len(state.text) {
+			return nil, false
+		}
+		at := state.text_used
+		copy(state.text[at:], before)
+		at += len(before)
+		copy(state.text[at:], count)
+		at += len(count)
+		copy(state.text[at:], after)
+		at += len(after)
+		state.text_used = at
+		if append(&out, string(state.text[at - need:at])) != 1 {
+			return nil, false
+		}
+	}
+	return out[:], true
 }
 
 // Canonical integer text for an explicit enum value constant. Integer
@@ -1101,7 +1347,7 @@ extent_rec :: proc "contextless" (data: ^Artifact_Data, id: Type_ID, prims: Prim
 	}
 	info := data.types[int(id) - 1]
 	switch info.kind {
-	case .Boolean, .Integer, .Float, .Pointer:
+	case .Boolean, .Integer, .Float, .Pointer, .Multi_Pointer:
 		return primitive_extent(info, prims, description)
 	case .Alias, .Distinct:
 		return extent_rec(data, info.elem_a, prims, description, depth)
@@ -1163,7 +1409,7 @@ extent_rec :: proc "contextless" (data: ^Artifact_Data, id: Type_ID, prims: Prim
 			return 0, 0, size_error
 		}
 		return size, payload_align, .None
-	case .Void, .Slice, .Map, .String, .Proc, .Invalid:
+	case .Void, .Slice, .Map, .String, .Proc, .Any, .CString, .Typeid, .Invalid:
 		return 0, 0, .Invalid_Kind
 	}
 	return 0, 0, .Invalid_Kind
@@ -1201,9 +1447,9 @@ primitive_extent :: proc "contextless" (info: Type_Info, prims: Primitive_Extent
 		case 64:
 			extent = prims.float_64
 		}
-	case .Pointer:
+	case .Pointer, .Multi_Pointer:
 		extent = prims.pointer_sized
-	case .Void, .Alias, .Distinct, .Poly, .Slice, .Array, .Map, .Struct, .Union, .Enum, .Bit_Set, .String, .Proc, .Invalid:
+	case .Void, .Alias, .Distinct, .Poly, .Slice, .Array, .Map, .Struct, .Union, .Enum, .Bit_Set, .String, .Proc, .Any, .CString, .Typeid, .Invalid:
 		return 0, 0, .Invalid_Kind
 	}
 	if extent.size == 0 && extent.align == 0 {
@@ -1569,11 +1815,12 @@ check_composite_field :: proc(artifact: Artifact, fields: []Composite_Field, nam
 // shared conversion rules. Untyped failures take the `got` shape,
 // integer overflow the numeric shape with the violated bound,
 // truncation the truncation shape, enum goals the legacy shape,
-// and typed mismatches the structure-literal tail. Composite
-// violations report `SEM027`. Borrows caller diagnostic buffers
-// for the call and retains nothing.
+// and typed mismatches the caller place tail (` in a structure
+// literal`, ` in an array literal`, ` in a map literal`).
+// Composite violations report `SEM027`. Borrows caller
+// diagnostic buffers for the call and retains nothing.
 @(require_results)
-check_composite_value :: proc(artifact: Artifact, goal: Type_ID, value: Operand, span: source.Span, spelling, folded, goal_spelling: string, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+check_composite_value :: proc(artifact: Artifact, goal: Type_ID, value: Operand, span: source.Span, spelling, folded, goal_spelling, place: string, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
 	state := name_check_state{messages = messages, labels = labels, text = text}
 	side, side_error := classify(artifact, value, description)
 	if side_error != .None {
@@ -1609,7 +1856,7 @@ check_composite_value :: proc(artifact: Artifact, goal: Type_ID, value: Operand,
 	case .Close:
 		emit_enum_composite(&state, span, spelling, rendered, conversion.source)
 	case .Assign:
-		emit_assign_composite(&state, span, spelling, domain_name(side), rendered)
+		emit_assign_composite(&state, span, spelling, domain_name(side), rendered, place)
 	}
 	return drained(&state)
 }
@@ -1634,6 +1881,96 @@ check_composite_after :: proc(span: source.Span, messages: []diagnostic.Message,
 	return drained(&state)
 }
 
+// Reports a parenthesized composite head whose inner type does not
+// resolve: the illegal shape naming `invalid type` at the whole
+// literal span. Composite violations report `SEM027`. Borrows caller
+// diagnostic buffers for the call and retains nothing.
+@(require_results)
+check_composite_invalid_head :: proc(span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	emit_illegal_composite(&state, span, "invalid type")
+	return drained(&state)
+}
+
+// Checks a composite literal over a scalar, enumeration,
+// cstring, typeid, or pointer goal: empty element lists conclude
+// cleanly as the zero value while valued lists report the
+// reference shape (the illegal form naming the unwrapped base for
+// integers, floats, booleans, strings, cstrings, and typeids, the
+// invalid form naming the head spelling for enumerations and the
+// rendered type for pointers) at the whole literal. Every other
+// goal answers unhandled with no diagnostics so the caller keeps
+// its legacy path. Composite violations report `SEM027`. Borrows
+// caller diagnostic buffers for the call and retains nothing.
+@(require_results)
+check_composite_scalar :: proc(artifact: Artifact, goal: Type_ID, head_spelling: string, span: source.Span, empty: bool, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (handled: bool, diagnostics: int, error: Error) {
+	canonical, canonical_error := type_identity(artifact, goal)
+	if canonical_error != .None {
+		return false, 0, canonical_error
+	}
+	info, info_error := type_info(artifact, canonical)
+	if info_error != .None {
+		return false, 0, info_error
+	}
+	unwrapped := canonical
+	if info.kind == .Distinct {
+		nested, nested_ok := unwrap_distinct(artifact, canonical)
+		if !nested_ok {
+			return false, 0, .None
+		}
+		unwrapped = nested
+	}
+	nested_info, nested_error := type_info(artifact, unwrapped)
+	if nested_error != .None {
+		return false, 0, nested_error
+	}
+	#partial switch nested_info.kind {
+	case .Integer, .Float, .Boolean, .String, .Enum, .CString, .Typeid, .Pointer:
+	case:
+		return false, 0, .None
+	}
+	if empty {
+		return true, 0, .None
+	}
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	if nested_info.kind == .Enum {
+		emit_invalid_composite(&state, span, head_spelling)
+		return true, drained(&state)
+	}
+	if nested_info.kind == .Pointer {
+		rendered, rendered_ok := render_member_type(artifact, goal, description, scratch)
+		if !rendered_ok {
+			return false, 0, .None
+		}
+		emit_invalid_composite(&state, span, rendered)
+		return true, drained(&state)
+	}
+	name := "the operand type"
+	#partial switch nested_info.kind {
+	case .Integer:
+		name = integer_name(nested_info.signed, nested_info.bits)
+	case .Float:
+		switch nested_info.bits {
+		case 16:
+			name = "f16"
+		case 32:
+			name = "f32"
+		case 64:
+			name = "f64"
+		}
+	case .Boolean:
+		name = "bool"
+	case .String:
+		name = "string"
+	case .CString:
+		name = "cstring"
+	case .Typeid:
+		name = "typeid"
+	}
+	emit_illegal_composite(&state, span, name)
+	return true, drained(&state)
+}
+
 // Checks positional arity against the field count: too many
 // reports at the first excess value span, too few at the closing
 // brace. Composite violations report `SEM027`. Borrows caller
@@ -1648,6 +1985,25 @@ check_composite_arity :: proc(expected, got: int, span: source.Span, messages: [
 		emit_many_composite(&state, span, expected, got)
 	} else {
 		emit_few_composite(&state, span, expected, got)
+	}
+	return drained(&state)
+}
+
+// Checks one `any` literal's arity: empty and exact pairs conclude
+// cleanly, single entries report the shortage at the closing brace
+// point, and long lists report at the first excess entry span.
+// Composite violations report `SEM027`. Borrows caller diagnostic
+// buffers for the call and retains nothing.
+@(require_results)
+check_any_arity :: proc(got: int, brace, excess: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	if got == 2 || got == 0 {
+		return drained(&state)
+	}
+	if got > 2 {
+		emit_many_any(&state, excess)
+	} else {
+		emit_few_any(&state, brace, got)
 	}
 	return drained(&state)
 }
@@ -1671,6 +2027,26 @@ emit_duplicate_composite_field :: proc(state: ^name_check_state, span: source.Sp
 		return
 	}
 	append_message(state, diagnostic.Message{"SEM027", .Error, span, message, nil, nil, "Remove the repeated field."})
+}
+
+@(private="package")
+emit_illegal_composite :: proc(state: ^name_check_state, span: source.Span, name: string) {
+	message, message_ok := compose_message(state, "Illegal compound literal, ", name, " cannot be used as a compound literal with fields")
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM027", .Error, span, message, nil, nil, "Use a conversion instead of a literal."})
+}
+
+@(private="package")
+emit_invalid_composite :: proc(state: ^name_check_state, span: source.Span, name: string) {
+	message, message_ok := compose_message(state, "Invalid compound literal type '", name, "'")
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM027", .Error, span, message, nil, nil, "Use a struct, array, slice, or map goal."})
 }
 
 @(private="package")
@@ -1702,7 +2078,10 @@ emit_few_composite :: proc(state: ^name_check_state, span: source.Span, expected
 		state.exhausted = true
 		return
 	}
-	append_message(state, diagnostic.Message{"SEM027", .Error, span, message, nil, nil, "Add the missing values."})
+	// The reference points the shortage at the closing brace: the
+	// incoming brace span collapses to a point at its start.
+	point := source.Span{span.file, span.start, span.start}
+	append_message(state, diagnostic.Message{"SEM027", .Error, point, message, nil, nil, "Add the missing values."})
 }
 
 @(private="package", require_results)
@@ -1738,6 +2117,186 @@ emit_many_composite :: proc(state: ^name_check_state, span: source.Span, expecte
 	append_message(state, diagnostic.Message{"SEM027", .Error, span, message, nil, nil, "Remove the extra values."})
 }
 
+// Checks one `any` literal entry value against its positional slot:
+// slot 0 takes the rawptr goal, any other slot the typeid goal.
+// Pointers (multi-pointers and distinct-based pointers included)
+// fit the rawptr slot and typeids fit the typeid slot. Typed
+// mismatches take the assign shape naming the value source text
+// with the ` in an 'any' literal` tail; untyped constants take the
+// `got` convert shape. Nil never reaches this checker: the driver
+// concludes nil entries cleanly before calling. Composite
+// violations report `SEM027`. Borrows caller diagnostic buffers
+// for the call and retains nothing.
+@(require_results)
+check_any_slot :: proc(artifact: Artifact, slot: int, value: Operand, span: source.Span, spelling, folded: string, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	goal := "typeid"
+	if slot == 0 {
+		goal = "rawptr"
+	}
+	side, side_error := classify(artifact, value, description)
+	if side_error != .None {
+		return state.diagnostics, side_error
+	}
+	if side.type != 0 {
+		if any_slot_accepts(artifact, side.type, slot) {
+			return drained(&state)
+		}
+		emit_assign_composite(&state, span, spelling, assign_source_name(artifact, side, description, scratch), goal, " in an 'any' literal")
+		return drained(&state)
+	}
+	emit_convert_composite(&state, span, spelling, goal, domain_name(side), fold_or_spelling(folded, spelling))
+	return drained(&state)
+}
+
+// Whether a typed `any` literal entry fits its positional slot:
+// the rawptr slot takes pointers, multi-pointers, and distinct
+// types built over them; the typeid slot takes typeids only.
+// Anything unresolvable answers false so the caller reports.
+@(private="package", require_results)
+any_slot_accepts :: proc(artifact: Artifact, id: Type_ID, slot: int) -> bool {
+	if slot != 0 {
+		info, info_error := type_info(artifact, id)
+		if info_error != .None {
+			return false
+		}
+		return info.kind == .Typeid
+	}
+	data, data_error := artifact_data(artifact)
+	if data_error != .None {
+		return false
+	}
+	current := id
+	for _ in 0..=len(data.types) {
+		info, info_error := type_info(artifact, current)
+		if info_error != .None {
+			return false
+		}
+		#partial switch info.kind {
+		case .Pointer, .Multi_Pointer:
+			return true
+		case .Distinct:
+			nested, nested_ok := unwrap_distinct(artifact, current)
+			if !nested_ok || nested == 0 {
+				return false
+			}
+			current = nested
+		case:
+			return false
+		}
+	}
+	return false
+}
+
+// Reports a keyed entry where a positional one belongs or the
+// reverse inside an `any` literal, naming the literal. Composite
+// violations report `SEM027`. Borrows caller diagnostic buffers
+// for the call and retains nothing.
+@(require_results)
+check_any_mixture :: proc(span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	emit_mixture_any(&state, span)
+	return drained(&state)
+}
+
+// Reports one `any` literal keyed entry name: unknown fields and
+// repeats report at the entry span. Composite violations report
+// `SEM027`. Borrows caller diagnostic buffers for the call and
+// retains nothing.
+@(require_results)
+check_any_field :: proc(span: source.Span, name: string, duplicate: bool, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	if duplicate {
+		emit_duplicate_any(&state, span, name)
+	} else {
+		emit_unknown_any(&state, span, name)
+	}
+	return drained(&state)
+}
+
+@(private="package")
+emit_mixture_any :: proc(state: ^name_check_state, span: source.Span) {
+	message, message_ok := compose_message(state, "Mixture of 'field = value' and value elements in a 'any' literal is not allowed", "", "")
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM027", .Error, span, message, nil, nil, "Use one element style in the literal."})
+}
+
+@(private="package")
+emit_unknown_any :: proc(state: ^name_check_state, span: source.Span, name: string) {
+	message, message_ok := compose_message(state, "Unknown field '", name, "' in 'any' literal")
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM027", .Error, span, message, nil, nil, "Name a field of the 'any' literal."})
+}
+
+@(private="package")
+emit_duplicate_any :: proc(state: ^name_check_state, span: source.Span, name: string) {
+	message, message_ok := compose_message(state, "Duplicate field '", name, "' in 'any' literal")
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM027", .Error, span, message, nil, nil, "Remove the repeated field."})
+}
+
+@(private="package")
+emit_few_any :: proc(state: ^name_check_state, span: source.Span, got: int) {
+	got_digits: [32]u8
+	message, message_ok := compose_few_any(state, render_u64(u64(got), got_digits[:]))
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	// The reference points the shortage at the closing brace: the
+	// incoming brace span collapses to a point at its start.
+	point := source.Span{span.file, span.start, span.start}
+	append_message(state, diagnostic.Message{"SEM027", .Error, point, message, nil, nil, "Add the missing values."})
+}
+
+@(private="package", require_results)
+compose_few_any :: proc(state: ^name_check_state, got: string) -> (string, bool) {
+	before := "Too few values in 'any' literal, expected 2, got "
+	need := len(before) + len(got)
+	if state.text_used + need > len(state.text) {
+		return "", false
+	}
+	at := state.text_used
+	copy(state.text[at:], before)
+	at += len(before)
+	copy(state.text[at:], got)
+	at += len(got)
+	state.text_used = at
+	return string(state.text[at - need:at]), true
+}
+
+@(private="package")
+emit_many_any :: proc(state: ^name_check_state, span: source.Span) {
+	message, message_ok := compose_many_any(state)
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM027", .Error, span, message, nil, nil, "Remove the extra values."})
+}
+
+@(private="package", require_results)
+compose_many_any :: proc(state: ^name_check_state) -> (string, bool) {
+	text := "Too many values in 'any' literal, expected 2"
+	if state.text_used + len(text) > len(state.text) {
+		return "", false
+	}
+	at := state.text_used
+	copy(state.text[at:], text)
+	at += len(text)
+	state.text_used = at
+	return string(state.text[at - len(text):at]), true
+}
+
 @(private="package", require_results)
 compose_many_composite :: proc(state: ^name_check_state, expected, got: string) -> (string, bool) {
 	before := "Too many values in structure literal, expected "
@@ -1759,6 +2318,247 @@ compose_many_composite :: proc(state: ^name_check_state, expected, got: string) 
 	return string(state.text[at - need:at]), true
 }
 
+// Checks fixed-array arity against the element count: too few
+// reports at the whole literal. Counts are element positions;
+// the goal count fits in sixty-four bits. Composite violations
+// report `SEM027`. Borrows caller diagnostic buffers for the
+// call and retains nothing.
+@(require_results)
+check_array_few :: proc(expected: u64, got: int, span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	if got < 0 || u64(got) >= expected {
+		return drained(&state)
+	}
+	expected_digits: [32]u8
+	got_digits: [32]u8
+	emit_few_array(&state, span, render_u64(expected, expected_digits[:]), render_u64(u64(got), got_digits[:]))
+	return drained(&state)
+}
+
+// Reports one positional value past the fixed-array count at
+// the extra value span. Indices count from zero; the count fits
+// in sixty-four bits. Composite violations report `SEM027`.
+// Borrows caller diagnostic buffers for the call and retains
+// nothing.
+@(require_results)
+check_array_extra :: proc(index, count: u64, span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	index_digits: [32]u8
+	count_digits: [32]u8
+	emit_extra_array(&state, span, render_u64(index, index_digits[:]), render_u64(count, count_digits[:]))
+	return drained(&state)
+}
+
+// Reports one array designator outside `0..<count` at the whole
+// entry span. The magnitude is the wrapped sixty-four-bit index
+// with a separate sign, so negative designators render signed.
+// Composite violations report `SEM027`. Borrows caller
+// diagnostic buffers for the call and retains nothing.
+@(require_results)
+check_array_designator :: proc(negative: bool, magnitude, count: u64, span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	index_digits: [32]u8
+	count_digits: [32]u8
+	emit_designator_array(&state, span, negative, render_u64(magnitude, index_digits[:]), render_u64(count, count_digits[:]))
+	return drained(&state)
+}
+
+// Reports one array designator key that is not a constant
+// integer at the whole entry span. Composite violations report
+// `SEM027`. Borrows caller diagnostic buffers for the call and
+// retains nothing.
+@(require_results)
+check_array_field :: proc(span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	emit_field_array(&state, span)
+	return drained(&state)
+}
+
+// Reports one repeated array designator index at the repeated
+// entry span. The index is the wrapped sixty-four-bit value the
+// designator selected; the kind names the literal (`array` or
+// `slice`). Composite violations report `SEM027`. Borrows caller
+// diagnostic buffers for the call and retains nothing.
+@(require_results)
+check_array_duplicate :: proc(index: u64, kind: string, span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	index_digits: [32]u8
+	emit_duplicate_array(&state, span, render_u64(index, index_digits[:]), kind)
+	return drained(&state)
+}
+
+// Reports one positional value in a map literal at the value
+// span. Composite violations report `SEM027`. Borrows caller
+// diagnostic buffers for the call and retains nothing.
+@(require_results)
+check_map_positional :: proc(span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	emit_positional_map(&state, span)
+	return drained(&state)
+}
+
+// SEM027 emitters: array and map literal violations.
+@(private="package")
+emit_few_array :: proc(state: ^name_check_state, span: source.Span, expected, got: string) {
+	message, message_ok := compose_few_array(state, expected, got)
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM027", .Error, span, message, nil, nil, "Add the missing values."})
+}
+
+@(private="package", require_results)
+compose_few_array :: proc(state: ^name_check_state, expected, got: string) -> (string, bool) {
+	before := "Expected "
+	middle := " values for this array literal, got "
+	need := len(before) + len(expected) + len(middle) + len(got)
+	if state.text_used + need > len(state.text) {
+		return "", false
+	}
+	at := state.text_used
+	copy(state.text[at:], before)
+	at += len(before)
+	copy(state.text[at:], expected)
+	at += len(expected)
+	copy(state.text[at:], middle)
+	at += len(middle)
+	copy(state.text[at:], got)
+	at += len(got)
+	state.text_used = at
+	return string(state.text[at - need:at]), true
+}
+
+@(private="package")
+emit_extra_array :: proc(state: ^name_check_state, span: source.Span, index, count: string) {
+	message, message_ok := compose_extra_array(state, index, count)
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM027", .Error, span, message, nil, nil, "Remove the extra values."})
+}
+
+@(private="package", require_results)
+compose_extra_array :: proc(state: ^name_check_state, index, count: string) -> (string, bool) {
+	before := "Index "
+	middle := " is out of bounds (>= "
+	after := ") for array literal"
+	need := len(before) + len(index) + len(middle) + len(count) + len(after)
+	if state.text_used + need > len(state.text) {
+		return "", false
+	}
+	at := state.text_used
+	copy(state.text[at:], before)
+	at += len(before)
+	copy(state.text[at:], index)
+	at += len(index)
+	copy(state.text[at:], middle)
+	at += len(middle)
+	copy(state.text[at:], count)
+	at += len(count)
+	copy(state.text[at:], after)
+	at += len(after)
+	state.text_used = at
+	return string(state.text[at - need:at]), true
+}
+
+@(private="package")
+emit_designator_array :: proc(state: ^name_check_state, span: source.Span, negative: bool, index, count: string) {
+	message, message_ok := compose_designator_array(state, negative, index, count)
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM027", .Error, span, message, nil, nil, "Use an index inside the bounds."})
+}
+
+@(private="package", require_results)
+compose_designator_array :: proc(state: ^name_check_state, negative: bool, index, count: string) -> (string, bool) {
+	before := "Index "
+	middle := " is out of bounds (0..<"
+	after := ") for array literal"
+	sign := 0
+	if negative {
+		sign = 1
+	}
+	need := len(before) + sign + len(index) + len(middle) + len(count) + len(after)
+	if state.text_used + need > len(state.text) {
+		return "", false
+	}
+	at := state.text_used
+	copy(state.text[at:], before)
+	at += len(before)
+	if negative {
+		state.text[at] = '-'
+		at += 1
+	}
+	copy(state.text[at:], index)
+	at += len(index)
+	copy(state.text[at:], middle)
+	at += len(middle)
+	copy(state.text[at:], count)
+	at += len(count)
+	copy(state.text[at:], after)
+	at += len(after)
+	state.text_used = at
+	return string(state.text[at - need:at]), true
+}
+
+@(private="package")
+emit_field_array :: proc(state: ^name_check_state, span: source.Span) {
+	message, message_ok := compose_message(state, "Expected a constant integer as an array field", "", "")
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM027", .Error, span, message, nil, nil, "Use a constant integer index."})
+}
+
+@(private="package")
+emit_duplicate_array :: proc(state: ^name_check_state, span: source.Span, index, kind: string) {
+	message, message_ok := compose_duplicate_array(state, index, kind)
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM027", .Error, span, message, nil, nil, "Remove the repeated field."})
+}
+
+@(private="package", require_results)
+compose_duplicate_array :: proc(state: ^name_check_state, index, kind: string) -> (string, bool) {
+	before := "Duplicate field index "
+	middle := " for "
+	after := " literal"
+	need := len(before) + len(index) + len(middle) + len(kind) + len(after)
+	if state.text_used + need > len(state.text) {
+		return "", false
+	}
+	at := state.text_used
+	copy(state.text[at:], before)
+	at += len(before)
+	copy(state.text[at:], index)
+	at += len(index)
+	copy(state.text[at:], middle)
+	at += len(middle)
+	copy(state.text[at:], kind)
+	at += len(kind)
+	copy(state.text[at:], after)
+	at += len(after)
+	state.text_used = at
+	return string(state.text[at - need:at]), true
+}
+
+@(private="package")
+emit_positional_map :: proc(state: ^name_check_state, span: source.Span) {
+	message, message_ok := compose_message(state, "Only 'field = value' elements are allowed in a map literal", "", "")
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM027", .Error, span, message, nil, nil, "Use 'field = value' elements."})
+}
+
 @(private="package")
 emit_truncated_composite :: proc(state: ^name_check_state, span: source.Span, spelling, goal, shown: string) {
 	message, message_ok := compose_truncated_value(state, spelling, goal, shown)
@@ -1772,18 +2572,16 @@ emit_truncated_composite :: proc(state: ^name_check_state, span: source.Span, sp
 @(private="package")
 emit_numeric_composite :: proc(state: ^name_check_state, span: source.Span, spelling, folded, goal: string, signed: bool, bits: u16, scratch: mem.Allocator) {
 	first := fold_or_spelling(folded, spelling)
+	head, head_ok := compose_numeric_head(state, first, spelling, goal)
 	digits: [32]u8
 	bound, bound_ok := render_int_bound(signed, bits, is_negative(first), digits[:])
-	if !bound_ok {
+	note, note_ok := compose_numeric_bound_note(state, goal, bound)
+	notes, notes_ok := own_note(note, scratch)
+	if !head_ok || !bound_ok || !note_ok || !notes_ok {
 		state.exhausted = true
 		return
 	}
-	message, message_ok := compose_numeric_overflow(state, first, spelling, goal, bound)
-	if !message_ok {
-		state.exhausted = true
-		return
-	}
-	append_message(state, diagnostic.Message{"SEM027", .Error, span, message, nil, nil, "Write a value the field type can represent."})
+	append_message(state, diagnostic.Message{"SEM027", .Error, span, head, nil, notes, "Write a value the field type can represent."})
 }
 
 @(private="package")
@@ -1807,8 +2605,8 @@ emit_enum_composite :: proc(state: ^name_check_state, span: source.Span, spellin
 }
 
 @(private="package")
-emit_assign_composite :: proc(state: ^name_check_state, span: source.Span, spelling, source, goal: string) {
-	message, message_ok := compose_assign_value(state, spelling, source, goal, " in a structure literal")
+emit_assign_composite :: proc(state: ^name_check_state, span: source.Span, spelling, source, goal, place: string) {
+	message, message_ok := compose_assign_value(state, spelling, source, goal, place)
 	if !message_ok {
 		state.exhausted = true
 		return

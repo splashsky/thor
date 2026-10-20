@@ -1,6 +1,7 @@
 package semantic
 
 import "../diagnostic"
+import "../source"
 import "../target"
 import "core:testing"
 
@@ -50,6 +51,30 @@ selects_struct_fields :: proc(t: ^testing.T) {
 	testing.expect_value(t, missing_found, 1)
 	testing.expect_value(t, missing_diagnostics.messages[0].code, "SEM011")
 	testing.expect_value(t, missing_diagnostics.messages[0].message, "'s' of type 'S' has no field 'z'")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+selects_procedure_declared_by :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	root, _ := artifact_scope(artifact, 0, .Package)
+	params, _ := artifact_scope(artifact, root, .Block)
+	results, _ := artifact_scope(artifact, root, .Block)
+	routine, _ := artifact_proc(artifact, params, results, "odin")
+	if root == 0 || params == 0 || results == 0 || routine == 0 {
+		return
+	}
+	span := source.Span{1, 53, 56}
+	diagnostics: select_case
+	_, found, found_error := check_select(artifact, Operand{type = routine}, "S", false, span, "p", "proc", select_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, found_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM011")
+	testing.expect_value(t, diagnostics.messages[0].message, "'S' is not declared by 'p'")
+	testing.expect_value(t, diagnostics.messages[0].primary.start, u64(53))
+	testing.expect_value(t, diagnostics.messages[0].primary.end, u64(56))
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
 }
 
@@ -202,65 +227,68 @@ indexes_arrays_with_bounds :: proc(t: ^testing.T) {
 	}
 	first := Operand{constant = operator_const(t, artifact, 0, "0")}
 	diagnostics: select_case
-	head, _, head_error := check_index(artifact, Operand{type = array}, first, {}, "0", "", "", "", select_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	head, _, head_error := check_index(artifact, Operand{type = array}, first, {}, {}, {}, "0", "", "", "", select_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
 	testing.expect_value(t, head_error, Error.None)
 	testing.expect_value(t, head.type, i32)
 	last := Operand{constant = operator_const(t, artifact, 0, "2")}
-	tail, _, tail_error := check_index(artifact, Operand{type = array}, last, {}, "2", "", "", "", select_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	tail, _, tail_error := check_index(artifact, Operand{type = array}, last, {}, {}, {}, "2", "", "", "", select_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
 	testing.expect_value(t, tail_error, Error.None)
 	testing.expect_value(t, tail.type, i32)
 	wide_diagnostics: select_case
-	_, wide_found, wide_error := check_index(artifact, Operand{type = array}, Operand{constant = operator_const(t, artifact, 0, "3")}, {}, "3", "", "", "", select_description(), scratch, wide_diagnostics.messages[:], wide_diagnostics.labels[:], wide_diagnostics.text[:])
+	wide_index := source.Span{0, 10, 11}
+	_, wide_found, wide_error := check_index(artifact, Operand{type = array}, Operand{constant = operator_const(t, artifact, 0, "3")}, {}, wide_index, source.Span{0, 4, 8}, "3", "", "", "", select_description(), scratch, wide_diagnostics.messages[:], wide_diagnostics.labels[:], wide_diagnostics.text[:])
 	testing.expect_value(t, wide_error, Error.None)
 	testing.expect_value(t, wide_found, 1)
 	testing.expect_value(t, wide_diagnostics.messages[0].code, "SEM012")
 	testing.expect_value(t, wide_diagnostics.messages[0].message, "Index '3' is out of bounds range 0..<3, got 3")
+	testing.expect_value(t, wide_diagnostics.messages[0].primary, wide_index)
 	negative_diagnostics: select_case
-	_, negative_found, negative_error := check_index(artifact, Operand{type = array}, Operand{constant = operator_const(t, artifact, 0, "-1")}, {}, "-1", "", "", "", select_description(), scratch, negative_diagnostics.messages[:], negative_diagnostics.labels[:], negative_diagnostics.text[:])
+	_, negative_found, negative_error := check_index(artifact, Operand{type = array}, Operand{constant = operator_const(t, artifact, 0, "-1")}, {}, {}, {}, "-1", "", "", "", select_description(), scratch, negative_diagnostics.messages[:], negative_diagnostics.labels[:], negative_diagnostics.text[:])
 	testing.expect_value(t, negative_error, Error.None)
 	testing.expect_value(t, negative_found, 1)
 	testing.expect_value(t, negative_diagnostics.messages[0].message, "Index '-1' cannot be a negative value, got -1")
 	word_diagnostics: select_case
-	_, word_found, word_error := check_index(artifact, Operand{type = array}, Operand{constant = operator_string_const(t, artifact, 0, "a")}, {}, "\"a\"", "", "", "", select_description(), scratch, word_diagnostics.messages[:], word_diagnostics.labels[:], word_diagnostics.text[:])
+	_, word_found, word_error := check_index(artifact, Operand{type = array}, Operand{constant = operator_string_const(t, artifact, 0, "a")}, {}, {}, {}, "\"a\"", "", "", "", select_description(), scratch, word_diagnostics.messages[:], word_diagnostics.labels[:], word_diagnostics.text[:])
 	testing.expect_value(t, word_error, Error.None)
 	testing.expect_value(t, word_found, 1)
 	testing.expect_value(t, word_diagnostics.messages[0].message, "Cannot convert '\"a\"' to 'int' from 'untyped string', got \"a\"")
 	fraction_diagnostics: select_case
 	half, _ := artifact_constant_rational(artifact, 0, "3/2")
-	_, fraction_found, fraction_error := check_index(artifact, Operand{type = array}, Operand{constant = half}, {}, "3.0 / 2", "", "", "", select_description(), scratch, fraction_diagnostics.messages[:], fraction_diagnostics.labels[:], fraction_diagnostics.text[:])
+	_, fraction_found, fraction_error := check_index(artifact, Operand{type = array}, Operand{constant = half}, {}, {}, {}, "3.0 / 2", "", "", "", select_description(), scratch, fraction_diagnostics.messages[:], fraction_diagnostics.labels[:], fraction_diagnostics.text[:])
 	testing.expect_value(t, fraction_error, Error.None)
 	testing.expect_value(t, fraction_found, 1)
 	testing.expect_value(t, fraction_diagnostics.messages[0].message, "'3.0 / 2' truncated to 'int', got 3.0/2")
 	huge_diagnostics: select_case
-	_, huge_found, huge_error := check_index(artifact, Operand{type = array}, Operand{constant = operator_const(t, artifact, 0, "99999999999999999999999999")}, {}, "99999999999999999999999999", "", "", "", select_description(), scratch, huge_diagnostics.messages[:], huge_diagnostics.labels[:], huge_diagnostics.text[:])
+	_, huge_found, huge_error := check_index(artifact, Operand{type = array}, Operand{constant = operator_const(t, artifact, 0, "99999999999999999999999999")}, {}, {}, {}, "99999999999999999999999999", "", "", "", select_description(), scratch, huge_diagnostics.messages[:], huge_diagnostics.labels[:], huge_diagnostics.text[:])
 	testing.expect_value(t, huge_error, Error.None)
 	testing.expect_value(t, huge_found, 1)
-	testing.expect_value(t, huge_diagnostics.messages[0].message, "Cannot convert numeric value '99999999999999999999999999' from '99999999999999999999999999' to 'int' from 'untyped integer'\n\tThe maximum value that can be represented by 'int' is '9223372036854775807'")
+	testing.expect_value(t, huge_diagnostics.messages[0].message, "Cannot convert numeric value '99999999999999999999999999' from '99999999999999999999999999' to 'int' from 'untyped integer'")
+	testing.expect_value(t, huge_diagnostics.messages[0].notes[0], "\tThe maximum value that can be represented by 'int' is '9223372036854775807'")
 	float_diagnostics: select_case
 	one_half, _ := artifact_constant_bits(artifact, f32, 32, 0x3F000000)
-	_, float_found, float_error := check_index(artifact, Operand{type = array}, Operand{type = f32, constant = one_half}, {}, "h", "", "", "", select_description(), scratch, float_diagnostics.messages[:], float_diagnostics.labels[:], float_diagnostics.text[:])
+	_, float_found, float_error := check_index(artifact, Operand{type = array}, Operand{type = f32, constant = one_half}, {}, {}, {}, "h", "", "", "", select_description(), scratch, float_diagnostics.messages[:], float_diagnostics.labels[:], float_diagnostics.text[:])
 	testing.expect_value(t, float_error, Error.None)
 	testing.expect_value(t, float_found, 1)
 	testing.expect_value(t, float_diagnostics.messages[0].message, "Index 'h' must be an integer, got f32")
 	runtime_diagnostics: select_case
 	cursor := Operand{type = i32}
-	moved, _, moved_error := check_index(artifact, Operand{type = array}, cursor, {}, "i", "", "", "", select_description(), scratch, runtime_diagnostics.messages[:], runtime_diagnostics.labels[:], runtime_diagnostics.text[:])
+	moved, _, moved_error := check_index(artifact, Operand{type = array}, cursor, {}, {}, {}, "i", "", "", "", select_description(), scratch, runtime_diagnostics.messages[:], runtime_diagnostics.labels[:], runtime_diagnostics.text[:])
 	testing.expect_value(t, moved_error, Error.None)
 	testing.expect_value(t, moved.type, i32)
 	entire_diagnostics: select_case
 	two, _ := artifact_constant_rational(artifact, 0, "20/10")
-	entire, _, entire_error := check_index(artifact, Operand{type = array}, Operand{constant = two}, {}, "2.0", "", "", "", select_description(), scratch, entire_diagnostics.messages[:], entire_diagnostics.labels[:], entire_diagnostics.text[:])
+	entire, _, entire_error := check_index(artifact, Operand{type = array}, Operand{constant = two}, {}, {}, {}, "2.0", "", "", "", select_description(), scratch, entire_diagnostics.messages[:], entire_diagnostics.labels[:], entire_diagnostics.text[:])
 	testing.expect_value(t, entire_error, Error.None)
 	testing.expect_value(t, entire.type, i32)
 	far_diagnostics: select_case
 	nine, _ := artifact_constant_rational(artifact, 0, "90/10")
-	_, far_found, far_error := check_index(artifact, Operand{type = array}, Operand{constant = nine}, {}, "9.0", "", "", "", select_description(), scratch, far_diagnostics.messages[:], far_diagnostics.labels[:], far_diagnostics.text[:])
+	_, far_found, far_error := check_index(artifact, Operand{type = array}, Operand{constant = nine}, {}, {}, {}, "9.0", "", "", "", select_description(), scratch, far_diagnostics.messages[:], far_diagnostics.labels[:], far_diagnostics.text[:])
 	testing.expect_value(t, far_error, Error.None)
 	testing.expect_value(t, far_found, 1)
 	testing.expect_value(t, far_diagnostics.messages[0].message, "Index '9.0' is out of bounds range 0..<3, got 9")
 	under_diagnostics: select_case
 	neg_two, _ := artifact_constant_rational(artifact, 0, "-20/10")
-	_, under_found, under_error := check_index(artifact, Operand{type = array}, Operand{constant = neg_two}, {}, "-2.0", "", "", "", select_description(), scratch, under_diagnostics.messages[:], under_diagnostics.labels[:], under_diagnostics.text[:])
+	_, under_found, under_error := check_index(artifact, Operand{type = array}, Operand{constant = neg_two}, {}, {}, {}, "-2.0", "", "", "", select_description(), scratch, under_diagnostics.messages[:], under_diagnostics.labels[:], under_diagnostics.text[:])
 	testing.expect_value(t, under_error, Error.None)
 	testing.expect_value(t, under_found, 1)
 	testing.expect_value(t, under_diagnostics.messages[0].message, "Index '-2.0' cannot be a negative value, got -2")
@@ -281,40 +309,40 @@ indexes_slices_strings_and_maps :: proc(t: ^testing.T) {
 	}
 	far := Operand{constant = operator_const(t, artifact, 0, "10")}
 	diagnostics: select_case
-	open, _, open_error := check_index(artifact, Operand{type = slice}, far, {}, "10", "", "", "", select_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	open, _, open_error := check_index(artifact, Operand{type = slice}, far, {}, {}, {}, "10", "", "", "", select_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
 	testing.expect_value(t, open_error, Error.None)
 	testing.expect_value(t, open.type, i32)
 	backwards_diagnostics: select_case
-	_, backwards_found, backwards_error := check_index(artifact, Operand{type = slice}, Operand{constant = operator_const(t, artifact, 0, "-1")}, {}, "-1", "", "", "", select_description(), scratch, backwards_diagnostics.messages[:], backwards_diagnostics.labels[:], backwards_diagnostics.text[:])
+	_, backwards_found, backwards_error := check_index(artifact, Operand{type = slice}, Operand{constant = operator_const(t, artifact, 0, "-1")}, {}, {}, {}, "-1", "", "", "", select_description(), scratch, backwards_diagnostics.messages[:], backwards_diagnostics.labels[:], backwards_diagnostics.text[:])
 	testing.expect_value(t, backwards_error, Error.None)
 	testing.expect_value(t, backwards_found, 1)
 	testing.expect_value(t, backwards_diagnostics.messages[0].message, "Index '-1' cannot be a negative value, got -1")
 	word := Operand{type = string_type, constant = operator_string_const(t, artifact, string_type, "hello")}
 	letter_diagnostics: select_case
-	letter, _, letter_error := check_index(artifact, word, Operand{constant = operator_const(t, artifact, 0, "1")}, {}, "1", "", "", "", select_description(), scratch, letter_diagnostics.messages[:], letter_diagnostics.labels[:], letter_diagnostics.text[:])
+	letter, _, letter_error := check_index(artifact, word, Operand{constant = operator_const(t, artifact, 0, "1")}, {}, {}, {}, "1", "", "", "", select_description(), scratch, letter_diagnostics.messages[:], letter_diagnostics.labels[:], letter_diagnostics.text[:])
 	testing.expect_value(t, letter_error, Error.None)
 	letter_info, _ := type_info(artifact, letter.type)
 	testing.expect_value(t, letter_info.kind, Type_Kind.Integer)
 	testing.expect_value(t, letter_info.signed, false)
 	testing.expect_value(t, letter_info.bits, u16(8))
 	past_diagnostics: select_case
-	past, _, past_error := check_index(artifact, word, Operand{constant = operator_const(t, artifact, 0, "5")}, {}, "5", "", "", "", select_description(), scratch, past_diagnostics.messages[:], past_diagnostics.labels[:], past_diagnostics.text[:])
+	past, _, past_error := check_index(artifact, word, Operand{constant = operator_const(t, artifact, 0, "5")}, {}, {}, {}, "5", "", "", "", select_description(), scratch, past_diagnostics.messages[:], past_diagnostics.labels[:], past_diagnostics.text[:])
 	testing.expect_value(t, past_error, Error.None)
 	past_info, _ := type_info(artifact, past.type)
 	testing.expect_value(t, past_info.kind, Type_Kind.Integer)
 	testing.expect_value(t, past_info.bits, u16(8))
 	key := Operand{constant = operator_string_const(t, artifact, 0, "k")}
 	entry_diagnostics: select_case
-	entry, _, entry_error := check_index(artifact, Operand{type = table}, key, {}, "\"k\"", "", "", "", select_description(), scratch, entry_diagnostics.messages[:], entry_diagnostics.labels[:], entry_diagnostics.text[:])
+	entry, _, entry_error := check_index(artifact, Operand{type = table}, key, {}, {}, {}, "\"k\"", "", "", "", select_description(), scratch, entry_diagnostics.messages[:], entry_diagnostics.labels[:], entry_diagnostics.text[:])
 	testing.expect_value(t, entry_error, Error.None)
 	testing.expect_value(t, entry.type, i32)
 	bad_key_diagnostics: select_case
-	_, bad_key_found, bad_key_error := check_index(artifact, Operand{type = table}, Operand{constant = operator_const(t, artifact, 0, "1")}, {}, "1", "", "", "", select_description(), scratch, bad_key_diagnostics.messages[:], bad_key_diagnostics.labels[:], bad_key_diagnostics.text[:])
+	_, bad_key_found, bad_key_error := check_index(artifact, Operand{type = table}, Operand{constant = operator_const(t, artifact, 0, "1")}, {}, {}, {}, "1", "", "", "", select_description(), scratch, bad_key_diagnostics.messages[:], bad_key_diagnostics.labels[:], bad_key_diagnostics.text[:])
 	testing.expect_value(t, bad_key_error, Error.None)
 	testing.expect_value(t, bad_key_found, 1)
 	testing.expect_value(t, bad_key_diagnostics.messages[0].message, "Cannot convert '1' to 'string' from 'untyped integer', got 1")
 	clash_diagnostics: select_case
-	_, clash_found, clash_error := check_index(artifact, Operand{type = table}, Operand{type = i32}, {}, "i", "", "", "", select_description(), scratch, clash_diagnostics.messages[:], clash_diagnostics.labels[:], clash_diagnostics.text[:])
+	_, clash_found, clash_error := check_index(artifact, Operand{type = table}, Operand{type = i32}, {}, {}, {}, "i", "", "", "", select_description(), scratch, clash_diagnostics.messages[:], clash_diagnostics.labels[:], clash_diagnostics.text[:])
 	testing.expect_value(t, clash_error, Error.None)
 	testing.expect_value(t, clash_found, 1)
 	testing.expect_value(t, clash_diagnostics.messages[0].code, "SEM012")
@@ -336,17 +364,19 @@ indexes_dereference_arrays_and_reject_the_rest :: proc(t: ^testing.T) {
 	}
 	zero := Operand{constant = operator_const(t, artifact, 0, "0")}
 	diagnostics: select_case
-	first, _, first_error := check_index(artifact, Operand{type = reference}, zero, {}, "0", "p", "^[3]i32", "", select_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	first, _, first_error := check_index(artifact, Operand{type = reference}, zero, {}, {}, {}, "0", "p", "^[3]i32", "", select_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
 	testing.expect_value(t, first_error, Error.None)
 	testing.expect_value(t, first.type, i32)
 	thin_diagnostics: select_case
-	_, thin_found, thin_error := check_index(artifact, Operand{type = scalar}, zero, {}, "0", "p", "^i32", "", select_description(), scratch, thin_diagnostics.messages[:], thin_diagnostics.labels[:], thin_diagnostics.text[:])
+	thin_base := source.Span{0, 4, 8}
+	_, thin_found, thin_error := check_index(artifact, Operand{type = scalar}, zero, {}, source.Span{0, 10, 11}, thin_base, "0", "p", "^i32", "", select_description(), scratch, thin_diagnostics.messages[:], thin_diagnostics.labels[:], thin_diagnostics.text[:])
 	testing.expect_value(t, thin_error, Error.None)
 	testing.expect_value(t, thin_found, 1)
 	testing.expect_value(t, thin_diagnostics.messages[0].code, "SEM012")
 	testing.expect_value(t, thin_diagnostics.messages[0].message, "Cannot index 'p' of type '^i32'")
+	testing.expect_value(t, thin_diagnostics.messages[0].primary, thin_base)
 	plain_diagnostics: select_case
-	_, plain_found, plain_error := check_index(artifact, Operand{type = i32}, zero, {}, "0", "n", "", "", select_description(), scratch, plain_diagnostics.messages[:], plain_diagnostics.labels[:], plain_diagnostics.text[:])
+	_, plain_found, plain_error := check_index(artifact, Operand{type = i32}, zero, {}, {}, {}, "0", "n", "", "", select_description(), scratch, plain_diagnostics.messages[:], plain_diagnostics.labels[:], plain_diagnostics.text[:])
 	testing.expect_value(t, plain_error, Error.None)
 	testing.expect_value(t, plain_found, 1)
 	testing.expect_value(t, plain_diagnostics.messages[0].message, "Cannot index 'n' of type 'i32'")
@@ -366,42 +396,44 @@ slices_arrays_with_inclusive_bounds :: proc(t: ^testing.T) {
 	one := Operand{constant = operator_const(t, artifact, 0, "1")}
 	two := Operand{constant = operator_const(t, artifact, 0, "2")}
 	diagnostics: select_case
-	part, _, part_error := check_slice(artifact, Operand{type = array}, one, two, {}, "1", "2", "", "", select_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	part, _, part_error := check_slice(artifact, Operand{type = array}, one, two, {}, {}, {}, {}, "1", "2", "", "", select_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
 	testing.expect_value(t, part_error, Error.None)
 	part_info, _ := type_info(artifact, part.type)
 	testing.expect_value(t, part_info.kind, Type_Kind.Slice)
 	testing.expect_value(t, part_info.elem_a, i32)
 	full_diagnostics: select_case
-	full, _, full_error := check_slice(artifact, Operand{type = array}, nil, nil, {}, "", "", "", "", select_description(), scratch, full_diagnostics.messages[:], full_diagnostics.labels[:], full_diagnostics.text[:])
+	full, _, full_error := check_slice(artifact, Operand{type = array}, nil, nil, {}, {}, {}, {}, "", "", "", "", select_description(), scratch, full_diagnostics.messages[:], full_diagnostics.labels[:], full_diagnostics.text[:])
 	testing.expect_value(t, full_error, Error.None)
 	full_info, _ := type_info(artifact, full.type)
 	testing.expect_value(t, full_info.kind, Type_Kind.Slice)
 	testing.expect_value(t, full_info.elem_a, i32)
 	wide_diagnostics: select_case
-	_, wide_found, wide_error := check_slice(artifact, Operand{type = array}, Operand{constant = operator_const(t, artifact, 0, "0")}, Operand{constant = operator_const(t, artifact, 0, "5")}, {}, "0", "5", "", "", select_description(), scratch, wide_diagnostics.messages[:], wide_diagnostics.labels[:], wide_diagnostics.text[:])
+	_, wide_found, wide_error := check_slice(artifact, Operand{type = array}, Operand{constant = operator_const(t, artifact, 0, "0")}, Operand{constant = operator_const(t, artifact, 0, "5")}, {}, {}, {}, {}, "0", "5", "", "", select_description(), scratch, wide_diagnostics.messages[:], wide_diagnostics.labels[:], wide_diagnostics.text[:])
 	testing.expect_value(t, wide_error, Error.None)
 	testing.expect_value(t, wide_found, 1)
 	testing.expect_value(t, wide_diagnostics.messages[0].message, "Index '5' is out of bounds range 0..=3, got 5")
 	empty_diagnostics: select_case
 	five := Operand{constant = operator_const(t, artifact, 0, "5")}
-	_, empty_found, empty_error := check_slice(artifact, Operand{type = array}, five, five, {}, "5", "5", "", "", select_description(), scratch, empty_diagnostics.messages[:], empty_diagnostics.labels[:], empty_diagnostics.text[:])
+	_, empty_found, empty_error := check_slice(artifact, Operand{type = array}, five, five, {}, {}, {}, {}, "5", "5", "", "", select_description(), scratch, empty_diagnostics.messages[:], empty_diagnostics.labels[:], empty_diagnostics.text[:])
 	testing.expect_value(t, empty_error, Error.None)
 	testing.expect_value(t, empty_found, 2)
 	testing.expect_value(t, empty_diagnostics.messages[0].message, "Index '5' is out of bounds range 0..=3, got 5")
 	testing.expect_value(t, empty_diagnostics.messages[1].message, "Index '5' is out of bounds range 0..=3, got 5")
 	backwards_diagnostics: select_case
-	_, backwards_found, backwards_error := check_slice(artifact, Operand{type = array}, two, one, {}, "2", "1", "", "", select_description(), scratch, backwards_diagnostics.messages[:], backwards_diagnostics.labels[:], backwards_diagnostics.text[:])
+	_, backwards_found, backwards_error := check_slice(artifact, Operand{type = array}, two, one, source.Span{0, 0, 20}, source.Span{0, 0, 5}, source.Span{0, 0, 9}, source.Span{0, 0, 4}, "2", "1", "", "", select_description(), scratch, backwards_diagnostics.messages[:], backwards_diagnostics.labels[:], backwards_diagnostics.text[:])
 	testing.expect_value(t, backwards_error, Error.None)
 	testing.expect_value(t, backwards_found, 1)
 	testing.expect_value(t, backwards_diagnostics.messages[0].message, "Invalid slice indices: [2 > 1]")
+	testing.expect_value(t, backwards_diagnostics.messages[0].primary.start, u64(19))
+	testing.expect_value(t, backwards_diagnostics.messages[0].primary.end, u64(19))
 	negative_diagnostics: select_case
-	_, negative_found, negative_error := check_slice(artifact, Operand{type = array}, Operand{constant = operator_const(t, artifact, 0, "-1")}, two, {}, "-1", "2", "", "", select_description(), scratch, negative_diagnostics.messages[:], negative_diagnostics.labels[:], negative_diagnostics.text[:])
+	_, negative_found, negative_error := check_slice(artifact, Operand{type = array}, Operand{constant = operator_const(t, artifact, 0, "-1")}, two, {}, {}, {}, {}, "-1", "2", "", "", select_description(), scratch, negative_diagnostics.messages[:], negative_diagnostics.labels[:], negative_diagnostics.text[:])
 	testing.expect_value(t, negative_error, Error.None)
 	testing.expect_value(t, negative_found, 1)
 	testing.expect_value(t, negative_diagnostics.messages[0].message, "Index '-1' cannot be a negative value, got -1")
 	fraction_diagnostics: select_case
 	half, _ := artifact_constant_rational(artifact, 0, "3/2")
-	_, fraction_found, fraction_error := check_slice(artifact, Operand{type = array}, Operand{constant = half}, two, {}, "3.0 / 2", "2", "", "", select_description(), scratch, fraction_diagnostics.messages[:], fraction_diagnostics.labels[:], fraction_diagnostics.text[:])
+	_, fraction_found, fraction_error := check_slice(artifact, Operand{type = array}, Operand{constant = half}, two, {}, {}, {}, {}, "3.0 / 2", "2", "", "", select_description(), scratch, fraction_diagnostics.messages[:], fraction_diagnostics.labels[:], fraction_diagnostics.text[:])
 	testing.expect_value(t, fraction_error, Error.None)
 	testing.expect_value(t, fraction_found, 1)
 	testing.expect_value(t, fraction_diagnostics.messages[0].message, "'3.0 / 2' truncated to 'int', got 3.0/2")
@@ -426,32 +458,32 @@ slices_strings_and_slices_lightly :: proc(t: ^testing.T) {
 	one := Operand{constant = operator_const(t, artifact, 0, "1")}
 	two := Operand{constant = operator_const(t, artifact, 0, "2")}
 	diagnostics: select_case
-	part, _, part_error := check_slice(artifact, word, one, two, {}, "1", "2", "", "", select_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	part, _, part_error := check_slice(artifact, word, one, two, {}, {}, {}, {}, "1", "2", "", "", select_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
 	testing.expect_value(t, part_error, Error.None)
 	testing.expect_value(t, part.type, string_type)
 	testing.expect_value(t, operator_text(t, artifact, part.constant), "e")
 	wide_diagnostics: select_case
-	wide, _, wide_error := check_slice(artifact, word, Operand{constant = operator_const(t, artifact, 0, "0")}, Operand{constant = operator_const(t, artifact, 0, "9")}, {}, "0", "9", "", "", select_description(), scratch, wide_diagnostics.messages[:], wide_diagnostics.labels[:], wide_diagnostics.text[:])
+	wide, _, wide_error := check_slice(artifact, word, Operand{constant = operator_const(t, artifact, 0, "0")}, Operand{constant = operator_const(t, artifact, 0, "9")}, {}, {}, {}, {}, "0", "9", "", "", select_description(), scratch, wide_diagnostics.messages[:], wide_diagnostics.labels[:], wide_diagnostics.text[:])
 	testing.expect_value(t, wide_error, Error.None)
 	testing.expect_value(t, wide.type, string_type)
 	testing.expect_value(t, wide.constant, Constant_ID(0))
 	backwards_diagnostics: select_case
-	_, backwards_found, backwards_error := check_slice(artifact, word, two, one, {}, "2", "1", "", "", select_description(), scratch, backwards_diagnostics.messages[:], backwards_diagnostics.labels[:], backwards_diagnostics.text[:])
+	_, backwards_found, backwards_error := check_slice(artifact, word, two, one, {}, {}, {}, {}, "2", "1", "", "", select_description(), scratch, backwards_diagnostics.messages[:], backwards_diagnostics.labels[:], backwards_diagnostics.text[:])
 	testing.expect_value(t, backwards_error, Error.None)
 	testing.expect_value(t, backwards_found, 1)
 	testing.expect_value(t, backwards_diagnostics.messages[0].message, "Invalid slice indices: [2 > 1]")
 	open_diagnostics: select_case
-	open, _, open_error := check_slice(artifact, Operand{type = slice}, one, Operand{constant = operator_const(t, artifact, 0, "9")}, {}, "1", "9", "", "", select_description(), scratch, open_diagnostics.messages[:], open_diagnostics.labels[:], open_diagnostics.text[:])
+	open, _, open_error := check_slice(artifact, Operand{type = slice}, one, Operand{constant = operator_const(t, artifact, 0, "9")}, {}, {}, {}, {}, "1", "9", "", "", select_description(), scratch, open_diagnostics.messages[:], open_diagnostics.labels[:], open_diagnostics.text[:])
 	testing.expect_value(t, open_error, Error.None)
 	testing.expect_value(t, open.type, slice)
 	pointed_diagnostics: select_case
-	pointed, _, pointed_error := check_slice(artifact, Operand{type = reference}, one, two, {}, "1", "2", "", "", select_description(), scratch, pointed_diagnostics.messages[:], pointed_diagnostics.labels[:], pointed_diagnostics.text[:])
+	pointed, _, pointed_error := check_slice(artifact, Operand{type = reference}, one, two, {}, {}, {}, {}, "1", "2", "", "", select_description(), scratch, pointed_diagnostics.messages[:], pointed_diagnostics.labels[:], pointed_diagnostics.text[:])
 	testing.expect_value(t, pointed_error, Error.None)
 	pointed_info, _ := type_info(artifact, pointed.type)
 	testing.expect_value(t, pointed_info.kind, Type_Kind.Slice)
 	testing.expect_value(t, pointed_info.elem_a, i32)
 	table_diagnostics: select_case
-	_, table_found, table_error := check_slice(artifact, Operand{type = table}, one, two, {}, "1", "2", "m", "map[string]int", select_description(), scratch, table_diagnostics.messages[:], table_diagnostics.labels[:], table_diagnostics.text[:])
+	_, table_found, table_error := check_slice(artifact, Operand{type = table}, one, two, {}, {}, {}, {}, "1", "2", "m", "map[string]int", select_description(), scratch, table_diagnostics.messages[:], table_diagnostics.labels[:], table_diagnostics.text[:])
 	testing.expect_value(t, table_error, Error.None)
 	testing.expect_value(t, table_found, 1)
 	testing.expect_value(t, table_diagnostics.messages[0].message, "Cannot slice 'm' of type 'map[string]int'")

@@ -116,6 +116,18 @@ artifact_pointer :: proc(artifact: Artifact, elem: Type_ID) -> (Type_ID, Error) 
 }
 
 @(require_results)
+artifact_multi_pointer :: proc(artifact: Artifact, elem: Type_ID) -> (Type_ID, Error) {
+	data, data_error := artifact_writable(artifact)
+	if data_error != .None {
+		return 0, data_error
+	}
+	if elem == 0 || u64(elem) > u64(len(data.types)) {
+		return 0, .Invalid_Type
+	}
+	return append_type(data, Type_Info{kind = .Multi_Pointer, elem_a = elem})
+}
+
+@(require_results)
 artifact_slice :: proc(artifact: Artifact, elem: Type_ID) -> (Type_ID, Error) {
 	data, data_error := artifact_writable(artifact)
 	if data_error != .None {
@@ -258,6 +270,171 @@ types_equal :: proc "contextless" (artifact: Artifact, a, b: Type_ID) -> (bool, 
 	return equal_infos(data, a_id, b_id, data.types[int(a_id) - 1], data.types[int(b_id) - 1]), .None
 }
 
+// Compares procedure shapes for overload duplication: parameter
+// and result types in order, ignoring parameter names, defaults,
+// and calling conventions, with any polymorphic variable equal
+// to any other. Aliases resolve through identity; non-procedure
+// and overfull shapes answer unequal, while zero inputs fail.
+@(require_results)
+proc_shape_match :: proc "contextless" (artifact: Artifact, a, b: Type_ID) -> (params, results: bool, error: Error) {
+	a_id, a_error := type_identity(artifact, a)
+	if a_error != .None {
+		return false, false, a_error
+	}
+	b_id, b_error := type_identity(artifact, b)
+	if b_error != .None {
+		return false, false, b_error
+	}
+	data, data_error := artifact_data(artifact)
+	if data_error != .None {
+		return false, false, data_error
+	}
+	if a_id == 0 || b_id == 0 || u64(a_id) > u64(len(data.types)) || u64(b_id) > u64(len(data.types)) {
+		return false, false, .None
+	}
+	a_info := data.types[int(a_id) - 1]
+	b_info := data.types[int(b_id) - 1]
+	if a_info.kind != .Proc || b_info.kind != .Proc {
+		return false, false, .None
+	}
+	params = match_scope_shapes(data, a_info.params, b_info.params)
+	results = match_scope_shapes(data, a_info.results, b_info.results)
+	return params, results, .None
+}
+
+// Compares one parameter or result list in symbol order. Missing
+// types and overfull lists fail closed.
+@(private="package", require_results)
+match_scope_shapes :: proc "contextless" (data: ^Artifact_Data, x, y: Scope_ID) -> bool {
+	a: [32]Type_ID
+	b: [32]Type_ID
+	a_count := 0
+	for symbol in data.symbols {
+		if symbol.scope != x {
+			continue
+		}
+		if a_count >= len(a) || symbol.type == 0 {
+			return false
+		}
+		a[a_count] = symbol.type
+		a_count += 1
+	}
+	b_count := 0
+	for symbol in data.symbols {
+		if symbol.scope != y {
+			continue
+		}
+		if b_count >= len(b) || symbol.type == 0 {
+			return false
+		}
+		b[b_count] = symbol.type
+		b_count += 1
+	}
+	if a_count != b_count {
+		return false
+	}
+	for i in 0..<a_count {
+		if !shape_equal(data, a[i], b[i]) {
+			return false
+		}
+	}
+	return true
+}
+
+// Compares canonical structure with polymorphic variables equal
+// to each other and nominal types identical only by identity.
+// Corrupted references fail closed.
+@(private="package", require_results)
+shape_equal :: proc "contextless" (data: ^Artifact_Data, a, b: Type_ID) -> bool {
+	a_id, a_ok := canonical_id(data, a)
+	if !a_ok {
+		return false
+	}
+	b_id, b_ok := canonical_id(data, b)
+	if !b_ok {
+		return false
+	}
+	if a_id == b_id {
+		return true
+	}
+	a_info := data.types[int(a_id) - 1]
+	b_info := data.types[int(b_id) - 1]
+	if a_info.kind == .Poly && b_info.kind == .Poly {
+		return true
+	}
+	if a_info.kind != b_info.kind {
+		return false
+	}
+	switch a_info.kind {
+	case .Invalid, .Void, .Boolean, .String, .Any, .CString, .Typeid:
+		return true
+	case .Integer:
+		return a_info.bits == b_info.bits && a_info.signed == b_info.signed
+	case .Float:
+		return a_info.bits == b_info.bits
+	case .Pointer, .Multi_Pointer, .Slice:
+		return shape_equal(data, a_info.elem_a, b_info.elem_a)
+	case .Array:
+		return a_info.count == b_info.count && shape_equal(data, a_info.elem_a, b_info.elem_a)
+	case .Map:
+		return shape_equal(data, a_info.elem_a, b_info.elem_a) && shape_equal(data, a_info.elem_b, b_info.elem_b)
+	case .Proc:
+		return match_scope_shapes(data, a_info.params, b_info.params) && match_scope_shapes(data, a_info.results, b_info.results)
+	case .Alias, .Distinct, .Struct, .Union, .Enum, .Bit_Set, .Poly:
+		return false
+	}
+	return false
+}
+
+// Compares procedure types structurally: parameter and result
+// shapes in order plus the normalized calling convention.
+// Separately declared identical signatures are mutually
+// assignable and comparable; differing conventions are not.
+// Corrupted convention references fail closed.
+@(private="package", require_results)
+proc_types_equal :: proc "contextless" (data: ^Artifact_Data, a, b: Type_Info) -> bool {
+	if !match_scope_shapes(data, a.params, b.params) {
+		return false
+	}
+	if !match_scope_shapes(data, a.results, b.results) {
+		return false
+	}
+	a_conv, a_ok := conv_canonical(data, a.conv_off, a.conv_len)
+	if !a_ok {
+		return false
+	}
+	b_conv, b_ok := conv_canonical(data, b.conv_off, b.conv_len)
+	if !b_ok {
+		return false
+	}
+	return a_conv == b_conv
+}
+
+// Normalizes one stored calling convention for identity: the
+// stored quoting strips, then the default spellings collapse
+// exactly as the renderer spells them, so `proc` and
+// `proc "odin"` compare equal while `"c"` stays distinct.
+@(private="package", require_results)
+conv_canonical :: proc "contextless" (data: ^Artifact_Data, off, length: u32) -> (string, bool) {
+	if length == 0 {
+		return "", true
+	}
+	if u64(off) + u64(length) > u64(len(data.pool)) {
+		return "", false
+	}
+	stored := string(data.pool[off:off + length])
+	inner := stored
+	if len(inner) >= 2 && inner[0] == '"' && inner[len(inner) - 1] == '"' {
+		inner = inner[1:len(inner) - 1]
+	}
+	if inner == "odin" {
+		inner = ""
+	} else if inner == "c" {
+		inner = "cdecl"
+	}
+	return inner, true
+}
+
 // Resolves an integer type to its width in bits against an explicit target
 // description. Bits 0 means pointer-sized. A zero pointer width is a
 // misconfigured target, never the host.
@@ -281,7 +458,7 @@ equal_infos :: proc "contextless" (data: ^Artifact_Data, a_id, b_id: Type_ID, a,
 		return false
 	}
 	switch a.kind {
-	case .Void, .Boolean, .String:
+	case .Void, .Boolean, .String, .Any, .CString, .Typeid:
 		return true
 	case .Integer:
 		return a.bits == b.bits && a.signed == b.signed
@@ -293,14 +470,16 @@ equal_infos :: proc "contextless" (data: ^Artifact_Data, a_id, b_id: Type_ID, a,
 		return false
 	case .Alias:
 		return a.elem_a == b.elem_a
-	case .Pointer, .Slice:
+	case .Pointer, .Multi_Pointer, .Slice:
 		return operands_equal(data, a.elem_a, b.elem_a)
 	case .Array:
 		return a.count == b.count && operands_equal(data, a.elem_a, b.elem_a)
 	case .Map:
 		return operands_equal(data, a.elem_a, b.elem_a) && operands_equal(data, a.elem_b, b.elem_b)
-	case .Struct, .Union, .Proc:
+	case .Struct, .Union:
 		return false
+	case .Proc:
+		return proc_types_equal(data, a, b)
 	case .Enum:
 		return false
 	case .Bit_Set:
@@ -365,7 +544,7 @@ validate_types :: proc "contextless" (data: ^Artifact_Data) -> Error {
 			}
 		}
 		switch info.kind {
-		case .Void, .Boolean, .String:
+		case .Void, .Boolean, .String, .Any, .CString, .Typeid:
 			if info.elem_a != 0 || info.elem_b != 0 || info.bits != 0 || info.count != 0 {
 				return .Dangling_Reference
 			}
@@ -380,7 +559,7 @@ validate_types :: proc "contextless" (data: ^Artifact_Data) -> Error {
 			if info.bits != 16 && info.bits != 32 && info.bits != 64 {
 				return .Invalid_Kind
 			}
-		case .Alias, .Distinct, .Pointer, .Slice:
+		case .Alias, .Distinct, .Pointer, .Multi_Pointer, .Slice:
 			if info.elem_a == 0 || u64(info.elem_a) >= id || u64(info.elem_a) > u64(len(data.types)) {
 				return .Dangling_Reference
 			}

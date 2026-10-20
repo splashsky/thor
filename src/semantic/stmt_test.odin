@@ -131,7 +131,28 @@ switches_convert_cases :: proc(t: ^testing.T) {
 	wide_found, wide_error := check_switch(artifact, Operand{type = u8}, true, wide[:], "", stmt_description(), scratch, wide_diagnostics.messages[:], wide_diagnostics.labels[:], wide_diagnostics.text[:])
 	testing.expect_value(t, wide_error, Error.None)
 	testing.expect_value(t, wide_found, 1)
-	testing.expect_value(t, wide_diagnostics.messages[0].message, "Cannot convert numeric value '300' from '300' to 'u8' from 'untyped integer'\n\tThe maximum value that can be represented by 'u8' is '255'")
+	testing.expect_value(t, wide_diagnostics.messages[0].message, "Cannot convert numeric value '300' from '300' to 'u8' from 'untyped integer'")
+	testing.expect_value(t, wide_diagnostics.messages[0].notes[0], "\tThe maximum value that can be represented by 'u8' is '255'")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+switches_name_typed_case_domains :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	int_type := operator_int(t, artifact, true, 0)
+	string_type := operator_string(t, artifact)
+	if int_type == 0 || string_type == 0 {
+		return
+	}
+	diagnostics: stmt_case
+	named := [?]Switch_Case{{value = Operand{type = int_type, constant = operator_const(t, artifact, int_type, "5")}, spelling = "K", folded = "5"}}
+	found, check_error := check_switch(artifact, Operand{type = string_type}, true, named[:], "", stmt_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM021")
+	testing.expect_value(t, diagnostics.messages[0].message, "Cannot compare expression. Mismatched types 'int' and 'string'.")
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
 }
 
@@ -156,7 +177,7 @@ switches_reject_duplicates :: proc(t: ^testing.T) {
 	testing.expect_value(t, diagnostics.messages[0].message, "Duplicate case '1'")
 	testing.expect_value(t, len(diagnostics.messages[0].labels), 1)
 	testing.expect_value(t, diagnostics.messages[0].labels[0].span, first_span)
-	testing.expect_value(t, diagnostics.messages[0].labels[0].message, "Previous case here.")
+	testing.expect_value(t, diagnostics.messages[0].labels[0].message, "previous case")
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
 }
 
@@ -309,7 +330,7 @@ type_switches_reject_repeats_and_unknowns :: proc(t: ^testing.T) {
 	testing.expect_value(t, diagnostics.messages[0].message, "Duplicate type case 'int'")
 	testing.expect_value(t, len(diagnostics.messages[0].labels), 1)
 	testing.expect_value(t, diagnostics.messages[0].labels[0].span, first_span)
-	testing.expect_value(t, diagnostics.messages[0].labels[0].message, "Previous type case here.")
+	testing.expect_value(t, diagnostics.messages[0].labels[0].message, "previous type case")
 	outside_diagnostics: stmt_case
 	outside := [?]Type_Switch_Case{
 		{type = int_type, spelling = "int", kind = .Type},
@@ -864,7 +885,8 @@ returns_convert_positions :: proc(t: ^testing.T) {
 	wide_found, wide_error := check_return(artifact, wide_results[:], nil, false, wide[:], {}, stmt_description(), scratch, wide_diagnostics.messages[:], wide_diagnostics.labels[:], wide_diagnostics.text[:])
 	testing.expect_value(t, wide_error, Error.None)
 	testing.expect_value(t, wide_found, 1)
-	testing.expect_value(t, wide_diagnostics.messages[0].message, "Cannot convert numeric value '300' from '300' to 'u8' from 'untyped integer'\n\tThe maximum value that can be represented by 'u8' is '255'")
+	testing.expect_value(t, wide_diagnostics.messages[0].message, "Cannot convert numeric value '300' from '300' to 'u8' from 'untyped integer'")
+	testing.expect_value(t, wide_diagnostics.messages[0].notes[0], "\tThe maximum value that can be represented by 'u8' is '255'")
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
 }
 
@@ -1233,5 +1255,25 @@ returns_reject_nil_arity_tail :: proc(t: ^testing.T) {
 	testing.expect_value(t, found, 1)
 	testing.expect_value(t, diagnostics.messages[0].code, "SEM018")
 	testing.expect_value(t, diagnostics.messages[0].message, "Expected 2 return values, got 1 (untyped nil)")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+returns_reject_type_values :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	int_type := operator_int(t, artifact, true, 0)
+	if int_type == 0 {
+		return
+	}
+	diagnostics: stmt_case
+	results := [?]Type_ID{int_type}
+	values := [?]Declare_Value{{spelling = "^int", invalid_text = "^int", poisoned = true}}
+	found, check_error := check_return(artifact, results[:], nil, false, values[:], {}, stmt_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM018")
+	testing.expect_value(t, diagnostics.messages[0].message, "Cannot assign '^int', a type, to return statement")
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
 }

@@ -60,7 +60,8 @@ signatures_convert_defaults :: proc(t: ^testing.T) {
 	testing.expect_value(t, wide_error, Error.None)
 	testing.expect_value(t, wide_found, 1)
 	testing.expect_value(t, diagnostics.messages[0].code, "SEM017")
-	testing.expect_value(t, diagnostics.messages[0].message, "Cannot convert numeric value '300' from '300' to 'u8' from 'untyped integer'\n\tThe maximum value that can be represented by 'u8' is '255'")
+	testing.expect_value(t, diagnostics.messages[0].message, "Cannot convert numeric value '300' from '300' to 'u8' from 'untyped integer'")
+	testing.expect_value(t, diagnostics.messages[0].notes[0], "\tThe maximum value that can be represented by 'u8' is '255'")
 	fraction_diagnostics: sig_case
 	half, _ := artifact_constant_rational(artifact, 0, "3/2")
 	fraction := [?]Signature_Binding{{name = "x", type = i32, has_default = true, default = Operand{constant = half}, default_spelling = "1.5"}}
@@ -196,7 +197,8 @@ signatures_check_result_defaults :: proc(t: ^testing.T) {
 	testing.expect_value(t, check_error, Error.None)
 	testing.expect_value(t, found, 1)
 	testing.expect_value(t, diagnostics.messages[0].code, "SEM017")
-	testing.expect_value(t, diagnostics.messages[0].message, "Cannot convert numeric value '300' from '300' to 'u8' from 'untyped integer'\n\tThe maximum value that can be represented by 'u8' is '255'")
+	testing.expect_value(t, diagnostics.messages[0].message, "Cannot convert numeric value '300' from '300' to 'u8' from 'untyped integer'")
+	testing.expect_value(t, diagnostics.messages[0].notes[0], "\tThe maximum value that can be represented by 'u8' is '255'")
 	testing.expect_value(t, types[0], u8)
 	param_diagnostics: sig_case
 	params := [?]Signature_Binding{{name = "a", type = int_type, has_default = true, default = Operand{constant = operator_const(t, artifact, 0, "1")}}}

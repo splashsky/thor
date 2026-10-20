@@ -14,8 +14,10 @@ import "core:mem"
 // truncation toward zero, floored modulo, error-on-overflow conversion,
 // and round-to-nearest-even floats are all decided here from reference
 // probes. Canonical integers are `-?[0-9]+` without leading zeros;
-// canonical rationals are `num/den` with a positive denominator above one.
-// Producers (this file) emit canonical text; the artifact checks shape.
+// canonical rationals are `num/den` with a positive denominator, lowest
+// terms above one; whole-valued decimal literals additionally record as
+// `num/1` so their float domain survives recording. Producers (this file)
+// emit canonical text; the artifact checks shape.
 
 // Builds an integer from literal digit values in the given base with an
 // outer sign. Digits are numeric values, never ASCII; separators never
@@ -687,7 +689,8 @@ const_is_integer :: proc(text: string) -> bool {
 }
 
 // Renders a value the way the reference names it in diagnostics: integers
-// as digits, rationals as `{num}.0/{den}` (so 39/10 reads `39.0/10`).
+// as digits, rationals as `{num}.0/{den}` (so 39/10 reads `39.0/10`),
+// and whole-valued rationals as their numerator (so 3/1 reads `3`).
 @(require_results)
 const_render_truncation :: proc(text: string, out: []u8) -> (string, Error) {
 	slash := -1
@@ -706,6 +709,13 @@ const_render_truncation :: proc(text: string, out: []u8) -> (string, Error) {
 	}
 	num := text[:slash]
 	den := text[slash + 1:]
+	if den == "1" {
+		if len(num) > len(out) {
+			return "", .Too_Small
+		}
+		copy(out, num)
+		return string(out[:len(num)]), .None
+	}
 	need := len(num) + 3 + len(den)
 	if need > len(out) {
 		return "", .Too_Small
@@ -718,6 +728,21 @@ const_render_truncation :: proc(text: string, out: []u8) -> (string, Error) {
 	copy(out[at:], den)
 	at += len(den)
 	return string(out[:at]), .None
+}
+
+// Appends a unit denominator to whole canonical text (`3` becomes
+// `3/1`) so whole-valued decimal literals keep their float domain
+// through recording. Scratch-owned.
+@(require_results)
+const_unit_pair :: proc(text: string, scratch: mem.Allocator) -> (string, bool) {
+	out := make([]u8, len(text) + 2, scratch)
+	if out == nil {
+		return "", false
+	}
+	copy(out, text)
+	out[len(text)] = '/'
+	out[len(text) + 1] = '1'
+	return string(out[:len(text) + 2]), true
 }
 
 // Exact integer value of a constant text when it denotes one: integer

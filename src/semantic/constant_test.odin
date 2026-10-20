@@ -145,6 +145,12 @@ conversions_fail_closed_on_range :: proc(t: ^testing.T) {
 	render_buffer: [64]u8
 	rendered, _ := const_render_truncation("39/10", render_buffer[:])
 	testing.expect_value(t, rendered, "39.0/10")
+	whole_rendered, _ := const_render_truncation("3/1", render_buffer[:])
+	testing.expect_value(t, whole_rendered, "3")
+	paired, paired_ok := const_unit_pair("1500", scratch)
+	testing.expect_value(t, paired_ok, true)
+	testing.expect_value(t, paired, "1500/1")
+	delete(paired, scratch)
 	_, bad_target := const_to_integer("1", true, 0, target.Description{}, scratch)
 	testing.expect_value(t, bad_target, Error.Invalid_Kind)
 }
@@ -187,9 +193,18 @@ artifact_records_canonical_constants :: proc(t: ^testing.T) {
 	testing.expect_value(t, leading_zero, Error.Invalid_Value)
 	_, negative_zero := artifact_constant_integer(artifact, 0, "-0")
 	testing.expect_value(t, negative_zero, Error.Invalid_Value)
-	_, unit_denominator := artifact_constant_rational(artifact, 0, "3/1")
-	testing.expect_value(t, unit_denominator, Error.Invalid_Value)
+	// Whole-valued decimal literals record with a unit denominator so
+	// their float domain survives; zero takes the same shape while
+	// every other zero numerator stays invalid.
+	unit_denominator, unit_error := artifact_constant_rational(artifact, 0, "3/1")
+	testing.expect_value(t, unit_error, Error.None)
+	testing.expect(t, unit_denominator != 0, "unit denominators record")
+	zero_unit, zero_unit_error := artifact_constant_rational(artifact, 0, "0/1")
+	testing.expect_value(t, zero_unit_error, Error.None)
+	testing.expect(t, zero_unit != 0, "zero unit denominators record")
 	_, zero_denominator := artifact_constant_rational(artifact, 0, "3/0")
 	testing.expect_value(t, zero_denominator, Error.Invalid_Value)
+	_, zero_numerator := artifact_constant_rational(artifact, 0, "0/5")
+	testing.expect_value(t, zero_numerator, Error.Invalid_Value)
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
 }

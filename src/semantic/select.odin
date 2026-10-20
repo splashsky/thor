@@ -17,7 +17,8 @@ import "core:mem"
 // Selects a named field from a struct value, or swizzles an array by
 // `x`/`y`/`z`/`w` and `r`/`g`/`b`/`a` letters bounded by its length.
 // One pointer level dereferences automatically; deeper pointers,
-// unions, and every other type report the missing field. `using`
+// unions, and every other type report the missing field. Procedure
+// bases take the declared-by shape instead. `using`
 // members promote in edge order, and direct members win over promoted
 // ones. The external flag marks bases from another package, where
 // private fields stay hidden.
@@ -28,6 +29,18 @@ check_select :: proc(artifact: Artifact, base: Operand, field: string, external:
 	side, side_error := classify(artifact, base, description)
 	if side_error != .None {
 		return {}, state.diagnostics, side_error
+	}
+	if side.type != 0 {
+		base_info, base_error := type_info(artifact, side.type)
+		if base_error != .None {
+			return {}, state.diagnostics, base_error
+		}
+		// Procedure bases take the declared-by shape: procedures
+		// carry no selectable fields.
+		if base_info.kind == .Proc {
+			emit_not_declared_by(&state, span, field, base_spelling)
+			return {}, drained(&state)
+		}
 	}
 	base_domain := type_spelling_or(base_type_spelling, artifact, side.type, description)
 	info, found := select_target(artifact, side)
@@ -175,9 +188,11 @@ swizzle_index :: proc "contextless" (letter: u8) -> (u64, bool) {
 // runtime the way the reference does. Map keys convert toward the key
 // type when untyped and must equal it when typed. The spellings are
 // driver-rendered source texts: the index expression, the base
-// expression, the base type, and the map key type.
+// expression, the base type, and the map key type. Findings locate
+// at the index expression except base-target failures, which locate
+// at the base expression; the whole span anchors callers only.
 @(require_results)
-check_index :: proc(artifact: Artifact, base, index: Operand, span: source.Span, index_spelling, base_spelling, base_type_spelling, key_spelling: string, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (result: Operand, diagnostics: int, error: Error) {
+check_index :: proc(artifact: Artifact, base, index: Operand, span, index_span, base_span: source.Span, index_spelling, base_spelling, base_type_spelling, key_spelling: string, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (result: Operand, diagnostics: int, error: Error) {
 	state := name_check_state{messages = messages, labels = labels, text = text}
 	base_side, base_error := classify(artifact, base, description)
 	if base_error != .None {
@@ -193,13 +208,13 @@ check_index :: proc(artifact: Artifact, base, index: Operand, span: source.Span,
 	}
 	base_domain := type_spelling_or(base_type_spelling, artifact, base_side.type, description)
 	if indexed.kind == .Map {
-		return check_map_index(artifact, indexed, index_side, span, index_spelling, key_spelling, description, scratch, &state)
+		return check_map_index(artifact, indexed, index_side, index_span, index_spelling, key_spelling, description, scratch, &state)
 	}
 	if indexed.kind == .Invalid {
-		emit_cannot_index(&state, span, base_spelling, base_domain)
+		emit_cannot_index(&state, base_span, base_spelling, base_domain)
 		return {}, drained(&state)
 	}
-	if !check_index_value(artifact, indexed, index_side, span, index_spelling, description, scratch, &state) {
+	if !check_index_value(artifact, indexed, index_side, index_span, index_spelling, description, scratch, &state) {
 		return {}, drained(&state)
 	}
 	return Operand{type = indexed.elem}, drained(&state)
@@ -212,9 +227,11 @@ check_index :: proc(artifact: Artifact, base, index: Operand, span: source.Span,
 // order only when both convert. Slicing an array or a pointer to one
 // answers a fresh slice of the element type, slicing a slice or string
 // keeps the base type, and constant strings fold bytes in range. The
-// spellings render the base expression and its type.
+// spellings render the base expression and its type. Bound findings
+// locate at their bound and order findings at the closing bracket;
+// base-target failures locate at the base expression.
 @(require_results)
-check_slice :: proc(artifact: Artifact, base: Operand, low, high: Maybe(Operand), span: source.Span, low_spelling, high_spelling, base_spelling, base_type_spelling: string, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (result: Operand, diagnostics: int, error: Error) {
+check_slice :: proc(artifact: Artifact, base: Operand, low, high: Maybe(Operand), span, low_span, high_span, base_span: source.Span, low_spelling, high_spelling, base_spelling, base_type_spelling: string, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (result: Operand, diagnostics: int, error: Error) {
 	state := name_check_state{messages = messages, labels = labels, text = text}
 	base_side, base_error := classify(artifact, base, description)
 	if base_error != .None {
@@ -226,11 +243,11 @@ check_slice :: proc(artifact: Artifact, base: Operand, low, high: Maybe(Operand)
 	}
 	base_domain := type_spelling_or(base_type_spelling, artifact, base_side.type, description)
 	if indexed.kind == .Invalid || indexed.kind == .Map {
-		emit_cannot_slice(&state, span, base_spelling, base_domain)
+		emit_cannot_slice(&state, base_span, base_spelling, base_domain)
 		return {}, drained(&state)
 	}
-	low_text, low_ok := check_slice_bound(artifact, indexed, low, span, low_spelling, description, scratch, &state)
-	high_text, high_ok := check_slice_bound(artifact, indexed, high, span, high_spelling, description, scratch, &state)
+	low_text, low_ok := check_slice_bound(artifact, indexed, low, low_span, low_spelling, description, scratch, &state)
+	high_text, high_ok := check_slice_bound(artifact, indexed, high, high_span, high_spelling, description, scratch, &state)
 	if !low_ok || !high_ok {
 		return {}, drained(&state)
 	}
@@ -240,7 +257,11 @@ check_slice :: proc(artifact: Artifact, base: Operand, low, high: Maybe(Operand)
 			return {}, state.diagnostics, order_error
 		}
 		if order > 0 {
-			emit_bad_slice_order(&state, span, low_text, high_text)
+			// Slice spans run past the closing bracket, so one
+			// before the end points the order finding there.
+			bracket := span.end - 1
+			close := source.Span{file = span.file, start = bracket, end = bracket}
+			emit_bad_slice_order(&state, close, low_text, high_text)
 			return {}, drained(&state)
 		}
 	}
@@ -258,7 +279,7 @@ check_slice :: proc(artifact: Artifact, base: Operand, low, high: Maybe(Operand)
 			}
 		}
 		return Operand{type = base_side.type}, drained(&state)
-	case .Invalid, .Map, .Pointer, .Integer, .Float, .Boolean, .Enum, .Bit_Set, .Struct, .Union, .Proc, .Void, .Alias, .Distinct, .Poly:
+	case .Invalid, .Map, .Pointer, .Multi_Pointer, .Integer, .Float, .Boolean, .Enum, .Bit_Set, .Struct, .Union, .Proc, .Void, .Alias, .Distinct, .Poly, .Any, .CString, .Typeid:
 		emit_cannot_slice(&state, span, base_spelling, base_domain)
 		return {}, drained(&state)
 	}
@@ -431,6 +452,8 @@ index_target :: proc(artifact: Artifact, side: Side) -> (Index_Target, Error) {
 	case .Array:
 		return Index_Target{kind = .Array, elem = info.elem_a, length = info.count, has_length = true}, .None
 	case .Slice:
+		return Index_Target{kind = .Slice, elem = info.elem_a}, .None
+	case .Multi_Pointer:
 		return Index_Target{kind = .Slice, elem = info.elem_a}, .None
 	case .String:
 		eight, eight_error := artifact_integer(artifact, false, 8)
@@ -750,6 +773,40 @@ join_result_spellings :: proc(artifact: Artifact, results: []Type_ID, scratch: m
 }
 
 @(private="package")
+emit_not_declared_by :: proc(state: ^name_check_state, span: source.Span, field, base: string) {
+	message, message_ok := compose_not_declared_by(state, field, base)
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM011", .Error, span, message, nil, nil, "Select a declared member."})
+}
+
+@(private="package", require_results)
+compose_not_declared_by :: proc(state: ^name_check_state, field, base: string) -> (string, bool) {
+	before := "'"
+	middle := "' is not declared by '"
+	after := "'"
+	need := len(before) + len(field) + len(middle) + len(base) + len(after)
+	if state.text_used + need > len(state.text) {
+		return "", false
+	}
+	at := state.text_used
+	copy(state.text[at:], before)
+	at += len(before)
+	copy(state.text[at:], field)
+	at += len(field)
+	copy(state.text[at:], middle)
+	at += len(middle)
+	copy(state.text[at:], base)
+	at += len(base)
+	copy(state.text[at:], after)
+	at += len(after)
+	state.text_used = at
+	return string(state.text[at - need:at]), true
+}
+
+@(private="package")
 emit_has_no_type_field :: proc(state: ^name_check_state, span: source.Span, type_spelling, field: string) {
 	message, message_ok := compose_has_no_type_field(state, type_spelling, field)
 	if !message_ok {
@@ -963,18 +1020,16 @@ emit_truncated_index :: proc(state: ^name_check_state, span: source.Span, spelli
 
 @(private="package")
 emit_bound_numeric :: proc(state: ^name_check_state, span: source.Span, spelling, folded: string, scratch: mem.Allocator) {
+	head, head_ok := compose_numeric_head(state, fold_or_spelling(folded, spelling), spelling, "int")
 	digits: [32]u8
 	bound, bound_ok := render_int_bound(true, 0, is_negative(fold_or_spelling(folded, spelling)), digits[:])
-	if !bound_ok {
+	note, note_ok := compose_numeric_bound_note(state, "int", bound)
+	notes, notes_ok := own_note(note, scratch)
+	if !head_ok || !bound_ok || !note_ok || !notes_ok {
 		state.exhausted = true
 		return
 	}
-	message, message_ok := compose_numeric_overflow(state, fold_or_spelling(folded, spelling), spelling, "int", bound)
-	if !message_ok {
-		state.exhausted = true
-		return
-	}
-	append_message(state, diagnostic.Message{"SEM012", .Error, span, message, nil, nil, "Use an index inside the bounds."})
+	append_message(state, diagnostic.Message{"SEM012", .Error, span, head, nil, notes, "Use an index inside the bounds."})
 }
 
 @(private="package")
@@ -1085,7 +1140,13 @@ key_domain_name :: proc(artifact: Artifact, info: Type_Info, description: target
 		return "bool"
 	case .String:
 		return "string"
-	case .Enum, .Bit_Set, .Pointer, .Slice, .Array, .Map, .Struct, .Union, .Proc, .Void, .Alias, .Distinct, .Poly, .Invalid:
+	case .Any:
+		return "any"
+	case .CString:
+		return "cstring"
+	case .Typeid:
+		return "typeid"
+	case .Enum, .Bit_Set, .Pointer, .Multi_Pointer, .Slice, .Array, .Map, .Struct, .Union, .Proc, .Void, .Alias, .Distinct, .Poly, .Invalid:
 		return "the operand type"
 	}
 	return "the operand type"

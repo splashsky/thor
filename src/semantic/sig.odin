@@ -121,7 +121,7 @@ check_signature_binding :: proc(artifact: Artifact, binding: Signature_Binding, 
 		emit_default_enum(state, binding.default_span, binding.default_spelling, spelling, conversion.source)
 		return .None
 	case .Assign:
-		emit_default_assign(state, binding.default_span, binding.default_spelling, assign_source_name(artifact, side, scratch), spelling)
+		emit_default_assign(state, binding.default_span, binding.default_spelling, assign_source_name(artifact, side, description, scratch), spelling)
 		return .None
 	}
 	return .None
@@ -204,16 +204,14 @@ emit_default_truncated :: proc(state: ^name_check_state, span: source.Span, spel
 @(private="package")
 emit_default_numeric :: proc(state: ^name_check_state, span: source.Span, spelling, folded, goal: string, signed: bool, bits: u16, scratch: mem.Allocator) {
 	first := fold_or_spelling(folded, spelling)
+	head, head_ok := compose_numeric_head(state, first, spelling, goal)
 	digits: [32]u8
 	bound, bound_ok := render_int_bound(signed, bits, is_negative(first), digits[:])
-	if !bound_ok {
+	note, note_ok := compose_numeric_bound_note(state, goal, bound)
+	notes, notes_ok := own_note(note, scratch)
+	if !head_ok || !bound_ok || !note_ok || !notes_ok {
 		state.exhausted = true
 		return
 	}
-	message, message_ok := compose_numeric_overflow(state, first, spelling, goal, bound)
-	if !message_ok {
-		state.exhausted = true
-		return
-	}
-	append_message(state, diagnostic.Message{"SEM017", .Error, span, message, nil, nil, "Give the default a value the binding type can represent."})
+	append_message(state, diagnostic.Message{"SEM017", .Error, span, head, nil, notes, "Give the default a value the binding type can represent."})
 }

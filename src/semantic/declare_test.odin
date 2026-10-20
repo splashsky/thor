@@ -168,7 +168,8 @@ declares_check_typed_values :: proc(t: ^testing.T) {
 	testing.expect_value(t, wide_error, Error.None)
 	testing.expect_value(t, wide_found, 1)
 	testing.expect_value(t, diagnostics.messages[0].code, "SEM016")
-	testing.expect_value(t, diagnostics.messages[0].message, "Cannot convert numeric value '300' from '300' to 'u8' from 'untyped integer'\n\tThe maximum value that can be represented by 'u8' is '255'")
+	testing.expect_value(t, diagnostics.messages[0].message, "Cannot convert numeric value '300' from '300' to 'u8' from 'untyped integer'")
+	testing.expect_value(t, diagnostics.messages[0].notes[0], "\tThe maximum value that can be represented by 'u8' is '255'")
 	fraction_diagnostics: declare_case
 	half, _ := artifact_constant_rational(artifact, 0, "3/2")
 	fraction := [?]Declare_Value{{value = Operand{constant = half}, spelling = "1.5"}}
@@ -184,6 +185,37 @@ declares_check_typed_values :: proc(t: ^testing.T) {
 	testing.expect_value(t, typed_error, Error.None)
 	testing.expect_value(t, typed_found, 1)
 	testing.expect_value(t, typed_diagnostics.messages[0].message, "Cannot assign value '5' of type 'i32' to 'f64' in a variable declaration")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+declares_negative_unsigned_suggests :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	u8 := operator_int(t, artifact, false, 8)
+	if u8 == 0 {
+		return
+	}
+	diagnostics: declare_case
+	names := [?]Declare_Name{{name = "x"}}
+	one := [?]Declare_Value{declare_value(t, artifact, "-1")}
+	types := [?]Type_ID{0}
+	found, check_error := check_declare(artifact, names[:], u8, "", one[:], false, false, {}, declare_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:], types[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM016")
+	testing.expect_value(t, diagnostics.messages[0].message, "Cannot convert numeric value '-1' from '-1' to 'u8' from 'untyped integer'")
+	testing.expect_value(t, diagnostics.messages[0].notes[0], "\tA negative value cannot be represented by the unsigned integer type 'u8'")
+	testing.expect_value(t, diagnostics.messages[0].notes[1], "\tSuggestion: ~u8(0)")
+	quiet_diagnostics: declare_case
+	many := [?]Declare_Value{declare_value(t, artifact, "-300")}
+	quiet_types := [?]Type_ID{0}
+	quiet_found, quiet_error := check_declare(artifact, names[:], u8, "", many[:], false, false, {}, declare_description(), scratch, quiet_diagnostics.messages[:], quiet_diagnostics.labels[:], quiet_diagnostics.text[:], quiet_types[:])
+	testing.expect_value(t, quiet_error, Error.None)
+	testing.expect_value(t, quiet_found, 1)
+	testing.expect_value(t, quiet_diagnostics.messages[0].message, "Cannot convert numeric value '-300' from '-300' to 'u8' from 'untyped integer'")
+	testing.expect_value(t, quiet_diagnostics.messages[0].notes[0], "\tA negative value cannot be represented by the unsigned integer type 'u8'")
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
 }
 
@@ -652,6 +684,13 @@ declares_check_constant_spellings :: proc(t: ^testing.T) {
 	testing.expect_value(t, broken_found, 1)
 	testing.expect_value(t, broken_diagnostics.messages[0].message, "Invalid declaration value 's + 1'")
 	testing.expect_value(t, broken_types[0], int_type)
+	quiet := [?]Declare_Value{{value = Operand{type = int_type}, spelling = "s + 1", poisoned = true, only_undeclared = true}}
+	quiet_types := [?]Type_ID{0}
+	quiet_diagnostics: declare_case
+	quiet_found, quiet_error := check_declare(artifact, names[:], int_type, "", quiet[:], false, true, {}, declare_description(), scratch, quiet_diagnostics.messages[:], quiet_diagnostics.labels[:], quiet_diagnostics.text[:], quiet_types[:])
+	testing.expect_value(t, quiet_error, Error.None)
+	testing.expect_value(t, quiet_found, 0)
+	testing.expect_value(t, quiet_types[0], int_type)
 	big := [?]Declare_Value{declare_value(t, artifact, "300")}
 	big[0].spelling = "big"
 	big[0].name = "big"
@@ -661,14 +700,16 @@ declares_check_constant_spellings :: proc(t: ^testing.T) {
 	testing.expect_value(t, big_error, Error.None)
 	testing.expect_value(t, big_found, 2)
 	testing.expect_value(t, big_diagnostics.messages[0].message, "Cannot assign 'big' of type 'untyped integer' to 'u8'")
-	testing.expect_value(t, big_diagnostics.messages[1].message, "Cannot convert numeric value '300' from 'big' to 'u8' from 'untyped integer'\n\tThe maximum value that can be represented by 'u8' is '255'")
+	testing.expect_value(t, big_diagnostics.messages[1].message, "Cannot convert numeric value '300' from 'big' to 'u8' from 'untyped integer'")
+	testing.expect_value(t, big_diagnostics.messages[1].notes[0], "\tThe maximum value that can be represented by 'u8' is '255'")
 	small := [?]Declare_Value{declare_value(t, artifact, "-200")}
 	small_types := [?]Type_ID{0}
 	small_diagnostics: declare_case
 	small_found, small_error := check_declare(artifact, names[:], i8, "", small[:], false, true, {}, declare_description(), scratch, small_diagnostics.messages[:], small_diagnostics.labels[:], small_diagnostics.text[:], small_types[:])
 	testing.expect_value(t, small_error, Error.None)
 	testing.expect_value(t, small_found, 1)
-	testing.expect_value(t, small_diagnostics.messages[0].message, "Cannot convert numeric value '-200' from '-200' to 'i8' from 'untyped integer'\n\tThe maximum value that can be represented by 'i8' is '-128'")
+	testing.expect_value(t, small_diagnostics.messages[0].message, "Cannot convert numeric value '-200' from '-200' to 'i8' from 'untyped integer'")
+	testing.expect_value(t, small_diagnostics.messages[0].notes[0], "\tThe maximum value that can be represented by 'i8' is '-128'")
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
 }
 
@@ -1355,7 +1396,8 @@ declares_reject_distinct_overflow_numeric :: proc(t: ^testing.T) {
 	testing.expect_value(t, check_error, Error.None)
 	testing.expect_value(t, found, 1)
 	testing.expect_value(t, diagnostics.messages[0].code, "SEM016")
-	testing.expect_value(t, diagnostics.messages[0].message, "Cannot convert numeric value '300' from '300' to 'D' from 'untyped integer'\n\tThe maximum value that can be represented by 'D' is '255'")
+	testing.expect_value(t, diagnostics.messages[0].message, "Cannot convert numeric value '300' from '300' to 'D' from 'untyped integer'")
+	testing.expect_value(t, diagnostics.messages[0].notes[0], "\tThe maximum value that can be represented by 'D' is '255'")
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
 }
 
@@ -1514,5 +1556,84 @@ assigns_reject_bad_forms :: proc(t: ^testing.T) {
 	invalid_diagnostics: declare_case
 	_, invalid_error := check_assign(artifact, targets[:], one[:], false, .Invalid, {}, {}, declare_description(), scratch, invalid_diagnostics.messages[:], invalid_diagnostics.labels[:], invalid_diagnostics.text[:])
 	testing.expect_value(t, invalid_error, Error.Invalid_Kind)
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+invalid_type_decl_notes_inference :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	diagnostics: declare_case
+	names := [?]Declare_Name{{name = "i"}}
+	values := [?]Declare_Value{{spelling = "^int", invalid_text = "^int"}}
+	types := [?]Type_ID{0}
+	found, check_error := check_declare(artifact, names[:], 0, "", values[:], false, false, {}, declare_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:], types[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM016")
+	testing.expect_value(t, diagnostics.messages[0].message, "Cannot assign a type '^int' to variable 'i'")
+	testing.expect_value(t, len(diagnostics.messages[0].notes), 1)
+	testing.expect_value(t, diagnostics.messages[0].notes[0], "\tThe type of the variable 'i' cannot be inferred as a type and does not have a default type")
+	annotated_diagnostics: declare_case
+	int_type := operator_int(t, artifact, true, 0)
+	if int_type == 0 {
+		return
+	}
+	annotated_types := [?]Type_ID{0}
+	annotated_found, annotated_error := check_declare(artifact, names[:], int_type, "int", values[:], false, false, {}, declare_description(), scratch, annotated_diagnostics.messages[:], annotated_diagnostics.labels[:], annotated_diagnostics.text[:], annotated_types[:])
+	testing.expect_value(t, annotated_error, Error.None)
+	testing.expect_value(t, annotated_found, 1)
+	testing.expect_value(t, annotated_diagnostics.messages[0].message, "Cannot assign a type '^int' to variable 'i'")
+	testing.expect_value(t, len(annotated_diagnostics.messages[0].notes), 0)
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+invalid_type_const_stays_silent :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	diagnostics: declare_case
+	names := [?]Declare_Name{{name = "C"}}
+	values := [?]Declare_Value{{spelling = "^nil", invalid_text = "^invalid type"}}
+	types := [?]Type_ID{0}
+	found, check_error := check_declare(artifact, names[:], 0, "", values[:], false, true, {}, declare_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:], types[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 0)
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+declares_accept_plain_nil :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	any_type, any_error := artifact_type(artifact, .Any)
+	cstring_type, cstring_error := artifact_type(artifact, .CString)
+	typeid_type, typeid_error := artifact_type(artifact, .Typeid)
+	if !testing.expect_value(t, any_error, Error.None) || any_type == 0 {
+		return
+	}
+	if !testing.expect_value(t, cstring_error, Error.None) || cstring_type == 0 {
+		return
+	}
+	if !testing.expect_value(t, typeid_error, Error.None) || typeid_type == 0 {
+		return
+	}
+	// `nil` initializes every plain-kind goal: the reference
+	// accepts `nil` as the zero value for `any`, `cstring`,
+	// and `typeid` alike through the shared nilable predicate.
+	goals := [?]Type_ID{any_type, cstring_type, typeid_type}
+	for goal in goals {
+		diagnostics: declare_case
+		names := [?]Declare_Name{{name = "v"}}
+		values := [?]Declare_Value{{spelling = "nil", folded = "nil", is_nil = true}}
+		types := [?]Type_ID{0}
+		found, check_error := check_declare(artifact, names[:], goal, "Value", values[:], false, false, {}, declare_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:], types[:])
+		testing.expect_value(t, check_error, Error.None)
+		testing.expect_value(t, found, 0)
+		testing.expect_value(t, types[0], goal)
+	}
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
 }

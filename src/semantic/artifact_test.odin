@@ -44,6 +44,29 @@ scope_tree_builds_with_ordered_parents :: proc(t: ^testing.T) {
 }
 
 @(test)
+scope_parent_walks_the_chain :: proc(t: ^testing.T) {
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	root, _ := artifact_scope(artifact, 0, .Package)
+	child, _ := artifact_scope(artifact, root, .Procedure)
+	leaf, _ := artifact_scope(artifact, child, .Block)
+	parent, parent_error := scope_parent(artifact, leaf)
+	testing.expect_value(t, parent_error, Error.None)
+	testing.expect_value(t, parent, child)
+	grandparent, grandparent_error := scope_parent(artifact, child)
+	testing.expect_value(t, grandparent_error, Error.None)
+	testing.expect_value(t, grandparent, root)
+	noroot, noroot_error := scope_parent(artifact, root)
+	testing.expect_value(t, noroot_error, Error.None)
+	testing.expect_value(t, noroot, Scope_ID(0))
+	_, zero_error := scope_parent(artifact, 0)
+	testing.expect_value(t, zero_error, Error.Invalid_Scope)
+	_, missing_error := scope_parent(artifact, 99)
+	testing.expect_value(t, missing_error, Error.Invalid_Scope)
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
 scope_rejects_bad_parent_and_kind :: proc(t: ^testing.T) {
 	artifact, _ := create_artifact(context.allocator)
 	defer destroy_artifact(&artifact)
