@@ -20847,6 +20847,74 @@
         "column": 12
       },
       "diagnostic_severity": "error"
+    },
+    {
+      "id": "declare_struct_goal_reject",
+      "category": "expression_rejection",
+      "path": "cases/declare_struct_goal_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value '1' to 'S' from 'untyped integer'",
+      "diagnostic_position": {
+        "offset": 58,
+        "line": 4,
+        "column": 8
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "declare_slice_goal_reject",
+      "category": "expression_rejection",
+      "path": "cases/declare_slice_goal_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value '1' to '[]int' from 'untyped integer'",
+      "diagnostic_position": {
+        "offset": 41,
+        "line": 3,
+        "column": 12
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "declare_bitset_goal_reject",
+      "category": "expression_rejection",
+      "path": "cases/declare_bitset_goal_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value '1' to 'bit_set[E]' from 'untyped integer'",
+      "diagnostic_position": {
+        "offset": 66,
+        "line": 4,
+        "column": 17
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "declare_proc_goal_reject",
+      "category": "expression_rejection",
+      "path": "cases/declare_proc_goal_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value '1' to 'P' from 'untyped integer'",
+      "diagnostic_position": {
+        "offset": 49,
+        "line": 4,
+        "column": 8
+      },
+      "diagnostic_severity": "error"
     }
   ]
 }
