@@ -91,6 +91,11 @@ Body_Walker :: struct {
 	type_switches: int,
 	reported: bool,
 	deferred: bool,
+	// `#reverse` iteration context: while a reversed `for` walks,
+	// the `for` keyword span identifies restriction findings.
+	// Set and cleared around the inner walk, so siblings stay clean.
+	reverse: bool,
+	reverse_span: source.Span,
 }
 
 // Renders a decimal number into the caller's buffer, which must
@@ -1530,6 +1535,23 @@ body_walk_single :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax
 			return false
 		}
 		return true
+	case .Checking_Statement:
+		// A checking-policy wrapper walks its attached statement
+		// under the wrapper's effective policy instead of ending
+		// the walk: bounds wrappers set the check state's bound
+		// policy around the walk, so nesting resolves
+		// innermost-first and following statements keep theirs.
+		if params_ok {
+			if !body_check_checking(walker, active, id, stmt, params_ok) {
+				return false
+			}
+		} else {
+			return false
+		}
+		if walker.state.error != .None {
+			return false
+		}
+		return true
 	case .Block_Statement:
 		// A bare block walks in a child scope like a labeled
 		// block, so its declarations stay inside. Skipping it
@@ -1566,9 +1588,9 @@ body_walk_single :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax
 			return false
 		}
 		return true
-	case .Branch_Statement:
+	case .Switch_Statement:
 		if params_ok {
-			body_check_branch(walker, active, id, is_last)
+			body_check_switch(walker, active, id, stmt, false)
 		} else {
 			return false
 		}
@@ -1576,9 +1598,9 @@ body_walk_single :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax
 			return false
 		}
 		return true
-	case .Switch_Statement:
+	case .Branch_Statement:
 		if params_ok {
-			body_check_switch(walker, active, id, stmt)
+			body_check_branch(walker, active, id, is_last)
 		} else {
 			return false
 		}
@@ -4081,7 +4103,29 @@ body_check_iteration :: proc(walker: ^Body_Walker, active: []syntax.Node, id: sy
 		return false
 	}
 	if range_node.kind == .Range_Expression {
-		return body_check_range_header(walker, active, iterable, names[:name_count], spans[:name_count])
+		// Ranges iterate forward only, but the restriction
+		// reports only over a clean header: header findings
+		// suppress it while bindings and the body still walk.
+		if !walker.reverse {
+			return body_check_range_header(walker, active, iterable, names[:name_count], spans[:name_count])
+		}
+		was_reported := walker.reported
+		was_deferred := walker.deferred
+		header_ok := body_check_range_header(walker, active, iterable, names[:name_count], spans[:name_count])
+		if state.error != .None {
+			return false
+		}
+		if walker.reported != was_reported || walker.deferred != was_deferred {
+			return header_ok
+		}
+		range_found, range_error := semantic.check_reverse_range(walker.reverse_span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if !body_fold_report(walker, range_found, range_error) {
+			return false
+		}
+		if !check_drain(state, range_found) {
+			return false
+		}
+		return header_ok
 	}
 	value_kids: [BODY_KIDS]syntax.Node_ID
 	if body_expr_ids(active, iterable, value_kids[:]) != 1 {
@@ -4154,6 +4198,17 @@ body_check_iteration :: proc(walker: ^Body_Walker, active: []syntax.Node, id: sy
 	}
 	if !check_drain(state, found) {
 		return false
+	}
+	// A reversed loop refuses map iterables at the `for` keyword;
+	// every other iterable walks exactly as without `#reverse`.
+	if walker.reverse {
+		map_found, map_error := semantic.check_reverse_iterable(state.artifact, evaluated.operand.type, walker.reverse_span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if !body_fold_report(walker, map_found, map_error) {
+			return false
+		}
+		if !check_drain(state, map_found) {
+			return false
+		}
 	}
 	bound := name_count if name_count < 2 else 2
 	for i := 0; i < bound; i += 1 {
@@ -4489,6 +4544,93 @@ body_walk_case :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.N
 // Checks one `#partial` control directive: only `#partial` over a
 // type switch walks, with exhaustiveness suppressed; anything
 // else keeps the unchecked path.
+// Checks one `#bounds_check`, `#no_bounds_check`, `#type_assert`,
+// or `#no_type_assert` wrapper by walking its attached statement
+// under the wrapper's effective policy. Bounds wrappers set the
+// check state's bound policy around the walk and restore it after,
+// so nesting resolves innermost-first while siblings and outer
+// scopes keep their own; type-assertion wrappers walk transparently
+// because assertion checking has no check-time policy observable
+// yet. Blocks walk in a child scope like bare blocks, so their
+// declarations stay inside; single statements walk in place and
+// carry their completion.
+@(private="package")
+body_check_checking :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.Node_ID, stmt: ^semantic.Body_Stmt, params_ok: bool) -> bool {
+	state := walker.state
+	node, node_ok := check_at(active, id)
+	if !node_ok || node.kind != .Checking_Statement {
+		return false
+	}
+	kids: [BODY_KIDS]syntax.Node_ID
+	count := body_child_ids(active, id, kids[:])
+	if count < 0 {
+		return false
+	}
+	name: syntax.Node_ID
+	inner: syntax.Node_ID
+	for i := 0; i < count; i += 1 {
+		child, child_ok := check_at(active, kids[i])
+		if !child_ok {
+			return false
+		}
+		#partial switch child.kind {
+		case .Operator:
+		case .Name:
+			if name != 0 {
+				return false
+			}
+			name = kids[i]
+		case:
+			if inner != 0 {
+				return false
+			}
+			inner = kids[i]
+		}
+	}
+	if name == 0 || inner == 0 {
+		return false
+	}
+	name_node, name_ok := check_at(active, name)
+	if !name_ok {
+		return false
+	}
+	policy, text_ok := check_node_text(state, name_node)
+	if !text_ok {
+		return false
+	}
+	saved_bounds := state.bounds_checks
+	switch policy {
+	case "bounds_check":
+		state.bounds_checks = true
+	case "no_bounds_check":
+		state.bounds_checks = false
+	case "type_assert", "no_type_assert":
+	case:
+		return false
+	}
+	defer state.bounds_checks = saved_bounds
+	inner_node, inner_ok := check_at(active, inner)
+	if !inner_ok {
+		return false
+	}
+	if inner_node.kind == .Block_Statement {
+		_, block_ok := body_walk_branch(walker, active, inner, false)
+		if !block_ok || state.error != .None {
+			return false
+		}
+		return true
+	}
+	inner_stmt := semantic.Body_Stmt{}
+	if !body_walk_single(walker, active, inner, &inner_stmt, params_ok, false) {
+		return false
+	}
+	if state.error != .None {
+		return false
+	}
+	stmt^ = inner_stmt
+	return true
+}
+
 body_check_directive :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.Node_ID, stmt: ^semantic.Body_Stmt) -> bool {
 	state := walker.state
 	node, node_ok := check_at(active, id)
@@ -4532,18 +4674,56 @@ body_check_directive :: proc(walker: ^Body_Walker, active: []syntax.Node, id: sy
 		return false
 	}
 	directive, text_ok := check_node_text(state, name_node)
-	if !text_ok || directive != "partial" {
+	if !text_ok {
 		return false
 	}
 	inner_node, inner_ok := check_at(active, inner)
-	if !inner_ok || inner_node.kind != .Type_Switch_Statement {
+	if !inner_ok {
 		return false
 	}
-	body_check_type_switch(walker, active, inner, stmt, true)
-	if state.error != .None {
+	if directive == "partial" {
+		if inner_node.kind == .Type_Switch_Statement {
+			body_check_type_switch(walker, active, inner, stmt, true)
+			if state.error != .None {
+				return false
+			}
+			return true
+		}
+		// A partial value switch checks like a plain one; only
+		// the enum-tag restriction is new. Anything else keeps
+		// the unchecked path.
+		if inner_node.kind == .Switch_Statement {
+			body_check_switch(walker, active, inner, stmt, true)
+			if state.error != .None {
+				return false
+			}
+			return true
+		}
 		return false
 	}
-	return true
+	if directive == "reverse" {
+		// Both loop forms walk under the reverse marker: range
+		// headers refuse it once clean, and collection headers
+		// refuse map iterables. The marker restores around the
+		// walk for siblings.
+		if inner_node.kind == .Range_For_Statement || inner_node.kind == .For_Statement {
+			saved_reverse := walker.reverse
+			saved_span := walker.reverse_span
+			walker.reverse = true
+			walker.reverse_span = source.Span{file = inner_node.span.file, start = inner_node.span.start, end = inner_node.span.start}
+			defer {
+				walker.reverse = saved_reverse
+				walker.reverse_span = saved_span
+			}
+			body_check_for(walker, active, inner, stmt)
+			if state.error != .None {
+				return false
+			}
+			return true
+		}
+		return false
+	}
+	return false
 }
 
 // Checks one type switch: the initializer declares in the switch
@@ -4864,7 +5044,7 @@ body_case_item_type :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syn
 // value, and each case body walks for findings and completion.
 // Only valued switches check; anything outside plain headers and
 // case clauses keeps the unchecked path.
-body_check_switch :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.Node_ID, stmt: ^semantic.Body_Stmt) {
+body_check_switch :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.Node_ID, stmt: ^semantic.Body_Stmt, partial: bool) {
 	state := walker.state
 	stmt^ = semantic.Body_Stmt{kind = .Plain}
 	node, node_ok := check_at(active, id)
@@ -4954,6 +5134,7 @@ body_check_switch :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 	}
 	operand := semantic.Operand{}
 	tag_gated := false
+	tag_span := source.Span{}
 	if tag != 0 {
 		wrapper_kids: [BODY_KIDS]syntax.Node_ID
 		wrapper_count := body_child_ids(active, tag, wrapper_kids[:])
@@ -4989,6 +5170,7 @@ body_check_switch :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 		if !tag_ok {
 			return
 		}
+		tag_span = tag_node.span
 		if !check_gate_call_value(state, &tagged, tag_node.span) {
 			return
 		}
@@ -4997,11 +5179,37 @@ body_check_switch :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 		}
 		operand = tagged.operand
 	}
+	// A partial value switch needs an enum tag: other tags report
+	// at the tag expression while the walk continues through the
+	// cases, and tagless switches report at the body open.
+	if partial {
+		if tag != 0 && !tag_gated {
+			part_found, part_error := semantic.check_partial_tag(state.artifact, operand.type, tag_span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+			if !body_fold_report(walker, part_found, part_error) {
+				return
+			}
+			if !check_drain(state, part_found) {
+				return
+			}
+		}
+	}
 	clauses: [BODY_KIDS]syntax.Node_ID
 	clause_count := 0
 	body_node, body_ok := check_at(active, body)
 	if !body_ok {
 		return
+	}
+	if partial && tag == 0 {
+		// A tagless switch has no tag to classify: the
+		// restriction points at the switch body open.
+		open := source.Span{file = body_node.span.file, start = body_node.span.start, end = body_node.span.start}
+		part_found, part_error := semantic.check_partial_tagless(open, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if !body_fold_report(walker, part_found, part_error) {
+			return
+		}
+		if !check_drain(state, part_found) {
+			return
+		}
 	}
 	if body_node.kind != .Switch_Body && body_node.kind != .Block_Statement {
 		return

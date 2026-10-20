@@ -1021,6 +1021,93 @@ index_out_of_bounds_reports :: proc(t: ^testing.T) {
 }
 
 @(test)
+checking_policy_nested_enable_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\n#no_bounds_check {\na := [3]int{1, 2, 3}\n#bounds_check {\n_ = a[5]\n}\n}\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM012")
+	testing.expect_value(t, c.messages[0].message, "Index '5' is out of bounds range 0..<3, got 5")
+}
+
+@(test)
+checking_policy_nested_disable_silent :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\n#bounds_check {\na := [3]int{1, 2, 3}\n#no_bounds_check {\n_ = a[5]\n}\n}\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+checking_policy_sibling_keeps_policy :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\n#no_bounds_check {\na := [3]int{1, 2, 3}\n_ = a[5]\n}\nb := [3]int{1, 2, 3}\n_ = b[5]\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM012")
+	testing.expect_value(t, c.messages[0].message, "Index '5' is out of bounds range 0..<3, got 5")
+}
+
+@(test)
+checking_policy_continues_walk :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\n#no_bounds_check {\n_ = 1\n}\nnosuchfn()\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM025")
+	testing.expect_value(t, c.messages[0].message, "Undeclared name: nosuchfn")
+}
+
+@(test)
+checking_policy_single_statement_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\na := [3]int{1, 2, 3}\n#bounds_check _ = a[5]\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM012")
+	testing.expect_value(t, c.messages[0].message, "Index '5' is out of bounds range 0..<3, got 5")
+}
+
+@(test)
+checking_policy_single_statement_silent :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\na := [3]int{1, 2, 3}\n#no_bounds_check _ = a[5]\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+checking_policy_negative_reenable_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\n#no_bounds_check {\na := [3]int{1, 2, 3}\n#bounds_check {\nx := a[-1]\n_ = x\n}\n}\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM012")
+	testing.expect_value(t, c.messages[0].message, "Index '-1' cannot be a negative value, got -1")
+}
+
+@(test)
 index_forward_arrays_resolve_in_order :: proc(t: ^testing.T) {
 	c: check_case
 	result, ok := check_source(t, &c, "package main\nx := arr[1]\narr : [3]int\n")
@@ -1574,6 +1661,43 @@ body_bare_block_walks :: proc(t: ^testing.T) {
 }
 
 @(test)
+body_reverse_range_rejects :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\n#reverse for i in 0..<3 {\n_ = i\n}\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM020")
+	testing.expect_value(t, c.messages[0].message, "#reverse for is not supported with ranges, prefer an explicit for loop with init, condition, and post arguments")
+}
+
+@(test)
+body_reverse_map_rejects :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\nm : map[int]int\n#reverse for k in m {\n_ = k\n}\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM020")
+	testing.expect_value(t, c.messages[0].message, "#reverse for is not supported for map types, as maps are unordered")
+}
+
+@(test)
+body_reverse_array_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\na := [3]int{1, 2, 3}\n#reverse for v in a {\n_ = v\n}\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
 body_for_post_only_walks :: proc(t: ^testing.T) {
 	c: check_case
 	result, ok := check_source(t, &c, "package main\nmain :: proc() {\nk := 0\nfor ; ; k += 1 {\n_ = undefined\nbreak\n}\n_ = k\n}\n")
@@ -1884,6 +2008,44 @@ body_switch_duplicate_reports :: proc(t: ^testing.T) {
 	testing.expect_value(t, result.diagnostics, 1)
 	testing.expect_value(t, c.messages[0].code, "SEM021")
 	testing.expect_value(t, c.messages[0].message, "Duplicate case '1'")
+}
+
+@(test)
+body_partial_enum_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nE :: enum { A, B }\nf :: proc(e: E) {\n#partial switch e {\ncase .A:\n_ = 1\n}\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+body_partial_non_enum_rejects :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nf :: proc(x: int) {\n#partial switch x {\ncase 1:\n_ = 1\ncase \"s\":\n_ = 2\n}\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 2)
+	testing.expect_value(t, c.messages[0].code, "SEM021")
+	testing.expect_value(t, c.messages[0].message, "#partial switch statement can be only used with an enum type")
+	testing.expect_value(t, c.messages[1].code, "SEM021")
+}
+
+@(test)
+body_partial_tagless_rejects :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nf :: proc() {\n#partial switch {\ncase true:\n_ = 1\n}\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM021")
+	testing.expect_value(t, c.messages[0].message, "#partial switch statement can be only used with an enum type")
 }
 
 @(test)

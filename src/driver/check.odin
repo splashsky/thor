@@ -201,6 +201,11 @@ Check_State :: struct {
 	done:        []bool,
 	generics:    []Generic_Sig,
 	groups:      []Group_Sig,
+	// Effective `#bounds_check` policy for index, slice, and
+	// range bounds: true unless an enclosing `#no_bounds_check`
+	// wrapper disabled it. Saved and restored around each wrapper
+	// walk, so siblings and outer scopes keep their own policy.
+	bounds_checks: bool,
 	// Walk context: true while a called generic's body walks, so
 	// `$N` placeholders skip instantiation-dependent findings.
 	// Saved and restored around the walk like scope and active.
@@ -3911,6 +3916,7 @@ check_unit :: proc(snapshot: source.Snapshot, tokens: []parser.Input_Token, raw:
 		pool = pool,
 		digits = digits,
 		strings = strings,
+		bounds_checks = true,
 	}
 	defer if state.const_values != nil {
 		delete(state.const_values)

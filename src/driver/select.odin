@@ -1559,7 +1559,7 @@ check_slice_expr :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node
 	if !text_ok {
 		return {ok = false}
 	}
-	answer, answer_diagnostics, answer_error := semantic.check_slice(state.artifact, base.operand, low, high, node.span, low_span, high_span, slice_base_node.span, low_spelling, high_spelling, base_spelling, "", state.description, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	answer, answer_diagnostics, answer_error := semantic.check_slice(state.artifact, base.operand, low, high, node.span, low_span, high_span, slice_base_node.span, low_spelling, high_spelling, base_spelling, "", state.description, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:], state.bounds_checks)
 	if answer_error == .Exhausted {
 		state.error = .Capacity
 		return {ok = false}
@@ -1670,7 +1670,7 @@ check_index_expr :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node
 			return {operand = elem, spelling = text, ok = true}
 		}
 	}
-	answer, answer_diagnostics, answer_error := semantic.check_index(state.artifact, base.operand, index.operand, node.span, index_node.span, index_base_node.span, index_spelling, base_spelling, "", "", state.description, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	answer, answer_diagnostics, answer_error := semantic.check_index(state.artifact, base.operand, index.operand, node.span, index_node.span, index_base_node.span, index_spelling, base_spelling, "", "", state.description, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:], state.bounds_checks)
 	if answer_error == .Exhausted {
 		state.error = .Capacity
 		return {ok = false}

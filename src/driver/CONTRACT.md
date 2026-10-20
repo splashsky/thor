@@ -201,8 +201,14 @@ unknown variants, repeats, and uncovered variants reported
 there; each case body walks one scope deeper with the binding
 declared at its clause type, `fallthrough` reports, and the
 statement never completes. `#partial` over a type switch walks
-with exhaustiveness suppressed; other control directives keep
-the unchecked path. Labeled statements
+with exhaustiveness suppressed; `#partial` over a value switch
+requires an enum tag (other tags report at the tag, tagless
+switches at the body open) and otherwise checks like a plain
+switch. `#reverse` walks its loop with input and body checking
+intact: range headers report at the `for` keyword over a clean
+header only, and map iterables report there once classified.
+Three-part loops and other control attachments keep the unchecked
+path. Labeled statements
 declare the label, report repeats and blank names, and walk the
 attached loop, switch, type switch, conditional, or block with
 the label pushed; other attachments keep the unchecked path. A labeled
@@ -213,7 +219,14 @@ against the enclosing labels first, then scope names, and
 diverge on success. Branch statement trees accumulate in
 walk-owned storage for completion.
 The first statement outside the checked shapes aborts the walk with
-no findings, so deeper control flow never misreports. Calls,
+no findings, so deeper control flow never misreports. Checking-policy
+wrappers (`#bounds_check`, `#no_bounds_check`, `#type_assert`,
+`#no_type_assert`) walk their attached statement instead: bounds
+wrappers set the check state's bound policy around the walk so
+nesting resolves innermost-first while siblings keep their own,
+blocks walk in a child scope like bare blocks, and single
+statements carry their completion; type-assertion wrappers walk
+transparently. Calls,
 indexing, slicing, and selection inside bodies answer through the
 same file-level entry points, and forward file references resolve
 across fixpoint passes. Unlisted shapes keep the silent unchecked
@@ -714,9 +727,12 @@ multi-result gates, bare-parameter and constant requirements, nil
 conversion, and the aggregate-goal head.
 Index expressions with a single subscript evaluate the base and
 the index in order and answer through the semantic index checker,
-so bounds and key findings surface at the subscript span; matrix
-indices, slices, and other subscript shapes stay unchecked, and
-deferred or poisoned sides propagate without invoking the checker.
+so bounds and key findings surface at the subscript span; bound
+findings (negativity, array limits) answer the check state's
+`#bounds_check` policy while every other finding reports
+regardless; matrix indices, slices, and other subscript shapes
+stay unchecked, and deferred or poisoned sides propagate without
+invoking the checker.
 Zero-count arrays indexed inside a generic body walk are `$N`
 placeholders whose bound no instantiation has fixed, so indexing
 answers the element type without bounds findings; ordinary walks
@@ -740,7 +756,9 @@ type-position shape; arrow selections and other shapes stay
 unchecked. Slices with one colon and at most one bound
 per side evaluate the base and each written bound in order and
 answer through the semantic slice checker, so bound findings
-surface at the subscript span; failed bases stop before the bounds
+surface at the subscript span; array-limit and order findings
+answer the check state's `#bounds_check` policy while every other
+finding reports regardless; failed bases stop before the bounds
 evaluate, both bounds gate in source order with reported bounds
 continuing as zero for order checking, and poisoned bounds abandon
 the slice; matrix indices and other subscript shapes stay
