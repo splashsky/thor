@@ -3100,6 +3100,65 @@ body_compound_struct_goal_reports :: proc(t: ^testing.T) {
 }
 
 @(test)
+body_sig_default_convert_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nMyInt :: int\nf :: proc(x: MyInt = \"s\") -> int {\nreturn x\n}\nmain :: proc() {\n_ = f()\n}\n")
+	if !ok {
+		return
+	}
+	// An invalid default reports once at the declaration; the
+	// call stays quiet instead of reporting missing.
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM017")
+	testing.expect_value(t, c.messages[0].message, "Cannot convert '\"s\"' to 'int' from 'untyped string', got \"s\"")
+}
+
+@(test)
+body_sig_default_bare_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nf :: proc(a: int, b: int = a) {\n_, _ = a, b\n}\nmain :: proc() {\nf(1)\n}\n")
+	if !ok {
+		return
+	}
+	// A bare parameter default reports, then the call reports
+	// the missing argument it no longer fills.
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 2)
+	testing.expect_value(t, c.messages[0].code, "SEM017")
+	testing.expect_value(t, c.messages[0].message, "Default parameter cannot be another parameter")
+	testing.expect_value(t, c.messages[1].code, "SEM015")
+}
+
+@(test)
+body_sig_result_default_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nf :: proc() -> (x: int = \"s\") {\nreturn 1\n}\nmain :: proc() {\n_ = f()\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM017")
+	testing.expect_value(t, c.messages[0].message, "Cannot convert '\"s\"' to 'int' from 'untyped string', got \"s\"")
+}
+
+@(test)
+body_sig_default_forward_single :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nMyInt :: int\nf :: proc(x: MyInt = \"s\") {\ny := later()\n_ = y\n_ = x\n}\nlater :: proc() -> int {\nreturn 1\n}\nmain :: proc() {\nf()\n}\n")
+	if !ok {
+		return
+	}
+	// A default finding reports once even when the body
+	// defers for forward references on another pass.
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM017")
+	testing.expect_value(t, c.messages[0].message, "Cannot convert '\"s\"' to 'int' from 'untyped string', got \"s\"")
+}
+
+@(test)
 body_nested_bad_signature_reports :: proc(t: ^testing.T) {
 	c: check_case
 	result, ok := check_source(t, &c, "package main\nmain :: proc() {\nfoo := proc(x: zzz) {\n_, _ = x\n}\nfoo(1)\n}\n")

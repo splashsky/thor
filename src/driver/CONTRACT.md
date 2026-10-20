@@ -704,7 +704,14 @@ evaluated in the parameter scope, so omitted arguments fill them;
 each recorded default carries its written source spelling for
 candidate signatures (unreadable spellings record empty and render
 nothing); unevaluated and non-constant defaults record nothing and
-keep the type.
+keep the type. Reported conversion failures tombstone with a zero
+value instead, so calls skip them silently and the finding stays
+single at the declaration; gate, bare-parameter, and non-constant
+failures record nothing and calls report the missing argument.
+Parameter and result defaults check against their binding types at
+declaration with the signature rules, including void and
+multi-result gates, bare-parameter and constant requirements, nil
+conversion, and the aggregate-goal head.
 Index expressions with a single subscript evaluate the base and
 the index in order and answer through the semantic index checker,
 so bounds and key findings surface at the subscript span; matrix

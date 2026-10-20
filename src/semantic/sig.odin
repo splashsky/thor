@@ -18,13 +18,15 @@ import "core:mem"
 
 // One parameter or result binding. A zero type infers from the
 // default; default_name carries the bare identifier text and is empty
-// unless default_bare holds.
+// unless default_bare holds. A nil default carries no operand and
+// converts as untyped nil instead.
 Signature_Binding :: struct {
 	name:               string,
 	type:               Type_ID,
 	type_spelling:      string,
 	has_default:        bool,
 	default:            Operand,
+	default_nil:        bool,
 	default_span:       source.Span,
 	default_name:       string,
 	default_bare:       bool,
@@ -67,13 +69,19 @@ check_signature_binding :: proc(artifact: Artifact, binding: Signature_Binding, 
 	if !binding.has_default {
 		return .None
 	}
-	side, side_error := classify(artifact, binding.default, description)
-	if side_error != .None {
-		return side_error
-	}
-	if binding.default_bare && binding.default_bare_param {
-		emit_default_param(state, binding.default_span)
-		return .None
+	side: Side
+	if binding.default_nil {
+		side = Side{class = .Untyped_Nil, text = binding.default_spelling, has_text = len(binding.default_spelling) > 0}
+	} else {
+		classified, side_error := classify(artifact, binding.default, description)
+		if side_error != .None {
+			return side_error
+		}
+		side = classified
+		if binding.default_bare && binding.default_bare_param {
+			emit_default_param(state, binding.default_span)
+			return .None
+		}
 	}
 	goal := binding.type
 	if goal == 0 {
@@ -84,7 +92,7 @@ check_signature_binding :: proc(artifact: Artifact, binding: Signature_Binding, 
 		goal = inferred
 	}
 	type_out[0] = goal
-	if !binding.default_bare && side.constant == 0 {
+	if !binding.default_bare && !binding.default_nil && side.constant == 0 {
 		emit_default_const(state, binding.default_span, binding.default_spelling)
 		return .None
 	}
@@ -113,6 +121,10 @@ check_signature_binding :: proc(artifact: Artifact, binding: Signature_Binding, 
 		}
 		if signed, bits, int_ok := int_goal_bits(artifact, goal); int_ok && side.class == .Untyped_Int {
 			emit_default_numeric(state, binding.default_span, binding.default_spelling, binding.default_folded, spelling, signed, bits, scratch)
+			return .None
+		}
+		if side.type == 0 && side.constant != 0 && goal_takes_untyped_head(artifact, goal) {
+			emit_default_untyped(state, binding.default_span, binding.default_spelling, spelling, conversion.source)
 			return .None
 		}
 		emit_default_convert(state, binding.default_span, binding.default_spelling, spelling, conversion.source, fold_or_spelling(binding.default_folded, binding.default_spelling))
@@ -184,6 +196,16 @@ emit_default_enum :: proc(state: ^name_check_state, span: source.Span, spelling,
 @(private="package")
 emit_default_convert :: proc(state: ^name_check_state, span: source.Span, spelling, goal, source, folded: string) {
 	message, message_ok := compose_got_convert(state, spelling, goal, source, folded)
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM017", .Error, span, message, nil, nil, "Convert the default to the binding type explicitly."})
+}
+
+@(private="package")
+emit_default_untyped :: proc(state: ^name_check_state, span: source.Span, spelling, goal, source: string) {
+	message, message_ok := compose_convert(state, spelling, goal, source)
 	if !message_ok {
 		state.exhausted = true
 		return

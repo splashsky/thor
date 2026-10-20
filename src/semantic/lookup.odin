@@ -582,8 +582,10 @@ symbol_name_raw :: proc "contextless" (data: ^Artifact_Data, id: Symbol_ID) -> (
 
 // Records a default value for one procedure parameter. The declaration
 // checker records the constant; calls fill missing arguments from it.
-// The written spelling is stored as pool text for candidate
-// signatures; an empty spelling records the constant with no text.
+// A zero value marks an invalid default callers skip silently; only
+// the symbol must name a recorded variable. The written spelling is
+// stored as pool text for candidate signatures; an empty spelling
+// records the constant with no text.
 @(require_results)
 artifact_param_default :: proc(artifact: Artifact, symbol: Symbol_ID, value: Constant_ID, text: string) -> Error {
 	data, data_error := artifact_writable(artifact)
@@ -596,7 +598,7 @@ artifact_param_default :: proc(artifact: Artifact, symbol: Symbol_ID, value: Con
 	if data.symbols[int(symbol) - 1].kind != .Variable {
 		return .Invalid_Symbol
 	}
-	if value == 0 || u64(value) > u64(len(data.constants)) {
+	if value != 0 && u64(value) > u64(len(data.constants)) {
 		return .Invalid_Constant
 	}
 	if u64(len(data.defaults)) >= u64(max(u32)) || u64(len(data.pool)) + u64(len(text)) > u64(max(u32)) {
@@ -663,7 +665,7 @@ validate_usings :: proc "contextless" (data: ^Artifact_Data) -> Error {
 		if given.symbol == 0 || u64(given.symbol) > u64(len(data.symbols)) {
 			return .Dangling_Reference
 		}
-		if given.value == 0 || u64(given.value) > u64(len(data.constants)) {
+		if given.value != 0 && u64(given.value) > u64(len(data.constants)) {
 			return .Dangling_Reference
 		}
 	}

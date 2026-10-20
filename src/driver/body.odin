@@ -167,24 +167,57 @@ check_proc_result_name :: proc(info: ^Sig_Info, index: int, out: []u8) -> (strin
 // Records one parameter declaration's default when it evaluates to
 // a compile-time constant in the parameter scope, so earlier
 // parameters and file constants resolve while calls fill omitted
-// arguments. Deferred, poisoned, unevaluated, and non-constant
-// shapes record nothing and keep the type; genuine findings from
-// the evaluation stay reported. The builder never defers for
-// defaults.
+// arguments. Only clean constants record: a default the checker
+// reports never fills calls, so the finding stays single. Deferred,
+// poisoned, unevaluated, and non-constant shapes record nothing and
+// keep the type; genuine findings from the evaluation stay
+// reported. The builder never defers for defaults.
 @(private="package")
-check_proc_param_default :: proc(state: ^Check_State, nodes: []syntax.Node, params_scope: semantic.Scope_ID, default: syntax.Node_ID, symbols: []semantic.Symbol_ID, scratch: mem.Allocator) {
-	saved := state.scope
-	state.scope = params_scope
-	value := check_eval(state, default, scratch)
-	state.scope = saved
+// Outcome of one default check for recording: clean constants
+// record, reported conversion-family failures tombstone so calls
+// skip them silently, and anything else records nothing.
+Default_Status :: enum {
+	Clean,
+	Tombstone,
+	Drop,
+}
+
+// Records one parameter declaration's default when it evaluates to
+// a compile-time constant in the parameter scope, so earlier
+// parameters and file constants resolve while calls fill omitted
+// arguments. Reported conversion failures tombstone instead, so
+// the finding stays single at the declaration; anything else
+// records nothing and keeps the type. Genuine findings from the
+// evaluation stay reported. The builder never defers for defaults.
+@(private="package")
+check_proc_param_default :: proc(state: ^Check_State, nodes: []syntax.Node, params_scope: semantic.Scope_ID, params: []Sig_Param, index: int, pattern: semantic.Type_ID, type_spelling: string, symbols: []semantic.Symbol_ID, scratch: mem.Allocator) {
+	name := ""
+	if params[index].name_count > 0 {
+		name = params[index].names[0].text
+	}
+	value, status := check_proc_default_value(state, nodes, params_scope, params, name, pattern, type_spelling, params[index].default, scratch)
 	if state.error != .None {
+		return
+	}
+	if status == .Drop {
+		return
+	}
+	if status == .Tombstone {
+		for symbol in symbols {
+			if tomb_error := semantic.artifact_param_default(state.artifact, symbol, 0, ""); tomb_error == .Exhausted || tomb_error == .Too_Large {
+				state.error = .Capacity
+				return
+			} else if tomb_error != .None {
+				return
+			}
+		}
 		return
 	}
 	if !value.ok || value.deferred || value.poisoned || value.operand.constant == 0 {
 		return
 	}
 	default_text := ""
-	if default_node, default_ok := check_at(nodes, default); default_ok {
+	if default_node, default_ok := check_at(nodes, params[index].default); default_ok {
 		if spelling, spelling_ok := check_node_text(state, default_node); spelling_ok {
 			default_text = spelling
 		}
@@ -197,6 +230,153 @@ check_proc_param_default :: proc(state: ^Check_State, nodes: []syntax.Node, para
 			return
 		}
 	}
+}
+
+// Evaluates one parameter or result default in the parameter scope
+// and checks it against its binding type with the signature rules:
+// void and multi-result calls report their gates, bare identifiers
+// naming parameters report, nil converts toward the binding, and
+// every other default converts with the shared rules. Deferred,
+// poisoned, gated, nil-empty, and unevaluated shapes keep the
+// legacy quiet path; genuine evaluation findings stay reported.
+// Answers the evaluated value with whether the check reported, so
+// callers record only clean constants. Single-name bindings only;
+// shared-name defaults stay with the grammar. The builder never
+// defers for defaults.
+@(private="package")
+check_proc_default_value :: proc(state: ^Check_State, nodes: []syntax.Node, params_scope: semantic.Scope_ID, params: []Sig_Param, name: string, pattern: semantic.Type_ID, type_spelling: string, default: syntax.Node_ID, scratch: mem.Allocator) -> (value: Check_Value, status: Default_Status) {
+	saved := state.scope
+	state.scope = params_scope
+	value = check_eval(state, default, scratch)
+	state.scope = saved
+	if state.error != .None || !value.ok {
+		return value, .Drop
+	}
+	if value.deferred || value.poisoned || value.gated {
+		return value, .Drop
+	}
+	default_node, default_ok := check_at(nodes, default)
+	if !default_ok {
+		return value, .Drop
+	}
+	default_text, text_ok := check_node_text(state, default_node)
+	if !text_ok {
+		return value, .Drop
+	}
+	// Void and multi-result calls report their gates at the default.
+	if value.call_proc != 0 {
+		yielded, yield_ok := check_call_result_count(state, value.call_proc)
+		if !yield_ok {
+			return value, .Drop
+		}
+		if yielded == 0 {
+			gate_found, gate_error := semantic.check_void_compound_use(state.artifact, default_node.span, default_text, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+			if !check_reported(state, gate_found, gate_error) {
+				return value, .Drop
+			}
+			return value, .Drop
+		}
+		if yielded > 1 {
+			gate_found, gate_error := semantic.check_call_result_use(state.artifact, default_node.span, default_text, yielded, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+			if !check_reported(state, gate_found, gate_error) {
+				return value, .Drop
+			}
+			return value, .Drop
+		}
+	}
+	if pattern == 0 {
+		return value, .Clean
+	}
+	bare_name := ""
+	is_bare := false
+	current := default
+	for {
+		inner_node, inner_ok := check_at(nodes, current)
+		if !inner_ok {
+			return value, .Drop
+		}
+		if inner_node.kind == .Identifier_Expression {
+			bare_text, bare_ok := check_node_text(state, inner_node)
+			if !bare_ok {
+				return value, .Drop
+			}
+			bare_name = bare_text
+			is_bare = true
+			break
+		}
+		if inner_node.kind != .Parenthesized_Expression {
+			break
+		}
+		kids: [8]syntax.Node_ID
+		count := check_children(nodes, current, kids[:])
+		if count < 0 {
+			return value, .Drop
+		}
+		inner: syntax.Node_ID
+		for i := 0; i < count; i += 1 {
+			part, part_ok := check_at(nodes, kids[i])
+			if !part_ok {
+				return value, .Drop
+			}
+			if part.kind == .Operator {
+				continue
+			}
+			if inner != 0 {
+				return value, .Drop
+			}
+			inner = kids[i]
+		}
+		if inner == 0 {
+			return value, .Drop
+		}
+		current = inner
+	}
+	names_param := false
+	if is_bare {
+		for j := 0; j < len(params); j += 1 {
+			for k := 0; k < params[j].name_count; k += 1 {
+				if params[j].names[k].text == bare_name {
+					names_param = true
+					break
+				}
+			}
+			if names_param {
+				break
+			}
+		}
+	}
+	binding := semantic.Signature_Binding{
+		name = name,
+		type = pattern,
+		type_spelling = type_spelling,
+		has_default = true,
+		default = value.operand,
+		default_nil = value.is_nil || (value.operand.type == 0 && value.operand.constant == 0),
+		default_span = default_node.span,
+		default_name = bare_name,
+		default_bare = is_bare,
+		default_bare_param = names_param,
+		default_spelling = default_text,
+		default_folded = value.folded,
+	}
+	types: [1]semantic.Type_ID
+	bindings := [1]semantic.Signature_Binding{binding}
+	found, sig_error := semantic.check_signature(state.artifact, bindings[:], nil, state.description, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:], types[:])
+	if !check_reported(state, found, sig_error) {
+		return value, .Drop
+	}
+	// Bare identifiers naming parameters and non-constant
+	// compounds take their own shapes and never fill calls;
+	// every other reported failure tombstones so the finding
+	// stays single at the declaration.
+	nil_case := value.is_nil || (value.operand.type == 0 && value.operand.constant == 0)
+	if names_param || (!is_bare && !nil_case && value.operand.constant == 0) {
+		return value, .Drop
+	}
+	if found > 0 {
+		return value, .Tombstone
+	}
+	return value, .Clean
 }
 
 // Builds the procedure type for one non-generic signature: resolved
@@ -224,6 +404,7 @@ check_proc_type :: proc(state: ^Check_State, self: string, scope: semantic.Scope
 		return 0, false
 	}
 	patterns: [32]semantic.Type_ID
+	spellings: [32]string
 	for i in 0..<info.param_count {
 		if info.params[i].types == 0 {
 			return 0, false
@@ -231,6 +412,7 @@ check_proc_type :: proc(state: ^Check_State, self: string, scope: semantic.Scope
 		resolved, resolve_error := resolve_type(state.artifact, scope, state.snapshot, nodes, info.params[i].types, state.description, scratch)
 		if resolve_error == .None && resolved.spec == 0 && resolved.pattern != 0 {
 			patterns[i] = resolved.pattern
+			spellings[i] = check_alias_goal(state, scope, nodes, info.params[i].types, resolved.pattern, resolved.spelling, scratch)
 			continue
 		}
 		if resolve_error == .Undeclared_Name && check_defer_name(state, self, resolved.missing_name) {
@@ -286,7 +468,7 @@ check_proc_type :: proc(state: ^Check_State, self: string, scope: semantic.Scope
 		if info.params[i].default == 0 {
 			continue
 		}
-		check_proc_param_default(state, nodes, params_scope, info.params[i].default, param_symbols[i][:param_counts[i]], scratch)
+		check_proc_param_default(state, nodes, params_scope, info.params[:info.param_count], i, patterns[i], spellings[i], param_symbols[i][:param_counts[i]], scratch)
 		if state.error != .None {
 			return 0, false
 		}
@@ -306,6 +488,14 @@ check_proc_type :: proc(state: ^Check_State, self: string, scope: semantic.Scope
 			resolved.pattern = 0
 		} else if resolve_error != .None || resolved.spec != 0 || resolved.pattern == 0 {
 			return 0, false
+		}
+		if info.result.default != 0 && resolved.pattern != 0 {
+			result_spelling := check_alias_goal(state, params_scope, nodes, info.result.types, resolved.pattern, resolved.spelling, scratch)
+			_, result_reported := check_proc_default_value(state, nodes, params_scope, info.params[:info.param_count], "", resolved.pattern, result_spelling, info.result.default, scratch)
+			_ = result_reported
+			if state.error != .None {
+				return 0, false
+			}
 		}
 		// One shared declaration binds every name to the same
 		// type, so `(a, b: int)` records two results; a bare type
@@ -351,6 +541,14 @@ check_proc_type :: proc(state: ^Check_State, self: string, scope: semantic.Scope
 				resolved.pattern = 0
 			} else if resolve_error != .None || resolved.spec != 0 || resolved.pattern == 0 {
 				return 0, false
+			}
+			if info.results[i].default != 0 && resolved.pattern != 0 {
+				result_spelling := check_alias_goal(state, params_scope, nodes, info.results[i].types, resolved.pattern, resolved.spelling, scratch)
+				_, result_reported := check_proc_default_value(state, nodes, params_scope, info.params[:info.param_count], "", resolved.pattern, result_spelling, info.results[i].default, scratch)
+				_ = result_reported
+				if state.error != .None {
+					return 0, false
+				}
 			}
 			result_span := source.Span{}
 			result_name := ""

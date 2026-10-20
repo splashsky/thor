@@ -92,6 +92,57 @@ signatures_convert_defaults :: proc(t: ^testing.T) {
 }
 
 @(test)
+signatures_check_nil_and_aggregate_defaults :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	int_type := operator_int(t, artifact, true, 0)
+	if int_type == 0 {
+		return
+	}
+	// Nil toward a plain goal reports the convert shape.
+	diagnostics: sig_case
+	nothing := [?]Signature_Binding{{name = "x", type = int_type, has_default = true, default_nil = true, default_spelling = "nil"}}
+	types := [?]Type_ID{0}
+	found, check_error := check_signature(artifact, nothing[:], nil, sig_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:], types[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM017")
+	testing.expect_value(t, diagnostics.messages[0].message, "Cannot convert untyped value 'nil' to 'int' from 'untyped nil'")
+	// Nil toward a pointer goal fits cleanly.
+	reference, _ := artifact_pointer(artifact, int_type)
+	if reference == 0 {
+		return
+	}
+	clean_diagnostics: sig_case
+	clean := [?]Signature_Binding{{name = "p", type = reference, has_default = true, default_nil = true, default_spelling = "nil"}}
+	clean_types := [?]Type_ID{0}
+	clean_found, clean_error := check_signature(artifact, clean[:], nil, sig_description(), scratch, clean_diagnostics.messages[:], clean_diagnostics.labels[:], clean_diagnostics.text[:], clean_types[:])
+	testing.expect_value(t, clean_error, Error.None)
+	testing.expect_value(t, clean_found, 0)
+	// Untyped values toward aggregate goals take the head shape.
+	root, _ := artifact_scope(artifact, 0, .Package)
+	members, _ := artifact_scope(artifact, root, .Block)
+	made, _ := artifact_struct(artifact, members)
+	if made == 0 || members == 0 {
+		return
+	}
+	named, _ := artifact_symbol(artifact, "S", root, .Type_Name, made, false, {})
+	if named == 0 {
+		return
+	}
+	goal_diagnostics: sig_case
+	goal := [?]Signature_Binding{{name = "x", type = made, type_spelling = "S", has_default = true, default = Operand{constant = operator_const(t, artifact, 0, "1")}, default_spelling = "1", default_folded = "1"}}
+	goal_types := [?]Type_ID{0}
+	goal_found, goal_error := check_signature(artifact, goal[:], nil, sig_description(), scratch, goal_diagnostics.messages[:], goal_diagnostics.labels[:], goal_diagnostics.text[:], goal_types[:])
+	testing.expect_value(t, goal_error, Error.None)
+	testing.expect_value(t, goal_found, 1)
+	testing.expect_value(t, goal_diagnostics.messages[0].code, "SEM017")
+	testing.expect_value(t, goal_diagnostics.messages[0].message, "Cannot convert untyped value '1' to 'S' from 'untyped integer'")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
 signatures_reject_parameter_defaults :: proc(t: ^testing.T) {
 	scratch := context.allocator
 	artifact, _ := create_artifact(context.allocator)

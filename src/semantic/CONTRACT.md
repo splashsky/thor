@@ -529,11 +529,14 @@ type per name, and retains nothing.
 
 Signatures check parameter and result bindings with defaults: bare
 identifiers may name anything but another parameter, compound
-defaults must be constant, and every default converts toward its
-binding type with the shared conversion rules, inferring the type
-when the binding leaves it out. Recorded parameter defaults carry
+defaults must be constant, nil converts toward the binding, and
+every default converts toward its binding type with the shared
+conversion rules, inferring the type when the binding leaves it
+out. Untyped failures toward aggregate goals take the reference
+head with no `got` tail. Recorded parameter defaults carry
 the written spelling as pool text alongside the constant for
-candidate signatures. Calling conventions are
+candidate signatures. A zero value marks an invalid default
+callers skip silently. Calling conventions are
 syntax-owned. Signature violations report `SEM017`. Signature
 checking borrows operands and caller diagnostic buffers for the call,
 answers one type per binding with parameters first, and retains
