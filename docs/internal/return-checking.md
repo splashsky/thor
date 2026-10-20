@@ -19,7 +19,11 @@ reports once at the statement without checking pairs
 names its domain (`Expected 2 return values, got 1 (untyped
 integer).`, `got 1 (i32)` for typed values). Multi-valued calls
 expand before counting, so `return two()` for three results reports
-plain `got 2`.
+plain `got 2`. Shared declarations expand before counting too: `->
+(a, b: int)` binds two results, so `return a, b` and `_, _ = foo()`
+check clean while `return 1` reports `Expected 2 return values, got
+1 (untyped integer)`. The procedure type records one symbol per name
+for the same reason, so calls answer both results.
 
 ## Conversion
 

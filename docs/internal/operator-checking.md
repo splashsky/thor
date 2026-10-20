@@ -15,6 +15,22 @@ constant. Violations report `SEM009` (binary) and `SEM010` (unary).
 Typed operands never convert implicitly; untyped operands convert on
 use, never into enums.
 
+## Binary numeric overflow
+
+An untyped number that does not fit the typed side fails with the
+numeric-value head (`Cannot convert numeric value '300' from '300'
+to 'u8' from 'untyped integer'`) at the converting side's span, with
+the bound note for integer goals (worded as the maximum even for the
+minimum: `'i8' is '-128'` for `-200`), the negative note with the
+wrapped `~T(N)` suggestion for negatives toward unsigned goals, and
+head-only for float goals (huge values name the expanded canonical
+digits with the written spelling in the `from` slot). Fractional
+values toward integer goals take the truncation shape with the
+written spelling (`'1.5' truncated to 'i8', got 3.0/2`). Whole floats
+convert clean. The rule covers arithmetic, comparison, remainder,
+and bitwise through the shared unification; shifts keep their own
+count diagnostics.
+
 ## Typed float overflow
 
 A finite exact result that overflows the target width rounds to a
@@ -31,24 +47,43 @@ conversion. Division by zero stays an error in every domain, including
 `transmute(u32)`). `-0.0 + -0.0` stays `-0.0`; `1.0 + -1.0` is `+0.0`.
 NaN never equals, not even itself.
 
+## Conversion direction
+
+Failed conversions always convert toward the typed side, or toward
+the right side when both sides are untyped. The converting side keeps
+its written spelling in the diagnostic head and its own span; typed
+goals take the `got` tail with the canonical fold, except an untyped
+boolean toward a typed integer, which keeps the plain untyped-value
+shape. Typed goals name the declared spelling (`int`, `i64`, `f32`,
+`bool`, `string`), so `x: int = 7; _ = x + "s"` reports
+`Cannot convert '"s"' to 'int' from 'untyped string', got "s"` while
+`x: i64` reports `'i64'`. Bitwise operators convert exactly one string
+side like arithmetic and reject string-against-string with the
+integers-booleans-bit-sets shape.
+
 ## Boolean routing
 
 Booleans participate in unification; they are not rejected up front.
 The routing follows the typedness of each side:
 
 - Both sides boolean: arithmetic reports `Operator '<op>' is only
-  allowed with numeric expressions.`, remainder reports
-  `Operator '%' is only allowed with integers.`, and `==`/`!=` fold
+  allowed with numeric expressions`, remainder reports
+  `Operator '%' is only allowed with integers`, and `==`/`!=` fold
   (`true == b` holds). Ordered comparisons of booleans fail with
-  `Operator '<op>' is not defined between booleans.`
+  `Cannot compare expression. Operator '<op>' not defined between
+  the types 'bool' and 'bool'.` (untyped pairs keep `untyped bool`
+  names; any typed side lends its name to both).
 - Typed boolean with an untyped value: the untyped side converts toward
-  `bool` and the failure names it (`Cannot convert untyped value '1'
-  to 'bool' from 'untyped integer'.`). The reverse direction converts
-  the untyped boolean toward the typed domain (`Cannot convert untyped
+  `bool` and the failure takes the `got` tail (`Cannot convert '1'
+  to 'bool' from 'untyped integer', got 1`). The reverse direction
+  converts the untyped boolean toward the typed domain, with the
+  `got` tail except toward typed integers (`Cannot convert '1' to
+  'f32' from 'untyped bool', got 1`, but `Cannot convert untyped
   value 'true' to 'i32' from 'untyped bool'.`).
-- Untyped boolean with an untyped number: the boolean converts toward
-  the other kind (`... to 'untyped integer' ...`, `... to 'untyped
-  float' ...` for `true % 1.5`).
+- Both sides untyped with a boolean: the left side converts toward
+  the right side's domain (`1 + true` converts `'1'` toward
+  `'untyped bool'`; `true + 1.5` converts `'true'` toward
+  `'untyped float'`).
 - Typed boolean with a typed non-boolean: `Mismatched types in binary
   expression.` (`b + i`, `b % i`).
 
@@ -79,17 +114,20 @@ Every comparison folds byte-wise: first differing byte decides, then
 the shorter prefix sorts first (`"abc" < "abd"` holds,
 `"abc" < "ab"` does not).
 
-Outside concatenation and comparison, strings unify exactly like
-booleans with the `string`/`untyped string` domain names: mixed sides
-convert the untyped side toward the other domain (`"a" + 1` converts
-toward `untyped integer`, `s == 1` converts toward `string`), and typed
-clashes mismatch (`s == i` reports the comparison mismatch, `s % i`
-the binary one). Both-string spellings take the operator's domain
-error: numeric expressions for `-`, integers-only for `%`,
-integers/booleans/bit-sets for `&` and `|`. Shifts convert untyped
-string sides toward `untyped integer`. Converted string values render
-double-quoted (`Cannot convert untyped value '"a"' to 'untyped integer'
-from 'untyped string'.`), including inside `~"a"` and `b == "a"`.
+Outside concatenation and comparison, strings convert toward the
+typed side, or toward the right side when both sides are untyped:
+`1 + "s"` converts `'1'` toward `untyped string`, `"s" + 1` converts
+`'"s"'` toward `untyped integer`, and `s + 7` takes the `got` tail
+(`Cannot convert '7' to 'string' from 'untyped integer', got 7`).
+Typed clashes mismatch (`s == i` reports the comparison mismatch,
+`s % i` the binary one). Both-string spellings take the operator's
+domain error: numeric expressions for `-`, integers-only for `%`,
+integers/booleans/bit-sets for `&` and `|`; exactly one string side
+under `&`/`|` converts like arithmetic instead. Shifts convert
+untyped string sides toward `untyped integer`. Converted string
+values render double-quoted (`Cannot convert untyped value '"a"' to
+'untyped integer' from 'untyped string'.`), including inside `~"a"`
+and `b == "a"`.
 
 `&&` and `||` reject non-booleans with `Operator '&&' is only allowed
 with boolean expressions.` (note *with*, where prefix `!` uses *on*),
@@ -108,9 +146,6 @@ view and a type printer the checker does not have yet:
   'bool' vs 'i32'`. Ours drops the expression and type spellings.
 - `b == i` reference: `Cannot compare expression. Mismatched types
   'bool' and 'i32'.` Ours reports the shared mismatch diagnostic.
-- `b + 1` reference appends `, got 1` to the conversion: `Cannot
-  convert '1' to 'bool' from 'untyped integer', got 1`. Ours uses the
-  shared conversion wording without the restated value.
 - Shift amount errors quote the driver count spelling
   (`Shift amount '2000' must be <= 1024`, `Shift amount 'k' must be
   an unsigned integer`, `Shifted operand 's' must be an integer`),
@@ -120,8 +155,15 @@ view and a type printer the checker does not have yet:
 - Unary `-`/`+` on booleans name the value (`Operator '-' is not
   allowed with 'true'`). Ours uses the shared numeric-expressions
   wording under `SEM010`.
-- `!5` matches exactly: `Operator '!' is only allowed on boolean
-  expressions.`
+- Operator-guard messages carry no trailing period, matching the
+  reference (`Operator '-' is only allowed with numeric
+  expressions`, `Division by zero not allowed`, `Operator '&' is
+  only allowed with integers, booleans, or bit sets`).
+- `!` over an integer operand appends the reference suggestion
+  notes (`Did you mean ... '<spelling> == 0'`, the `~` hint);
+  other operand kinds keep the head alone. Unary diagnostics
+  locate the whole operand span where the reference points at the
+  operator.
 
 ## Intentional strictness
 
@@ -134,12 +176,247 @@ identical reference runs, so our checker deterministically
 range-checks fractional binary counts and notes the instability;
 single-construct probes are stable and byte-exact.
 
+## Comparison mismatches
+
+Typed clashes under any comparison operator report the comparison
+wording with both operand domains across the whole binary
+(`Cannot compare expression. Mismatched types 'string' and
+'int'.`). Arithmetic, remainder, bitwise, and logical name the
+written expression with both domains at the operator span
+(`Mismatched types in binary expression 's % x' : 'string' vs
+'int'` at a point at the operator), keeping the plain wording
+only when a spelling is missing. Aggregate and nominal operands
+convert an untyped side
+toward the named goal (`Cannot convert untyped value '1' to 'S'
+from 'untyped integer'`, goals `S`, `E`, `map[string]int`,
+`^int`, `[]int` rendered through the member renderer) at the
+converting span, and every other valid typed pairing with an
+aggregate or enum side mismatches in the caller's style
+(`Mismatched types in binary expression 'm + i' :
+'map[string]int' vs 'int'`, `Cannot compare expression.
+Mismatched types 'S' and 'bool'.`). Known deltas: transparent
+array arithmetic (`a + 1` builds clean in the reference) and
+distinct transparency (`d + 1` builds clean) are type-system
+gaps, not diagnostics; enum string goals
+omit the member suggestions; shift-operand failures keep our
+whole-operand span.
+
+## Nil comparisons
+
+Probed against `odin` dev-2026-10-nightly:84bc3fc (96 `nil`
+files under `/tmp/nilprobe`). The driver keeps `nil` as an
+untyped marker with no operand, so comparisons with a `nil`
+side route through `check_nil_comparison`, which builds the
+`Untyped_Nil` side directly and classifies only the live side;
+every other operator with a `nil` side keeps the silent
+poison. `nil` against `nil` never compares, for equality and
+ordered operators alike, at the whole comparison (`Cannot
+compare expression. Type 'untyped nil' is not simply
+comparable, so operator '==' is not defined for it.`).
+Equality against a nilable goal (pointers, multi-pointers,
+procedures, maps, slices, enums, bit sets, unions, distinct
+bindings unwrapped to those) checks clean with no folding;
+against any other goal it converts the nil spelling toward
+the goal at the nil span (`Cannot convert untyped value 'nil'
+to 'int' from 'untyped nil'`), naming distinct goals by their
+declared name (`'I'`) and untyped goals by their domain
+(`'untyped integer'`). Ordered operators never order against
+`nil`: a nilable goal names `nil` at the whole comparison,
+except slices and maps on the right of the operator, which
+name the goal itself (`Type '[]int' ...`,
+`Type 'map[string]int' ...`); `nil` on the left always names
+`nil`. Non-nilable goals convert at the nil span exactly like
+equality. Clean equality answers the boolean type and flows
+into outer expressions. The comparison predicate stays
+separate from the call `goal_is_nilable` because calls convert
+`nil` toward union goals through their own path.
+
+Non-comparison operators with a `nil` side check in
+`check_nil_binary`, which builds the nil side the same way
+and classifies only the live side. Both-`nil` keeps the
+numeric-only shape at a point at the operator. A typed live
+side converts `nil` toward its goal at the nil span (`to
+'int'`, `'bool'`, `'string'`, `'S'`, `'D'`, `'[3]int'`);
+a goal that accepts `nil` (pointers, procedures, maps,
+slices, enums, bit sets, unions, via the shared nilable
+predicate) mismatches in the binary style at a point at the
+operator (`'p + nil' : '^int' vs 'untyped nil'`). An
+untyped live side converts toward the right side at the
+left span, in either order (`'1'` to `'untyped nil'`,
+`'nil'` to `'untyped integer'`). Shifts aim a nil count
+at the untyped-integer count goal instead of the base type;
+a nil shift base checks only the count, since the reference
+reports count problems before base problems (a valid count
+reports nothing). Tests: one operator pin (typed and
+untyped converts both orders, nilable mismatch, both-`nil`,
+shift count and base) and five driver pins (int convert,
+pointer mismatch, both-`nil`, shift count and base).
+
+Unary operators over `nil` check in `check_nil_unary`,
+which reports directly from the operator and the spelling
+at a point at the operator: `-nil` and `+nil` name the
+spelling in the not-allowed shape, `!nil` keeps the
+boolean-only shape, and `~nil` keeps the
+integers-booleans-bitsets shape. Address (`&nil`) already
+diagnosed through its own checker; dereference (`^nil`,
+`'nil' used as a type when not a type`) stays with the
+deref box. Tests: one operator pin (signs,
+boolean-only, complement) and four driver pins (negation,
+logical not, complement, address).
+
+Out of scope (recorded, not implemented): `any`, `cstring`,
+`typeid`, and `[dynamic]` have no thor type yet, so their
+nil comparisons cannot reach the comparator (reference: `any`
+and union equality clean, `cstring < nil` clean,
+`typeid < nil` takes the pairwise shape after silent
+conversion). Procedure and bit-set
+variables flow since their signatures resolve (see below);
+the nil matrix pins their shapes with constructed sides in
+`operators_compare_nil_matrix`, and declared variables are
+covered end to end.
+
+## Same-type aggregate comparisons
+
+Same-canonical-type pairs check in `check_same_aggregate`
+before unification; mixed types keep the established
+mismatch paths. Slices and maps are never simply comparable:
+equality and order both report the incomparable shape at the
+whole comparison (`Type '[]int' is not simply comparable, so
+operator '==' is not defined for it.`), naming distinct
+slices and maps by their declared name (`'D'`). Pointers
+(including multi-pointers and distinct bindings to them)
+order cleanly with no folding. Structs, unions, procedures,
+and fixed arrays take the pairwise ordered shape at the whole
+comparison with nominal names (`Operator '<' not defined
+between the types 'S' and 'S'.`, `'Value'`, `'P'`;
+anonymous arrays fall back to the structural rendering
+`'[2]int'`). Bit sets conclude cleanly for equality and
+order alike, answering the boolean type with no folding.
+Integer-base distinct values order like their base,
+folding constant sides and answering the boolean type
+otherwise. Equality between same-type pointers, structs,
+unions, procedures, arrays, and distinct values keeps the
+established clean fold. Out of scope: non-integer-base
+distinct pairs and aliased goals keep the legacy paths.
+
+## Procedure types
+
+Procedure signatures resolve in `resolve_proc_type`
+(`src/driver/resolve.odin`): the convention records opaquely,
+every parameter and result type resolves recursively with
+results in the parameter scope, minted scopes hold a variable
+symbol per name, and defaults never evaluate. Generic
+signatures, where clauses, and tags stay outside; any
+unresolvable part fails so the caller defers or reports. A
+bodyless `P :: proc(x: int)` therefore declares a `Type_Name`
+exactly like a struct or union alias, and annotations,
+aliases, parameters, and results all flow through the same
+path — procedure literals with bodies keep the existing
+value path untouched. Separately declared identical
+signatures are mutually assignable and comparable
+(`_ = g == h` checks clean); procedure types compare
+structurally over parameter/result shapes plus the
+normalized calling convention (`proc` and `proc "odin"`
+match, `"c"` stays distinct), while distinct bindings stay
+opaque. Pairwise and mismatch shapes name each side
+separately (`'P' and 'Q'`), and conversion goals render
+nominally (`to 'P'`) with structural fallback for anonymous
+types. Declared procedure variables flow everywhere values
+do: equality, ordering, calls with argument checking
+(`p(1.5)` truncates at the argument), and `nil`
+comparisons. Out of scope: the convention-mismatch notes
+(`Expected "cdecl", got "odin"`) that follow the reference
+assign line and generic signature annotations.
+Tests: four resolver pins (simple/results/undeclared-param/
+poly signatures), one structural-identity pin (renames,
+widths, conventions, distinct opacity), and five driver
+pins (alias clean, `'P'` conversion, call truncation,
+same-signature clean, convention mismatch).
+
+## Bit sets
+
+Bit-set element domains resolve in `resolve_bit_set_type`
+(`src/driver/resolve.odin`): the parameter holder carries
+the domain alone or the domain plus an explicit backing
+behind its separator, while range domains keep the
+unchecked path. The domain must name a declared enum type
+and the backing a sized integer type; either failure
+defers or reports through the caller. Widths measure
+against the caller's explicit target description — never
+the compiler host — with transient bigint temporaries on
+the caller's scratch; both travel in the resolver state
+(`resolve_type` and `resolve_pattern` take them, threaded
+from the check state or body walker at every call site). A
+bodyless `S :: bit_set[E]` therefore declares a `Type_Name`
+exactly like any other alias, and annotations, aliases,
+parameters, and results all flow through the same path.
+Conversion goals and mismatch pairs render structurally
+(`to 'bit_set[E]'`, `'bit_set[E]' and 'bit_set[F]'`, with
+`; backing` spelled out when present) even through
+aliases, unlike every other nominal goal; identity compares
+element, underlying, and width. Untyped values convert
+toward that goal at the converting span (`'1'` from
+`untyped integer`, `'1.5'` from `untyped float`); typed
+outsiders mismatch in the caller's style. Same-typed sets
+compare cleanly for equality and order; `nil` equality
+answers bool since bit sets accept `nil`, and ordered
+`nil` keeps the established uncomparable shape.
+Arithmetic over two bit sets keeps the legacy undefined
+shape: set operations belong to a later box. Out of scope:
+range domains, bit-set constant folding, oversized
+backings (pinned only at the construction seam, not the
+resolver), and `nil` initialization of bit-set variables.
+Tests: five resolver pins (domain, undeclared domain,
+backing, undeclared backing, non-enum domain), one
+operator pin (int/float converts, two mismatch shapes,
+equality and order clean, backed rendering and mixed
+mismatch), and five driver pins (convert, mismatch,
+same-type clean, `nil` clean, backed convert).
+
 ## Tests
 
-Twenty-two operator tests pin untyped folding, typed conversion,
+Forty-nine operator tests pin untyped folding, typed conversion,
 division by zero, checked shift counts, bitwise and complement shapes,
 exact float folding (including overflow to infinity and NaN payloads),
 cross-domain comparison, enum domains, unary shapes, boolean logic,
 bad shapes, the four boolean-routing partitions, string concatenation
-and comparison, string remainder/bitwise/logical routing, and string
-unary/shift shapes.
+and comparison, string remainder/bitwise/logical routing, string
+unary/shift shapes, the conversion-direction rule (untyped-left,
+typed-goal `got` tails, integer-goal boolean plain shape, and
+exactly-one-string bitwise conversion with operand spans), numeric
+overflow (bound/negative/suggestion notes, truncation, float
+head-only), comparison mismatches (domain names, ordered-bool
+operator shape, whole-binary spans), binary mismatches
+(written-expression shape at an operator point), and
+aggregate-goal conversions (nominal goal names, converting
+spans, typed-pair mismatches in caller style), and the nil
+comparison matrix (both-`nil`, nilable equality in both
+orders, conversions toward typed and untyped goals, ordered
+nil-naming, slice/map goal-naming with the nil-left
+asymmetry, and fail-closed invalid operators), and same-type
+aggregate comparisons (pointer ordering, slice/map
+incomparability with distinct naming, nominal pairwise
+shapes, distinct folding, mixed-type fallthrough, and the
+numeric-path guard), and bit-set comparisons (structural
+goal rendering, int/float converts, structural mismatch
+names, typed-outsider mismatches, and clean equality and
+order), nil arithmetic (typed and untyped converts in
+both orders, nilable binary mismatches, both-`nil`
+numeric-only, and shift-count goals), and nil unary
+(signs, boolean-only, and complement shapes at operator
+points).
+
+Float shift counts are split by stability. A typed float count answers the
+unsigned-integer shape at the count's span (pinned). Untyped float-literal
+counts are nondeterministic in the reference itself: repeated `odin check`
+runs of identical files flip between the bound shape, the truncation shape,
+and (for whole values) clean. Nothing pins that ground: no corpus case and
+no driver test may cover untyped float shift counts. Thor stays
+deterministic (bound shape for non-whole literals, clean for whole ones)
+without pinning it.
+
+Unary signs over bit sets name the written operand spelling in the
+not-allowed shape (`SEM010`, point at the operator, no correction);
+complement over sets stays clean. Mixed-domain sets mismatch in the
+caller's style under every operator (binary point, compare whole
+range); unprovable pairings keep the legacy undefined shape.

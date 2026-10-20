@@ -35,28 +35,97 @@ Constant casts fold (`cast(i32)300` is usable as an array count, and
 typed constants fold too, both probed through `when` and count
 positions). Value diagnostics quote canonical text for constants and
 the bare word value otherwise: `Cannot cast '300' as 'u8' from
-'untyped integer'.` versus `Cannot cast value as 'int' from 'the
-operand type'.`
+'untyped integer'` versus `Cannot cast value as 'int' from 'the
+operand type'`.
+
+## Conversion calls
+
+`T(v)` calls where `T` is a builtin type name or a non-procedure
+nominal check through the same cast (`check_conversion_call` in
+`src/driver/generic.odin`, arity heads in `check_conversion_arity`).
+Heads never carry a trailing period and quote the written source
+value (`u8(200 + 200)` fails naming `'200 + 200'`, `u8(F)` naming
+`'F'`), while notes quote canonical texts. Goal types render
+nominally (`MyInt`, `Color`, `P`), aliases resolved (`A` renders
+`int`).
+
+Arity verdicts precede evaluation: extra arguments (`Too many
+arguments in conversion to 'u8'`) and missing ones (`Missing
+argument in conversion to 'u8'`) report at the whole call, mixed
+positional and named arguments (`Mixture ...`) at the first
+divergent argument, and a lone `field = value` at the whole call
+before its value still evaluates (so `u8(v = nosuch)` reports both).
+Single values gate void calls through the compound value-use shape
+(`'noret()' used as a value`) and multi-result calls through the
+N-valued shape at the value span, then convert and answer the goal
+type with any folded constant.
+
+The note matrix, probed case by case: overflow carries the cannot
+note plus the violated bound worded as the maximum even for the
+minimum (`i8(-300)` notes `'-128'`); unsigned goals with negative
+constants carry the negative note instead of any bound, plus the
+wrapped suggestion when the magnitude sits below the maximum
+(`~u8(0)` for `-1`, `~u8(4)` for `-5`, silent for `-255` and
+beyond); fractional rationals carry the truncation note with no
+bound (`7.0/2`), while whole pairs (`1500/1` from `1.5e3`) carry it
+with the reduced integer plus the integer notes (`1500` plus the
+maximum); non-integer goals carry the cannot note quoting the
+rendered fraction (`'5.0/2'`, `'3'` for whole); enums never carry
+bound, negative, or suggestion notes; non-constant sides stay
+head-only. Shadowing locals win over builtins (`u8 := 5` then
+`u8(3)` reports the non-procedure callee shape, byte-exact).
 
 ## Transmutes
 
 Both sides need sizes from explicit extents, with language-ABI
-fat-pointer headers derived from the target pointer width for strings
-and slices (two pointers) and maps (one pointer); procedures have no
-agreed size and fail. Mismatches fail naming both byte counts
-(`Transmuted types must have equal size, got 4 vs 8 bytes.`), untyped
-values fail outright, and results never fold even for constants, which
+fat-pointer headers derived from the target pointer width for strings,
+slices, and `any` (two pointers) and maps, cstrings, and typeids (one
+pointer); procedures have no agreed size and fail. Mismatches fail in
+the reference spelling naming the written operand, the goal, and both
+byte counts (`Cannot transmute 'v' to 'i64', 16 vs 8 bytes`, no
+trailing period), untyped values fail with `Cannot transmute untyped
+expression: 'v'`, and results never fold even for constants, which
 the reference confirms by rejecting transmutes in `when` conditions.
+
+Driver `transmute` and explicit-`cast` expressions check through
+`check_cast_expr` (`src/driver/select.odin`): the goal resolves as a
+type expression (undeclared names report `Undeclared name: T` through
+the use checker and poison), the operand evaluates, and the semantic
+checker runs at the operand span with the operand source text. Nil
+casts route to `check_cast_nil` (nilable goals conclude cleanly,
+others fail head-only); nil transmutes take the untyped shape.
+Transmute extents build from the injected target description (fixed
+language widths, pointer size from the target pointer width, which
+the request gate requires). Findings poison the result. Transmutes
+*to* `any`/`cstring`/`typeid` goals are sized but unprobed against
+the reference. Type-call conversions (`T(v)`) do check through
+`check_conversion_call`: a `cstring` value converts toward `string`
+answering the goal, while a `string` toward `cstring` fails in the
+cannot shape. Untyped string constants toward `cstring` goals
+convert cleanly (`cast(cstring)"hi"`); bound notes need a numeric
+source, so strings toward integer goals take the cannot note alone.
+`any` sources convert only toward `any` goals (identity through the
+same-type rule); every other goal fails head-only naming the source
+`any` (`Cannot cast 'a' as 'string' from 'any'`), through both the
+`cast` expression and conversion-call forms. The `typeid_of` builtin
+takes exactly one type argument and answers the `typeid` type (driver
+`check_typeid_of_call`): value arguments report `Expected a type for
+'typeid_of'` at the argument span, other arities report at the closing
+parenthesis byte, and undeclared names take the ordinary undeclared
+shape. Same-type goals conclude cleanly (including aliases, which
+canonicalize away); distinct types convert explicitly with their base
+in both directions, while distinct-to-distinct across different names
+stays rejected.
 
 ## Deliberate diagnostic deltas
 
 Severity, location, and failure partitions match the reference in every
-probed case. Wording differs where the reference quotes expression
-source text, which the checker does not carry: values render
-canonically (`'7.9'` for a `7.9` literal arrives as `'79/10'`, and a
-negated literal loses its parentheses), non-constant values render as
-the bare word value, and type spellings fall back to `the operand
-type` outside builtins. Conversion tails are dropped throughout. NaN
+probed case. Explicit-cast values still render canonically (a `7.9`
+literal arrives as `'79/10'`, and a negated literal loses its
+parentheses), non-constant values render as the bare word value, and
+type spellings fall back to `the operand type` outside builtins and
+nominals; conversion calls quote the written source value instead.
+Conversion tails are dropped throughout. NaN
 and infinities render as `NaN`, `Inf`, and `-Inf` in value slots.
 
 The structural type system cannot tell `uint` from `uintptr`, so
@@ -66,8 +135,26 @@ deviation; rejecting valid `uintptr` casts would break far more real
 code, and the spelled builtins (`int` versus `i64`) still route
 exactly.
 
+Typed float-bits constants that truncate toward an integer goal carry
+our exact decimal expansion in the note; the reference prints
+unrelated text there (probed on `H : f32 : 1e30`), so this shape stays
+a delta. Typed procedure, pointer, and other values as conversion
+arguments keep the operand-type domain; composite conversions
+(`[4]int(...)`), type values in argument position, and spread
+arguments keep their existing (unchecked or parser-level) shapes.
+
 ## Tests
 
-Five cast tests pin integer representability, float rounding and
-overflow, boolean/string/enum rules, pointer/uintptr routing, and
-transmute sizes without folding.
+Ten cast tests pin integer representability, float rounding and
+overflow, boolean/string/enum rules, pointer/uintptr routing,
+transmute sizes without folding, the reference transmute spelling
+shape, new-kind transmute sizes (`any` at sixteen bytes, `cstring`
+and `typeid` at eight), conversion arity heads, the integer note
+matrix with the suggestion boundary, and truncation forms. The
+`casts_cstring_string_pair` extension pins untyped-string toward
+`cstring` conversion; `casts_nil_goals` pins nil-goal acceptance and
+the head-only failure. Twelve driver tests pin the expression forms
+end to end (string/cstring/numeric/same-type/nil-pointer cleans;
+string/fraction/bool/overflow/cstring/nil rejects with notes;
+undeclared goals; same-size transmute cleans with size and untyped
+rejects), with seventeen corpus regressions.

@@ -16,11 +16,18 @@ the absent trailing periods.
 Values arrive with the driver-rendered source spelling (quoted into
 diagnostics), the folded-constant spelling placed after `got`
 (reusing the source spelling when empty), the bare-identifier name
-when the value is one, and a poisoned flag marking values whose own
-checking already reported. Poisoned values suppress follow-ons:
-silence in variable and assignment positions, `Invalid declaration
-value 's + 1'` in constant position. The declared type still answers
-through `types_out` for poisoned values with a declared type.
+when the value is one, a poisoned flag marking values whose own
+checking already reported, and an only-undeclared flag marking
+poisoned values whose evaluation reported only undeclared names
+starting at the value's own position (or a bare use that still does
+not resolve). Poisoned values suppress follow-ons: silence in
+variable and assignment positions, and silence in constant position
+when only-undeclared holds; anything else keeps `Invalid
+declaration value 's + 1'`. A leading undeclared name means the
+value never got off the ground, while a trailing one leaves a valid
+prefix behind so the composition itself stays invalid. The declared
+type still answers through `types_out` for poisoned values with a
+declared type.
 
 ## Arity
 
@@ -97,18 +104,22 @@ in truncation display (`got 1`, `got 3.0/2`). Rationals are always
 reduced fractional forms in this model, so a whole float that the
 driver reduces to an integer checks as one. Type spellings fall back
 to `the operand type` outside builtins. The numeric-overflow detail
-folds into the message after a newline. Sibling value-position
+travels as a note after the head, like the cast and operator
+shapes. Sibling value-position
 slices are byte-exact under shared `-json-errors` probes
 (`/tmp/refconv3`–`/tmp/refconv11`, `/tmp/refgrp/w1`–`/tmp/refgrp/w3`):
 untyped failures take the `got` shape with no site tail, integer
 overflow takes the numeric shape with the folded value first and the
-source spelling second, enum goals and untyped bools toward integer
-goals take the legacy shape quoting the source spelling, and typed
-mismatches take the `Cannot assign` shape with the position tail.
+source spelling second (a negative value toward an unsigned goal
+takes the negative note with the wrapped `~T(N)` suggestion when
+it sits below the maximum instead), enum goals and untyped bools
+toward integer goals take the legacy shape quoting the source
+spelling, and typed mismatches take the `Cannot assign` shape
+with the position tail.
 
 ## Tests
 
-Nineteen declaration tests pin count matching with expanded
+Twenty declaration tests pin count matching with expanded
 follow-ups, default inference, typed conversion, zero
 initialization, constant requirements, immutability, plain
 conversion, arithmetic/bitwise compounds, shift compounds with
@@ -116,5 +127,6 @@ shared operator diagnostics, string compounds, malformed forms,
 position tails with the constant name-site note, constant spellings
 with numeric bounds, poisoned-value suppression,
 conversion-before-domain compounds, enum mismatches quoting source
-spellings, and bool values toward integer goals with the legacy
-shape.
+spellings, bool values toward integer goals with the legacy
+shape, and negative values toward unsigned goals with the
+negative and suggestion wording.

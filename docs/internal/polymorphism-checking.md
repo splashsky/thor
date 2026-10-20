@@ -119,8 +119,10 @@ cannot travel in diagnostic notes (notes must be non-empty), so
 they are skipped in structured rendering. Rune literals arrive as
 integers and infer `int` instead of `rune`. Nil has no constant
 model, so nil inference and its two declaration-adjacent
-diagnostics stay deferred. `$N` length variables (no artifact
-encoding yet), generic bodies, recursion cycles beyond plain
+diagnostics stay deferred. `$N` length variables encode
+driver-side with no artifact kind (`[0]` placeholders plus per-slot
+dependencies, bound at calls; see the progress log), generic bodies,
+recursion cycles beyond plain
 re-instantiation, and polymorphic procedure groups stay open.
 Concrete array-length enforcement probed clean for matching
 lengths, plain-pattern conflicts, and specialization conflicts.

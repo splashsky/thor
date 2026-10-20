@@ -20,7 +20,10 @@ members winning (`o.a` finds the embedded field, `o.inner` the field
 itself); duplicate promoted names are a declaration error in the
 reference, so selection deterministically takes the first edge. The
 result type is the field symbol's recorded type; there are no constant
-results yet since composite values do not exist.
+results yet since composite values do not exist. Procedure bases take
+the declared-by shape instead (`'S' is not declared by 'p'` at the
+whole selector span, `SEM011`), since procedures carry no selectable
+fields.
 
 The `external` flag carries cross-package selection: private fields
 stay visible inside their own artifact and hide from outside it, which
