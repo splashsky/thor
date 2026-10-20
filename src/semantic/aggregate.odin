@@ -1975,6 +1975,257 @@ check_composite_scalar :: proc(artifact: Artifact, goal: Type_ID, head_spelling:
 // reports at the first excess value span, too few at the closing
 // brace. Composite violations report `SEM027`. Borrows caller
 // diagnostic buffers for the call and retains nothing.
+// Checks one bit-set literal entry toward the element type:
+// typed values must match the element exactly, untyped values
+// convert through the shared composite entry, and integer
+// constants over range-form sets must sit inside the recorded
+// bounds. Range and keyed entries never reach here: the driver
+// rejects them first. Duplicates stay clean. Bit-set violations
+// report `SEM027`. Borrows caller diagnostic buffers for the
+// call and retains nothing.
+@(require_results)
+check_bit_set_value :: proc(artifact: Artifact, bitset, elem: Type_ID, elem_spelling, value_spelling, value_folded, value_type_spelling: string, value: Operand, span: source.Span, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	side, side_error := classify(artifact, value, description)
+	if side_error != .None {
+		return 0, side_error
+	}
+	if side.type != 0 {
+		equal, equal_error := types_equal(artifact, side.type, elem)
+		if equal_error != .None {
+			return 0, equal_error
+		}
+		if !equal {
+			state := name_check_state{messages = messages, labels = labels, text = text}
+			emit_bit_set_assign(&state, span, value_spelling, value_type_spelling, elem_spelling)
+			return drained(&state)
+		}
+	} else {
+		found, convert_error := check_composite_value(artifact, elem, value, span, value_spelling, value_folded, elem_spelling, "", description, scratch, messages, labels, text)
+		if convert_error != .None {
+			return found, convert_error
+		}
+		if found > 0 {
+			return found, .None
+		}
+	}
+	return check_bit_set_bounds(artifact, bitset, side, value_spelling, value_folded, span, scratch, messages, labels, text)
+}
+
+// Reports one keyed entry in a bit-set literal: designators never
+// belong there. Bit-set violations report `SEM027`. Borrows caller
+// diagnostic buffers for the call and retains nothing.
+@(require_results)
+check_bit_set_keyed :: proc(span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	message, message_ok := compose_message(&state, "'field = value' in a bit_set literal is not allowed", "", "")
+	if !message_ok {
+		state.exhausted = true
+		return drained(&state)
+	}
+	append_message(&state, diagnostic.Message{"SEM027", .Error, span, message, nil, nil, "List plain values instead."})
+	return drained(&state)
+}
+
+// Reports one range entry in a bit-set literal, quoting the
+// operator spelling. Bit-set violations report `SEM027`. Borrows
+// caller diagnostic buffers for the call and retains nothing.
+@(require_results)
+check_bit_set_operator :: proc(op: string, span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	message, message_ok := compose_message(&state, "Unknown operator '", op, "'")
+	if !message_ok {
+		state.exhausted = true
+		return drained(&state)
+	}
+	append_message(&state, diagnostic.Message{"SEM027", .Error, span, message, nil, nil, "List plain values instead."})
+	return drained(&state)
+}
+
+// Reports one `nil` entry in a bit-set literal: with no goal
+// type the nil has nothing to convert toward. Bit-set violations
+// report `SEM027`. Borrows caller diagnostic buffers for the call
+// and retains nothing.
+@(require_results)
+check_bit_set_nil :: proc(spelling, goal: string, span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	message, message_ok := compose_convert(&state, spelling, goal, "untyped nil")
+	if !message_ok {
+		state.exhausted = true
+		return drained(&state)
+	}
+	append_message(&state, diagnostic.Message{"SEM027", .Error, span, message, nil, nil, "Use a value of the element type."})
+	return drained(&state)
+}
+
+// Checks one converted entry constant against its range-form
+// bit-set bounds: non-constant values and enum-form sets stay
+// clean, while out-of-range integer constants report with the
+// written spelling, the folded value, and the inclusive display
+// range. Unreadable bounds keep the unchecked path. Bit-set
+// violations report `SEM027`. Borrows caller diagnostic buffers
+// for the call and retains nothing.
+@(require_results)
+check_bit_set_bounds :: proc(artifact: Artifact, bitset: Type_ID, side: Side, spelling, folded: string, span: source.Span, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	if side.constant == 0 {
+		return drained(&state)
+	}
+	info, info_error := constant_info(artifact, side.constant)
+	if info_error != .None {
+		return state.diagnostics, info_error
+	}
+	if info.kind != .Integer {
+		return drained(&state)
+	}
+	value, value_error := constant_text(artifact, side.constant)
+	if value_error != .None {
+		return state.diagnostics, value_error
+	}
+	lower, upper, exclusive, range_ok := bit_set_range(artifact, bitset)
+	if !range_ok {
+		return drained(&state)
+	}
+	low, low_error := constant_text(artifact, lower)
+	if low_error != .None {
+		return state.diagnostics, low_error
+	}
+	high, high_error := constant_text(artifact, upper)
+	if high_error != .None {
+		return state.diagnostics, high_error
+	}
+	top := high
+	room: []u8
+	// Function-scoped delete: Odin defers run at scope exit, so a
+	// block-scoped delete would free the room while `top` still
+	// aliases it below.
+	defer if room != nil {
+		delete(room, scratch)
+	}
+	if exclusive {
+		room = make([]u8, len(high) + 8, scratch)
+		if room == nil {
+			return 0, .Allocation_Failed
+		}
+		// Scratch-owned: the difference escapes into the composed
+		// message and lives as long as the caller's diagnostics,
+		// like composed text.
+		decremented, sub_error := const_sub(high, "1", room, scratch)
+		if sub_error != .None {
+			return drained(&state)
+		}
+		top = decremented
+	}
+	low_order, cmp_low_error := const_cmp(value, low, scratch)
+	if cmp_low_error != .None {
+		return drained(&state)
+	}
+	high_order, cmp_error := const_cmp(value, top, scratch)
+	if cmp_error != .None {
+		return drained(&state)
+	}
+	if low_order >= 0 && high_order <= 0 {
+		return drained(&state)
+	}
+	emit_bit_set_bounds(&state, span, spelling, fold_or_spelling(folded, spelling), low, top)
+	return drained(&state)
+}
+
+// Answers one range-form bit set's bound constants with its
+// exclusivity. Enum-form sets and broken links answer unhappy.
+@(private="package", require_results)
+bit_set_range :: proc(artifact: Artifact, bitset: Type_ID) -> (lower, upper: Constant_ID, exclusive: bool, ok: bool) {
+	data, data_error := artifact_data(artifact)
+	if data_error != .None {
+		return 0, 0, false, false
+	}
+	for row in data.bit_ranges {
+		if row.owner == bitset {
+			return row.lower, row.upper, row.exclusive, true
+		}
+	}
+	return 0, 0, false, false
+}
+
+@(private="package")
+emit_bit_set_assign :: proc(state: ^name_check_state, span: source.Span, spelling, source, goal: string) {
+	message, message_ok := compose_bit_set_assign(state, spelling, source, goal)
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM027", .Error, span, message, nil, nil, "Use a value of the element type."})
+}
+
+@(private="package", require_results)
+compose_bit_set_assign :: proc(state: ^name_check_state, spelling, source, goal: string) -> (string, bool) {
+	before := "Cannot assign value '"
+	middle := "' of type '"
+	between := "' to '"
+	after := "' in a bit_set literal"
+	need := len(before) + len(spelling) + len(middle) + len(source) + len(between) + len(goal) + len(after)
+	if state.text_used + need > len(state.text) {
+		return "", false
+	}
+	at := state.text_used
+	copy(state.text[at:], before)
+	at += len(before)
+	copy(state.text[at:], spelling)
+	at += len(spelling)
+	copy(state.text[at:], middle)
+	at += len(middle)
+	copy(state.text[at:], source)
+	at += len(source)
+	copy(state.text[at:], between)
+	at += len(between)
+	copy(state.text[at:], goal)
+	at += len(goal)
+	copy(state.text[at:], after)
+	at += len(after)
+	state.text_used = at
+	return string(state.text[at - need:at]), true
+}
+
+@(private="package")
+emit_bit_set_bounds :: proc(state: ^name_check_state, span: source.Span, spelling, folded, low, high: string) {
+	message, message_ok := compose_bit_set_bounds(state, spelling, folded, low, high)
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM027", .Error, span, message, nil, nil, "Use a value inside the bit-set range."})
+}
+
+@(private="package", require_results)
+compose_bit_set_bounds :: proc(state: ^name_check_state, spelling, folded, low, high: string) -> (string, bool) {
+	before := "Bit field value out of bounds, "
+	middle := " ("
+	between := ") not in the range "
+	mid := " .. "
+	need := len(before) + len(spelling) + len(middle) + len(folded) + len(between) + len(low) + len(mid) + len(high)
+	if state.text_used + need > len(state.text) {
+		return "", false
+	}
+	at := state.text_used
+	copy(state.text[at:], before)
+	at += len(before)
+	copy(state.text[at:], spelling)
+	at += len(spelling)
+	copy(state.text[at:], middle)
+	at += len(middle)
+	copy(state.text[at:], folded)
+	at += len(folded)
+	copy(state.text[at:], between)
+	at += len(between)
+	copy(state.text[at:], low)
+	at += len(low)
+	copy(state.text[at:], mid)
+	at += len(mid)
+	copy(state.text[at:], high)
+	at += len(high)
+	state.text_used = at
+	return string(state.text[at - need:at]), true
+}
+
 @(require_results)
 check_composite_arity :: proc(expected, got: int, span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
 	state := name_check_state{messages = messages, labels = labels, text = text}

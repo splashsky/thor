@@ -247,6 +247,33 @@ check_assign :: proc(artifact: Artifact, targets: []Assign_Target, values: []Dec
 	}
 	siblings: Sibling_Failure
 	for i in 0..<bound {
+		if is_blank(targets[i].name) {
+			// Blank targets discard: untyped values fit without a
+			// goal type, so only the shared sibling guards, the
+			// compound-operator blank, and untyped nil report.
+			// This precedes the type check since blank targets
+			// carry no type for untyped values. Invalid-type
+			// values stay silent here: they already reported
+			// through evaluation (and `_ = int` is clean in the
+			// reference), unlike non-blank targets which take
+			// the assign-a-type follow-up.
+			if sibling_suppressed(siblings, values[i].span, i) {
+				continue
+			}
+			if values[i].poisoned {
+				note_sibling_failure(&siblings, values[i].span, i)
+				continue
+			}
+			if op != .None {
+				emit_blank_target(&state, targets[i].span)
+				continue
+			}
+			if values[i].is_nil {
+				emit_blank_nil(&state, values[i].span)
+				continue
+			}
+			continue
+		}
 		if targets[i].type == 0 {
 			return state.diagnostics, .Unresolved
 		}
@@ -1256,6 +1283,32 @@ emit_immutable :: proc(state: ^name_check_state, span: source.Span, name: string
 		return
 	}
 	append_message(state, diagnostic.Message{"SEM016", .Error, span, message, nil, nil, "Declare the target mutable to assign to it."})
+}
+
+// Reports a compound assignment to `_`: the blank discards and is
+// never a value. Shares the blank-use rule with value uses under
+// SEM025.
+@(private="package")
+emit_blank_target :: proc(state: ^name_check_state, span: source.Span) {
+	message, message_ok := compose_message(state, "'_' cannot be used as a value", "", "")
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM025", .Error, span, message, nil, nil, "Name a declared value instead of '_'."})
+}
+
+// Reports untyped `nil` assigned to `_`: with no goal type the nil
+// has nothing to convert toward. Assignment violations report
+// SEM016.
+@(private="package")
+emit_blank_nil :: proc(state: ^name_check_state, span: source.Span) {
+	message, message_ok := compose_message(state, "Use of untyped nil in assignment to '_' identifier", "", "")
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM016", .Error, span, message, nil, nil, "Give the assignment a typed value instead of nil."})
 }
 
 @(private="package")

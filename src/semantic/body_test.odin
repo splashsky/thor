@@ -17,22 +17,23 @@ body_return :: Body_Stmt{kind = .Return}
 bodies_require_return_on_falloff :: proc(t: ^testing.T) {
 	diagnostics: body_case
 	empty: [0]Body_Stmt
-	found, check_error := check_proc_body("a", empty[:], 1, false, {}, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	found, check_error := check_proc_body("a", empty[:], 1, {}, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
 	testing.expect_value(t, check_error, Error.None)
 	testing.expect_value(t, found, 1)
 	testing.expect_value(t, diagnostics.messages[0].code, "SEM023")
 	testing.expect_value(t, diagnostics.messages[0].message, "Missing return statement at the end of the procedure 'a'")
 	returned := [?]Body_Stmt{body_return}
 	clean: body_case
-	clean_found, clean_error := check_proc_body("a", returned[:], 1, false, {}, clean.messages[:], clean.labels[:], clean.text[:])
+	clean_found, clean_error := check_proc_body("a", returned[:], 1, {}, clean.messages[:], clean.labels[:], clean.text[:])
 	testing.expect_value(t, clean_error, Error.None)
 	testing.expect_value(t, clean_found, 0)
 	named: body_case
-	named_found, named_error := check_proc_body("k", empty[:], 1, true, {}, named.messages[:], named.labels[:], named.text[:])
+	named_found, named_error := check_proc_body("k", empty[:], 1, {}, named.messages[:], named.labels[:], named.text[:])
 	testing.expect_value(t, named_error, Error.None)
-	testing.expect_value(t, named_found, 0)
+	testing.expect_value(t, named_found, 1)
+	testing.expect_value(t, named.messages[0].code, "SEM023")
 	void: body_case
-	void_found, void_error := check_proc_body("main", empty[:], 0, false, {}, void.messages[:], void.labels[:], void.text[:])
+	void_found, void_error := check_proc_body("main", empty[:], 0, {}, void.messages[:], void.labels[:], void.text[:])
 	testing.expect_value(t, void_error, Error.None)
 	testing.expect_value(t, void_found, 0)
 }
@@ -89,7 +90,7 @@ bodies_fold_when_on_constants :: proc(t: ^testing.T) {
 	live := [?]Body_Stmt{{kind = .When, taken = .Unknown, then_body = then[:]}}
 	testing.expect(t, !body_completes(live[:]))
 	diagnostics: body_case
-	found, check_error := check_proc_body("j", live[:], 1, false, {}, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	found, check_error := check_proc_body("j", live[:], 1, {}, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
 	testing.expect_value(t, check_error, Error.None)
 	testing.expect_value(t, found, 1)
 	testing.expect_value(t, diagnostics.messages[0].code, "SEM023")

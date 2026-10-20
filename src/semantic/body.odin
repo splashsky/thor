@@ -54,14 +54,14 @@ Body_Stmt :: struct {
 }
 
 // Answers whether a statement sequence always returns or diverges
-// before falling off the end. Pure: no diagnostics, no state.
+// before falling off the end: only the final statement decides,
+// since earlier completions fall into the code that follows them.
+// Pure: no diagnostics, no state.
 body_completes :: proc(stmts: []Body_Stmt) -> bool {
-	for stmt in stmts {
-		if stmt_completes(stmt) {
-			return true
-		}
+	if len(stmts) == 0 {
+		return false
 	}
-	return false
+	return stmt_completes(stmts[len(stmts) - 1])
 }
 
 @(private="package")
@@ -98,15 +98,15 @@ stmt_completes :: proc(stmt: Body_Stmt) -> bool {
 	return false
 }
 
-// Checks a procedure body for return completion: valued procedures
-// with unnamed results must return or diverge on every path. The
-// span points at the closing brace. Missing-return violations report
-// SEM023. Checking borrows the driver's statement tree for the call
-// and retains nothing.
+// Checks a procedure body for return completion: procedures with
+// results must return or diverge on every path, including when
+// every result binds a name. The span points at the closing brace.
+// Missing-return violations report SEM023. Checking borrows the
+// driver's statement tree for the call and retains nothing.
 @(require_results)
-check_proc_body :: proc(name: string, stmts: []Body_Stmt, result_count: int, all_named: bool, span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+check_proc_body :: proc(name: string, stmts: []Body_Stmt, result_count: int, span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
 	state := name_check_state{messages = messages, labels = labels, text = text}
-	if result_count <= 0 || all_named {
+	if result_count <= 0 {
 		return drained(&state)
 	}
 	if body_completes(stmts) {

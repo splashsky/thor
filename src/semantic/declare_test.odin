@@ -1695,3 +1695,49 @@ declares_accept_plain_nil :: proc(t: ^testing.T) {
 	}
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
 }
+
+@(test)
+assigns_accept_blank_untyped :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	diagnostics: declare_case
+	targets := [?]Assign_Target{declare_target("_", 0, true)}
+	values := [?]Declare_Value{declare_value(t, artifact, "1")}
+	found, check_error := check_assign(artifact, targets[:], values[:], false, .None, {}, {}, declare_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 0)
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+assigns_reject_blank_nil :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	diagnostics: declare_case
+	targets := [?]Assign_Target{declare_target("_", 0, true)}
+	values := [?]Declare_Value{{spelling = "nil", folded = "nil", is_nil = true}}
+	found, check_error := check_assign(artifact, targets[:], values[:], false, .None, {}, {}, declare_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM016")
+	testing.expect_value(t, diagnostics.messages[0].message, "Use of untyped nil in assignment to '_' identifier")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+assigns_reject_blank_compound :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	diagnostics: declare_case
+	targets := [?]Assign_Target{declare_target("_", 0, true)}
+	values := [?]Declare_Value{declare_value(t, artifact, "1")}
+	found, check_error := check_assign(artifact, targets[:], values[:], false, .Add, {}, {}, declare_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM025")
+	testing.expect_value(t, diagnostics.messages[0].message, "'_' cannot be used as a value")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}

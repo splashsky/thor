@@ -907,8 +907,11 @@ render_array_element :: proc(artifact: Artifact, id: Type_ID, scratch: mem.Alloc
 @(private="package", require_results)
 render_bit_set_source :: proc(artifact: Artifact, id: Type_ID, description: target.Description, scratch: mem.Allocator) -> (string, bool) {
 	info, info_error := type_info(artifact, id)
-	if info_error != .None || info.kind != .Bit_Set || info.elem_a == 0 {
+	if info_error != .None || info.kind != .Bit_Set {
 		return "", false
+	}
+	if info.elem_a == 0 {
+		return render_bit_set_range(artifact, id, info, description, scratch)
 	}
 	element, element_ok := render_member_nominal(artifact, info.elem_a, scratch)
 	if !element_ok {
@@ -932,6 +935,84 @@ render_bit_set_source :: proc(artifact: Artifact, id: Type_ID, description: targ
 	}
 	at := copy(out, "bit_set[")
 	at += copy(out[at:], element)
+	if len(backing) > 0 {
+		at += copy(out[at:], "; ")
+		at += copy(out[at:], backing)
+	}
+	at += copy(out[at:], "]")
+	return string(out[:at]), true
+}
+
+// Renders one range-form bit set in reference spelling: the bounds
+// always display inclusive (`bit_set[0..=2]` even when written
+// `0..<3`), with the explicit backing appended like enum sets.
+// Unreadable bounds fail closed. Scratch-owned like the enum form.
+@(private="package", require_results)
+render_bit_set_range :: proc(artifact: Artifact, id: Type_ID, info: Type_Info, description: target.Description, scratch: mem.Allocator) -> (string, bool) {
+	data, data_error := artifact_data(artifact)
+	if data_error != .None {
+		return "", false
+	}
+	found := false
+	lower, upper: Constant_ID
+	exclusive := false
+	for row in data.bit_ranges {
+		if row.owner == id {
+			lower, upper, exclusive = row.lower, row.upper, row.exclusive
+			found = true
+			break
+		}
+	}
+	if !found {
+		return "", false
+	}
+	low, low_error := constant_text(artifact, lower)
+	if low_error != .None {
+		return "", false
+	}
+	high, high_error := constant_text(artifact, upper)
+	if high_error != .None {
+		return "", false
+	}
+	top := high
+	room: []u8
+	// Function-scoped delete: Odin defers run at scope exit, so a
+	// block-scoped delete would free the room while `top` still
+	// aliases it below.
+	defer if room != nil {
+		delete(room, scratch)
+	}
+	if exclusive {
+		room = make([]u8, len(high) + 8, scratch)
+		if room == nil {
+			return "", false
+		}
+		decremented, sub_error := const_sub(high, "1", room, scratch)
+		if sub_error != .None {
+			return "", false
+		}
+		top = decremented
+	}
+	backing := ""
+	if info.elem_b != 0 {
+		backed, backed_ok := render_deref_type(artifact, info.elem_b, description, scratch)
+		if !backed_ok {
+			return "", false
+		}
+		backing = backed
+	}
+	need := 8 + len(low) + 4 + len(top) + 1
+	if len(backing) > 0 {
+		need += 2 + len(backing)
+	}
+	out := make([]u8, need, scratch)
+	if out == nil {
+		return "", false
+	}
+	at := copy(out, "bit_set[")
+	at += copy(out[at:], low)
+	at += copy(out[at:], "..=")
+	at += copy(out[at:], top)
 	if len(backing) > 0 {
 		at += copy(out[at:], "; ")
 		at += copy(out[at:], backing)

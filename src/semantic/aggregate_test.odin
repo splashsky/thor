@@ -1065,3 +1065,74 @@ composites_reject_new_kind_goals :: proc(t: ^testing.T) {
 	testing.expect_value(t, empty_found, 0)
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
 }
+
+@(test)
+bit_set_ranges_render_inclusive :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	low, _ := artifact_constant_integer(artifact, 0, "0")
+	high, _ := artifact_constant_integer(artifact, 0, "3")
+	made, made_error := artifact_bit_set(artifact, 0, 0, low, high, true, test_description(), scratch)
+	if !testing.expect_value(t, made_error, Error.None) || made == 0 {
+		return
+	}
+	rendered, rendered_ok := render_deref_type(artifact, made, test_description(), scratch)
+	testing.expect_value(t, rendered_ok, true)
+	testing.expect_value(t, rendered, "bit_set[0..=2]")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+bit_set_entries_check_values :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	int_type, _ := artifact_integer(artifact, true, 0)
+	low, _ := artifact_constant_integer(artifact, 0, "0")
+	high, _ := artifact_constant_integer(artifact, 0, "3")
+	made, made_error := artifact_bit_set(artifact, 0, 0, low, high, true, test_description(), scratch)
+	if !testing.expect_value(t, made_error, Error.None) || made == 0 || int_type == 0 {
+		return
+	}
+	// Untyped values inside the range conclude cleanly.
+	one_diagnostics: aggregate_case
+	one := [?]Declare_Value{{value = Operand{constant = operator_const(t, artifact, 0, "1")}, spelling = "1", folded = "1"}}
+	one_found, one_error := check_bit_set_value(artifact, made, int_type, "int", "1", "1", "", one[0].value, {}, test_description(), scratch, one_diagnostics.messages[:], one_diagnostics.labels[:], one_diagnostics.text[:])
+	testing.expect_value(t, one_error, Error.None)
+	testing.expect_value(t, one_found, 0)
+	// Out-of-range constants report with the written spelling,
+	// the folded value, and the inclusive display range.
+	five_diagnostics: aggregate_case
+	five := [?]Declare_Value{{value = Operand{constant = operator_const(t, artifact, 0, "5")}, spelling = "M", folded = "5"}}
+	five_found, five_error := check_bit_set_value(artifact, made, int_type, "int", "M", "5", "", five[0].value, {}, test_description(), scratch, five_diagnostics.messages[:], five_diagnostics.labels[:], five_diagnostics.text[:])
+	testing.expect_value(t, five_error, Error.None)
+	testing.expect_value(t, five_found, 1)
+	testing.expect_value(t, five_diagnostics.messages[0].code, "SEM027")
+	testing.expect_value(t, five_diagnostics.messages[0].message, "Bit field value out of bounds, M (5) not in the range 0 .. 2")
+	// Typed mismatches take the bit-set literal shape.
+	u8_type, _ := artifact_integer(artifact, false, 8)
+	mismatch_diagnostics: aggregate_case
+	mismatch_found, mismatch_error := check_bit_set_value(artifact, made, int_type, "int", "n", "n", "u8", Operand{type = u8_type}, {}, test_description(), scratch, mismatch_diagnostics.messages[:], mismatch_diagnostics.labels[:], mismatch_diagnostics.text[:])
+	testing.expect_value(t, mismatch_error, Error.None)
+	testing.expect_value(t, mismatch_found, 1)
+	testing.expect_value(t, mismatch_diagnostics.messages[0].message, "Cannot assign value 'n' of type 'u8' to 'int' in a bit_set literal")
+	// Keyed and range entries report at their own spans.
+	keyed_diagnostics: aggregate_case
+	keyed_found, keyed_error := check_bit_set_keyed({}, keyed_diagnostics.messages[:], keyed_diagnostics.labels[:], keyed_diagnostics.text[:])
+	testing.expect_value(t, keyed_error, Error.None)
+	testing.expect_value(t, keyed_found, 1)
+	testing.expect_value(t, keyed_diagnostics.messages[0].message, "'field = value' in a bit_set literal is not allowed")
+	range_diagnostics: aggregate_case
+	range_found, range_error := check_bit_set_operator("..<", {}, range_diagnostics.messages[:], range_diagnostics.labels[:], range_diagnostics.text[:])
+	testing.expect_value(t, range_error, Error.None)
+	testing.expect_value(t, range_found, 1)
+	testing.expect_value(t, range_diagnostics.messages[0].message, "Unknown operator '..<'")
+	// Nil entries take the untyped conversion shape.
+	nil_diagnostics: aggregate_case
+	nil_found, nil_error := check_bit_set_nil("nil", "int", {}, nil_diagnostics.messages[:], nil_diagnostics.labels[:], nil_diagnostics.text[:])
+	testing.expect_value(t, nil_error, Error.None)
+	testing.expect_value(t, nil_found, 1)
+	testing.expect_value(t, nil_diagnostics.messages[0].message, "Cannot convert untyped value 'nil' to 'int' from 'untyped nil'")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
