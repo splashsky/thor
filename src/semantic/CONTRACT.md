@@ -281,10 +281,13 @@ slices answering the element type, and maps with
 convert-or-equal keys, returning the element or value type; `u8` for
 string bytes. Index violations report `SEM012`: bounds carry the
 `got` fold, string folds render quoted, and structural types render
-from driver spellings. Slice expressions take optional bounds with
+from driver spellings. Negativity and length findings answer the
+caller's bounds policy while conversions and target failures
+report regardless. Slice expressions take optional bounds with
 driver-rendered bound spellings, index conversion, and inclusive
 limits; they report each failing bound, check constant order, and
-fold constant strings in range. Selection and indexing borrow
+fold constant strings in range, with limit and order findings
+likewise answering the bounds policy. Selection and indexing borrow
 operands for the call and retain nothing.
 
 Casts convert values into a resolved target type with constant
@@ -572,7 +575,10 @@ operands report the driver's iterable spelling with the nominal type
 name where one exists, and empty `nil` operands report as untyped
 nil instead of staying silent. Distinct bindings unwrap to their
 base representation, so distinct arrays, slices, strings, maps,
-and pointers iterate like the underlying type. Loop
+and pointers iterate like the underlying type. `#reverse` walks
+its loop with checking intact but refuses range headers at the
+`for` keyword over a clean header only, and refuses map iterables
+there once classified. Loop
 violations report `SEM020`. Switches convert untyped cases toward valued operands and
 boolean for tagless switches while typed cases must match, naming
 both declared domains on mismatch, with
@@ -583,7 +589,9 @@ report at the tag, non-type items and unknown variants report at
 the item, repeated types and `nil` report against the first, and
 uncovered variants report at a point at the switch start
 unless partial, with the exhaustiveness finding before item
-findings; second type-switch
+findings; `#partial` over a value switch requires an enum tag
+instead (other tags report at the tag, tagless switches at the
+body open) and otherwise checks like a plain switch; second type-switch
 defaults report capitalized against the first, and type-switch
 `fallthrough` reports zero-width at the branch start. Labeled
 branches resolve against the driver-supplied target, with scope

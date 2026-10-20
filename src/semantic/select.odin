@@ -191,8 +191,11 @@ swizzle_index :: proc "contextless" (letter: u8) -> (u64, bool) {
 // expression, the base type, and the map key type. Findings locate
 // at the index expression except base-target failures, which locate
 // at the base expression; the whole span anchors callers only.
+// Bounds checking (negativity and array limits) answers the
+// enclosing `#bounds_check` policy, which the driver resolves
+// through nested wrappers; every other finding reports regardless.
 @(require_results)
-check_index :: proc(artifact: Artifact, base, index: Operand, span, index_span, base_span: source.Span, index_spelling, base_spelling, base_type_spelling, key_spelling: string, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (result: Operand, diagnostics: int, error: Error) {
+check_index :: proc(artifact: Artifact, base, index: Operand, span, index_span, base_span: source.Span, index_spelling, base_spelling, base_type_spelling, key_spelling: string, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8, check_bounds := true) -> (result: Operand, diagnostics: int, error: Error) {
 	state := name_check_state{messages = messages, labels = labels, text = text}
 	base_side, base_error := classify(artifact, base, description)
 	if base_error != .None {
@@ -214,7 +217,7 @@ check_index :: proc(artifact: Artifact, base, index: Operand, span, index_span, 
 		emit_cannot_index(&state, base_span, base_spelling, base_domain)
 		return {}, drained(&state)
 	}
-	if !check_index_value(artifact, indexed, index_side, index_span, index_spelling, description, scratch, &state) {
+	if !check_index_value(artifact, indexed, index_side, index_span, index_spelling, description, scratch, check_bounds, &state) {
 		return {}, drained(&state)
 	}
 	return Operand{type = indexed.elem}, drained(&state)
@@ -229,9 +232,12 @@ check_index :: proc(artifact: Artifact, base, index: Operand, span, index_span, 
 // keeps the base type, and constant strings fold bytes in range. The
 // spellings render the base expression and its type. Bound findings
 // locate at their bound and order findings at the closing bracket;
-// base-target failures locate at the base expression.
+// base-target failures locate at the base expression. Bounds checking
+// (limits and bound order) answers the enclosing `#bounds_check`
+// policy, which the driver resolves through nested wrappers; every
+// other finding reports regardless.
 @(require_results)
-check_slice :: proc(artifact: Artifact, base: Operand, low, high: Maybe(Operand), span, low_span, high_span, base_span: source.Span, low_spelling, high_spelling, base_spelling, base_type_spelling: string, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (result: Operand, diagnostics: int, error: Error) {
+check_slice :: proc(artifact: Artifact, base: Operand, low, high: Maybe(Operand), span, low_span, high_span, base_span: source.Span, low_spelling, high_spelling, base_spelling, base_type_spelling: string, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8, check_bounds := true) -> (result: Operand, diagnostics: int, error: Error) {
 	state := name_check_state{messages = messages, labels = labels, text = text}
 	base_side, base_error := classify(artifact, base, description)
 	if base_error != .None {
@@ -246,12 +252,12 @@ check_slice :: proc(artifact: Artifact, base: Operand, low, high: Maybe(Operand)
 		emit_cannot_slice(&state, base_span, base_spelling, base_domain)
 		return {}, drained(&state)
 	}
-	low_text, low_ok := check_slice_bound(artifact, indexed, low, low_span, low_spelling, description, scratch, &state)
-	high_text, high_ok := check_slice_bound(artifact, indexed, high, high_span, high_spelling, description, scratch, &state)
+	low_text, low_ok := check_slice_bound(artifact, indexed, low, low_span, low_spelling, description, scratch, check_bounds, &state)
+	high_text, high_ok := check_slice_bound(artifact, indexed, high, high_span, high_spelling, description, scratch, check_bounds, &state)
 	if !low_ok || !high_ok {
 		return {}, drained(&state)
 	}
-	if low_text != "" && high_text != "" {
+	if check_bounds && low_text != "" && high_text != "" {
 		order, order_error := const_cmp(low_text, high_text, scratch)
 		if order_error != .None {
 			return {}, state.diagnostics, order_error
@@ -291,7 +297,7 @@ check_slice :: proc(artifact: Artifact, base: Operand, low, high: Maybe(Operand)
 // known array lengths. Returns the canonical text of constant bounds
 // and "" for runtime bounds.
 @(private="package", require_results)
-check_slice_bound :: proc(artifact: Artifact, indexed: Index_Target, bound: Maybe(Operand), span: source.Span, bound_spelling: string, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (string, bool) {
+check_slice_bound :: proc(artifact: Artifact, indexed: Index_Target, bound: Maybe(Operand), span: source.Span, bound_spelling: string, description: target.Description, scratch: mem.Allocator, check_bounds: bool, state: ^name_check_state) -> (string, bool) {
 	operand, present := bound.?
 	if !present {
 		return "", true
@@ -304,11 +310,11 @@ check_slice_bound :: proc(artifact: Artifact, indexed: Index_Target, bound: Mayb
 	if spelling == "" {
 		spelling = side.text
 	}
-	text, bound_ok := check_bound_value(side, span, spelling, description, scratch, state)
+	text, bound_ok := check_bound_value(side, span, spelling, description, scratch, check_bounds, state)
 	if !bound_ok || text == "" {
 		return "", bound_ok
 	}
-	if indexed.has_length {
+	if indexed.has_length && check_bounds {
 		digits: [32]u8
 		length_text := render_u64(indexed.length, digits[:])
 		order, order_error := const_cmp(text, length_text, scratch)
@@ -470,12 +476,16 @@ index_target :: proc(artifact: Artifact, side: Side) -> (Index_Target, Error) {
 // Converts an index toward pointer-sized `int` and checks it against a
 // known length. Untyped floats truncate, every other non-integer fails
 // as non-integer, and huge untyped values fail conversion. Non-constant
-// indices check without bounds.
+// indices check without bounds. Negativity and limit findings answer
+// the caller's bounds policy; conversion findings report regardless.
 @(private="package", require_results)
-check_index_value :: proc(artifact: Artifact, indexed: Index_Target, side: Side, span: source.Span, spelling: string, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> bool {
-	text, bound_ok := check_bound_value(side, span, spelling, description, scratch, state)
+check_index_value :: proc(artifact: Artifact, indexed: Index_Target, side: Side, span: source.Span, spelling: string, description: target.Description, scratch: mem.Allocator, check_bounds: bool, state: ^name_check_state) -> bool {
+	text, bound_ok := check_bound_value(side, span, spelling, description, scratch, check_bounds, state)
 	if !bound_ok || text == "" {
 		return bound_ok
+	}
+	if !check_bounds {
+		return true
 	}
 	return check_index_bounds(text, spelling, indexed, state, span, scratch)
 }
@@ -483,8 +493,10 @@ check_index_value :: proc(artifact: Artifact, indexed: Index_Target, side: Side,
 // Converts one bound toward pointer-sized `int` with negativity
 // rejected up front. Returns the canonical text of constant bounds
 // and "" for runtime bounds; limits apply at the call site.
+// Conversion findings report regardless of the caller's bounds
+// policy; only negativity answers it.
 @(private="package", require_results)
-check_bound_value :: proc(side: Side, span: source.Span, spelling: string, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (string, bool) {
+check_bound_value :: proc(side: Side, span: source.Span, spelling: string, description: target.Description, scratch: mem.Allocator, check_bounds: bool, state: ^name_check_state) -> (string, bool) {
 	switch side.class {
 	case .Untyped_Int:
 		if !side.has_text {
@@ -534,6 +546,9 @@ check_bound_value :: proc(side: Side, span: source.Span, spelling: string, descr
 		}
 		state.text_used += len(canonical)
 		if len(canonical) > 0 && canonical[0] == '-' {
+			if !check_bounds {
+				return canonical, true
+			}
 			emit_negative_index(state, span, spelling, canonical)
 			return "", false
 		}
@@ -553,6 +568,9 @@ check_bound_value :: proc(side: Side, span: source.Span, spelling: string, descr
 		return "", false
 	}
 	if len(side.text) > 0 && side.text[0] == '-' {
+		if !check_bounds {
+			return side.text, true
+		}
 		emit_negative_index(state, span, spelling, side.text)
 		return "", false
 	}

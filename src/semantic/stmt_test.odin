@@ -1327,6 +1327,70 @@ returns_reject_nil_arity_tail :: proc(t: ^testing.T) {
 }
 
 @(test)
+loops_reject_reversed_ranges :: proc(t: ^testing.T) {
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	diagnostics: stmt_case
+	found, check_error := check_reverse_range({}, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM020")
+	testing.expect_value(t, diagnostics.messages[0].message, "#reverse for is not supported with ranges, prefer an explicit for loop with init, condition, and post arguments")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+loops_reject_reversed_maps :: proc(t: ^testing.T) {
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	int_type := operator_int(t, artifact, true, 0)
+	string_type := operator_string(t, artifact)
+	table, _ := artifact_map(artifact, string_type, int_type)
+	array, _ := artifact_array(artifact, int_type, 3)
+	if int_type == 0 || string_type == 0 || table == 0 || array == 0 {
+		return
+	}
+	diagnostics: stmt_case
+	found, check_error := check_reverse_iterable(artifact, table, {}, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM020")
+	testing.expect_value(t, diagnostics.messages[0].message, "#reverse for is not supported for map types, as maps are unordered")
+	clean_diagnostics: stmt_case
+	clean_found, clean_error := check_reverse_iterable(artifact, array, {}, clean_diagnostics.messages[:], clean_diagnostics.labels[:], clean_diagnostics.text[:])
+	testing.expect_value(t, clean_error, Error.None)
+	testing.expect_value(t, clean_found, 0)
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+switches_reject_partial_non_enum_tags :: proc(t: ^testing.T) {
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	int_type := operator_int(t, artifact, true, 0)
+	color := operator_enum(t, artifact, "0", "2")
+	if int_type == 0 || color == 0 {
+		return
+	}
+	diagnostics: stmt_case
+	found, check_error := check_partial_tag(artifact, int_type, {}, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM021")
+	testing.expect_value(t, diagnostics.messages[0].message, "#partial switch statement can be only used with an enum type")
+	clean_diagnostics: stmt_case
+	clean_found, clean_error := check_partial_tag(artifact, color, {}, clean_diagnostics.messages[:], clean_diagnostics.labels[:], clean_diagnostics.text[:])
+	testing.expect_value(t, clean_error, Error.None)
+	testing.expect_value(t, clean_found, 0)
+	blank_diagnostics: stmt_case
+	blank_found, blank_error := check_partial_tagless({}, blank_diagnostics.messages[:], blank_diagnostics.labels[:], blank_diagnostics.text[:])
+	testing.expect_value(t, blank_error, Error.None)
+	testing.expect_value(t, blank_found, 1)
+	testing.expect_value(t, blank_diagnostics.messages[0].code, "SEM021")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
 returns_reject_type_values :: proc(t: ^testing.T) {
 	scratch := context.allocator
 	artifact, _ := create_artifact(context.allocator)

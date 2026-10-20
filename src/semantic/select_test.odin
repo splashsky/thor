@@ -296,6 +296,41 @@ indexes_arrays_with_bounds :: proc(t: ^testing.T) {
 }
 
 @(test)
+indexes_answer_bounds_without_findings_when_disabled :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	i32 := operator_int(t, artifact, true, 32)
+	array, _ := artifact_array(artifact, i32, 3)
+	if i32 == 0 || array == 0 {
+		return
+	}
+	wide_diagnostics: select_case
+	wide, wide_found, wide_error := check_index(artifact, Operand{type = array}, Operand{constant = operator_const(t, artifact, 0, "5")}, {}, {}, {}, "5", "", "", "", select_description(), scratch, wide_diagnostics.messages[:], wide_diagnostics.labels[:], wide_diagnostics.text[:], false)
+	testing.expect_value(t, wide_error, Error.None)
+	testing.expect_value(t, wide_found, 0)
+	testing.expect_value(t, wide.type, i32)
+	negative_diagnostics: select_case
+	negative, negative_found, negative_error := check_index(artifact, Operand{type = array}, Operand{constant = operator_const(t, artifact, 0, "-1")}, {}, {}, {}, "-1", "", "", "", select_description(), scratch, negative_diagnostics.messages[:], negative_diagnostics.labels[:], negative_diagnostics.text[:], false)
+	testing.expect_value(t, negative_error, Error.None)
+	testing.expect_value(t, negative_found, 0)
+	testing.expect_value(t, negative.type, i32)
+	// Conversions still report with bounds disabled.
+	word_diagnostics: select_case
+	_, word_found, word_error := check_index(artifact, Operand{type = array}, Operand{constant = operator_string_const(t, artifact, 0, "a")}, {}, {}, {}, "\"a\"", "", "", "", select_description(), scratch, word_diagnostics.messages[:], word_diagnostics.labels[:], word_diagnostics.text[:], false)
+	testing.expect_value(t, word_error, Error.None)
+	testing.expect_value(t, word_found, 1)
+	testing.expect_value(t, word_diagnostics.messages[0].code, "SEM012")
+	// Slice order stays silent with bounds disabled.
+	order_diagnostics: select_case
+	ordered, order_found, order_error := check_slice(artifact, Operand{type = array}, Operand{constant = operator_const(t, artifact, 0, "5")}, Operand{constant = operator_const(t, artifact, 0, "9")}, {}, {}, {}, {}, "5", "9", "", "", select_description(), scratch, order_diagnostics.messages[:], order_diagnostics.labels[:], order_diagnostics.text[:], false)
+	testing.expect_value(t, order_error, Error.None)
+	testing.expect_value(t, order_found, 0)
+	_ = ordered
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
 indexes_slices_strings_and_maps :: proc(t: ^testing.T) {
 	scratch := context.allocator
 	artifact, _ := create_artifact(context.allocator)

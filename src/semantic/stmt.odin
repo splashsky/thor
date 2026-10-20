@@ -1313,7 +1313,87 @@ compose_loop_final_bool :: proc(state: ^name_check_state, count, element: string
 	return string(state.text[at - need:at]), true
 }
 
+// Reports `#reverse` over a range header: ranges iterate forward
+// only. Loop violations report `SEM020`. Borrows caller diagnostic
+// buffers for the call and retains nothing.
+@(require_results)
+check_reverse_range :: proc(span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	emit_reverse_range(&state, span)
+	return drained(&state)
+}
+
+@(private="package")
+emit_reverse_range :: proc(state: ^name_check_state, span: source.Span) {
+	message, message_ok := compose_message(state, "#reverse for is not supported with ranges, prefer an explicit for loop with init, condition, and post arguments", "", "")
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM020", .Error, span, message, nil, nil, "Write an explicit 'for' loop with init, condition, and post for ranges."})
+}
+
+// Reports `#reverse` over a map iterable: maps iterate unordered.
+// Loop violations report `SEM020`. Unclassifiable types stay silent.
+// Borrows caller diagnostic buffers for the call and retains nothing.
+@(require_results)
+check_reverse_iterable :: proc(artifact: Artifact, type: Type_ID, span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	kind, kind_ok := canonical_type_kind(artifact, type)
+	if !kind_ok || kind != .Map {
+		return 0, .None
+	}
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	emit_reverse_map(&state, span)
+	return drained(&state)
+}
+
+@(private="package")
+emit_reverse_map :: proc(state: ^name_check_state, span: source.Span) {
+	message, message_ok := compose_message(state, "#reverse for is not supported for map types, as maps are unordered", "", "")
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM020", .Error, span, message, nil, nil, "Iterate maps without '#reverse'."})
+}
+
 // SEM021 emitters: switch and branch violations.
+
+// Reports `#partial` over a non-enum value-switch tag: partial
+// switches require an enum tag. Unclassifiable tags stay silent.
+// Switch violations report `SEM021`. Borrows caller diagnostic
+// buffers for the call and retains nothing.
+@(require_results)
+check_partial_tag :: proc(artifact: Artifact, type: Type_ID, span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	kind, kind_ok := canonical_type_kind(artifact, type)
+	if !kind_ok || kind == .Enum {
+		return 0, .None
+	}
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	emit_partial_tag(&state, span)
+	return drained(&state)
+}
+
+@(private="package")
+emit_partial_tag :: proc(state: ^name_check_state, span: source.Span) {
+	message, message_ok := compose_message(state, "#partial switch statement can be only used with an enum type", "", "")
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM021", .Error, span, message, nil, nil, "Switch over an enum type under '#partial'."})
+}
+
+// Reports `#partial` over a tagless switch, which has no tag to
+// classify. Switch violations report `SEM021`. Borrows caller
+// diagnostic buffers for the call and retains nothing.
+@(require_results)
+check_partial_tagless :: proc(span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	emit_partial_tag(&state, span)
+	return drained(&state)
+}
+
 @(private="package")
 emit_case_enum :: proc(state: ^name_check_state, span: source.Span, spelling, goal, source: string, notes: []string) {
 	message, message_ok := compose_convert(state, spelling, goal, source)
