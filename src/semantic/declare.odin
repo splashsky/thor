@@ -281,7 +281,7 @@ check_assign :: proc(artifact: Artifact, targets: []Assign_Target, values: []Dec
 			return state.diagnostics, goal_error
 		}
 		if op == .None {
-			fits := convert_declare_value(artifact, data, goal, targets[i].type_spelling, side, values[i], .Assignment, {}, description, scratch, &state)
+			fits := convert_declare_value(artifact, data, goal, assign_goal_spelling(artifact, goal, targets[i].type_spelling, description, scratch), side, values[i], .Assignment, {}, description, scratch, &state)
 			if !fits {
 				note_sibling_failure(&siblings, values[i].span, i)
 			}
@@ -292,6 +292,25 @@ check_assign :: proc(artifact: Artifact, targets: []Assign_Target, values: []Dec
 		}
 	}
 	return drained(&state)
+}
+
+// Goal spelling for one assignment target: the driver spelling
+// when present, otherwise the nominal definition name where one
+// renders, then the structural spelling, falling back to the
+// legacy operand-type wording. Anything unreadable keeps the
+// fallback so callers never guess.
+@(private="package", require_results)
+assign_goal_spelling :: proc(artifact: Artifact, goal: Type_ID, spelling: string, description: target.Description, scratch: mem.Allocator) -> string {
+	if len(spelling) > 0 {
+		return spelling
+	}
+	if nominal, nominal_ok := render_member_nominal(artifact, goal, scratch); nominal_ok {
+		return nominal
+	}
+	if rendered, rendered_ok := render_member_type(artifact, goal, description, scratch); rendered_ok {
+		return rendered
+	}
+	return target_spelling(artifact, goal, description)
 }
 
 // Reports arity once with per-name follow-ups for expanded calls, and

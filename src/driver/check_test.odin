@@ -3059,6 +3059,33 @@ body_const_alias_goal_reports :: proc(t: ^testing.T) {
 }
 
 @(test)
+body_assign_struct_goal_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nS :: struct {x: int}\nmain :: proc() {\nx := S{1}\nx = 1\n_ = x\n}\n")
+	if !ok {
+		return
+	}
+	// Bare assignment targets name the definition.
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM016")
+	testing.expect_value(t, c.messages[0].message, "Cannot convert untyped value '1' to 'S' from 'untyped integer'")
+}
+
+@(test)
+body_assign_proc_goal_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nP :: proc()\nq :: proc() {}\nmain :: proc() {\nx: P = q\nx = 1\n_ = x\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM016")
+	testing.expect_value(t, c.messages[0].message, "Cannot convert untyped value '1' to 'P' from 'untyped integer'")
+}
+
+@(test)
 body_nested_bad_signature_reports :: proc(t: ^testing.T) {
 	c: check_case
 	result, ok := check_source(t, &c, "package main\nmain :: proc() {\nfoo := proc(x: zzz) {\n_, _ = x\n}\nfoo(1)\n}\n")

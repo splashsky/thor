@@ -404,6 +404,36 @@ declares_require_constants :: proc(t: ^testing.T) {
 }
 
 @(test)
+assigns_name_nominal_goals :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	root, _ := artifact_scope(artifact, 0, .Package)
+	members, scope_error := artifact_scope(artifact, root, .Block)
+	if !testing.expect_value(t, scope_error, Error.None) || members == 0 {
+		return
+	}
+	made, made_error := artifact_struct(artifact, members)
+	if !testing.expect_value(t, made_error, Error.None) || made == 0 {
+		return
+	}
+	named, named_error := artifact_symbol(artifact, "S", root, .Type_Name, made, false, {})
+	if !testing.expect_value(t, named_error, Error.None) || named == 0 {
+		return
+	}
+	// Bare targets render the definition instead of the fallback.
+	diagnostics: declare_case
+	targets := [?]Assign_Target{declare_target("x", made, true)}
+	values := [?]Declare_Value{declare_value(t, artifact, "1")}
+	found, check_error := check_assign(artifact, targets[:], values[:], false, .None, {}, {}, declare_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM016")
+	testing.expect_value(t, diagnostics.messages[0].message, "Cannot convert untyped value '1' to 'S' from 'untyped integer'")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
 assigns_reject_immutable :: proc(t: ^testing.T) {
 	scratch := context.allocator
 	artifact, _ := create_artifact(context.allocator)
