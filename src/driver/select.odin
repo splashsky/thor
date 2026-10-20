@@ -861,6 +861,8 @@ check_nonstruct_composite :: proc(state: ^Check_State, node: syntax.Node, kids: 
 		return check_array_composite(state, node, nodes, kids, type_id, info.elem_a, 0, false, scratch)
 	case .Map:
 		return check_map_composite(state, node, nodes, kids, type_id, info.elem_a, info.elem_b, scratch)
+	case .Bit_Set:
+		return check_bit_set_composite(state, node, nodes, kids, canonical, type_id, head_spelling, scratch)
 	}
 	// Scalar and enumeration goals take the reference shapes:
 	// empty lists conclude cleanly as the zero value while
@@ -890,6 +892,276 @@ check_nonstruct_composite :: proc(state: ^Check_State, node: syntax.Node, kids: 
 		return Check_Value{spelling = text, poisoned = true, ok = true}
 	}
 	return Check_Value{operand = {type = type_id}, spelling = head_spelling, ok = true}
+}
+
+// Checks one bit-set literal: keyed and range entries report at
+// their own spans while plain entries convert toward the element
+// type (integer `int` for range sets) with out-of-range integer
+// constants reported against the recorded bounds. Void and
+// multi-result calls take the single-value shapes. Findings drain
+// into the wire; clean literals answer the head type while failed
+// ones poison, matching the structure-literal tail.
+@(private="package")
+check_bit_set_composite :: proc(state: ^Check_State, node: syntax.Node, nodes: []syntax.Node, kids: [2]syntax.Node_ID, canonical, type_id: semantic.Type_ID, head_spelling: string, scratch: mem.Allocator) -> Check_Value {
+	info, info_error := semantic.type_info(state.artifact, canonical)
+	if info_error != .None || info.kind != .Bit_Set {
+		return {ok = false}
+	}
+	elem := info.elem_a
+	if elem == 0 {
+		integer, integer_error := semantic.artifact_integer(state.artifact, true, 0)
+		if integer_error != .None || integer == 0 {
+			return {ok = false}
+		}
+		elem = integer
+	}
+	elem_spelling, elem_ok := semantic.render_member_type(state.artifact, elem, state.description, scratch)
+	if !elem_ok || len(elem_spelling) == 0 {
+		return {ok = false}
+	}
+	elements: [64]syntax.Node_ID
+	element_count := check_children(nodes, kids[1], elements[:])
+	if element_count < 0 {
+		return {ok = false}
+	}
+	failed := false
+	for i := 0; i < element_count; i += 1 {
+		entry, entry_ok := check_at(nodes, elements[i])
+		if !entry_ok {
+			return {ok = false}
+		}
+		if entry.kind == .Element_Value {
+			keyed_found, keyed_error := semantic.check_bit_set_keyed(entry.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+			if !composite_drain(state, &failed, keyed_found, keyed_error) {
+				return {ok = false}
+			}
+			continue
+		}
+		before := state.msg_used
+		value := check_eval(state, elements[i], scratch)
+		if !value.ok {
+			// A silently-failed range entry evaluates its
+			// operands first, so their findings report before
+			// the operator; clean operands fall to the
+			// operator below. Reported failures keep their
+			// own findings instead.
+			if state.msg_used == before {
+				switch check_bit_set_range_operands(state, nodes, elements[i], scratch) {
+				case .Continue:
+				case .Deferred:
+					return {deferred = true, ok = true}
+				case .Poisoned:
+					failed = true
+					continue
+				case .Halt:
+					return {ok = false}
+				}
+				if check_bit_set_range_entry(state, nodes, elements[i]) {
+					if state.error != .None {
+						return {ok = false}
+					}
+					failed = true
+					continue
+				}
+			}
+			return {ok = false}
+		}
+		if value.deferred {
+			return {deferred = true, ok = true}
+		}
+		if value.poisoned && value.call_proc == 0 {
+			continue
+		}
+		if value.gated {
+			continue
+		}
+		if check_bit_set_range_entry(state, nodes, elements[i]) {
+			if state.error != .None {
+				return {ok = false}
+			}
+			failed = true
+			continue
+		}
+		entry_node, entry_at_ok := check_at(nodes, elements[i])
+		if !entry_at_ok {
+			return {ok = false}
+		}
+		if value.is_nil {
+			// Nil entries report the untyped conversion shape
+			// before checking: nil never reaches the value
+			// checker, mirroring the `any` slot rule.
+			entry_text, entry_text_ok := check_node_text(state, entry_node)
+			if !entry_text_ok {
+				return {ok = false}
+			}
+			nil_found, nil_error := semantic.check_bit_set_nil(entry_text, elem_spelling, entry_node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+			if !composite_drain(state, &failed, nil_found, nil_error) {
+				return {ok = false}
+			}
+			continue
+		}
+		if value.call_proc != 0 {
+			made, made_ok := check_call_result_count(state, value.call_proc)
+			if !made_ok {
+				return {ok = false}
+			}
+			if made == 0 {
+				if !check_report_compound_use(state, entry_node.span, value.spelling) {
+					return {ok = false}
+				}
+				failed = true
+				continue
+			}
+			if made > 1 {
+				if !check_report_multi_use(state, entry_node.span, value.spelling, made) {
+					return {ok = false}
+				}
+				failed = true
+				continue
+			}
+		}
+		if value.poisoned {
+			continue
+		}
+		entry_text, entry_text_ok := check_node_text(state, entry_node)
+		if !entry_text_ok {
+			return {ok = false}
+		}
+		type_spelling := ""
+		if value.operand.type != 0 {
+			rendered, rendered_ok := semantic.render_member_type(state.artifact, value.operand.type, state.description, scratch)
+			if !rendered_ok || len(rendered) == 0 {
+				rendered, rendered_ok = semantic.render_deref_type(state.artifact, value.operand.type, state.description, scratch)
+			}
+			if !rendered_ok || len(rendered) == 0 {
+				return {ok = false}
+			}
+			type_spelling = rendered
+		}
+		entry_found, entry_error := semantic.check_bit_set_value(state.artifact, canonical, elem, elem_spelling, entry_text, value.folded, type_spelling, value.operand, entry_node.span, state.description, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if !composite_drain(state, &failed, entry_found, entry_error) {
+			return {ok = false}
+		}
+	}
+	text, text_ok := check_node_text(state, node)
+	if !text_ok {
+		return {ok = false}
+	}
+	if failed {
+		return Check_Value{spelling = text, poisoned = true, ok = true}
+	}
+	return Check_Value{operand = {type = type_id}, spelling = text, ok = true}
+}
+
+// Evaluates one range entry's operands so their findings report
+// before the operator: clean operands answer Continue, findings
+// or poisoned values answer Poisoned, deferred values answer
+// Deferred, and anything else answers Halt. Non-range entries
+// answer Continue so the caller keeps its own path.
+@(private="package")
+check_bit_set_range_operands :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax.Node_ID, scratch: mem.Allocator) -> Composite_Step {
+	root := body_unwrap_value(nodes, id)
+	range_node, range_ok := check_at(nodes, root)
+	if !range_ok || range_node.kind != .Range_Expression {
+		return .Continue
+	}
+	kids: [4]syntax.Node_ID
+	count := check_children(nodes, root, kids[:])
+	if count < 0 {
+		return .Halt
+	}
+	operands: [2]syntax.Node_ID
+	operand_count := 0
+	for i := 0; i < count; i += 1 {
+		child, child_ok := check_at(nodes, kids[i])
+		if !child_ok {
+			return .Halt
+		}
+		if child.kind == .Operator {
+			continue
+		}
+		if operand_count >= len(operands) {
+			return .Halt
+		}
+		operands[operand_count] = kids[i]
+		operand_count += 1
+	}
+	if operand_count != 2 {
+		return .Halt
+	}
+	concluded := false
+	for o := 0; o < 2; o += 1 {
+		before := state.msg_used
+		value := check_eval(state, operands[o], scratch)
+		if state.error != .None {
+			return .Halt
+		}
+		if !value.ok {
+			return .Halt
+		}
+		if value.deferred {
+			return .Deferred
+		}
+		if value.poisoned || value.gated || state.msg_used != before {
+			concluded = true
+		}
+	}
+	if concluded {
+		return .Poisoned
+	}
+	return .Continue
+}
+
+// Reports one range entry in a bit-set literal at its operator
+// span, answering whether the entry was a range. Anything else
+// answers false so the caller keeps its own path.
+@(private="package")
+check_bit_set_range_entry :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax.Node_ID) -> bool {
+	root := body_unwrap_value(nodes, id)
+	range_node, range_ok := check_at(nodes, root)
+	if !range_ok || range_node.kind != .Range_Expression {
+		return false
+	}
+	kids: [4]syntax.Node_ID
+	count := check_children(nodes, root, kids[:])
+	operator: syntax.Node_ID
+	for i := 0; i < count; i += 1 {
+		child, child_ok := check_at(nodes, kids[i])
+		if !child_ok {
+			return false
+		}
+		if child.kind == .Operator {
+			if operator != 0 {
+				return false
+			}
+			operator = kids[i]
+		}
+	}
+	if operator == 0 {
+		return false
+	}
+	op_node, op_ok := check_at(nodes, operator)
+	if !op_ok {
+		return false
+	}
+	op_text, text_ok := check_node_text(state, op_node)
+	if !text_ok || len(op_text) == 0 {
+		return false
+	}
+	found, op_error := semantic.check_bit_set_operator(op_text, op_node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	if found != 1 || op_error == .Exhausted {
+		state.error = .Capacity
+		return true
+	}
+	if op_error != .None {
+		state.error = .Artifact_Failure
+		return true
+	}
+	if !check_drain(state, found) {
+		state.error = .Capacity
+		return true
+	}
+	return true
 }
 
 // Checks one array or slice literal: positional entries convert

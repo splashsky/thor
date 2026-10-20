@@ -2997,6 +2997,174 @@ body_named_result_assigns_clean :: proc(t: ^testing.T) {
 }
 
 @(test)
+body_blank_untyped_assigns_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nf :: proc() -> int {\n_ = 1\nreturn 1\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.skipped, 0)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+body_blank_assign_needs_return :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nf :: proc() -> (v: int, ok: bool) {\n_ = 1\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.skipped, 0)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM023")
+	testing.expect_value(t, c.messages[0].message, "Missing return statement at the end of the procedure 'f'")
+}
+
+@(test)
+body_blank_nil_assign_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nf :: proc() {\n_ = nil\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.skipped, 0)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM016")
+	testing.expect_value(t, c.messages[0].message, "Use of untyped nil in assignment to '_' identifier")
+}
+
+@(test)
+body_or_else_rejected_pair_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\ng :: proc() -> (int, string) {\nreturn 1, \"s\"\n}\nmain :: proc() {\nx := g() or_else 0\n_ = x\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.skipped, 0)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM034")
+	testing.expect_value(t, c.messages[0].message, "'or_else' expects an \"optional ok\" like value, or an n-valued expression where the last value is either a boolean or can be compared against 'nil', got string")
+}
+
+@(test)
+body_or_break_defer_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nf :: proc() -> (int, bool) {\nreturn 1, true\n}\nmain :: proc() {\nfor i in 0..<3 {\ndefer f() or_break\n}\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.skipped, 0)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM034")
+	testing.expect_value(t, c.messages[0].message, "'or_break' cannot be used within a 'defer'")
+}
+
+@(test)
+body_loop_shadow_map_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\nm := map[int]int{}\nx := 1\nfor x in m {\nbreak\n}\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.skipped, 0)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM020")
+	testing.expect_value(t, c.messages[0].message, "'x' shadows a previous declaration which might be ambiguous with 'for (x in m)'")
+}
+
+@(test)
+body_unroll_map_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\nm := map[int]int{}\n#unroll for x in m {\n_ = x\n}\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.skipped, 0)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM020")
+	testing.expect_value(t, c.messages[0].message, "Cannot iterate over 'm' of type 'map[int]int' in an '#unroll for' statement")
+}
+
+@(test)
+body_unroll_slice_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\ns := []int{1, 2}\n#unroll for x in s {\n_ = x\n}\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.skipped, 0)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM020")
+	testing.expect_value(t, c.messages[0].message, "Cannot iterate over 's' of type '[]int' in an '#unroll for' statement")
+}
+
+@(test)
+body_unroll_splat_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nf :: proc() -> (int, bool) {\nreturn 1, true\n}\nmain :: proc() {\n#unroll for x in f() {\n_ = x\n}\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.skipped, 0)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM015")
+	testing.expect_value(t, c.messages[0].message, "2-valued expression found where single value expected")
+}
+
+@(test)
+body_type_iterable_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\nfor x in int {\nbreak\n}\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.skipped, 0)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM020")
+	testing.expect_value(t, c.messages[0].message, "Cannot iterate over the type 'int'")
+}
+
+@(test)
+body_bit_set_entry_bounds_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\ns := bit_set[0..<3]{5}\n_ = s\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.skipped, 0)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM027")
+	testing.expect_value(t, c.messages[0].message, "Bit field value out of bounds, 5 (5) not in the range 0 .. 2")
+}
+
+@(test)
+body_bit_set_two_names_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\ns := bit_set[0..<3]{1}\nfor y, z in s {\n_, _ = y, z\n}\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.skipped, 0)
+	testing.expect_value(t, result.diagnostics, 2)
+	testing.expect_value(t, c.messages[0].code, "SEM020")
+	testing.expect_value(t, c.messages[0].message, "Expected a maximum of 1 identifier, got 2")
+	testing.expect_value(t, c.messages[1].code, "SEM025")
+	testing.expect_value(t, c.messages[1].message, "Undeclared name: z")
+}
+
+@(test)
 body_compound_arity_reports :: proc(t: ^testing.T) {
 	c: check_case
 	result, ok := check_source(t, &c, "package main\nf :: proc() {\na, b := 1, 2\na, b += 3, 4\n_ = a\n_ = b\n}\n")

@@ -983,13 +983,18 @@ resolve_bit_set_type :: proc(resolver: ^Resolver, id: syntax.Node_ID, depth: int
 		part_count += 1
 	}
 	// Exactly the domain, or the domain plus an explicit
-	// backing behind its separator; anything else (ranges,
-	// empty or crowded holders) keeps the unchecked path.
+	// backing behind its separator; anything else (empty or
+	// crowded holders) keeps the unchecked path.
 	if !parts_ok || (part_count != 1 && part_count != 2) {
 		return resolve_fail(resolver)
 	}
 	if part_count == 2 && domain_count != part_count + 1 {
 		return resolve_fail(resolver)
+	}
+	// Range form resolves its literal bounds separately; the
+	// domain path below stays enum-only.
+	if range_id, range_ok := resolve_unwrap_range(resolver.nodes, parts[0]); range_ok {
+		return resolve_bit_set_range(resolver, range_id, parts[1:part_count], depth)
 	}
 	domain, domain_spec := resolve_node(resolver, parts[0], depth + 1)
 	if resolver.error != .None || domain_spec != 0 {
@@ -1010,6 +1015,123 @@ resolve_bit_set_type :: proc(resolver: ^Resolver, id: syntax.Node_ID, depth: int
 		backing = made_backing
 	}
 	made, made_error := semantic.artifact_bit_set(resolver.artifact, domain, backing, 0, 0, false, resolver.description, resolver.scratch)
+	if made_error != .None || made == 0 {
+		resolver.error = .Artifact_Failure
+		return 0, 0
+	}
+	return made, 0
+}
+
+// Unwraps one node through parentheses to a range expression,
+// answering its ID. Anything else answers unhappy without
+// latching, so callers keep their own path.
+@(private="package", require_results)
+resolve_unwrap_range :: proc(nodes: []syntax.Node, id: syntax.Node_ID) -> (syntax.Node_ID, bool) {
+	current := id
+	for _ in 0..=8 {
+		node, node_ok := resolve_at(nodes, current)
+		if !node_ok {
+			return 0, false
+		}
+		if node.kind == .Range_Expression {
+			return current, true
+		}
+		if node.kind != .Parenthesized_Expression {
+			return 0, false
+		}
+		children, count, children_ok := resolve_children(nodes, current)
+		if !children_ok || count != 1 {
+			return 0, false
+		}
+		child, child_ok := resolve_at(nodes, children[0])
+		if !child_ok || child.kind == .Operator {
+			return 0, false
+		}
+		current = children[0]
+	}
+	return 0, false
+}
+
+// Resolves a range-form bit set from its range node plus an
+// optional backing part: literal integer bounds mint bound
+// constants while anything else keeps the unchecked path, matching
+// sized arrays with non-literal counts. The operator decides
+// exclusivity; unexpected operators fail the shape.
+@(private="package")
+resolve_bit_set_range :: proc(resolver: ^Resolver, range_id: syntax.Node_ID, backing_parts: []syntax.Node_ID, depth: int) -> (pattern, spec: semantic.Type_ID) {
+	kids, count, kids_ok := resolve_children(resolver.nodes, range_id)
+	if !kids_ok {
+		return resolve_fail(resolver)
+	}
+	bounds: [2]syntax.Node_ID
+	bound_count := 0
+	operator: syntax.Node_ID
+	for i := 0; i < count; i += 1 {
+		part, part_ok := resolve_at(resolver.nodes, kids[i])
+		if !part_ok {
+			return resolve_fail(resolver)
+		}
+		if part.kind == .Operator {
+			if operator != 0 {
+				return resolve_fail(resolver)
+			}
+			operator = kids[i]
+			continue
+		}
+		if bound_count >= len(bounds) {
+			return resolve_fail(resolver)
+		}
+		bounds[bound_count] = kids[i]
+		bound_count += 1
+	}
+	if bound_count != 2 || operator == 0 {
+		return resolve_fail(resolver)
+	}
+	op_node, op_ok := resolve_at(resolver.nodes, operator)
+	if !op_ok {
+		return resolve_fail(resolver)
+	}
+	op_text, op_text_ok := resolve_text(resolver, op_node)
+	if !op_text_ok {
+		return resolve_fail(resolver)
+	}
+	exclusive := false
+	if op_text == "..<" {
+		exclusive = true
+	} else if op_text != "..=" {
+		return resolve_fail(resolver)
+	}
+	constants: [2]semantic.Constant_ID
+	for b := 0; b < 2; b += 1 {
+		bound_node, bound_ok := resolve_at(resolver.nodes, bounds[b])
+		if !bound_ok {
+			return resolve_fail(resolver)
+		}
+		bound_text, text_ok := resolve_text(resolver, bound_node)
+		if !text_ok || len(bound_text) == 0 {
+			return resolve_fail(resolver)
+		}
+		made, made_error := semantic.artifact_constant_integer(resolver.artifact, 0, bound_text)
+		if made_error != .None || made == 0 {
+			return resolve_fail(resolver)
+		}
+		constants[b] = made
+	}
+	backing: semantic.Type_ID
+	if len(backing_parts) > 1 {
+		return resolve_fail(resolver)
+	}
+	if len(backing_parts) == 1 {
+		made_backing, backing_spec := resolve_node(resolver, backing_parts[0], depth + 1)
+		if resolver.error != .None || backing_spec != 0 {
+			if resolver.error == .None {
+				resolver.error = .Unsupported_Shape
+			}
+			return 0, 0
+		}
+		backing = made_backing
+	}
+	made, made_error := semantic.artifact_bit_set(resolver.artifact, 0, backing, constants[0], constants[1], exclusive, resolver.description, resolver.scratch)
 	if made_error != .None || made == 0 {
 		resolver.error = .Artifact_Failure
 		return 0, 0

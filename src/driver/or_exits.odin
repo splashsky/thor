@@ -1,0 +1,848 @@
+package driver
+
+import "core:mem"
+
+import "../source"
+import "../syntax"
+import "../semantic"
+
+// Optional-result exit checking: `or_else`, `or_return`,
+// `or_break`, and `or_continue` validate their optional-ok
+// operands and their construct context, answering the first
+// result type for value positions. Statements never diverge on
+// these forms: the false branch exits while the true edge carries
+// on, so completion sees them as plain code. Written spellings
+// never establish roots, retention, or removal permission.
+
+// One or-exit operand classification for the evaluator.
+Or_Operand_Status :: enum {
+	Ok,
+	Reported,
+	Deferred,
+	Poisoned,
+	Failed,
+}
+
+// Splits one or-exit node into operand, operator, and remainder
+// (fallback for `or_else`, label for `or_branch`, none for
+// `or_return`) with the operator text.
+@(private="package")
+check_or_parts :: proc(state: ^Check_State, id: syntax.Node_ID) -> (operand, operator, extra: syntax.Node_ID, op: string, ok: bool) {
+	node, node_ok := check_at(state.active, id)
+	if !node_ok {
+		return 0, 0, 0, "", false
+	}
+	kind := node.kind
+	if kind != .Or_Else_Expression && kind != .Or_Return_Expression && kind != .Or_Branch_Expression {
+		return 0, 0, 0, "", false
+	}
+	kids: [4]syntax.Node_ID
+	count := check_children(state.active, id, kids[:])
+	if count < 0 {
+		return 0, 0, 0, "", false
+	}
+	for i := 0; i < count; i += 1 {
+		child, child_ok := check_at(state.active, kids[i])
+		if !child_ok {
+			return 0, 0, 0, "", false
+		}
+		if child.kind == .Operator {
+			if operator != 0 {
+				return 0, 0, 0, "", false
+			}
+			operator = kids[i]
+		} else if operand == 0 {
+			operand = kids[i]
+		} else if extra == 0 {
+			extra = kids[i]
+		} else {
+			return 0, 0, 0, "", false
+		}
+	}
+	if operand == 0 || operator == 0 {
+		return 0, 0, 0, "", false
+	}
+	if kind == .Or_Return_Expression && extra != 0 {
+		return 0, 0, 0, "", false
+	}
+	if kind == .Or_Else_Expression && extra == 0 {
+		return 0, 0, 0, "", false
+	}
+	op_node, op_ok := check_at(state.active, operator)
+	if !op_ok {
+		return 0, 0, 0, "", false
+	}
+	text, text_ok := check_node_text(state, op_node)
+	if !text_ok {
+		return 0, 0, 0, "", false
+	}
+	return operand, operator, extra, text, true
+}
+
+// Spells one or-exit operand type for the optional-ok diagnostic:
+// nominal renderings where they exist, untyped domain words for
+// constants, and the written spelling as a last resort.
+@(private="package")
+check_or_got_spelling :: proc(state: ^Check_State, value: Check_Value, scratch: mem.Allocator) -> string {
+	if value.operand.type != 0 {
+		if rendered, rendered_ok := semantic.render_member_type(state.artifact, value.operand.type, state.description, scratch); rendered_ok && len(rendered) > 0 {
+			return rendered
+		}
+		return value.spelling
+	}
+	if value.operand.constant != 0 {
+		if info, info_error := semantic.constant_info(state.artifact, value.operand.constant); info_error == .None {
+			#partial switch info.kind {
+			case .Integer:
+				return "untyped integer"
+			case .Rational, .Float_Bits:
+				return "untyped float"
+			case .Boolean:
+				return "untyped bool"
+			case .String:
+				return "untyped string"
+			}
+		}
+	}
+	return value.spelling
+}
+
+// Evaluates one or-exit operand to its result pair. Deferred and
+// poisoned values pass through; void calls report the void-use
+// shape; single values and rejected pairs report the optional-ok
+// shape; uncountable shapes stay silent.
+@(private="package")
+check_or_operand :: proc(state: ^Check_State, operand: syntax.Node_ID, op: string, bool_only: bool, scratch: mem.Allocator) -> (first, last: semantic.Type_ID, status: Or_Operand_Status) {
+	node, node_ok := check_at(state.active, operand)
+	if !node_ok {
+		return 0, 0, .Failed
+	}
+	value := check_eval(state, operand, scratch)
+	if state.error != .None {
+		return 0, 0, .Failed
+	}
+	if !value.ok {
+		return 0, 0, .Failed
+	}
+	if value.deferred {
+		return 0, 0, .Deferred
+	}
+	if value.poisoned || value.gated {
+		return 0, 0, .Poisoned
+	}
+	if value.is_nil {
+		return 0, 0, .Failed
+	}
+	if value.call_proc == 0 {
+		// Lone boolean/pointer `or_else` operands take the
+		// statement form: they yield no value where one is
+		// required. Every other single reports the optional-ok
+		// shape, including for the control exits.
+		if op == "or_else" && value.operand.type != 0 {
+			canonical, canonical_error := semantic.type_identity(state.artifact, value.operand.type)
+			if canonical_error == .None && canonical != 0 {
+				if info, info_error := semantic.type_info(state.artifact, canonical); info_error == .None {
+					#partial switch info.kind {
+					case .Boolean, .Pointer, .Multi_Pointer:
+						got, got_ok := semantic.render_member_type(state.artifact, value.operand.type, state.description, scratch)
+						if !got_ok || len(got) == 0 {
+							return 0, 0, .Failed
+						}
+						found, novalue_error := semantic.check_or_no_value(node.span, got, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+						if !check_reported(state, found, novalue_error) {
+							return 0, 0, .Failed
+						}
+						return 0, 0, .Reported
+					}
+				} else {
+					state.error = .Artifact_Failure
+					return 0, 0, .Failed
+				}
+			} else if canonical_error != .None {
+				state.error = .Artifact_Failure
+				return 0, 0, .Failed
+			}
+		}
+		got := check_or_got_spelling(state, value, scratch)
+		if state.error != .None {
+			return 0, 0, .Failed
+		}
+		found, optional_error := semantic.check_or_optional(op, node.span, got, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if !check_reported(state, found, optional_error) {
+			return 0, 0, .Failed
+		}
+		return 0, 0, .Reported
+	}
+	count, count_ok := check_call_result_count(state, value.call_proc)
+	if !count_ok {
+		return 0, 0, .Failed
+	}
+	if count == 0 {
+		if !check_report_void_use(state, node.span, value.spelling) {
+			return 0, 0, .Failed
+		}
+		return 0, 0, .Reported
+	}
+	if count == 1 {
+		types: [1]semantic.Type_ID
+		filled, fill_error := semantic.proc_result_types(state.artifact, value.call_proc, types[:])
+		if fill_error != .None || filled != 1 || types[0] == 0 {
+			return 0, 0, .Failed
+		}
+		got, got_ok := semantic.render_member_type(state.artifact, types[0], state.description, scratch)
+		if !got_ok || len(got) == 0 {
+			return 0, 0, .Failed
+		}
+		found, optional_error := semantic.check_or_optional(op, node.span, got, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if !check_reported(state, found, optional_error) {
+			return 0, 0, .Failed
+		}
+		return 0, 0, .Reported
+	}
+	if count != 2 {
+		return 0, 0, .Failed
+	}
+	pair_first, pair_last, class, class_error := semantic.check_or_class(state.artifact, value.call_proc, bool_only)
+	if class_error == .Exhausted {
+		state.error = .Capacity
+		return 0, 0, .Failed
+	}
+	if class_error != .None {
+		state.error = .Artifact_Failure
+		return 0, 0, .Failed
+	}
+	if class == .Unknown {
+		return 0, 0, .Failed
+	}
+	if class == .Reject {
+		got, got_ok := semantic.render_member_type(state.artifact, pair_last, state.description, scratch)
+		if !got_ok || len(got) == 0 {
+			// The last type always renders for rejected pairs;
+			// anything else keeps the silent path.
+			return 0, 0, .Failed
+		}
+		found, optional_error := semantic.check_or_optional(op, node.span, got, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if !check_reported(state, found, optional_error) {
+			return 0, 0, .Failed
+		}
+		return 0, 0, .Reported
+	}
+	return pair_first, pair_last, .Ok
+}
+
+// Folds one or-operand status into a poisoned or deferred value
+// for the caller. Tool failures answer unhappy.
+@(private="package")
+check_or_status_value :: proc(state: ^Check_State, status: Or_Operand_Status, spelling: string) -> (value: Check_Value, ok: bool) {
+	#partial switch status {
+	case .Deferred:
+		return Check_Value{spelling = spelling, deferred = true, ok = true}, true
+	case .Poisoned, .Reported:
+		return Check_Value{spelling = spelling, poisoned = true, ok = true}, true
+	case .Ok, .Failed:
+		return {}, false
+	}
+	return {}, false
+}
+
+// Evaluates one `or_else` expression: the operand must qualify,
+// the fallback converts toward the first result type, and the
+// answer carries that type. Void-call fallbacks diverge, so the
+// answer notes the missing false value for statement checks.
+@(private="package")
+check_or_else :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node_ID, spelling: string, scratch: mem.Allocator) -> Check_Value {
+	operand, _, fallback, op, parts_ok := check_or_parts(state, id)
+	if !parts_ok || op != "or_else" {
+		return {ok = false}
+	}
+	first, _, status := check_or_operand(state, operand, op, false, scratch)
+	if state.error != .None {
+		return {ok = false}
+	}
+	if status != .Ok {
+		value, value_ok := check_or_status_value(state, status, spelling)
+		if !value_ok {
+			return {ok = false}
+		}
+		return value
+	}
+	fallback_node, fallback_ok := check_at(state.active, fallback)
+	if !fallback_ok {
+		return {ok = false}
+	}
+	// Universe `panic` bridge: the builtins box owns `panic`
+	// resolution, so an unresolvable `panic()` fallback diverges
+	// like a void call instead of misreporting, matching the
+	// reference's clean statement and first-result value. Any
+	// declared `panic` still resolves and evaluates normally.
+	if name, name_ok := or_call_name(state, fallback); name_ok && name == "panic" {
+		if found, lookup_error := semantic.lookup_name(state.artifact, state.scope, name); lookup_error == .Unresolved || (lookup_error == .None && found == 0) {
+			return Check_Value{operand = semantic.Operand{type = first}, spelling = spelling, or_void_fallback = true, ok = true}
+		}
+	}
+	fallback_value := check_eval(state, fallback, scratch)
+	if state.error != .None {
+		return {ok = false}
+	}
+	if !fallback_value.ok {
+		return {ok = false}
+	}
+	if fallback_value.deferred {
+		return Check_Value{spelling = spelling, deferred = true, ok = true}
+	}
+	if fallback_value.poisoned || fallback_value.gated {
+		return Check_Value{spelling = spelling, poisoned = true, ok = true}
+	}
+	void_fallback := false
+	if fallback_value.call_proc != 0 {
+		count, count_ok := check_call_result_count(state, fallback_value.call_proc)
+		if !count_ok {
+			return {ok = false}
+		}
+		if count == 0 {
+			void_fallback = true
+		} else if count > 1 {
+			if !check_gate_call_value(state, &fallback_value, fallback_node.span) {
+				return {ok = false}
+			}
+			return Check_Value{spelling = spelling, poisoned = true, ok = true}
+		}
+	}
+	// A diverging void-call fallback never yields: the answer
+	// still carries the first result type for value positions.
+	// Anything else converts toward it with declaration
+	// rendering; the `panic` universe builtin stays undeclared
+	// pending the builtins box, so calls naming only it keep
+	// the unchecked path instead of misreporting.
+	if !void_fallback {
+		goal_spelling, goal_ok := semantic.render_member_type(state.artifact, first, state.description, scratch)
+		if !goal_ok {
+			return {ok = false}
+		}
+		names := [1]semantic.Declare_Name{{name = "", span = fallback_node.span}}
+		types: [1]semantic.Type_ID
+		one := [1]semantic.Declare_Value{{span = fallback_node.span, value = fallback_value.operand, spelling = fallback_value.spelling, folded = fallback_value.folded, name = fallback_value.name, poisoned = false, is_nil = fallback_value.is_nil}}
+		found, declare_error := semantic.check_declare(state.artifact, names[:], first, goal_spelling, one[:], false, false, fallback_node.span, state.description, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:], types[:])
+		if declare_error == .Exhausted {
+			state.error = .Capacity
+			return {ok = false}
+		}
+		if declare_error != .None {
+			state.error = .Artifact_Failure
+			return {ok = false}
+		}
+		failed := check_error_reported(state, found)
+		if !check_drain(state, found) {
+			return {ok = false}
+		}
+		if failed {
+			return Check_Value{spelling = spelling, poisoned = true, ok = true}
+		}
+	}
+	return Check_Value{operand = semantic.Operand{type = first}, spelling = spelling, or_void_fallback = void_fallback, ok = true}
+}
+
+// Answers one iteration membership-test operand type: map keys
+// and bit-set elements (integer `int` for range sets) behind
+// aliases, distinct bindings, and one pointer hop. Anything else
+// answers unhappy, so arrays, slices, strings, pointers, and
+// ranges keep silent shadowing.
+@(private="package")
+check_shadow_member :: proc(state: ^Check_State, type: semantic.Type_ID) -> (member: semantic.Type_ID, ok: bool) {
+	current := type
+	for _ in 0..=64 {
+		canonical, canonical_error := semantic.type_identity(state.artifact, current)
+		if canonical_error != .None || canonical == 0 {
+			return 0, false
+		}
+		info, info_error := semantic.type_info(state.artifact, canonical)
+		if info_error != .None {
+			return 0, false
+		}
+		#partial switch info.kind {
+		case .Map:
+			if info.elem_a == 0 {
+				return 0, false
+			}
+			return info.elem_a, true
+		case .Bit_Set:
+			if info.elem_a != 0 {
+				return info.elem_a, true
+			}
+			integer, integer_error := semantic.artifact_integer(state.artifact, true, 0)
+			if integer_error != .None || integer == 0 {
+				return 0, false
+			}
+			return integer, true
+		case .Pointer:
+			if info.elem_a == 0 {
+				return 0, false
+			}
+			current = info.elem_a
+		case .Distinct:
+			if info.elem_a == 0 {
+				return 0, false
+			}
+			current = info.elem_a
+		case:
+			return 0, false
+		}
+	}
+	return 0, false
+}
+
+// Reports one range-loop binding that shadows a visible variable
+// when the binding type matches the membership-test operand: only
+// then does `name in iter` read as both. Constants, procedures,
+// blanks, same-scope names, and mismatched types never report;
+// finding or tool failures answer false so the caller stops.
+@(private="package")
+body_check_shadow_binding :: proc(walker: ^Body_Walker, name: string, span: source.Span, iterable: Check_Value) -> bool {
+	state := walker.state
+	if iterable.operand.type == 0 {
+		return true
+	}
+	member, member_ok := check_shadow_member(state, iterable.operand.type)
+	if !member_ok {
+		return true
+	}
+	found, lookup_error := semantic.lookup_name(state.artifact, walker.scope, name)
+	if lookup_error != .None || found == 0 {
+		return true
+	}
+	own, scope_error := semantic.symbol_scope(state.artifact, found)
+	if scope_error != .None {
+		state.error = .Artifact_Failure
+		return false
+	}
+	if own == walker.scope {
+		return true
+	}
+	kind, kind_error := semantic.symbol_kind(state.artifact, found)
+	if kind_error != .None {
+		state.error = .Artifact_Failure
+		return false
+	}
+	if kind != .Variable {
+		return true
+	}
+	bound, type_error := semantic.symbol_type(state.artifact, found)
+	if type_error != .None || bound == 0 {
+		if type_error != .None {
+			state.error = .Artifact_Failure
+			return false
+		}
+		return true
+	}
+	equal, equal_error := semantic.types_equal(state.artifact, bound, member)
+	if equal_error != .None {
+		state.error = .Artifact_Failure
+		return false
+	}
+	if !equal {
+		return true
+	}
+	shadow_found, shadow_error := semantic.check_loop_shadow(name, span, iterable.spelling, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	if !body_fold_report(walker, shadow_found, shadow_error) {
+		return false
+	}
+	if !check_drain(state, shadow_found) {
+		return false
+	}
+	return true
+}
+
+// Statement-position `or_else` handling for bare-expression and
+// deferred-value checks. Lone boolean/pointer operands take the
+// statement form (both sides evaluate quietly, never unused);
+// anything else takes .Other so the caller runs its ordinary
+// path. .Quiet means fully concluded; .Stop means deferred or
+// tool failure, and the caller must stop.
+Or_Else_Stmt :: enum {
+	Other,
+	Quiet,
+	Stop,
+}
+
+@(private="package")
+body_check_or_else_statement :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.Node_ID) -> Or_Else_Stmt {
+	state := walker.state
+	root := body_unwrap_value(active, id)
+	node, node_ok := check_at(active, root)
+	if !node_ok || node.kind != .Or_Else_Expression {
+		return .Other
+	}
+	kids: [4]syntax.Node_ID
+	count := body_child_ids(active, root, kids[:])
+	operand, fallback: syntax.Node_ID
+	for i := 0; i < count; i += 1 {
+		child, child_ok := check_at(active, kids[i])
+		if !child_ok {
+			return .Other
+		}
+		if child.kind == .Operator {
+			continue
+		}
+		if operand == 0 {
+			operand = kids[i]
+		} else if fallback == 0 {
+			fallback = kids[i]
+		} else {
+			return .Other
+		}
+	}
+	if operand == 0 || fallback == 0 {
+		return .Other
+	}
+	before := state.msg_used
+	value := check_eval(state, operand, walker.scratch)
+	if state.error != .None {
+		return .Stop
+	}
+	if !value.ok || value.deferred || value.poisoned || value.gated || state.msg_used != before {
+		return .Other
+	}
+	if value.call_proc != 0 || value.operand.type == 0 {
+		return .Other
+	}
+	canonical, canonical_error := semantic.type_identity(state.artifact, value.operand.type)
+	if canonical_error != .None || canonical == 0 {
+		return .Other
+	}
+	single := false
+	if info, info_error := semantic.type_info(state.artifact, canonical); info_error == .None {
+		#partial switch info.kind {
+		case .Boolean, .Pointer, .Multi_Pointer:
+			single = true
+		}
+	} else {
+		return .Other
+	}
+	if !single {
+		return .Other
+	}
+	fb := check_eval(state, fallback, walker.scratch)
+	if state.error != .None {
+		return .Stop
+	}
+	if !body_fold_value(walker, fb) {
+		return .Stop
+	}
+	return .Quiet
+}
+
+// Answers whether one statement value is an `or_else` root,
+// unwrapped through parentheses.
+@(private="package", require_results)
+body_is_or_else :: proc(active: []syntax.Node, id: syntax.Node_ID) -> bool {
+	root := body_unwrap_value(active, id)
+	node, node_ok := check_at(active, root)
+	return node_ok && node.kind == .Or_Else_Expression
+}
+
+// Answers whether one type iterates its values when named
+// directly: only enums do, behind aliases and distinct bindings.
+// Anything else answers false so types report the type-shape.
+@(private="package", require_results)
+body_type_iterates :: proc(state: ^Check_State, type: semantic.Type_ID) -> bool {
+	current := type
+	for _ in 0..=64 {
+		canonical, canonical_error := semantic.type_identity(state.artifact, current)
+		if canonical_error != .None || canonical == 0 {
+			return false
+		}
+		info, info_error := semantic.type_info(state.artifact, canonical)
+		if info_error != .None {
+			return false
+		}
+		#partial switch info.kind {
+		case .Enum:
+			return true
+		case .Distinct:
+			if info.elem_a == 0 {
+				return false
+			}
+			current = info.elem_a
+		case:
+			return false
+		}
+	}
+	return false
+}
+
+// Answers whether one iteration type takes at most one binding:
+// bit sets behind aliases and distinct bindings. Anything else
+// answers false.
+@(private="package", require_results)
+check_bit_set_iter :: proc(state: ^Check_State, type: semantic.Type_ID) -> bool {
+	current := type
+	for _ in 0..=64 {
+		canonical, canonical_error := semantic.type_identity(state.artifact, current)
+		if canonical_error != .None || canonical == 0 {
+			return false
+		}
+		info, info_error := semantic.type_info(state.artifact, canonical)
+		if info_error != .None {
+			return false
+		}
+		#partial switch info.kind {
+		case .Bit_Set:
+			return true
+		case .Distinct:
+			if info.elem_a == 0 {
+				return false
+			}
+			current = info.elem_a
+		case:
+			return false
+		}
+	}
+	return false
+}
+
+// Answers the bare callee name of one call expression unwrapped
+// through parentheses, for the universe `panic` bridge below.
+@(private="package")
+or_call_name :: proc(state: ^Check_State, id: syntax.Node_ID) -> (string, bool) {
+	root := body_unwrap_value(state.active, id)
+	call, call_ok := check_at(state.active, root)
+	if !call_ok || call.kind != .Call_Expression {
+		return "", false
+	}
+	kids: [4]syntax.Node_ID
+	count := check_children(state.active, root, kids[:])
+	for i := 0; i < count; i += 1 {
+		child, child_ok := check_at(state.active, kids[i])
+		if !child_ok || child.kind != .Identifier_Expression {
+			continue
+		}
+		return check_node_text(state, child)
+	}
+	return "", false
+}
+
+// Resolves one `or_branch` label against enclosing labels then
+// scope names. Undeclared names report through the ordinary use
+// entry and defer for selection; scope names report the shared
+// not-a-label shape. Answers the target for containment.
+@(private="package")
+check_or_label :: proc(state: ^Check_State, label: syntax.Node_ID, scratch: mem.Allocator) -> (target: semantic.Label_Target, status: Or_Operand_Status) {
+	_ = scratch
+	label_node, label_ok := check_at(state.active, label)
+	if !label_ok || label_node.kind != .Name {
+		return .None, .Failed
+	}
+	name, text_ok := check_node_text(state, label_node)
+	if !text_ok || len(name) == 0 {
+		return .None, .Failed
+	}
+	if name == "_" {
+		found, blank_error := semantic.check_blank_branch(label_node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if !check_reported(state, found, blank_error) {
+			return .None, .Failed
+		}
+		return .None, .Reported
+	}
+	if state.or_walker != nil {
+		for i := len(state.or_walker.labels) - 1; i >= 0; i -= 1 {
+			if state.or_walker.labels[i].name == name {
+				return state.or_walker.labels[i].target, .Ok
+			}
+		}
+	}
+	scope := state.scope
+	if state.or_walker != nil {
+		scope = state.or_walker.scope
+	}
+	symbol, lookup_error := semantic.lookup_name(state.artifact, scope, name)
+	if lookup_error == .Unresolved || (lookup_error == .None && symbol == 0) {
+		if check_select_pending(state, name) {
+			return .None, .Deferred
+		}
+		used, use_diagnostics, use_error := semantic.check_use(state.artifact, scope, name, label_node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		_ = used
+		if use_error == .Exhausted {
+			state.error = .Capacity
+			return .None, .Failed
+		}
+		if use_error != .None {
+			state.error = .Artifact_Failure
+			return .None, .Failed
+		}
+		if !check_drain(state, use_diagnostics) {
+			return .None, .Failed
+		}
+		return .None, .Reported
+	}
+	if lookup_error != .None {
+		state.error = .Artifact_Failure
+		return .None, .Failed
+	}
+	found, label_error := semantic.check_or_label_mismatch(name, label_node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	if !check_reported(state, found, label_error) {
+		return .None, .Failed
+	}
+	return .None, .Reported
+}
+
+// Evaluates one `or_return` expression: the operand must qualify
+// and the enclosing procedure must supply matching results. The
+// answer carries the first result type; the statement itself
+// stays plain.
+@(private="package")
+check_or_return :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node_ID, spelling: string, scratch: mem.Allocator) -> Check_Value {
+	operand, _, extra, op, parts_ok := check_or_parts(state, id)
+	if !parts_ok || op != "or_return" || extra != 0 {
+		return {ok = false}
+	}
+	if state.or_defers > 0 {
+		found, defer_error := semantic.check_or_return_defer(node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if !check_reported(state, found, defer_error) {
+			return {ok = false}
+		}
+		return Check_Value{spelling = spelling, poisoned = true, ok = true}
+	}
+	first, last, status := check_or_operand(state, operand, op, true, scratch)
+	if state.error != .None {
+		return {ok = false}
+	}
+	if status != .Ok {
+		value, value_ok := check_or_status_value(state, status, spelling)
+		if !value_ok {
+			return {ok = false}
+		}
+		return value
+	}
+	results := state.or_results
+	if results.count == 0 {
+		found, void_error := semantic.check_or_return_void(node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if !check_reported(state, found, void_error) {
+			return {ok = false}
+		}
+		return Check_Value{spelling = spelling, poisoned = true, ok = true}
+	}
+	if results.count > 1 && !results.all_named {
+		found, named_error := semantic.check_or_return_named(node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if !check_reported(state, found, named_error) {
+			return {ok = false}
+		}
+		return Check_Value{spelling = spelling, poisoned = true, ok = true}
+	}
+	if results.count == 1 && results.result_type != 0 {
+		equal, equal_error := semantic.types_equal(state.artifact, last, results.result_type)
+		if equal_error != .None {
+			state.error = .Artifact_Failure
+			return {ok = false}
+		}
+		accept := equal
+		if !accept {
+			canonical, canonical_error := semantic.type_identity(state.artifact, results.result_type)
+			if canonical_error != .None {
+				state.error = .Artifact_Failure
+				return {ok = false}
+			}
+			if info, info_error := semantic.type_info(state.artifact, canonical); info_error == .None && info.kind == .Any {
+				accept = true
+			} else if info_error != .None {
+				state.error = .Artifact_Failure
+				return {ok = false}
+			}
+		}
+		if !accept {
+			end_spelling, end_ok := semantic.render_member_type(state.artifact, last, state.description, scratch)
+			if !end_ok || len(end_spelling) == 0 {
+				return {ok = false}
+			}
+			goal := results.result_spelling
+			if len(goal) == 0 {
+				if rendered, rendered_ok := semantic.render_member_type(state.artifact, results.result_type, state.description, scratch); rendered_ok {
+					goal = rendered
+				}
+			}
+			found, end_error := semantic.check_or_return_end(node.span, end_spelling, goal, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+			if !check_reported(state, found, end_error) {
+				return {ok = false}
+			}
+			return Check_Value{spelling = spelling, poisoned = true, ok = true}
+		}
+	}
+	return Check_Value{operand = semantic.Operand{type = first}, spelling = spelling, ok = true}
+}
+
+// Evaluates one `or_break` or `or_continue` expression: the
+// operand must qualify and a matching construct must enclose the
+// site. Labels resolve against enclosing labels then scope names;
+// `or_continue` rejects switch targets. The answer carries the
+// first result type; the statement itself stays plain.
+@(private="package")
+check_or_branch :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node_ID, spelling: string, scratch: mem.Allocator) -> Check_Value {
+	operand, operator, label, op, parts_ok := check_or_parts(state, id)
+	if !parts_ok {
+		return {ok = false}
+	}
+	is_continue := op == "or_continue"
+	if op != "or_break" && !is_continue {
+		return {ok = false}
+	}
+	if state.or_defers > 0 {
+		found, defer_error := semantic.check_or_branch_defer(op, node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if !check_reported(state, found, defer_error) {
+			return {ok = false}
+		}
+		return Check_Value{spelling = spelling, poisoned = true, ok = true}
+	}
+	first, _, status := check_or_operand(state, operand, op, true, scratch)
+	if state.error != .None {
+		return {ok = false}
+	}
+	if status != .Ok {
+		value, value_ok := check_or_status_value(state, status, spelling)
+		if !value_ok {
+			return {ok = false}
+		}
+		return value
+	}
+	if label != 0 {
+		target, label_status := check_or_label(state, label, scratch)
+		if state.error != .None {
+			return {ok = false}
+		}
+		if label_status != .Ok {
+			value, value_ok := check_or_status_value(state, label_status, spelling)
+			if !value_ok {
+				return {ok = false}
+			}
+			return value
+		}
+		if is_continue && target != .Loop {
+			label_node, label_ok := check_at(state.active, label)
+			if !label_ok {
+				return {ok = false}
+			}
+			name, text_ok := check_node_text(state, label_node)
+			if !text_ok {
+				return {ok = false}
+			}
+			found, switch_error := semantic.check_or_continue_switch(name, label_node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+			if !check_reported(state, found, switch_error) {
+				return {ok = false}
+			}
+			return Check_Value{spelling = spelling, poisoned = true, ok = true}
+		}
+		return Check_Value{operand = semantic.Operand{type = first}, spelling = spelling, ok = true}
+	}
+	operator_node, operator_ok := check_at(state.active, operator)
+	if !operator_ok {
+		return {ok = false}
+	}
+	point := source.Span{operator_node.span.file, operator_node.span.start, operator_node.span.start}
+	contained := state.or_loops > 0 || (!is_continue && state.or_switches > 0)
+	if state.or_inline > 0 || !contained {
+		found, contain_error := semantic.check_or_branch_contain(is_continue, point, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if !check_reported(state, found, contain_error) {
+			return {ok = false}
+		}
+		return Check_Value{spelling = spelling, poisoned = true, ok = true}
+	}
+	return Check_Value{operand = semantic.Operand{type = first}, spelling = spelling, ok = true}
+}

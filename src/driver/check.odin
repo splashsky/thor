@@ -154,6 +154,10 @@ Check_Value :: struct {
 	// consume it as an assign-a-type shape while every other
 	// position keeps the established operand behavior.
 	is_type: bool,
+	// An `or_else` whose fallback is a void call: the false
+	// branch never yields, so statement position stays clean
+	// while value positions still take the first result type.
+	or_void_fallback: bool,
 }
 
 // One addressability hop recorded while evaluating selectors,
@@ -244,6 +248,19 @@ Check_State :: struct {
 	// multi-result shapes; multi-value positions fan out
 	// normally. Nil until the first mark.
 	optional_procs: map[semantic.Type_ID]bool,
+	// Optional-exit walk context: non-inline loop/switch/defer
+	// depths maintained alongside the walker counts, inline-loop
+	// depth for `#unroll` containment, the enclosing procedure's
+	// result shape for `or_return`, and the active walker for
+	// label resolution. Depths reset at nested-procedure
+	// boundaries while results snapshot per procedure, mirroring
+	// lookup past the nested members scope.
+	or_loops:    int,
+	or_switches: int,
+	or_defers:   int,
+	or_inline:   int,
+	or_results:  Body_Results,
+	or_walker:   ^Body_Walker,
 	// Result-use policy: procedure symbols carrying
 	// @(require_results), so bare/deferred calls report at the
 	// call. Nil until the first mark.
@@ -2798,6 +2815,12 @@ check_eval :: proc(state: ^Check_State, id: syntax.Node_ID, scratch: mem.Allocat
 		return check_composite_expr(state, node, id, scratch)
 	case .Cast_Expression:
 		return check_cast_expr(state, node, id, spelling, scratch)
+	case .Or_Else_Expression:
+		return check_or_else(state, node, id, spelling, scratch)
+	case .Or_Return_Expression:
+		return check_or_return(state, node, id, spelling, scratch)
+	case .Or_Branch_Expression:
+		return check_or_branch(state, node, id, spelling, scratch)
 	case:
 		return {ok = false}
 	}

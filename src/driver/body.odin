@@ -643,6 +643,28 @@ check_proc_body_walk :: proc(state: ^Check_State, name: string, scope_parent: se
 	defer {
 		state.generic_body = saved_generic
 	}
+	// Optional-exit depths reset at procedure boundaries: loop,
+	// switch, defer, and inline depths start empty like labels and
+	// loop state. The walker link and result snapshot follow below
+	// once the walker exists. Save and restore around nested walks.
+	saved_or_loops := state.or_loops
+	saved_or_switches := state.or_switches
+	saved_or_defers := state.or_defers
+	saved_or_inline := state.or_inline
+	saved_or_results := state.or_results
+	saved_or_walker := state.or_walker
+	state.or_loops = 0
+	state.or_switches = 0
+	state.or_defers = 0
+	state.or_inline = 0
+	defer {
+		state.or_loops = saved_or_loops
+		state.or_switches = saved_or_switches
+		state.or_defers = saved_or_defers
+		state.or_inline = saved_or_inline
+		state.or_results = saved_or_results
+		state.or_walker = saved_or_walker
+	}
 	results, results_ok := body_result_info(state, nodes, proc_type)
 	if !results_ok {
 		return true, .Skipped
@@ -720,6 +742,10 @@ check_proc_body_walk :: proc(state: ^Check_State, name: string, scope_parent: se
 	if state.error != .None {
 		return true, .Skipped
 	}
+	// The optional-exit walker link and result snapshot follow the
+	// new procedure; depths above already reset for the boundary.
+	state.or_walker = &walker
+	state.or_results = walker.results
 	// The body block nests beneath the signature scope, so
 	// body-level declarations shadow parameters while named
 	// results keep their binding against direct shadowing.
@@ -798,14 +824,14 @@ check_proc_body_walk :: proc(state: ^Check_State, name: string, scope_parent: se
 	if walker.deferred {
 		return true, .Deferred
 	}
-	if results.count == 0 || results.all_named {
+	if results.count == 0 {
 		return true, .Checked
 	}
 	if region.span.end == 0 || region.span.end - 1 < region.span.start {
 		return true, .Skipped
 	}
 	point := source.Span{region.span.file, region.span.end - 1, region.span.end}
-	found, body_error := semantic.check_proc_body(name, stmts, results.count, results.all_named, point, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	found, body_error := semantic.check_proc_body(name, stmts, results.count, point, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
 	if body_error == .Exhausted {
 		state.error = .Capacity
 		return true, .Skipped
@@ -1712,7 +1738,14 @@ body_walk_single :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax
 		if body_return_completes(walker, active, id) {
 			kind = .Return
 			body_note_diverged(walker, node.span, .Invalid)
-		} else if walker.results.count == 0 || walker.results.all_named {
+		} else if walker.results.count == 0 {
+			body_note_diverged(walker, node.span, .Invalid)
+		} else if walker.results.all_named {
+			// A bare return fills named results: it completes
+			// and diverges like a valued one. Bare returns
+			// against unnamed results keep the arity path,
+			// which concludes without completion.
+			kind = .Return
 			body_note_diverged(walker, node.span, .Invalid)
 		}
 	case .Empty_Statement:
@@ -2964,6 +2997,17 @@ body_check_expr :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.
 		}
 	}
 	for i := 0; i < value_count; i += 1 {
+		// Statement-position `or_else` on lone boolean/pointer
+		// operands takes the statement form and concludes here.
+		if body_is_or_else(active, values[i]) {
+			form := body_check_or_else_statement(walker, active, values[i])
+			if state.error != .None || walker.deferred {
+				return
+			}
+			if form != .Other {
+				continue
+			}
+		}
 		value := check_eval(state, values[i], walker.scratch)
 		if !body_fold_value(walker, value) {
 			return
@@ -3004,6 +3048,25 @@ body_check_expr :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.
 			}
 			if state.msg_used > before {
 				walker.reported = true
+			}
+		}
+		// Statement-position `or_else` must use its value, unless
+		// the fallback diverges.
+		if body_is_or_else(active, values[i]) && value.operand.type != 0 && !value.or_void_fallback {
+			target, target_ok := check_at(active, values[i])
+			if !target_ok {
+				return
+			}
+			spelling, spelling_ok := check_node_text(state, target)
+			if !spelling_ok {
+				return
+			}
+			found, unused_error := semantic.check_or_else_unused(target.span, spelling, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+			if !body_fold_report(walker, found, unused_error) {
+				return
+			}
+			if !check_drain(state, found) {
+				return
 			}
 		}
 	}
@@ -3053,6 +3116,11 @@ body_check_defer :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax
 			return
 		}
 	}
+	// Deferred singles carry defer depth for `or_return` and
+	// `or_branch` containment; blocks mirror it around their own
+	// walk instead.
+	state.or_defers += 1
+	defer state.or_defers -= 1
 	#partial switch child_node.kind {
 	case .Local_Declaration, .Attributed_Declaration:
 		found, defer_error := semantic.check_defer_declaration(node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
@@ -3098,13 +3166,21 @@ body_check_defer_block :: proc(walker: ^Body_Walker, active: []syntax.Node, id: 
 	state := walker.state
 	saved_loops := walker.loops
 	saved_switches := walker.switches
+	saved_or_loops := state.or_loops
+	saved_or_switches := state.or_switches
 	walker.loops = 0
 	walker.switches = 0
+	state.or_loops = 0
+	state.or_switches = 0
 	walker.defers += 1
+	state.or_defers += 1
 	_, ok := body_walk_branch(walker, active, id, false)
 	walker.defers -= 1
+	state.or_defers -= 1
 	walker.loops = saved_loops
 	walker.switches = saved_switches
+	state.or_loops = saved_or_loops
+	state.or_switches = saved_or_switches
 	if state.error != .None {
 		return
 	}
@@ -3162,6 +3238,17 @@ body_check_deferred_value :: proc(walker: ^Body_Walker, active: []syntax.Node, d
 	if value_count == 0 {
 		return
 	}
+	// Statement-position `or_else` on lone boolean/pointer
+	// operands concludes quietly here, like bare statements.
+	if value_count == 1 && body_is_or_else(active, values[0]) {
+		form := body_check_or_else_statement(walker, active, values[0])
+		if state.error != .None || walker.deferred {
+			return
+		}
+		if form != .Other {
+			return
+		}
+	}
 	if value_count == 1 && body_unwrap_call(active, values[0]) {
 		body_check_expr(walker, active, id)
 		if walker.reported || walker.deferred || state.error != .None {
@@ -3172,10 +3259,14 @@ body_check_deferred_value :: proc(walker: ^Body_Walker, active: []syntax.Node, d
 	}
 	spelling := ""
 	span := source.Span{}
+	or_void := false
 	for i := 0; i < value_count; i += 1 {
 		value := check_eval(state, values[i], walker.scratch)
 		if !body_fold_value(walker, value) {
 			return
+		}
+		if body_is_or_else(active, values[i]) && value.or_void_fallback {
+			or_void = true
 		}
 		target, target_ok := check_at(active, values[i])
 		if !target_ok {
@@ -3189,6 +3280,10 @@ body_check_deferred_value :: proc(walker: ^Body_Walker, active: []syntax.Node, d
 			spelling = text
 			span = target.span
 		}
+	}
+	// A diverging void-call fallback leaves no value to use.
+	if value_count == 1 && or_void {
+		return
 	}
 	found, defer_error := semantic.check_defer(true, spelling, span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
 	if !body_fold_report(walker, found, defer_error) {
@@ -3981,6 +4076,12 @@ body_check_labeled_branch :: proc(walker: ^Body_Walker, active: []syntax.Node, l
 				return
 			}
 			body_report_use(walker, name, name_node.span)
+			if state.error != .None {
+				return
+			}
+			// Unresolved branches still diverge: later statements
+			// report unreachable exactly like resolved ones.
+			body_note_diverged(walker, span, kind)
 			return
 		}
 		if lookup_error != .None {
@@ -4094,15 +4195,17 @@ body_check_unroll :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 		if list_count <= 0 {
 			return
 		}
-		if !body_check_iteration_names(walker, active, input, list_kids[:], list_count) {
+		if !body_check_iteration_names(walker, active, input, list_kids[:], list_count, true) {
 			return
 		}
 	} else if !body_check_unroll_input(walker, active, input) {
 		return
 	}
 	walker.inline_loops += 1
+	state.or_inline += 1
 	tree, tree_ok := body_walk_branch(walker, active, body, false)
 	walker.inline_loops -= 1
+	state.or_inline -= 1
 	if state.error != .None {
 		return
 	}
@@ -4375,9 +4478,19 @@ body_check_for :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.N
 			if !post_ok {
 				return
 			}
+			// Post statements must be simple: declarations report
+			// here while anything else keeps its own path.
+			if post_node.kind == .Local_Declaration || post_node.kind == .Attributed_Declaration {
+				found, post_error := semantic.check_for_post(post_node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+				if !body_fold_report(walker, found, post_error) {
+					return
+				}
+				if !check_drain(state, found) {
+					return
+				}
+				return
+			}
 			#partial switch post_node.kind {
-			case .Local_Declaration, .Attributed_Declaration:
-				body_check_local(walker, active, post)
 			case .Assignment_Statement:
 				body_check_assign(walker, active, post)
 			case .Expression_Statement:
@@ -4391,8 +4504,10 @@ body_check_for :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.N
 		}
 	}
 	walker.loops += 1
+	state.or_loops += 1
 	tree, tree_ok := body_walk_branch(walker, active, body, false)
 	walker.loops -= 1
+	state.or_loops -= 1
 	if state.error != .None {
 		return
 	}
@@ -4481,15 +4596,17 @@ body_check_iteration_operands :: proc(walker: ^Body_Walker, active: []syntax.Nod
 	if name_count <= 0 {
 		return false
 	}
-	return body_check_iteration_names(walker, active, iterable, name_kids[:], name_count)
+	return body_check_iteration_names(walker, active, iterable, name_kids[:], name_count, false)
 }
 
 // Checks resolved iteration names against one iterable expression.
 // Binding lists arrive pre-flattened: `for` headers contribute
 // clause names while `#unroll` headers contribute `Name_List`
-// children, so both classify identically below.
+// children, so both classify identically below. The unroll flag
+// restricts inputs to unrollable kinds; bit-set binding arity
+// stays a `for`-only rule.
 @(private="package")
-body_check_iteration_names :: proc(walker: ^Body_Walker, active: []syntax.Node, iterable: syntax.Node_ID, name_kids: []syntax.Node_ID, name_count: int) -> bool {
+body_check_iteration_names :: proc(walker: ^Body_Walker, active: []syntax.Node, iterable: syntax.Node_ID, name_kids: []syntax.Node_ID, name_count: int, unroll: bool) -> bool {
 	state := walker.state
 	names: [BODY_KIDS]string
 	spans: [BODY_KIDS]source.Span
@@ -4554,6 +4671,47 @@ body_check_iteration_names :: proc(walker: ^Body_Walker, active: []syntax.Node, 
 	if !iterable_ok {
 		return false
 	}
+	// Header diagnostics strip parentheses: the reference quotes
+	// the unwrapped input for spans and spellings while evaluation
+	// keeps its own paren-transparent semantics.
+	unwrapped := body_unwrap_value(active, value_kids[0])
+	if unwrapped != value_kids[0] {
+		stripped, stripped_ok := check_at(active, unwrapped)
+		if !stripped_ok {
+			return false
+		}
+		iterable_node = stripped
+	}
+	iter_spelling, iter_spelling_ok := check_node_text(state, iterable_node)
+	if !iter_spelling_ok || len(iter_spelling) == 0 {
+		return false
+	}
+	// The stripped spelling answers every header diagnostic below;
+	// the evaluated operand keeps its own semantics.
+	evaluated.spelling = iter_spelling
+	// Types never iterate as values: only enum types iterate
+	// their values through the normal entry below. Anything else
+	// reports at the input and aborts, so the finding leads and
+	// the body is skipped.
+	if evaluated.is_type && !body_type_iterates(state, evaluated.operand.type) {
+		found, type_error := semantic.check_for_type_lit(state.artifact, evaluated.operand.type, iterable_node.span, state.description, walker.scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if type_error == .Exhausted {
+			state.error = .Capacity
+			return false
+		}
+		if type_error != .None {
+			state.error = .Artifact_Failure
+			return false
+		}
+		if found == 0 {
+			return false
+		}
+		if !check_drain(state, found) {
+			return false
+		}
+		walker.reported = true
+		return false
+	}
 	if evaluated.call_proc != 0 && !evaluated.gated && len(evaluated.spelling) > 0 {
 		made, made_ok := check_call_result_count(state, evaluated.call_proc)
 		if !made_ok {
@@ -4567,6 +4725,12 @@ body_check_iteration_names :: proc(walker: ^Body_Walker, active: []syntax.Node, 
 		}
 	}
 	if evaluated.gated {
+		// Unroll headers with gated inputs skip the body: the
+		// gate already reported.
+		if unroll {
+			walker.reported = true
+			return false
+		}
 		if evaluated.operand.type != 0 {
 			if name_count > 1 {
 				found, max_error := semantic.check_loop_max_names(1, name_count, spans[1], state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
@@ -4592,19 +4756,82 @@ body_check_iteration_names :: proc(walker: ^Body_Walker, active: []syntax.Node, 
 		return true
 	}
 	if check_is_multi_call(state, evaluated) {
+		if unroll {
+			// Unroll headers never splat: multi-result calls
+			// take the single-value shape and skip the body.
+			made, made_ok := check_call_result_count(state, evaluated.call_proc)
+			if !made_ok {
+				return false
+			}
+			if !check_report_multi_use(state, iterable_node.span, evaluated.spelling, made) {
+				return false
+			}
+			walker.reported = true
+			return false
+		}
 		return body_check_splat_header(walker, names[:name_count], spans[:name_count], evaluated, iterable_node.span)
 	}
-	extra := source.Span{}
+	// `#unroll` inputs restrict to arrays, strings, and enums: other
+	// kinds report at the input, then header checking continues so
+	// names still declare and bodies still walk.
+	unroll_reported := false
+	if unroll {
+		unroll_found, unroll_error := semantic.check_unroll_iterable(state.artifact, evaluated.operand, iterable_node.span, evaluated.spelling, state.description, walker.scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if !body_fold_report(walker, unroll_found, unroll_error) {
+			return false
+		}
+		if !check_drain(state, unroll_found) {
+			return false
+		}
+		unroll_reported = unroll_found > 0
+	}
+	// Bit-set headers take at most one binding: further names report
+	// at the second name and stay undeclared, so later uses report
+	// through the ordinary entry. `#unroll` headers skip this: the
+	// unroll restriction above already reported.
+	header_count := name_count
+	header_extra := source.Span{}
 	if name_count > 2 {
-		extra = spans[2]
+		header_extra = spans[2]
+	}
+	if !unroll && name_count > 1 && check_bit_set_iter(state, evaluated.operand.type) {
+		max_found, max_error := semantic.check_loop_max_names(1, name_count, spans[1], state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if !body_fold_report(walker, max_found, max_error) {
+			return false
+		}
+		if !check_drain(state, max_found) {
+			return false
+		}
+		header_count = 1
+		header_extra = {}
 	}
 	types: [2]semantic.Type_ID
-	found, iter_error := semantic.check_for_in(state.artifact, evaluated.operand, iterable_node.span, evaluated.spelling, name_count, extra, state.description, walker.scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:], types[:])
+	found, iter_error := semantic.check_for_in(state.artifact, evaluated.operand, iterable_node.span, evaluated.spelling, header_count, header_extra, state.description, walker.scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:], types[:])
 	if !body_fold_report(walker, found, iter_error) {
 		return false
 	}
-	if !check_drain(state, found) {
+	if unroll && unroll_reported {
+		// A `for`-invalid input stops the unroll header: the
+		// normal findings drop unreported, names stay
+		// undeclared, and the body is skipped. `for`-valid
+		// inputs continue below so names declare and bodies
+		// walk.
+		if found > 0 || iter_error != .None {
+			return false
+		}
+	} else if !check_drain(state, found) {
 		return false
+	}
+	// A lone binding that names a visible variable whose type
+	// matches the membership-test operand is ambiguous with a
+	// membership test: the reference rejects it while mismatched
+	// types, constants, and all other iterables shadow silently.
+	// Inline and unroll loops never report it.
+	if found == 0 && name_count == 1 && names[0] != "_" && state.or_inline == 0 && !unroll {
+		body_check_shadow_binding(walker, names[0], spans[0], evaluated)
+		if state.error != .None {
+			return false
+		}
 	}
 	// A reversed loop refuses map iterables at the `for` keyword;
 	// every other iterable walks exactly as without `#reverse`.
@@ -4617,7 +4844,7 @@ body_check_iteration_names :: proc(walker: ^Body_Walker, active: []syntax.Node, 
 			return false
 		}
 	}
-	bound := name_count if name_count < 2 else 2
+	bound := header_count if header_count < 2 else 2
 	for i := 0; i < bound; i += 1 {
 		if names[i] == "_" || types[i] == 0 {
 			continue
@@ -4874,9 +5101,11 @@ body_walk_case :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.N
 	saved_branch := walker.diverge_branch
 	saved_dead := walker.dead
 	saved_switches := walker.switches
+	saved_or_switches := state.or_switches
 	walker.diverged = false
 	walker.dead = false
 	walker.switches += 1
+	state.or_switches += 1
 	defer {
 		walker.scope = saved_scope
 		state.scope = saved_scope
@@ -4888,6 +5117,7 @@ body_walk_case :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.N
 		walker.diverge_branch = saved_branch
 		walker.dead = saved_dead
 		walker.switches = saved_switches
+		state.or_switches = saved_or_switches
 	}
 	if !body_open_scope(walker) {
 		return nil, false
@@ -5202,25 +5432,76 @@ body_check_type_switch :: proc(walker: ^Body_Walker, active: []syntax.Node, id: 
 	}
 	binding: syntax.Node_ID
 	tagged: syntax.Node_ID
+	in_op: syntax.Node_ID
+	binding_items: [BODY_KIDS]syntax.Node_ID
+	binding_count := 0
 	for i := 0; i < clause_count; i += 1 {
 		child, child_ok := check_at(active, clause_kids[i])
 		if !child_ok {
 			return
 		}
 		if child.kind == .Operator {
+			if in_op == 0 {
+				if text, text_ok := check_node_text(state, child); text_ok && text == "in" {
+					in_op = clause_kids[i]
+				}
+			}
 			continue
 		}
-		if binding == 0 {
-			binding = clause_kids[i]
-		} else if tagged == 0 {
+		if in_op != 0 {
+			if tagged != 0 {
+				return
+			}
 			tagged = clause_kids[i]
-		} else {
+			continue
+		}
+		if binding_count >= BODY_KIDS {
 			return
 		}
+		binding_items[binding_count] = clause_kids[i]
+		binding_count += 1
 	}
-	if binding == 0 || tagged == 0 {
+	if in_op == 0 || tagged == 0 {
 		return
 	}
+	// Exactly one binding name precedes `in`: blanks count, and
+	// the point reports at the operator.
+	names := 0
+	for i := 0; i < binding_count; i += 1 {
+		item, item_ok := check_at(active, binding_items[i])
+		if !item_ok {
+			return
+		}
+		if item.kind == .Expression_List {
+			flat: [BODY_KIDS]syntax.Node_ID
+			flat_count := body_expr_ids(active, binding_items[i], flat[:])
+			if flat_count < 0 {
+				return
+			}
+			names += flat_count
+		} else {
+			names += 1
+		}
+	}
+	if names > 1 {
+		in_node, in_ok := check_at(active, in_op)
+		if !in_ok {
+			return
+		}
+		point := source.Span{in_node.span.file, in_node.span.start, in_node.span.start}
+		found, bindings_error := semantic.check_type_switch_bindings(point, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if !body_fold_report(walker, found, bindings_error) {
+			return
+		}
+		if !check_drain(state, found) {
+			return
+		}
+		return
+	}
+	if binding_count != 1 {
+		return
+	}
+	binding = binding_items[0]
 	binding_node, binding_ok := check_at(active, binding)
 	if !binding_ok {
 		return
@@ -5336,9 +5617,15 @@ body_check_type_switch :: proc(walker: ^Body_Walker, active: []syntax.Node, id: 
 		}
 		case_body, body_found := body_clause_body(active, clauses[i])
 		if !body_found {
-			return
+			// Empty cases omit the body and stay legal: only a
+			// present-but-malformed body keeps the silent path.
+			if body_clause_has_body(active, clauses[i]) {
+				return
+			}
+			clause_bodies[i] = 0
+		} else {
+			clause_bodies[i] = case_body
 		}
-		clause_bodies[i] = case_body
 		clause_types[i] = tag_type
 		if values_id == 0 {
 			clause_span_node, clause_span_ok := check_at(active, clauses[i])
@@ -5393,6 +5680,11 @@ body_check_type_switch :: proc(walker: ^Body_Walker, active: []syntax.Node, id: 
 	walker.type_switches += 1
 	defer walker.type_switches = saved_switches
 	for i := 0; i < clause_total; i += 1 {
+		if clause_bodies[i] == 0 {
+			// Absent bodies walk as empty: nothing binds or
+			// completes, and completion folds them as plain.
+			continue
+		}
 		_, tree_ok := body_walk_case(walker, active, clause_bodies[i], bind_name, binding_node.span, clause_types[i])
 		if state.error != .None {
 			return
@@ -5655,9 +5947,15 @@ body_check_switch :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 		}
 		case_body, body_found := body_clause_body(active, clauses[i])
 		if !body_found {
-			return
+			// Empty cases omit the body and stay legal: only a
+			// present-but-malformed body keeps the silent path.
+			if body_clause_has_body(active, clauses[i]) {
+				return
+			}
+			clause_bodies[i] = 0
+		} else {
+			clause_bodies[i] = case_body
 		}
-		clause_bodies[i] = case_body
 		if values_id == 0 {
 			clause_node, clause_ok := check_at(active, clauses[i])
 			if !clause_ok {
@@ -5737,6 +6035,12 @@ body_check_switch :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 		return
 	}
 	for i := 0; i < clause_count; i += 1 {
+		if clause_bodies[i] == 0 {
+			// Absent bodies walk as empty: nothing binds, and the
+			// empty case folds as non-completing like plain code.
+			completed[i] = semantic.Body_Case{body = nil}
+			continue
+		}
 		tree, tree_ok := body_walk_case(walker, active, clause_bodies[i], "", {}, 0)
 		if state.error != .None {
 			return
@@ -5826,6 +6130,27 @@ body_clause_body :: proc(active: []syntax.Node, id: syntax.Node_ID) -> (body: sy
 		return 0, false
 	}
 	return found, true
+}
+
+// Answers whether one case clause carries any Case_Body child.
+// Empty cases omit the body; multiple bodies stay malformed.
+@(private="package", require_results)
+body_clause_has_body :: proc(active: []syntax.Node, id: syntax.Node_ID) -> bool {
+	kids: [BODY_KIDS]syntax.Node_ID
+	count := body_child_ids(active, id, kids[:])
+	if count < 0 {
+		return true
+	}
+	for i := 0; i < count; i += 1 {
+		child, child_ok := check_at(active, kids[i])
+		if !child_ok {
+			return true
+		}
+		if child.kind == .Case_Body {
+			return true
+		}
+	}
+	return false
 }
 
 // Answers one condition's value node. Anything outside a single

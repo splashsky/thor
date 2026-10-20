@@ -270,7 +270,7 @@ body_gate_for_splat_arity_reports :: proc(t: ^testing.T) {
 	testing.expect_value(t, result.error, Check_Error.None)
 	testing.expect_value(t, result.diagnostics, 2)
 	testing.expect_value(t, c.messages[0].code, "SEM020")
-	testing.expect_value(t, c.messages[0].message, "Expected a maximum of 1 identifiers, got 2")
+	testing.expect_value(t, c.messages[0].message, "Expected a maximum of 1 identifier, got 2")
 	testing.expect_value(t, c.messages[1].code, "SEM020")
 	testing.expect_value(t, c.messages[1].message, "Expected a 3-valued expression on the rhs, got (int, bool)")
 }
