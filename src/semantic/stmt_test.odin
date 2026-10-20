@@ -542,7 +542,7 @@ fors_iterate_arrays :: proc(t: ^testing.T) {
 	}
 	diagnostics: stmt_case
 	types := [?]Type_ID{0, 0}
-	found, check_error := check_for_in(artifact, Operand{type = trio}, {}, 1, {}, stmt_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:], types[:])
+	found, check_error := check_for_in(artifact, Operand{type = trio}, {}, "", 1, {}, stmt_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:], types[:])
 	testing.expect_value(t, check_error, Error.None)
 	testing.expect_value(t, found, 0)
 	first_equal, _ := types_equal(artifact, types[0], int_type)
@@ -551,7 +551,7 @@ fors_iterate_arrays :: proc(t: ^testing.T) {
 	testing.expect_value(t, second_equal, true)
 	pointed_diagnostics: stmt_case
 	pointed_types := [?]Type_ID{0, 0}
-	pointed_found, pointed_error := check_for_in(artifact, Operand{type = reference}, {}, 2, {}, stmt_description(), scratch, pointed_diagnostics.messages[:], pointed_diagnostics.labels[:], pointed_diagnostics.text[:], pointed_types[:])
+	pointed_found, pointed_error := check_for_in(artifact, Operand{type = reference}, {}, "", 2, {}, stmt_description(), scratch, pointed_diagnostics.messages[:], pointed_diagnostics.labels[:], pointed_diagnostics.text[:], pointed_types[:])
 	testing.expect_value(t, pointed_error, Error.None)
 	testing.expect_value(t, pointed_found, 0)
 	pointed_equal, _ := types_equal(artifact, pointed_types[0], int_type)
@@ -573,13 +573,13 @@ fors_iterate_maps_and_strings :: proc(t: ^testing.T) {
 	}
 	diagnostics: stmt_case
 	types := [?]Type_ID{0, 0}
-	found, check_error := check_for_in(artifact, Operand{type = table}, {}, 1, {}, stmt_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:], types[:])
+	found, check_error := check_for_in(artifact, Operand{type = table}, {}, "", 1, {}, stmt_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:], types[:])
 	testing.expect_value(t, check_error, Error.None)
 	testing.expect_value(t, found, 0)
 	testing.expect_value(t, types[0], string_type)
 	keyed_diagnostics: stmt_case
 	keyed_types := [?]Type_ID{0, 0}
-	keyed_found, keyed_error := check_for_in(artifact, Operand{type = table}, {}, 2, {}, stmt_description(), scratch, keyed_diagnostics.messages[:], keyed_diagnostics.labels[:], keyed_diagnostics.text[:], keyed_types[:])
+	keyed_found, keyed_error := check_for_in(artifact, Operand{type = table}, {}, "", 2, {}, stmt_description(), scratch, keyed_diagnostics.messages[:], keyed_diagnostics.labels[:], keyed_diagnostics.text[:], keyed_types[:])
 	testing.expect_value(t, keyed_error, Error.None)
 	testing.expect_value(t, keyed_found, 0)
 	testing.expect_value(t, keyed_types[0], string_type)
@@ -587,7 +587,7 @@ fors_iterate_maps_and_strings :: proc(t: ^testing.T) {
 	testing.expect_value(t, keyed_equal, true)
 	word_diagnostics: stmt_case
 	word_types := [?]Type_ID{0, 0}
-	word_found, word_error := check_for_in(artifact, Operand{type = string_type}, {}, 2, {}, stmt_description(), scratch, word_diagnostics.messages[:], word_diagnostics.labels[:], word_diagnostics.text[:], word_types[:])
+	word_found, word_error := check_for_in(artifact, Operand{type = string_type}, {}, "", 2, {}, stmt_description(), scratch, word_diagnostics.messages[:], word_diagnostics.labels[:], word_diagnostics.text[:], word_types[:])
 	testing.expect_value(t, word_error, Error.None)
 	testing.expect_value(t, word_found, 0)
 	word_info, _ := type_info(artifact, word_types[0])
@@ -611,7 +611,7 @@ fors_iterate_untyped_strings :: proc(t: ^testing.T) {
 	}
 	diagnostics: stmt_case
 	types := [?]Type_ID{0, 0}
-	found, check_error := check_for_in(artifact, Operand{constant = operator_string_const(t, artifact, 0, "hi")}, {}, 2, {}, stmt_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:], types[:])
+	found, check_error := check_for_in(artifact, Operand{constant = operator_string_const(t, artifact, 0, "hi")}, {}, "", 2, {}, stmt_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:], types[:])
 	testing.expect_value(t, check_error, Error.None)
 	testing.expect_value(t, found, 0)
 	value_info, _ := type_info(artifact, types[0])
@@ -630,7 +630,7 @@ fors_reject_bad_headers :: proc(t: ^testing.T) {
 	defer destroy_artifact(&artifact)
 	diagnostics: stmt_case
 	types := [?]Type_ID{0, 0}
-	found, check_error := check_for_in(artifact, Operand{constant = operator_const(t, artifact, 0, "5")}, {}, 1, {}, stmt_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:], types[:])
+	found, check_error := check_for_in(artifact, Operand{constant = operator_const(t, artifact, 0, "5")}, {}, "", 1, {}, stmt_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:], types[:])
 	testing.expect_value(t, check_error, Error.None)
 	testing.expect_value(t, found, 1)
 	testing.expect_value(t, diagnostics.messages[0].code, "SEM020")
@@ -638,11 +638,41 @@ fors_reject_bad_headers :: proc(t: ^testing.T) {
 	testing.expect_value(t, types[0], Type_ID(0))
 	crowded_diagnostics: stmt_case
 	crowded_types := [?]Type_ID{0, 0}
-	crowded_found, crowded_error := check_for_in(artifact, Operand{constant = operator_const(t, artifact, 0, "5")}, {}, 3, {}, stmt_description(), scratch, crowded_diagnostics.messages[:], crowded_diagnostics.labels[:], crowded_diagnostics.text[:], crowded_types[:])
+	crowded_found, crowded_error := check_for_in(artifact, Operand{constant = operator_const(t, artifact, 0, "5")}, {}, "", 3, {}, stmt_description(), scratch, crowded_diagnostics.messages[:], crowded_diagnostics.labels[:], crowded_diagnostics.text[:], crowded_types[:])
 	testing.expect_value(t, crowded_error, Error.None)
 	testing.expect_value(t, crowded_found, 2)
 	testing.expect_value(t, crowded_diagnostics.messages[0].message, "Expected a maximum of 2 identifiers, got 3")
 	testing.expect_value(t, crowded_diagnostics.messages[1].message, "Cannot iterate over '5' of type 'untyped integer'")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+fors_iterate_spellings :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	int_type := operator_int(t, artifact, true, 0)
+	if int_type == 0 {
+		return
+	}
+	// A driver spelling quotes the written iterable with the
+	// nominal goal rendered structurally.
+	diagnostics: stmt_case
+	types := [?]Type_ID{0, 0}
+	found, check_error := check_for_in(artifact, Operand{type = int_type}, {}, "x", 1, {}, stmt_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:], types[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM020")
+	testing.expect_value(t, diagnostics.messages[0].message, "Cannot iterate over 'x' of type 'int'")
+	// An empty operand without a spelling keeps the legacy
+	// unquoted shape with the untyped-nil domain.
+	nil_diagnostics: stmt_case
+	nil_types := [?]Type_ID{0, 0}
+	nil_found, nil_error := check_for_in(artifact, Operand{}, {}, "", 1, {}, stmt_description(), scratch, nil_diagnostics.messages[:], nil_diagnostics.labels[:], nil_diagnostics.text[:], nil_types[:])
+	testing.expect_value(t, nil_error, Error.None)
+	testing.expect_value(t, nil_found, 1)
+	testing.expect_value(t, nil_diagnostics.messages[0].code, "SEM020")
+	testing.expect_value(t, nil_diagnostics.messages[0].message, "Cannot iterate over value of type 'untyped nil'")
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
 }
 

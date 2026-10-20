@@ -3944,7 +3944,7 @@ body_check_iteration :: proc(walker: ^Body_Walker, active: []syntax.Node, id: sy
 		extra = spans[2]
 	}
 	types: [2]semantic.Type_ID
-	found, iter_error := semantic.check_for_in(state.artifact, evaluated.operand, iterable_node.span, name_count, extra, state.description, walker.scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:], types[:])
+	found, iter_error := semantic.check_for_in(state.artifact, evaluated.operand, iterable_node.span, evaluated.spelling, name_count, extra, state.description, walker.scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:], types[:])
 	if !body_fold_report(walker, found, iter_error) {
 		return false
 	}

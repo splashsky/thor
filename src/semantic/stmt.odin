@@ -79,9 +79,15 @@ check_when :: proc(artifact: Artifact, condition: Operand, span: source.Span, de
 // value types of a map, answered through types_out. Extra variables
 // never bind, but the first two still do. Ranges have no expression
 // representation yet. Arity reports before iterability, matching
-// the reference.
+// the reference. Non-iterable operands report the driver's iterable
+// spelling with the nominal type name where one exists. Struct,
+// distinct, enum, union, and procedure values keep their declared
+// names; pointers render structurally; anything else keeps the domain
+// wording. An alias declared before its nominal renders the alias:
+// definition-name disambiguation stays open with the alias-goal
+// spelling work.
 @(require_results)
-check_for_in :: proc(artifact: Artifact, iterable: Operand, span: source.Span, var_count: int, extra_span: source.Span, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8, types_out: []Type_ID) -> (diagnostics: int, error: Error) {
+check_for_in :: proc(artifact: Artifact, iterable: Operand, span: source.Span, iter_spelling: string, var_count: int, extra_span: source.Span, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8, types_out: []Type_ID) -> (diagnostics: int, error: Error) {
 	state := name_check_state{messages = messages, labels = labels, text = text}
 	if len(types_out) < 2 {
 		return 0, .Too_Small
@@ -96,11 +102,18 @@ check_for_in :: proc(artifact: Artifact, iterable: Operand, span: source.Span, v
 	}
 	side, side_error := classify(artifact, iterable, description)
 	if side_error != .None {
-		return state.diagnostics, side_error
+		// The driver answers `nil` with an empty operand, which
+		// classification rejects: route it here as untyped nil so
+		// the header reports instead of staying silent. Any other
+		// classification failure keeps the unchecked path.
+		if side_error != .Invalid_Value || iterable.type != 0 || iterable.constant != 0 {
+			return state.diagnostics, side_error
+		}
+		side = Side{class = .Untyped_Nil}
 	}
 	base, base_ok := loop_target(artifact, side)
 	if !base_ok {
-		emit_cannot_iterate(&state, span, side, scratch)
+		emit_cannot_iterate(&state, span, side, iter_spelling, artifact, description, scratch)
 		return drained(&state)
 	}
 	if base.kind == .Map {
@@ -1077,13 +1090,40 @@ emit_nonboolean_for :: proc(state: ^name_check_state, span: source.Span) {
 }
 
 @(private="package")
-emit_cannot_iterate :: proc(state: ^name_check_state, span: source.Span, side: Side, scratch: mem.Allocator) {
-	value, value_ok := cast_value(side, scratch)
-	if !value_ok {
-		state.exhausted = true
-		return
+emit_cannot_iterate :: proc(state: ^name_check_state, span: source.Span, side: Side, iter_spelling: string, artifact: Artifact, description: target.Description, scratch: mem.Allocator) {
+	value := iter_spelling
+	if len(value) > 0 {
+		out := make([]u8, len(value) + 2, scratch)
+		if out == nil {
+			state.exhausted = true
+			return
+		}
+		out[0] = '\''
+		copy(out[1:], value)
+		out[len(out) - 1] = '\''
+		value = string(out)
+	} else {
+		spelled, spelled_ok := cast_value(side, scratch)
+		if !spelled_ok {
+			state.exhausted = true
+			return
+		}
+		value = spelled
 	}
-	message, message_ok := compose_cannot_iterate(state, value, domain_name(side))
+	goal := domain_name(side)
+	if side.type != 0 {
+		// Nominal definitions render by name; aliases share the
+		// canonical id, so an alias declared before its nominal
+		// can win this scan and render the alias instead of the
+		// reference's definition name. That ordering case stays
+		// open with the alias-goal spelling work.
+		if named, named_ok := render_member_nominal(artifact, side.type, scratch); named_ok {
+			goal = named
+		} else if rendered, rendered_ok := render_member_type(artifact, side.type, description, scratch); rendered_ok {
+			goal = rendered
+		}
+	}
+	message, message_ok := compose_cannot_iterate(state, value, goal)
 	if !message_ok {
 		state.exhausted = true
 		return

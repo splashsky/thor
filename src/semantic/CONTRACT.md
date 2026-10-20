@@ -557,7 +557,10 @@ key/value types for one or two variables, with arity reporting
 before iterability. Multi-result calls iterate by splat: one name
 takes the first result behind a boolean final, several names take
 leading results behind matching counts, and count mismatches still
-bind what fits while final-type failures bind nothing. Loop
+bind what fits while final-type failures bind nothing. Non-iterable
+operands report the driver's iterable spelling with the nominal type
+name where one exists, and empty `nil` operands report as untyped
+nil instead of staying silent. Loop
 violations report `SEM020`. Switches convert untyped cases toward valued operands and
 boolean for tagless switches while typed cases must match, naming
 both declared domains on mismatch, with

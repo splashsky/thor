@@ -1733,6 +1733,34 @@ body_const_trailing_concat_whole :: proc(t: ^testing.T) {
 }
 
 @(test)
+body_for_iterate_struct_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nS :: struct {x: int}\nmain :: proc() {\ns := S{1}\nfor v in s {\n_ = v\n}\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 2)
+	testing.expect_value(t, c.messages[0].code, "SEM020")
+	testing.expect_value(t, c.messages[0].message, "Cannot iterate over 's' of type 'S'")
+	testing.expect_value(t, c.messages[1].code, "SEM025")
+}
+
+@(test)
+body_for_iterate_nil_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\nfor v in nil {\n_ = v\n}\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 2)
+	testing.expect_value(t, c.messages[0].code, "SEM020")
+	testing.expect_value(t, c.messages[0].message, "Cannot iterate over 'nil' of type 'untyped nil'")
+	testing.expect_value(t, c.messages[1].code, "SEM025")
+}
+
+@(test)
 body_for_bad_condition_reports :: proc(t: ^testing.T) {
 	c: check_case
 	result, ok := check_source(t, &c, "package main\nf :: proc() {\nfor 1 {\n}\n}\n")
