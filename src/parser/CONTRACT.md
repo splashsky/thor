@@ -74,14 +74,23 @@ type/value separator presence, and matching delimiters. It retains file tags,
 all named declarations, and other file-level regions. Expression/type/body regions
 retain their tokens; their grammar requires separate validation. Attribute chains
 attach to value/import declarations and token-only foreign regions through
-`Attributed_Declaration`. Directives and conditional constructs remain regions.
-Import path values and package-wide consistency are separate from structural
-import recognition.
+`Attributed_Declaration`. Known directives cannot head a file item: assert and
+panic statements keep their discharge path while every other known directive
+name before a foreign form, selection, import, or declaration reports `PAR146`
+at the directive name and retains a failing region; basic operand names and
+unknown directives keep the opaque handoff. Conditional constructs outline
+through their own entries. Import path values and package-wide consistency
+are separate from structural import recognition.
 No reference compilation is invoked. Recovered nodes do not imply valid syntax.
 
 Balanced top-level semicolons synchronize items. A synthetic separator followed by
-an opening brace remains within a region, retaining next-line body structure.
-Mismatched closing delimiters consume one opening delimiter; unmatched openings
+an opening brace remains within a region, retaining next-line body structure,
+as does one followed by a `where` constraint clause, keeping multi-line
+procedure signatures whole. Items that are not packages, imports,
+colon declarations, recognized statements, foreign forms, directives,
+or closers fail with the shared `PAR117`; closers already reported
+while scanning, foreign forms, and directive statements keep their
+silent regions. Mismatched closing delimiters consume one opening delimiter; unmatched openings
 are reported at EOF. Unterminated groups may retain the remaining file as one
 region. No declarations or bytes are removed according to presumed reachability.
 Raw trivia is still accessible through source/raw origins. Findings `PAR002` through
@@ -175,7 +184,7 @@ Branch bodies share one file-item rule with top-level items: value/import
 declarations keep their outline layouts, attributes attach through the existing
 wrapper, foreign forms stay whole regions, and nested selections recurse with
 an explicit depth bound of 512 levels before handing off as regions. Imports
-in branches carry `PAR137`; statements that cannot appear at file scope carry
+in branches carry `PAR137` at the import path; statements that cannot appear at file scope carry
 the shared `PAR117`; missing conditions and bodies carry `PAR138`/`PAR139`;
 misplaced `do` bodies carry the shared `PAR059` line rule. Composite-literal
 conditions validate by trying each condition-level brace as the branch body in

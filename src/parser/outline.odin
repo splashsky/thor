@@ -58,7 +58,11 @@ region_end_bounded :: proc(state: ^Outline_State, start, bound: int) -> int {
 	for i := start; i < bound; i += 1 {
 		token := state.tokens[i]
 		if token.kind == .Semicolon && depth == 0 {
-			if token.synthetic && state.tokens[i + 1].kind == .Open_Brace {
+			// A body brace or a constraint clause on the next line
+			// continues the declaration: procedure signatures keep
+			// their trailing `where` and bodies with the outlined
+			// item instead of splitting into orphan regions.
+			if token.synthetic && (state.tokens[i + 1].kind == .Open_Brace || state.tokens[i + 1].kind == .Kw_Where) {
 				continue
 			}
 			return i

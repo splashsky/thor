@@ -69,9 +69,21 @@ extend it with each semantic addition.
   tests and corpus regressions, plus a dedicated attribute-group entry that
   parses where-constrained groups into entries and values with grammar-decided
   comma ownership.
-- [ ] Complete file-level declaration grammar, including conditional declarations
+- [x] Complete file-level declaration grammar, including conditional declarations
   and composition of imports, attributes, foreign regions, and directives. Reuse
   existing expression/type/body entries with explicit placement context.
+  Done in `file-composition.md` with `file-when.md`, `file-attributes.md`,
+  `foreign-declarations.md`, and `foreign-bodies.md`: ordered `when`
+  selections with branch bodies through the shared file-item rule,
+  attribute attachment to declarations/imports/foreign regions,
+  whole foreign regions with independent grammar obligations, and
+  directive placement where known directives heading foreign forms,
+  selections, imports, or declarations report `PAR146` at the
+  directive name (assert/panic statements and unknown/operand
+  directives keep their paths), stray expression statements take
+  the shared `PAR117`, branch imports point `PAR137` at the path,
+  and multi-line signatures keep trailing `where` clauses in the
+  declaration region; eleven corpus regressions.
 - [ ] Inventory every remaining keyword/directive/production against reference
   probes. Include inline assembly syntax and its target-validation boundary;
   parsing it must not introduce an external assembler pipeline. Track each opaque

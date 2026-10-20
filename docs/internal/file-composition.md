@@ -51,8 +51,15 @@ No compiler CLI or emitter change is supplied here.
 ## Open work
 
 `@(require)` imports parse on both sides; import resolution itself stays
-skipped as package policy. Known-but-misplaced `#` at file scope stays a
-silent opaque region on the candidate side while the reference reports
-its file-scope statement rule: same fail outcome, deferred wording.
-Foreign-block and `when`-branch prefix corners beyond the probed set
-remain unpinned.
+skipped as package policy. Known-but-misplaced `#` at file scope now
+fails closed with `PAR146` at the directive name (assert/panic
+statements and unknown/operand directives keep their paths); stray
+expression statements fail with the shared `PAR117`, while foreign
+forms, closers, and lexer failures keep their silent regions.
+Multi-line signatures keep trailing `where` clauses in the
+declaration region instead of orphaning them (which had silently
+skipped whole files), and imports in branches point at the path.
+Five corpus regressions pin the directive corners; the outline
+suite pins the spans. Attribute applicability findings (such as
+unknown attributes on foreign forms) stay semantic checking work,
+as do `#assert` evaluation and compile-time `#panic`.

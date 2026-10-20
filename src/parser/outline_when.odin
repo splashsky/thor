@@ -295,20 +295,55 @@ outline_file_item :: proc(state: ^Outline_State, text: string, start, end: int, 
 	}
 	if kind == .Kw_Import || (kind == .Kw_Using && start + 1 < end && state.tokens[start + 1].kind == .Kw_Import) {
 		if branch {
-			outline_message(state, start, "PAR137", "An import cannot appear inside a 'when' branch.", "Move the import to file scope, or use file suffixes or build tags for conditional imports.")
+			// The finding points at the import path, matching the
+			// reference; malformed imports without one keep the
+			// item start.
+			at := start
+			for i in start..<end {
+				if is_import_string(state.tokens[i].kind) {
+					at = i
+					break
+				}
+			}
+			outline_message(state, at, "PAR137", "An import cannot appear inside a 'when' branch.", "Move the import to file scope, or use file suffixes or build tags for conditional imports.")
 		}
 		outline_import(state, start, end, parent)
 		return
+	}
+	// A known directive cannot head a file item: directives wrap
+	// values and calls, so foreign forms, selections, imports, and
+	// even plain declarations after one fail closed here. Assert and
+	// panic statements keep their discharge path; basic operand
+	// names and unknown directives keep the opaque handoff, matching
+	// the reference's unknown-tag classification for the former.
+	if kind == .Hash && start + 1 < end && state.tokens[start + 1].kind == .Identifier {
+		name_span := state.tokens[start + 1].span
+		if u64(name_span.end) <= u64(len(text)) && name_span.start <= name_span.end {
+			name := text[name_span.start:name_span.end]
+			if !basic_directive_known(name) && directive_known_name(name) {
+				outline_message(state, start + 1, "PAR146", "A directive cannot head a file declaration.", "Move the directive onto the value or call it applies to.")
+				_ = outline_node(state, .Region, parent, start, end)
+				return
+			}
+		}
 	}
 	if colon := declaration_colon(state.tokens, start, end); colon >= 0 {
 		outline_declaration(state, start, end, colon, parent)
 		return
 	}
 	#partial switch kind {
-	case .Kw_If, .Kw_For, .Kw_Switch, .Kw_Return, .Kw_Defer, .Kw_Do, .Kw_Using, .Open_Brace:
+	case .Kw_If, .Kw_For, .Kw_Switch, .Kw_Return, .Kw_Defer, .Kw_Do, .Kw_Using, .Kw_Else, .Open_Brace:
 		outline_message(state, start, "PAR117", "This statement cannot appear at file scope.", "Put executable statements inside a procedure.")
 		_ = outline_node(state, .Region, parent, start, end)
+	case .Kw_Foreign, .Hash, .Close_Paren, .Close_Bracket, .Close_Brace, .Invalid:
+		_ = outline_node(state, .Region, parent, start, end)
 	case:
+		// Anything else without a declaration colon is an
+		// expression statement or stray token: foreign forms and
+		// directive statements keep their discharge paths above,
+		// closers already reported while scanning, and lexer
+		// failures already failed the file.
+		outline_message(state, start, "PAR117", "This statement cannot appear at file scope.", "Put executable statements inside a procedure.")
 		_ = outline_node(state, .Region, parent, start, end)
 	}
 }

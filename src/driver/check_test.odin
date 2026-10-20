@@ -1129,7 +1129,7 @@ select_using_fields_stay_unchecked :: proc(t: ^testing.T) {
 @(test)
 composite_positional_checks_without_findings :: proc(t: ^testing.T) {
 	c: check_case
-	result, ok := check_source(t, &c, "package main\nVec :: struct {x, y: int}\nv := Vec{1, 2}\n_ = v\n")
+	result, ok := check_source(t, &c, "package main\nVec :: struct {x, y: int}\nv := Vec{1, 2}\nmain :: proc() {\n_ = v\n}\n")
 	if !ok {
 		return
 	}
@@ -1140,7 +1140,7 @@ composite_positional_checks_without_findings :: proc(t: ^testing.T) {
 @(test)
 composite_keyed_checks_without_findings :: proc(t: ^testing.T) {
 	c: check_case
-	result, ok := check_source(t, &c, "package main\nVec :: struct {x, y: int}\nv := Vec{x = 1}\n_ = v\n")
+	result, ok := check_source(t, &c, "package main\nVec :: struct {x, y: int}\nv := Vec{x = 1}\nmain :: proc() {\n_ = v\n}\n")
 	if !ok {
 		return
 	}
@@ -1151,7 +1151,7 @@ composite_keyed_checks_without_findings :: proc(t: ^testing.T) {
 @(test)
 composite_unknown_field_reports :: proc(t: ^testing.T) {
 	c: check_case
-	result, ok := check_source(t, &c, "package main\nVec :: struct {x, y: int}\nv := Vec{x = 1, z = 2}\n_ = v\n")
+	result, ok := check_source(t, &c, "package main\nVec :: struct {x, y: int}\nv := Vec{x = 1, z = 2}\nmain :: proc() {\n_ = v\n}\n")
 	if !ok {
 		return
 	}
@@ -1164,7 +1164,7 @@ composite_unknown_field_reports :: proc(t: ^testing.T) {
 @(test)
 composite_duplicate_field_reports :: proc(t: ^testing.T) {
 	c: check_case
-	result, ok := check_source(t, &c, "package main\nVec :: struct {x, y: int}\nv := Vec{x = 1, x = 2}\n_ = v\n")
+	result, ok := check_source(t, &c, "package main\nVec :: struct {x, y: int}\nv := Vec{x = 1, x = 2}\nmain :: proc() {\n_ = v\n}\n")
 	if !ok {
 		return
 	}
@@ -1177,7 +1177,7 @@ composite_duplicate_field_reports :: proc(t: ^testing.T) {
 @(test)
 composite_mixture_reports :: proc(t: ^testing.T) {
 	c: check_case
-	result, ok := check_source(t, &c, "package main\nVec :: struct {x, y: int}\nv := Vec{1, y = 2}\n_ = v\n")
+	result, ok := check_source(t, &c, "package main\nVec :: struct {x, y: int}\nv := Vec{1, y = 2}\nmain :: proc() {\n_ = v\n}\n")
 	if !ok {
 		return
 	}
@@ -1192,7 +1192,7 @@ composite_mixture_reports :: proc(t: ^testing.T) {
 @(test)
 composite_too_few_reports :: proc(t: ^testing.T) {
 	c: check_case
-	result, ok := check_source(t, &c, "package main\nVec :: struct {x, y: int}\nv := Vec{1}\n_ = v\n")
+	result, ok := check_source(t, &c, "package main\nVec :: struct {x, y: int}\nv := Vec{1}\nmain :: proc() {\n_ = v\n}\n")
 	if !ok {
 		return
 	}
@@ -1205,7 +1205,7 @@ composite_too_few_reports :: proc(t: ^testing.T) {
 @(test)
 composite_too_many_reports :: proc(t: ^testing.T) {
 	c: check_case
-	result, ok := check_source(t, &c, "package main\nVec :: struct {x, y: int}\nv := Vec{1, 2, 3}\n_ = v\n")
+	result, ok := check_source(t, &c, "package main\nVec :: struct {x, y: int}\nv := Vec{1, 2, 3}\nmain :: proc() {\n_ = v\n}\n")
 	if !ok {
 		return
 	}
@@ -1218,7 +1218,7 @@ composite_too_many_reports :: proc(t: ^testing.T) {
 @(test)
 composite_conversion_reports :: proc(t: ^testing.T) {
 	c: check_case
-	result, ok := check_source(t, &c, "package main\nVec :: struct {x, y: int}\nv := Vec{x = \"s\", y = 2}\n_ = v\n")
+	result, ok := check_source(t, &c, "package main\nVec :: struct {x, y: int}\nv := Vec{x = \"s\", y = 2}\nmain :: proc() {\n_ = v\n}\n")
 	if !ok {
 		return
 	}
@@ -1231,7 +1231,7 @@ composite_conversion_reports :: proc(t: ^testing.T) {
 @(test)
 composite_undeclared_value_reports :: proc(t: ^testing.T) {
 	c: check_case
-	result, ok := check_source(t, &c, "package main\nVec :: struct {x, y: int}\nv := Vec{x = nowhere}\n_ = v\n")
+	result, ok := check_source(t, &c, "package main\nVec :: struct {x, y: int}\nv := Vec{x = nowhere}\nmain :: proc() {\n_ = v\n}\n")
 	if !ok {
 		return
 	}

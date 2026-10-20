@@ -133,6 +133,63 @@ file_when_reports_imports_and_statements_at_file_scope :: proc(t: ^testing.T) {
 }
 
 @(test)
+file_item_rejects_misplaced_known_directives :: proc(t: ^testing.T) {
+	Example :: struct {text, code: string}
+	examples := [?]Example{
+		{"package main; #force_inline foreign import foo \"foo\"", "PAR146"},
+		{"package main; #force_inline when true { hit :: 1 }", "PAR146"},
+		{"package main; #force_inline import \"core:fmt\"", "PAR146"},
+		{"package main; #force_inline\nx :: 1", "PAR146"},
+		{"package main; when true { #force_inline x :: proc() {} }", "PAR146"},
+	}
+	for example in examples {
+		fixture: Outline_Fixture
+		if make_outline(t, example.text, &fixture) {
+			testing.expect(t, fixture.result.has_errors)
+			testing.expect_value(t, first_code(&fixture), example.code)
+			testing.expect_value(t, count_kind(&fixture, .Region), 1)
+		}
+		source.destroy_snapshot(&fixture.snapshot)
+	}
+	// The finding points at the directive name, matching the
+	// reference offset.
+	named: Outline_Fixture
+	defer source.destroy_snapshot(&named.snapshot)
+	if !make_outline(t, "package main; #force_inline foreign import foo \"foo\"", &named) {
+		return
+	}
+	testing.expect_value(t, first_code(&named), "PAR146")
+	testing.expect_value(t, named.messages[0].primary.start, u64(15))
+	testing.expect_value(t, named.messages[0].primary.end, u64(27))
+	// Assert statements and unknown directives keep their paths.
+	legacy := [?]string{
+		"package main; #assert(true)",
+		"package main; #frobnicate foreign import foo \"foo\"",
+	}
+	for text in legacy {
+		fixture: Outline_Fixture
+		if make_outline(t, text, &fixture) {
+			testing.expect_value(t, first_code(&fixture), "")
+		}
+		source.destroy_snapshot(&fixture.snapshot)
+	}
+}
+
+@(test)
+file_when_import_finding_points_at_path :: proc(t: ^testing.T) {
+	fixture: Outline_Fixture
+	defer source.destroy_snapshot(&fixture.snapshot)
+	if !make_outline(t, "package main; when true { import \"core:fmt\" }", &fixture) {
+		return
+	}
+	testing.expect(t, fixture.result.has_errors)
+	testing.expect_value(t, first_code(&fixture), "PAR137")
+	// `import ` is 7 bytes after the branch brace space: the path
+	// quote sits at offset 33.
+	testing.expect_value(t, fixture.messages[0].primary.start, u64(33))
+}
+
+@(test)
 file_when_reports_missing_conditions_and_bodies :: proc(t: ^testing.T) {
 	Example :: struct {text, code: string}
 	examples := [?]Example{
