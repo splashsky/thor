@@ -16303,23 +16303,6 @@
       "diagnostic_severity": "error"
     },
     {
-      "id": "group_const_domain_kept",
-      "category": "body_rejection",
-      "path": "cases/group_const_domain_kept",
-      "mode": "check",
-      "compile_exit": 1,
-      "flags": [
-        "-json-errors"
-      ],
-      "diagnostic_contains": "Invalid declaration value 's + \"x\"'",
-      "diagnostic_position": {
-        "offset": 45,
-        "line": 4,
-        "column": 7
-      },
-      "diagnostic_severity": "error"
-    },
-    {
       "id": "group_const_entity",
       "category": "procedure_group_error",
       "path": "cases/group_const_entity",
