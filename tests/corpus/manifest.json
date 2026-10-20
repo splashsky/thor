@@ -20739,6 +20739,46 @@
         "column": 16
       },
       "diagnostic_severity": "error"
+    },
+    {
+      "id": "for_distinct_string_clean",
+      "category": "loop_statements",
+      "path": "cases/for_distinct_string_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "for_distinct_array_clean",
+      "category": "loop_statements",
+      "path": "cases/for_distinct_array_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "for_distinct_slice_clean",
+      "category": "loop_statements",
+      "path": "cases/for_distinct_slice_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "for_distinct_map_clean",
+      "category": "loop_statements",
+      "path": "cases/for_distinct_map_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "for_distinct_pointer_clean",
+      "category": "loop_statements",
+      "path": "cases/for_distinct_pointer_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
     }
   ]
 }
