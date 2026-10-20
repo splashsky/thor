@@ -1363,6 +1363,40 @@ check_collect_branch_child :: proc(state: ^Check_State, nodes: []syntax.Node, id
 	if !child_ok {
 		return true
 	}
+	if child.kind == .Attributed_Declaration {
+		unwrapped, wrap := check_unwrap_file_attr(nodes, id)
+		inner, inner_ok := check_at(nodes, unwrapped)
+		if !inner_ok {
+			return true
+		}
+		if inner.kind == .Value_Declaration {
+			if !is_outline {
+				return true
+			}
+			shape, shape_ok := check_form_in(state, nodes, unwrapped)
+			if !shape_ok {
+				return true
+			}
+			shape.attr_wrapper = wrap
+			if !check_record_shape(state, shape, decls, symbols, recorded) {
+				return false
+			}
+			return true
+		}
+		if inner.kind == .Foreign_Value_Declaration {
+			if is_outline {
+				return true
+			}
+			return check_record_foreign(state, nodes, unwrapped, decls, symbols, recorded)
+		}
+		if inner.kind == .Import_Declaration {
+			return true
+		}
+		if inner.kind == .Region {
+			return check_collect_branch_child(state, nodes, unwrapped, is_outline, decls, symbols, recorded, scratch)
+		}
+		return true
+	}
 	#partial switch child.kind {
 	case .Value_Declaration:
 		if !is_outline {

@@ -596,6 +596,7 @@ check_proc_type :: proc(state: ^Check_State, self: string, scope: semantic.Scope
 	if made_error != .None || made == 0 {
 		return 0, false
 	}
+	check_note_optional_tag(state, nodes, proc_type, made)
 	return made, true
 }
 
@@ -900,6 +901,20 @@ body_walk_nested_proc :: proc(walker: ^Body_Walker, active: []syntax.Node, name_
 	}
 	name_text, text_ok := check_node_text(state, name_node)
 	if !text_ok {
+		return false
+	}
+	// Suffix-tag policy for nested procedures reports here so
+	// instantiation-time findings locate the nested signature.
+	// Generic bodies only walk on instantiation, which gives the
+	// required declaration/instantiation provenance.
+	if check_proc_tag_policy(state, active, proc_type, walker.scope, walker.scratch) {
+		if state.error != .None {
+			return false
+		}
+		walker.reported = true
+		return false
+	}
+	if state.error != .None {
 		return false
 	}
 	before := state.msg_used
@@ -1497,7 +1512,45 @@ body_walk_single :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax
 	case .Local_Declaration:
 		if params_ok {
 			body_check_local(walker, active, id)
+			if walker.state.error == .None && !walker.deferred {
+				body_record_attr_flags(walker, active, id)
+			}
 		}
+	case .Attributed_Declaration:
+		// Attribute wrappers reach the attached statement
+		// through checking layers: the outer wrapper validates
+		// against the ultimate local declaration, then the
+		// inner statement walks normally (checking wrappers
+		// keep their policy, nested wrappers their own
+		// validation). Flags record after the walk.
+		if !params_ok {
+			return false
+		}
+		inner, wrapper := body_unwrap_attr(active, id)
+		if ultimate, ultimate_ok := body_ultimate_local(active, inner); ultimate_ok {
+			if names, _, _, _, _, split_ok := body_classify_local(walker.state, active, ultimate); split_ok && names != 0 {
+				if !body_check_attr_local(walker, active, wrapper, ultimate, names) {
+					if walker.state.error != .None {
+						return false
+					}
+					stmt^ = semantic.Body_Stmt{kind = .Plain}
+					return true
+				}
+			}
+		}
+		if !body_walk_single(walker, active, inner, stmt, params_ok, is_last) {
+			return false
+		}
+		if walker.state.error != .None {
+			return false
+		}
+		if !walker.deferred {
+			body_record_attr_flags(walker, active, id)
+			if walker.state.error != .None {
+				return false
+			}
+		}
+		return true
 	case .Assignment_Statement:
 		if params_ok {
 			body_check_assign(walker, active, id)
@@ -1872,10 +1925,21 @@ body_hoist_consts :: proc(walker: ^Body_Walker, active: []syntax.Node, root: syn
 	}
 	for i := 0; i < count; i += 1 {
 		stmt, stmt_ok := check_at(active, kids[i])
-		if !stmt_ok || stmt.kind != .Local_Declaration {
+		if !stmt_ok {
 			continue
 		}
-		names, _, _, _, is_const, split_ok := body_classify_local(state, active, kids[i])
+		target := kids[i]
+		if stmt.kind == .Attributed_Declaration {
+			unwrapped, _ := body_unwrap_attr(active, kids[i])
+			target = unwrapped
+			stmt, stmt_ok = check_at(active, target)
+			if !stmt_ok || stmt.kind != .Local_Declaration {
+				continue
+			}
+		} else if stmt.kind != .Local_Declaration {
+			continue
+		}
+		names, _, _, _, is_const, split_ok := body_classify_local(state, active, target)
 		if !split_ok || !is_const || names == 0 {
 			continue
 		}
@@ -2021,15 +2085,27 @@ declare_invalid_text :: proc(is_const: bool, entry: Expanded_Entry) -> string {
 // declare untyped names so later uses defer instead of misreporting.
 body_check_local :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.Node_ID) {
 	state := walker.state
-	node, node_ok := check_at(active, id)
+	inner, wrapper := body_unwrap_attr(active, id)
+	node, node_ok := check_at(active, inner)
 	if !node_ok {
 		return
 	}
-	names, type_node, values, value_op, is_const, split_ok := body_classify_local(state, active, id)
+	names, type_node, values, value_op, is_const, split_ok := body_classify_local(state, active, inner)
 	if !split_ok {
 		return
 	}
 	_ = value_op
+	// Attribute policy runs before declaration so entry findings
+	// locate the wrapper and decl findings the name. Deferred
+	// values retry the whole statement later.
+	if wrapper != 0 {
+		if !body_check_attr_local(walker, active, wrapper, inner, names) {
+			return
+		}
+		if walker.deferred || state.error != .None {
+			return
+		}
+	}
 	name_kids: [BODY_KIDS]syntax.Node_ID
 	name_count := body_child_ids(active, names, name_kids[:])
 	if name_count <= 0 {
@@ -2256,6 +2332,16 @@ body_check_local :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax
 		}
 		body_declare_untyped(walker, active, name_kids[:name_count], typed, is_const)
 		return
+	}
+	// Optional-result calls in single-name positions take their
+	// first result; multi-name positions fan out normally below.
+	if name_count == 1 && value_count == 1 {
+		if check_optional_call(state, evaluated[0]) {
+			if first, first_ok := check_optional_first(state, evaluated[0]); first_ok {
+				evaluated[0].operand = first
+				evaluated[0].call_proc = 0
+			}
+		}
 	}
 	total := 0
 	for i := 0; i < value_count; i += 1 {
@@ -2882,6 +2968,44 @@ body_check_expr :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.
 		if !body_fold_value(walker, value) {
 			return
 		}
+		// Result-use policy: bare calls to @(require_results)
+		// procedures report at the call; deprecated calls warn.
+		// Handled positions (assignments, conditions, arguments,
+		// returns) never pass through this bare-expression entry.
+		call := values[i]
+		for {
+			call_node, call_ok := check_at(active, call)
+			if !call_ok || call_node.kind != .Parenthesized_Expression {
+				break
+			}
+			par_kids: [BODY_KIDS]syntax.Node_ID
+			n := body_child_ids(active, call, par_kids[:])
+			inner: syntax.Node_ID
+			for j in 0..<n {
+				part, part_ok := check_at(active, par_kids[j])
+				if part_ok && part.kind != .Operator {
+					if inner != 0 {
+						inner = 0
+						break
+					}
+					inner = par_kids[j]
+				}
+			}
+			if inner == 0 {
+				break
+			}
+			call = inner
+		}
+		if call_node, call_ok := check_at(active, call); call_ok && call_node.kind == .Call_Expression {
+			before := state.msg_used
+			check_attr_call_site(state, active, call, call_node.span)
+			if state.error != .None {
+				return
+			}
+			if state.msg_used > before {
+				walker.reported = true
+			}
+		}
 	}
 }
 
@@ -2921,8 +3045,16 @@ body_check_defer :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax
 	if !child_ok {
 		return
 	}
+	if child_node.kind == .Attributed_Declaration {
+		unwrapped, _ := body_unwrap_attr(active, child)
+		child = unwrapped
+		child_node, child_ok = check_at(active, child)
+		if !child_ok {
+			return
+		}
+	}
 	#partial switch child_node.kind {
-	case .Local_Declaration:
+	case .Local_Declaration, .Attributed_Declaration:
 		found, defer_error := semantic.check_defer_declaration(node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
 		if !body_fold_report(walker, found, defer_error) {
 			return
@@ -3364,7 +3496,7 @@ body_check_if :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.No
 			return
 		}
 		#partial switch init_node.kind {
-		case .Local_Declaration:
+		case .Local_Declaration, .Attributed_Declaration:
 			body_check_local(walker, active, initializer)
 		case .Assignment_Statement:
 			body_check_assign(walker, active, initializer)
@@ -4193,7 +4325,7 @@ body_check_for :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.N
 				return
 			}
 			#partial switch init_node.kind {
-			case .Local_Declaration:
+			case .Local_Declaration, .Attributed_Declaration:
 				body_check_local(walker, active, initializer)
 			case .Assignment_Statement:
 				body_check_assign(walker, active, initializer)
@@ -4216,7 +4348,7 @@ body_check_for :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.N
 				return
 			}
 			#partial switch init_node.kind {
-			case .Local_Declaration:
+			case .Local_Declaration, .Attributed_Declaration:
 				body_check_local(walker, active, initializer)
 			case .Assignment_Statement:
 				body_check_assign(walker, active, initializer)
@@ -4244,7 +4376,7 @@ body_check_for :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.N
 				return
 			}
 			#partial switch post_node.kind {
-			case .Local_Declaration:
+			case .Local_Declaration, .Attributed_Declaration:
 				body_check_local(walker, active, post)
 			case .Assignment_Statement:
 				body_check_assign(walker, active, post)
@@ -5131,7 +5263,7 @@ body_check_type_switch :: proc(walker: ^Body_Walker, active: []syntax.Node, id: 
 			return
 		}
 		#partial switch init_node.kind {
-		case .Local_Declaration:
+		case .Local_Declaration, .Attributed_Declaration:
 			body_check_local(walker, active, initializer)
 		case .Assignment_Statement:
 			body_check_assign(walker, active, initializer)
@@ -5394,7 +5526,7 @@ body_check_switch :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 			return
 		}
 		#partial switch init_node.kind {
-		case .Local_Declaration:
+		case .Local_Declaration, .Attributed_Declaration:
 			body_check_local(walker, active, initializer)
 		case .Assignment_Statement:
 			body_check_assign(walker, active, initializer)

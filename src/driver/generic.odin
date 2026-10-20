@@ -1453,8 +1453,10 @@ generic_read_signature :: proc(state: ^Check_State, nodes: []syntax.Node, proc_t
 				return false
 			}
 			result_list = type_kids[i]
-		case .Where_Clause, .Procedure_Tag_List:
+		case .Where_Clause:
 			return false
+		case .Procedure_Tag_List:
+			continue
 		}
 	}
 	if param_list == 0 {
@@ -1821,6 +1823,7 @@ generic_declare :: proc(state: ^Check_State, index: int, root: syntax.Node_ID, s
 	}
 	proc_type: syntax.Node_ID
 	body: syntax.Node_ID
+	dash_found := false
 	for i in 0..<count {
 		child, child_ok := check_at(nodes, kids[i])
 		if !child_ok {
@@ -1836,10 +1839,38 @@ generic_declare :: proc(state: ^Check_State, index: int, root: syntax.Node_ID, s
 				return true, .Skipped
 			}
 			body = kids[i]
+		} else if child.kind == .Operator {
+			if text, text_ok := check_node_text(state, child); text_ok && text == "---" {
+				dash_found = true
+			}
 		}
+	}
+	if dash_found && body == 0 && proc_type != 0 {
+		// A `---` signature outside a foreign block never
+		// declares: only foreign procedures may lack bodies.
+		check_report(state, state.decls[index].decl_span, TAG_SEM, "Only a foreign procedure cannot have a body")
+		return true, .Checked
 	}
 	if proc_type == 0 || body == 0 {
 		return true, .Skipped
+	}
+	if check_proc_tag_policy(state, nodes, proc_type, state.scope, scratch) {
+		if state.error != .None {
+			return true, .Skipped
+		}
+		return true, .Checked
+	}
+	if state.error != .None {
+		return true, .Skipped
+	}
+	if state.decls[index].attr_wrapper != 0 {
+		attr_wait, attr_ok := check_file_proc_attrs(state, index, nodes, proc_type, scratch)
+		if !attr_ok || state.error != .None {
+			return true, .Skipped
+		}
+		if attr_wait {
+			return true, .Deferred
+		}
 	}
 	type_kids: [10]syntax.Node_ID
 	type_count := check_children(nodes, proc_type, type_kids[:])
@@ -1856,8 +1887,11 @@ generic_declare :: proc(state: ^Check_State, index: int, root: syntax.Node_ID, s
 		if !child_ok {
 			return true, .Skipped
 		}
-		if child.kind == .Where_Clause || child.kind == .Procedure_Tag_List {
+		if child.kind == .Where_Clause {
 			return true, .Skipped
+		}
+		if child.kind == .Procedure_Tag_List {
+			continue
 		}
 		if child.kind == .Parameter_List || child.kind == .Result_List {
 			if !generic_scan_poly(state, nodes, type_kids[i], site_buffer[:], &site_count, &nested, 0) {

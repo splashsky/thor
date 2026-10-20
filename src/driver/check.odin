@@ -84,6 +84,15 @@ Check_Decl :: struct {
 	has_type:     bool,
 	has_value:    bool,
 	symbol:       semantic.Symbol_ID,
+	// Attribute attachment: the outline wrapper holding the
+	// Attribute_List, or zero for a bare declaration. Policy
+	// checks run against the wrapper once the shape is known.
+	attr_wrapper: syntax.Node_ID,
+	// Validated attribute policy for this declaration. Set by
+	// check_one after the attribute pass; call sites read the
+	// require/deprecated entries through the state maps.
+	attr_flags:   Attr_Flags,
+	has_attr:     bool,
 	// Foreign-block provenance: the classified value shape for
 	// foreign declarations (`.None` for ordinary declarations)
 	// plus the rejected procedure body span. Variables share the
@@ -230,6 +239,18 @@ Check_State :: struct {
 	// conclude invalid instead of deferring, since no retry can
 	// resolve them. Nil until the first mark.
 	stubbed: map[semantic.Symbol_ID]bool,
+	// Procedure types carrying an optional-result suffix tag.
+	// Single-value uses take the first result instead of the
+	// multi-result shapes; multi-value positions fan out
+	// normally. Nil until the first mark.
+	optional_procs: map[semantic.Type_ID]bool,
+	// Result-use policy: procedure symbols carrying
+	// @(require_results), so bare/deferred calls report at the
+	// call. Nil until the first mark.
+	require_results: map[semantic.Symbol_ID]bool,
+	// Deprecation messages by procedure symbol for call-site
+	// warnings. Nil until the first mark.
+	deprecated: map[semantic.Symbol_ID]string,
 	// Pending declaration inference note for `^` misuses: the
 	// name and full value span stashed by an inferring
 	// declaration before evaluating its value. Misuse findings
@@ -1201,11 +1222,20 @@ check_expand_value :: proc(state: ^Check_State, value: Check_Value, span: source
 
 // Gates one call value in a single-value position: fresh voids and
 // multi-result calls report, and the value arrives gated so later
-// positions never re-report. Anything else passes through.
+// positions never re-report. Optional-result calls take their
+// first result instead. Anything else passes through.
 // Answers false only on tool failure.
 @(private="package")
 check_gate_call_value :: proc(state: ^Check_State, value: ^Check_Value, span: source.Span) -> bool {
 	if value.call_proc == 0 || value.gated || len(value.spelling) == 0 {
+		return true
+	}
+	if check_optional_call(state, value^) {
+		if first, first_ok := check_optional_first(state, value^); first_ok {
+			value.operand = first
+			value.call_proc = 0
+			return true
+		}
 		return true
 	}
 	count, count_ok := check_call_result_count(state, value.call_proc)
@@ -1271,11 +1301,20 @@ check_reported :: proc(state: ^Check_State, found: int, call_error: semantic.Err
 // Gates one call value in a compound-style single-value position
 // (indices, slice bounds, range bounds): fresh voids take the
 // value-use shape and fresh multi-result calls the N-valued shape.
+// Optional-result calls take their first result instead.
 // Anything else passes through. Answers false only on tool
 // failure.
 @(private="package")
 check_gate_compound_value :: proc(state: ^Check_State, value: ^Check_Value, span: source.Span) -> bool {
 	if value.call_proc == 0 || value.gated || len(value.spelling) == 0 {
+		return true
+	}
+	if check_optional_call(state, value^) {
+		if first, first_ok := check_optional_first(state, value^); first_ok {
+			value.operand = first
+			value.call_proc = 0
+			return true
+		}
 		return true
 	}
 	count, count_ok := check_call_result_count(state, value.call_proc)
@@ -2836,6 +2875,24 @@ check_report :: proc(state: ^Check_State, span: source.Span, code, message: stri
 	return true
 }
 
+// Reports one driver-composed warning, pooling its text. Capacity
+// failures latch on the state error like the error entry.
+@(private="package")
+check_report_warning :: proc(state: ^Check_State, span: source.Span, code, message: string) -> bool {
+	if state.msg_used >= len(state.messages) {
+		state.error = .Capacity
+		return false
+	}
+	text, text_ok := check_pool_copy(state, message)
+	if !text_ok {
+		state.error = .Capacity
+		return false
+	}
+	state.messages[state.msg_used] = diagnostic.Message{code = code, severity = .Warning, primary = span, message = text}
+	state.msg_used += 1
+	return true
+}
+
 // Reports one driver-composed finding with up to two notes,
 // pooling every string. Empty notes are omitted. Capacity
 // failures latch on the state error like the noteless entry.
@@ -3538,6 +3595,34 @@ check_one :: proc(state: ^Check_State, index: int) -> Check_Step {
 		_ = handled
 		return status
 	}
+	// File attributes on non-procedure values validate now;
+	// procedures validate with their signature in generic_declare.
+	// Type aliases (`T :: proc...`) validate here as non-procs so
+	// misplaced attributes report Unknown per the reference.
+	// Zero-form declarations (`x: int`) carry attributes despite
+	// having no value range.
+	if decl.attr_wrapper != 0 {
+		first_proc := false
+		if decl.has_value && int(decl.value_range.start) < len(state.tokens) {
+			first_proc = state.tokens[int(decl.value_range.start)].kind == .Kw_Proc
+		}
+		if !first_proc {
+			flags, attr_reported, attr_wait := check_file_attr_policy(state, state.outline, decl.attr_wrapper, decl.decl_span, decl.value_span, false, decl.form == .Constant, scratch)
+			if state.error != .None {
+				return .Skipped
+			}
+			if attr_wait {
+				return .Deferred
+			}
+			state.decls[index].attr_flags = flags
+			state.decls[index].has_attr = true
+			check_record_attr_symbol(state, state.symbols[index], flags)
+			if state.error != .None {
+				return .Skipped
+			}
+			_ = attr_reported
+		}
+	}
 	is_const := decl.form == .Constant
 	declared: semantic.Type_ID
 	declared_spelling := ""
@@ -3927,6 +4012,15 @@ check_unit :: proc(snapshot: source.Snapshot, tokens: []parser.Input_Token, raw:
 	defer if state.stubbed != nil {
 		delete(state.stubbed)
 	}
+	defer if state.optional_procs != nil {
+		delete(state.optional_procs)
+	}
+	defer if state.require_results != nil {
+		delete(state.require_results)
+	}
+	defer if state.deprecated != nil {
+		delete(state.deprecated)
+	}
 	file_id: syntax.Node_ID
 	for node, i in state.outline[:state.node_count] {
 		if node.kind == .File {
@@ -3941,13 +4035,30 @@ check_unit :: proc(snapshot: source.Snapshot, tokens: []parser.Input_Token, raw:
 	// range they select from.
 	check_mint_config(&state)
 	plain, extra, regions := 0, 0, 0
-	for node in state.outline[:state.node_count] {
+	for node, i in state.outline[:state.node_count] {
 		#partial switch node.kind {
 		case .Value_Declaration:
 			if node.parent == file_id {
 				plain += 1
 			} else {
 				extra += 1
+			}
+		case .Attributed_Declaration:
+			if node.parent != file_id {
+				continue
+			}
+			inner, inner_ok := check_at(state.outline, syntax.Node_ID(i + 1))
+			if !inner_ok {
+				continue
+			}
+			_ = inner
+			kids: [8]syntax.Node_ID
+			n := check_children(state.outline, syntax.Node_ID(i + 1), kids[:])
+			for j in 0..<n {
+				child, child_ok := check_at(state.outline, kids[j])
+				if child_ok && child.kind == .Value_Declaration {
+					plain += 1
+				}
 			}
 		case .Region:
 			start := int(node.tokens.start)
@@ -4076,14 +4187,39 @@ check_unit :: proc(snapshot: source.Snapshot, tokens: []parser.Input_Token, raw:
 	state.select.pending = pending
 	recorded := 0
 	for node, i in state.outline[:state.node_count] {
-		if node.kind != .Value_Declaration || node.parent != file_id {
+		id := syntax.Node_ID(i + 1)
+		inner_id := id
+		wrapper: syntax.Node_ID
+		if node.kind == .Attributed_Declaration && node.parent == file_id {
+			unwrapped, wrap := check_unwrap_file_attr(state.outline, id)
+			inner_node, inner_ok := check_at(state.outline, unwrapped)
+			if !inner_ok {
+				continue
+			}
+			if inner_node.kind == .Value_Declaration {
+				inner_id, wrapper = unwrapped, wrap
+			} else if inner_node.kind == .Import_Declaration {
+				check_import_attr_policy(&state, state.outline, wrap)
+				if state.error != .None {
+					result.error = state.error
+					return result
+				}
+				continue
+			} else {
+				// Foreign regions inside wrappers join the
+				// foreign pass below; attributes there stay
+				// with foreign policy.
+				continue
+			}
+		} else if node.kind != .Value_Declaration || node.parent != file_id {
 			continue
 		}
-		shape, shape_ok := check_form(&state, syntax.Node_ID(i + 1))
+		shape, shape_ok := check_form(&state, inner_id)
 		if !shape_ok {
 			result.skipped += 1
 			continue
 		}
+		shape.attr_wrapper = wrapper
 		if !check_record_shape(&state, shape, decls, symbols, &recorded) {
 			result.error = .Artifact_Failure
 			return result
@@ -4100,11 +4236,19 @@ check_unit :: proc(snapshot: source.Snapshot, tokens: []parser.Input_Token, raw:
 			check_register_when(&state, state.outline, syntax.Node_ID(i + 1), true)
 			continue
 		}
-		if node.kind != .Region || node.parent != file_id {
+		region_node := node
+		if node.kind == .Attributed_Declaration && node.parent == file_id {
+			unwrapped, _ := check_unwrap_file_attr(state.outline, syntax.Node_ID(i + 1))
+			inner_node, inner_ok := check_at(state.outline, unwrapped)
+			if !inner_ok || inner_node.kind != .Region {
+				continue
+			}
+			region_node = inner_node
+		} else if node.kind != .Region || node.parent != file_id {
 			continue
 		}
-		start := int(node.tokens.start)
-		end := int(node.tokens.end)
+		start := int(region_node.tokens.start)
+		end := int(region_node.tokens.end)
 		if end - start < 2 || start >= len(state.tokens) || state.tokens[start].kind != .Kw_Foreign {
 			continue
 		}

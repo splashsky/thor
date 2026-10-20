@@ -719,8 +719,10 @@ resolve_proc_signature :: proc(resolver: ^Resolver, id: syntax.Node_ID, info: ^S
 				return false
 			}
 			result_list = type_kids[i]
-		case .Where_Clause, .Procedure_Tag_List:
+		case .Where_Clause:
 			return false
+		case .Procedure_Tag_List:
+			continue
 		}
 	}
 	if param_list == 0 {
