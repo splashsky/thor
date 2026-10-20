@@ -73,6 +73,23 @@ in the runtime evidence execute once; written input must not be cloned as repeat
 effects. Preserve expansion/checking provenance and defer scopes before default
 liveness. Runtime output alone cannot prove emitted dead work was removed.
 
+## Checking semantics
+
+Unroll headers check like `for` headers through the shared iteration
+entry with bindings declared from `Name_List` children (absent
+bindings only evaluate the input). The optional amount validates
+first: second and named arguments report at their own spans, while a
+single positional amount must be a constant integer of at least one,
+quoting the written spelling for variables and non-integers and the
+folded value below one. Bodies walk without holding loop depth under
+an inline marker, so unlabeled `break` and `continue` report the
+inline restriction at the keyword without diverging, while labeled
+branches resolve to enclosing labels and returns, defers, and nested
+unrolls check normally. Argument, header, and body findings all
+report; expansion itself stays lowering work. Two semantic tests,
+nine driver tests, and eleven corpus regressions pin amounts,
+branches, body checking, and clean iteration.
+
 The [official parser](https://github.com/odin-lang/Odin/blob/master/src/parser.cpp)
 provides primary context alongside local reference probes. No upstream code or
 fixtures were copied. Verification passes 18 component packages, 350 compiler

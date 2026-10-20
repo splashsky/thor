@@ -141,9 +141,12 @@ differential; open deltas are tracked in their topic note.
   theirs), `#reverse` refuses ranges/maps with header-clean suppression,
   `#partial` requires enum tags and otherwise checks normally; exhaustiveness
   analysis and assertion checking stay with their own boxes.
-- [ ] Implement unroll arguments, expansion, iteration values/indices, branch
+- [x] Implement unroll arguments, expansion, iteration values/indices, branch
   restrictions, and per-instance defer/checking provenance. Check required empty
   iteration bodies and preserve one-time input evaluation.
+  Done: see `unroll-loops.md`: const>=1 amounts, single/named argument rules,
+  shared header checking, inline break/continue restrictions with labeled
+  escapes; expansion itself stays lowering work.
 - [ ] Implement basic directives and all remaining built-ins from an audited
   inventory, including source/caller/branch metadata, configuration queries,
   assertions, compile-time panic, file/directory inputs, hashes, and type queries.
