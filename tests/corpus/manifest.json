@@ -21050,6 +21050,91 @@
         "column": 6
       },
       "diagnostic_severity": "error"
+    },
+    {
+      "id": "sig_default_convert_reject",
+      "category": "expression_rejection",
+      "path": "cases/sig_default_convert_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert '\"s\"' to 'int' from 'untyped string'",
+      "diagnostic_position": {
+        "offset": 32,
+        "line": 2,
+        "column": 20
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "sig_default_bare_reject",
+      "category": "expression_rejection",
+      "path": "cases/sig_default_bare_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Default parameter cannot be another parameter",
+      "diagnostic_position": {
+        "offset": 40,
+        "line": 2,
+        "column": 28
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "sig_default_nil_reject",
+      "category": "expression_rejection",
+      "path": "cases/sig_default_nil_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value 'nil' to 'int' from 'untyped nil'",
+      "diagnostic_position": {
+        "offset": 32,
+        "line": 2,
+        "column": 20
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "sig_result_default_reject",
+      "category": "expression_rejection",
+      "path": "cases/sig_result_default_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert '\"s\"' to 'int' from 'untyped string'",
+      "diagnostic_position": {
+        "offset": 38,
+        "line": 2,
+        "column": 26
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "sig_default_void_reject",
+      "category": "expression_rejection",
+      "path": "cases/sig_default_void_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'g()' used as a value",
+      "diagnostic_position": {
+        "offset": 47,
+        "line": 3,
+        "column": 20
+      },
+      "diagnostic_severity": "error"
     }
   ]
 }
