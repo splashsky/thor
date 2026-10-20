@@ -392,8 +392,9 @@ bullets are omitted and display falls back to every member rather
 than failing the diagnostic. `render_member_type` renders one member type
 in reference spelling for membership diagnostics (builtins,
 arrays, slices, pointers, multi-pointers, maps, brace-list unions,
-and nominal types by first type-name with aliases resolved;
-anything else
+and nominal types by definition name with aliases resolved,
+falling back to the first type-name when every candidate is an
+alias; anything else
 fails closed) on caller scratch. `render_deref_type` renders one
 dereference-operand type for the `Cannot dereference` diagnostic:
 unions keep their nominal name instead of expanding, procedures

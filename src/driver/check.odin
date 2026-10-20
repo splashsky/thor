@@ -3301,6 +3301,53 @@ check_compose_aliased_base :: proc(out: []u8, base: string) -> (string, bool) {
 	return string(out[:at]), true
 }
 
+// Reports whether one alias value names a type transparently: a
+// bare identifier, a selector, or parentheses around either. Such
+// declarations share the target's identity, so the artifact marks
+// them for definition-preferring renderers; every other type
+// expression defines its own spelling. Malformed shapes answer
+// false so callers keep the definition path.
+@(private="package", require_results)
+check_alias_root :: proc(nodes: []syntax.Node, id: syntax.Node_ID) -> bool {
+	current := id
+	for {
+		node, node_ok := check_at(nodes, current)
+		if !node_ok {
+			return false
+		}
+		#partial switch node.kind {
+		case .Identifier_Expression, .Selector_Expression:
+			return true
+		case .Parenthesized_Expression:
+		case:
+			return false
+		}
+		kids: [8]syntax.Node_ID
+		count := check_children(nodes, current, kids[:])
+		if count < 0 {
+			return false
+		}
+		inner: syntax.Node_ID
+		for i := 0; i < count; i += 1 {
+			inner_node, inner_ok := check_at(nodes, kids[i])
+			if !inner_ok {
+				return false
+			}
+			if inner_node.kind == .Operator {
+				continue
+			}
+			if inner != 0 {
+				return false
+			}
+			inner = kids[i]
+		}
+		if inner == 0 {
+			return false
+		}
+		current = inner
+	}
+}
+
 // Tries one `::` value as a named type: a value resolving cleanly
 // as a type rekindles the symbol to a type name and assigns the
 // type, concluding the declaration. Anything unresolvable falls
@@ -3371,6 +3418,14 @@ check_type_alias :: proc(state: ^Check_State, index: int, root: syntax.Node_ID, 
 	if assign_error := semantic.artifact_assign_symbol_type(state.artifact, state.symbols[index], resolved.pattern); assign_error != .None {
 		state.error = .Artifact_Failure
 		return true, .Skipped
+	}
+	// A bare type name shares the target's identity while every
+	// other type expression defines its own spelling.
+	if check_alias_root(state.active, root) {
+		if mark_error := semantic.artifact_mark_symbol_alias(state.artifact, state.symbols[index]); mark_error != .None {
+			state.error = .Artifact_Failure
+			return true, .Skipped
+		}
 	}
 	return true, .Checked
 }

@@ -1562,6 +1562,42 @@ members_render_nominal_spellings :: proc(t: ^testing.T) {
 }
 
 @(test)
+members_prefer_definition_spelling :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	root, _ := artifact_scope(artifact, 0, .Package)
+	if root == 0 {
+		return
+	}
+	fields, _ := artifact_scope(artifact, root, .Block)
+	made, made_error := artifact_struct(artifact, fields)
+	if !testing.expect_value(t, made_error, Error.None) || made == 0 || fields == 0 {
+		return
+	}
+	// An alias declared before its nominal still renders the definition.
+	first, first_error := artifact_symbol(artifact, "A", root, .Type_Name, made, false, {})
+	if !testing.expect_value(t, first_error, Error.None) || first == 0 {
+		return
+	}
+	testing.expect_value(t, artifact_mark_symbol_alias(artifact, first), Error.None)
+	named, named_error := artifact_symbol(artifact, "S", root, .Type_Name, made, false, {})
+	if !testing.expect_value(t, named_error, Error.None) || named == 0 {
+		return
+	}
+	defined, defined_ok := render_member_type(artifact, made, operator_description(), scratch)
+	testing.expect_value(t, defined_ok, true)
+	testing.expect_value(t, defined, "S")
+	// Marking the definition too keeps the first-match legacy shape.
+	testing.expect_value(t, artifact_mark_symbol_alias(artifact, named), Error.None)
+	legacy, legacy_ok := render_member_type(artifact, made, operator_description(), scratch)
+	testing.expect_value(t, legacy_ok, true)
+	testing.expect_value(t, legacy, "A")
+	testing.expect_value(t, artifact_mark_symbol_alias(artifact, 999), Error.Invalid_Symbol)
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
 members_render_union_spelling :: proc(t: ^testing.T) {
 	scratch := context.allocator
 	artifact, _ := create_artifact(context.allocator)

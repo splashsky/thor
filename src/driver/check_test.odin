@@ -1783,6 +1783,35 @@ body_for_distinct_array_clean :: proc(t: ^testing.T) {
 }
 
 @(test)
+body_for_iterate_alias_first_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nA :: S\nS :: struct {x: int}\nmain :: proc() {\na := A{1}\nfor v in a {\n_ = v\n}\n}\n")
+	if !ok {
+		return
+	}
+	// The alias resolves forward and the diagnostic names the definition.
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 2)
+	testing.expect_value(t, c.messages[0].code, "SEM020")
+	testing.expect_value(t, c.messages[0].message, "Cannot iterate over 'a' of type 'S'")
+	testing.expect_value(t, c.messages[1].code, "SEM025")
+}
+
+@(test)
+body_for_iterate_local_alias_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nS :: struct {x: int}\nmain :: proc() {\nA :: S\na := A{1}\nfor v in a {\n_ = v\n}\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 2)
+	testing.expect_value(t, c.messages[0].code, "SEM020")
+	testing.expect_value(t, c.messages[0].message, "Cannot iterate over 'a' of type 'S'")
+	testing.expect_value(t, c.messages[1].code, "SEM025")
+}
+
+@(test)
 body_for_bad_condition_reports :: proc(t: ^testing.T) {
 	c: check_case
 	result, ok := check_source(t, &c, "package main\nf :: proc() {\nfor 1 {\n}\n}\n")

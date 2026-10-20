@@ -736,7 +736,10 @@ continuing as zero for order checking, and poisoned bounds abandon
 the slice; matrix indices and other subscript shapes stay
 unchecked. A `::` value resolving cleanly as a type
 rekindles its symbol to a type name and assigns the type, so named
-aggregates and aliases declare usable types; `enum {...}` values
+aggregates and aliases declare usable types; a bare identifier,
+selector, or parenthesized name marks the symbol as a transparent
+alias so renderers prefer the nominal definition, while every other
+type expression defines its own spelling. `enum {...}` values
 resolve through the enum entry with an integer base (explicit, else
 the default `int`), evaluated explicit values, duplicate-member
 (`SEM028`) and non-integer-base (`SEM029`) findings, and checked

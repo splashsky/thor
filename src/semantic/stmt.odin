@@ -81,11 +81,9 @@ check_when :: proc(artifact: Artifact, condition: Operand, span: source.Span, de
 // representation yet. Arity reports before iterability, matching
 // the reference. Non-iterable operands report the driver's iterable
 // spelling with the nominal type name where one exists. Struct,
-// distinct, enum, union, and procedure values keep their declared
-// names; pointers render structurally; anything else keeps the domain
-// wording. An alias declared before its nominal renders the alias:
-// definition-name disambiguation stays open with the alias-goal
-// spelling work.
+// distinct, enum, union, and procedure values keep their definition
+// names (transparent aliases resolve to the nominal); pointers render
+// structurally; anything else keeps the domain wording.
 @(require_results)
 check_for_in :: proc(artifact: Artifact, iterable: Operand, span: source.Span, iter_spelling: string, var_count: int, extra_span: source.Span, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8, types_out: []Type_ID) -> (diagnostics: int, error: Error) {
 	state := name_check_state{messages = messages, labels = labels, text = text}

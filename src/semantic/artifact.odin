@@ -35,6 +35,12 @@ Symbol :: struct {
 	type:     Type_ID,
 	private:  bool,
 	span:     source.Span,
+	// True when the name is a transparent alias formed from a
+	// type-name reference rather than a nominal definition. The
+	// driver sets it at alias formation from syntax roles;
+	// renderers prefer definitions while keeping first-match
+	// behavior when every candidate is an alias.
+	alias:    bool,
 }
 
 Type_Info :: struct {
@@ -223,7 +229,7 @@ artifact_symbol :: proc(artifact: Artifact, name: string, scope: Scope_ID, kind:
 	}
 	off := u32(len(data.pool))
 	append(&data.pool, name)
-	append(&data.symbols, Symbol{off, u32(len(name)), scope, kind, type, private, span})
+	append(&data.symbols, Symbol{off, u32(len(name)), scope, kind, type, private, span, false})
 	return Symbol_ID(len(data.symbols)), .None
 }
 
@@ -264,6 +270,23 @@ artifact_assign_symbol_kind :: proc(artifact: Artifact, symbol: Symbol_ID, kind:
 		return .Invalid_Kind
 	}
 	data.symbols[int(symbol) - 1].kind = kind
+	return .None
+}
+
+// Marks a symbol as a transparent alias, so renderers prefer the
+// nominal definition while keeping first-match behavior when every
+// candidate is an alias. The symbol must already exist; the artifact
+// must still be writable.
+@(require_results)
+artifact_mark_symbol_alias :: proc(artifact: Artifact, symbol: Symbol_ID) -> Error {
+	data, data_error := artifact_writable(artifact)
+	if data_error != .None {
+		return data_error
+	}
+	if symbol == 0 || u64(symbol) > u64(len(data.symbols)) {
+		return .Invalid_Symbol
+	}
+	data.symbols[int(symbol) - 1].alias = true
 	return .None
 }
 

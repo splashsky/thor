@@ -1871,7 +1871,7 @@ body_check_local :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax
 			return
 		}
 		if values == 0 && is_const {
-			body_declare_alias(walker, active, name_kids[:name_count], declared)
+			body_declare_alias(walker, active, name_kids[:name_count], declared, 0)
 			return
 		}
 	}
@@ -1900,7 +1900,7 @@ body_check_local :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax
 				}
 				switch step {
 				case .Resolved:
-					body_declare_alias(walker, active, name_kids[:name_count], made)
+					body_declare_alias(walker, active, name_kids[:name_count], made, 0)
 					return
 				case .Deferred:
 					walker.deferred = true
@@ -2273,12 +2273,12 @@ body_try_type_alias :: proc(walker: ^Body_Walker, active: []syntax.Node, name_ki
 	if resolve_error != .None || resolved.spec != 0 || resolved.pattern == 0 {
 		return false
 	}
-	body_declare_alias(walker, active, name_kids, resolved.pattern)
+	body_declare_alias(walker, active, name_kids, resolved.pattern, value)
 	return state.error == .None
 }
 
 // with the resolved type, mirroring file-level aliases.
-body_declare_alias :: proc(walker: ^Body_Walker, active: []syntax.Node, name_kids: []syntax.Node_ID, declared: semantic.Type_ID) {
+body_declare_alias :: proc(walker: ^Body_Walker, active: []syntax.Node, name_kids: []syntax.Node_ID, declared: semantic.Type_ID, value: syntax.Node_ID) {
 	state := walker.state
 	for i := 0; i < len(name_kids); i += 1 {
 		name_node, name_ok := check_at(active, name_kids[i])
@@ -2316,6 +2316,12 @@ body_declare_alias :: proc(walker: ^Body_Walker, active: []syntax.Node, name_kid
 		if assign_error := semantic.artifact_assign_symbol_type(state.artifact, symbol, declared); assign_error != .None {
 			state.error = .Artifact_Failure
 			return
+		}
+		if value != 0 && check_alias_root(active, value) {
+			if mark_error := semantic.artifact_mark_symbol_alias(state.artifact, symbol); mark_error != .None {
+				state.error = .Artifact_Failure
+				return
+			}
 		}
 	}
 }

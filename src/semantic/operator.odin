@@ -1388,16 +1388,34 @@ render_member_depth :: proc(artifact: Artifact, id: Type_ID, description: target
 	return "", false
 }
 
-// Names one nominal type by its first type-name in symbol order.
-// Aliases of nominals answer the earliest declaration, so `T2 ::
-// S` still renders `S`; blank names are skipped and anonymous
-// composites fail. The name copies into scratch.
+// Names one nominal type by its definition in symbol order.
+// Transparent aliases formed from type-name references answer
+// their definition, so `A :: S` still renders `S` no matter which
+// declares first; blank names are skipped and anonymous
+// composites fail. Structural kinds never consult names, so an
+// alias of a builtin or a composite still renders structurally.
+// When every candidate is an alias, the first answers, preserving
+// the legacy shape. The name copies into scratch.
 @(private="package", require_results)
 render_member_nominal :: proc(artifact: Artifact, id: Type_ID, scratch: mem.Allocator) -> (string, bool) {
 	data, data_error := artifact_data(artifact)
 	if data_error != .None {
 		return "", false
 	}
+	canonical, canonical_error := type_identity(artifact, id)
+	if canonical_error != .None || canonical == 0 {
+		return "", false
+	}
+	info, info_error := type_info(artifact, canonical)
+	if info_error != .None {
+		return "", false
+	}
+	#partial switch info.kind {
+	case .Struct, .Distinct, .Enum, .Union, .Proc:
+	case:
+		return "", false
+	}
+	fallback := ""
 	for symbol in data.symbols {
 		if symbol.kind != .Type_Name || symbol.type != id {
 			continue
@@ -1411,9 +1429,17 @@ render_member_nominal :: proc(artifact: Artifact, id: Type_ID, scratch: mem.Allo
 			return "", false
 		}
 		copy(out, name)
-		return string(out), true
+		if !symbol.alias {
+			return string(out), true
+		}
+		if len(fallback) == 0 {
+			fallback = string(out)
+		}
 	}
-	return "", false
+	if len(fallback) == 0 {
+		return "", false
+	}
+	return fallback, true
 }
 
 // Renders one union type as a brace list in symbol order:
