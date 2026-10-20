@@ -287,18 +287,18 @@ check_assign :: proc(artifact: Artifact, targets: []Assign_Target, values: []Dec
 			}
 			continue
 		}
-		if compound_error := check_compound_value(artifact, data, goal, targets[i].type_spelling, side, values[i], targets[i].name, targets[i].span, op, op_span, description, scratch, &state); compound_error != .None {
+		if compound_error := check_compound_value(artifact, data, goal, assign_goal_spelling(artifact, goal, targets[i].type_spelling, description, scratch), side, values[i], targets[i].name, targets[i].span, op, op_span, description, scratch, &state); compound_error != .None {
 			return state.diagnostics, compound_error
 		}
 	}
 	return drained(&state)
 }
 
-// Goal spelling for one assignment target: the driver spelling
-// when present, otherwise the nominal definition name where one
-// renders, then the structural spelling, falling back to the
-// legacy operand-type wording. Anything unreadable keeps the
-// fallback so callers never guess.
+// Goal spelling for one assignment target, plain or compound:
+// the driver spelling when present, otherwise the nominal
+// definition name where one renders, then the structural spelling,
+// falling back to the legacy operand-type wording. Anything
+// unreadable keeps the fallback so callers never guess.
 @(private="package", require_results)
 assign_goal_spelling :: proc(artifact: Artifact, goal: Type_ID, spelling: string, description: target.Description, scratch: mem.Allocator) -> string {
 	if len(spelling) > 0 {

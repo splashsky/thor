@@ -138,7 +138,7 @@ check_cast :: proc(artifact: Artifact, goal: Type_ID, value: Operand, spelling: 
 	// so they report like every other unsupported cast goal, with
 	// the cannot note naming the canonical value.
 	case .Void, .Alias, .Poly, .Multi_Pointer, .Slice, .Array, .Map, .Struct, .Union, .Bit_Set, .Proc, .Any, .Typeid, .Invalid:
-		emit_cast_failed(&state, span, side, shown, target_name, Cast_Note_Rule{mode = .Other}, scratch)
+		emit_cast_failed(&state, span, side, shown, target_name, Cast_Note_Rule{mode = .Other}, artifact, scratch)
 		return {}, drained(&state)
 	}
 	return {}, drained(&state)
@@ -188,7 +188,7 @@ cast_distinct :: proc(artifact: Artifact, goal, canonical: Type_ID, side: Side, 
 	case .Pointer:
 		return cast_to_pointer(artifact, goal, side, "the operand type", shown, Cast_Note_Rule{}, span, scratch, state)
 	case .Void, .Alias, .Distinct, .Poly, .Multi_Pointer, .Slice, .Array, .Map, .Struct, .Union, .Bit_Set, .Proc, .Any, .CString, .Typeid, .Invalid:
-		emit_cast_failed(state, span, side, shown, target_name, Cast_Note_Rule{mode = .Other}, scratch)
+		emit_cast_failed(state, span, side, shown, target_name, Cast_Note_Rule{mode = .Other}, artifact, scratch)
 		return {}, drained(state)
 	}
 	return {}, drained(state)
@@ -273,7 +273,7 @@ cast_to_integer :: proc(artifact: Artifact, goal: Type_ID, signed: bool, bits: u
 			if !signed && bits == 0 {
 				return Operand{type = goal}, drained(state)
 			}
-			emit_cast_failed(state, span, side, shown, target_name, rule, scratch)
+			emit_cast_failed(state, span, side, shown, target_name, rule, artifact, scratch)
 			return {}, drained(state)
 		}
 	}
@@ -284,7 +284,7 @@ cast_to_integer :: proc(artifact: Artifact, goal: Type_ID, signed: bool, bits: u
 		}
 		_, value_error := const_to_integer(side.text, signed, bits, description, scratch)
 		if value_error == .Overflow {
-			emit_cast_failed(state, span, side, shown, target_name, rule, scratch)
+			emit_cast_failed(state, span, side, shown, target_name, rule, artifact, scratch)
 			return {}, drained(state)
 		}
 		if value_error != .None {
@@ -318,7 +318,7 @@ cast_to_integer :: proc(artifact: Artifact, goal: Type_ID, signed: bool, bits: u
 				emit_cast_truncated(state, span, shown, whole, side.text, target_name, domain_name(side), rule, true, scratch)
 				return {}, drained(state)
 			}
-			emit_cast_failed(state, span, side, shown, target_name, rule, scratch)
+			emit_cast_failed(state, span, side, shown, target_name, rule, artifact, scratch)
 			return {}, drained(state)
 		}
 		if value_error != .None {
@@ -352,7 +352,7 @@ cast_to_integer :: proc(artifact: Artifact, goal: Type_ID, signed: bool, bits: u
 		}
 		return Operand{type = goal, constant = recorded}, drained(state)
 	case .Untyped_String, .String, .Bit_Set, .Other, .Invalid, .Untyped_Nil:
-		emit_cast_failed(state, span, side, shown, target_name, rule, scratch)
+		emit_cast_failed(state, span, side, shown, target_name, rule, artifact, scratch)
 		return {}, drained(state)
 	}
 	return Operand{type = goal}, drained(state)
@@ -371,7 +371,7 @@ cast_float_bits_to_integer :: proc(artifact: Artifact, goal: Type_ID, side: Side
 		return {}, state.diagnostics, class_error
 	}
 	if class == .Nan || class == .Inf {
-		emit_cast_failed(state, span, side, shown, target_name, rule, scratch)
+		emit_cast_failed(state, span, side, shown, target_name, rule, artifact, scratch)
 		return {}, drained(state)
 	}
 	decoded := make([]u8, 1024, scratch)
@@ -415,7 +415,7 @@ cast_to_float :: proc(artifact: Artifact, goal: Type_ID, bits: u16, side: Side, 
 		}
 		payload, payload_error := const_to_float(side.text, bits, scratch)
 		if payload_error == .Overflow {
-			emit_cast_failed(state, span, side, shown, target_name, rule, scratch)
+			emit_cast_failed(state, span, side, shown, target_name, rule, artifact, scratch)
 			return {}, drained(state)
 		}
 		if payload_error != .None {
@@ -427,7 +427,7 @@ cast_to_float :: proc(artifact: Artifact, goal: Type_ID, bits: u16, side: Side, 
 		}
 		return Operand{type = goal, constant = recorded}, drained(state)
 	case .Untyped_Bool, .Bool, .Untyped_String, .String, .Bit_Set, .Other, .Invalid, .Untyped_Nil:
-		emit_cast_failed(state, span, side, shown, target_name, rule, scratch)
+		emit_cast_failed(state, span, side, shown, target_name, rule, artifact, scratch)
 		return {}, drained(state)
 	}
 	return Operand{type = goal}, drained(state)
@@ -473,7 +473,7 @@ cast_float_bits_to_float :: proc(artifact: Artifact, goal: Type_ID, bits: u16, s
 		}
 		rounded, rounded_error := const_to_float(exact, bits, scratch)
 		if rounded_error == .Overflow {
-			emit_cast_failed(state, span, side, shown, target_name, rule, scratch)
+			emit_cast_failed(state, span, side, shown, target_name, rule, artifact, scratch)
 			return {}, drained(state)
 		}
 		if rounded_error != .None {
@@ -494,7 +494,7 @@ cast_float_bits_to_float :: proc(artifact: Artifact, goal: Type_ID, bits: u16, s
 @(private="package", require_results)
 cast_to_boolean :: proc(artifact: Artifact, goal: Type_ID, side: Side, target_name, shown: string, rule: Cast_Note_Rule, span: source.Span, scratch: mem.Allocator, state: ^name_check_state) -> (Operand, int, Error) {
 	if side.has_fp {
-		emit_cast_failed(state, span, side, shown, target_name, rule, scratch)
+		emit_cast_failed(state, span, side, shown, target_name, rule, artifact, scratch)
 		return {}, drained(state)
 	}
 	switch side.class {
@@ -511,10 +511,10 @@ cast_to_boolean :: proc(artifact: Artifact, goal: Type_ID, side: Side, target_na
 		if !side.has_text {
 			return Operand{type = goal}, drained(state)
 		}
-		emit_cast_failed(state, span, side, shown, target_name, rule, scratch)
+		emit_cast_failed(state, span, side, shown, target_name, rule, artifact, scratch)
 		return {}, drained(state)
 	case .Untyped_Float, .Float, .Untyped_String, .String, .Bit_Set, .Other, .Invalid, .Untyped_Nil:
-		emit_cast_failed(state, span, side, shown, target_name, rule, scratch)
+		emit_cast_failed(state, span, side, shown, target_name, rule, artifact, scratch)
 		return {}, drained(state)
 	}
 	return Operand{type = goal}, drained(state)
@@ -563,7 +563,7 @@ cast_to_string :: proc(artifact: Artifact, goal: Type_ID, side: Side, target_nam
 			}
 		}
 	}
-	emit_cast_failed(state, span, side, shown, target_name, rule, scratch)
+	emit_cast_failed(state, span, side, shown, target_name, rule, artifact, scratch)
 	return {}, drained(state)
 }
 
@@ -582,7 +582,7 @@ cast_to_cstring :: proc(artifact: Artifact, goal: Type_ID, side: Side, target_na
 		}
 		return Operand{type = goal, constant = recorded}, drained(state)
 	}
-	emit_cast_failed(state, span, side, shown, target_name, Cast_Note_Rule{mode = .Other}, scratch)
+	emit_cast_failed(state, span, side, shown, target_name, Cast_Note_Rule{mode = .Other}, artifact, scratch)
 	return {}, drained(state)
 }
 
@@ -641,7 +641,7 @@ cast_to_pointer :: proc(artifact: Artifact, goal: Type_ID, side: Side, target_na
 			return Operand{type = goal}, drained(state)
 		}
 	}
-	emit_cast_failed(state, span, side, shown, target_name, rule, scratch)
+	emit_cast_failed(state, span, side, shown, target_name, rule, artifact, scratch)
 	return {}, drained(state)
 }
 
@@ -886,13 +886,16 @@ check_typeid_of_expected :: proc(span: source.Span, messages: []diagnostic.Messa
 	return drained(&state)
 }
 
-// Diagnostic spelling of a cast or conversion goal: nominals by
-// name (`MyInt`, `Color`), aliases resolved (`A :: int` renders
-// `int`), builtins by name, and the operand-type fallback where
-// nothing renders. Scratch-owned, living as long as the caller's
-// diagnostics.
+// Diagnostic spelling of a cast or conversion goal: nominal
+// definitions by name (`U`, `Color`, with transparent aliases
+// resolved), then structural spellings, then builtins, and the
+// operand-type fallback where nothing renders. Scratch-owned,
+// living as long as the caller's diagnostics.
 @(private="package", require_results)
 cast_goal_spelling :: proc(artifact: Artifact, goal: Type_ID, description: target.Description, scratch: mem.Allocator) -> string {
+	if nominal, nominal_ok := render_member_nominal(artifact, goal, scratch); nominal_ok {
+		return nominal
+	}
 	if rendered, rendered_ok := render_member_type(artifact, goal, description, scratch); rendered_ok {
 		return rendered
 	}
@@ -990,8 +993,14 @@ cast_complement_text :: proc(magnitude: string, bits: u16, out: []u8) -> (string
 // constants the negative and suggestion notes. Non-constant sides
 // stay head-only.
 @(private="package")
-emit_cast_failed :: proc(state: ^name_check_state, span: source.Span, side: Side, shown, target_name: string, rule: Cast_Note_Rule, scratch: mem.Allocator) {
-	message, message_ok := compose_cast_failed(state, shown, target_name, domain_name(side))
+emit_cast_failed :: proc(state: ^name_check_state, span: source.Span, side: Side, shown, target_name: string, rule: Cast_Note_Rule, artifact: Artifact, scratch: mem.Allocator) {
+	source := domain_name(side)
+	if side.type != 0 {
+		if nominal, nominal_ok := render_member_nominal(artifact, side.type, scratch); nominal_ok {
+			source = nominal
+		}
+	}
+	message, message_ok := compose_cast_failed(state, shown, target_name, source)
 	if !message_ok {
 		state.exhausted = true
 		return

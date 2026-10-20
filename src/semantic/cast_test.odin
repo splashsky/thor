@@ -18,6 +18,35 @@ cast_description :: proc() -> target.Description {
 }
 
 @(test)
+casts_name_nominal_sides :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	root, _ := artifact_scope(artifact, 0, .Package)
+	members, _ := artifact_scope(artifact, root, .Block)
+	made, _ := artifact_struct(artifact, members)
+	int_type := operator_int(t, artifact, true, 0)
+	string_type := operator_string(t, artifact)
+	tagged := declare_union(t, artifact, {int_type, string_type})
+	if made == 0 || int_type == 0 || string_type == 0 || tagged == 0 {
+		return
+	}
+	named_s, _ := artifact_symbol(artifact, "S", root, .Type_Name, made, false, {})
+	named_u, _ := artifact_symbol(artifact, "U", root, .Type_Name, tagged, false, {})
+	if named_s == 0 || named_u == 0 {
+		return
+	}
+	// Nominal cast goals and sources render by definition.
+	diagnostics: cast_case
+	_, found, check_error := check_cast(artifact, tagged, Operand{type = made}, "s", {}, cast_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM013")
+	testing.expect_value(t, diagnostics.messages[0].message, "Cannot cast 's' as 'U' from 'S'")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
 casts_integers_with_representability :: proc(t: ^testing.T) {
 	scratch := context.allocator
 	artifact, _ := create_artifact(context.allocator)

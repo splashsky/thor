@@ -303,7 +303,9 @@ non-integer goals render through the truncation renderer, whole
 pairs name the reduced integer), integer goals add the violated bound
 worded as the maximum, and unsigned integer goals with small negative
 constants the negative and wrapped-suggestion notes instead;
-non-constant sides stay head-only. Typed float-bits truncations carry
+non-constant sides stay head-only. Cast goals and sources name
+nominal definitions where they render, falling back to structural
+and operand-type spellings. Typed float-bits truncations carry
 our exact decimal expansion, a documented delta: the reference prints
 unrelated text there. Conversion calls check arities through
 `check_conversion_arity` with the same goal spelling: missing and
