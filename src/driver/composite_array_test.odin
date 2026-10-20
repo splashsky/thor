@@ -280,3 +280,46 @@ blank_type_value_checks_without_findings :: proc(t: ^testing.T) {
 	testing.expect_value(t, result.error, Check_Error.None)
 	testing.expect_value(t, result.diagnostics, 0)
 }
+
+@(test)
+composite_array_inferred_iterates :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\na := [3]int{1, 2, 3}\nfor x, y, z in a {\n_, _, _ = x, y, z\n}\n}\n")
+	if !ok {
+		return
+	}
+	// A clean inferred array carries its type, so the header
+	// reports arity and binds what fits.
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 2)
+	testing.expect_value(t, c.messages[0].code, "SEM020")
+	testing.expect_value(t, c.messages[0].message, "Expected a maximum of 2 identifiers, got 3")
+	testing.expect_value(t, c.messages[1].code, "SEM025")
+}
+
+@(test)
+composite_array_inferred_indexes :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\na := [3]int{1, 2, 3}\nx := a[5]\n_ = x\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM012")
+	testing.expect_value(t, c.messages[0].message, "Index '5' is out of bounds range 0..<3, got 5")
+}
+
+@(test)
+composite_array_poisoned_stays_quiet :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\na := [3]int{1, nosuch, 3}\nx := a[0]\n_ = x\n}\n")
+	if !ok {
+		return
+	}
+	// The entry finding already reported, so uses of the
+	// poisoned literal stay quiet.
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM025")
+}

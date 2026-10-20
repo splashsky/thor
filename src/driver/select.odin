@@ -856,11 +856,11 @@ check_nonstruct_composite :: proc(state: ^Check_State, node: syntax.Node, kids: 
 	nodes := state.active
 	#partial switch info.kind {
 	case .Array:
-		return check_array_composite(state, node, nodes, kids, info.elem_a, info.count, true, scratch)
+		return check_array_composite(state, node, nodes, kids, type_id, info.elem_a, info.count, true, scratch)
 	case .Slice:
-		return check_array_composite(state, node, nodes, kids, info.elem_a, 0, false, scratch)
+		return check_array_composite(state, node, nodes, kids, type_id, info.elem_a, 0, false, scratch)
 	case .Map:
-		return check_map_composite(state, node, nodes, kids, info.elem_a, info.elem_b, scratch)
+		return check_map_composite(state, node, nodes, kids, type_id, info.elem_a, info.elem_b, scratch)
 	}
 	// Scalar and enumeration goals take the reference shapes:
 	// empty lists conclude cleanly as the zero value while
@@ -899,9 +899,10 @@ check_nonstruct_composite :: proc(state: ^Check_State, node: syntax.Node, kids: 
 // sets the keyed or positional mode; minority keyed values count
 // positionally without converting while positional entries after
 // a keyed one only report mixture. Findings drain into the wire;
-// the answer always keeps the unchecked result.
+// clean literals answer the head type while failed ones poison,
+// matching the structure-literal tail.
 @(private="package")
-check_array_composite :: proc(state: ^Check_State, node: syntax.Node, nodes: []syntax.Node, kids: [2]syntax.Node_ID, elem: semantic.Type_ID, count: u64, fixed: bool, scratch: mem.Allocator) -> Check_Value {
+check_array_composite :: proc(state: ^Check_State, node: syntax.Node, nodes: []syntax.Node, kids: [2]syntax.Node_ID, type_id: semantic.Type_ID, elem: semantic.Type_ID, count: u64, fixed: bool, scratch: mem.Allocator) -> Check_Value {
 	elements: [64]syntax.Node_ID
 	element_count := check_children(nodes, kids[1], elements[:])
 	if element_count < 0 {
@@ -1042,7 +1043,14 @@ check_array_composite :: proc(state: ^Check_State, node: syntax.Node, nodes: []s
 			return {ok = false}
 		}
 	}
-	return {ok = false}
+	text, text_ok := check_node_text(state, node)
+	if !text_ok {
+		return {ok = false}
+	}
+	if failed {
+		return Check_Value{spelling = text, poisoned = true, ok = true}
+	}
+	return Check_Value{operand = {type = type_id}, spelling = text, ok = true}
 }
 
 // One array designator index: the wrapped sixty-four-bit value
@@ -1192,7 +1200,7 @@ composite_check_array_keyed :: proc(state: ^Check_State, failed: ^bool, nodes: [
 // report. Findings drain into the wire; the answer always keeps
 // the unchecked result.
 @(private="package")
-check_map_composite :: proc(state: ^Check_State, node: syntax.Node, nodes: []syntax.Node, kids: [2]syntax.Node_ID, key_goal, elem_goal: semantic.Type_ID, scratch: mem.Allocator) -> Check_Value {
+check_map_composite :: proc(state: ^Check_State, node: syntax.Node, nodes: []syntax.Node, kids: [2]syntax.Node_ID, type_id: semantic.Type_ID, key_goal, elem_goal: semantic.Type_ID, scratch: mem.Allocator) -> Check_Value {
 	elements: [64]syntax.Node_ID
 	element_count := check_children(nodes, kids[1], elements[:])
 	if element_count < 0 {
@@ -1242,7 +1250,14 @@ check_map_composite :: proc(state: ^Check_State, node: syntax.Node, nodes: []syn
 			return {ok = false}
 		}
 	}
-	return {ok = false}
+	text, text_ok := check_node_text(state, node)
+	if !text_ok {
+		return {ok = false}
+	}
+	if failed {
+		return Check_Value{spelling = text, poisoned = true, ok = true}
+	}
+	return Check_Value{operand = {type = type_id}, spelling = text, ok = true}
 }
 
 // One composite entry outcome: keep walking entries, stop them

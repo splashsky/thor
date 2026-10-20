@@ -152,8 +152,9 @@ designators with entry-span bounds and repeats, and poisoned
 entries filling their slots while later entries keep checking;
 slices check the same without counts; maps convert keys and
 values with positional entries rejected. Entry checking only
-reports findings while every array, slice, and map literal keeps
-the unchecked result path; scalar and enumeration goals take
+reports findings while clean array, slice, and map literals answer
+their head type and failed ones poison, matching the struct tail;
+scalar and enumeration goals take
 the scalar shapes (empty lists conclude cleanly, valued lists
 report at the whole literal) while other composites keep the
 unchecked path. Builtin type names answer in value position
