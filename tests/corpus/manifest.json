@@ -21684,6 +21684,135 @@
       "flags": [
         "-json-errors"
       ]
+    },
+    {
+      "id": "file_attribute_result_ignored",
+      "category": "file_attribute_error",
+      "path": "cases/file_attribute_result_ignored",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'f' requires that its results must be handled",
+      "diagnostic_position": {
+        "offset": 70,
+        "line": 4,
+        "column": 14
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "file_attribute_deprecated_call",
+      "category": "attribute_warning",
+      "path": "cases/file_attribute_deprecated_call",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "f is deprecated: use g",
+      "diagnostic_position": {
+        "offset": 62,
+        "line": 4,
+        "column": 14
+      },
+      "diagnostic_severity": "warning"
+    },
+    {
+      "id": "attribute_deprecated_call",
+      "category": "attribute_warning",
+      "path": "cases/attribute_deprecated_call",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "f is deprecated: use g",
+      "diagnostic_position": {
+        "offset": 62,
+        "line": 2,
+        "column": 50
+      },
+      "diagnostic_severity": "warning"
+    },
+    {
+      "id": "file_attribute_require_const",
+      "category": "file_attribute_error",
+      "path": "cases/file_attribute_require_const",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "@(require) is not supported for compile time constant value declarations",
+      "diagnostic_position": {
+        "offset": 15,
+        "line": 2,
+        "column": 3
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "file_attribute_static_global",
+      "category": "file_attribute_error",
+      "path": "cases/file_attribute_static_global",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "@(static) is not supported for global variables, nor required",
+      "diagnostic_position": {
+        "offset": 23,
+        "line": 3,
+        "column": 1
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "attribute_static_threadlocal",
+      "category": "attribute_error",
+      "path": "cases/attribute_static_threadlocal",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "The 'static' attribute is not needed if 'thread_local' is applied",
+      "diagnostic_position": {
+        "offset": 50,
+        "line": 2,
+        "column": 38
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "file_attribute_linkname_type",
+      "category": "file_attribute_error",
+      "path": "cases/file_attribute_linkname_type",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected a string value for 'link_name'",
+      "diagnostic_position": {
+        "offset": 15,
+        "line": 2,
+        "column": 3
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "file_attribute_require_var",
+      "category": "file_attributes",
+      "path": "cases/file_attribute_require_var",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
     }
   ]
 }
