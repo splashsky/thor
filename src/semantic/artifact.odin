@@ -587,6 +587,20 @@ symbol_kind :: proc "contextless" (artifact: Artifact, id: Symbol_ID) -> (Symbol
 	return data.symbols[int(id) - 1].kind, .None
 }
 
+// Answers whether a symbol is a transparent alias formed from a
+// type-name reference rather than a nominal definition.
+@(require_results)
+symbol_alias :: proc "contextless" (artifact: Artifact, id: Symbol_ID) -> (bool, Error) {
+	data, data_error := artifact_data(artifact)
+	if data_error != .None {
+		return false, data_error
+	}
+	if id == 0 || u64(id) > u64(len(data.symbols)) {
+		return false, .Invalid_Symbol
+	}
+	return data.symbols[int(id) - 1].alias, .None
+}
+
 // Materializes an integer or rational constant's canonical text from the
 // pool. The view borrows the pool and stays valid until the next append
 // or destroy.

@@ -3348,6 +3348,75 @@ check_alias_root :: proc(nodes: []syntax.Node, id: syntax.Node_ID) -> bool {
 	}
 }
 
+// Answers the goal spelling for one annotation: an identifier
+// naming a transparent alias renders its definition while every
+// other annotation keeps its written text, matching the reference.
+// Anything unreadable, shadowed, rebound, or unrenderable keeps
+// the written text so callers never guess.
+@(private="package", require_results)
+check_alias_goal :: proc(state: ^Check_State, scope: semantic.Scope_ID, nodes: []syntax.Node, type_node: syntax.Node_ID, pattern: semantic.Type_ID, written: string, scratch: mem.Allocator) -> string {
+	current := type_node
+	for {
+		node, node_ok := check_at(nodes, current)
+		if !node_ok {
+			return written
+		}
+		if node.kind == .Identifier_Expression {
+			name, name_ok := check_node_text(state, node)
+			if !name_ok {
+				return written
+			}
+			found, lookup_error := semantic.lookup_name(state.artifact, scope, name)
+			if lookup_error != .None || found == 0 {
+				return written
+			}
+			kind, kind_error := semantic.symbol_kind(state.artifact, found)
+			if kind_error != .None || kind != .Type_Name {
+				return written
+			}
+			is_alias, alias_error := semantic.symbol_alias(state.artifact, found)
+			if alias_error != .None || !is_alias {
+				return written
+			}
+			goal_type, type_error := semantic.symbol_type(state.artifact, found)
+			if type_error != .None || goal_type != pattern {
+				return written
+			}
+			rendered, rendered_ok := semantic.render_member_type(state.artifact, pattern, state.description, scratch)
+			if !rendered_ok {
+				return written
+			}
+			return rendered
+		}
+		if node.kind != .Parenthesized_Expression {
+			return written
+		}
+		kids: [8]syntax.Node_ID
+		count := check_children(nodes, current, kids[:])
+		if count < 0 {
+			return written
+		}
+		inner: syntax.Node_ID
+		for i := 0; i < count; i += 1 {
+			inner_node, inner_ok := check_at(nodes, kids[i])
+			if !inner_ok {
+				return written
+			}
+			if inner_node.kind == .Operator {
+				continue
+			}
+			if inner != 0 {
+				return written
+			}
+			inner = kids[i]
+		}
+		if inner == 0 {
+			return written
+		}
+		current = inner
+	}
+}
+
 // Tries one `::` value as a named type: a value resolving cleanly
 // as a type rekindles the symbol to a type name and assigns the
 // type, concluding the declaration. Anything unresolvable falls
@@ -3496,7 +3565,8 @@ check_one :: proc(state: ^Check_State, index: int) -> Check_Step {
 		if resolve_error != .None || resolved.spec != 0 {
 			return .Skipped
 		}
-		declared, declared_spelling = resolved.pattern, resolved.spelling
+		declared = resolved.pattern
+		declared_spelling = check_alias_goal(state, state.scope, state.nodes[:parsed.node_count], parsed.type_node, resolved.pattern, resolved.spelling, decl_scratch)
 	}
 	names := [1]semantic.Declare_Name{{decl.name, decl.name_span}}
 	types: [1]semantic.Type_ID

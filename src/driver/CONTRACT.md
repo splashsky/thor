@@ -739,7 +739,9 @@ rekindles its symbol to a type name and assigns the type, so named
 aggregates and aliases declare usable types; a bare identifier,
 selector, or parenthesized name marks the symbol as a transparent
 alias so renderers prefer the nominal definition, while every other
-type expression defines its own spelling. `enum {...}` values
+type expression defines its own spelling. Annotated declarations
+render alias goals by definition through the same marking, so a
+`MyInt` goal reports as `int` and a `T2` goal as `S`. `enum {...}` values
 resolve through the enum entry with an integer base (explicit, else
 the default `int`), evaluated explicit values, duplicate-member
 (`SEM028`) and non-integer-base (`SEM029`) findings, and checked

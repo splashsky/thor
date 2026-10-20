@@ -2242,7 +2242,7 @@ body_local_type :: proc(walker: ^Body_Walker, active: []syntax.Node, type_node: 
 		if semantic.pattern_has_poly_var(state.artifact, resolved.pattern, 0) {
 			return 0, ""
 		}
-		return resolved.pattern, resolved.spelling
+		return resolved.pattern, check_alias_goal(state, walker.scope, active, type_node, resolved.pattern, resolved.spelling, walker.scratch)
 	}
 	if resolve_error == .Undeclared_Name && check_defer_name(state, self_name, resolved.missing_name) {
 		walker.deferred = true
