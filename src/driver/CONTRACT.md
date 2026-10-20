@@ -154,7 +154,10 @@ per-entry bounds, whole-literal short counts, constant-integer
 designators with entry-span bounds and repeats, and poisoned
 entries filling their slots while later entries keep checking;
 slices check the same without counts; maps convert keys and
-values with positional entries rejected. Entry checking only
+values with positional entries rejected. Bit-set literals check
+entries toward the element type with keyed/range/nil entry shapes
+and range-bound checking; clean literals answer the head type and
+failed ones poison. Entry checking only
 reports findings while clean array, slice, and map literals answer
 their head type and failed ones poison, matching the struct tail;
 scalar and enumeration goals take
@@ -169,8 +172,11 @@ the assign-a-type shape while aliases keep the established
 behavior; call arguments carry the same mark into the existing
 call assign-a-type shape.
 A valued return, or a bare
-return outside unnamed results, diverges the walk: the next statement reports
+return in a void or all-named-results procedure (which fills the
+named results), diverges the walk: the next statement reports
 the unreachable diagnostic at the return span and the rest stays unchecked.
+Bare returns against unnamed results keep the arity path, which
+concludes without completion.
 Conditionals check their conditions and walk their branches. `if`
 initializers declare in the statement scope for the condition and
 both branches; branch blocks open child scopes while taken `when`
@@ -181,7 +187,14 @@ check headers in source order in the loop scope: initializers,
 conditions, and posts, numeric-range bounds gated per bound with
 integer names declared, stopping at the first failed bound, or
 iteration bindings answered through the loop header with only
-bound names declared. Void call iterables report once while
+bound names declared (bit sets clamp to one binding with further
+names reported and undeclared). Header diagnostics strip
+parentheses for spans and spellings. Types never iterate:
+non-enum type operands report the type-shape and abort. Three-part post statements must be simple:
+declarations report there while anything else keeps its own path.
+A lone binding that names a visible variable whose type matches
+the membership-test operand reports the membership-ambiguity
+shape. Void call iterables report once while
 multi-result calls splat results into names; reported or poisoned
 headers leave names undeclared while their bodies still walk. Bodies walk one scope
 deeper with the loop depth held; unlabeled breaks and continues
@@ -189,7 +202,8 @@ validate against it and diverge, while anything labeled or
 misplaced reports without diverging. Only unconditional loops
 inherit completion. Switches check the header, unwrapped from
 its value wrapper, in source order in a dedicated scope, then
-walk each case body one scope deeper: case values convert
+walk each case body one scope deeper: absent bodies walk as
+empty while present ones walk normally, case values convert
 through the semantic switch entry with duplicates and extra
 defaults reported there, and fallthrough keeps only non-final
 cases open. Gated tags still check cases when the operand type
@@ -197,6 +211,7 @@ survived; typeless tags stay silent instead of cascading. A switch completes onl
 case completing. Type switches check the header in source order
 in a dedicated scope, then resolve each case item to a variant
 type or `nil` through the semantic type-switch entry with
+exactly one binding name before `in` and
 unknown variants, repeats, and uncovered variants reported
 there; each case body walks one scope deeper with the binding
 declared at its clause type, `fallthrough` reports, and the
@@ -216,8 +231,24 @@ block walks in a child scope, so its declarations stay inside,
 and it never diverges the outer walk: statements after the block
 always run again. Labeled breaks and continues resolve
 against the enclosing labels first, then scope names, and
-diverge on success. Branch statement trees accumulate in
-walk-owned storage for completion.
+diverge on success; unresolved labeled branches report through
+the ordinary use entry and still diverge, so later statements
+report unreachable exactly like resolved ones. Branch statement trees accumulate in
+walk-owned storage for completion. Optional-result exits
+(`or_else`, `or_return`, `or_break`, `or_continue`) evaluate
+through the or-exit entry: operands must be two-result calls
+with a boolean (or, for `or_else`, nilable) last result,
+`or_return` answers the enclosing result shape, and labeled
+`or_break`/`or_continue` resolve against enclosing labels then
+scope names. The walk mirrors loop, switch, defer, and inline
+depths plus the result snapshot per procedure for containment;
+lone boolean/pointer `or_else` operands take the statement form
+(both sides evaluate quietly, never unused), valued pair forms
+report unused in statement position unless the fallback
+diverges, and an unresolvable `panic()` fallback bridges as
+diverging until the builtins box owns it. These forms never
+diverge the walk: the false branch exits while the true edge
+carries on, so completion sees them as plain code.
 The first statement outside the checked shapes aborts the walk with
 no findings, so deeper control flow never misreports. Checking-policy
 wrappers (`#bounds_check`, `#no_bounds_check`, `#type_assert`,
@@ -247,7 +278,11 @@ body literals decode through authentic origins into independent caller buffers
 that survive source/tree/scratch cleanup. Grammar and literal findings remain
 separate from amount/argument policy, constant intervals, collection capability,
 generic instantiation, and unroll-specific branch validation. Unroll headers
-check like `for` headers with bindings declared from the same iteration entry;
+check like `for` headers with bindings declared from the same iteration entry,
+except inputs restrict to arrays, strings, and enums (multi-result
+calls take the single-value shape instead of splatting); rejected
+inputs report at the input, then `for`-valid inputs continue so
+names declare and bodies walk, while invalid ones skip the body;
 amounts validate before the header with all findings preserved. Bodies walk
 without holding loop depth under an inline marker, so unlabeled `break` and
 `continue` report the inline restriction while labeled branches resolve to

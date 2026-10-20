@@ -130,3 +130,13 @@ conversion-before-domain compounds, enum mismatches quoting source
 spellings, bool values toward integer goals with the legacy
 shape, and negative values toward unsigned goals with the
 negative and suggestion wording.
+
+## Blank targets
+
+Blank assignment targets discard without conversion: untyped
+values fit, untyped `nil` reports at the value
+(`Use of untyped nil in assignment to '_' identifier.`), and
+compound operators report the blank-use shape at the target
+(`'_' cannot be used as a value.`). Invalid-type values stay
+silent (they already reported through evaluation). Three
+assignment tests pin clean discard, nil, and compound shapes.

@@ -79,3 +79,64 @@ as ordinary statements, so the rule is defer-specific; `defer`
 of a `return` is syntax. The diagnostic quotes the driver-rendered
 spelling. Defer violations report `SEM022`. One defer test pins
 both sides.
+
+## Loop and switch coverage
+
+Empty case bodies check normally: absent `Case_Body` children walk
+as empty instead of aborting the clause, so case conversion and
+exhaustiveness still report. Type-switch clauses take exactly one
+binding name before `in` (blanks count), reported zero-width at the
+operator (`Expected 1 name before 'in'.`). `for` post statements
+must be simple: declarations report
+(`'for' statement post statement must be a simple statement.`)
+while assignments and calls keep their paths.
+
+A lone binding whose type matches the membership-test operand
+(map keys, bit-set elements with `int` for range sets) reports the
+shadowing shape with the membership note
+(`'x' shadows a previous declaration which might be ambiguous with
+'for (x in m)'.`); mismatched types, constants, and all other
+iterables shadow silently, and inline/unroll loops never report.
+Unresolved labeled branches still diverge, so later statements
+report unreachable exactly like resolved ones.
+
+Bit sets iterate element values (`int` for range sets) behind
+aliases, distinct bindings, and one pointer dereference, with at
+most one binding further names reported at the second name and
+left undeclared (`Expected a maximum of 1 identifier, got 2.`,
+singular for one). Bare types never iterate (only enums iterate
+through the normal entry), reporting the type-shape at the input
+(`Cannot iterate over the type 'int'.`) and aborting; header
+diagnostics strip parentheses for spans and spellings. `#unroll`
+inputs restrict to arrays, strings, and enums (multi-result calls
+take the single-value shape instead of splatting): rejected inputs
+report at the input
+(`Cannot iterate over 'm' of type 'map[int]int' in an '#unroll
+for' statement.`), then `for`-valid inputs continue so names
+declare and bodies walk, while invalid ones skip the body.
+
+## Optional-result exits
+
+`or_else`, `or_return`, `or_break`, and `or_continue` validate
+two-result calls with boolean (or, for `or_else`, nilable) last
+results, quoting the last type on rejection. `or_return` needs
+enclosing results (named when several) with the end value
+converting to the single result, and never runs inside a defer;
+unlabeled `or_break`/`or_continue` need an enclosing non-inline
+loop (or switch for `or_break`) with `or_continue` refusing
+switch labels, and neither runs inside a defer. Statement-position
+`or_else` with a diverging void fallback stays clean while other
+valued forms report unused; lone boolean/pointer operands take the
+statement form. An unresolvable `panic()` fallback bridges as
+diverging until builtins resolve it. Optional-exit violations
+report `SEM034`; these forms never diverge the walk. The driver
+mirrors loop/switch/defer/inline depths with the result snapshot
+per procedure for containment.
+
+## Open deltas
+
+Three-or-more-valued `or_else` operands, file-scope context calls,
+missing-return cascades after other errors, composite literals as
+iteration inputs (the parser drops element lists in for-headers),
+implicit enum members in composites, the int-to-enum nil-suggestion
+note, and `not_in` headers stay with their owning boxes.

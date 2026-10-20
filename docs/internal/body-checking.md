@@ -37,6 +37,14 @@ every clause body completing, including the default body itself;
 without a default the switch never completes even when every present
 case returns. An empty clause body completes nothing.
 
+Completion is last-based: only the final statement decides, since
+earlier completions fall into the code that follows them. Bare
+`return` completes in void and all-named-results procedures
+(filling the named results) while bare returns against unnamed
+results keep the arity path; only procedures with no results are
+exempt from the missing-return check (named results still need an
+explicit return).
+
 ## Driver contract
 
 The driver classifies every statement (`Body_Kind`) and answers the

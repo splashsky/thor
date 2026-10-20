@@ -90,6 +90,20 @@ report; expansion itself stays lowering work. Two semantic tests,
 nine driver tests, and eleven corpus regressions pin amounts,
 branches, body checking, and clean iteration.
 
+## Input restrictions
+
+Unroll inputs restrict to arrays, strings, and enums behind
+distinct bindings without pointer dereference; maps, slices,
+bit sets, and anything else report at the input
+(`Cannot iterate over 'm' of type 'map[int]int' in an '#unroll
+for' statement.`). Multi-result calls never splat in unroll
+headers: they take the single-value shape and skip the body.
+Rejected inputs with `for`-valid kinds continue so names declare
+and bodies walk; invalid inputs skip the body. Nil routes as
+untyped nil so the header reports. Three driver tests and four
+corpus regressions pin map/slice/splat rejections and clean
+arrays.
+
 The [official parser](https://github.com/odin-lang/Odin/blob/master/src/parser.cpp)
 provides primary context alongside local reference probes. No upstream code or
 fixtures were copied. Verification passes 18 component packages, 350 compiler

@@ -116,3 +116,27 @@ inverted min/max clamps. Array counts report `SEM008`, keeping the
 reference's negative-versus-shape split. Pure queries answer size,
 align, field offsets, and tag offsets thereafter. Nominal recursion terminates because only pointers
 cross back edges and their extent is fixed.
+
+## Bit-set literals
+
+Range-form bit-set types resolve literal integer bounds to bound
+constants (named bounds stay unchecked like sized arrays with
+non-literal counts); enum forms resolve the domain as before.
+Range bounds render inclusive (`bit_set[0..=2]`, backing appended).
+Literal entries check toward the element type (`int` for range
+sets): typed values must match exactly
+(`Cannot assign value 'n' of type 'u8' to 'int' in a bit_set
+literal.`), untyped values convert through the shared composite
+entry, and integer constants over range sets must sit inside the
+recorded bounds
+(`Bit field value out of bounds, 5 (5) not in the range 0 .. 2.`);
+keyed entries, range entries quoting the operator
+(`Unknown operator '..<'`, operands evaluated first), void and
+multi-result calls (single-value shapes), and `nil` report at
+their own spans while duplicates stay clean. Clean literals
+answer the head type and failed ones poison. One render test,
+one entry test with keyed/range/nil shapes, and seven corpus
+regressions pin bounds, entries, and clean literals. Implicit
+enum members need goal-directed selector resolution from the
+select box; direct composite literals in for-headers need
+for-header composite parsing from the parser box.

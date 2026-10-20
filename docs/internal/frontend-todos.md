@@ -136,10 +136,24 @@ differential; open deltas are tracked in their topic note.
     `ODIN_ENDIAN` constants, non-constant/non-boolean wordings, and phased
     fixpoint selection. See
     [file-conditional-selection](file-conditional-selection.md).
-- [ ] Check loops, value/type switches, labels, branch targets, fallthrough,
+- [x] Check loops, value/type switches, labels, branch targets, fallthrough,
   return completion, unreachable-code rules, `defer`, and optional-result exits.
   Establish explicit control-flow and evaluation/defer ordering rather than
   interpreting syntax child order as an execution schedule.
+  Done: see `statement-checking.md` (`SEM020`/`SEM021`/`SEM034`), `body-checking.md`
+  (`SEM023`), `declare-checking.md` (blank targets), `unroll-loops.md` (input
+  rules), and `aggregate-checking.md` (bit-set literals): empty case bodies walk
+  as empty, single type-switch bindings, `for`-post simplicity, type-matched loop
+  shadowing, bit-set iteration with one-binding maximum, `#unroll` array/string/
+  enum inputs with splat rejection and invalid-input body skipping, bare-type
+  iteration rejection with paren-stripped header spellings, unresolved-branch
+  divergence, last-based completion without the named-results exemption, blank
+  assignment discard, and full two-result optional exits with walker-mirrored
+  containment; 3+-valued or-exit operands, missing-return cascades after other
+  errors, composite literals as iteration inputs (the parser drops element lists
+  in for-headers), implicit enum members in composites, the int-to-enum
+  nil-suggestion note, `not_in` headers, and file-scope context calls stay with
+  their owning boxes.
 - [x] Resolve effective bounds/type-assertion policy through nested wrappers;
   implement partial literal/switch and reverse-iteration semantics. Preserve
   unrelated checks and selected-policy trap/effect behavior.

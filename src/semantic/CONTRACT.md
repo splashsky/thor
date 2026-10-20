@@ -143,7 +143,15 @@ with entry-span bounds and repeats (`check_array_designator`,
 `check_array_field`, `check_array_duplicate`), and the same
 shared conversion with the array place tail; slices check the
 same without counts, and map literals check keys and values
-with positional entries rejected (`check_map_positional`).
+with positional entries rejected (`check_map_positional`). Bit-set
+literals check entries toward the element type (`int` for range
+sets): typed values must match exactly, untyped values convert
+through the shared entry, and integer constants over range sets
+must sit inside the recorded bounds with the inclusive display
+range; keyed entries, range entries (quoting the operator), and
+`nil` report at their own spans while duplicates stay clean.
+Range-form bit sets render inclusive (`bit_set[0..=2]`, backing
+appended).
 Scalar and enumeration goals take the scalar rule
 (`check_composite_scalar`): empty lists conclude cleanly as
 the zero value while valued lists report at the whole
@@ -521,7 +529,10 @@ the operand fallback when unrenderable. Typed constants bound to
 procedure values report only
 the name-site shape with no not-constant follow-up.
 Assignments match mutable targets against values with
-plain conversion or compound operators; compound operators need
+plain conversion or compound operators; blank targets discard any
+value without conversion (untyped values fit, untyped `nil`
+reports at the value, compound operators report the blank-use
+shape at the target); compound operators need
 exactly one target and one value, and conversion runs before
 validity, which uses compound spellings, while shifts and string
 concatenation reuse the operator slice's rules. Declaration and
@@ -581,10 +592,21 @@ its loop with checking intact but refuses range headers at the
 there once classified. `#unroll` amounts must be constant integers
 of at least one, quoting the written spelling for non-constant or
 non-integer amounts and the folded value below one; second and
-named arguments report at their own spans. Unlabeled `break` and
+named arguments report at their own spans. `for` post statements
+must be simple: declarations report `SEM020` at the declaration.
+A lone binding that names a visible variable whose type matches
+the membership-test operand (map keys, bit-set elements) reports
+`SEM020` at the binding with the membership-test
+note; mismatched types, constants, and all other iterables shadow
+silently, and inline loops never report it. Unlabeled `break` and
 `continue` directly inside `#unroll` report the inline restriction
 without diverging. Loop
-violations report `SEM020`. Switches convert untyped cases toward valued operands and
+violations report `SEM020`. `#unroll` inputs restrict to arrays,
+strings, and enums (behind distinct bindings, without pointer
+dereference), reporting at the input with the written spelling
+and the rendered type; types never iterate as values (only enum
+types iterate through the normal entry), reporting the
+type-shape at the input instead. Switches convert untyped cases toward valued operands and
 boolean for tagless switches while typed cases must match, naming
 both declared domains on mismatch, with
 constant duplicates labeled; branches check placement from nesting
@@ -594,7 +616,8 @@ report at the tag, non-type items and unknown variants report at
 the item, repeated types and `nil` report against the first, and
 uncovered variants report at a point at the switch start
 unless partial, with the exhaustiveness finding before item
-findings; `#partial` over a value switch requires an enum tag
+findings; exactly one binding name precedes `in` (blanks count,
+reported zero-width at the operator), and `#partial` over a value switch requires an enum tag
 instead (other tags report at the tag, tagless switches at the
 body open) and otherwise checks like a plain switch; second type-switch
 defaults report capitalized against the first, and type-switch
@@ -605,18 +628,31 @@ reported, while missing names stay for the ordinary use entry;
 repeated labels report at the second declaration, and blank
 labels report at declaration and use. No labeled
 branch runs inside a defer, and returns never run inside one
-either. Switch and branch violations report `SEM021`. Defers accept
+either. Switch and branch violations report `SEM021`. Optional-result
+exits validate their operands and construct context: `or_else`,
+`or_return`, `or_break`, and `or_continue` need a two-result call
+whose last result is boolean (or nilable, except the control
+exits which need boolean), quoting the last type on rejection;
+`or_return` needs enclosing results (named when several) with the
+end value converting to the single result, and never runs inside
+a defer; unlabeled `or_break`/`or_continue` need an enclosing
+non-inline loop (or switch for `or_break`) with `or_continue`
+refusing switch labels, and neither runs inside a defer;
+statement-position `or_else` with a diverging void fallback stays
+clean while other valued forms report unused. Optional-exit
+violations report `SEM034`. Defers accept
 anything but bare value expressions, quoting the driver-rendered
 spelling; deferred declarations report separately at the `defer`
 span. Defer violations report `SEM022`. Statement checking
 borrows operands and caller diagnostic buffers for the call and
 retains nothing. Procedure bodies fold driver-classified control
-flow into return completion: sequential bodies complete on any
-returning or diverging statement, `if` needs an else with both sides
+flow into return completion: only the final statement decides,
+since earlier completions fall into the code that follows them;
+`if` needs an else with both sides
 completing, `when` folds on the driver's constant, only
 unconditional loops inherit completion, and switches need a default
-with every case completing; procedures with no results or all-named
-results are exempt. Body-completion violations report `SEM023`. Body
+with every case completing; only procedures with no results
+are exempt. Body-completion violations report `SEM023`. Body
 checking borrows the driver's statement tree for the call and
 retains nothing. Statements after a `return`, `break`, or
 `continue` report separately with the diverging keyword;
