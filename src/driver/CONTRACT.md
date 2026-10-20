@@ -110,7 +110,10 @@ reports at the whole call, then its value still evaluates and
 converts. Single values gate void calls through the compound
 value-use shape and multi-result calls through the N-valued shape at
 the value span, then convert through the shared cast checker,
-answering the goal type with any folded constant. Parenthesized
+answering the goal type with any folded constant; union goals
+convert with declaration-style diagnostics instead, answering
+clean fits and reporting ambiguous, close, and rejected shapes
+with the nominal goal spelling. Parenthesized
 expressions answer the inner value spelled as written, so diagnostics
 quote the source shape while folds stay canonical. Binary expressions
 pass both operand spellings and spans into the operator checker, so

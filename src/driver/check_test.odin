@@ -4229,6 +4229,31 @@ body_conversion_clean_answers_value :: proc(t: ^testing.T) {
 	testing.expect_value(t, result.error, Check_Error.None)
 	testing.expect_value(t, result.diagnostics, 0)
 }
+
+@(test)
+body_conversion_union_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nU :: union {int, string}\nmain :: proc() {\nx := U(1)\n_ = x\n}\n")
+	if !ok {
+		return
+	}
+	// A union conversion fitting one variant concludes cleanly.
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+body_conversion_union_reject_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nU :: union {int, string}\nmain :: proc() {\nx := U(1.5)\n_ = x\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM016")
+	testing.expect_value(t, c.messages[0].message, "Cannot convert untyped value '1.5' to 'U' from 'untyped float'")
+}
 @(test)
 body_conversion_arity_reports_at_call :: proc(t: ^testing.T) {
 	c: check_case

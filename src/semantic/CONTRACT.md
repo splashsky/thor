@@ -307,7 +307,11 @@ non-constant sides stay head-only. Typed float-bits truncations carry
 our exact decimal expansion, a documented delta: the reference prints
 unrelated text there. Conversion calls check arities through
 `check_conversion_arity` with the same goal spelling: missing and
-extra arguments, lone `field = value`, and mixed arguments.
+extra arguments, lone `field = value`, and mixed arguments. Union
+conversion calls convert with declaration-style diagnostics through
+`check_union_convert` (unique fits and nil conclude while ambiguous,
+close, and rejected shapes report); every other union outcome keeps
+the cast path.
 
 Calls match positional and named arguments against parameter symbols
 in order: extra positionals fail once with exact counts and suppress

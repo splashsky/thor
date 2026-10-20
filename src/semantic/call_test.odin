@@ -324,6 +324,43 @@ calls_reject_bad_named_arguments :: proc(t: ^testing.T) {
 }
 
 @(test)
+calls_convert_union_goals :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	int_type := operator_int(t, artifact, true, 0)
+	string_type := operator_string(t, artifact)
+	tagged := declare_union(t, artifact, {int_type, string_type})
+	if int_type == 0 || string_type == 0 || tagged == 0 {
+		return
+	}
+	// A fitting value concludes with the goal type.
+	diagnostics: call_case
+	made, found, handled, make_error := check_union_convert(artifact, tagged, "U", Operand{constant = operator_const(t, artifact, 0, "1")}, "1", {}, call_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, make_error, Error.None)
+	testing.expect_value(t, handled, true)
+	testing.expect_value(t, found, 0)
+	testing.expect_value(t, made.type, tagged)
+	// A rejected value reports the declaration shape.
+	half, _ := artifact_constant_rational(artifact, 0, "3/2")
+	miss_diagnostics: call_case
+	_, miss_found, miss_handled, miss_error := check_union_convert(artifact, tagged, "U", Operand{constant = half}, "1.5", {}, call_description(), scratch, miss_diagnostics.messages[:], miss_diagnostics.labels[:], miss_diagnostics.text[:])
+	testing.expect_value(t, miss_error, Error.None)
+	testing.expect_value(t, miss_handled, true)
+	testing.expect_value(t, miss_found, 1)
+	testing.expect_value(t, miss_diagnostics.messages[0].code, "SEM016")
+	testing.expect_value(t, miss_diagnostics.messages[0].message, "Cannot convert untyped value '1.5' to 'U' from 'untyped float'")
+	// A typed mismatch stays unhandled for the cast path.
+	f64, _ := artifact_float(artifact, 64)
+	typed_diagnostics: call_case
+	_, typed_found, typed_handled, typed_error := check_union_convert(artifact, tagged, "U", Operand{type = f64}, "y", {}, call_description(), scratch, typed_diagnostics.messages[:], typed_diagnostics.labels[:], typed_diagnostics.text[:])
+	testing.expect_value(t, typed_error, Error.None)
+	testing.expect_value(t, typed_handled, false)
+	testing.expect_value(t, typed_found, 0)
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
 calls_convert_untyped_arguments :: proc(t: ^testing.T) {
 	scratch := context.allocator
 	artifact, _ := create_artifact(context.allocator)

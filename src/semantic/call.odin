@@ -1151,6 +1151,69 @@ union_select_variants :: proc(variants: []Type_ID, slots: []int, scratch: mem.Al
 	return out
 }
 
+// Checks one conversion-call value against a union goal with
+// declaration-style diagnostics: unique fits and nil conclude
+// with the goal type while ambiguous, close, and rejected shapes
+// report at the value span with the caller's goal spelling. Typed
+// mismatches and other non-union outcomes stay unhandled so the
+// caller keeps its cast path; only fits and union Convert shapes
+// set handled. Empty operands route as untyped nil, mirroring the
+// loop header, since the driver answers `nil` without a type.
+@(require_results)
+check_union_convert :: proc(artifact: Artifact, goal: Type_ID, goal_spelling: string, operand: Operand, spelling: string, span: source.Span, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (result: Operand, diagnostics: int, handled: bool, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	data, data_error := artifact_data(artifact)
+	if data_error != .None {
+		return Operand{}, state.diagnostics, false, data_error
+	}
+	canonical, canonical_error := type_identity(artifact, goal)
+	if canonical_error != .None || canonical == 0 {
+		return Operand{}, state.diagnostics, false, canonical_error
+	}
+	side: Side
+	if operand.type == 0 && operand.constant == 0 {
+		side = Side{class = .Untyped_Nil}
+	} else {
+		classified, side_error := classify(artifact, operand, description)
+		if side_error != .None {
+			return Operand{}, state.diagnostics, false, side_error
+		}
+		side = classified
+	}
+	conversion, conversion_error := convert_argument(artifact, data, canonical, side, description, scratch)
+	if conversion_error != .None {
+		if conversion_error == .Allocation_Failed {
+			state.exhausted = true
+		}
+		return Operand{}, state.diagnostics, false, conversion_error
+	}
+	if conversion.kind == .Fits {
+		found, drain_error := drained(&state)
+		return Operand{type = goal}, found, true, drain_error
+	}
+	if conversion.kind != .Convert {
+		return Operand{}, state.diagnostics, false, .None
+	}
+	if conversion.close_variant != 0 {
+		close_spelling := target_spelling(artifact, conversion.close_variant, description)
+		close_notes, close_notes_ok := compose_enum_suggest_notes(&state, artifact, conversion.close_variant, side.class == .Untyped_String, scratch)
+		if !close_notes_ok {
+			state.exhausted = true
+			found, drain_error := drained(&state)
+			return Operand{}, found, true, drain_error
+		}
+		emit_declare_enum(&state, span, spelling, close_spelling, conversion.source, close_notes)
+		found, drain_error := drained(&state)
+		return Operand{}, found, true, drain_error
+	}
+	if conversion.list_variants == nil {
+		return Operand{}, state.diagnostics, false, .None
+	}
+	emit_declare_union(&state, span, spelling, goal_spelling, conversion.source, conversion.list_variants, conversion.list_ambiguous, artifact, description, scratch)
+	found, drain_error := drained(&state)
+	return Operand{}, found, true, drain_error
+}
+
 // Converts one bound argument toward its parameter type for the
 // score, reporting SEM015 on failure. Untyped failures take the
 // `got` shape, integer overflow the numeric shape with the violated

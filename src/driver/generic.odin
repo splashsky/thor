@@ -3291,6 +3291,36 @@ check_conversion_call :: proc(state: ^Check_State, node: syntax.Node, id: syntax
 	if !spelling_ok {
 		return {ok = false}
 	}
+	// Union goals convert with declaration-style diagnostics
+	// instead of casting: unique fits and nil conclude while
+	// ambiguous, close, and rejected shapes report. Anything else
+	// keeps the cast path below.
+	canonical_goal, canonical_error := semantic.type_identity(state.artifact, goal)
+	if canonical_error == .None {
+		goal_info, goal_info_error := semantic.type_info(state.artifact, canonical_goal)
+		if goal_info_error == .None && goal_info.kind == .Union {
+			callee_text := call_text
+			if callee_node, callee_ok := check_at(nodes, kids[0]); callee_ok {
+				if text, text_ok := check_node_text(state, callee_node); text_ok {
+					callee_text = text
+				}
+			}
+			union_spelling := callee_text
+			if union_name, union_ok := semantic.render_deref_type(state.artifact, goal, state.description, scratch); union_ok {
+				union_spelling = union_name
+			}
+			union_result, union_found, union_handled, union_error := semantic.check_union_convert(state.artifact, goal, union_spelling, value.operand, spelling, target_node.span, state.description, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+			if !check_reported(state, union_found, union_error) {
+				return {ok = false}
+			}
+			if union_handled {
+				if named || check_error_reported(state, union_found) {
+					return Check_Value{spelling = call_text, poisoned = true, ok = true}
+				}
+				return Check_Value{operand = union_result, spelling = call_text, folded = check_folded(state, union_result.constant), ok = true}
+			}
+		}
+	}
 	result, found, cast_error := semantic.check_cast(state.artifact, goal, value.operand, spelling, target_node.span, state.description, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
 	if !check_reported(state, found, cast_error) {
 		return {ok = false}
