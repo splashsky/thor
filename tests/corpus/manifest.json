@@ -20620,6 +20620,74 @@
         "column": 17
       },
       "diagnostic_severity": "error"
+    },
+    {
+      "id": "for_iterate_struct_reject",
+      "category": "loop_statement_rejection",
+      "path": "cases/for_iterate_struct_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot iterate over 's' of type 'S'",
+      "diagnostic_position": {
+        "offset": 85,
+        "line": 5,
+        "column": 10
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "for_iterate_int_reject",
+      "category": "loop_statement_rejection",
+      "path": "cases/for_iterate_int_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot iterate over 'x' of type 'int'",
+      "diagnostic_position": {
+        "offset": 49,
+        "line": 4,
+        "column": 10
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "for_iterate_nil_reject",
+      "category": "loop_statement_rejection",
+      "path": "cases/for_iterate_nil_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot iterate over 'nil' of type 'untyped nil'",
+      "diagnostic_position": {
+        "offset": 41,
+        "line": 3,
+        "column": 10
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "for_iterate_alias_reject",
+      "category": "loop_statement_rejection",
+      "path": "cases/for_iterate_alias_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot iterate over 'a' of type 'S'",
+      "diagnostic_position": {
+        "offset": 82,
+        "line": 6,
+        "column": 10
+      },
+      "diagnostic_severity": "error"
     }
   ]
 }
