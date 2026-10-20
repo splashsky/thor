@@ -21135,6 +21135,91 @@
         "column": 20
       },
       "diagnostic_severity": "error"
+    },
+    {
+      "id": "comp_directive_foreign_reject",
+      "category": "composition_error",
+      "path": "cases/comp_directive_foreign_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Syntax Error: Only declarations are allowed at file scope, got expression statement",
+      "diagnostic_position": {
+        "offset": 14,
+        "line": 2,
+        "column": 2
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "comp_directive_foreign_block_reject",
+      "category": "composition_error",
+      "path": "cases/comp_directive_foreign_block_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Syntax Error: Only declarations are allowed at file scope, got expression statement",
+      "diagnostic_position": {
+        "offset": 14,
+        "line": 2,
+        "column": 2
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "comp_directive_when_reject",
+      "category": "composition_error",
+      "path": "cases/comp_directive_when_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Syntax Error: Only declarations are allowed at file scope, got expression statement",
+      "diagnostic_position": {
+        "offset": 14,
+        "line": 2,
+        "column": 2
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "comp_directive_import_reject",
+      "category": "composition_error",
+      "path": "cases/comp_directive_import_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Syntax Error: Only declarations are allowed at file scope, got expression statement",
+      "diagnostic_position": {
+        "offset": 14,
+        "line": 2,
+        "column": 2
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "comp_directive_decl_reject",
+      "category": "composition_error",
+      "path": "cases/comp_directive_decl_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Syntax Error: Only declarations are allowed at file scope, got expression statement",
+      "diagnostic_position": {
+        "offset": 14,
+        "line": 2,
+        "column": 2
+      },
+      "diagnostic_severity": "error"
     }
   ]
 }
