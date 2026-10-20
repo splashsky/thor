@@ -322,7 +322,26 @@ recurse. Rejected shapes report the reference wordings and conclude without
 declaring: procedures with bodies, defaulted variables, bare procedure
 types (with the `---` note), and non-procedure non-variable values. Brace-list
 import paths check to constant strings with `when` conditionals selecting
-structurally; header shapes stay the discharge pass's findings. Procedure
+structurally; header shapes stay the discharge pass's findings. Single-form
+paths validate like list slots; empty decoded paths report the invalid-path
+wording at the whole import statement (with the `Syntax Error:` prefix only
+in single form), while non-string slots keep the written-spelling finding
+at the path. Attributed foreign declarations validate through the foreign
+attribute policy before shape handling: signatures, bodies, and variables
+recognize entries while rejected shapes report every entry unknown.
+`linkage` validates its four kinds at the entry name (refusing `internal`
+on foreign procedures at the declared name); `link_name` refuses empties
+at its name; `export` is refused on foreign procedures at the procedure
+type; `thread_local` checks its five models; `static` reports its
+parameter and global findings; procedure-only names report unknown on
+variables; `private`/`require` check their values; `init`/`fini`/`test`
+follow file applicability with duplicate/private-test rules shared.
+Signature-dependent rules run after the procedure type resolves:
+empty-signature `init`/`fini` with contextless convention (rendering the
+resolved signature with its suggestion note), and void
+`require_results` (retracting the call-site flag so only the not-needed
+finding reports). Foreign signatures default an absent convention to
+`"c"`, matching the reference stored type. Procedure
 bodies check foreign blocks inline in the walk scope: file imports match
 across scopes, taken declarations declare through the body-name entry
 with signature and variable checking but no body walks, taken calls
@@ -356,9 +375,14 @@ token-only body regions. The driver retains signature findings and every body
 obligation; only statement/body grammar can discharge those regions. A clean
 signature never authorizes compilation of its body. Calling-convention strings
 and parameter defaults retain raw origins for separate literal decoding into
-caller-owned storage. ABI/convention validity, file feature policy, constness,
+caller-owned storage. Convention vocabulary validates at procedure-type
+construction quoting the written literal at its token; bodies with the
+`none` convention report at the body open and still walk. ABI/convention validity, file feature policy, constness,
 foreign body requirements, and result/control-flow checks remain distinct
-obligations before semantic use or liveness analysis.
+obligations before semantic use or liveness analysis. File `init`/`fini`
+shape and convention rules run after the procedure type resolves (generic
+signatures validate from syntactic parts); type-position conventions
+stay a parser-vocabulary follow-up.
 
 Parameter prefix entries retain written order, names/hash origins, and declaration
 association across nested procedure types. 'using' is an entry in that same ordered

@@ -22159,6 +22159,320 @@
       "mode": "check",
       "compile_exit": 0,
       "flags": []
+    },
+    {
+      "id": "foreign_linkage_internal",
+      "category": "foreign_error",
+      "path": "cases/foreign_linkage_internal",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A foreign procedure may not have an \"internal\" linkage",
+      "diagnostic_position": {
+        "offset": 81,
+        "line": 4,
+        "column": 23
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "foreign_linkage_invalid",
+      "category": "foreign_error",
+      "path": "cases/foreign_linkage_invalid",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Invalid linkage 'bogus'. Valid kinds:",
+      "diagnostic_position": {
+        "offset": 61,
+        "line": 4,
+        "column": 3
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "foreign_linkage_empty",
+      "category": "foreign_error",
+      "path": "cases/foreign_linkage_empty",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Invalid linkage ''. Valid kinds:",
+      "diagnostic_position": {
+        "offset": 61,
+        "line": 4,
+        "column": 3
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "foreign_linkage_variable_invalid",
+      "category": "foreign_error",
+      "path": "cases/foreign_linkage_variable_invalid",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Invalid linkage 'bogus'. Valid kinds:",
+      "diagnostic_position": {
+        "offset": 61,
+        "line": 4,
+        "column": 3
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "foreign_export_procedure",
+      "category": "foreign_error",
+      "path": "cases/foreign_export_procedure",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A foreign procedure cannot have an 'export' tag",
+      "diagnostic_position": {
+        "offset": 76,
+        "line": 4,
+        "column": 18
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "foreign_link_name_empty",
+      "category": "foreign_error",
+      "path": "cases/foreign_link_name_empty",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Invalid link name:",
+      "diagnostic_position": {
+        "offset": 61,
+        "line": 4,
+        "column": 3
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "foreign_init_signature",
+      "category": "foreign_error",
+      "path": "cases/foreign_init_signature",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "got proc \"cdecl\" (int)",
+      "diagnostic_position": {
+        "offset": 67,
+        "line": 4,
+        "column": 9
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "foreign_init_convention",
+      "category": "foreign_error",
+      "path": "cases/foreign_init_convention",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "@(init) procedures must be declared as \"contextless\"",
+      "diagnostic_position": {
+        "offset": 67,
+        "line": 5,
+        "column": 1
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "foreign_require_results_void",
+      "category": "foreign_error",
+      "path": "cases/foreign_require_results_void",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'require_results' is not needed on a procedure with no results",
+      "diagnostic_position": {
+        "offset": 85,
+        "line": 4,
+        "column": 27
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "foreign_import_empty_list_path",
+      "category": "foreign_error",
+      "path": "cases/foreign_import_empty_list_path",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Invalid import path: ''",
+      "diagnostic_position": {
+        "offset": 13,
+        "line": 2,
+        "column": 1
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "foreign_disabled_value",
+      "category": "foreign_error",
+      "path": "cases/foreign_disabled_value",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected a boolean value for 'disabled'",
+      "diagnostic_position": {
+        "offset": 61,
+        "line": 4,
+        "column": 3
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "foreign_thread_local_model",
+      "category": "foreign_error",
+      "path": "cases/foreign_thread_local_model",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Invalid thread local model 'x'. Valid models:",
+      "diagnostic_position": {
+        "offset": 61,
+        "line": 4,
+        "column": 3
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "foreign_static_variable",
+      "category": "foreign_error",
+      "path": "cases/foreign_static_variable",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "@(static) is not supported for global variables, nor required",
+      "diagnostic_position": {
+        "offset": 69,
+        "line": 4,
+        "column": 11
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "foreign_cold_variable",
+      "category": "foreign_error",
+      "path": "cases/foreign_cold_variable",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Unknown attribute element name 'cold'",
+      "diagnostic_position": {
+        "offset": 61,
+        "line": 4,
+        "column": 3
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "file_attribute_init_signature",
+      "category": "file_attribute_error",
+      "path": "cases/file_attribute_init_signature",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "got proc(int)",
+      "diagnostic_position": {
+        "offset": 21,
+        "line": 3,
+        "column": 1
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "file_attribute_init_convention",
+      "category": "file_attribute_error",
+      "path": "cases/file_attribute_init_convention",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "@(init) procedures must be declared as \"contextless\"",
+      "diagnostic_position": {
+        "offset": 21,
+        "line": 3,
+        "column": 1
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "procedure_convention_body_unknown",
+      "category": "procedure_rejection",
+      "path": "cases/procedure_convention_body_unknown",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Unknown procedure calling convention",
+      "diagnostic_position": {
+        "offset": 25,
+        "line": 2,
+        "column": 13
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "procedure_convention_none_body",
+      "category": "procedure_rejection",
+      "path": "cases/procedure_convention_none_body",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "are not allowed a body",
+      "diagnostic_position": {
+        "offset": 41,
+        "line": 2,
+        "column": 29
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "procedure_convention_escaped",
+      "category": "procedure_rejection",
+      "path": "cases/procedure_convention_escaped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
     }
   ]
 }

@@ -440,3 +440,86 @@ foreign_local_import_skips_checking_after_discharge :: proc(t: ^testing.T) {
 	testing.expect_value(t, result.error, Check_Error.None)
 	testing.expect_value(t, result.diagnostics, 0)
 }
+
+@(test)
+foreign_linkage_invalid_reports_kinds :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source_with_description(t, &c, "package main\nforeign import libc \"system:c\"\nforeign libc {\n@(linkage=\"bogus\")\nfoo :: proc(x: int) ---\n}\nmain :: proc() {\nfoo(1)\n}\n", select_description())
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].message, "Invalid linkage 'bogus'. Valid kinds:")
+}
+
+@(test)
+foreign_linkage_internal_proc_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source_with_description(t, &c, "package main\nforeign import libc \"system:c\"\nforeign libc {\n@(linkage=\"internal\")\nfoo :: proc(x: int) ---\n}\nmain :: proc() {\nfoo(1)\n}\n", select_description())
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].message, "A foreign procedure may not have an \"internal\" linkage")
+}
+
+@(test)
+foreign_attributed_signature_declares :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source_with_description(t, &c, "package main\nforeign import libc \"system:c\"\nforeign libc {\n@(link_name=\"sym\", linkage=\"strong\")\nfoo :: proc(x: int) ---\n}\nmain :: proc() {\nfoo(1)\n}\n", select_description())
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+foreign_export_procedure_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source_with_description(t, &c, "package main\nforeign import libc \"system:c\"\nforeign libc {\n@(export)\nfoo :: proc(x: int) ---\n}\nmain :: proc() {\nfoo(1)\n}\n", select_description())
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].message, "A foreign procedure cannot have an 'export' tag")
+}
+
+@(test)
+foreign_init_signature_reports_shape :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source_with_description(t, &c, "package main\nforeign import libc \"system:c\"\nforeign libc {\n@(init)\nfoo :: proc(x: int) ---\n}\nmain :: proc() {\nfoo(1)\n}\n", select_description())
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].message, "@(init) procedures must have a signature type with no parameters nor results, got proc \"cdecl\" (int)")
+}
+
+@(test)
+foreign_require_results_void_reports_once :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source_with_description(t, &c, "package main\nforeign import libc \"system:c\"\nforeign libc {\n@(require_results)\nfoo :: proc(x: int) ---\n}\nmain :: proc() {\nfoo(1)\n}\n", select_description())
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].message, "'require_results' is not needed on a procedure with no results")
+}
+
+@(test)
+foreign_import_empty_single_reports_statement :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source_with_description(t, &c, "package main\nforeign import libc \"\"\nforeign libc {\nfoo :: proc(x: int) ---\n}\nmain :: proc() {\nfoo(1)\n}\n", select_description())
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].message, "Syntax Error: Invalid import path: ''")
+}

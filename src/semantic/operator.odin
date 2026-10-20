@@ -1627,8 +1627,56 @@ proc_source_element :: proc(artifact: Artifact, id: Type_ID) -> (string, bool) {
 	return "", false
 }
 
-// Renders the `proc` head with the normalized convention and a
-// trailing space: `proc`, `proc "cdecl"`, or `proc "stdcall"`. The
+// Renders one procedure type's normalized calling head: `proc`,
+// `proc "cdecl"`, or `proc "stdcall"`, with a trailing space only
+// when a convention shows. Non-procedure types and unreadable
+// conventions fail closed.
+@(require_results)
+proc_calling_head :: proc(artifact: Artifact, id: Type_ID, scratch: mem.Allocator) -> (string, bool) {
+	canonical, canonical_error := type_identity(artifact, id)
+	if canonical_error != .None || canonical == 0 {
+		return "", false
+	}
+	info, info_error := type_info(artifact, canonical)
+	if info_error != .None || info.kind != .Proc {
+		return "", false
+	}
+	return proc_source_head(artifact, info, scratch)
+}
+
+// Reports whether one procedure type carries the `contextless`
+// calling convention. Anything else, including broken links,
+// answers false.
+@(require_results)
+proc_is_contextless :: proc(artifact: Artifact, id: Type_ID) -> bool {
+	canonical, canonical_error := type_identity(artifact, id)
+	if canonical_error != .None || canonical == 0 {
+		return false
+	}
+	info, info_error := type_info(artifact, canonical)
+	if info_error != .None || info.kind != .Proc {
+		return false
+	}
+	if info.conv_len == 0 {
+		return false
+	}
+	data, data_error := artifact_data(artifact)
+	if data_error != .None {
+		return false
+	}
+	if u64(info.conv_off) + u64(info.conv_len) > u64(len(data.pool)) {
+		return false
+	}
+	stored := string(data.pool[info.conv_off:info.conv_off + info.conv_len])
+	if len(stored) >= 2 && stored[0] == '"' && stored[len(stored) - 1] == '"' {
+		stored = stored[1:len(stored) - 1]
+	}
+	return stored == "contextless"
+}
+
+// Renders the `proc` head with the normalized convention:
+// `proc`, `proc "cdecl"`, or `proc "stdcall"`, with a trailing
+// space only when a convention shows. The
 // stored convention is the raw quoted token, so one layer of double
 // quotes strips before the empty/`odin` omission and the `c` rename;
 // anything unreadable fails closed.

@@ -88,6 +88,11 @@ Check_Decl :: struct {
 	// Attribute_List, or zero for a bare declaration. Policy
 	// checks run against the wrapper once the shape is known.
 	attr_wrapper: syntax.Node_ID,
+	// Attribute tree for the wrapper: the outline slice by
+	// default, or the foreign region nodes for foreign
+	// declarations, whose outline holds no wrapper. Nil answers
+	// the outline.
+	attr_nodes:   []syntax.Node,
 	// Validated attribute policy for this declaration. Set by
 	// check_one after the attribute pass; call sites read the
 	// require/deprecated entries through the state maps.
@@ -2966,6 +2971,46 @@ check_report_notes :: proc(state: ^Check_State, span: source.Span, code, message
 	return true
 }
 
+// Reports one driver-composed finding with a note list, pooling
+// every string. Capacity failures latch on the state error like
+// the fixed-note entry.
+@(private="package")
+check_report_note_list :: proc(state: ^Check_State, span: source.Span, code, message: string, notes_in: []string) -> bool {
+	if state.msg_used >= len(state.messages) {
+		state.error = .Capacity
+		return false
+	}
+	text, text_ok := check_pool_copy(state, message)
+	if !text_ok {
+		state.error = .Capacity
+		return false
+	}
+	first := state.note_used
+	for note in notes_in {
+		if len(note) == 0 {
+			continue
+		}
+		pooled, pooled_ok := check_pool_copy(state, note)
+		if !pooled_ok {
+			state.error = .Capacity
+			return false
+		}
+		if state.note_used >= len(state.notes) {
+			state.error = .Capacity
+			return false
+		}
+		state.notes[state.note_used] = pooled
+		state.note_used += 1
+	}
+	notes: []string
+	if state.note_used > first {
+		notes = state.notes[first:state.note_used]
+	}
+	state.messages[state.msg_used] = diagnostic.Message{code = code, severity = .Error, primary = span, message = text, notes = notes}
+	state.msg_used += 1
+	return true
+}
+
 // Classifies one evaluated base type for the addressability hop:
 // pointers, slices, and maps hold addressable contents, strings
 // hold unaddressable bytes, and anything else (including arrays,
@@ -3630,20 +3675,47 @@ check_one :: proc(state: ^Check_State, index: int) -> Check_Step {
 			first_proc = state.tokens[int(decl.value_range.start)].kind == .Kw_Proc
 		}
 		if !first_proc {
-			flags, attr_reported, attr_wait := check_file_attr_policy(state, state.outline, decl.attr_wrapper, decl.decl_span, decl.value_span, false, decl.form == .Constant, scratch)
-			if state.error != .None {
-				return .Skipped
+			if decl.foreign_kind != .None {
+				nodes := decl.attr_nodes
+				if nodes == nil {
+					nodes = state.outline
+				}
+				proc_span := decl.decl_span
+				if span, span_ok := check_foreign_proc_span(nodes, decl.node); span_ok {
+					proc_span = span
+				}
+				recognized := decl.foreign_kind == .Proc_Sig || decl.foreign_kind == .Proc_Body || decl.foreign_kind == .Var || decl.foreign_kind == .Var_Default
+				is_proc := decl.foreign_kind == .Proc_Sig || decl.foreign_kind == .Proc_Body
+				flags, attr_reported, attr_wait := check_foreign_attr_policy(state, nodes, decl.attr_wrapper, decl.decl_span, decl.name_span, proc_span, is_proc, recognized, scratch)
+				if state.error != .None {
+					return .Skipped
+				}
+				if attr_wait {
+					return .Deferred
+				}
+				state.decls[index].attr_flags = flags
+				state.decls[index].has_attr = true
+				check_record_attr_symbol(state, state.symbols[index], flags)
+				if state.error != .None {
+					return .Skipped
+				}
+				_ = attr_reported
+			} else {
+				flags, attr_reported, attr_wait := check_file_attr_policy(state, state.outline, decl.attr_wrapper, decl.decl_span, decl.value_span, false, decl.form == .Constant, scratch)
+				if state.error != .None {
+					return .Skipped
+				}
+				if attr_wait {
+					return .Deferred
+				}
+				state.decls[index].attr_flags = flags
+				state.decls[index].has_attr = true
+				check_record_attr_symbol(state, state.symbols[index], flags)
+				if state.error != .None {
+					return .Skipped
+				}
+				_ = attr_reported
 			}
-			if attr_wait {
-				return .Deferred
-			}
-			state.decls[index].attr_flags = flags
-			state.decls[index].has_attr = true
-			check_record_attr_symbol(state, state.symbols[index], flags)
-			if state.error != .None {
-				return .Skipped
-			}
-			_ = attr_reported
 		}
 	}
 	is_const := decl.form == .Constant

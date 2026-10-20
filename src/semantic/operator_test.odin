@@ -2686,3 +2686,41 @@ operators_bit_set_mixed :: proc(t: ^testing.T) {
 	testing.expect_value(t, eq_diagnostics.messages[0].primary.end, u64(11))
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
 }
+
+@(test)
+proc_convention_queries_normalize :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	int_type := operator_int(t, artifact, true, 0)
+	if int_type == 0 {
+		return
+	}
+	plain := declare_proc_type(t, artifact, "", []Type_ID{}, []Type_ID{})
+	cconv := declare_proc_type(t, artifact, "\"c\"", []Type_ID{}, []Type_ID{})
+	ctxless := declare_proc_type(t, artifact, "\"contextless\"", []Type_ID{int_type}, []Type_ID{})
+	if plain == 0 || cconv == 0 || ctxless == 0 {
+		return
+	}
+	testing.expect(t, !proc_is_contextless(artifact, plain))
+	testing.expect(t, !proc_is_contextless(artifact, cconv))
+	testing.expect(t, proc_is_contextless(artifact, ctxless))
+	testing.expect(t, !proc_is_contextless(artifact, int_type))
+	if head, head_ok := proc_calling_head(artifact, plain, scratch); head_ok {
+		testing.expect_value(t, head, "proc")
+	} else {
+		testing.expect(t, false)
+	}
+	if head, head_ok := proc_calling_head(artifact, cconv, scratch); head_ok {
+		testing.expect_value(t, head, "proc \"cdecl\" ")
+	} else {
+		testing.expect(t, false)
+	}
+	if head, head_ok := proc_calling_head(artifact, ctxless, scratch); head_ok {
+		testing.expect_value(t, head, "proc \"contextless\" ")
+	} else {
+		testing.expect(t, false)
+	}
+	_, non_ok := proc_calling_head(artifact, int_type, scratch)
+	testing.expect(t, !non_ok)
+}

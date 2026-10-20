@@ -123,9 +123,10 @@ differential; open deltas are tracked in their topic note.
   Done: see `attribute-checking.md` (`SEM032`/`SEM033`): wrapper traversal at
   file/branch/body scope, entry/value/applicability/duplicate policy with
   reference spans, result-use/deprecation call sites, optional-result
-  arity/types/exclusion with single-value mapping, and generic
-  declaration/instantiation provenance; deferred-procedure matching,
-  foreign-region applicability, configured custom attributes, and full
+  arity/types/exclusion with single-value mapping, generic
+  declaration/instantiation provenance, and foreign-region applicability;
+  deferred-procedure matching,
+  configured custom attributes, and full
   optional call mapping stay with their owning boxes.
 - [ ] Check runtime `if` scopes separately from compile-time `when` selection and
   selected declaration visibility. Preserve required syntax and deferred semantic
@@ -172,16 +173,26 @@ differential; open deltas are tracked in their topic note.
   inventory, including source/caller/branch metadata, configuration queries,
   assertions, compile-time panic, file/directory inputs, hashes, and type queries.
   Inject external inputs; record dependencies and checking timing explicitly.
-- [ ] Complete foreign library/path/symbol resolution, selected declaration
+- [x] Complete foreign library/path/symbol resolution, selected declaration
   checking, attributes, and ABI validation. Preserve the distinction between
   required unused-declaration checks and actual symbol-to-library link needs.
-  - Progress (file-scope block/import declaration checking done; library
-    path resolution, attributes, ABI validation still open): named blocks
-    match file foreign imports, signatures/vars check, rejected shapes
-    report reference wordings, brace-list paths check to constant strings.
-    Procedure-scope blocks check inline too (selection, signatures/vars,
-    control wording, local import placement finding). See
-    [file-conditional-selection](file-conditional-selection.md).
+  Done: see `attribute-checking.md` (foreign-region closure): foreign
+  attribute policy (linkage/link_name/export/thread_local/static/
+  private/require/init/fini/test/deprecated/disabled/cold with
+  reference spans and entry/value/duplicate rules), empty-path
+  statement-span reporting, post-type init/fini/require validation
+  with resolved-signature rendering, foreign `"c"` convention default,
+  and value-position convention vocabulary; 20 corpus additions,
+  14 driver + 2 semantic tests, exit differential 4 fixed / 0
+  regressed. Remaining with owning boxes: bare-`linkage`
+  null-position grumble, type-position conventions
+  (parser-vocabulary follow-up), and `-custom-attribute` flags.
+  - Progress (prior state kept for history): named blocks
+  match file foreign imports, signatures/vars check, rejected shapes
+  report reference wordings, brace-list paths check to constant strings.
+  Procedure-scope blocks check inline too (selection, signatures/vars,
+  control wording, local import placement finding). See
+  [file-conditional-selection](file-conditional-selection.md).
 - [ ] Check runtime/library interface requirements and reflection/type-information
   generation using configured libraries. Expand package-level integration coverage
   with original examples; review provenance/licensing before importing fixtures.

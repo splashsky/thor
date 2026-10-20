@@ -6353,3 +6353,62 @@ body_unary_set_complement_clean :: proc(t: ^testing.T) {
 	testing.expect_value(t, result.error, Check_Error.None)
 	testing.expect_value(t, result.diagnostics, 0)
 }
+
+@(test)
+proc_convention_unknown_reports_literal :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nfoo :: proc \"bogus\" (x: int) {\n}\nmain :: proc() {\nfoo(1)\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].message, "Syntax Error: Unknown procedure calling convention: '\"bogus\"'")
+}
+
+@(test)
+proc_convention_none_body_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nfoo :: proc \"none\" (x: int) {\n}\nmain :: proc() {\nfoo(1)\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].message, "Procedures with the calling convention \"none\" are not allowed a body")
+}
+
+@(test)
+file_init_signature_reports_resolved_shape :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nA :: int\n@(init)\nfoo :: proc(x: A) {\n}\nmain :: proc() {\nfoo(1)\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].message, "@(init) procedures must have a signature type with no parameters nor results, got proc(int)")
+}
+
+@(test)
+file_init_contextless_empty_passes :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\n@(init)\nfoo :: proc \"contextless\" () {\n}\nmain :: proc() {\nfoo()\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+file_fini_signature_reports_shape :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\n@(fini)\nfoo :: proc(x: int) {\n}\nmain :: proc() {\nfoo(1)\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].message, "@(fini) procedures must have a signature type with no parameters nor results, got proc(int)")
+}

@@ -71,6 +71,53 @@ bodies, not new policy.
 
 Verification passes `python tools/check.py` (180 files, all component and
 tooling tests) and `python tools/corpus.py reference` 1528/1528. Deferred
-procedure matching, foreign-region attribute applicability, configured custom
-attributes, and full optional-result call mapping remain open deltas with
-their owning boxes (foreign, command/coverage, calls).
+procedure matching, configured custom attributes,
+and full optional-result call mapping remain open deltas with
+their owning boxes (command/coverage, calls).
+
+## Foreign-region closure
+
+Foreign-region attribute applicability is now closed. Attributed
+foreign declarations validate through a foreign policy before shape
+handling: signatures, bodies, and variables recognize entries while
+rejected shapes (bare types, bodies on signatures, defaulted variables,
+literals) report every entry unknown. `linkage` validates the four
+kinds at the entry name (`internal` refused on foreign procedures at
+the declared name); empty `link_name` reports at its name; `export`
+is refused on foreign procedures at the procedure type;
+`thread_local` checks the five models with notes; `static` keeps its
+parameter and global findings; procedure-only names (`cold`,
+`disabled`, `deprecated`, `test`, `init`, `fini`, `require_results`)
+report unknown on variables; `private`/`require` check values;
+duplicates and private-on-test mirror file rules. Empty import paths
+report the invalid-path wording at the whole import statement (with
+the `Syntax Error:` prefix only in single form). Signature-dependent
+rules run after the procedure type resolves: `init`/`fini` shapes
+render the resolved signature (foreign defaults to `"cdecl"`) with
+the contextless rule and suggestion note, and void
+`require_results` retracts its call-site flag. File `init`/`fini`
+moved to the same post-type check with shape-first ordering,
+quote-stripped convention comparison, and syntactic rendering for
+generics (`$T` spellings kept, poly results `$`-prefixed);
+written type texts render verbatim, so named aliases keep source
+spelling where the reference resolves. Value-position calling
+conventions validate against the reference vocabulary at
+procedure-type construction (quoting the literal at its token), and
+`none` bodies report at the body open while still walking.
+
+Fourteen focused driver tests (seven foreign-policy, five
+procedure/init shapes, two convention) and two semantic tests
+(parameter order/counts, convention normalization) pin exact codes,
+messages, and spans. Twenty corpus additions (nineteen rejections
+and one escaped-convention acceptance) bind reference
+messages to exact LF byte offsets with severity across
+`foreign_error`, `file_attribute_error`, and `procedure_rejection`.
+
+A HEAD-baseline exit differential shows previously silent violations
+now reporting with zero regressions; message/offset differentials
+substitute for the blocked candidate-compare gate. Remaining deltas:
+the bare-`linkage` null-position parser grumble (exit and first
+offset match), type-position conventions (parser-vocabulary
+follow-up; the `procedure_unknown_convention` corpus case stays
+Thor-failing pre-existing), conditional-path list syntax, and
+`-custom-attribute` flags.

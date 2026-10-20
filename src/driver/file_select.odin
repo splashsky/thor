@@ -224,13 +224,16 @@ check_config_value :: proc(state: ^Check_State, text, spelling: string) -> (Chec
 // `paths_done` marks completed validation so attempts never re-run.
 @(private="package")
 Foreign_Lib :: struct {
-	name:       string,
-	span:       source.Span,
-	named:      bool,
-	list:       bool,
-	list_start: int,
-	list_end:   int,
-	paths_done: bool,
+	name:        string,
+	span:        source.Span,
+	named:       bool,
+	list:        bool,
+	list_start:  int,
+	list_end:    int,
+	single:      syntax.Token_Range,
+	has_single:  bool,
+	stmt_span:   source.Span,
+	paths_done:  bool,
 }
 
 // One foreign value shape for declaration checking. `Var` shares
@@ -703,6 +706,10 @@ check_foreign_seps :: proc(state: ^Check_State, i, end: int) -> int {
 // malformed-header diagnostics.
 @(private="package")
 check_scan_foreign_import :: proc(state: ^Check_State, start, end: int) -> (lib: Foreign_Lib, ok: bool) {
+	first, first_ok := check_foreign_token(state, start, end)
+	if !first_ok {
+		return {}, false
+	}
 	i := start + 1
 	token, token_ok := check_foreign_token(state, i, end)
 	if !token_ok || token.kind != .Kw_Import {
@@ -726,14 +733,25 @@ check_scan_foreign_import :: proc(state: ^Check_State, start, end: int) -> (lib:
 		if !match_ok {
 			return {}, false
 		}
+		close_tok, close_ok := check_foreign_token(state, match, end)
+		if !close_ok {
+			return {}, false
+		}
 		lib.list = true
 		lib.list_start = i + 1
 		lib.list_end = match
+		lib.stmt_span = source.Span{first.span.file, first.span.start, close_tok.span.end}
 		return lib, true
 	}
 	if !token_ok {
 		return {}, false
 	}
+	// Single-form paths record their token range so the attempt
+	// pass can validate them (empty paths are invalid). The
+	// statement span covers the whole import for findings.
+	lib.single = syntax.Token_Range{start = syntax.Token_Index(i), end = syntax.Token_Index(i + 1)}
+	lib.has_single = true
+	lib.stmt_span = source.Span{first.span.file, first.span.start, token.span.end}
 	return lib, true
 }
 
@@ -957,10 +975,11 @@ check_conditional_path_value :: proc(state: ^Check_State, nodes: []syntax.Node, 
 // values evaluate through ordinary evaluation (undeclared names
 // report there), and `when` conditionals select structurally.
 // Anything else reports the reference wording with the written
-// spelling at the path span. Deferred values answer deferred for a
-// later attempt.
+// spelling at the path span. Empty paths report at the import
+// statement span instead, with the `Syntax Error:` prefix only in
+// single form. Deferred values answer deferred for a later attempt.
 @(private="package")
-check_foreign_path :: proc(state: ^Check_State, range: syntax.Token_Range, scratch: mem.Allocator) -> (done: bool, deferred: bool) {
+check_foreign_path :: proc(state: ^Check_State, range: syntax.Token_Range, empty_span: source.Span, single_form: bool, scratch: mem.Allocator) -> (done: bool, deferred: bool) {
 	root, parse_ok := check_select_parse(state, range)
 	if !parse_ok {
 		return true, false
@@ -984,7 +1003,7 @@ check_foreign_path :: proc(state: ^Check_State, range: syntax.Token_Range, scrat
 			}
 			return check_foreign_path_spelling(state, node)
 		}
-		return check_foreign_path_value(state, node, path_value, state.msg_used != before)
+		return check_foreign_path_value(state, node, path_value, state.msg_used != before, empty_span, single_form)
 	}
 	before := state.msg_used
 	value := check_eval(state, root, scratch)
@@ -995,18 +1014,35 @@ check_foreign_path :: proc(state: ^Check_State, range: syntax.Token_Range, scrat
 	if value.deferred {
 		return false, true
 	}
-	return check_foreign_path_value(state, node, value, grew)
+	return check_foreign_path_value(state, node, value, grew, empty_span, single_form)
 }
 
-// Concludes one evaluated path: constant strings pass, untyped
-// constants report their domain word, reported values stay silent,
-// and anything else reports the written spelling. Deferred values
-// never reach here.
+// Concludes one evaluated path: constant strings pass (empty ones
+// report the invalid-path wording at the import statement span),
+// untyped constants report their domain word, reported values stay
+// silent, and anything else reports the written spelling.
+// Deferred values never reach here.
 @(private="package")
-check_foreign_path_value :: proc(state: ^Check_State, node: syntax.Node, value: Check_Value, grew: bool) -> (done: bool, deferred: bool) {
+check_foreign_path_value :: proc(state: ^Check_State, node: syntax.Node, value: Check_Value, grew: bool, empty_span: source.Span, single_form: bool) -> (done: bool, deferred: bool) {
 	if value.ok && !grew && value.operand.constant != 0 {
 		if info, info_error := semantic.constant_info(state.artifact, value.operand.constant); info_error == .None {
 			if info.kind == .String {
+				// Empty library paths are invalid: the reference
+				// locates the whole import statement, prefixing
+				// `Syntax Error:` only in single form.
+				if text, text_error := semantic.constant_text(state.artifact, value.operand.constant); text_error == .None {
+					if len(text) == 0 {
+						before := "Invalid import path: ''"
+						if single_form {
+							before = "Syntax Error: Invalid import path: ''"
+						}
+						if message, message_ok := check_pool_compose(state, before, "", ""); message_ok {
+							check_report(state, empty_span, "SEM025", message)
+						}
+					}
+				} else {
+					state.error = .Artifact_Failure
+				}
 				return true, false
 			}
 			if value.operand.type == 0 {
@@ -1387,7 +1423,7 @@ check_collect_branch_child :: proc(state: ^Check_State, nodes: []syntax.Node, id
 			if is_outline {
 				return true
 			}
-			return check_record_foreign(state, nodes, unwrapped, decls, symbols, recorded)
+			return check_record_foreign(state, nodes, unwrapped, wrap, decls, symbols, recorded)
 		}
 		if inner.kind == .Import_Declaration {
 			return true
@@ -1414,7 +1450,7 @@ check_collect_branch_child :: proc(state: ^Check_State, nodes: []syntax.Node, id
 		if is_outline {
 			return true
 		}
-		return check_record_foreign(state, nodes, id, decls, symbols, recorded)
+		return check_record_foreign(state, nodes, id, 0, decls, symbols, recorded)
 	case .When_Statement:
 		check_register_when(state, nodes, id, is_outline)
 		return true
@@ -1523,7 +1559,19 @@ check_collect_foreign_region :: proc(state: ^Check_State, start, end: int, decls
 		}
 		#partial switch child.kind {
 		case .Foreign_Value_Declaration:
-			if !check_record_foreign(state, nodes, kids[i], decls, symbols, recorded) {
+			if !check_record_foreign(state, nodes, kids[i], 0, decls, symbols, recorded) {
+				return false
+			}
+		case .Attributed_Declaration:
+			unwrapped, wrap := check_unwrap_file_attr(nodes, kids[i])
+			inner, inner_ok := check_at(nodes, unwrapped)
+			if !inner_ok {
+				continue
+			}
+			if inner.kind != .Foreign_Value_Declaration {
+				continue
+			}
+			if !check_record_foreign(state, nodes, unwrapped, wrap, decls, symbols, recorded) {
 				return false
 			}
 		case .When_Statement:
@@ -1538,13 +1586,78 @@ check_collect_foreign_region :: proc(state: ^Check_State, start, end: int, decls
 // rejected shapes record symbol-less so their reference wording
 // reports and their names stay absent. Anything unclassifiable
 // stays silent.
+// Answers one foreign value's procedure-type span for
+// signature-adjacent findings, mirroring the classifier walk:
+// a direct procedure type or one behind a procedure expression.
+// Anything else answers unhappy.
+@(private="package", require_results)
+check_foreign_proc_span :: proc(nodes: []syntax.Node, id: syntax.Node_ID) -> (span: source.Span, ok: bool) {
+	node, node_ok := check_at(nodes, id)
+	if !node_ok || node.kind != .Foreign_Value_Declaration {
+		return {}, false
+	}
+	kids: [8]syntax.Node_ID
+	count := check_children(nodes, id, kids[:])
+	for i in 0..<count {
+		child, child_ok := check_at(nodes, kids[i])
+		if !child_ok {
+			return {}, false
+		}
+		target := kids[i]
+		if child.kind == .Expression_List {
+			// Bare procedure types nest behind a single-item
+			// value list, mirroring the classifier walk.
+			parts: [4]syntax.Node_ID
+			part_count := check_children(nodes, kids[i], parts[:])
+			if part_count != 1 {
+				continue
+			}
+			part, part_ok := check_at(nodes, parts[0])
+			if !part_ok || (part.kind != .Procedure_Type && part.kind != .Procedure_Expression) {
+				continue
+			}
+			target = parts[0]
+			child = part
+		}
+		if child.kind == .Procedure_Expression {
+			parts: [4]syntax.Node_ID
+			part_count := check_children(nodes, target, parts[:])
+			found := false
+			for j in 0..<part_count {
+				part, part_ok := check_at(nodes, parts[j])
+				if !part_ok {
+					return {}, false
+				}
+				if part.kind == .Procedure_Type {
+					target = parts[j]
+					found = true
+					break
+				}
+			}
+			if !found {
+				continue
+			}
+		} else if child.kind != .Procedure_Type {
+			continue
+		}
+		type_node, type_ok := check_at(nodes, target)
+		if !type_ok {
+			return {}, false
+		}
+		return type_node.span, true
+	}
+	return {}, false
+}
+
 @(private="package")
-check_record_foreign :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax.Node_ID, decls: []Check_Decl, symbols: []semantic.Symbol_ID, recorded: ^int) -> bool {
+check_record_foreign :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax.Node_ID, wrapper: syntax.Node_ID, decls: []Check_Decl, symbols: []semantic.Symbol_ID, recorded: ^int) -> bool {
 	shape, kind, class_ok := check_classify_foreign_value(state, nodes, id)
 	if !class_ok {
 		return true
 	}
 	shape.foreign_kind = kind
+	shape.attr_wrapper = wrapper
+	shape.attr_nodes = nodes
 	if kind == .Var || kind == .Proc_Sig {
 		return check_record_shape(state, shape, decls, symbols, recorded)
 	}
@@ -1623,11 +1736,22 @@ check_attempt_lib :: proc(state: ^Check_State, index: int, scratch: mem.Allocato
 	}
 	// Header shapes (blank names, empty lists, single paths) stay
 	// the discharge pass's findings: malformed headers never reach
-	// checking, and valid singles are silent. Only brace-list
-	// paths check here.
+	// checking. Brace-list paths check every slot; single paths
+	// check the one slot (empty paths are invalid). Deferred
+	// paths answer deferred for a later attempt.
 	if !lib.list {
-		lib.paths_done = true
-		return false
+		if !lib.has_single {
+			lib.paths_done = true
+			return false
+		}
+		_, wait := check_foreign_path(state, lib.single, lib.stmt_span, true, scratch)
+		if state.error != .None {
+			return false
+		}
+		if !wait {
+			lib.paths_done = true
+		}
+		return wait
 	}
 	segments: [64]syntax.Token_Range
 	count := check_split_foreign_paths(state, lib.list_start, lib.list_end, segments[:])
@@ -1639,7 +1763,7 @@ check_attempt_lib :: proc(state: ^Check_State, index: int, scratch: mem.Allocato
 	}
 	still := false
 	for i in 0..<count {
-		done, wait := check_foreign_path(state, segments[i], scratch)
+		done, wait := check_foreign_path(state, segments[i], lib.stmt_span, false, scratch)
 		_ = done
 		still = still || wait
 		if state.error != .None {
@@ -1707,6 +1831,35 @@ check_attempt_selection :: proc(state: ^Check_State, decls: []Check_Decl, symbol
 @(private="package")
 check_foreign_one :: proc(state: ^Check_State, index: int, scratch: mem.Allocator) -> (bool, Check_Step) {
 	decl := state.decls[index]
+	// Foreign attributes validate before shape handling: only
+	// signatures, bodies, and variables recognize entries while
+	// rejected shapes report every entry unknown.
+	if decl.attr_wrapper != 0 {
+		nodes := decl.attr_nodes
+		if nodes == nil {
+			nodes = state.outline
+		}
+		recognized := decl.foreign_kind == .Proc_Sig || decl.foreign_kind == .Proc_Body || decl.foreign_kind == .Var || decl.foreign_kind == .Var_Default
+		is_proc := decl.foreign_kind == .Proc_Sig || decl.foreign_kind == .Proc_Body
+		proc_span := decl.decl_span
+		if span, span_ok := check_foreign_proc_span(nodes, decl.node); span_ok {
+			proc_span = span
+		}
+		flags, attr_reported, attr_wait := check_foreign_attr_policy(state, nodes, decl.attr_wrapper, decl.decl_span, decl.name_span, proc_span, is_proc, recognized, scratch)
+		if state.error != .None {
+			return true, .Skipped
+		}
+		if attr_wait {
+			return false, .Deferred
+		}
+		state.decls[index].attr_flags = flags
+		state.decls[index].has_attr = true
+		check_record_attr_symbol(state, state.symbols[index], flags)
+		if state.error != .None {
+			return true, .Skipped
+		}
+		_ = attr_reported
+	}
 	switch decl.foreign_kind {
 	case .None, .Var:
 		return false, .Checked
@@ -1792,7 +1945,7 @@ check_foreign_sig :: proc(state: ^Check_State, index: int, scratch: mem.Allocato
 		return false, .Skipped
 	}
 	nodes := state.nodes[:parsed.node_count]
-	made, made_ok := check_proc_type(state, decl.name, state.scope, nodes, parsed.type_node, scratch)
+	made, made_ok := check_proc_type(state, decl.name, state.scope, nodes, parsed.type_node, "\"c\"", scratch)
 	if state.error != .None {
 		return true, .Skipped
 	}
@@ -1806,6 +1959,34 @@ check_foreign_sig :: proc(state: ^Check_State, index: int, scratch: mem.Allocato
 	if kind_error := semantic.artifact_assign_symbol_kind(state.artifact, state.symbols[index], .Procedure); kind_error != .None {
 		state.error = .Artifact_Failure
 		return true, .Skipped
+	}
+	// Signature-dependent attribute rules validate now that the
+	// type resolved: `init`/`fini` shapes, contextless convention,
+	// and void `require_results`.
+	decl_sig := state.decls[index]
+	if decl_sig.has_attr && (decl_sig.attr_flags.init_attr || decl_sig.attr_flags.fini_attr || decl_sig.attr_flags.require_results) {
+		attr_nodes := decl_sig.attr_nodes
+		if attr_nodes == nil {
+			attr_nodes = state.outline
+		}
+		proc_span := decl_sig.decl_span
+		if span, span_ok := check_foreign_proc_span(attr_nodes, decl_sig.node); span_ok {
+			proc_span = span
+		}
+		sig_reported, void_require := check_proc_sig_attrs(state, attr_nodes, decl_sig.attr_wrapper, decl_sig.name_span, proc_span, made, scratch)
+		if state.error != .None {
+			return true, .Skipped
+		}
+		if void_require {
+			state.decls[index].attr_flags.require_results = false
+			// Phase one already recorded the symbol: void
+			// results retract the call-site flag so only the
+			// not-needed finding reports.
+			if state.require_results != nil {
+				delete_key(&state.require_results, state.symbols[index])
+			}
+		}
+		_ = sig_reported
 	}
 	return true, .Checked
 }
@@ -1914,7 +2095,7 @@ body_walk_foreign_items :: proc(walker: ^Body_Walker, nodes: []syntax.Node, body
 			continue
 		}
 		#partial switch child.kind {
-		case .Foreign_Value_Declaration:
+		case .Foreign_Value_Declaration, .Attributed_Declaration:
 			body_declare_foreign_value(walker, nodes, kids[i])
 		case .When_Statement:
 			check_register_names(state, nodes, kids[i])
@@ -1967,7 +2148,7 @@ body_walk_foreign_branch :: proc(walker: ^Body_Walker, nodes: []syntax.Node, bra
 			if !child_ok || child.kind == .Operator {
 				continue
 			}
-			if child.kind == .Foreign_Value_Declaration {
+			if child.kind == .Foreign_Value_Declaration || child.kind == .Attributed_Declaration {
 				body_declare_foreign_value(walker, nodes, kids[i])
 			} else if child.kind == .When_Statement {
 				check_register_names(state, nodes, kids[i])
@@ -2018,16 +2199,58 @@ body_walk_foreign_branch :: proc(walker: ^Body_Walker, nodes: []syntax.Node, bra
 	}
 }
 
+// Records require/deprecated policy for one freshly declared
+// body-foreign name by scope lookup. Anything unresolvable stays
+// silent; the declaration itself already concluded.
+@(private="package")
+body_record_foreign_flags :: proc(walker: ^Body_Walker, name: string, flags: Attr_Flags) {
+	if !flags.require_results && !flags.has_deprecated {
+		return
+	}
+	state := walker.state
+	symbol, lookup_error := semantic.lookup_name(state.artifact, walker.scope, name)
+	if lookup_error != .None || symbol == 0 {
+		return
+	}
+	check_record_attr_symbol(state, symbol, flags)
+}
+
 // Declares one taken foreign value in the walk scope: variables
 // and signatures check through the shared entries with no body
 // walks, while rejected shapes report their reference wordings.
-// Deferred dependencies retry the walk.
+// Attributes validate through the foreign policy with signature
+// rules once procedure types resolve. Deferred dependencies retry
+// the walk.
 @(private="package")
 body_declare_foreign_value :: proc(walker: ^Body_Walker, nodes: []syntax.Node, id: syntax.Node_ID) {
 	state := walker.state
-	shape, kind, class_ok := check_classify_foreign_value(state, nodes, id)
+	unwrapped := id
+	wrapper: syntax.Node_ID
+	if node, node_ok := check_at(nodes, id); node_ok && node.kind == .Attributed_Declaration {
+		unwrapped, wrapper = body_unwrap_attr(nodes, id)
+	}
+	shape, kind, class_ok := check_classify_foreign_value(state, nodes, unwrapped)
 	if !class_ok {
 		return
+	}
+	flags: Attr_Flags
+	if wrapper != 0 {
+		recognized := kind == .Proc_Sig || kind == .Proc_Body || kind == .Var || kind == .Var_Default
+		is_proc := kind == .Proc_Sig || kind == .Proc_Body
+		proc_span := shape.decl_span
+		if span, span_ok := check_foreign_proc_span(nodes, unwrapped); span_ok {
+			proc_span = span
+		}
+		policy_flags, attr_reported, attr_wait := check_foreign_attr_policy(state, nodes, wrapper, shape.decl_span, shape.name_span, proc_span, is_proc, recognized, walker.scratch)
+		if state.error != .None {
+			return
+		}
+		if attr_wait {
+			walker.deferred = true
+			return
+		}
+		_ = attr_reported
+		flags = policy_flags
 	}
 	switch kind {
 	case .None, .Var:
@@ -2038,13 +2261,33 @@ body_declare_foreign_value :: proc(walker: ^Body_Walker, nodes: []syntax.Node, i
 		if !type_ok {
 			return
 		}
-		body_declare_foreign(walker, shape.name, shape.name_span, type_id, .Variable)
+		if !body_declare_foreign(walker, shape.name, shape.name_span, type_id, .Variable) {
+			return
+		}
+		body_record_foreign_flags(walker, shape.name, flags)
 	case .Proc_Sig:
 		type_id, type_ok := body_foreign_proc_type(walker, shape)
 		if !type_ok {
 			return
 		}
-		body_declare_foreign(walker, shape.name, shape.name_span, type_id, .Procedure)
+		if wrapper != 0 && (flags.init_attr || flags.fini_attr || flags.require_results) {
+			proc_span := shape.decl_span
+			if span, span_ok := check_foreign_proc_span(nodes, unwrapped); span_ok {
+				proc_span = span
+			}
+			sig_reported, void_require := check_proc_sig_attrs(state, nodes, wrapper, shape.name_span, proc_span, type_id, walker.scratch)
+			if state.error != .None {
+				return
+			}
+			_ = sig_reported
+			if void_require {
+				flags.require_results = false
+			}
+		}
+		if !body_declare_foreign(walker, shape.name, shape.name_span, type_id, .Procedure) {
+			return
+		}
+		body_record_foreign_flags(walker, shape.name, flags)
 	case .Proc_Body:
 		check_report(state, shape.foreign_body, "SEM025", "A foreign procedure cannot have a body")
 	case .Var_Default:
@@ -2105,7 +2348,7 @@ body_foreign_proc_type :: proc(walker: ^Body_Walker, shape: Check_Decl) -> (sema
 	}
 	nodes := state.nodes[:parsed.node_count]
 	before := state.msg_used
-	made, made_ok := check_proc_type(state, shape.name, walker.scope, nodes, parsed.type_node, walker.scratch)
+	made, made_ok := check_proc_type(state, shape.name, walker.scope, nodes, parsed.type_node, "\"c\"", walker.scratch)
 	if state.error != .None {
 		return 0, false
 	}

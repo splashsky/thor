@@ -7,6 +7,7 @@ import "../syntax"
 import "../semantic"
 import "../parser"
 import "../diagnostic"
+import "../literal"
 
 // Maximum body nodes parsed for statement checking. Larger bodies
 // keep the unchecked path.
@@ -398,20 +399,27 @@ check_proc_default_value :: proc(state: ^Check_State, nodes: []syntax.Node, para
 // builder never reports and never defers. Results resolve with the
 // parameters in scope, so a result naming a parameter finds it.
 // Unnamed results take synthesized distinct names. Parameter
-// defaults record when constantly evaluable.
+// defaults record when constantly evaluable. Truly absent signature
+// names report once and stub to type 0 so the procedure still
+// records and its body still checks; declared-but-untyped
+// dependencies (except the procedure itself) defer for retry;
+// anything else fails silently as before. An absent convention
+// defaults to default_conv: foreign signatures pass `"c"` so the
+// stored type matches the reference, plain procedures pass empty.
 @(private="package")
-// Records one procedure type row. Truly absent signature names
-// report once and stub to type 0 so the procedure still records
-// and its body still checks; declared-but-untyped dependencies
-// (except the procedure itself) defer for retry; anything else
-// fails silently as before.
-check_proc_type :: proc(state: ^Check_State, self: string, scope: semantic.Scope_ID, nodes: []syntax.Node, proc_type: syntax.Node_ID, scratch: mem.Allocator) -> (type: semantic.Type_ID, ok: bool) {
+check_proc_type :: proc(state: ^Check_State, self: string, scope: semantic.Scope_ID, nodes: []syntax.Node, proc_type: syntax.Node_ID, default_conv: string, scratch: mem.Allocator) -> (type: semantic.Type_ID, ok: bool) {
 	if resolve_has_poly(nodes, proc_type, 0) {
 		return 0, false
 	}
 	info: Sig_Info
 	if !generic_read_signature(state, nodes, proc_type, &info) {
 		return 0, false
+	}
+	if !check_proc_convention(state, nodes, proc_type) {
+		return 0, false
+	}
+	if len(info.convention) == 0 {
+		info.convention = default_conv
 	}
 	patterns: [32]semantic.Type_ID
 	spellings: [32]string
@@ -616,14 +624,114 @@ check_proc_report_undeclared :: proc(state: ^Check_State, scope: semantic.Scope_
 	return check_drain(state, use_diagnostics)
 }
 
+// Validates one procedure type's calling convention against the
+// reference vocabulary: the literal decodes first (so `"c\x64ecl"`
+// answers `cdecl`), then unknown decoded spellings report quoting
+// the written literal at the convention token, and checking
+// continues with the stored spelling so callers and bodies keep
+// their own findings. Anything else, including absent
+// conventions, passes silently so later stages keep their own
+// paths. Answers false only on tool failure.
+@(private="package")
+check_proc_convention :: proc(state: ^Check_State, nodes: []syntax.Node, proc_type: syntax.Node_ID) -> bool {
+	kids: [10]syntax.Node_ID
+	count := check_children(nodes, proc_type, kids[:])
+	if count < 0 {
+		return true
+	}
+	for i in 0..<count {
+		child, child_ok := check_at(nodes, kids[i])
+		if !child_ok || child.kind != .Calling_Convention {
+			continue
+		}
+		if state.error != .None {
+			return false
+		}
+		written, written_ok := check_node_text(state, child)
+		if !written_ok {
+			return state.error == .None
+		}
+		decoded, decode_ok := check_convention_text(state, nodes, kids[i])
+		if !decode_ok {
+			return state.error == .None
+		}
+		if check_calling_kind(decoded) {
+			return true
+		}
+		if message, message_ok := check_pool_compose(state, "Syntax Error: Unknown procedure calling convention: '", written, "'"); message_ok {
+			check_report(state, child.span, "SEM025", message)
+		}
+		return state.error == .None
+	}
+	return true
+}
+
+// Answers one calling-convention node's decoded literal text for
+// vocabulary checks: escapes decode like ordinary string literals.
+// Anything undecodable, or a non-string token, answers unhappy so
+// the caller keeps its existing path.
+@(private="package", require_results)
+check_convention_text :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax.Node_ID) -> (string, bool) {
+	node, node_ok := check_at(nodes, id)
+	if !node_ok {
+		return "", false
+	}
+	if int(node.tokens.start) >= len(state.tokens) {
+		return "", false
+	}
+	token := state.tokens[int(node.tokens.start)]
+	#partial switch token.kind {
+	case .String, .Raw_String, .Multiline_String, .Multiline_Raw_String:
+	case:
+		return "", false
+	}
+	if u64(token.origin) >= u64(len(state.raw)) {
+		return "", false
+	}
+	raw := state.raw[int(token.origin)]
+	decoded, decode_error := literal.decode_text(state.snapshot, raw, state.strings)
+	if decode_error != .None || decoded.has_errors {
+		return "", false
+	}
+	return string(state.strings[:decoded.byte_count]), true
+}
+
+// Answers whether one decoded calling-convention name is a
+// reference convention: `odin`, `contextless`, `c`, `cdecl`,
+// `stdcall`, `fastcall`, `sysv`, `win64`, `system`, `naked`, or
+// `none`, case-sensitively. Anything else answers false.
+@(private="package", require_results)
+check_calling_kind :: proc(text: string) -> bool {
+	switch text {
+	case "odin", "contextless", "c", "cdecl", "stdcall", "fastcall", "sysv", "win64", "system", "naked", "none":
+		return true
+	}
+	return false
+}
+
 // Checks one non-generic procedure: records its procedure type,
 // then checks straight-line body statements with return completion.
 @(private="package")
 check_proc_completion :: proc(state: ^Check_State, index: int, proc_type, body: syntax.Node_ID, nodes: []syntax.Node, scratch: mem.Allocator) -> (handled: bool, status: Check_Step) {
-	if made, made_ok := check_proc_type(state, state.decls[index].name, state.scope, nodes, proc_type, scratch); made_ok {
+	if made, made_ok := check_proc_type(state, state.decls[index].name, state.scope, nodes, proc_type, "", scratch); made_ok {
 		if assign_error := semantic.artifact_assign_symbol_type(state.artifact, state.symbols[index], made); assign_error != .None {
 			state.error = .Artifact_Failure
 			return true, .Skipped
+		}
+		// Signature-dependent init/fini rules validate now that the
+		// type resolved, sharing the foreign helper: generic
+		// signatures validated earlier from syntactic parts.
+		decl := state.decls[index]
+		if decl.has_attr && (decl.attr_flags.init_attr || decl.attr_flags.fini_attr) && !resolve_has_poly(nodes, proc_type, 0) {
+			proc_span := decl.value_span
+			if proc_node, proc_ok := check_at(nodes, proc_type); proc_ok {
+				proc_span = proc_node.span
+			}
+			sig_reported, _ := check_proc_sig_attrs(state, state.outline, decl.attr_wrapper, decl.name_span, proc_span, made, scratch, true)
+			if state.error != .None {
+				return true, .Skipped
+			}
+			_ = sig_reported
 		}
 	}
 	return check_proc_body_walk(state, state.decls[index].name, state.scope, false, proc_type, body, nodes, scratch, -1, {})
@@ -672,6 +780,16 @@ check_proc_body_walk :: proc(state: ^Check_State, name: string, scope_parent: se
 	region, region_ok := check_at(nodes, body)
 	if !region_ok {
 		return true, .Skipped
+	}
+	// The `none` convention forbids bodies: report at the body
+	// open like the reference, then continue walking so body
+	// contents keep their own findings.
+	if none_info: Sig_Info; generic_read_signature(state, nodes, proc_type, &none_info) {
+		inner := check_strip_convention(none_info.convention)
+		if inner == "none" {
+			point := source.Span{region.span.file, region.span.start, region.span.start}
+			check_report(state, point, "SEM025", "Procedures with the calling convention \"none\" are not allowed a body")
+		}
 	}
 	members, scope_error := semantic.artifact_scope(state.artifact, scope_parent, .Nested if nested else .Block)
 	if scope_error != .None || members == 0 {
@@ -894,7 +1012,7 @@ body_literal_proc_type :: proc(walker: ^Body_Walker, active: []syntax.Node, id: 
 	if !parts_ok || resolve_has_poly(active, proc_type, 0) {
 		return 0
 	}
-	made, made_ok := check_proc_type(state, name, walker.scope, active, proc_type, walker.scratch)
+	made, made_ok := check_proc_type(state, name, walker.scope, active, proc_type, "", walker.scratch)
 	if state.error != .None || !made_ok {
 		return 0
 	}

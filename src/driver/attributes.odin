@@ -42,6 +42,8 @@ Attr_Flags :: struct {
 	disabled:        bool,
 	link_name:       string,
 	has_link:        bool,
+	linkage:         string,
+	has_linkage:     bool,
 	test_attr:       bool,
 	init_attr:       bool,
 	fini_attr:       bool,
@@ -553,6 +555,11 @@ check_file_attr_policy :: proc(state: ^Check_State, nodes: []syntax.Node, wrappe
 			}
 			if text, text_ok := check_attr_string_text(state, value); text_ok {
 				if entry.name == "link_name" {
+					if len(text) == 0 {
+						check_report(state, entry.name_span, ATTR_SEM, "Invalid link name:")
+						reported = true
+						continue
+					}
 					if pooled, pooled_ok := check_pool_copy(state, text); pooled_ok {
 						flags.link_name = pooled
 						flags.has_link = true
@@ -563,6 +570,48 @@ check_file_attr_policy :: proc(state: ^Check_State, nodes: []syntax.Node, wrappe
 					check_report(state, entry.entry_span, ATTR_SEM, message)
 					reported = true
 				}
+			}
+		case "linkage":
+			if is_const {
+				if message, message_ok := check_attr_message(state, "@(", entry.name, ") is not supported for compile time constant value declarations"); message_ok {
+					check_report(state, entry.entry_span, ATTR_SEM, message)
+					reported = true
+				}
+				continue
+			}
+			if !entry.has_value {
+				if message, message_ok := check_attr_message(state, "Unknown attribute element name '", entry.name, "'"); message_ok {
+					check_report(state, entry.entry_span, ATTR_SEM, message)
+					reported = true
+				}
+				continue
+			}
+			value, value_wait := check_attr_file_value(state, entry.value_region, scratch)
+			if state.error != .None {
+				return flags, reported, false
+			}
+			if value_wait {
+				deferred = true
+				continue
+			}
+			if text, text_ok := check_attr_string_text(state, value); text_ok {
+				if !check_linkage_kind(text) {
+					if !check_report_bad_linkage(state, entry.name_span, text) {
+						return flags, reported, false
+					}
+					reported = true
+					continue
+				}
+				if pooled, pooled_ok := check_pool_copy(state, text); pooled_ok {
+					flags.linkage = pooled
+					flags.has_linkage = true
+				}
+			} else {
+				if message, message_ok := check_attr_message(state, "Unknown attribute element name '", entry.name, "'"); message_ok {
+					check_report(state, entry.entry_span, ATTR_SEM, message)
+					reported = true
+				}
+				continue
 			}
 		case "thread_local":
 			if is_proc || is_const {
@@ -588,11 +637,17 @@ check_file_attr_policy :: proc(state: ^Check_State, nodes: []syntax.Node, wrappe
 					deferred = true
 					continue
 				}
-				if _, bool_ok := check_attr_bool_value(state, value); !bool_ok {
-					if message, message_ok := check_attr_message(state, "Unknown attribute element name '", entry.name, "'"); message_ok {
-						check_report(state, entry.entry_span, ATTR_SEM, message)
+				if text, text_ok := check_attr_string_text(state, value); text_ok {
+					if !check_thread_model(text) {
+						if !check_report_thread_models(state, entry.entry_span, text) {
+							return flags, reported, false
+						}
 						reported = true
+						continue
 					}
+				} else {
+					check_report(state, entry.entry_span, ATTR_SEM, "Expected either no value or a string for 'thread_local'")
+					reported = true
 					continue
 				}
 			}
@@ -612,6 +667,10 @@ check_file_attr_policy :: proc(state: ^Check_State, nodes: []syntax.Node, wrappe
 				}
 				continue
 			}
+			if entry.has_value {
+				check_report(state, entry.entry_span, ATTR_SEM, "'static' does not have any parameters")
+				reported = true
+			}
 			check_report(state, decl_span, ATTR_SEM, "@(static) is not supported for global variables, nor required")
 			reported = true
 		case "init", "fini":
@@ -621,6 +680,12 @@ check_file_attr_policy :: proc(state: ^Check_State, nodes: []syntax.Node, wrappe
 					reported = true
 				}
 				continue
+			}
+			if entry.has_value {
+				if message, message_ok := check_attr_message(state, "Expected no value for '", entry.name, "'"); message_ok {
+					check_report(state, entry.value_span, ATTR_SEM, message)
+					reported = true
+				}
 			}
 			if entry.name == "init" {
 				flags.init_attr = true
@@ -636,8 +701,8 @@ check_file_attr_policy :: proc(state: ^Check_State, nodes: []syntax.Node, wrappe
 				continue
 			}
 			if entry.has_value {
-				if message, message_ok := check_attr_message(state, "Unknown attribute element name '", entry.name, "'"); message_ok {
-					check_report(state, entry.entry_span, ATTR_SEM, message)
+				if message, message_ok := check_attr_message(state, "Expected no value for '", entry.name, "'"); message_ok {
+					check_report(state, entry.value_span, ATTR_SEM, message)
 					reported = true
 				}
 				continue
@@ -859,6 +924,648 @@ check_body_attr_policy :: proc(state: ^Check_State, active: []syntax.Node, wrapp
 		reported = true
 	}
 	return flags, reported, deferred
+}
+
+// Evaluates one foreign-region attribute value in its own tree:
+// inline value nodes evaluate directly with the region tree
+// swapped in, while value regions re-parse like file values.
+// Deferred dependencies answer deferred; failures answer ok=false
+// with no findings (the caller reports the value shape instead).
+@(private="package")
+check_foreign_attr_value :: proc(state: ^Check_State, nodes: []syntax.Node, entry: ^Attr_Entry, scratch: mem.Allocator) -> (value: Check_Value, deferred: bool) {
+	if entry.value_node != 0 {
+		saved := state.active
+		state.active = nodes
+		value = check_eval(state, entry.value_node, scratch)
+		state.active = saved
+		if state.error != .None {
+			return {ok = false}, false
+		}
+		if !value.ok {
+			return {ok = false}, false
+		}
+		if value.deferred {
+			return value, true
+		}
+		if value.poisoned {
+			return {ok = false}, false
+		}
+		return value, false
+	}
+	if !entry.has_value {
+		return {ok = false}, false
+	}
+	return check_attr_file_value(state, entry.value_region, scratch)
+}
+
+// Validates attributes on one foreign declaration. is_proc marks
+// foreign procedures (variables take the variable rules),
+// recognized marks signatures, bodies, and variables (rejected
+// shapes report every entry unknown), decl_span locates
+// declaration-level findings, and proc_span the procedure type for
+// signature-adjacent findings. Answers flags for recorded policy,
+// whether any finding reported, and whether evaluation deferred.
+// Foreign applicability mirrors the file rules except where the
+// reference differs: `linkage` validates here, `export` and
+// `internal` linkages are refused on foreign procedures, and
+// procedure-only names report unknown on foreign variables.
+@(private="package")
+check_foreign_attr_policy :: proc(state: ^Check_State, nodes: []syntax.Node, wrapper: syntax.Node_ID, decl_span, name_span, proc_span: source.Span, is_proc, recognized: bool, scratch: mem.Allocator) -> (flags: Attr_Flags, reported, deferred: bool) {
+	entries: [64]Attr_Entry
+	count, collect_ok := check_collect_attr_entries(state, nodes, wrapper, false, entries[:])
+	if !collect_ok {
+		return {}, false, false
+	}
+	has_private, has_test := false, false
+	private_span: source.Span
+	for i in 0..<count {
+		entry := entries[i]
+		if dup_span, is_dup := check_attr_dup_span(entries[:], i); is_dup {
+			if message, message_ok := check_attr_message(state, "Previous declaration of '", entry.name, "'"); message_ok {
+				check_report(state, dup_span, ATTR_SEM, message)
+				reported = true
+			} else {
+				return flags, reported, false
+			}
+			continue
+		}
+		if !recognized {
+			if message, message_ok := check_attr_message(state, "Unknown attribute element name '", entry.name, "'"); message_ok {
+				check_report(state, entry.entry_span, ATTR_SEM, message)
+				reported = true
+			} else {
+				return flags, reported, false
+			}
+			continue
+		}
+		switch entry.name {
+		case "private":
+			has_private = true
+			private_span = decl_span
+			if entry.has_value {
+				value, value_wait := check_foreign_attr_value(state, nodes, &entry, scratch)
+				if state.error != .None {
+					return flags, reported, false
+				}
+				if value_wait {
+					deferred = true
+					continue
+				}
+				text, text_ok := check_attr_string_text(state, value)
+				if !text_ok || (text != "file" && text != "package") {
+					check_report(state, entry.value_span, ATTR_SEM, "'private' expects no parameter, or a string literal containing \"file\" or \"package\"")
+					reported = true
+					continue
+				}
+			}
+			flags.private = true
+		case "require":
+			if entry.has_value {
+				value, value_wait := check_foreign_attr_value(state, nodes, &entry, scratch)
+				if state.error != .None {
+					return flags, reported, false
+				}
+				if value_wait {
+					deferred = true
+					continue
+				}
+				if _, bool_ok := check_attr_bool_value(state, value); !bool_ok {
+					check_report(state, entry.value_span, ATTR_SEM, "Expected either a boolean or no parameter for 'require'")
+					reported = true
+					continue
+				}
+			}
+		case "require_results":
+			if entry.has_value {
+				check_report(state, entry.entry_span, ATTR_SEM, "Expected no value for 'require_results'")
+				reported = true
+			}
+			if !is_proc {
+				if message, message_ok := check_attr_message(state, "Unknown attribute element name '", entry.name, "'"); message_ok {
+					check_report(state, entry.entry_span, ATTR_SEM, message)
+					reported = true
+				}
+				continue
+			}
+			flags.require_results = true
+		case "cold":
+			if !is_proc {
+				if message, message_ok := check_attr_message(state, "Unknown attribute element name '", entry.name, "'"); message_ok {
+					check_report(state, entry.entry_span, ATTR_SEM, message)
+					reported = true
+				}
+				continue
+			}
+			if entry.has_value {
+				value, value_wait := check_foreign_attr_value(state, nodes, &entry, scratch)
+				if state.error != .None {
+					return flags, reported, false
+				}
+				if value_wait {
+					deferred = true
+					continue
+				}
+				if _, bool_ok := check_attr_bool_value(state, value); !bool_ok {
+					check_report(state, entry.entry_span, ATTR_SEM, "Expected a boolean value for 'cold' or no value whatsoever")
+					reported = true
+					continue
+				}
+			}
+		case "disabled":
+			if !is_proc {
+				if message, message_ok := check_attr_message(state, "Unknown attribute element name '", entry.name, "'"); message_ok {
+					check_report(state, entry.entry_span, ATTR_SEM, message)
+					reported = true
+				}
+				continue
+			}
+			if !entry.has_value {
+				check_report(state, entry.entry_span, ATTR_SEM, "Expected a boolean value for 'disabled'")
+				reported = true
+				continue
+			}
+			value, value_wait := check_foreign_attr_value(state, nodes, &entry, scratch)
+			if state.error != .None {
+				return flags, reported, false
+			}
+			if value_wait {
+				deferred = true
+				continue
+			}
+			if _, bool_ok := check_attr_bool_value(state, value); !bool_ok {
+				check_report(state, entry.entry_span, ATTR_SEM, "Expected a boolean value for 'disabled'")
+				reported = true
+				continue
+			}
+			flags.disabled = true
+		case "deprecated":
+			if !is_proc {
+				if message, message_ok := check_attr_message(state, "Unknown attribute element name '", entry.name, "'"); message_ok {
+					check_report(state, entry.entry_span, ATTR_SEM, message)
+					reported = true
+				}
+				continue
+			}
+			if !entry.has_value {
+				check_report(state, entry.entry_span, ATTR_SEM, "Expected a string value for 'deprecated'")
+				reported = true
+				continue
+			}
+			value, value_wait := check_foreign_attr_value(state, nodes, &entry, scratch)
+			if state.error != .None {
+				return flags, reported, false
+			}
+			if value_wait {
+				deferred = true
+				continue
+			}
+			if text, text_ok := check_attr_string_text(state, value); text_ok {
+				if pooled, pooled_ok := check_pool_copy(state, text); pooled_ok {
+					flags.deprecated = pooled
+					flags.has_deprecated = true
+				}
+			} else {
+				check_report(state, entry.entry_span, ATTR_SEM, "Expected a string value for 'deprecated'")
+				reported = true
+				continue
+			}
+		case "test":
+			if !is_proc {
+				if message, message_ok := check_attr_message(state, "Unknown attribute element name '", entry.name, "'"); message_ok {
+					check_report(state, entry.entry_span, ATTR_SEM, message)
+					reported = true
+				}
+				continue
+			}
+			if entry.has_value {
+				if message, message_ok := check_attr_message(state, "Expected no value for '", entry.name, "'"); message_ok {
+					check_report(state, entry.value_span, ATTR_SEM, message)
+					reported = true
+				}
+				continue
+			}
+			flags.test_attr = true
+			has_test = true
+		case "deferred", "deferred_in", "deferred_out", "deferred_none":
+			if message, message_ok := check_attr_message(state, "Expected a procedure entity for '", entry.name, "'"); message_ok {
+				check_report(state, entry.entry_span, ATTR_SEM, message)
+				reported = true
+			}
+		case "init", "fini":
+			if !is_proc {
+				if message, message_ok := check_attr_message(state, "Unknown attribute element name '", entry.name, "'"); message_ok {
+					check_report(state, entry.entry_span, ATTR_SEM, message)
+					reported = true
+				}
+				continue
+			}
+			if entry.has_value {
+				if message, message_ok := check_attr_message(state, "Expected no value for '", entry.name, "'"); message_ok {
+					check_report(state, entry.value_span, ATTR_SEM, message)
+					reported = true
+				}
+			}
+			if entry.name == "init" {
+				flags.init_attr = true
+			} else {
+				flags.fini_attr = true
+			}
+		case "static":
+			if is_proc {
+				if message, message_ok := check_attr_message(state, "Unknown attribute element name '", entry.name, "'"); message_ok {
+					check_report(state, entry.entry_span, ATTR_SEM, message)
+					reported = true
+				}
+				continue
+			}
+			if entry.has_value {
+				check_report(state, entry.entry_span, ATTR_SEM, "'static' does not have any parameters")
+				reported = true
+			}
+			check_report(state, decl_span, ATTR_SEM, "@(static) is not supported for global variables, nor required")
+			reported = true
+		case "thread_local":
+			if is_proc {
+				if message, message_ok := check_attr_message(state, "Unknown attribute element name '", entry.name, "'"); message_ok {
+					check_report(state, entry.entry_span, ATTR_SEM, message)
+					reported = true
+				}
+				continue
+			}
+			if entry.has_value {
+				value, value_wait := check_foreign_attr_value(state, nodes, &entry, scratch)
+				if state.error != .None {
+					return flags, reported, false
+				}
+				if value_wait {
+					deferred = true
+					continue
+				}
+				if text, text_ok := check_attr_string_text(state, value); text_ok {
+					if !check_thread_model(text) {
+						if !check_report_thread_models(state, entry.entry_span, text) {
+							return flags, reported, false
+						}
+						reported = true
+						continue
+					}
+				} else {
+					check_report(state, entry.entry_span, ATTR_SEM, "Expected either no value or a string for 'thread_local'")
+					reported = true
+					continue
+				}
+			}
+			flags.thread_local = true
+		case "export":
+			if is_proc {
+				check_report(state, proc_span, ATTR_SEM, "A foreign procedure cannot have an 'export' tag")
+				reported = true
+				continue
+			}
+			if entry.has_value {
+				value, value_wait := check_foreign_attr_value(state, nodes, &entry, scratch)
+				if state.error != .None {
+					return flags, reported, false
+				}
+				if value_wait {
+					deferred = true
+					continue
+				}
+				if _, bool_ok := check_attr_bool_value(state, value); !bool_ok {
+					if message, message_ok := check_attr_message(state, "Unknown attribute element name '", entry.name, "'"); message_ok {
+						check_report(state, entry.entry_span, ATTR_SEM, message)
+						reported = true
+					}
+					continue
+				}
+			}
+			flags.export_attr = true
+		case "link_name", "link_prefix", "link_section":
+			if !entry.has_value {
+				if message, message_ok := check_attr_message(state, "Expected a string value for '", entry.name, "'"); message_ok {
+					check_report(state, entry.entry_span, ATTR_SEM, message)
+					reported = true
+				}
+				continue
+			}
+			value, value_wait := check_foreign_attr_value(state, nodes, &entry, scratch)
+			if state.error != .None {
+				return flags, reported, false
+			}
+			if value_wait {
+				deferred = true
+				continue
+			}
+			if text, text_ok := check_attr_string_text(state, value); text_ok {
+				if entry.name == "link_name" {
+					if len(text) == 0 {
+						check_report(state, entry.name_span, ATTR_SEM, "Invalid link name:")
+						reported = true
+						continue
+					}
+					if pooled, pooled_ok := check_pool_copy(state, text); pooled_ok {
+						flags.link_name = pooled
+						flags.has_link = true
+					}
+				}
+			} else {
+				if message, message_ok := check_attr_message(state, "Expected a string value for '", entry.name, "'"); message_ok {
+					check_report(state, entry.entry_span, ATTR_SEM, message)
+					reported = true
+				}
+			}
+		case "linkage":
+			if !entry.has_value {
+				if message, message_ok := check_attr_message(state, "Unknown attribute element name '", entry.name, "'"); message_ok {
+					check_report(state, entry.entry_span, ATTR_SEM, message)
+					reported = true
+				}
+				continue
+			}
+			value_before := state.msg_used
+			value, value_wait := check_foreign_attr_value(state, nodes, &entry, scratch)
+			if state.error != .None {
+				return flags, reported, false
+			}
+			if value_wait {
+				deferred = true
+				continue
+			}
+			eval_quiet := state.msg_used == value_before
+			if text, text_ok := check_attr_string_text(state, value); text_ok {
+				if !check_linkage_kind(text) {
+					if !check_report_bad_linkage(state, entry.name_span, text) {
+						return flags, reported, false
+					}
+					reported = true
+					continue
+				}
+				if is_proc && text == "internal" {
+					if message, message_ok := check_pool_compose(state, "A foreign procedure may not have an \"internal\" linkage", "", ""); message_ok {
+						check_report(state, name_span, ATTR_SEM, message)
+						reported = true
+					} else {
+						return flags, reported, false
+					}
+					continue
+				}
+				if pooled, pooled_ok := check_pool_copy(state, text); pooled_ok {
+					flags.linkage = pooled
+					flags.has_linkage = true
+				}
+			} else {
+				if message, message_ok := check_attr_message(state, "Unknown attribute element name '", entry.name, "'"); message_ok {
+					check_report(state, entry.entry_span, ATTR_SEM, message)
+					reported = true
+				} else {
+					return flags, reported, false
+				}
+				// The value-shape grumble fires only when evaluation
+				// stayed quiet; reported values keep their own
+				// findings instead.
+				if eval_quiet {
+					if grumble, grumble_ok := check_pool_compose(state, "Expected either a string 'linkage'", "", ""); grumble_ok {
+						check_report(state, entry.value_span, ATTR_SEM, grumble)
+						reported = true
+					} else {
+						return flags, reported, false
+					}
+				}
+			}
+		case:
+			if message, message_ok := check_attr_message(state, "Unknown attribute element name '", entry.name, "'"); message_ok {
+				check_report(state, entry.entry_span, ATTR_SEM, message)
+				reported = true
+			}
+		}
+	}
+	if has_private && has_test {
+		check_report(state, private_span, ATTR_SEM, "Attribute 'private' is not allowed on a test case")
+		reported = true
+	}
+	return flags, reported, deferred
+}
+
+// Reports whether one thread-local model name is valid: the five
+// reference models match exactly.
+@(private="package", require_results)
+check_thread_model :: proc(name: string) -> bool {
+	switch name {
+	case "default", "globaldynamic", "localdynamic", "initialexec", "localexec":
+		return true
+	}
+	return false
+}
+
+// Reports one invalid thread-local model with the valid models as
+// notes. Answers false only on tool failure.
+@(private="package")
+check_report_thread_models :: proc(state: ^Check_State, span: source.Span, name: string) -> bool {
+	message, message_ok := check_attr_message(state, "Invalid thread local model '", name, "'")
+	if !message_ok {
+		return false
+	}
+	full, full_ok := check_pool_compose(state, message, ". Valid models:", "")
+	if !full_ok {
+		return false
+	}
+	models := [5]string{"\tdefault", "\tglobaldynamic", "\tlocaldynamic", "\tinitialexec", "\tlocalexec"}
+	return check_report_note_list(state, span, ATTR_SEM, full, models[:])
+}
+
+// Answers whether one linkage kind name is valid: the four
+// reference kinds match exactly and case-sensitively.
+@(private="package", require_results)
+check_linkage_kind :: proc(name: string) -> bool {
+	switch name {
+	case "internal", "strong", "weak", "link_once":
+		return true
+	}
+	return false
+}
+
+// Reports one invalid linkage kind with the valid kinds as notes.
+// Answers false only on tool failure.
+@(private="package")
+check_report_bad_linkage :: proc(state: ^Check_State, span: source.Span, name: string) -> bool {
+	message, message_ok := check_attr_message(state, "Invalid linkage '", name, "'")
+	if !message_ok {
+		return false
+	}
+	full, full_ok := check_pool_compose(state, message, ". Valid kinds:", "")
+	if !full_ok {
+		return false
+	}
+	kinds := [4]string{"\tinternal", "\tstrong", "\tweak", "\tlink_once"}
+	return check_report_note_list(state, span, ATTR_SEM, full, kinds[:])
+}
+
+// Validates signature-dependent procedure attributes after the
+// procedure type resolves: `init`/`fini` need empty signatures
+// with contextless convention, and `require_results` needs
+// results. skip_require keeps the file path's own void check
+// (which runs earlier from syntactic parts) from reporting twice.
+// Findings locate the name span for init/fini and the
+// procedure span for require_results, matching the reference.
+// Answers whether any finding reported and whether a void
+// `require_results` must clear its phase-one flag. Tool failures
+// latch on the state error.
+@(private="package")
+check_proc_sig_attrs :: proc(state: ^Check_State, nodes: []syntax.Node, wrapper: syntax.Node_ID, name_span, proc_span: source.Span, proc_type: semantic.Type_ID, scratch: mem.Allocator, skip_require: bool = false) -> (reported, void_require: bool) {
+	entries: [64]Attr_Entry
+	count, collect_ok := check_collect_attr_entries(state, nodes, wrapper, false, entries[:])
+	if !collect_ok {
+		return false, false
+	}
+	seen_init, seen_fini, seen_require := false, false, false
+	for i in 0..<count {
+		entry := entries[i]
+		if _, is_dup := check_attr_dup_span(entries[:], i); is_dup {
+			continue
+		}
+		if entry.name == "require_results" && !skip_require {
+			seen_require = true
+		} else if entry.name == "init" {
+			seen_init = true
+		} else if entry.name == "fini" {
+			seen_fini = true
+		}
+	}
+	if !seen_init && !seen_fini && !seen_require {
+		return false, false
+	}
+	params: [32]semantic.Type_ID
+	param_count, param_error := semantic.proc_param_types(state.artifact, proc_type, params[:])
+	if param_error != .None {
+		state.error = .Artifact_Failure
+		return false, false
+	}
+	results: [32]semantic.Type_ID
+	result_count, result_error := semantic.proc_result_types(state.artifact, proc_type, results[:])
+	if result_error != .None {
+		state.error = .Artifact_Failure
+		return false, false
+	}
+	if seen_require && result_count == 0 {
+		check_report(state, proc_span, ATTR_SEM, "'require_results' is not needed on a procedure with no results")
+		reported = true
+		void_require = true
+	}
+	if !seen_init && !seen_fini {
+		return reported, void_require
+	}
+	if param_count > 0 || result_count > 0 {
+		head, head_ok := semantic.proc_calling_head(state.artifact, proc_type, scratch)
+		if !head_ok {
+			return reported, void_require
+		}
+		for len(head) > 0 && head[len(head) - 1] == ' ' {
+			head = head[:len(head) - 1]
+		}
+		rendered_params: [32]string
+		for p := 0; p < param_count; p += 1 {
+			text, text_ok := semantic.render_member_type(state.artifact, params[p], state.description, scratch)
+			if !text_ok || len(text) == 0 {
+				return reported, void_require
+			}
+			rendered_params[p] = text
+		}
+		rendered_results: [32]string
+		for r := 0; r < result_count; r += 1 {
+			text, text_ok := semantic.render_member_type(state.artifact, results[r], state.description, scratch)
+			if !text_ok || len(text) == 0 {
+				return reported, void_require
+			}
+			rendered_results[r] = text
+		}
+		message, message_ok := check_sig_shape_message(state, seen_fini, head, rendered_params[:param_count], rendered_results[:result_count])
+		if !message_ok {
+			return reported, void_require
+		}
+		if !check_report_notes(state, name_span, ATTR_SEM, message, "\tSuggestion: this can be bypassed, for the time being, with '#+feature global-context'", "") {
+			return reported, void_require
+		}
+		reported = true
+		return reported, void_require
+	}
+	if !semantic.proc_is_contextless(state.artifact, proc_type) {
+		attr := "init"
+		if seen_fini && !seen_init {
+			attr = "fini"
+		}
+		if message, message_ok := check_pool_compose(state, "@(", attr, ") procedures must be declared as \"contextless\""); message_ok {
+			if !check_report_notes(state, name_span, ATTR_SEM, message, "\tSuggestion: this can be bypassed, for the time being, with '#+feature global-context'", "") {
+				return reported, void_require
+			}
+			reported = true
+		}
+	}
+	return reported, void_require
+}
+
+// Composes one init/fini signature finding: the attribute, the
+// normalized head, parenthesized parameter types, and the result
+// suffix (none, one bare type, or a parenthesized list).
+@(private="package", require_results)
+check_sig_shape_message :: proc(state: ^Check_State, fini: bool, head: string, params, results: []string) -> (string, bool) {
+	before := "@(init) procedures must have a signature type with no parameters nor results, got "
+	if fini {
+		before = "@(fini) procedures must have a signature type with no parameters nor results, got "
+	}
+	message, message_ok := check_pool_compose(state, before, head, "")
+	if !message_ok {
+		return "", false
+	}
+	// Bare `proc` hugs its parameter list; headed conventions keep
+	// the reference space.
+	open := "("
+	if head != "proc" {
+		open = " ("
+	}
+	message, message_ok = check_pool_compose(state, message, open, "")
+	if !message_ok {
+		return "", false
+	}
+	for param, p in params {
+		if p > 0 {
+			message, message_ok = check_pool_compose(state, message, ", ", param)
+		} else {
+			message, message_ok = check_pool_compose(state, message, param, "")
+		}
+		if !message_ok {
+			return "", false
+		}
+	}
+	message, message_ok = check_pool_compose(state, message, ")", "")
+	if !message_ok {
+		return "", false
+	}
+	if len(results) == 1 {
+		message, message_ok = check_pool_compose(state, message, " -> ", results[0])
+		if !message_ok {
+			return "", false
+		}
+	} else if len(results) > 1 {
+		message, message_ok = check_pool_compose(state, message, " -> (", "")
+		if !message_ok {
+			return "", false
+		}
+		for result, r in results {
+			if r > 0 {
+				message, message_ok = check_pool_compose(state, message, ", ", result)
+			} else {
+				message, message_ok = check_pool_compose(state, message, result, "")
+			}
+			if !message_ok {
+				return "", false
+			}
+		}
+		message, message_ok = check_pool_compose(state, message, ")", "")
+		if !message_ok {
+			return "", false
+		}
+	}
+	return message, true
 }
 
 // Validates one nested-procedure attribute value in a body,
@@ -1143,34 +1850,86 @@ check_file_proc_attrs :: proc(state: ^Check_State, index: int, nodes: []syntax.N
 			flags.require_results = false
 		}
 	}
-	if (flags.init_attr || flags.fini_attr) && info_ok {
+	if (flags.init_attr || flags.fini_attr) && info_ok && resolve_has_poly(nodes, proc_type, 0) {
+		// Generic signatures validate here from syntactic parts:
+		// non-generic signatures validate after their type builds
+		// in procedure completion, where resolved spellings render.
 		attr_name := "init"
 		if flags.fini_attr {
 			attr_name = "fini"
 		}
-		if info.convention != "contextless" {
-			if message, message_ok := check_pool_compose(state, "@(", attr_name, ") procedures must be declared as \"contextless\""); message_ok {
-				check_report(state, decl.decl_span, ATTR_SEM, message)
-			}
-		} else {
-			params, results := 0, 0
-			for i in 0..<info.param_count {
-				params += 1 if info.params[i].name_count == 0 else info.params[i].name_count
-			}
-			for i in 0..<info.result_count {
-				results += 1 if info.results[i].name_count == 0 else info.results[i].name_count
-			}
-			if params != 0 || results != 0 {
-				sig_text := ""
-				if text, text_ok := check_node_text(state, proc_node); text_ok {
-					sig_text = text
+		// Shape before convention, matching the reference: any
+		// parameter or result reports the normalized signature,
+		// and only empty signatures reach the contextless rule.
+		param_texts: [32]string
+		param_count := 0
+		for i in 0..<info.param_count {
+			n := 1 if info.params[i].name_count == 0 else info.params[i].name_count
+			text := ""
+			if tnode, tn_ok := check_at(nodes, info.params[i].types); tn_ok {
+				if t, t_ok := check_node_text(state, tnode); t_ok {
+					text = t
 				}
-				if message, message_ok := check_pool_compose(state, "@(", attr_name, ") procedures must have a signature type with no parameters nor results, got "); message_ok {
-					full, full_ok := check_pool_compose(state, message, sig_text, "")
-					if full_ok {
-						check_report(state, decl.decl_span, ATTR_SEM, full)
+			}
+			for _ in 0..<n {
+				if param_count < len(param_texts) {
+					param_texts[param_count] = text
+					param_count += 1
+				}
+			}
+		}
+		result_texts: [32]string
+		result_count := 0
+		for i in 0..<info.result_count {
+			n := 1 if info.results[i].name_count == 0 else info.results[i].name_count
+			text := ""
+			if tnode, tn_ok := check_at(nodes, info.results[i].types); tn_ok {
+				if t, t_ok := check_node_text(state, tnode); t_ok {
+					text = t
+				}
+			}
+			// Results naming a polymorphic parameter render
+			// with its `$`, matching the reference.
+			for ptext in param_texts[:param_count] {
+				if len(ptext) > 1 && ptext[0] == '$' && text == ptext[1:] {
+					if prefixed, prefixed_ok := check_pool_compose(state, "$", text, ""); prefixed_ok {
+						text = prefixed
 					}
+					break
 				}
+			}
+			for _ in 0..<n {
+				if result_count < len(result_texts) {
+					result_texts[result_count] = text
+					result_count += 1
+				}
+			}
+		}
+		// The convention decodes like a string literal for the
+		// contextless rule and the message head, so escaped
+		// spellings behave; undecodable spellings keep the
+		// stripped raw text.
+		convention := check_strip_convention(info.convention)
+		type_kids: [10]syntax.Node_ID
+		if type_count := check_children(nodes, proc_type, type_kids[:]); type_count >= 0 {
+			for i in 0..<type_count {
+				child, child_ok := check_at(nodes, type_kids[i])
+				if !child_ok || child.kind != .Calling_Convention {
+					continue
+				}
+				if decoded, decode_ok := check_convention_text(state, nodes, type_kids[i]); decode_ok {
+					convention = decoded
+				}
+				break
+			}
+		}
+		if param_count > 0 || result_count > 0 {
+			if message, message_ok := check_init_sig_message(state, attr_name == "fini", convention, param_texts[:param_count], result_texts[:result_count]); message_ok {
+				check_report_notes(state, decl.decl_span, ATTR_SEM, message, "\tSuggestion: this can be bypassed, for the time being, with '#+feature global-context'", "")
+			}
+		} else if convention != "contextless" {
+			if message, message_ok := check_pool_compose(state, "@(", attr_name, ") procedures must be declared as \"contextless\""); message_ok {
+				check_report_notes(state, decl.decl_span, ATTR_SEM, message, "\tSuggestion: this can be bypassed, for the time being, with '#+feature global-context'", "")
 			}
 		}
 	}
@@ -1184,6 +1943,96 @@ check_file_proc_attrs :: proc(state: ^Check_State, index: int, nodes: []syntax.N
 	// `using` already skips private members per lookup, so no
 	// symbol rewrite is needed for single-file checks.
 	return false, true
+}
+
+// Strips one raw convention literal to its bare name: quoted or
+// backticked spellings unwrap, anything else passes through.
+// The empty convention answers empty, never a default name.
+@(private="package", require_results)
+check_strip_convention :: proc(text: string) -> string {
+	inner := text
+	if len(inner) >= 2 {
+		if (inner[0] == '"' && inner[len(inner) - 1] == '"') || (inner[0] == '`' && inner[len(inner) - 1] == '`') {
+			inner = inner[1:len(inner) - 1]
+		}
+	}
+	return inner
+}
+
+// Composes one plain init/fini signature finding from a bare
+// convention name and syntactic signature parts: the normalized
+// head (empty/`odin` omitted, `c` as `cdecl`), parenthesized
+// parameter type texts, and the result suffix (none, one bare type,
+// or a parenthesized list). Written spellings render verbatim, so
+// named aliases keep their source text where the reference resolves
+// them.
+@(private="package", require_results)
+check_init_sig_message :: proc(state: ^Check_State, fini: bool, convention: string, params, results: []string) -> (string, bool) {
+	before := "@(init) procedures must have a signature type with no parameters nor results, got "
+	if fini {
+		before = "@(fini) procedures must have a signature type with no parameters nor results, got "
+	}
+	head := "proc"
+	switch check_strip_convention(convention) {
+	case "", "odin":
+	case "c":
+		head = "proc \"cdecl\""
+	case:
+		if conv, conv_ok := check_pool_compose(state, "proc \"", check_strip_convention(convention), "\""); conv_ok {
+			head = conv
+		} else {
+			return "", false
+		}
+	}
+	message, message_ok := check_pool_compose(state, before, head, "")
+	if !message_ok {
+		return "", false
+	}
+	if len(head) > len("proc") {
+		message, message_ok = check_pool_compose(state, message, " (", "")
+	} else {
+		message, message_ok = check_pool_compose(state, message, "(", "")
+	}
+	if !message_ok {
+		return "", false
+	}
+	for param, p in params {
+		if p > 0 {
+			message, message_ok = check_pool_compose(state, message, ", ", param)
+		} else {
+			message, message_ok = check_pool_compose(state, message, param, "")
+		}
+		if !message_ok {
+			return "", false
+		}
+	}
+	message, message_ok = check_pool_compose(state, message, ")", "")
+	if !message_ok {
+		return "", false
+	}
+	if len(results) == 1 {
+		message, message_ok = check_pool_compose(state, message, " -> ", results[0])
+	} else if len(results) > 1 {
+		message, message_ok = check_pool_compose(state, message, " -> (", "")
+		if !message_ok {
+			return "", false
+		}
+		for result, r in results {
+			if r > 0 {
+				message, message_ok = check_pool_compose(state, message, ", ", result)
+			} else {
+				message, message_ok = check_pool_compose(state, message, result, "")
+			}
+			if !message_ok {
+				return "", false
+			}
+		}
+		message, message_ok = check_pool_compose(state, message, ")", "")
+	}
+	if !message_ok {
+		return "", false
+	}
+	return message, true
 }
 
 // Records result-use and deprecation policy for one file symbol.

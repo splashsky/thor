@@ -1902,3 +1902,40 @@ calls_suppress_expansion_siblings :: proc(t: ^testing.T) {
 	testing.expect_value(t, split_diagnostics.messages[0].code, "SEM015")
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
 }
+
+@(test)
+proc_param_types_counts_in_order :: proc(t: ^testing.T) {
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	int_type := operator_int(t, artifact, true, 0)
+	if int_type == 0 {
+		return
+	}
+	root, _ := artifact_scope(artifact, 0, .Package)
+	params, _ := artifact_scope(artifact, root, .Block)
+	results, _ := artifact_scope(artifact, root, .Block)
+	if root == 0 || params == 0 || results == 0 {
+		return
+	}
+	if id, error := artifact_symbol(artifact, "a", params, .Variable, int_type, false, {}); id == 0 || error != .None {
+		return
+	}
+	if id, error := artifact_symbol(artifact, "b", params, .Variable, int_type, false, {}); id == 0 || error != .None {
+		return
+	}
+	made, made_error := artifact_proc(artifact, params, results, "\"c\"")
+	if !testing.expect_value(t, made_error, Error.None) || made == 0 {
+		return
+	}
+	got: [4]Type_ID
+	count, count_error := proc_param_types(artifact, made, got[:])
+	testing.expect_value(t, count_error, Error.None)
+	testing.expect_value(t, count, 2)
+	testing.expect_value(t, got[0], int_type)
+	testing.expect_value(t, got[1], int_type)
+	void_count, void_error := proc_result_count(artifact, made)
+	testing.expect_value(t, void_error, Error.None)
+	testing.expect_value(t, void_count, 0)
+	_, non_error := proc_param_types(artifact, int_type, got[:])
+	testing.expect(t, non_error != .None)
+}

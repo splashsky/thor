@@ -182,6 +182,43 @@ proc_result_count :: proc(artifact: Artifact, callee: Type_ID) -> (int, Error) {
 	return count, .None
 }
 
+// Fills one procedure type's parameter types in symbol order for
+// drivers rendering signatures. Overfull buffers and untyped
+// members fail; non-procedure types fail.
+@(require_results)
+proc_param_types :: proc(artifact: Artifact, callee: Type_ID, out: []Type_ID) -> (int, Error) {
+	canonical, canonical_error := type_identity(artifact, callee)
+	if canonical_error != .None {
+		return 0, canonical_error
+	}
+	info, info_error := type_info(artifact, canonical)
+	if info_error != .None {
+		return 0, info_error
+	}
+	if info.kind != .Proc {
+		return 0, .Invalid_Kind
+	}
+	data, data_error := artifact_data(artifact)
+	if data_error != .None {
+		return 0, data_error
+	}
+	count := 0
+	for symbol in data.symbols {
+		if symbol.scope != info.params {
+			continue
+		}
+		if count >= len(out) {
+			return 0, .Too_Large
+		}
+		if symbol.type == 0 {
+			return 0, .Dangling_Reference
+		}
+		out[count] = symbol.type
+		count += 1
+	}
+	return count, .None
+}
+
 // Fills one procedure type's result types in symbol order for
 // drivers expanding multi-result calls. Overfull buffers and
 // untyped members fail; non-procedure types fail.

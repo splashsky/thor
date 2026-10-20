@@ -554,7 +554,12 @@ callers skip silently. Calling conventions are
 syntax-owned. Signature violations report `SEM017`. Signature
 checking borrows operands and caller diagnostic buffers for the call,
 answers one type per binding with parameters first, and retains
-nothing.
+nothing. Procedure introspection answers parameter types in symbol
+order (`proc_param_types`), the normalized calling head
+(`proc_calling_head`: bare `proc`, `proc "cdecl"`, or
+`proc "stdcall"`, trailing space only with a convention), and the
+`contextless` test (`proc_is_contextless`); non-procedure types and
+unreadable conventions fail closed with no diagnostics.
 
 Returns compare counts against the procedure's result types, with
 bare returns filling named results only, then convert matched values
