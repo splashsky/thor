@@ -1289,7 +1289,7 @@ loops_report_splat_shapes :: proc(t: ^testing.T) {
 	testing.expect_value(t, max_error, Error.None)
 	testing.expect_value(t, max_found, 1)
 	testing.expect_value(t, max_case.messages[0].code, "SEM020")
-	testing.expect_value(t, max_case.messages[0].message, "Expected a maximum of 1 identifiers, got 2")
+	testing.expect_value(t, max_case.messages[0].message, "Expected a maximum of 1 identifier, got 2")
 	rhs_case: stmt_case
 	results := [?]Type_ID{signed, boolean}
 	rhs_found, rhs_error := check_loop_splat_rhs(artifact, span, 3, results[:], scratch, rhs_case.messages[:], rhs_case.labels[:], rhs_case.text[:])
@@ -1499,4 +1499,155 @@ returns_reject_type_values :: proc(t: ^testing.T) {
 	testing.expect_value(t, diagnostics.messages[0].code, "SEM018")
 	testing.expect_value(t, diagnostics.messages[0].message, "Cannot assign '^int', a type, to return statement")
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+for_post_rejects_declarations :: proc(t: ^testing.T) {
+	diagnostics: stmt_case
+	found, check_error := check_for_post({}, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM020")
+	testing.expect_value(t, diagnostics.messages[0].message, "'for' statement post statement must be a simple statement")
+}
+
+@(test)
+unroll_iterable_rejects_nil :: proc(t: ^testing.T) {
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	diagnostics: stmt_case
+	found, check_error := check_unroll_iterable(artifact, Operand{}, {}, "nil", stmt_description(), context.allocator, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM020")
+	testing.expect_value(t, diagnostics.messages[0].message, "Cannot iterate over 'nil' of type 'untyped nil' in an '#unroll for' statement")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+unroll_iterable_rejects_maps :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	int_type := operator_int(t, artifact, true, 0)
+	mapping, map_error := artifact_map(artifact, int_type, int_type)
+	if !testing.expect_value(t, map_error, Error.None) || mapping == 0 {
+		return
+	}
+	diagnostics: stmt_case
+	found, check_error := check_unroll_iterable(artifact, Operand{type = mapping}, {}, "m", stmt_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].message, "Cannot iterate over 'm' of type 'map[int]int' in an '#unroll for' statement")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+for_type_literals_report :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	int_type := operator_int(t, artifact, true, 0)
+	if int_type == 0 {
+		return
+	}
+	diagnostics: stmt_case
+	found, check_error := check_for_type_lit(artifact, int_type, {}, stmt_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM020")
+	testing.expect_value(t, diagnostics.messages[0].message, "Cannot iterate over the type 'int'")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+loop_shadow_names_iterable :: proc(t: ^testing.T) {
+	diagnostics: stmt_case
+	found, check_error := check_loop_shadow("x", {}, "m", diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM020")
+	testing.expect_value(t, diagnostics.messages[0].message, "'x' shadows a previous declaration which might be ambiguous with 'for (x in m)'")
+}
+
+@(test)
+type_switch_bindings_need_one_name :: proc(t: ^testing.T) {
+	diagnostics: stmt_case
+	found, check_error := check_type_switch_bindings({}, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM021")
+	testing.expect_value(t, diagnostics.messages[0].message, "Expected 1 name before 'in'")
+}
+
+@(test)
+or_exits_report_operands :: proc(t: ^testing.T) {
+	diagnostics: stmt_case
+	found, check_error := check_or_optional("or_else", {}, "int", diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM034")
+	testing.expect_value(t, diagnostics.messages[0].message, "'or_else' expects an \"optional ok\" like value, or an n-valued expression where the last value is either a boolean or can be compared against 'nil', got int")
+	void_diagnostics: stmt_case
+	void_found, void_error := check_or_return_void({}, void_diagnostics.messages[:], void_diagnostics.labels[:], void_diagnostics.text[:])
+	testing.expect_value(t, void_error, Error.None)
+	testing.expect_value(t, void_found, 1)
+	testing.expect_value(t, void_diagnostics.messages[0].code, "SEM034")
+	testing.expect_value(t, void_diagnostics.messages[0].message, "'or_return' requires the current procedure to have at least one return value")
+	named_diagnostics: stmt_case
+	named_found, named_error := check_or_return_named({}, named_diagnostics.messages[:], named_diagnostics.labels[:], named_diagnostics.text[:])
+	testing.expect_value(t, named_error, Error.None)
+	testing.expect_value(t, named_found, 1)
+	testing.expect_value(t, named_diagnostics.messages[0].message, "'or_return' within a procedure with more than 1 return value requires that the return values are named, allowing for early return")
+}
+
+@(test)
+or_exits_report_context :: proc(t: ^testing.T) {
+	diagnostics: stmt_case
+	found, check_error := check_or_return_end({}, "bool", "int", diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM034")
+	testing.expect_value(t, diagnostics.messages[0].message, "Cannot assign end value of type 'bool' to 'int' in 'or_return'")
+	defer_diagnostics: stmt_case
+	defer_found, defer_error := check_or_return_defer({}, defer_diagnostics.messages[:], defer_diagnostics.labels[:], defer_diagnostics.text[:])
+	testing.expect_value(t, defer_error, Error.None)
+	testing.expect_value(t, defer_found, 1)
+	testing.expect_value(t, defer_diagnostics.messages[0].message, "'or_return' cannot be used within a defer statement")
+	branch_diagnostics: stmt_case
+	branch_found, branch_error := check_or_branch_defer("or_break", {}, branch_diagnostics.messages[:], branch_diagnostics.labels[:], branch_diagnostics.text[:])
+	testing.expect_value(t, branch_error, Error.None)
+	testing.expect_value(t, branch_found, 1)
+	testing.expect_value(t, branch_diagnostics.messages[0].message, "'or_break' cannot be used within a 'defer'")
+	break_diagnostics: stmt_case
+	break_found, break_error := check_or_branch_contain(false, {}, break_diagnostics.messages[:], break_diagnostics.labels[:], break_diagnostics.text[:])
+	testing.expect_value(t, break_error, Error.None)
+	testing.expect_value(t, break_found, 1)
+	testing.expect_value(t, break_diagnostics.messages[0].message, "'or_break' only allowed in non-inline loops or 'switch' statements")
+	continue_diagnostics: stmt_case
+	continue_found, continue_error := check_or_branch_contain(true, {}, continue_diagnostics.messages[:], continue_diagnostics.labels[:], continue_diagnostics.text[:])
+	testing.expect_value(t, continue_error, Error.None)
+	testing.expect_value(t, continue_found, 1)
+	testing.expect_value(t, continue_diagnostics.messages[0].message, "'or_continue' only allowed in non-inline loops")
+	switch_diagnostics: stmt_case
+	switch_found, switch_error := check_or_continue_switch("lab", {}, switch_diagnostics.messages[:], switch_diagnostics.labels[:], switch_diagnostics.text[:])
+	testing.expect_value(t, switch_error, Error.None)
+	testing.expect_value(t, switch_found, 1)
+	testing.expect_value(t, switch_diagnostics.messages[0].message, "Label 'lab' can only be used with 'or_break'")
+	label_diagnostics: stmt_case
+	label_found, label_error := check_or_label_mismatch("x", {}, label_diagnostics.messages[:], label_diagnostics.labels[:], label_diagnostics.text[:])
+	testing.expect_value(t, label_error, Error.None)
+	testing.expect_value(t, label_found, 1)
+	testing.expect_value(t, label_diagnostics.messages[0].code, "SEM021")
+	testing.expect_value(t, label_diagnostics.messages[0].message, "'x' is not a label")
+	unused_diagnostics: stmt_case
+	unused_found, unused_error := check_or_else_unused({}, "f() or_else q", unused_diagnostics.messages[:], unused_diagnostics.labels[:], unused_diagnostics.text[:])
+	testing.expect_value(t, unused_error, Error.None)
+	testing.expect_value(t, unused_found, 1)
+	testing.expect_value(t, unused_diagnostics.messages[0].message, "Expression is not used: 'f() or_else q'")
+	novalue_diagnostics: stmt_case
+	novalue_found, novalue_error := check_or_no_value({}, "bool", novalue_diagnostics.messages[:], novalue_diagnostics.labels[:], novalue_diagnostics.text[:])
+	testing.expect_value(t, novalue_error, Error.None)
+	testing.expect_value(t, novalue_found, 1)
+	testing.expect_value(t, novalue_diagnostics.messages[0].message, "'or_else' does not return a value, value is of type 'bool'")
 }

@@ -136,6 +136,27 @@ check_for_in :: proc(artifact: Artifact, iterable: Operand, span: source.Span, i
 		types_out[1] = index
 		return drained(&state)
 	}
+	// Bit sets iterate their element values with a single
+	// binding: enum sets yield the enum type while range sets
+	// yield `int`. The driver enforces the one-binding maximum,
+	// so the second slot takes the index type like the rest.
+	if base.kind == .Bit_Set {
+		elem := base.elem_a
+		if elem == 0 {
+			integer, integer_error := artifact_integer(artifact, true, 0)
+			if integer_error != .None || integer == 0 {
+				return state.diagnostics, integer_error
+			}
+			elem = integer
+		}
+		types_out[0] = elem
+		index, index_error := artifact_integer(artifact, true, 0)
+		if index_error != .None {
+			return state.diagnostics, index_error
+		}
+		types_out[1] = index
+		return drained(&state)
+	}
 	value := base.elem_a
 	if base.kind == .String {
 		integer, integer_error := artifact_integer(artifact, true, 32)
@@ -158,11 +179,11 @@ check_for_in :: proc(artifact: Artifact, iterable: Operand, span: source.Span, i
 }
 
 // Resolves an iterable base behind one optional pointer dereference:
-// arrays, slices, strings, maps, and enums iterate; anything else
-// does not. Distinct bindings unwrap to their base representation,
-// so distinct collections, strings, enums, and pointers iterate
-// like the underlying type while distinct scalars keep the
-// caller's missing-field shape.
+// arrays, slices, strings, maps, bit sets, and enums iterate;
+// anything else does not. Distinct bindings unwrap to their base
+// representation, so distinct collections, strings, enums, and
+// pointers iterate like the underlying type while distinct scalars
+// keep the caller's missing-field shape.
 @(private="package", require_results)
 loop_target :: proc(artifact: Artifact, side: Side) -> (Type_Info, bool) {
 	operand_type := side.type
@@ -183,13 +204,13 @@ loop_target :: proc(artifact: Artifact, side: Side) -> (Type_Info, bool) {
 			return {}, false
 		}
 		#partial switch pointed.kind {
-		case .Array, .Slice, .String, .Map:
+		case .Array, .Slice, .String, .Map, .Bit_Set:
 			return pointed, true
 		}
 		return {}, false
 	}
 	#partial switch info.kind {
-	case .Array, .Slice, .String, .Map, .Enum:
+	case .Array, .Slice, .String, .Map, .Enum, .Bit_Set:
 		return info, true
 	}
 	return {}, false
@@ -1159,7 +1180,7 @@ emit_cannot_iterate :: proc(state: ^name_check_state, span: source.Span, side: S
 		state.exhausted = true
 		return
 	}
-	append_message(state, diagnostic.Message{"SEM020", .Error, span, message, nil, nil, "Iterate over an array, slice, map, string, or range."})
+	append_message(state, diagnostic.Message{"SEM020", .Error, span, message, nil, nil, "Iterate over an array, slice, map, string, enum, bit set, or range."})
 }
 
 @(private="package", require_results)
@@ -1233,6 +1254,9 @@ check_loop_max_names :: proc(max, count: int, span: source.Span, messages: []dia
 compose_loop_max_names :: proc(state: ^name_check_state, max, count: string) -> (string, bool) {
 	before := "Expected a maximum of "
 	middle := " identifiers, got "
+	if max == "1" {
+		middle = " identifier, got "
+	}
 	need := len(before) + len(max) + len(middle) + len(count)
 	if state.text_used + need > len(state.text) {
 		return "", false
@@ -1491,6 +1515,124 @@ check_reverse_range :: proc(span: source.Span, messages: []diagnostic.Message, l
 	state := name_check_state{messages = messages, labels = labels, text = text}
 	emit_reverse_range(&state, span)
 	return drained(&state)
+}
+
+// Checks one `#unroll` iteration input: only arrays, strings, and
+// enums unroll (behind distinct bindings, without pointer
+// dereference). Anything else reports at the input with the
+// written spelling and the rendered type. Loop violations report
+// `SEM020`. Borrows caller diagnostic buffers for the call and
+// retains nothing.
+@(require_results)
+check_unroll_iterable :: proc(artifact: Artifact, iterable: Operand, span: source.Span, iter_spelling: string, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	side, side_error := classify(artifact, iterable, description)
+	if side_error != .None {
+		// The driver answers `nil` with an empty operand, which
+		// classification rejects: route it here as untyped nil so
+		// the header reports instead of staying silent. Any other
+		// classification failure keeps the unchecked path.
+		if side_error != .Invalid_Value || iterable.type != 0 || iterable.constant != 0 {
+			return state.diagnostics, side_error
+		}
+		side = Side{class = .Untyped_Nil}
+	}
+	operand_type := side.type
+	if operand_type == 0 {
+		// Default-type failures still report: like the loop
+		// target, anything uninferable is not unrollable.
+		inferred, inferred_error := infer_default_type(artifact, side)
+		if inferred_error == .None {
+			operand_type = inferred
+		}
+	}
+	allowed := false
+	if operand_type != 0 {
+		canonical, canonical_error := type_identity(artifact, operand_type)
+		if canonical_error != .None {
+			return state.diagnostics, canonical_error
+		}
+		unwrapped, unwrap_ok := unwrap_distinct(artifact, canonical)
+		if !unwrap_ok {
+			return state.diagnostics, .Invalid_Type
+		}
+		info, info_error := type_info(artifact, unwrapped)
+		if info_error != .None {
+			return state.diagnostics, info_error
+		}
+		#partial switch info.kind {
+		case .Array, .String, .Enum:
+			allowed = true
+		}
+	}
+	if !allowed {
+		emit_unroll_iterable(&state, span, side, iter_spelling, artifact, description, scratch)
+	}
+	return drained(&state)
+}
+
+@(private="package")
+emit_unroll_iterable :: proc(state: ^name_check_state, span: source.Span, side: Side, iter_spelling: string, artifact: Artifact, description: target.Description, scratch: mem.Allocator) {
+	value := iter_spelling
+	if len(value) > 0 {
+		out := make([]u8, len(value) + 2, scratch)
+		if out == nil {
+			state.exhausted = true
+			return
+		}
+		out[0] = '\''
+		copy(out[1:], value)
+		out[len(out) - 1] = '\''
+		value = string(out)
+	} else {
+		spelled, spelled_ok := cast_value(side, scratch)
+		if !spelled_ok {
+			state.exhausted = true
+			return
+		}
+		value = spelled
+	}
+	goal := domain_name(side)
+	if side.type != 0 {
+		// Member rendering stays primary; the dereference
+		// renderer additionally covers bit sets, which member
+		// rendering leaves unrenderable.
+		if rendered, rendered_ok := render_member_type(artifact, side.type, description, scratch); rendered_ok && len(rendered) > 0 {
+			goal = rendered
+		} else if deref, deref_ok := render_deref_type(artifact, side.type, description, scratch); deref_ok && len(deref) > 0 {
+			goal = deref
+		}
+	}
+	message, message_ok := compose_unroll_iterable(state, value, goal)
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM020", .Error, span, message, nil, nil, "Unroll over an array, string, or enum."})
+}
+
+@(private="package", require_results)
+compose_unroll_iterable :: proc(state: ^name_check_state, value, domain: string) -> (string, bool) {
+	before := "Cannot iterate over "
+	middle := " of type '"
+	between := "' in an '#unroll for' statement"
+	need := len(before) + len(value) + len(middle) + len(domain) + len(between)
+	if state.text_used + need > len(state.text) {
+		return "", false
+	}
+	at := state.text_used
+	copy(state.text[at:], before)
+	at += len(before)
+	copy(state.text[at:], value)
+	at += len(value)
+	copy(state.text[at:], middle)
+	at += len(middle)
+	copy(state.text[at:], domain)
+	at += len(domain)
+	copy(state.text[at:], between)
+	at += len(between)
+	state.text_used = at
+	return string(state.text[at - need:at]), true
 }
 
 @(private="package")
@@ -1986,4 +2128,420 @@ emit_misplaced_fallthrough :: proc(state: ^name_check_state, span: source.Span) 
 		return
 	}
 	append_message(state, diagnostic.Message{"SEM021", .Error, span, message, nil, nil, "Move the 'fallthrough' to the end of a case block."})
+}
+
+// Reports one `for` post-statement declaration: the post statement
+// must be a simple statement. Loop violations report `SEM020`.
+// Borrows caller diagnostic buffers for the call and retains
+// nothing.
+@(require_results)
+check_for_post :: proc(span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	message, message_ok := compose_message(&state, "'for' statement post statement must be a simple statement", "", "")
+	if !message_ok {
+		state.exhausted = true
+		return drained(&state)
+	}
+	append_message(&state, diagnostic.Message{"SEM020", .Error, span, message, nil, nil, "Assign or call in the post statement instead."})
+	return drained(&state)
+}
+
+// Reports iteration over a composite literal value: literals
+// never iterate, naming the rendered type. Unrenderable types
+// stay silent. Loop violations report `SEM020`. Borrows caller
+// diagnostic buffers for the call and retains nothing.
+@(require_results)
+check_for_type_lit :: proc(artifact: Artifact, type: Type_ID, span: source.Span, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	spelling := ""
+	if rendered, rendered_ok := render_member_type(artifact, type, description, scratch); rendered_ok && len(rendered) > 0 {
+		spelling = rendered
+	} else if deref, deref_ok := render_deref_type(artifact, type, description, scratch); deref_ok && len(deref) > 0 {
+		spelling = deref
+	}
+	if len(spelling) == 0 {
+		return drained(&state)
+	}
+	message, message_ok := compose_for_type_lit(&state, spelling)
+	if !message_ok {
+		state.exhausted = true
+		return drained(&state)
+	}
+	append_message(&state, diagnostic.Message{"SEM020", .Error, span, message, nil, nil, "Iterate over a named value instead."})
+	return drained(&state)
+}
+
+@(private="package", require_results)
+compose_for_type_lit :: proc(state: ^name_check_state, spelling: string) -> (string, bool) {
+	before := "Cannot iterate over the type '"
+	after := "'"
+	need := len(before) + len(spelling) + len(after)
+	if state.text_used + need > len(state.text) {
+		return "", false
+	}
+	at := state.text_used
+	copy(state.text[at:], before)
+	at += len(before)
+	copy(state.text[at:], spelling)
+	at += len(spelling)
+	copy(state.text[at:], after)
+	at += len(after)
+	state.text_used = at
+	return string(state.text[at - need:at]), true
+}
+
+// Reports one range-loop binding that shadows a visible variable
+// over a map or bit-set iterable, where `name in iter` also reads
+// as a membership test. Loop violations report `SEM020`. Borrows
+// caller diagnostic buffers for the call and retains nothing.
+@(require_results)
+check_loop_shadow :: proc(name: string, span: source.Span, iter_spelling: string, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	head, head_ok := compose_loop_shadow(&state, name, iter_spelling)
+	if !head_ok {
+		state.exhausted = true
+		return drained(&state)
+	}
+	note, note_ok := compose_message(&state, "\tSuggestion: Use a different identifier if iteration is wanted, or surround in parentheses if a normal for loop is wanted", "", "")
+	if !note_ok {
+		state.exhausted = true
+		return drained(&state)
+	}
+	notes := [1]string{note}
+	append_message(&state, diagnostic.Message{"SEM020", .Error, span, head, nil, notes[:], "Use a different loop variable name."})
+	return drained(&state)
+}
+
+@(private="package", require_results)
+compose_loop_shadow :: proc(state: ^name_check_state, name, iter: string) -> (string, bool) {
+	before := "'"
+	middle := "' shadows a previous declaration which might be ambiguous with 'for ("
+	between := " in "
+	after := ")'"
+	need := len(before) + len(name) + len(middle) + len(name) + len(between) + len(iter) + len(after)
+	if state.text_used + need > len(state.text) {
+		return "", false
+	}
+	at := state.text_used
+	copy(state.text[at:], before)
+	at += len(before)
+	copy(state.text[at:], name)
+	at += len(name)
+	copy(state.text[at:], middle)
+	at += len(middle)
+	copy(state.text[at:], name)
+	at += len(name)
+	copy(state.text[at:], between)
+	at += len(between)
+	copy(state.text[at:], iter)
+	at += len(iter)
+	copy(state.text[at:], after)
+	at += len(after)
+	state.text_used = at
+	return string(state.text[at - need:at]), true
+}
+
+// Reports one type-switch clause with a binding count other than
+// one. Type-switch violations report `SEM021`. Borrows caller
+// diagnostic buffers for the call and retains nothing.
+@(require_results)
+check_type_switch_bindings :: proc(span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	message, message_ok := compose_message(&state, "Expected 1 name before 'in'", "", "")
+	if !message_ok {
+		state.exhausted = true
+		return drained(&state)
+	}
+	append_message(&state, diagnostic.Message{"SEM021", .Error, span, message, nil, nil, "Name a single binding before 'in'."})
+	return drained(&state)
+}
+
+// One or-exit operand classification: whether a call's results
+// qualify, with the first and last result types when known.
+// Uncountable callees answer unknown so callers keep the unchecked
+// path; anything outside two results with a boolean (or, unless
+// bool_only, nilable) last result answers rejection.
+Or_Class :: enum {
+	Unknown,
+	Reject,
+	Qualify,
+}
+
+// Classifies one or-exit operand call for `or_else`, `or_return`,
+// `or_break`, and `or_continue`. Pure: no diagnostics, no state.
+@(require_results)
+check_or_class :: proc(artifact: Artifact, callee: Type_ID, bool_only: bool) -> (first, last: Type_ID, class: Or_Class, error: Error) {
+	count, count_error := proc_result_count(artifact, callee)
+	if count_error != .None {
+		return 0, 0, .Unknown, count_error
+	}
+	if count != 2 {
+		return 0, 0, .Reject, .None
+	}
+	types: [2]Type_ID
+	filled, fill_error := proc_result_types(artifact, callee, types[:])
+	if fill_error != .None || filled != 2 {
+		return 0, 0, .Unknown, fill_error
+	}
+	canonical, canonical_error := type_identity(artifact, types[1])
+	if canonical_error != .None || canonical == 0 {
+		return 0, 0, .Unknown, canonical_error
+	}
+	if types[0] == 0 {
+		return 0, 0, .Unknown, .None
+	}
+	info, info_error := type_info(artifact, canonical)
+	if info_error != .None {
+		return 0, 0, .Unknown, info_error
+	}
+	if info.kind == .Boolean {
+		return types[0], types[1], .Qualify, .None
+	}
+	if !bool_only && goal_is_nilable(artifact, canonical) {
+		return types[0], types[1], .Qualify, .None
+	}
+	// Rejected pairs still answer their types: callers quote the
+	// last result in the optional-ok diagnostic.
+	return types[0], types[1], .Reject, .None
+}
+
+// Reports one or-exit operand that is not an optional-ok pair.
+// Optional-exit violations report `SEM034`. Borrows caller
+// diagnostic buffers for the call and retains nothing.
+@(require_results)
+check_or_optional :: proc(op: string, span: source.Span, got: string, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	message, message_ok := compose_or_optional(&state, op, got)
+	if !message_ok {
+		state.exhausted = true
+		return drained(&state)
+	}
+	append_message(&state, diagnostic.Message{"SEM034", .Error, span, message, nil, nil, "Call a procedure with an optional boolean result."})
+	return drained(&state)
+}
+
+@(private="package", require_results)
+compose_or_optional :: proc(state: ^name_check_state, op, got: string) -> (string, bool) {
+	before := "'"
+	middle := "' expects an \"optional ok\" like value, or an n-valued expression where the last value is either a boolean or can be compared against 'nil', got "
+	need := len(before) + len(op) + len(middle) + len(got)
+	if state.text_used + need > len(state.text) {
+		return "", false
+	}
+	at := state.text_used
+	copy(state.text[at:], before)
+	at += len(before)
+	copy(state.text[at:], op)
+	at += len(op)
+	copy(state.text[at:], middle)
+	at += len(middle)
+	copy(state.text[at:], got)
+	at += len(got)
+	state.text_used = at
+	return string(state.text[at - need:at]), true
+}
+
+// Reports one `or_return` in a procedure without results.
+// Optional-exit violations report `SEM034`. Borrows caller
+// diagnostic buffers for the call and retains nothing.
+@(require_results)
+check_or_return_void :: proc(span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	message, message_ok := compose_message(&state, "'or_return' requires the current procedure to have at least one return value", "", "")
+	if !message_ok {
+		state.exhausted = true
+		return drained(&state)
+	}
+	append_message(&state, diagnostic.Message{"SEM034", .Error, span, message, nil, nil, "Return a value from the procedure instead."})
+	return drained(&state)
+}
+
+// Reports one `or_return` in a procedure with several unnamed
+// results. Optional-exit violations report `SEM034`. Borrows caller
+// diagnostic buffers for the call and retains nothing.
+@(require_results)
+check_or_return_named :: proc(span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	message, message_ok := compose_message(&state, "'or_return' within a procedure with more than 1 return value requires that the return values are named, allowing for early return", "", "")
+	if !message_ok {
+		state.exhausted = true
+		return drained(&state)
+	}
+	append_message(&state, diagnostic.Message{"SEM034", .Error, span, message, nil, nil, "Name the procedure results."})
+	return drained(&state)
+}
+
+// Reports one `or_return` end value that does not convert to the
+// single procedure result. Optional-exit violations report `SEM034`.
+// Borrows caller diagnostic buffers for the call and retains
+// nothing.
+@(require_results)
+check_or_return_end :: proc(span: source.Span, end_spelling, goal_spelling: string, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	message, message_ok := compose_or_return_end(&state, end_spelling, goal_spelling)
+	if !message_ok {
+		state.exhausted = true
+		return drained(&state)
+	}
+	note, note_ok := compose_message(&state, "Procedure return value type: ", goal_spelling, "")
+	if !note_ok {
+		state.exhausted = true
+		return drained(&state)
+	}
+	notes := [1]string{note}
+	append_message(&state, diagnostic.Message{"SEM034", .Error, span, message, nil, notes[:], "Return a value of the result type."})
+	return drained(&state)
+}
+
+@(private="package", require_results)
+compose_or_return_end :: proc(state: ^name_check_state, end_spelling, goal_spelling: string) -> (string, bool) {
+	before := "Cannot assign end value of type '"
+	middle := "' to '"
+	between := "' in 'or_return'"
+	need := len(before) + len(end_spelling) + len(middle) + len(goal_spelling) + len(between)
+	if state.text_used + need > len(state.text) {
+		return "", false
+	}
+	at := state.text_used
+	copy(state.text[at:], before)
+	at += len(before)
+	copy(state.text[at:], end_spelling)
+	at += len(end_spelling)
+	copy(state.text[at:], middle)
+	at += len(middle)
+	copy(state.text[at:], goal_spelling)
+	at += len(goal_spelling)
+	copy(state.text[at:], between)
+	at += len(between)
+	state.text_used = at
+	return string(state.text[at - need:at]), true
+}
+
+// Reports one `or_return` inside a deferred statement.
+// Optional-exit violations report `SEM034`. Borrows caller
+// diagnostic buffers for the call and retains nothing.
+@(require_results)
+check_or_return_defer :: proc(span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	message, message_ok := compose_message(&state, "'or_return' cannot be used within a defer statement", "", "")
+	if !message_ok {
+		state.exhausted = true
+		return drained(&state)
+	}
+	append_message(&state, diagnostic.Message{"SEM034", .Error, span, message, nil, nil, "Move the 'or_return' out of the deferred statement."})
+	return drained(&state)
+}
+
+// Reports one `or_break` or `or_continue` inside a deferred
+// statement. Optional-exit violations report `SEM034`. Borrows
+// caller diagnostic buffers for the call and retains nothing.
+@(require_results)
+check_or_branch_defer :: proc(op: string, span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	message, message_ok := compose_or_branch_defer(&state, op)
+	if !message_ok {
+		state.exhausted = true
+		return drained(&state)
+	}
+	append_message(&state, diagnostic.Message{"SEM034", .Error, span, message, nil, nil, "Move the branch out of the deferred statement."})
+	return drained(&state)
+}
+
+@(private="package", require_results)
+compose_or_branch_defer :: proc(state: ^name_check_state, op: string) -> (string, bool) {
+	before := "'"
+	after := "' cannot be used within a 'defer'"
+	need := len(before) + len(op) + len(after)
+	if state.text_used + need > len(state.text) {
+		return "", false
+	}
+	at := state.text_used
+	copy(state.text[at:], before)
+	at += len(before)
+	copy(state.text[at:], op)
+	at += len(op)
+	copy(state.text[at:], after)
+	at += len(after)
+	state.text_used = at
+	return string(state.text[at - need:at]), true
+}
+
+// Reports one unlabeled `or_break` or `or_continue` outside its
+// construct. Optional-exit violations report `SEM034`. Borrows
+// caller diagnostic buffers for the call and retains nothing.
+@(require_results)
+check_or_branch_contain :: proc(is_continue: bool, span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	if is_continue {
+		message, message_ok := compose_message(&state, "'or_continue' only allowed in non-inline loops", "", "")
+		if !message_ok {
+			state.exhausted = true
+			return drained(&state)
+		}
+		append_message(&state, diagnostic.Message{"SEM034", .Error, span, message, nil, nil, "Move the branch into a loop."})
+		return drained(&state)
+	}
+	message, message_ok := compose_message(&state, "'or_break' only allowed in non-inline loops or 'switch' statements", "", "")
+	if !message_ok {
+		state.exhausted = true
+		return drained(&state)
+	}
+	append_message(&state, diagnostic.Message{"SEM034", .Error, span, message, nil, nil, "Move the branch into a loop."})
+	return drained(&state)
+}
+
+// Reports one `or_continue` naming a switch label. Optional-exit
+// violations report `SEM034`. Borrows caller diagnostic buffers for
+// the call and retains nothing.
+@(require_results)
+check_or_continue_switch :: proc(label: string, span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	message, message_ok := compose_message(&state, "Label '", label, "' can only be used with 'or_break'")
+	if !message_ok {
+		state.exhausted = true
+		return drained(&state)
+	}
+	append_message(&state, diagnostic.Message{"SEM034", .Error, span, message, nil, nil, "Use 'or_break' for that label."})
+	return drained(&state)
+}
+
+// Reports one `or_branch` label naming a declared non-label.
+// Shares the label rule with branches under `SEM021`. Borrows caller
+// diagnostic buffers for the call and retains nothing.
+@(require_results)
+check_or_label_mismatch :: proc(label: string, span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	emit_not_a_label(&state, span, label)
+	return drained(&state)
+}
+
+// Reports one boolean/pointer `or_else` operand used where a value
+// is required: that statement form yields no value. Optional-exit
+// violations report `SEM034`. Borrows caller diagnostic buffers
+// for the call and retains nothing.
+@(require_results)
+check_or_no_value :: proc(span: source.Span, got: string, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	message, message_ok := compose_message(&state, "'or_else' does not return a value, value is of type '", got, "'")
+	if !message_ok {
+		state.exhausted = true
+		return drained(&state)
+	}
+	append_message(&state, diagnostic.Message{"SEM034", .Error, span, message, nil, nil, "Use an optional pair instead."})
+	return drained(&state)
+}
+
+// Reports one statement-position `or_else` whose value goes unused.
+// Optional-exit violations report `SEM034`. Borrows caller
+// diagnostic buffers for the call and retains nothing.
+@(require_results)
+check_or_else_unused :: proc(span: source.Span, spelling: string, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	message, message_ok := compose_message(&state, "Expression is not used: '", spelling, "'")
+	if !message_ok {
+		state.exhausted = true
+		return drained(&state)
+	}
+	append_message(&state, diagnostic.Message{"SEM034", .Error, span, message, nil, nil, "Use the 'or_else' value or drop it."})
+	return drained(&state)
 }
