@@ -133,9 +133,14 @@ differential; open deltas are tracked in their topic note.
   return completion, unreachable-code rules, `defer`, and optional-result exits.
   Establish explicit control-flow and evaluation/defer ordering rather than
   interpreting syntax child order as an execution schedule.
-- [ ] Resolve effective bounds/type-assertion policy through nested wrappers;
+- [x] Resolve effective bounds/type-assertion policy through nested wrappers;
   implement partial literal/switch and reverse-iteration semantics. Preserve
   unrelated checks and selected-policy trap/effect behavior.
+  Done: see `checking-directives.md` and `control-directives.md`: wrappers walk
+  under innermost-first bounds policy (conversions still report, siblings keep
+  theirs), `#reverse` refuses ranges/maps with header-clean suppression,
+  `#partial` requires enum tags and otherwise checks normally; exhaustiveness
+  analysis and assertion checking stay with their own boxes.
 - [ ] Implement unroll arguments, expansion, iteration values/indices, branch
   restrictions, and per-instance defer/checking provenance. Check required empty
   iteration bodies and preserve one-time input evaluation.

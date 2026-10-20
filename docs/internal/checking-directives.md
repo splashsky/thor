@@ -77,6 +77,23 @@ resolution before semantic dependency/effect construction and default DCE, rathe
 than preserving every possible check or treating unchecked syntax as disposable.
 Syntax cannot establish purity, roots, trap behavior, or removal permission.
 
+## Checking semantics
+
+Wrappers walk their attached statement under the resolved policy instead
+of ending the walk. The check state carries the effective bounds policy
+(default enabled): `#no_bounds_check` sets it around the walk, inner
+wrappers resolve innermost-first, and siblings restore theirs, so
+statements after a wrapper keep checking. Only bound findings answer
+the policy (constant negativity, array limits, slice limits and order);
+conversions, target failures, and map keys report regardless, and
+disabled bounds still answer types so downstream checking continues.
+Blocks walk in a child scope like bare blocks, so their declarations
+stay inside; single statements carry their completion. Type-assertion
+wrappers walk transparently: assertion checking itself has no
+check-time policy observable yet. One semantic test, seven
+driver tests, and five corpus regressions pin nesting, siblings,
+continuation, single statements, and the conversion boundary.
+
 Local probes and the
 [official parser](https://github.com/odin-lang/Odin/blob/master/src/parser.cpp)
 provide primary context. No upstream code or fixtures were copied. Verification

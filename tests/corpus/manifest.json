@@ -21369,6 +21369,141 @@
         "column": 5
       },
       "diagnostic_severity": "error"
+    },
+    {
+      "id": "partial_enum_restrict",
+      "category": "control_directive_error",
+      "path": "cases/partial_enum_restrict",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "#partial switch statement can be only used with an enum type",
+      "diagnostic_position": {
+        "offset": 53,
+        "line": 4,
+        "column": 17
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "partial_enum_clean",
+      "category": "control_directives",
+      "path": "cases/partial_enum_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "check_policy_sibling",
+      "category": "checking_directive_error",
+      "path": "cases/check_policy_sibling",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Index '5' is out of bounds range 0..<3, got 5",
+      "diagnostic_position": {
+        "offset": 108,
+        "line": 8,
+        "column": 7
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "check_policy_single_enable",
+      "category": "checking_directive_error",
+      "path": "cases/check_policy_single_enable",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Index '5' is out of bounds range 0..<3, got 5",
+      "diagnostic_position": {
+        "offset": 71,
+        "line": 4,
+        "column": 21
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "check_policy_single_disable",
+      "category": "checking_directives",
+      "path": "cases/check_policy_single_disable",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "check_policy_nested_disable",
+      "category": "checking_directives",
+      "path": "cases/check_policy_nested_disable",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "check_policy_continue",
+      "category": "checking_directive_error",
+      "path": "cases/check_policy_continue",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Undeclared name: nosuchfn",
+      "diagnostic_position": {
+        "offset": 57,
+        "line": 6,
+        "column": 1
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "reverse_array_clean",
+      "category": "control_directives",
+      "path": "cases/reverse_array_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "partial_literal_clean",
+      "category": "control_directives",
+      "path": "cases/partial_literal_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "reverse_dirty_header_reject",
+      "category": "control_directive_error",
+      "path": "cases/reverse_dirty_header_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Undeclared name: nosuch",
+      "diagnostic_position": {
+        "offset": 48,
+        "line": 3,
+        "column": 19
+      },
+      "diagnostic_severity": "error"
     }
   ]
 }

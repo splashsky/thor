@@ -77,6 +77,25 @@ still receives required static body checks. Compile-time checking, actual loop
 execution, and emission reachability remain distinct. Matching runtime output
 alone cannot prove dead work was removed.
 
+## Checking semantics
+
+`#reverse` walks its loop with input and body checking intact. Range
+headers report `#reverse for is not supported with ranges...` at the
+`for` keyword over a clean header only (header findings suppress it
+while bindings and the body still walk); classified map iterables
+report `#reverse for is not supported for map types...` there;
+arrays, slices, and strings iterate unchanged. `#partial` over a
+value switch requires an enum tag (other tags report at the tag,
+tagless switches at the body open) and otherwise checks like a plain
+switch, so case findings still follow the restriction. Partial
+literals and missing enum cases need no new machinery: no
+exhaustiveness analysis exists, so suppression holds vacuously;
+building that analysis (value-switch and enum-array coverage)
+belongs to the loops/switches checking box, as does assertion
+checking for the type-assert policy. Three semantic tests, six
+driver tests, and five corpus regressions pin the restrictions,
+their suppression rules, and transparent iteration.
+
 Local probes and the
 [official parser](https://github.com/odin-lang/Odin/blob/master/src/parser.cpp)
 provide primary context. No upstream code or fixtures were copied. Verification
