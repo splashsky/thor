@@ -1698,6 +1698,130 @@ body_reverse_array_clean :: proc(t: ^testing.T) {
 }
 
 @(test)
+body_unroll_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\n#unroll for i in 0..<3 {\n_ = i\n}\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+body_unroll_body_checks :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\n#unroll for i in 0..<3 {\n_ = nosuch\n}\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM025")
+	testing.expect_value(t, c.messages[0].message, "Undeclared name: nosuch")
+}
+
+@(test)
+body_unroll_break_rejects :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\n#unroll for i in 0..<3 {\nbreak\n}\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM020")
+	testing.expect_value(t, c.messages[0].message, "'break' only allowed in non-inline loops or 'switch' statements")
+}
+
+@(test)
+body_unroll_continue_rejects :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\n#unroll for i in 0..<3 {\ncontinue\n}\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM020")
+	testing.expect_value(t, c.messages[0].message, "'continue' only allowed in non-inline loops")
+}
+
+@(test)
+body_unroll_enum_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nE :: enum { A, B }\nmain :: proc() {\n#unroll for e in E {\n_ = e\n}\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+body_unroll_labeled_escape_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\nouter: for j in 0..<2 {\n#unroll for i in 0..<3 {\nbreak outer\n}\n}\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+body_unroll_amount_low_rejects :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\n#unroll(0) for i in 0..<3 {\n_ = i\n}\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM020")
+	testing.expect_value(t, c.messages[0].message, "Expected a constant integer >= 1 for #unroll, got 0")
+}
+
+@(test)
+body_unroll_amount_nonconst_rejects :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\nn := 2\n#unroll(n) for i in 0..<4 {\n_ = i\n}\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM020")
+	testing.expect_value(t, c.messages[0].message, "Expected a constant integer for #unroll, got 'n'")
+}
+
+@(test)
+body_unroll_arity_rejects :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\n#unroll(2, 3) for i in 0..<4 {\n_ = i\n}\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM020")
+	testing.expect_value(t, c.messages[0].message, "#unroll only supports a single argument for the unroll per loop amount")
+}
+
+@(test)
+body_unroll_named_rejects :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\n#unroll(n = 2) for i in 0..<4 {\n_ = i\n}\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM020")
+	testing.expect_value(t, c.messages[0].message, "#unroll does not yet support named arguments")
+}
+
+@(test)
 body_for_post_only_walks :: proc(t: ^testing.T) {
 	c: check_case
 	result, ok := check_source(t, &c, "package main\nmain :: proc() {\nk := 0\nfor ; ; k += 1 {\n_ = undefined\nbreak\n}\n_ = k\n}\n")

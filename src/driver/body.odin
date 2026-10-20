@@ -91,6 +91,11 @@ Body_Walker :: struct {
 	type_switches: int,
 	reported: bool,
 	deferred: bool,
+	// Inline `#unroll` loop depth: unlabeled `break` and `continue`
+	// directly inside report the inline restriction instead of
+	// binding, while labeled branches resolve normally. Held at
+	// zero outside unroll bodies and restored around each walk.
+	inline_loops: int,
 	// `#reverse` iteration context: while a reversed `for` walks,
 	// the `for` keyword span identifies restriction findings.
 	// Set and cleared around the inner walk, so siblings stay clean.
@@ -1581,6 +1586,16 @@ body_walk_single :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax
 	case .For_Statement, .Range_For_Statement:
 		if params_ok {
 			body_check_for(walker, active, id, stmt)
+		} else {
+			return false
+		}
+		if walker.state.error != .None {
+			return false
+		}
+		return true
+	case .Unroll_For_Statement:
+		if params_ok {
+			body_check_unroll(walker, active, id, stmt)
 		} else {
 			return false
 		}
@@ -3747,6 +3762,21 @@ body_check_branch :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 		body_check_labeled_branch(walker, active, label, kind, node.span)
 		return
 	}
+	// Unlabeled `break` and `continue` directly inside `#unroll`
+	// cannot exit the inline loop: they report the inline
+	// restriction without diverging, while labeled branches
+	// resolve normally above.
+	if (kind == .Break || kind == .Continue) && walker.inline_loops > 0 {
+		point := source.Span{node.span.file, node.span.start, node.span.start}
+		found, inline_error := semantic.check_inline_branch(kind, point, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if !body_fold_report(walker, found, inline_error) {
+			return
+		}
+		if !check_drain(state, found) {
+			return
+		}
+		return
+	}
 	// `fallthrough` never runs inside a type switch: it reports
 	// zero-width at the start of the branch, matching the
 	// reference span.
@@ -3842,6 +3872,233 @@ body_check_labeled_branch :: proc(walker: ^Body_Walker, active: []syntax.Node, l
 // scope in source order, the body walks one deeper, and only
 // unconditional loops inherit completion. Anything outside plain
 // headers and block or do bodies keeps the unchecked path.
+// Checks one `#unroll` loop: the optional single amount must be a
+// constant integer of at least one then the header checks like a
+// `for` header. The body walks without holding loop depth under an
+// inline marker, so unlabeled `break` and `continue` report the
+// inline restriction while labeled branches resolve to enclosing
+// labels. Argument, header, and body findings all report; only
+// tool failures abort the walk.
+@(private="package")
+body_check_unroll :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.Node_ID, stmt: ^semantic.Body_Stmt) {
+	state := walker.state
+	stmt^ = semantic.Body_Stmt{kind = .Plain}
+	node, node_ok := check_at(active, id)
+	if !node_ok || node.kind != .Unroll_For_Statement {
+		return
+	}
+	kids: [BODY_KIDS]syntax.Node_ID
+	count := body_child_ids(active, id, kids[:])
+	if count < 0 {
+		return
+	}
+	arguments: syntax.Node_ID
+	bindings: syntax.Node_ID
+	input: syntax.Node_ID
+	body: syntax.Node_ID
+	for i := 0; i < count; i += 1 {
+		child, child_ok := check_at(active, kids[i])
+		if !child_ok {
+			return
+		}
+		if child.kind == .Operator {
+			continue
+		}
+		if child.kind == .Name {
+			if text, text_ok := check_node_text(state, child); !text_ok || text != "unroll" {
+				return
+			}
+			continue
+		}
+		#partial switch child.kind {
+		case .Argument_List:
+			if arguments != 0 {
+				return
+			}
+			arguments = kids[i]
+		case .Name_List:
+			if bindings != 0 {
+				return
+			}
+			bindings = kids[i]
+		case .Block_Statement, .Do_Body:
+			if body != 0 {
+				return
+			}
+			body = kids[i]
+		case:
+			if input != 0 {
+				return
+			}
+			input = kids[i]
+		}
+	}
+	if body == 0 || input == 0 {
+		return
+	}
+	if arguments != 0 && !body_check_unroll_arguments(walker, active, arguments) {
+		return
+	}
+	if state.error != .None {
+		return
+	}
+	saved_scope := walker.scope
+	saved_declared := len(walker.declared)
+	if !body_open_scope(walker) {
+		return
+	}
+	state.scope = walker.scope
+	done := false
+	defer if !done {
+		walker.scope = saved_scope
+		state.scope = saved_scope
+		if len(walker.declared) > saved_declared {
+			resize(&walker.declared, saved_declared)
+		}
+	}
+	if bindings != 0 {
+		list_kids: [BODY_KIDS]syntax.Node_ID
+		list_count := body_child_ids(active, bindings, list_kids[:])
+		if list_count <= 0 {
+			return
+		}
+		if !body_check_iteration_names(walker, active, input, list_kids[:], list_count) {
+			return
+		}
+	} else if !body_check_unroll_input(walker, active, input) {
+		return
+	}
+	walker.inline_loops += 1
+	tree, tree_ok := body_walk_branch(walker, active, body, false)
+	walker.inline_loops -= 1
+	if state.error != .None {
+		return
+	}
+	if !tree_ok {
+		return
+	}
+	stmt^ = semantic.Body_Stmt{kind = .Loop, loop_body = tree, infinite = false}
+	walker.scope = saved_scope
+	state.scope = saved_scope
+	if len(walker.declared) > saved_declared {
+		resize(&walker.declared, saved_declared)
+	}
+	done = true
+}
+
+// Validates one `#unroll` argument list: at most one positional
+// amount, which must be a constant integer of at least one. Named
+// arguments report as unsupported. Every finding reports and the
+// loop still walks; only tool failures abort.
+@(private="package")
+body_check_unroll_arguments :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.Node_ID) -> bool {
+	state := walker.state
+	kids: [BODY_KIDS]syntax.Node_ID
+	count := body_child_ids(active, id, kids[:])
+	if count < 0 {
+		return false
+	}
+	args: [BODY_KIDS]syntax.Node_ID
+	arg_count := 0
+	for i := 0; i < count; i += 1 {
+		child, child_ok := check_at(active, kids[i])
+		if !child_ok {
+			return false
+		}
+		if child.kind == .Operator {
+			continue
+		}
+		if arg_count >= BODY_KIDS {
+			return false
+		}
+		args[arg_count] = kids[i]
+		arg_count += 1
+	}
+	if arg_count == 0 {
+		return true
+	}
+	if arg_count > 1 {
+		second, second_ok := check_at(active, args[1])
+		if !second_ok {
+			return false
+		}
+		found, arity_error := semantic.check_unroll_arity(second.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if !body_fold_report(walker, found, arity_error) {
+			return false
+		}
+		if !check_drain(state, found) {
+			return false
+		}
+		return true
+	}
+	first, first_ok := check_at(active, args[0])
+	if !first_ok {
+		return false
+	}
+	if first.kind == .Named_Argument {
+		found, named_error := semantic.check_unroll_named(first.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if !body_fold_report(walker, found, named_error) {
+			return false
+		}
+		if !check_drain(state, found) {
+			return false
+		}
+		return true
+	}
+	value_kids: [BODY_KIDS]syntax.Node_ID
+	if body_expr_ids(active, args[0], value_kids[:]) != 1 {
+		return false
+	}
+	evaluated := check_eval(state, value_kids[0], walker.scratch)
+	if !evaluated.ok {
+		return false
+	}
+	if evaluated.deferred {
+		walker.deferred = true
+		return false
+	}
+	if evaluated.poisoned {
+		walker.reported = true
+		return true
+	}
+	arg_node, arg_ok := check_at(active, value_kids[0])
+	if !arg_ok {
+		return false
+	}
+	found, amount_error := semantic.check_unroll_amount_value(state.artifact, evaluated.operand, evaluated.spelling, arg_node.span, state.description, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	if !body_fold_report(walker, found, amount_error) {
+		return false
+	}
+	if !check_drain(state, found) {
+		return false
+	}
+	return true
+}
+
+// Evaluates one binding-less `#unroll` input for findings without
+// declaring names. Deferred and poisoned inputs follow the shared
+// header rules; only tool failures abort.
+@(private="package")
+body_check_unroll_input :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.Node_ID) -> bool {
+	state := walker.state
+	value_kids: [BODY_KIDS]syntax.Node_ID
+	if body_expr_ids(active, id, value_kids[:]) != 1 {
+		return false
+	}
+	evaluated := check_eval(state, value_kids[0], walker.scratch)
+	if !evaluated.ok {
+		return false
+	}
+	if evaluated.deferred {
+		walker.deferred = true
+		return false
+	}
+	if evaluated.poisoned {
+		walker.reported = true
+	}
+	return true
+}
+
 body_check_for :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.Node_ID, stmt: ^semantic.Body_Stmt) {
 	state := walker.state
 	stmt^ = semantic.Body_Stmt{kind = .Plain}
@@ -4052,7 +4309,6 @@ body_check_for_condition :: proc(walker: ^Body_Walker, active: []syntax.Node, id
 // loop variables through check_for_in, and declares the bound
 // ones. Unbound names stay undeclared so their uses report.
 body_check_iteration :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.Node_ID) -> bool {
-	state := walker.state
 	kids: [BODY_KIDS]syntax.Node_ID
 	count := body_child_ids(active, id, kids[:])
 	if count < 0 {
@@ -4079,11 +4335,30 @@ body_check_iteration :: proc(walker: ^Body_Walker, active: []syntax.Node, id: sy
 	if bindings == 0 || iterable == 0 {
 		return false
 	}
+	return body_check_iteration_operands(walker, active, bindings, iterable)
+}
+
+// Checks iteration bindings against one iterable expression: names
+// resolve through the shared header entry while ranges take the
+// constant-bound path. Shared by `for` and `#unroll` headers so
+// both classify identically.
+@(private="package")
+body_check_iteration_operands :: proc(walker: ^Body_Walker, active: []syntax.Node, bindings, iterable: syntax.Node_ID) -> bool {
 	name_kids: [BODY_KIDS]syntax.Node_ID
 	name_count := body_expr_ids(active, bindings, name_kids[:])
 	if name_count <= 0 {
 		return false
 	}
+	return body_check_iteration_names(walker, active, iterable, name_kids[:], name_count)
+}
+
+// Checks resolved iteration names against one iterable expression.
+// Binding lists arrive pre-flattened: `for` headers contribute
+// clause names while `#unroll` headers contribute `Name_List`
+// children, so both classify identically below.
+@(private="package")
+body_check_iteration_names :: proc(walker: ^Body_Walker, active: []syntax.Node, iterable: syntax.Node_ID, name_kids: []syntax.Node_ID, name_count: int) -> bool {
+	state := walker.state
 	names: [BODY_KIDS]string
 	spans: [BODY_KIDS]source.Span
 	for i := 0; i < name_count; i += 1 {

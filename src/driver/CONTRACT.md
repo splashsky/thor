@@ -246,7 +246,12 @@ without sharing tree-local IDs or inferring an expansion schedule. Argument/boun
 body literals decode through authentic origins into independent caller buffers
 that survive source/tree/scratch cleanup. Grammar and literal findings remain
 separate from amount/argument policy, constant intervals, collection capability,
-generic instantiation, and unroll-specific branch validation. Required checking
+generic instantiation, and unroll-specific branch validation. Unroll headers
+check like `for` headers with bindings declared from the same iteration entry;
+amounts validate before the header with all findings preserved. Bodies walk
+without holding loop depth under an inline marker, so unlabeled `break` and
+`continue` report the inline restriction while labeled branches resolve to
+enclosing labels. Required checking
 of empty inputs/bodies, one-time input evaluation, iteration values/indices, defer
 effects, traps, and roots must remain explicit before expansion or default DCE.
 
