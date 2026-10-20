@@ -144,6 +144,9 @@ check_for_in :: proc(artifact: Artifact, iterable: Operand, span: source.Span, i
 
 // Resolves an iterable base behind one optional pointer dereference:
 // arrays, slices, strings, and maps iterate; anything else does not.
+// Distinct bindings unwrap to their base representation, so distinct
+// collections, strings, and pointers iterate like the underlying
+// type while distinct scalars keep the caller's missing-field shape.
 @(private="package", require_results)
 loop_target :: proc(artifact: Artifact, side: Side) -> (Type_Info, bool) {
 	operand_type := side.type
@@ -154,21 +157,13 @@ loop_target :: proc(artifact: Artifact, side: Side) -> (Type_Info, bool) {
 		}
 		operand_type = inferred
 	}
-	canonical, canonical_error := type_identity(artifact, operand_type)
-	if canonical_error != .None {
-		return {}, false
-	}
-	info, info_error := type_info(artifact, canonical)
-	if info_error != .None {
+	info, info_ok := loop_base(artifact, operand_type)
+	if !info_ok {
 		return {}, false
 	}
 	if info.kind == .Pointer {
-		element, element_error := type_identity(artifact, info.elem_a)
-		if element_error != .None {
-			return {}, false
-		}
-		pointed, pointed_error := type_info(artifact, element)
-		if pointed_error != .None {
+		pointed, pointed_ok := loop_base(artifact, info.elem_a)
+		if !pointed_ok {
 			return {}, false
 		}
 		#partial switch pointed.kind {
@@ -182,6 +177,26 @@ loop_target :: proc(artifact: Artifact, side: Side) -> (Type_Info, bool) {
 		return info, true
 	}
 	return {}, false
+}
+
+// Follows aliases and distinct bindings to the iteration
+// representation. Anything else answers the canonical info
+// unchanged; broken links fail.
+@(private="package", require_results)
+loop_base :: proc(artifact: Artifact, id: Type_ID) -> (Type_Info, bool) {
+	canonical, canonical_error := type_identity(artifact, id)
+	if canonical_error != .None || canonical == 0 {
+		return {}, false
+	}
+	unwrapped, unwrapped_ok := unwrap_distinct(artifact, canonical)
+	if !unwrapped_ok {
+		return {}, false
+	}
+	info, info_error := type_info(artifact, unwrapped)
+	if info_error != .None {
+		return {}, false
+	}
+	return info, true
 }
 
 // One switch case value with its span. Only constant cases take part

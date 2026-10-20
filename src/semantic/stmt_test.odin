@@ -677,6 +677,44 @@ fors_iterate_spellings :: proc(t: ^testing.T) {
 }
 
 @(test)
+fors_iterate_distinct :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	int_type := operator_int(t, artifact, true, 0)
+	trio, _ := artifact_array(artifact, int_type, 3)
+	string_type := operator_string(t, artifact)
+	if int_type == 0 || trio == 0 || string_type == 0 {
+		return
+	}
+	// A distinct array iterates like its base element type.
+	made, made_error := artifact_distinct(artifact, trio)
+	if made_error != .None || made == 0 {
+		return
+	}
+	diagnostics: stmt_case
+	types := [?]Type_ID{0, 0}
+	found, check_error := check_for_in(artifact, Operand{type = made}, {}, "d", 1, {}, stmt_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:], types[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 0)
+	first_equal, _ := types_equal(artifact, types[0], int_type)
+	testing.expect_value(t, first_equal, true)
+	// A distinct string answers the rune shape like a string.
+	words, words_error := artifact_distinct(artifact, string_type)
+	if words_error != .None || words == 0 {
+		return
+	}
+	word_diagnostics: stmt_case
+	word_types := [?]Type_ID{0, 0}
+	word_found, word_error := check_for_in(artifact, Operand{type = words}, {}, "d", 1, {}, stmt_description(), scratch, word_diagnostics.messages[:], word_diagnostics.labels[:], word_diagnostics.text[:], word_types[:])
+	testing.expect_value(t, word_error, Error.None)
+	testing.expect_value(t, word_found, 0)
+	word_info, _ := type_info(artifact, word_types[0])
+	testing.expect_value(t, word_info.kind, Type_Kind.Distinct)
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
 fors_check_conditions :: proc(t: ^testing.T) {
 	artifact, _ := create_artifact(context.allocator)
 	defer destroy_artifact(&artifact)

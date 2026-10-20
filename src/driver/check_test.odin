@@ -1761,6 +1761,28 @@ body_for_iterate_nil_reports :: proc(t: ^testing.T) {
 }
 
 @(test)
+body_for_distinct_string_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nD :: distinct string\nf :: proc(d: D) {\nfor c in d {\n_ = c\n}\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+body_for_distinct_array_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nD :: distinct [3]int\nf :: proc(d: D) {\nfor v in d {\n_ = v\n}\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
 body_for_bad_condition_reports :: proc(t: ^testing.T) {
 	c: check_case
 	result, ok := check_source(t, &c, "package main\nf :: proc() {\nfor 1 {\n}\n}\n")

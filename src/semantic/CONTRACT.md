@@ -560,7 +560,9 @@ leading results behind matching counts, and count mismatches still
 bind what fits while final-type failures bind nothing. Non-iterable
 operands report the driver's iterable spelling with the nominal type
 name where one exists, and empty `nil` operands report as untyped
-nil instead of staying silent. Loop
+nil instead of staying silent. Distinct bindings unwrap to their
+base representation, so distinct arrays, slices, strings, maps,
+and pointers iterate like the underlying type. Loop
 violations report `SEM020`. Switches convert untyped cases toward valued operands and
 boolean for tagless switches while typed cases must match, naming
 both declared domains on mismatch, with
