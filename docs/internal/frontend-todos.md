@@ -50,10 +50,14 @@ extend it with each semantic addition.
 - [x] Parse procedure groups (`proc { ... }`) and their allowed entries and constraints, retaining source order for later overload resolution. Done: see `procedure-groups.md`.
 - [x] Complete mixed shared-name/named/unnamed field, parameter, result, type, and default-value forms. Resolve the whole-group attribute handoffs caused by ambiguous commas or constraints without guessin... Done: see `attribute-groups.md`.
 - [x] Complete file-level declaration grammar, including conditional declarations and composition of imports, attributes, foreign regions, and directives. Reuse exist... Done: see `file-composition.md`, `file-when.md`, `file-attributes.md`.
-- [ ] Inventory every remaining keyword/directive/production against reference
-  probes. Include inline assembly syntax and its target-validation boundary;
-  parsing it must not introduce an external assembler pipeline. Track each opaque
-  handoff and distinguish valid syntax from intended rejection.
+- [x] Inventory every remaining keyword/directive/production against reference
+  probes, including inline assembly syntax and its target-validation boundary
+  (no external assembler pipeline). Every opaque handoff is tracked with valid
+  syntax distinguished from intended rejection.
+  Done: see `unknown-directives.md` with `asm-boundary.md` and `asm-grammar.md`:
+  33-name directive registry plus 40-spelling keyword table pinned by test,
+  silent whole-selection handoffs for non-identifier `#`, type-position, and
+  foreign-body directives with four corpus regressions.
 - [ ] Audit lexical, literal, and separator edge cases exposed by complete grammar:
   malformed encoding, comments/tags, continuations, line-sensitive attachment,
   delimiters, and configured syntax/style restrictions. Add minimized regressions
@@ -74,7 +78,7 @@ Follow the [semantic contract](../../src/semantic/CONTRACT.md). Extend its small
 vocabulary only when ownership, consumers, and failure behavior can be tested.
 
 - [x] Define immutable owned semantic artifacts with artifact-scoped symbol, scope, type, constant, and checked-expression IDs. Specify allocation, queries, lifetimes, invalid IDs, partial failure,... Done: see `semantic-liveness-seam.md`.
-- [x] Define explicit checking obligations and provenance for ordinary, generic, instantiated, selected/inactive, foreign, and unused declarations. Preserve reference checking timing and diagnostic or... Done: see \call-policies.md\.
+- [x] Define explicit checking obligations and provenance for ordinary, generic, instantiated, selected/inactive, foreign, and unused declarations. Preserve reference checking timing and diagnostic or... Done: see `semantic-liveness-seam.md`.
 - [x] Implement declaration collection and name lookup: package/local scopes, forward references, shadowing, duplicate names, blank identifiers, import visibility, `using`, selectors, and illegal declaration/d... Done: see `name-lookup.md`.
 - [x] Implement semantic type identity and construction: built-in types, aliases, distinct types, pointers, collections, aggregates, procedure types, and recursive types. Keep target... Done: see `type-identity.md`, `operator-checking.md`.
 - [x] Implement exact constants and contextual untyped-value conversion, including precision, rounding, overflow, shifts, division, comparisons, and diagnostics. Compose decoded literal values through the... Done: see `exact-constants.md`.

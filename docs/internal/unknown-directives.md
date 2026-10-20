@@ -64,13 +64,27 @@ plus 3/3 new reference cases on the focused run (corpus now 1046 cases).
 Candidate compatibility beyond exit codes remains unmeasured; no compiler
 CLI or emitter is supplied here.
 
-## Open work
+## Inventory closure
 
 `#` followed by a non-identifier, directives in type positions, and
-directives inside foreign bodies keep existing behavior without dedicated
-pins. Known-but-misplaced directives at file scope (for example
-`#force_inline`) stay silent opaque regions; the general file-scope
-statement rule belongs to the file-level declaration grammar item.
-A discharge-level unknown-directive diagnostic (parse handoff untouched,
-finding at the gate) is a possible later step if explicit errors on
-invalid programs prove worth the new channel.
+directives inside foreign bodies all keep the documented handoff:
+each holds one silent opaque region for the closed discharge gate
+(exit 1, no findings), while the reference reports its unknown-tag
+or cascade syntax error at the probed position. Known-but-misplaced
+directives at file scope instead report `PAR146` (see
+`file-composition.md`); checking directives in value positions keep
+their `PAR122` applicability findings. The outline and expression
+suites pin all four handoff shapes with exact region counts, the
+lexer suite pins the full 40-spelling keyword table (39 kinds: the
+legacy `notin` alias shares `Kw_Not_In` with its `LEX012` finding),
+and four corpus regressions pin the reference positions
+(`unknown_directive_hash_int_reject`,
+`unknown_directive_hash_stmt_reject`,
+`unknown_directive_type_position_reject`,
+`unknown_directive_foreign_body_reject`; corpus 1492/1492 reference).
+The keyword sweep over parser sources still finds no zero-count
+orphan: every `Kw_*` kind has a grammar role, with `Kw_Asm` covered
+by [asm-grammar](asm-grammar.md). A discharge-level
+unknown-directive diagnostic stays a possible later step if explicit
+errors on invalid programs prove worth the new channel; failure
+semantics today are identical on every probed shape.
