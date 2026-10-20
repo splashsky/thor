@@ -20915,6 +20915,57 @@
         "column": 8
       },
       "diagnostic_severity": "error"
+    },
+    {
+      "id": "assign_struct_goal_reject",
+      "category": "expression_rejection",
+      "path": "cases/assign_struct_goal_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value '1' to 'S' from 'untyped integer'",
+      "diagnostic_position": {
+        "offset": 65,
+        "line": 5,
+        "column": 5
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "assign_proc_goal_reject",
+      "category": "expression_rejection",
+      "path": "cases/assign_proc_goal_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value '1' to 'P' from 'untyped integer'",
+      "diagnostic_position": {
+        "offset": 70,
+        "line": 6,
+        "column": 5
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "assign_distinct_goal_reject",
+      "category": "expression_rejection",
+      "path": "cases/assign_distinct_goal_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert '\"s\"' to 'D' from 'untyped string'",
+      "diagnostic_position": {
+        "offset": 61,
+        "line": 5,
+        "column": 5
+      },
+      "diagnostic_severity": "error"
     }
   ]
 }
