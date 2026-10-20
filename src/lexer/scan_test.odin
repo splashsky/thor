@@ -84,6 +84,24 @@ hash_comments_tags_and_slash_comments_are_distinct :: proc(t: ^testing.T) {
 }
 
 @(test)
+keyword_spelling_table_maps_every_keyword_including_legacy_alias :: proc(t: ^testing.T) {
+	expected := [?]Kind{
+		.Kw_Import, .Kw_Foreign, .Kw_Package, .Kw_Typeid, .Kw_When,
+		.Kw_Where, .Kw_If, .Kw_Else, .Kw_For, .Kw_Switch,
+		.Kw_In, .Kw_Not_In, .Kw_Do, .Kw_Case, .Kw_Break,
+		.Kw_Continue, .Kw_Fallthrough, .Kw_Defer, .Kw_Return, .Kw_Proc,
+		.Kw_Struct, .Kw_Union, .Kw_Enum, .Kw_Bit_Set, .Kw_Bit_Field,
+		.Kw_Map, .Kw_Dynamic, .Kw_Auto_Cast, .Kw_Cast, .Kw_Transmute,
+		.Kw_Distinct, .Kw_Using, .Kw_Context, .Kw_Or_Else, .Kw_Or_Return,
+		.Kw_Or_Break, .Kw_Or_Continue, .Kw_Asm, .Kw_Matrix, .Kw_Not_In,
+		.EOF,
+	}
+	// `notin` keeps its legacy LEX012 finding while scanning as `not_in`.
+	legacy := [?]string{"LEX012"}
+	check_stream(t, "import foreign package typeid when where if else for switch in not_in do case break continue fallthrough defer return proc struct union enum bit_set bit_field map dynamic auto_cast cast transmute distinct using context or_else or_return or_break or_continue asm matrix notin", expected[:], legacy[:])
+}
+
+@(test)
 keywords_identifiers_and_near_misses_remain_distinct :: proc(t: ^testing.T) {
 	expected := [?]Kind{
 		.Kw_Package, .Kw_Import, .Kw_Foreign, .Kw_Proc, .Kw_When, .Kw_If,
