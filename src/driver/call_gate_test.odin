@@ -383,10 +383,17 @@ body_gate_slice_zero_continues_order :: proc(t: ^testing.T) {
 	}
 	testing.expect_value(t, result.error, Check_Error.None)
 	testing.expect_value(t, result.diagnostics, 2)
-	testing.expect_value(t, c.messages[0].code, "SEM012")
-	testing.expect_value(t, c.messages[0].message, "Invalid slice indices: [2 > 0]")
-	testing.expect_value(t, c.messages[1].code, "SEM015")
-	testing.expect_value(t, c.messages[1].message, "2-valued expression found where single value expected")
+	// Order matches `odin check -file -json-errors` on this source:
+	// the call-arity finding at `two(1)` comes first and the order
+	// finding points at the closing bracket.
+	testing.expect_value(t, c.messages[0].code, "SEM015")
+	testing.expect_value(t, c.messages[0].message, "2-valued expression found where single value expected")
+	testing.expect_value(t, c.messages[0].primary.start, u64(98))
+	testing.expect_value(t, c.messages[0].primary.end, u64(104))
+	testing.expect_value(t, c.messages[1].code, "SEM012")
+	testing.expect_value(t, c.messages[1].message, "Invalid slice indices: [2 > 0]")
+	testing.expect_value(t, c.messages[1].primary.start, u64(104))
+	testing.expect_value(t, c.messages[1].primary.end, u64(104))
 }
 
 @(test)

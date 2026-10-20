@@ -52,13 +52,41 @@ initializer effects, labels, defer order, traps, and roots before default DCE.
 Procedure bodies check statement by statement through the driver. A non-generic
 procedure literal with an unnamed single result re-parses its body range into a
 walker-local statement list, declares its parameters and named result names in
-a fresh body scope, and walks statements in order: single-name local
+a fresh signature scope, then walks statements in a direct body block scope
+beneath it, skipping names already noted in the walk so the
+signature scope owns the single redeclaration finding,
+pre-recording its direct `::` names as untyped
+constants so earlier uses bind the declared name and defer (only
+constants hoist; `:=` names keep use-before-declaration reporting),
+and walks statements in order: single-name local
 declarations, assignments, bare expressions, defers, returns, and
 if/when conditionals. Body locals
 declare through the file-level declaration entry with constant folding for
 error text, and a walker-local duplicate set lets them shadow file-level names
 without leaking across procedures; the body scope is restored when the walk
-ends. Nested procedure literals walk through the same entry with a
+ends, and the checker scope only moves under that save/restore so
+early exits never leak a stale scope into later checking. Body-level
+declarations shadow parameters in the nested scope; directly shadowing
+a named result reports SEM030 at the name point instead of declaring,
+so later uses keep seeing the result, while deeper blocks shadow
+normally and rejected shadows never pre-record. Local declarations
+track each value's drained findings across evaluation, marking
+poisoned values whose window reports only undeclared names from the
+value's own position (parentheses unwrapped, or a bare use that
+still does not resolve), so constant declarations skip the
+double-reporting follow-on. Declarations reuse a same-scope still-untyped stub instead of
+recording a duplicate the lookup would never reach; outer scopes
+never match so shadowing still declares fresh. Reported-absent
+stubs mark their symbols, so later uses conclude invalid instead
+of deferring while polymorphic and forwarded names keep
+deferring for retry. A lone procedure
+literal carries its own type row through the shared procedure-type
+entry, so callers check against the recorded type; annotated
+declarations keep their annotation and generics stay untyped.
+Truly absent
+signature names report once and stub to type 0 so the procedure
+still records and its body still checks; declared-but-untyped
+dependencies defer for retry while anything else stays silent. Nested procedure literals walk through the same entry with a
 boundary walker parented to the enclosing body scope: labels, loops,
 results, and declarations start empty so branches and returns bind
 inside; lookup past the nested members scope hides outer variables
@@ -68,8 +96,43 @@ literal name itself still declares untyped in the enclosing walk. Deferred decla
 and assignments check through the ordinary entries; deferred blocks
 walk in a child scope with loop and switch depth reset, so
 unlabeled branches answer misplaced, labeled branches report,
-and returns report; control statements and unresolvable callees
-stay silent. Return values convert against the single result
+and returns report; control statements stay silent while a callee
+nothing declares reports through the ordinary use entry, since it
+can never resolve on a later pass, except a missed callee spelling
+a builtin type, which converts through the shared conversion entry.
+Direct calls branch on the invalid-kind result count into the
+non-procedure callee shape, except type names, which convert through
+the same conversion entry (polymorphic variables keep the unchecked
+path), and procedure groups, which trial. Conversion calls check
+missing and extra arguments at the whole call and mixtures at the
+first divergent argument without evaluating; a lone `field = value`
+reports at the whole call, then its value still evaluates and
+converts. Single values gate void calls through the compound
+value-use shape and multi-result calls through the N-valued shape at
+the value span, then convert through the shared cast checker,
+answering the goal type with any folded constant. Parenthesized
+expressions answer the inner value spelled as written, so diagnostics
+quote the source shape while folds stay canonical. Binary expressions
+pass both operand spellings and spans into the operator checker, so
+conversion findings locate the converting operand. Comparisons with
+a `nil` side route through the nil comparator instead, which
+reports the reference diagnostics or answers the boolean type;
+every other operator with a `nil` side routes through the nil
+arithmetic entry, which reports the convert, mismatch,
+numeric-only, or shift-count shape. Unary operators with a
+`nil` side route through the nil unary entry, which reports
+the sign, boolean-only, or complement shape at a point at
+the operator; address and dereference keep their own
+checkers. A previous
+statement's finding never suppresses the current annotated
+declaration: values always evaluate, and missing annotation types
+still evaluate theirs for follow-on findings before declaring
+untyped. Only the statement's own deferral or a tool failure skips
+its value. Shared result
+declarations expand per name everywhere they count: the procedure
+type records one result symbol per name, result counts and per-name
+type slots expand the same way, so `-> (a, b: int)` binds two
+results for returns, calls, and assignments. Return values convert against the single result
 type with arity checked first, while bare returns fill named
 results and report against one unnamed result; void values
 report with no results expected while unresolvable result
@@ -80,8 +143,27 @@ drop, positional entries after mixture report separately, and
 accepted values evaluate and convert in order with positional
 arity checked at the end; keyed call entries gate void and
 multi-result calls at the value span without converting, while
-positional call entries splice results in order; other composites
-keep the unchecked path. Unresolvable field types still evaluate but skip conversion.
+positional call entries splice results in order. Type-expression
+heads that never evaluate as values resolve their type directly
+so array, slice, and map literals still check entries: fixed
+arrays convert positional values toward the element type with
+per-entry bounds, whole-literal short counts, constant-integer
+designators with entry-span bounds and repeats, and poisoned
+entries filling their slots while later entries keep checking;
+slices check the same without counts; maps convert keys and
+values with positional entries rejected. Entry checking only
+reports findings while every array, slice, and map literal keeps
+the unchecked result path; scalar and enumeration goals take
+the scalar shapes (empty lists conclude cleanly, valued lists
+report at the whole literal) while other composites keep the
+unchecked path. Builtin type names answer in value position
+like declared type names, so builtin-headed composites
+proceed to the scalar shapes. Unresolvable field types still
+evaluate but skip conversion.
+Variable declarations report a type name used as a value with
+the assign-a-type shape while aliases keep the established
+behavior; call arguments carry the same mark into the existing
+call assign-a-type shape.
 A valued return, or a bare
 return outside unnamed results, diverges the walk: the next statement reports
 the unreachable diagnostic at the return span and the rest stays unchecked.
@@ -106,7 +188,8 @@ its value wrapper, in source order in a dedicated scope, then
 walk each case body one scope deeper: case values convert
 through the semantic switch entry with duplicates and extra
 defaults reported there, and fallthrough keeps only non-final
-cases open. A switch completes only with a default and every
+cases open. Gated tags still check cases when the operand type
+survived; typeless tags stay silent instead of cascading. A switch completes only with a default and every
 case completing. Type switches check the header in source order
 in a dedicated scope, then resolve each case item to a variant
 type or `nil` through the semantic type-switch entry with
@@ -168,6 +251,30 @@ are unused under the selected policy; the spelling 'foreign' supplies neither
 unconditional retention nor permission to skip validation. Library/path resolution,
 scope, conventions, target ABI, symbol names, address escapes, effects/traps, and
 roots/dependencies must be explicit before lowering or default reachability/DCE.
+File-scope foreign regions keep their opaque outline shape for discharge;
+checking consumes them separately by header scan without patching the outline.
+Named blocks match their library name against the file's foreign imports
+(order-independent); missing libraries report the ordinary undeclared shape
+at the name, and names held only by plain imports report the
+cannot-be-used-as-a-library shape there. Anonymous and blank blocks skip
+matching. Taken declarations check like ordinary ones: signature-only
+procedures resolve their procedure type with no body walk (signatures check
+even when unused), variables declare by type with no value, calls and other
+non-declaration statements stay unchecked, and nested `when` selections
+recurse. Rejected shapes report the reference wordings and conclude without
+declaring: procedures with bodies, defaulted variables, bare procedure
+types (with the `---` note), and non-procedure non-variable values. Brace-list
+import paths check to constant strings with `when` conditionals selecting
+structurally; header shapes stay the discharge pass's findings. Procedure
+bodies check foreign blocks inline in the walk scope: file imports match
+across scopes, taken declarations declare through the body-name entry
+with signature and variable checking but no body walks, taken calls
+stay unchecked, and taken direct control statements report the
+reference wording (whole single-line statements, one-byte points for
+multiline ones). Nested selections recurse with pending-name
+registration for later uses; deferred dependencies retry the walk.
+Foreign regions nested under procedure bodies discharge as procedure
+placement so direct items skip file-placement findings.
 
 The foreign-body entry consumes an exact header body range into a separate owned
 artifact. The driver supplies enclosing file/procedure placement explicitly and
@@ -273,17 +380,60 @@ Procedure groups retain the `proc` operator and ordered entry expressions with
 exact source/span/full-stream association and authentic raw origins. Overload
 identity, membership validity, call mapping, and declaration/instantiation
 checking timing remain separate semantic obligations; spelling alone grants no
-retention or removal permission before lowering or default DCE.
+retention or removal permission before lowering or default DCE. A group
+declaration additionally records its ordered entries (node kind, span,
+identifier text, resolved symbol) and collapsed member symbols (first
+occurrence wins; nothing concludes the group itself). Only constant
+declarations are legal group positions: any other evaluated group
+reports the illegal-use shape (`SEM030`) and skips member
+validation, while empty groups always report the empty shape at
+the `proc` keyword. A post-pass validation reports each entry in
+source order: non-identifier entries report the entity shape with
+the reference kind noun (calls, literals, parentheses, procedure
+literals located zero-width, unary, binary; anything else keeps
+the grammar's eager finding), boolean keywords and nil report the
+procedure entity shape, undeclared names report through the
+ordinary use path, generic and procedure members route, members
+naming another legal group report the identifier shape, later
+duplicate occurrences report the previous-use shape, variable
+members report the got-type shape with the rendered member type
+(unrenderable types keep the entity shape), shape-duplicated
+overloads report the duplicate shapes with previous notes while
+routing collapses to the first shape, and unknowable, selector,
+and other entities stay on their existing paths. A call whose callee is untyped and resolves to
+exactly one group member of a legal declaration remaps to that
+member under the group name and falls through the unchanged
+direct or generic call paths with inference, instantiation, and
+body walks; anything else keeps the unchecked path. A call with
+several members trials the concrete members with rendered
+signatures (defaulted and composite members included) alongside
+silently triaged generics (arity pre-checks block, lengthful
+records stay blocked, length-free records infer into discard
+buffers: clean, failed, or blocked), carrying the winning
+procedure type for result fan-out exactly like a direct call;
+generic winners finish through the shared inferred path with
+instantiation walks. Generic signatures render from the record
+(`$` patterns verbatim, polymorphic results by bare name). The
+no-match diagnostic lists the display-filtered members while the
+declaration error stays with validation.
 
 File-level `when` selections retain conditions as `Value_Region` obligations
 under `Condition` wrappers with exact source/span/full-stream association.
 The driver discharges each condition through the ordinary expression entry
 without range permission into a separate artifact with its own IDs and
 findings, decoding leaves through authentic raw origins into caller-owned
-buffers. Branch declaration regions, foreign regions, and nested selections
-keep their existing entries and obligations. Required checking on every
-branch, selection, initialization, and retention remain distinct from
-emission reachability; a literal condition grants no pruning permission.
+buffers. Selection evaluates the condition through the shared evaluator in
+the file scope and checks only the taken branch's declarations (then, else,
+chained `else when`, `do` bodies, and nested selections alike); untaken
+branches contribute nothing, so same-name declarations across branches are
+legal and uses of untaken names report the ordinary undeclared shape at the
+use. Non-constant and non-boolean conditions report the shared checker
+wordings and discard every branch. Conditions over untyped dependencies
+defer for a later attempt; anything unselectable keeps the unchecked path
+with no findings. Branch declaration regions, foreign regions, and nested
+selections keep their existing entries and obligations. Required checking on
+taken branches, selection, initialization, and retention remain distinct from
+emission reachability.
 
 Owned package inputs assemble caller-supplied files without filesystem
 access. `assemble_package` borrows snapshots, token streams, and outline
@@ -351,6 +501,15 @@ aggregated diagnostics, error state, capacity exhaustion, and a `complete`
 flag. Semantic input requires a complete unit with no errors. No stage but
 the driver performs this composition; no allocation, I/O, semantic lookup,
 or target policy is involved.
+
+Instruction bodies discharge through a dedicated `Asm_Body` entry that
+retains the region without validating mnemonics, operands, or encodings.
+Each body records a tracked outcome and counts toward both discharged and
+opaque regions, so the gate stays closed until lowering checks the body
+against the explicit target description. `Asm_Group` nodes count as tracked
+opaque handoffs inline for the same reason: group legality depends on
+checking context the discharge does not decide. No assembler is invoked,
+and no body or group content reaches semantic input.
 
 Type directives retain ordered hash/name/operand wrappers, with '#type' as a
 distinct helper boundary. They remain separate from parameter prefixes and from
@@ -432,17 +591,36 @@ Reachability and dead-code elimination are default, first-class compiler capabil
 Resolution translates syntax trees into semantic type Handles without
 invoking type checking. `resolve_type` matches reference operand spellings
 for builtin, integer, and float widths, with `u128`, `i128`, and sized
-floating-point forms supported. Poly bindings mint one fresh `Poly` per
+floating-point forms supported, plus the plain `any`, `cstring`, and
+`typeid` builtins answering their semantic kinds with no storage. Poly bindings mint one fresh `Poly` per
 `$` name per scope via `artifact_poly` and reuse it on later lookups, so
 plain `T` and `$T` never collide and separately named variables stay
 distinct. Composite spellings resolve recursively; fixed-array dimensions
 come from literal `count` when direct, otherwise the resolution fails
-closed. Resolution is memoryless across invocations, allocates and owns
+closed. Procedure signatures resolve to procedure types with minted
+parameter/result scopes holding a variable symbol per name: conventions
+record opaquely, defaults never evaluate, results resolve in the
+parameter scope, and generic signatures, where clauses, and tags stay
+outside with unresolvable parts failing for the caller to defer or
+report. Bit-set element domains resolve through the same path when
+the parameter holder carries the domain alone or the domain plus
+an explicit backing behind its separator: the domain must name a
+declared enum type and the backing a sized integer type, while
+range domains keep the unchecked path. Widths measure against the
+caller's explicit target description (never the compiler host) with
+transient bigint temporaries on the caller's scratch, both
+borrowed in the resolver state for the call. Resolution is memoryless across invocations, allocates and owns
 only its own scratch, and borrows the caller's syntax nodes for the call
 duration only. The count binding is additionally answerable by
 `resolve_poly_count`. Undeclared, unbound, and composite-expression
 failures return typed errors — not findings — with the callee's nodes
-outliving this package's return by policy.
+outliving this package's return by policy. Child collection caps at
+64 children per node; wider lists keep the unchecked path, while `$`
+detection scans without a cap so wide lists never misreport as
+polymorphic. Body walks append names, blocks, cases, and labels
+through the walker's own headers, so cleanup frees the walker's
+headers at return: the construction-time locals go stale on the
+first reallocation.
 
 Declaration checking owns one semantic artifact per `check_unit` call,
 which is why this package imports `core:mem`: the artifact, its
@@ -469,29 +647,69 @@ composites, and other unevaluated shapes stay unchecked with no
 findings. The nil initializer travels as a value flag into the
 semantic declaration checker, which owns the untyped, constant, and
 conversion findings. Procedure literals whose signatures declare `$`
-variables record one generic each: ordered call parameters with
-resolved patterns, declared variables in first-appearance order,
-the single result type, and the procedure type, all allocated from
+variables or `$` names record one generic each: ordered call
+parameters with resolved patterns, declared variables in
+first-appearance order, the single result type (0 for void;
+multi-result keeps the unchecked path), the procedure type, and one
+`$N` length dependency per dependent slot with a `[0]` placeholder
+pattern, all allocated from
 the caller allocator and freed with the unit. Calls resolving to a
-recorded generic evaluate their arguments in order and answer the
-instantiated result through the semantic poly call checker, so
-arity and conversion findings surface at the call span; calls whose
+recorded generic materialize `$N` lengths to their bound goals
+first, reporting constness at the argument and domain failures at
+the declaring length, then evaluate their arguments in order and
+answer the instantiated result through the semantic poly call
+checker, so arity and conversion findings surface at the call span.
+The record also retains the enclosing scope, walked
+instantiation hashes, and reported body spans. Each successful
+call with evaluated arguments re-parses the declaration value
+into declaration scratch and walks the body inline once per
+unique instantiation: slot patterns substitute with the call's
+inferred types over the length-materialized parameters, type
+variables bind to their inferred types, and findings drain at
+the instantiation site. Reported spans suppress repeat findings
+at already-reported spans across instantiations, first wording
+wins; recursion and call retries never re-walk, and a bounded
+walk count stops ever-growing instantiations silently.
+Uncalled declarations and invalid calls never walk and keep
+silent. Parameters, locals, and named results whose substituted
+or annotated type still mentions a polymorphic variable declare
+untyped, so instantiation-dependent operations defer instead of
+misreporting. Calls whose
 callee is still untyped defer to a later fixpoint pass. Calls
 resolving to a concrete procedure type (including procedure values
 held in variables and aliases) evaluate their arguments the same
 way and answer the single result through the semantic call
-checker; non-procedure, polymorphic, and otherwise uncountable
+checker; expanded arguments own scratch-stable folded spellings
+because later literal decoding reuses the volatile buffers, and
+trials recheck after expansion; each argument also carries whether
+its expression is addressable (a variable identifier, or a
+selector, index, or dereference chain bottoming at one, with no
+constant or call result at the leaf; anything else answers false)
+for the semantic address-taking hint, computed by a bounded
+allocation-free shape walk; polymorphic and otherwise uncountable
 callees keep the unchecked path, as do clean void and
 multi-result calls, whose value positions belong to later work.
+Direct calls whose callee resolves to a non-procedure type report
+the callee finding at the callee span and conclude poisoned,
+except type names (which convert) and procedure groups (which
+trial); indirect calls do the same for non-procedure callee
+values carrying a type or a constant, while type values and
+constant-free untyped values keep the unchecked path.
 Non-generic procedure literals record constant parameter defaults
 evaluated in the parameter scope, so omitted arguments fill them;
-unevaluated and non-constant defaults record nothing and keep
-the type.
+each recorded default carries its written source spelling for
+candidate signatures (unreadable spellings record empty and render
+nothing); unevaluated and non-constant defaults record nothing and
+keep the type.
 Index expressions with a single subscript evaluate the base and
 the index in order and answer through the semantic index checker,
 so bounds and key findings surface at the subscript span; matrix
 indices, slices, and other subscript shapes stay unchecked, and
 deferred or poisoned sides propagate without invoking the checker.
+Zero-count arrays indexed inside a generic body walk are `$N`
+placeholders whose bound no instantiation has fixed, so indexing
+answers the element type without bounds findings; ordinary walks
+keep the checking path.
 Checker batches carrying error findings poison the value after
 draining, while warnings keep it. Struct literals resolve to an
 aggregate over one member scope holding a variable symbol per
@@ -523,7 +741,13 @@ the default `int`), evaluated explicit values, duplicate-member
 (`SEM028`) and non-integer-base (`SEM029`) findings, and checked
 entries, deferring values that name sibling members; anything else
 falls through to value checking. Body `::` enum values declare
-through the same entry in the body scope. A colon between a typed
+through the same entry in the body scope. A resolved `distinct`
+binding over `any` or `typeid` reports the `SEM031` formation
+finding at the type-expression span and still records, so follow-on
+uses stay quiet through the existing unwrapping paths; every other
+base records silently. A directly written `any` or `typeid` base
+reports `'any' cannot be aliased` (`SEM031`) at the base span
+instead; aliased indirections stay silent. A colon between a typed
 declaration's type and value regions binds a typed constant, which
 checks with constant requirements. Bare procedure names conclude
 as procedure bindings when untyped or when the typed goal matches
@@ -532,7 +756,22 @@ paths with the signature rendered as the mismatch source.
 Concluded constants record their value by
 symbol, so later uses answer the constant (untyped ones staying
 untyped), with shadowing safe through unique symbols. Undeclared type names defer when the
-name is declared but still untyped, and report otherwise.
+name is declared but still untyped, and report otherwise. Configuration
+names (`ODIN_OS`, `ODIN_ARCH`, `ODIN_DEBUG`, `ODIN_ENDIAN`) resolve as a
+lookup fallback through the injected target description, never as scope
+entries, so user declarations shadow them without duplicate errors;
+unknown or missing identity mints nothing and keeps the undeclared path.
+Member tables are reference-measured and must be re-measured when the
+reference vocabulary changes. `==`/`!=` comparisons pairing a
+configuration enum constant with an implicit `.Member` selector fold
+through the shared comparison for conditions and ordinary values alike.
+File-scope selection runs in phases around the declaration fixpoint:
+literal conditions select before the first drive, constant-dependent
+ones after it, and a settled drive reports uses of never-selected
+names; uses of possibly-selected names defer until selection settles
+in both declaration and body paths, while only the final drive
+abandons stalled declarations. Non-final drives leave stalled work
+for later phases with identical per-pass behavior.
 Non-generic procedure literals record their procedure type over
 parameter and result scopes, with results resolved with the
 parameters in scope; up to 32 results read in order with distinct

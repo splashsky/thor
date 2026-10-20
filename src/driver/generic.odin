@@ -4,14 +4,18 @@ import "core:mem"
 
 import "../source"
 import "../syntax"
+import "../diagnostic"
 import "../semantic"
 
 // One recorded generic procedure: ordered call parameters with
 // resolved patterns, declared variables in first-appearance order,
-// the single result type, the procedure type on the symbol, and the
-// raw convention text the procedure type was built with. Only set
-// for declarations the signature builder fully resolved; anything
-// else keeps the previous unchecked behavior with no findings.
+// the single result type (0 for void), the procedure type on the
+// symbol, and the raw convention text the procedure type was built
+// with. Only set for declarations the signature builder fully
+// resolved; anything else keeps the previous unchecked behavior
+// with no findings. `$N` array lengths record one dependency per
+// dependent slot with a `[0]` placeholder pattern; calls
+// materialize the bound goals.
 Generic_Sig :: struct {
 	set:        bool,
 	params:     []semantic.Poly_Param,
@@ -19,6 +23,1083 @@ Generic_Sig :: struct {
 	result:     semantic.Type_ID,
 	proc_type:  semantic.Type_ID,
 	convention: string,
+	lengths:    []Poly_Length,
+	// Body-walk state: the scope enclosing the declaration feeds
+	// the walk's lookup parent. Each unique instantiation walks
+	// once, keyed by hash of its substituted slot patterns; the
+	// key goes up before walking so recursion and call retries
+	// never re-walk. Reported body spans suppress repeat findings
+	// at already-reported spans across instantiations, first
+	// wording wins. Both lists stop the declaration's walks when
+	// full, keeping silent. Uncalled declarations never walk and
+	// keep silent.
+	scope:          semantic.Scope_ID,
+	walked:         [GENERIC_INSTANTIATION_WALKS]u64,
+	walked_count:   int,
+	reported:       [GENERIC_INSTANTIATION_WALKS]source.Span,
+	reported_count: int,
+}
+
+// One retained procedure group entry in source order: the node
+// kind selects the membership rule, the span locates findings,
+// the identifier text (borrowed view text, empty otherwise) names
+// members for duplicate and use checking, and the symbol holds
+// the record-time lookup result (0 for selectors, undeclared
+// names, and anything lookup never answers).
+Group_Entry :: struct {
+	kind:   syntax.Kind,
+	span:   source.Span,
+	text:   string,
+	symbol: semantic.Symbol_ID,
+}
+
+// One procedure group's membership in source order: the group
+// span anchors the empty diagnostic, the legality flag marks
+// constant declarations (the only legal position; illegal
+// positions report the use finding and skip member validation),
+// collapsed member symbols route calls (first occurrence wins,
+// unresolvable entries keep zero and never collapse), and every
+// retained entry feeds the post-pass membership validation. The
+// list stays empty when the shape is not a group. Member symbols
+// are stable artifact IDs, so calls resolve member types then;
+// only single resolved members route calls, anything else keeps
+// the unchecked path.
+Group_Sig :: struct {
+	set:     bool,
+	legal:   bool,
+	span:    source.Span,
+	members: []semantic.Symbol_ID,
+	entries: []Group_Entry,
+}
+
+// One overload-candidate member for shape duplication checks:
+// the resolved symbol, its procedure type, its declaration
+// index (-1 when no file declaration owns it), its entry text,
+// and its entry span locating tool-failure fallbacks.
+Group_Proc :: struct {
+	symbol:    semantic.Symbol_ID,
+	proc_type: semantic.Type_ID,
+	decl:      int,
+	text:      string,
+	span:      source.Span,
+}
+
+// Records one procedure group declaration's membership for call
+// routing and post-pass validation. Runs once per declaration:
+// entries are syntactic, so every pass would record the same
+// outcome. Anything outside the group shape (missing nodes,
+// overflowed children, allocation failure) keeps the record
+// unset, so the group keeps today's unchecked behavior; no state
+// error ever lands here, since the record only enables routing
+// and must not conclude the declaration either way.
+@(private="package")
+generic_group_record :: proc(state: ^Check_State, index: int, root: syntax.Node_ID) {
+	if index < 0 || index >= len(state.groups) {
+		return
+	}
+	if state.groups[index].set {
+		return
+	}
+	nodes := state.active
+	group, group_ok := check_at(nodes, root)
+	if !group_ok || group.kind != .Procedure_Group {
+		return
+	}
+	kids: [65]syntax.Node_ID
+	count := check_children(nodes, root, kids[:])
+	if count < 0 {
+		return
+	}
+	members := make([]semantic.Symbol_ID, count, state.allocator)
+	entries := make([]Group_Entry, count, state.allocator)
+	if count > 0 && (members == nil || entries == nil) {
+		return
+	}
+	kept, stored := 0, 0
+	for i in 0..<count {
+		child, child_ok := check_at(nodes, kids[i])
+		if !child_ok || child.kind == .Operator {
+			continue
+		}
+		entry := Group_Entry{kind = child.kind, span = child.span}
+		member: semantic.Symbol_ID
+		if child.kind == .Identifier_Expression {
+			if text, text_ok := check_node_text(state, child); text_ok && len(text) > 0 {
+				entry.text = text
+				found, lookup_error := semantic.lookup_name(state.artifact, state.scope, text)
+				if lookup_error == .None {
+					member = found
+				}
+			}
+		}
+		duplicate := false
+		if member != 0 {
+			for j in 0..<kept {
+				if members[j] == member {
+					duplicate = true
+					break
+				}
+			}
+		}
+		entry.symbol = member
+		entries[stored] = entry
+		stored += 1
+		if duplicate {
+			continue
+		}
+		members[kept] = member
+		kept += 1
+	}
+	state.groups[index] = Group_Sig{set = true, legal = state.decls[index].form == .Constant, span = group.span, members = members[:kept], entries = entries[:stored]}
+}
+
+// Membership finding code for every group declaration
+// diagnostic: empty groups, invalid entries, duplicate members,
+// and undeclared member names.
+GROUP_FINDING_CODE :: "SEM030"
+
+// Reports one group entry shape with the reference kind noun:
+// calls, literals, parentheses, procedure literals (located
+// zero-width at the entry start, matching the reference), unary,
+// and binary expressions. Anything else keeps the grammar's eager
+// finding, so unclassified shapes still fail closed there.
+@(private="package")
+generic_group_entity :: proc(state: ^Check_State, span: source.Span, noun: string, zero: bool) -> bool {
+	at := span
+	if zero {
+		at.end = at.start
+	}
+	before := "Expected a valid entity name in procedure group, got "
+	composed: [256]u8
+	if len(before) + len(noun) > len(composed) {
+		state.error = .Capacity
+		return false
+	}
+	copy(composed[:], before)
+	copy(composed[len(before):], noun)
+	return check_report(state, at, GROUP_FINDING_CODE, string(composed[:len(before) + len(noun)]))
+}
+
+// Reports one repeated group member at the later occurrence.
+@(private="package")
+generic_group_previous :: proc(state: ^Check_State, span: source.Span, name: string) -> bool {
+	before := "Previous use of `"
+	after := "` in procedure group"
+	composed: [256]u8
+	if len(before) + len(name) + len(after) > len(composed) {
+		state.error = .Capacity
+		return false
+	}
+	copy(composed[:], before)
+	copy(composed[len(before):], name)
+	copy(composed[len(before) + len(name):], after)
+	return check_report(state, span, GROUP_FINDING_CODE, string(composed[:len(before) + len(name) + len(after)]))
+}
+
+// Validates one identifier group entry against final names and
+// types. Boolean keywords and nil name builtin constants, which
+// are entities but never procedures. Unresolvable names report
+// through the ordinary use path. Generic and procedure members
+// route; members naming another group report the identifier
+// shape. Unknowable members stay silent, variable members report
+// the got-type shape with the rendered member type (unrenderable
+// types keep the entity shape), and every other entity reports
+// the procedure entity shape. Answers false only on tool
+// failure.
+@(private="package")
+generic_group_member_valid :: proc(state: ^Check_State, entry: Group_Entry) -> bool {
+	if entry.text == "true" || entry.text == "false" || entry.text == "nil" {
+		return check_report(state, entry.span, GROUP_FINDING_CODE, "Expected a procedure entity")
+	}
+	found, lookup_error := semantic.lookup_name(state.artifact, state.scope, entry.text)
+	if lookup_error == .Unresolved || (lookup_error == .None && found == 0) {
+		used, use_diagnostics, use_error := semantic.check_use(state.artifact, state.scope, entry.text, entry.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		_ = used
+		if use_error == .Exhausted {
+			state.error = .Capacity
+			return false
+		}
+		if use_error != .None {
+			state.error = .Artifact_Failure
+			return false
+		}
+		return check_drain(state, use_diagnostics)
+	}
+	if lookup_error != .None {
+		state.error = .Artifact_Failure
+		return false
+	}
+	index := generic_decl_index(state, found)
+	if index >= 0 {
+		if index < len(state.generics) && state.generics[index].set {
+			return true
+		}
+		if index < len(state.groups) && state.groups[index].set && state.groups[index].legal {
+			return generic_group_entity(state, entry.span, "identifier", false)
+		}
+	}
+	kind, kind_error := semantic.symbol_kind(state.artifact, found)
+	if kind_error != .None {
+		state.error = .Artifact_Failure
+		return false
+	}
+	if kind == .Procedure {
+		return true
+	}
+	if kind == .Procedure_Group {
+		return generic_group_entity(state, entry.span, "identifier", false)
+	}
+	member_type, type_error := semantic.symbol_type(state.artifact, found)
+	if type_error != .None {
+		state.error = .Artifact_Failure
+		return false
+	}
+	if member_type == 0 {
+		return true
+	}
+	info, info_error := semantic.type_info(state.artifact, member_type)
+	if info_error != .None {
+		state.error = .Artifact_Failure
+		return false
+	}
+	if info.kind == .Proc {
+		return true
+	}
+	if kind == .Variable {
+		// The render scratch lives only for this finding: member
+		// validation runs once names and types are final, and
+		// invalid members are already the rare path.
+		buf: [1024]u8
+		arena: mem.Arena
+		mem.arena_init(&arena, buf[:])
+		scratch := mem.arena_allocator(&arena)
+		spelling, spelling_ok := semantic.render_member_type(state.artifact, member_type, state.description, scratch)
+		if !spelling_ok {
+			return check_report(state, entry.span, GROUP_FINDING_CODE, "Expected a procedure entity")
+		}
+		return generic_group_member_spelling(state, entry.span, spelling)
+	}
+	return check_report(state, entry.span, GROUP_FINDING_CODE, "Expected a procedure entity")
+}
+
+// Reports one non-procedure variable member with the reference
+// type spelling. Overlong spellings keep the entity shape, so
+// every invalid member still reports a finding.
+@(private="package")
+generic_group_member_spelling :: proc(state: ^Check_State, span: source.Span, spelling: string) -> bool {
+	before := "Expected a procedure, got "
+	composed: [256]u8
+	if len(before) + len(spelling) > len(composed) {
+		return check_report(state, span, GROUP_FINDING_CODE, "Expected a procedure entity")
+	}
+	copy(composed[:], before)
+	copy(composed[len(before):], spelling)
+	return check_report(state, span, GROUP_FINDING_CODE, string(composed[:len(before) + len(spelling)]))
+}
+
+// Validates every recorded procedure group's membership once
+// names and types are final. Empty groups report at the `proc`
+// keyword; later duplicate occurrences report the previous-use
+// shape; selector entries keep the unchecked path since imports
+// stay unscoped. Answers false only on tool failure.
+@(private="package")
+generic_group_validate :: proc(state: ^Check_State) -> bool {
+	for i in 0..<len(state.groups) {
+		group := state.groups[i]
+		if !group.set {
+			continue
+		}
+		if len(group.entries) == 0 {
+			point := source.Span{group.span.file, group.span.start, group.span.start}
+			if !check_report(state, point, GROUP_FINDING_CODE, "Expected a least 1 argument in a procedure group") {
+				return false
+			}
+			continue
+		}
+		if !group.legal {
+			continue
+		}
+		seen: [65]semantic.Symbol_ID
+		seen_count := 0
+		for entry in group.entries {
+			if entry.kind == .Operator || entry.kind == .Selector_Expression {
+				continue
+			}
+			if entry.kind != .Identifier_Expression {
+				noun, zero, mapped := "", false, true
+				#partial switch entry.kind {
+				case .Call_Expression:
+					noun = "call expression"
+				case .Literal_Expression:
+					noun = "basic literal"
+				case .Parenthesized_Expression:
+					noun = "parentheses expression"
+				case .Procedure_Expression:
+					noun = "procedure literal"
+					zero = true
+				case .Unary_Expression:
+					noun = "unary expression"
+				case .Binary_Expression:
+					noun = "binary expression"
+				case:
+					mapped = false
+				}
+				if mapped && !generic_group_entity(state, entry.span, noun, zero) {
+					return false
+				}
+				continue
+			}
+			duplicate := false
+			if entry.symbol != 0 {
+				for j in 0..<seen_count {
+					if seen[j] == entry.symbol {
+						duplicate = true
+						break
+					}
+				}
+			}
+			if duplicate {
+				if !generic_group_previous(state, entry.span, entry.text) {
+					return false
+				}
+				continue
+			}
+			if entry.symbol != 0 && seen_count < len(seen) {
+				seen[seen_count] = entry.symbol
+				seen_count += 1
+			}
+			if !generic_group_member_valid(state, entry) {
+				return false
+			}
+		}
+		if i < len(state.decls) {
+			if !generic_group_shape_duplicates(state, group, state.decls[i].name) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// Reports overloads with identical shapes in one legal group:
+// same parameter and result types report the same-type shape,
+// same parameters with different results report the parameters
+// shape, each at the first member with one previous note per
+// later duplicate. Exact-duplicate symbols belong to the
+// previous-use shape and never reach here; members without a
+// resolved procedure type stay silent. Answers false only on
+// tool failure.
+@(private="package")
+generic_group_shape_duplicates :: proc(state: ^Check_State, group: Group_Sig, name: string) -> bool {
+	procs: [65]Group_Proc
+	proc_count := 0
+	for entry in group.entries {
+		if entry.kind != .Identifier_Expression || len(entry.text) == 0 {
+			continue
+		}
+		found, lookup_error := semantic.lookup_name(state.artifact, state.scope, entry.text)
+		if lookup_error != .None || found == 0 {
+			continue
+		}
+		duplicate := false
+		for j in 0..<proc_count {
+			if procs[j].symbol == found {
+				duplicate = true
+				break
+			}
+		}
+		if duplicate {
+			continue
+		}
+		member_type, type_error := semantic.symbol_type(state.artifact, found)
+		if type_error != .None {
+			state.error = .Artifact_Failure
+			return false
+		}
+		if member_type == 0 {
+			continue
+		}
+		info, info_error := semantic.type_info(state.artifact, member_type)
+		if info_error != .None {
+			state.error = .Artifact_Failure
+			return false
+		}
+		if info.kind != .Proc {
+			continue
+		}
+		if proc_count < len(procs) {
+			procs[proc_count] = Group_Proc{symbol = found, proc_type = member_type, decl = generic_decl_index(state, found), text = entry.text, span = entry.span}
+			proc_count += 1
+		}
+	}
+	listed: [65]bool
+	for i in 0..<proc_count {
+		if i < len(listed) && listed[i] {
+			continue
+		}
+		dups: [65]int
+		dup_count := 0
+		same := false
+		for j in i + 1..<proc_count {
+			params, results, match_error := semantic.proc_shape_match(state.artifact, procs[i].proc_type, procs[j].proc_type)
+			if match_error != .None {
+				state.error = .Artifact_Failure
+				return false
+			}
+			if !params {
+				continue
+			}
+			same = same || results
+			if dup_count < len(dups) {
+				dups[dup_count] = j
+				dup_count += 1
+			}
+			if j < len(listed) {
+				listed[j] = true
+			}
+		}
+		if dup_count == 0 {
+			continue
+		}
+		if !generic_group_shape_duplicate(state, name, procs[i], procs[:proc_count], dups[:dup_count], same) {
+			return false
+		}
+	}
+	return true
+}
+
+// Reports one shape-duplicated overload at its declaration name
+// start with one previous-procedure note per later duplicate.
+// The note scratch lives only for this finding; overlong text
+// fails the check instead of truncating a finding.
+@(private="package")
+generic_group_shape_duplicate :: proc(state: ^Check_State, name: string, first: Group_Proc, procs: []Group_Proc, dups: []int, same: bool) -> bool {
+	before := "Overloaded procedure '"
+	middle_same := "' has the same type as another procedure in the procedure group '"
+	middle_params := "' has the same parameters but different results in the procedure group '"
+	after := "'"
+	middle := middle_params
+	if same {
+		middle = middle_same
+	}
+	composed: [512]u8
+	need := len(before) + len(first.text) + len(middle) + len(name) + len(after)
+	if need > len(composed) {
+		state.error = .Capacity
+		return false
+	}
+	at := copy(composed[:], before)
+	at += copy(composed[at:], first.text)
+	at += copy(composed[at:], middle)
+	at += copy(composed[at:], name)
+	at += copy(composed[at:], after)
+	point := source.Span{first.span.file, first.span.start, first.span.start}
+	if first.decl >= 0 && first.decl < len(state.decls) {
+		name_span := state.decls[first.decl].name_span
+		point = source.Span{name_span.file, name_span.start, name_span.start}
+	}
+	buf: [1024]u8
+	arena: mem.Arena
+	mem.arena_init(&arena, buf[:])
+	scratch := mem.arena_allocator(&arena)
+	if state.msg_used >= len(state.messages) || state.note_used + len(dups) > len(state.notes) {
+		state.error = .Capacity
+		return false
+	}
+	text, text_ok := check_pool_copy(state, string(composed[:need]))
+	if !text_ok {
+		state.error = .Capacity
+		return false
+	}
+	first_note := state.note_used
+	for j in dups {
+		note_span := procs[j].span
+		if procs[j].decl >= 0 && procs[j].decl < len(state.decls) {
+			note_span = state.decls[procs[j].decl].name_span
+		}
+		site, site_ok := group_member_location(state, note_span, scratch)
+		if !site_ok {
+			state.error = .Capacity
+			return false
+		}
+		note_before := "\tprevious procedure at "
+		note_buf: [512]u8
+		if len(note_before) + len(site) > len(note_buf) {
+			state.error = .Capacity
+			return false
+		}
+		note_at := copy(note_buf[:], note_before)
+		note_at += copy(note_buf[note_at:], site)
+		note_text, note_ok := check_pool_copy(state, string(note_buf[:note_at]))
+		if !note_ok {
+			state.error = .Capacity
+			return false
+		}
+		state.notes[state.note_used] = note_text
+		state.note_used += 1
+	}
+	state.messages[state.msg_used] = diagnostic.Message{GROUP_FINDING_CODE, .Error, point, text, nil, state.notes[first_note:state.note_used], ""}
+	state.msg_used += 1
+	return true
+}
+
+// Answers the current file's package clause name for qualified
+// group member display. Anything unreadable fails closed with
+// no name.
+@(private="package", require_results)
+group_package_name :: proc(state: ^Check_State) -> (string, bool) {
+	nodes := state.outline
+	for i in 0..<len(nodes) {
+		if nodes[i].kind != .Package_Clause {
+			continue
+		}
+		for child in nodes {
+			if int(child.parent) - 1 != i || child.kind != .Name {
+				continue
+			}
+			view, view_error := source.view(state.snapshot)
+			if view_error != .None || child.span.end > u64(len(view.text)) {
+				return "", false
+			}
+			return view.text[child.span.start:child.span.end], true
+		}
+		return "", false
+	}
+	return "", false
+}
+
+// Composes one member's declaration site (`path(line:col)`)
+// from its name span for group candidate display. Anything
+// unreadable fails closed.
+@(private="package", require_results)
+group_member_location :: proc(state: ^Check_State, name_span: source.Span, scratch: mem.Allocator) -> (string, bool) {
+	view, view_error := source.view(state.snapshot)
+	if view_error != .None {
+		return "", false
+	}
+	position, position_error := source.locate(state.snapshot, name_span.start)
+	if position_error != .None {
+		return "", false
+	}
+	lines: [20]u8
+	columns: [20]u8
+	line, line_ok := check_proc_digits(u64(position.line), lines[:])
+	column, column_ok := check_proc_digits(u64(position.column), columns[:])
+	if !line_ok || !column_ok {
+		return "", false
+	}
+	composed := make([]u8, len(view.name) + 1 + len(line) + 1 + len(column) + 1, scratch)
+	if composed == nil {
+		return "", false
+	}
+	at := 0
+	for i in 0..<len(view.name) {
+		char := view.name[i]
+		if char == '\\' {
+			char = '/'
+		}
+		composed[at] = char
+		at += 1
+	}
+	at += copy(composed[at:], "(")
+	at += copy(composed[at:], line)
+	at += copy(composed[at:], ":")
+	at += copy(composed[at:], column)
+	at += copy(composed[at:], ")")
+	return string(composed[:at]), true
+}
+
+// Checks one multi-member group call through overload trials:
+// builds one display row per valid member (concrete procedures
+// with rendered signatures, including defaulted and composite
+// ones, plus generics with `$` signatures triaged silently),
+// excludes invalid members, and routes the remainder (one checks
+// through the direct path, several trial, none report the no-match
+// shape). Unresolvable members keep the unchecked path, forward
+// members defer, and anything unrenderable keeps the unchecked
+// path. Generic winners finish through the shared inferred path
+// with instantiation walks.
+// Renders one generic group member's candidate signature from its
+// record: `proc` with named (`name: spelling`, defaulted named
+// parameters appending the written `= value`) parameters, then the
+// declared result (`-> type`, polymorphic results by bare name),
+// and no convention. Unnamed defaulted parameters render bare
+// without their default; overfull records, blank spellings, and
+// unrenderable results fail closed.
+@(private="package", require_results)
+group_generic_signature :: proc(state: ^Check_State, record: Generic_Sig, scratch: mem.Allocator) -> (string, bool) {
+	if len(record.params) > 32 {
+		return "", false
+	}
+	names: [32]string
+	spellings: [32]string
+	defaults: [32]string
+	need := len("proc(")
+	for param, i in record.params {
+		if len(param.spelling) == 0 {
+			return "", false
+		}
+		if len(param.name) == 0 || param.name == "_" {
+			spellings[i] = param.spelling
+			need += len(param.spelling) + 2
+			continue
+		}
+		names[i] = param.name
+		spellings[i] = param.spelling
+		need += len(param.name) + len(": ") + len(param.spelling) + 2
+		if param.has_default {
+			if len(param.default_spelling) == 0 {
+				return "", false
+			}
+			defaults[i] = param.default_spelling
+			need += len(" = ") + len(param.default_spelling)
+		}
+	}
+	need += 1
+	result := ""
+	if record.result != 0 {
+		canonical, canonical_error := semantic.type_identity(state.artifact, record.result)
+		if canonical_error != .None {
+			return "", false
+		}
+		info, info_error := semantic.type_info(state.artifact, canonical)
+		if info_error != .None {
+			return "", false
+		}
+		if info.kind == .Poly {
+			bare, bare_error := semantic.poly_name(state.artifact, canonical)
+			if bare_error != .None || len(bare) == 0 {
+				return "", false
+			}
+			result = bare
+		} else {
+			rendered, rendered_ok := semantic.render_member_type(state.artifact, canonical, state.description, scratch)
+			if !rendered_ok {
+				return "", false
+			}
+			result = rendered
+		}
+		need += len(" -> ") + len(result)
+	}
+	out := make([]u8, need, scratch)
+	if out == nil {
+		return "", false
+	}
+	at := copy(out, "proc(")
+	for i in 0..<len(record.params) {
+		if i > 0 {
+			at += copy(out[at:], ", ")
+		}
+		if len(names[i]) > 0 {
+			at += copy(out[at:], names[i])
+			at += copy(out[at:], ": ")
+		}
+		at += copy(out[at:], spellings[i])
+		if len(defaults[i]) > 0 {
+			at += copy(out[at:], " = ")
+			at += copy(out[at:], defaults[i])
+		}
+	}
+	at += copy(out[at:], ")")
+	if len(result) > 0 {
+		at += copy(out[at:], " -> ")
+		at += copy(out[at:], result)
+	}
+	return string(out[:at]), true
+}
+
+// Trials one generic group member without reporting: arity
+// pre-checks block before inference (mirroring concrete binding),
+// lengthful records stay blocked without trial, and length-free
+// records infer silently into discard buffers. Clean answers
+// inference with no error findings; anything reported fails. Tool
+// state is saved and restored so the later real check reruns
+// everything.
+@(private="package")
+trial_generic_member :: proc(state: ^Check_State, node: syntax.Node, text: string, record: Generic_Sig, call_arguments: []semantic.Call_Argument, scratch: mem.Allocator) -> semantic.Group_Generic {
+	if len(record.lengths) > 0 {
+		return .Blocked
+	}
+	positionals := 0
+	for arg in call_arguments {
+		if arg.name == "" {
+			positionals += 1
+		}
+	}
+	if positionals > len(record.params) {
+		return .Blocked
+	}
+	required := 0
+	for param in record.params {
+		if !param.has_default {
+			required += 1
+		}
+	}
+	if positionals < required && len(call_arguments) - positionals == 0 {
+		return .Blocked
+	}
+	saved_error := state.error
+	trial, trial_ok := trial_generic_inference(state, node, text, record, call_arguments, scratch)
+	state.error = saved_error
+	if !trial_ok {
+		return .Blocked
+	}
+	return trial
+}
+
+// Finishes one inferred generic call: drains length findings,
+// infers and drains argument findings, walks the instantiation
+// body on clean calls, and fans out the single result exactly
+// like a direct call. Failures poison without walking.
+@(private="package")
+finish_group_generic :: proc(state: ^Check_State, node: syntax.Node, text: string, index: int, call_arguments: []semantic.Call_Argument, call_text: string, scratch: mem.Allocator) -> Check_Value {
+	record := state.generics[index]
+	mat_params, mat_result, pre_diagnostics, mat_ok := generic_materialize_lengths(state, record, call_arguments, scratch)
+	if !mat_ok {
+		return {ok = false}
+	}
+	if !check_drain(state, pre_diagnostics) {
+		return {ok = false}
+	}
+	inferred := make([]semantic.Type_ID, len(record.vars), scratch)
+	if len(record.vars) > 0 && inferred == nil {
+		return {ok = false}
+	}
+	answer, answer_diagnostics, answer_error := semantic.check_poly_call(state.artifact, text, mat_params, record.vars, mat_result, nil, call_arguments, node.span, state.description, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:], inferred)
+	if answer_error == .Exhausted {
+		state.error = .Capacity
+		return {ok = false}
+	}
+	failed := answer_error != .None || pre_diagnostics > 0 || check_error_reported(state, answer_diagnostics)
+	if !check_drain(state, answer_diagnostics) {
+		return {ok = false}
+	}
+	if failed {
+		if record.result == 0 {
+			return {spelling = call_text, poisoned = true, ok = true, call_proc = record.proc_type}
+		}
+		return {spelling = call_text, poisoned = true, ok = true}
+	}
+	// The call checked clean, so its instantiation owes a body
+	// walk: uncalled declarations never reach this path and keep
+	// silent, while invalid calls report without walking.
+	generic_walk_called(state, index, mat_params, record.vars, inferred, scratch)
+	if record.result == 0 {
+		return {spelling = call_text, ok = true, call_proc = record.proc_type}
+	}
+	folded := ""
+	if answer.constant != 0 {
+		folded = check_folded(state, answer.constant)
+	}
+	return {operand = answer, spelling = call_text, folded = folded, ok = true}
+}
+
+// Runs one silent generic inference into the shared wire buffers;
+// the caller discards the count, keeping the trial silent. Only
+// length-free records reach here, so materialization reports
+// nothing and only the inference findings classify.
+@(private="package", require_results)
+trial_generic_inference :: proc(state: ^Check_State, node: syntax.Node, text: string, record: Generic_Sig, call_arguments: []semantic.Call_Argument, scratch: mem.Allocator) -> (semantic.Group_Generic, bool) {
+	mat_params, mat_result, pre_diagnostics, mat_ok := generic_materialize_lengths(state, record, call_arguments, scratch)
+	if !mat_ok {
+		return .Blocked, false
+	}
+	inferred := make([]semantic.Type_ID, len(record.vars), scratch)
+	if len(record.vars) > 0 && inferred == nil {
+		return .Blocked, false
+	}
+	_, trial_diagnostics, trial_error := semantic.check_poly_call(state.artifact, text, mat_params, record.vars, mat_result, nil, call_arguments, node.span, state.description, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:], inferred)
+	if trial_error != .None || pre_diagnostics > 0 || check_error_reported(state, trial_diagnostics) {
+		return .Failed, true
+	}
+	return .Clean, true
+}
+
+@(private="package")
+check_group_call :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node_ID, text: string, index: int, scratch: mem.Allocator) -> Check_Value {
+	if index < 0 || index >= len(state.groups) {
+		return {deferred = true, ok = true}
+	}
+	group := state.groups[index]
+	if !group.set || !group.legal || len(group.members) < 2 {
+		return {deferred = true, ok = true}
+	}
+	pkg, pkg_ok := group_package_name(state)
+	if !pkg_ok {
+		return {deferred = true, ok = true}
+	}
+	members := make([]semantic.Call_Group_Member, len(group.members), scratch)
+	types := make([]semantic.Type_ID, len(group.members), scratch)
+	gen_records := make([]int, len(group.members), scratch)
+	if members == nil || types == nil || gen_records == nil {
+		state.error = .Capacity
+		return {ok = false}
+	}
+	for i in 0..<len(gen_records) {
+		gen_records[i] = -1
+	}
+	count := 0
+	for member in group.members {
+		entry_text := ""
+		for entry in group.entries {
+			if entry.symbol == member && entry.kind == .Identifier_Expression && len(entry.text) > 0 {
+				entry_text = entry.text
+				break
+			}
+		}
+		if member == 0 || len(entry_text) == 0 {
+			return {ok = false}
+		}
+		member_index := generic_decl_index(state, member)
+		if member_index >= 0 && member_index < len(state.generics) && state.generics[member_index].set {
+			record := state.generics[member_index]
+			signature, signature_ok := group_generic_signature(state, record, scratch)
+			if !signature_ok {
+				return {ok = false}
+			}
+			qualified := make([]u8, len(pkg) + 1 + len(entry_text), scratch)
+			if qualified == nil {
+				state.error = .Capacity
+				return {ok = false}
+			}
+			at := copy(qualified, pkg)
+			at += copy(qualified[at:], ".")
+			at += copy(qualified[at:], entry_text)
+			location := ""
+			if member_index >= 0 && member_index < len(state.decls) {
+				site, site_ok := group_member_location(state, state.decls[member_index].name_span, scratch)
+				if !site_ok {
+					return {ok = false}
+				}
+				location = site
+			} else {
+				return {ok = false}
+			}
+			members[count] = semantic.Call_Group_Member{proc_type = 0, name = entry_text, qualified = string(qualified[:at]), signature = signature, location = location, params = nil, generic = .Blocked}
+			types[count] = 0
+			gen_records[count] = member_index
+			count += 1
+			continue
+		}
+		member_type, type_error := semantic.symbol_type(state.artifact, member)
+		if type_error != .None {
+			state.error = .Artifact_Failure
+			return {ok = false}
+		}
+		if member_type == 0 {
+			return {deferred = true, ok = true}
+		}
+		info, info_error := semantic.type_info(state.artifact, member_type)
+		if info_error != .None {
+			state.error = .Artifact_Failure
+			return {ok = false}
+		}
+		if info.kind != .Proc {
+			continue
+		}
+		// Shape duplicates collapse for routing exactly like
+		// repeated symbols: the validation sweep owns the
+		// declaration error, so calls route to the first shape.
+		collapsed := false
+		for k in 0..<count {
+			if types[k] == 0 {
+				continue
+			}
+			params, _, match_error := semantic.proc_shape_match(state.artifact, member_type, types[k])
+			if match_error != .None {
+				state.error = .Artifact_Failure
+				return {ok = false}
+			}
+			if params {
+				collapsed = true
+				break
+			}
+		}
+		if collapsed {
+			continue
+		}
+		results, result_error := semantic.proc_result_count(state.artifact, member_type)
+		if result_error != .None {
+			state.error = .Artifact_Failure
+			return {ok = false}
+		}
+		if results > 1 {
+			return {ok = false}
+		}
+		signature, signature_ok := semantic.render_group_signature(state.artifact, member_type, state.description, scratch)
+		if !signature_ok {
+			return {ok = false}
+		}
+		qualified := make([]u8, len(pkg) + 1 + len(entry_text), scratch)
+		if qualified == nil {
+			state.error = .Capacity
+			return {ok = false}
+		}
+		at := copy(qualified, pkg)
+		at += copy(qualified[at:], ".")
+		at += copy(qualified[at:], entry_text)
+		location := ""
+		if member_index >= 0 && member_index < len(state.decls) {
+			site, site_ok := group_member_location(state, state.decls[member_index].name_span, scratch)
+			if !site_ok {
+				return {ok = false}
+			}
+			location = site
+		} else {
+			return {ok = false}
+		}
+		members[count] = semantic.Call_Group_Member{proc_type = member_type, name = entry_text, qualified = string(qualified[:at]), signature = signature, location = location, params = nil}
+		types[count] = member_type
+		count += 1
+	}
+	if count == 1 && types[0] != 0 {
+		return check_direct_call(state, node, id, text, 0, types[0], scratch)
+	}
+	nodes := state.active
+	_, id_ok := check_at(nodes, id)
+	if !id_ok {
+		return {ok = false}
+	}
+	kids: [65]syntax.Node_ID
+	call_count := check_children(nodes, id, kids[:])
+	if call_count < 0 {
+		return {ok = false}
+	}
+	callee, callee_ok := check_at(nodes, kids[0])
+	if !callee_ok {
+		return {ok = false}
+	}
+	arguments: [GENERIC_CALL_ARGS]syntax.Node_ID
+	argument_count := 0
+	if call_count == 2 {
+		list, list_ok := check_at(nodes, kids[1])
+		if !list_ok || list.kind != .Argument_List {
+			return {ok = false}
+		}
+		argument_count = check_children(nodes, kids[1], arguments[:])
+		if argument_count < 0 || argument_count > GENERIC_CALL_ARGS {
+			return {ok = false}
+		}
+	}
+	call_arguments, args_outcome := check_expand_call_args(state, nodes, arguments[:argument_count], scratch)
+	defer if call_arguments != nil {
+		delete(call_arguments, state.allocator)
+	}
+	switch args_outcome {
+	case .Deferred:
+		return {deferred = true, ok = true}
+	case .Skipped:
+		return {ok = false}
+	case .Ready:
+	}
+	call_text, call_ok := check_node_text(state, node)
+	if !call_ok {
+		return {ok = false}
+	}
+	if count == 1 {
+		// One surviving generic member: the concrete direct path
+		// cannot take it, so run the real generic path.
+		if gen_records[0] < 0 {
+			return {ok = false}
+		}
+		return finish_group_generic(state, node, text, gen_records[0], call_arguments, call_text, scratch)
+	}
+	// Trial length-free generics silently; lengthful ones stay
+	// blocked without trial.
+	for i in 0..<count {
+		if gen_records[i] < 0 {
+			continue
+		}
+		members[i].generic = trial_generic_member(state, node, text, state.generics[gen_records[i]], call_arguments, scratch)
+	}
+	answer, winner, generic, answer_diagnostics, answer_error := semantic.check_call_group(state.artifact, text, members[:count], call_arguments, node.span, callee.span, state.description, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	if answer_error == .Exhausted {
+		state.error = .Capacity
+		return {ok = false}
+	}
+	if generic >= 0 {
+		if !check_drain(state, answer_diagnostics) {
+			return {ok = false}
+		}
+		return finish_group_generic(state, node, text, gen_records[generic], call_arguments, call_text, scratch)
+	}
+	failed := answer_error != .None || check_error_reported(state, answer_diagnostics)
+	if !check_drain(state, answer_diagnostics) {
+		return {ok = false}
+	}
+	if failed {
+		return {spelling = call_text, poisoned = true, ok = true}
+	}
+	// Trial winners carry their procedure type exactly like direct
+	// calls so value lists fan out and void uses report through the
+	// shared machinery; failures stay poisoned without one.
+	if answer.type == 0 {
+		return {spelling = call_text, ok = true, call_proc = winner}
+	}
+	return {operand = answer, spelling = call_text, ok = true, call_proc = winner}
+}
+
+// Answers the file declaration index owning a symbol, or -1 when
+// no file declaration owns it.
+@(private="package")
+generic_decl_index :: proc(state: ^Check_State, found: semantic.Symbol_ID) -> int {
+	for i in 0..<len(state.symbols) {
+		if state.symbols[i] == found {
+			return i
+		}
+	}
+	return -1
+}
+
+// Answers one group declaration's routed member: exactly one
+// resolved member symbol in a legal (constant) declaration.
+// Anything else (undeclared groups, empty groups, several
+// members, unresolvable members, illegal positions) keeps the
+// existing unchecked call behavior.
+@(private="package")
+generic_group_member :: proc(state: ^Check_State, index: int) -> (member: semantic.Symbol_ID, single: bool) {
+	if index < 0 || index >= len(state.groups) {
+		return 0, false
+	}
+	group := state.groups[index]
+	if !group.set || !group.legal || len(group.members) != 1 || group.members[0] == 0 {
+		return 0, false
+	}
+	return group.members[0], true
+}
+
+// One `$N` array-length dependency: the expanded call-parameter
+// slot holding the `[0]` placeholder (or -1 for the result), the
+// expanded slot of the `$N` value parameter (or -1 when no
+// argument can bind, as with plain parameters and undeclared
+// names), the element type under the placeholder, the source text
+// of the element for bound goal spellings, and the length span
+// for instantiation diagnostics.
+Poly_Length :: struct {
+	slot:          int,
+	value_slot:    int,
+	elem:          semantic.Type_ID,
+	elem_spelling: string,
+	span:          source.Span,
+}
+
+// One outermost array length naming a `$` variable: the bound
+// identifier text, whether it carries a `$` marker, its span, and
+// the element type node for normal resolution.
+Length_Bound :: struct {
+	name: string,
+	poly: bool,
+	span: source.Span,
+	elem: syntax.Node_ID,
+}
+
+// How an array-length name resolves against earlier parameters:
+// a `$` value parameter binds, a plain parameter names its
+// runtime value, and anything else is not a parameter at all.
+Length_Site :: enum {
+	None,
+	Plain_Param,
+	Value_Param,
 }
 
 // Signature builder outcome: Record publishes a generic, Done ends
@@ -35,6 +1116,61 @@ Generic_Outcome :: enum {
 Poly_Site :: struct {
 	name: string,
 	span: source.Span,
+}
+
+// Collects `$` name declarations in parameter order for duplicate
+// detection and generic entry. Only `Name_List` markers count:
+// bounds, defaults, and types never declare. Returns false when
+// the walk overflows.
+@(private="package")
+generic_scan_names :: proc(state: ^Check_State, nodes: []syntax.Node, root: syntax.Node_ID, sites: []Poly_Site, found: ^int) -> bool {
+	list, list_ok := check_at(nodes, root)
+	if !list_ok || list.kind != .Parameter_List {
+		return true
+	}
+	kids: [64]syntax.Node_ID
+	count := check_children(nodes, root, kids[:])
+	if count < 0 || count > len(kids) {
+		return false
+	}
+	for i in 0..<count {
+		decl, decl_ok := check_at(nodes, kids[i])
+		if !decl_ok || decl.kind != .Parameter_Declaration {
+			continue
+		}
+		dkids: [16]syntax.Node_ID
+		dcount := check_children(nodes, kids[i], dkids[:])
+		if dcount < 0 || dcount > len(dkids) {
+			return false
+		}
+		for j in 0..<dcount {
+			names, names_ok := check_at(nodes, dkids[j])
+			if !names_ok || names.kind != .Name_List {
+				continue
+			}
+			nkids: [34]syntax.Node_ID
+			ncount := check_children(nodes, dkids[j], nkids[:])
+			if ncount < 0 || ncount > len(nkids) {
+				return false
+			}
+			for k in 0..<ncount {
+				named, named_ok := check_at(nodes, nkids[k])
+				if !named_ok || named.kind != .Polymorphic_Name {
+					continue
+				}
+				name, span, name_ok := generic_poly_name(state, nodes, nkids[k])
+				if !name_ok {
+					continue
+				}
+				if found^ >= len(sites) {
+					return false
+				}
+				sites[found^] = Poly_Site{name, span}
+				found^ += 1
+			}
+		}
+	}
+	return true
 }
 
 // Maximum `$` sites scanned in one signature. More declarations
@@ -114,6 +1250,33 @@ generic_report_redeclare :: proc(state: ^Check_State, name: string, span, prev_s
 Sig_Name :: struct {
 	text: string,
 	span: source.Span,
+	// Set when the name carries a `$` marker, declaring a
+	// compile-time value parameter such as `$N`.
+	poly: bool,
+}
+
+// Reads a `$` name's inner identifier text and span. Anything
+// outside the `$`-then-name shape fails.
+@(private="package")
+generic_poly_name :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax.Node_ID) -> (name: string, span: source.Span, ok: bool) {
+	kids: [4]syntax.Node_ID
+	count := check_children(nodes, id, kids[:])
+	if count != 2 {
+		return "", {}, false
+	}
+	marker, marker_ok := check_at(nodes, kids[0])
+	if !marker_ok || marker.kind != .Operator {
+		return "", {}, false
+	}
+	inner, inner_ok := check_at(nodes, kids[1])
+	if !inner_ok || inner.kind != .Name {
+		return "", {}, false
+	}
+	text, text_ok := check_node_text(state, inner)
+	if !text_ok || len(text) == 0 {
+		return "", {}, false
+	}
+	return text, inner.span, true
 }
 
 Sig_Param :: struct {
@@ -166,14 +1329,26 @@ generic_read_param :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax
 			}
 			for j in 0..<name_count {
 				name_node, name_ok := check_at(nodes, name_kids[j])
-				if !name_ok || name_node.kind != .Name {
+				if !name_ok {
 					return false
 				}
-				text, text_ok := check_node_text(state, name_node)
-				if !text_ok {
+				if name_node.kind == .Name {
+					text, text_ok := check_node_text(state, name_node)
+					if !text_ok {
+						return false
+					}
+					out_param.names[out_param.name_count] = Sig_Name{text = text, span = name_node.span}
+					out_param.name_count += 1
+					continue
+				}
+				if name_node.kind != .Polymorphic_Name {
 					return false
 				}
-				out_param.names[out_param.name_count] = Sig_Name{text, name_node.span}
+				poly_text, _, poly_ok := generic_poly_name(state, nodes, name_kids[j])
+				if !poly_ok {
+					return false
+				}
+				out_param.names[out_param.name_count] = Sig_Name{text = poly_text, span = name_node.span, poly = true}
 				out_param.name_count += 1
 			}
 		case .Operator:
@@ -357,12 +1532,260 @@ Resolve_Outcome :: enum {
 	Failed,
 }
 
+// Reads the outermost array length when it is a bare identifier
+// or a `$` name, answering the bound text, its marker, its span,
+// and the element type node. Decimal counts, complex bounds, and
+// anything outside the single-bound shape answer false for the
+// normal resolution path.
+@(private="package")
+generic_length_bound :: proc(state: ^Check_State, nodes: []syntax.Node, root: syntax.Node_ID) -> (bound: Length_Bound, ok: bool) {
+	root_node, root_ok := check_at(nodes, root)
+	if !root_ok || root_node.kind != .Array_Type {
+		return {}, false
+	}
+	kids: [8]syntax.Node_ID
+	count := check_children(nodes, root, kids[:])
+	if count < 0 {
+		return {}, false
+	}
+	params_node: syntax.Node_ID
+	elem: syntax.Node_ID
+	for i in 0..<count {
+		child, child_ok := check_at(nodes, kids[i])
+		if !child_ok {
+			return {}, false
+		}
+		#partial switch child.kind {
+		case .Type_Parameters:
+			if params_node != 0 {
+				return {}, false
+			}
+			params_node = kids[i]
+		case .Operator:
+		case:
+			if elem != 0 {
+				return {}, false
+			}
+			elem = kids[i]
+		}
+	}
+	if params_node == 0 || elem == 0 {
+		return {}, false
+	}
+	bound_kids: [8]syntax.Node_ID
+	bound_count := check_children(nodes, params_node, bound_kids[:])
+	if bound_count < 0 {
+		return {}, false
+	}
+	found := false
+	for i in 0..<bound_count {
+		child, child_ok := check_at(nodes, bound_kids[i])
+		if !child_ok {
+			return {}, false
+		}
+		#partial switch child.kind {
+		case .Operator:
+			continue
+		case .Identifier_Expression:
+			if found {
+				return {}, false
+			}
+			text, text_ok := check_node_text(state, child)
+			if !text_ok || len(text) == 0 {
+				return {}, false
+			}
+			bound = Length_Bound{name = text, span = child.span, elem = elem}
+			found = true
+		case .Polymorphic_Name, .Polymorphic_Type:
+			if found {
+				return {}, false
+			}
+			name, span, name_ok := generic_poly_name(state, nodes, bound_kids[i])
+			if !name_ok {
+				return {}, false
+			}
+			bound = Length_Bound{name = name, poly = true, span = span, elem = elem}
+			found = true
+		case:
+			return {}, false
+		}
+	}
+	if !found {
+		return {}, false
+	}
+	return bound, true
+}
+
+// Resolves an array-length name against the earlier parameters in
+// order: a `$` name declares a value parameter, a plain name a
+// runtime one. First match wins; later duplicates keep the first
+// binding the reference keeps.
+@(private="package")
+generic_length_site :: proc(info: ^Sig_Info, name: string, upto: int) -> (kind: Length_Site, param, name_index: int) {
+	for j in 0..<upto {
+		if j < 0 || j >= len(info.params) {
+			break
+		}
+		for k in 0..<info.params[j].name_count {
+			if info.params[j].names[k].text != name {
+				continue
+			}
+			if info.params[j].names[k].poly {
+				return .Value_Param, j, k
+			}
+			return .Plain_Param, j, k
+		}
+	}
+	return .None, -1, -1
+}
+
+// Reports whether one parameter declares a `$` value name.
+@(private="package")
+generic_param_is_poly :: proc(info: ^Sig_Info, index: int) -> bool {
+	if index < 0 || index >= len(info.params) {
+		return false
+	}
+	for k in 0..<info.params[index].name_count {
+		if info.params[index].names[k].poly {
+			return true
+		}
+	}
+	return false
+}
+
+// Reports whether a parameter type node is the bare `typeid`
+// identifier, marking a type parameter rather than a constant one.
+@(private="package")
+generic_type_is_typeid :: proc(state: ^Check_State, nodes: []syntax.Node, root: syntax.Node_ID) -> bool {
+	if root == 0 {
+		return false
+	}
+	node, node_ok := check_at(nodes, root)
+	if !node_ok || node.kind != .Identifier_Expression {
+		return false
+	}
+	text, text_ok := check_node_text(state, node)
+	return text_ok && text == "typeid"
+}
+
+// What one `$N` length use declares: normal resolution, a
+// bindable dependency, an unbindable dependency after reporting,
+// or a finished report without recording.
+Length_Action :: enum {
+	Resolve_Normal,
+	Record_Dep,
+	Record_Dead,
+	Done_Reported,
+}
+
+// One recorded `$N` length use within a signature: the bound, the
+// resolved element under the `[0]` placeholder, the element
+// spelling for bound goal spellings, and the value-parameter
+// position (-1 when no argument can bind).
+Length_Spec :: struct {
+	bound:         Length_Bound,
+	elem:          semantic.Type_ID,
+	elem_spelling: string,
+	n_param:       int,
+	n_name:        int,
+	set:           bool,
+}
+
+// Decides one `$N` length use against the signature: `$`-marked
+// bounds redeclare against the `$` name declarations, value
+// parameters record a dependency, plain parameters report the
+// runtime length and record an unbindable dependency, and anything
+// else reports the undeclared name and records one. Fresh `$`
+// bounds and type variables keep the normal path. Emissions drain
+// before returning; false leaves the generic path silently.
+@(private="package")
+generic_length_action :: proc(state: ^Check_State, info: ^Sig_Info, name_sites: []Poly_Site, sig_scope: semantic.Scope_ID, bound: Length_Bound, upto: int) -> (action: Length_Action, n_param, n_name: int, ok: bool) {
+	if bound.poly {
+		for site in name_sites {
+			if site.name != bound.name {
+				continue
+			}
+			if !generic_report_redeclare(state, bound.name, bound.span, site.span) {
+				return .Resolve_Normal, -1, -1, false
+			}
+			return .Done_Reported, -1, -1, true
+		}
+		return .Resolve_Normal, -1, -1, true
+	}
+	kind, param, name_index := generic_length_site(info, bound.name, upto)
+	switch kind {
+	case .Value_Param:
+		return .Record_Dep, param, name_index, true
+	case .Plain_Param:
+		found, poly_error := semantic.check_poly_length_count(bound.name, bound.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if poly_error == .Exhausted {
+			state.error = .Capacity
+			return .Resolve_Normal, -1, -1, false
+		}
+		if poly_error != .None {
+			state.error = .Artifact_Failure
+			return .Resolve_Normal, -1, -1, false
+		}
+		if !check_drain(state, found) {
+			return .Resolve_Normal, -1, -1, false
+		}
+		return .Record_Dead, -1, -1, true
+	case .None:
+	}
+	if generic_scope_has_poly(state, sig_scope, bound.name) {
+		return .Resolve_Normal, -1, -1, true
+	}
+	if !generic_report_undeclared(state, bound.name, bound.span) {
+		return .Resolve_Normal, -1, -1, false
+	}
+	return .Record_Dead, -1, -1, true
+}
+
+// Reports whether the signature scope already minted a `$` type
+// variable for a name, keeping type-variable lengths on the
+// normal path.
+@(private="package")
+generic_scope_has_poly :: proc(state: ^Check_State, scope: semantic.Scope_ID, name: string) -> bool {
+	key: [128]u8
+	if len(name) + 1 > len(key) {
+		return false
+	}
+	key[0] = '$'
+	copy(key[1:], name)
+	found, lookup_error := semantic.lookup_name(state.artifact, scope, string(key[:len(name) + 1]))
+	if lookup_error != .None || found == 0 {
+		return false
+	}
+	kind, kind_error := semantic.symbol_kind(state.artifact, found)
+	return kind_error == .None && kind == .Type_Name
+}
+
+// Resolves one recorded `$N` length's element and stores the `[0]`
+// placeholder pattern with its dependency spec. The element
+// outcome passes through: reported ends the declaration after
+// draining, anything else ends it silently.
+@(private="package")
+generic_record_length :: proc(state: ^Check_State, sig_scope: semantic.Scope_ID, nodes: []syntax.Node, bound: Length_Bound, minted: ^[dynamic]semantic.Type_ID, pattern: ^Resolve_Result, spec: ^Length_Spec, n_param, n_name: int, scratch: mem.Allocator) -> Resolve_Outcome {
+	elem_resolved, elem_outcome := generic_resolve_part(state, sig_scope, nodes, bound.elem, minted, scratch)
+	if elem_outcome != .Resolved {
+		return elem_outcome
+	}
+	placeholder, array_error := semantic.artifact_array(state.artifact, elem_resolved.pattern, 0)
+	if array_error != .None || placeholder == 0 {
+		state.error = .Artifact_Failure
+		return .Failed
+	}
+	pattern^ = Resolve_Result{pattern = placeholder, spelling = elem_resolved.spelling}
+	spec^ = Length_Spec{bound = bound, elem = elem_resolved.pattern, elem_spelling = elem_resolved.spelling, n_param = n_param, n_name = n_name, set = true}
+	return .Resolved
+}
+
 // Resolves one signature part in the shared `$` scope, collecting
 // minted variables. Undeclared names report at their span;
 // specializations and other failures end silently.
 @(private="package")
-generic_resolve_part :: proc(state: ^Check_State, scope: semantic.Scope_ID, nodes: []syntax.Node, root: syntax.Node_ID, minted: ^[dynamic]semantic.Type_ID) -> (resolved: Resolve_Result, outcome: Resolve_Outcome) {
-	pattern, resolve_error := resolve_pattern(state.artifact, scope, state.snapshot, nodes, root, minted)
+generic_resolve_part :: proc(state: ^Check_State, scope: semantic.Scope_ID, nodes: []syntax.Node, root: syntax.Node_ID, minted: ^[dynamic]semantic.Type_ID, scratch: mem.Allocator) -> (resolved: Resolve_Result, outcome: Resolve_Outcome) {
+	pattern, resolve_error := resolve_pattern(state.artifact, scope, state.snapshot, nodes, root, minted, state.description, scratch)
 	if resolve_error == .Undeclared_Name {
 		if !generic_report_undeclared(state, pattern.missing_name, pattern.missing_span) {
 			return {}, .Failed
@@ -425,6 +1848,8 @@ generic_declare :: proc(state: ^Check_State, index: int, root: syntax.Node_ID, s
 	}
 	site_buffer: [GENERIC_POLY_SITES]Poly_Site
 	site_count := 0
+	name_buffer: [GENERIC_POLY_SITES]Poly_Site
+	name_count := 0
 	nested := false
 	for i in 0..<type_count {
 		child, child_ok := check_at(nodes, type_kids[i])
@@ -439,8 +1864,13 @@ generic_declare :: proc(state: ^Check_State, index: int, root: syntax.Node_ID, s
 				return true, .Skipped
 			}
 		}
+		if child.kind == .Parameter_List {
+			if !generic_scan_names(state, nodes, type_kids[i], name_buffer[:], &name_count) {
+				return true, .Skipped
+			}
+		}
 	}
-	if site_count == 0 {
+	if site_count == 0 && name_count == 0 {
 		return check_proc_completion(state, index, proc_type, body, nodes, scratch)
 	}
 	if nested {
@@ -457,13 +1887,24 @@ generic_declare :: proc(state: ^Check_State, index: int, root: syntax.Node_ID, s
 			return true, .Checked
 		}
 	}
+	for i in 1..<name_count {
+		for j in 0..<i {
+			if name_buffer[i].name != name_buffer[j].name {
+				continue
+			}
+			if !generic_report_redeclare(state, name_buffer[i].name, name_buffer[i].span, name_buffer[j].span) {
+				return true, .Skipped
+			}
+			return true, .Checked
+		}
+	}
 	info: Sig_Info
 	if !generic_read_signature(state, nodes, proc_type, &info) {
 		return true, .Skipped
 	}
-	// Void, multi-result, and inferred-result shapes keep today's
-	// unchecked path; only one resolved result records.
-	if info.result_count != 1 {
+	// Multi-result shapes keep today's unchecked path; void and one
+	// resolved result record.
+	if info.result_count > 1 {
 		return true, .Skipped
 	}
 	sig_scope, scope_error := semantic.artifact_scope(state.artifact, state.scope, .Procedure)
@@ -481,12 +1922,63 @@ generic_declare :: proc(state: ^Check_State, index: int, root: syntax.Node_ID, s
 		delete(minted[:], state.allocator)
 	}
 	patterns: [32]Resolve_Result
+	length_specs: [32]Length_Spec
 	for i in 0..<info.param_count {
 		if info.params[i].types == 0 && info.params[i].default == 0 {
 			return true, .Skipped
 		}
+		if info.params[i].default != 0 && generic_param_is_poly(&info, i) {
+			is_type := generic_type_is_typeid(state, nodes, info.params[i].types)
+			span := source.Span{}
+			if is_type {
+				type_node, type_ok := check_at(nodes, info.params[i].types)
+				if !type_ok {
+					return true, .Skipped
+				}
+				span = type_node.span
+			} else {
+				default_node, default_ok := check_at(nodes, info.params[i].default)
+				if !default_ok {
+					return true, .Skipped
+				}
+				span = default_node.span
+			}
+			default_found, default_error := semantic.check_poly_param_default(is_type, span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+			if default_error == .Exhausted {
+				state.error = .Capacity
+				return true, .Skipped
+			}
+			if default_error != .None {
+				state.error = .Artifact_Failure
+				return true, .Skipped
+			}
+			if !check_drain(state, default_found) {
+				return true, .Skipped
+			}
+			return true, .Checked
+		}
 		if info.params[i].types != 0 {
-			resolved, outcome := generic_resolve_part(state, sig_scope, nodes, info.params[i].types, &minted)
+			bound, bound_ok := generic_length_bound(state, nodes, info.params[i].types)
+			if bound_ok {
+				action, n_param, n_name, action_ok := generic_length_action(state, &info, name_buffer[:name_count], sig_scope, bound, i)
+				if !action_ok {
+					return true, .Skipped
+				}
+				if action == .Done_Reported {
+					return true, .Checked
+				}
+				if action == .Record_Dep || action == .Record_Dead {
+					record_outcome := generic_record_length(state, sig_scope, nodes, bound, &minted, &patterns[i], &length_specs[i], n_param, n_name, scratch)
+					if record_outcome == .Reported {
+						return true, .Checked
+					}
+					if record_outcome == .Failed {
+						return true, .Skipped
+					}
+					continue
+				}
+			}
+			resolved, outcome := generic_resolve_part(state, sig_scope, nodes, info.params[i].types, &minted, scratch)
 			if outcome == .Reported {
 				return true, .Checked
 			}
@@ -496,31 +1988,62 @@ generic_declare :: proc(state: ^Check_State, index: int, root: syntax.Node_ID, s
 			patterns[i] = resolved
 		}
 	}
-	result_resolved, result_outcome := generic_resolve_part(state, sig_scope, nodes, info.result.types, &minted)
-	if result_outcome == .Reported {
-		return true, .Checked
+	result_resolved: Resolve_Result
+	result_spec: Length_Spec
+	result_is_length := false
+	result_bound, result_bound_ok := generic_length_bound(state, nodes, info.result.types)
+	if info.result_count == 0 {
+		result_bound_ok = false
 	}
-	if result_outcome == .Failed {
-		return true, .Skipped
+	if result_bound_ok {
+		result_action, result_n_param, result_n_name, result_action_ok := generic_length_action(state, &info, name_buffer[:name_count], sig_scope, result_bound, info.param_count)
+		if !result_action_ok {
+			return true, .Skipped
+		}
+		if result_action == .Done_Reported {
+			return true, .Checked
+		}
+		if result_action == .Record_Dep || result_action == .Record_Dead {
+			result_outcome := generic_record_length(state, sig_scope, nodes, result_bound, &minted, &result_resolved, &result_spec, result_n_param, result_n_name, scratch)
+			if result_outcome == .Reported {
+				return true, .Checked
+			}
+			if result_outcome == .Failed {
+				return true, .Skipped
+			}
+			result_is_length = true
+		}
 	}
-	result_node, result_node_ok := check_at(nodes, info.result.types)
-	if !result_node_ok {
-		return true, .Skipped
+	if !result_is_length && info.result_count == 1 {
+		resolved, outcome := generic_resolve_part(state, sig_scope, nodes, info.result.types, &minted, scratch)
+		if outcome == .Reported {
+			return true, .Checked
+		}
+		if outcome == .Failed {
+			return true, .Skipped
+		}
+		result_resolved = resolved
 	}
-	found_diagnostics, poly_error := semantic.check_poly_result(state.artifact, minted[:], result_resolved.pattern, result_node.span, {}, false, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
-	if poly_error == .Exhausted {
-		state.error = .Capacity
-		return true, .Skipped
-	}
-	if poly_error != .None {
-		state.error = .Artifact_Failure
-		return true, .Skipped
-	}
-	if !check_drain(state, found_diagnostics) {
-		return true, .Skipped
-	}
-	if found_diagnostics > 0 {
-		return true, .Checked
+	if info.result_count == 1 {
+		result_node, result_node_ok := check_at(nodes, info.result.types)
+		if !result_node_ok {
+			return true, .Skipped
+		}
+		found_diagnostics, poly_error := semantic.check_poly_result(state.artifact, minted[:], result_resolved.pattern, result_node.span, {}, false, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if poly_error == .Exhausted {
+			state.error = .Capacity
+			return true, .Skipped
+		}
+		if poly_error != .None {
+			state.error = .Artifact_Failure
+			return true, .Skipped
+		}
+		if !check_drain(state, found_diagnostics) {
+			return true, .Skipped
+		}
+		if found_diagnostics > 0 {
+			return true, .Checked
+		}
 	}
 	defaults: [32]semantic.Operand
 	for i in 0..<info.param_count {
@@ -562,6 +2085,29 @@ generic_declare :: proc(state: ^Check_State, index: int, root: syntax.Node_ID, s
 	defer if !call_params_done && call_params != nil {
 		delete(call_params, state.allocator)
 	}
+	length_total := 0
+	for i in 0..<info.param_count {
+		if length_specs[i].set {
+			length_total += info.params[i].name_count
+		}
+	}
+	if result_spec.set {
+		length_total += 1
+	}
+	lengths: []Poly_Length
+	if length_total > 0 {
+		lengths = make([]Poly_Length, length_total, state.allocator)
+		if lengths == nil {
+			state.error = .Capacity
+			return true, .Skipped
+		}
+	}
+	lengths_done := false
+	defer if !lengths_done && lengths != nil {
+		delete(lengths, state.allocator)
+	}
+	length_at := 0
+	bases: [32]int
 	slot := 0
 	for i in 0..<info.param_count {
 		pattern := patterns[i].pattern
@@ -571,6 +2117,7 @@ generic_declare :: proc(state: ^Check_State, index: int, root: syntax.Node_ID, s
 		if pattern == 0 {
 			return true, .Skipped
 		}
+		bases[i] = slot
 		for j in 0..<info.params[i].name_count {
 			_, symbol_error := semantic.artifact_symbol(state.artifact, info.params[i].names[j].text, params_scope, .Variable, pattern, false, info.params[i].names[j].span)
 			if symbol_error != .None {
@@ -602,17 +2149,39 @@ generic_declare :: proc(state: ^Check_State, index: int, root: syntax.Node_ID, s
 				default_span = default_span,
 				default_spelling = default_spelling,
 			}
+			if length_specs[i].set {
+				value_slot := -1
+				if length_specs[i].n_param >= 0 && length_specs[i].n_param < len(bases) {
+					value_slot = bases[length_specs[i].n_param] + length_specs[i].n_name
+				}
+				lengths[length_at] = Poly_Length{slot = slot, value_slot = value_slot, elem = length_specs[i].elem, elem_spelling = length_specs[i].elem_spelling, span = length_specs[i].bound.span}
+				length_at += 1
+			}
 			slot += 1
 		}
 	}
-	result_name := "result"
-	if info.result.name_count > 0 {
-		result_name = info.result.names[0].text
+	if result_spec.set {
+		value_slot := -1
+		if result_spec.n_param >= 0 && result_spec.n_param < len(bases) {
+			value_slot = bases[result_spec.n_param] + result_spec.n_name
+		}
+		lengths[length_at] = Poly_Length{slot = -1, value_slot = value_slot, elem = result_spec.elem, elem_spelling = result_spec.elem_spelling, span = result_spec.bound.span}
+		length_at += 1
 	}
-	_, result_symbol_error := semantic.artifact_symbol(state.artifact, result_name, results_scope, .Variable, result_resolved.pattern, false, result_node.span)
-	if result_symbol_error != .None {
-		state.error = .Artifact_Failure
-		return true, .Skipped
+	if info.result_count == 1 {
+		result_name := "result"
+		if info.result.name_count > 0 {
+			result_name = info.result.names[0].text
+		}
+		result_node, result_node_ok := check_at(nodes, info.result.types)
+		if !result_node_ok {
+			return true, .Skipped
+		}
+		_, result_symbol_error := semantic.artifact_symbol(state.artifact, result_name, results_scope, .Variable, result_resolved.pattern, false, result_node.span)
+		if result_symbol_error != .None {
+			state.error = .Artifact_Failure
+			return true, .Skipped
+		}
 	}
 	proc_id, proc_error := semantic.artifact_proc(state.artifact, params_scope, results_scope, info.convention)
 	if proc_error != .None {
@@ -623,10 +2192,186 @@ generic_declare :: proc(state: ^Check_State, index: int, root: syntax.Node_ID, s
 		state.error = .Artifact_Failure
 		return true, .Skipped
 	}
-	state.generics[index] = Generic_Sig{set = true, params = call_params, vars = minted[:], result = result_resolved.pattern, proc_type = proc_id, convention = info.convention}
+	state.generics[index] = Generic_Sig{set = true, params = call_params, vars = minted[:], result = result_resolved.pattern, proc_type = proc_id, convention = info.convention, lengths = lengths, scope = state.scope}
 	call_params_done = true
+	lengths_done = true
 	minted_done = true
 	return true, .Checked
+}
+
+// Maximum instantiated body walks per generic declaration.
+// Each unique instantiation walks once; recursive instantiations
+// with ever-growing types would otherwise walk forever (the
+// reference hangs on those), so the cap stops the declaration's
+// walks silently when full.
+GENERIC_INSTANTIATION_WALKS :: 16
+
+// One instantiation's substituted view for a body walk: concrete
+// slot patterns alongside the minted variables, with each
+// variable's inferred type (the variable itself when uninferred).
+// Length materialization already fixed `$N` counts inside the
+// patterns before substitution.
+Generic_Inst :: struct {
+	patterns:  []semantic.Type_ID,
+	variables: []semantic.Type_ID,
+}
+
+// Hashes one instantiation key over substituted slot patterns so
+// repeated calls share one walk. Collisions skip a walk silently,
+// keeping the fail-closed direction.
+@(private="package", require_results)
+generic_instantiation_key :: proc(patterns: []semantic.Type_ID) -> u64 {
+	key: u64 = 14695981039346656037
+	for pattern in patterns {
+		key = (key ~ u64(pattern)) * 1099511628211
+	}
+	key = (key ~ u64(len(patterns))) * 1099511628211
+	return key
+}
+
+// Reports whether a span already produced a body finding for the
+// declaration, so later instantiations keep first wording wins.
+@(private="package", require_results)
+generic_span_reported :: proc(record: ^Generic_Sig, span: source.Span) -> bool {
+	if record == nil {
+		return false
+	}
+	for i in 0..<record.reported_count {
+		if i < 0 || i >= len(record.reported) {
+			return true
+		}
+		if record.reported[i] == span {
+			return true
+		}
+	}
+	return false
+}
+
+// Walks one recorded generic's body for one call's instantiation,
+// inline at a successful call with evaluated arguments. Slot
+// patterns substitute with the call's inferred types over the
+// length-materialized parameters; uninferred variables keep their
+// identity and declare untyped through the existing blanking.
+// Declaration nodes borrow per-declaration scratch, so the
+// declaration value re-parses here into that same scratch; the
+// walker's own body buffer is untouched, and the caller's active
+// window restores after. The instantiation key goes up before
+// walking so recursion and call retries never re-walk; new body
+// spans join the record's reported set after, bounded by the same
+// cap. Findings drain at the instantiation site through the
+// walk's ordinary paths, ordered with everything else at the end.
+@(private="package")
+generic_walk_called :: proc(state: ^Check_State, index: int, mat_params: []semantic.Poly_Param, vars, inferred: []semantic.Type_ID, scratch: mem.Allocator) {
+	record := &state.generics[index]
+	if len(vars) != len(inferred) {
+		return
+	}
+	inst_patterns := make([]semantic.Type_ID, len(mat_params), scratch)
+	if len(mat_params) > 0 && inst_patterns == nil {
+		return
+	}
+	for param, i in mat_params {
+		substituted, subst_error := semantic.substitute_poly(state.artifact, param.pattern, vars, inferred, 0)
+		if subst_error != .None {
+			return
+		}
+		inst_patterns[i] = substituted
+	}
+	inst_variables := make([]semantic.Type_ID, len(vars), scratch)
+	if len(vars) > 0 && inst_variables == nil {
+		return
+	}
+	for variable, i in vars {
+		if inferred[i] != 0 {
+			inst_variables[i] = inferred[i]
+		} else {
+			inst_variables[i] = variable
+		}
+	}
+	key := generic_instantiation_key(inst_patterns)
+	for i in 0..<record.walked_count {
+		if i < 0 || i >= len(record.walked) {
+			return
+		}
+		if record.walked[i] == key {
+			return
+		}
+	}
+	if record.walked_count < 0 || record.walked_count >= len(record.walked) {
+		return
+	}
+	record.walked[record.walked_count] = key
+	record.walked_count += 1
+	before := state.msg_used
+	saved_active := state.active
+	saved_error := state.error
+	saved_record := state.generic_record
+	root, parse_ok := check_clean_parse(state, state.decls[index].value_range)
+	if !parse_ok {
+		state.active = saved_active
+		state.error = saved_error
+		return
+	}
+	// Twin of the declaration scan above: the re-parsed value is
+	// the same procedure expression, so the same shape answers
+	// the signature and body nodes. Anything else keeps the
+	// unchecked path without findings.
+	root_node, root_ok := check_at(state.active, root)
+	if !root_ok || root_node.kind != .Procedure_Expression {
+		state.active = saved_active
+		return
+	}
+	kids: [4]syntax.Node_ID
+	count := check_children(state.active, root, kids[:])
+	if count < 0 {
+		state.active = saved_active
+		return
+	}
+	proc_type: syntax.Node_ID
+	body: syntax.Node_ID
+	for i in 0..<count {
+		child, child_ok := check_at(state.active, kids[i])
+		if !child_ok {
+			state.active = saved_active
+			return
+		}
+		if child.kind == .Procedure_Type {
+			if proc_type != 0 {
+				state.active = saved_active
+				return
+			}
+			proc_type = kids[i]
+		} else if child.kind == .Region {
+			if body != 0 {
+				state.active = saved_active
+				return
+			}
+			body = kids[i]
+		}
+	}
+	if proc_type == 0 || body == 0 {
+		state.active = saved_active
+		return
+	}
+	inst := Generic_Inst{patterns = inst_patterns, variables = inst_variables}
+	state.generic_record = record
+	check_proc_body_walk(state, state.decls[index].name, record.scope, false, proc_type, body, state.active, scratch, index, inst)
+	state.generic_record = saved_record
+	state.active = saved_active
+	for i in before..<state.msg_used {
+		if i < 0 || i >= len(state.messages) {
+			break
+		}
+		span := state.messages[i].primary
+		if generic_span_reported(record, span) {
+			continue
+		}
+		if record.reported_count < 0 || record.reported_count >= len(record.reported) {
+			break
+		}
+		record.reported[record.reported_count] = span
+		record.reported_count += 1
+	}
 }
 
 // Maximum call arguments expanded in one generic call. More
@@ -677,6 +2422,64 @@ Call_Args_Outcome :: enum {
 	Skipped,
 }
 
+// Whether a call argument expression is addressable for the
+// address-taking hint: a variable identifier, or a parenthesized,
+// selector, index, or dereference chain bottoming at one, with no
+// constant or call result at the leaf and no procedure parameter
+// or loop variable at the root. Calls, operators, literals, and
+// constants answer false without failing; unexpected shapes fail
+// closed the same way. Only the leaf value's constness is visible
+// here, so exotic constant-base chains stay approximate.
+@(private="package", require_results)
+check_arg_addressable :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax.Node_ID, value: Check_Value) -> bool {
+	current := id
+	for _ in 0..=32 {
+		node, node_ok := check_at(nodes, current)
+		if !node_ok {
+			return false
+		}
+		#partial switch node.kind {
+		case .Selector_Expression:
+			kids: [3]syntax.Node_ID
+			if check_children(nodes, current, kids[:]) != 3 {
+				return false
+			}
+			current = kids[0]
+		case .Index_Expression, .Dereference_Expression:
+			kids: [2]syntax.Node_ID
+			if check_children(nodes, current, kids[:]) != 2 {
+				return false
+			}
+			current = kids[0]
+		case .Parenthesized_Expression:
+			kids: [1]syntax.Node_ID
+			if check_children(nodes, current, kids[:]) != 1 {
+				return false
+			}
+			current = kids[0]
+		case .Identifier_Expression:
+			if value.operand.constant != 0 || value.call_proc != 0 {
+				return false
+			}
+			text, text_ok := check_node_text(state, node)
+			if !text_ok || len(text) == 0 {
+				return false
+			}
+			found, lookup_error := semantic.lookup_name(state.artifact, state.scope, text)
+			if lookup_error != .None || found == 0 {
+				return false
+			}
+			if mark, marked := state.unaddressable[found]; marked && mark != .None {
+				return false
+			}
+			return true
+		case:
+			return false
+		}
+	}
+	return false
+}
+
 // Evaluates one call expression's arguments in order with per-node
 // spans, spellings, and folds, fanning positional multi-result
 // calls out per result. Named arguments span the whole `name =
@@ -699,6 +2502,7 @@ check_expand_call_args :: proc(state: ^Check_State, nodes: []syntax.Node, argume
 	folded: [GENERIC_CALL_ARGS]string
 	target_spans: [GENERIC_CALL_ARGS]source.Span
 	arg_spans: [GENERIC_CALL_ARGS]source.Span
+	targets: [GENERIC_CALL_ARGS]syntax.Node_ID
 	for i in 0..<len(arguments) {
 		name := ""
 		target: syntax.Node_ID
@@ -720,6 +2524,19 @@ check_expand_call_args :: proc(state: ^Check_State, nodes: []syntax.Node, argume
 		spelling, spelling_ok := check_node_text(state, target_node)
 		if !spelling_ok {
 			return nil, .Skipped
+		}
+		// Bare postfix-`^` dereferences report at the caret
+		// operator so the appended-`&` suggestion reads against
+		// it; every other shape keeps the whole argument span.
+		report_span := target_node.span
+		if target_node.kind == .Dereference_Expression {
+			shape: [2]syntax.Node_ID
+			if check_children(nodes, target, shape[:]) == 2 {
+				operator_node, operator_ok := check_at(nodes, shape[1])
+				if operator_ok && operator_node.kind == .Operator {
+					report_span = operator_node.span
+				}
+			}
 		}
 		live := value.folded
 		if len(live) > 0 {
@@ -752,8 +2569,9 @@ check_expand_call_args :: proc(state: ^Check_State, nodes: []syntax.Node, argume
 		names[i] = name
 		spellings[i] = spelling
 		folded[i] = live
-		target_spans[i] = target_node.span
+		target_spans[i] = report_span
 		arg_spans[i] = arg_node.span
+		targets[i] = target
 	}
 	total := 0
 	for i in 0..<len(arguments) {
@@ -771,7 +2589,7 @@ check_expand_call_args :: proc(state: ^Check_State, nodes: []syntax.Node, argume
 	at := 0
 	for i in 0..<len(arguments) {
 		if len(names[i]) != 0 {
-			expanded_list[at] = semantic.Call_Argument{name = names[i], value = values[i].operand, spelling = spellings[i], span = target_spans[i], folded = folded[i], arg_span = arg_spans[i], poisoned = !values[i].ok || values[i].poisoned || values[i].gated}
+			expanded_list[at] = semantic.Call_Argument{name = names[i], value = values[i].operand, spelling = spellings[i], span = target_spans[i], folded = folded[i], arg_span = arg_spans[i], poisoned = !values[i].ok || values[i].poisoned || values[i].gated, addressable = check_arg_addressable(state, nodes, targets[i], values[i]), invalid_text = call_invalid_text(spellings[i], values[i].invalid_text, values[i].is_type)}
 			at += 1
 			continue
 		}
@@ -784,6 +2602,10 @@ check_expand_call_args :: proc(state: ^Check_State, nodes: []syntax.Node, argume
 			}
 			return nil, .Skipped
 		}
+		// Later argument evaluations reuse the volatile
+		// digit/string buffers, so expand the scratch-stable
+		// copy taken above instead of the value's live alias.
+		values[i].folded = folded[i]
 		filled, fill_ok := check_expand_value(state, values[i], target_spans[i], true, scratch, entries)
 		if !fill_ok || filled != width {
 			if expanded_list != nil {
@@ -791,12 +2613,299 @@ check_expand_call_args :: proc(state: ^Check_State, nodes: []syntax.Node, argume
 			}
 			return nil, .Skipped
 		}
+		// Fanned-out entries never vouch addressability; the
+		// shape walk stays bounded and allocation-free. Single
+		// values keep the argument source spelling so
+		// parenthesized shapes suggest against their parens.
+		addressable := filled == 1 && check_arg_addressable(state, nodes, targets[i], values[i])
 		for j in 0..<filled {
-			expanded_list[at] = semantic.Call_Argument{value = entries[j].operand, spelling = entries[j].spelling, folded = entries[j].folded, span = target_spans[i], arg_span = target_spans[i], poisoned = entries[j].poisoned}
+			entry_spelling := entries[j].spelling
+			if filled == 1 {
+				entry_spelling = spellings[i]
+			}
+			expanded_list[at] = semantic.Call_Argument{value = entries[j].operand, spelling = entry_spelling, folded = entries[j].folded, span = target_spans[i], arg_span = target_spans[i], poisoned = entries[j].poisoned, addressable = addressable, invalid_text = call_invalid_text(entry_spelling, entries[j].invalid_text, entries[j].is_type)}
 			at += 1
 		}
 	}
 	return expanded_list, .Ready
+}
+
+// Answers one call argument's invalid-type rendering: a type name
+// passed as a value reports the assign-a-type shape at the call.
+@(private="package", require_results)
+call_invalid_text :: proc(spelling, invalid: string, is_type: bool) -> string {
+	if is_type && len(invalid) == 0 {
+		return spelling
+	}
+	return invalid
+}
+
+// Renders `[<count>]<element>` goal spellings into the caller's
+// buffer: at most 20 digits plus brackets, so short buffers fail.
+@(private="package")
+generic_length_spelling :: proc(count: u64, elem: string, out: []u8) -> (string, bool) {
+	width := 1
+	scaled := count
+	for scaled >= 10 {
+		width += 1
+		scaled /= 10
+	}
+	if 2 + width + len(elem) > len(out) {
+		return "", false
+	}
+	out[0] = '['
+	rest := count
+	for i := width - 1; i >= 0; i -= 1 {
+		out[1 + i] = u8(rest % 10) + '0'
+		rest /= 10
+	}
+	at := 1 + width
+	at += copy(out[at:], "]")
+	at += copy(out[at:], elem)
+	return string(out[:at]), true
+}
+
+// Binds one `$N` value slot to its call argument for length
+// reading. Exactly one clean binding judges: the positional
+// argument at the slot index with no matching name, or one named
+// argument with no positional occupant. Anything else stays
+// missing: duplicates report through the arity checker while the
+// length falls back, matching the reference unbound goals.
+@(private="package")
+generic_length_arg :: proc(call_arguments: []semantic.Call_Argument, params: []semantic.Poly_Param, slot: int) -> int {
+	if slot < 0 || slot >= len(params) {
+		return -1
+	}
+	name := params[slot].name
+	position := 0
+	positional := -1
+	for arg, index in call_arguments {
+		if arg.name != "" {
+			continue
+		}
+		if position == slot {
+			positional = index
+		}
+		position += 1
+	}
+	named := -1
+	named_count := 0
+	for arg, index in call_arguments {
+		if arg.name == "" {
+			continue
+		}
+		if arg.name == name {
+			named = index
+			named_count += 1
+		}
+	}
+	if positional >= 0 {
+		if named_count > 0 {
+			return -1
+		}
+		return positional
+	}
+	if named_count != 1 {
+		return -1
+	}
+	return named
+}
+
+// Judges one `$N` value slot from the call arguments. Missing and
+// poisoned arguments stay absent for the arity checker, and query
+// failures do the same; only classified integers judge further.
+// Absent judgments answer Bound with a zero count the caller
+// never reads.
+@(private="package")
+generic_judge_length :: proc(state: ^Check_State, call_arguments: []semantic.Call_Argument, params: []semantic.Poly_Param, slot: int) -> (count: u64, status: semantic.Poly_Length_Status, present: bool, arg: int) {
+	target := generic_length_arg(call_arguments, params, slot)
+	if target < 0 || target >= len(call_arguments) || call_arguments[target].poisoned {
+		return 0, .Bound, false, -1
+	}
+	value_count, value_status, length_error := semantic.poly_length_value(state.artifact, call_arguments[target].value, state.description)
+	if length_error != .None {
+		return 0, .Bound, false, -1
+	}
+	return value_count, value_status, true, target
+}
+
+// Reports one judged length and drains before returning: bound
+// counts stay silent while constness reports at the argument and
+// every other shape reports at the declaring length.
+@(private="package")
+generic_report_length :: proc(state: ^Check_State, dep: Poly_Length, status: semantic.Poly_Length_Status, arg: semantic.Call_Argument) -> (diagnostics: int, ok: bool) {
+	switch status {
+	case .Bound:
+		return 0, true
+	case .Not_Constant:
+		found, poly_error := semantic.check_poly_const_arg(arg.spelling, arg.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if poly_error == .Exhausted {
+			state.error = .Capacity
+			return 0, false
+		}
+		if poly_error != .None {
+			state.error = .Artifact_Failure
+			return 0, false
+		}
+		if !check_drain(state, found) {
+			return 0, false
+		}
+		return found, true
+	case .Not_Integer:
+		// Non-constant arguments stay silent here: their conversion
+		// already fails loudly, and the reference skips length
+		// validation for them.
+		if arg.value.constant == 0 {
+			return 0, true
+		}
+		found, poly_error := semantic.check_poly_length_count("", dep.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if poly_error == .Exhausted {
+			state.error = .Capacity
+			return 0, false
+		}
+		if poly_error != .None {
+			state.error = .Artifact_Failure
+			return 0, false
+		}
+		if !check_drain(state, found) {
+			return 0, false
+		}
+		return found, true
+	case .Negative:
+		text := arg.folded
+		if len(text) == 0 {
+			text = arg.spelling
+		}
+		found, poly_error := semantic.check_poly_length_bound(true, text, dep.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if poly_error == .Exhausted {
+			state.error = .Capacity
+			return 0, false
+		}
+		if poly_error != .None {
+			state.error = .Artifact_Failure
+			return 0, false
+		}
+		if !check_drain(state, found) {
+			return 0, false
+		}
+		return found, true
+	case .Too_Large:
+		text := arg.folded
+		if len(text) == 0 {
+			text = arg.spelling
+		}
+		found, poly_error := semantic.check_poly_length_bound(false, text, dep.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if poly_error == .Exhausted {
+			state.error = .Capacity
+			return 0, false
+		}
+		if poly_error != .None {
+			state.error = .Artifact_Failure
+			return 0, false
+		}
+		if !check_drain(state, found) {
+			return 0, false
+		}
+		return found, true
+	}
+	return 0, true
+}
+
+// Instantiates one dependency to its `[V]element` goal with the
+// composed spelling, or to `[0]` for anything unbound. Failures
+// abort the call path.
+@(private="package")
+generic_place_length :: proc(state: ^Check_State, answered: ^semantic.Type_ID, made: []semantic.Poly_Param, dep: Poly_Length, count: u64, scratch: mem.Allocator) -> bool {
+	goal, goal_error := semantic.artifact_array(state.artifact, dep.elem, count)
+	if goal_error != .None || goal == 0 {
+		state.error = .Artifact_Failure
+		return false
+	}
+	if dep.slot < 0 {
+		answered^ = goal
+		return true
+	}
+	if dep.slot >= len(made) {
+		state.error = .Artifact_Failure
+		return false
+	}
+	buf := make([]u8, 2 + 20 + len(dep.elem_spelling), scratch)
+	if buf == nil {
+		state.error = .Capacity
+		return false
+	}
+	spelling, spelling_ok := generic_length_spelling(count, dep.elem_spelling, buf)
+	if !spelling_ok {
+		state.error = .Capacity
+		return false
+	}
+	made[dep.slot].pattern = goal
+	made[dep.slot].spelling = spelling
+	made[dep.slot].length_bound = true
+	return true
+}
+
+// Materializes `$N` length goals for one generic call: copies the
+// recorded parameters, judges each value slot once from its
+// argument, and instantiates every dependency to its bound goal
+// with a `[0]` fallback for anything unbound. Non-constant
+// integers report constness at the argument, non-integers,
+// negatives, and overflows report at the declaring length, and
+// every finding drains before the call checker reuses the wire.
+// Records without dependencies answer their stored patterns with
+// no work.
+@(private="package")
+generic_materialize_lengths :: proc(state: ^Check_State, record: Generic_Sig, call_arguments: []semantic.Call_Argument, scratch: mem.Allocator) -> (params: []semantic.Poly_Param, result: semantic.Type_ID, diagnostics: int, ok: bool) {
+	if len(record.lengths) == 0 {
+		return record.params, record.result, 0, true
+	}
+	made := make([]semantic.Poly_Param, len(record.params), scratch)
+	if len(record.params) > 0 && made == nil {
+		state.error = .Capacity
+		return nil, 0, 0, false
+	}
+	copy(made, record.params)
+	judged := make([]bool, len(made), scratch)
+	counts := make([]u64, len(made), scratch)
+	kinds := make([]semantic.Poly_Length_Status, len(made), scratch)
+	present := make([]bool, len(made), scratch)
+	args := make([]int, len(made), scratch)
+	if len(made) > 0 && (judged == nil || counts == nil || present == nil || kinds == nil || args == nil) {
+		state.error = .Capacity
+		return nil, 0, 0, false
+	}
+	answered := record.result
+	reported := 0
+	for dep in record.lengths {
+		count := u64(0)
+		slot := dep.value_slot
+		if slot >= 0 && slot < len(made) {
+			if !judged[slot] {
+				judged[slot] = true
+				counts[slot], kinds[slot], present[slot], args[slot] = generic_judge_length(state, call_arguments, made, slot)
+			}
+			if present[slot] {
+				arg := args[slot]
+				if arg < 0 || arg >= len(call_arguments) {
+					state.error = .Artifact_Failure
+					return nil, 0, 0, false
+				}
+				count = counts[slot]
+				if kinds[slot] != .Bound {
+					found, report_ok := generic_report_length(state, dep, kinds[slot], call_arguments[arg])
+					if !report_ok {
+						return nil, 0, 0, false
+					}
+					reported += found
+					count = 0
+				}
+			}
+		}
+		if !generic_place_length(state, &answered, made, dep, count, scratch) {
+			return nil, 0, 0, false
+		}
+	}
+	return made, answered, reported, true
 }
 
 // Checks one call expression against a recorded generic: resolves
@@ -822,11 +2931,44 @@ check_generic_call :: proc(state: ^Check_State, node: syntax.Node, id: syntax.No
 	if !text_ok || len(text) == 0 {
 		return {ok = false}
 	}
+	// The `typeid_of` builtin never declares: it answers the typeid
+	// of its single type argument through its own checker.
+	if text == "typeid_of" {
+		return check_typeid_of_call(state, node, id, scratch)
+	}
 	found, lookup_error := semantic.lookup_name(state.artifact, state.scope, text)
 	if lookup_error == .Unresolved || (lookup_error == .None && found == 0) {
-		// Unresolvable callees keep the unchecked path: silent
-		// skip, no findings.
-		return {ok = false}
+		// A missed callee spelling a builtin type converts its
+		// single argument through the shared cast checker; anything
+		// else reports through the ordinary use entry below.
+		resolver := Resolver{artifact = state.artifact}
+		if builtin, builtin_ok := resolve_builtin(&resolver, text); builtin_ok {
+			return check_conversion_call(state, node, id, builtin, scratch)
+		}
+		// All file-level names record before checking, and body
+		// locals declare before use, so a missed callee can never
+		// resolve on a later pass: report through the ordinary use
+		// entry at the callee span and conclude poisoned, matching
+		// identifier uses. Forward-declared names are found (though
+		// untyped) and keep the deferral path below.
+		used, use_diagnostics, use_error := semantic.check_use(state.artifact, state.scope, text, callee.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		_ = used
+		if use_error == .Exhausted {
+			state.error = .Capacity
+			return {ok = false}
+		}
+		if use_error != .None {
+			state.error = .Artifact_Failure
+			return {ok = false}
+		}
+		if !check_drain(state, use_diagnostics) {
+			return {ok = false}
+		}
+		call_text, call_ok := check_node_text(state, node)
+		if !call_ok {
+			return {ok = false}
+		}
+		return Check_Value{spelling = call_text, poisoned = true, ok = true}
 	}
 	if lookup_error != .None {
 		state.error = .Artifact_Failure
@@ -837,20 +2979,32 @@ check_generic_call :: proc(state: ^Check_State, node: syntax.Node, id: syntax.No
 		state.error = .Artifact_Failure
 		return {ok = false}
 	}
+	index := generic_decl_index(state, found)
 	if symbol_type == 0 {
-		return {deferred = true, ok = true}
-	}
-	index := -1
-	for i in 0..<len(state.symbols) {
-		if state.symbols[i] == found {
-			index = i
-			break
+		// Untyped callees are forward references, except
+		// single-member procedure groups, which route to the
+		// member and check through the normal paths below under
+		// the group name. Multi-member groups check through
+		// overload trials; anything else defers as before.
+		if member, single := generic_group_member(state, index); single {
+			member_type, member_error := semantic.symbol_type(state.artifact, member)
+			if member_error != .None {
+				state.error = .Artifact_Failure
+				return {ok = false}
+			}
+			if member_type == 0 {
+				return {deferred = true, ok = true}
+			}
+			found = member
+			symbol_type = member_type
+			index = generic_decl_index(state, found)
+		} else {
+			return check_group_call(state, node, id, text, index, scratch)
 		}
 	}
 	if index < 0 || !state.generics[index].set {
-		return check_direct_call(state, node, id, text, symbol_type, scratch)
+		return check_direct_call(state, node, id, text, found, symbol_type, scratch)
 	}
-	record := state.generics[index]
 	arguments: [GENERIC_CALL_ARGS]syntax.Node_ID
 	argument_count := 0
 	if count == 2 {
@@ -878,23 +3032,7 @@ check_generic_call :: proc(state: ^Check_State, node: syntax.Node, id: syntax.No
 	if !call_ok {
 		return {ok = false}
 	}
-	answer, answer_diagnostics, answer_error := semantic.check_poly_call(state.artifact, text, record.params, record.vars, record.result, nil, call_arguments, node.span, state.description, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
-	if answer_error == .Exhausted {
-		state.error = .Capacity
-		return {ok = false}
-	}
-	failed := answer_error != .None || check_error_reported(state, answer_diagnostics)
-	if !check_drain(state, answer_diagnostics) {
-		return {ok = false}
-	}
-	if failed {
-		return {spelling = call_text, poisoned = true, ok = true}
-	}
-	folded := ""
-	if answer.constant != 0 {
-		folded = check_folded(state, answer.constant)
-	}
-	return {operand = answer, spelling = call_text, folded = folded, ok = true}
+	return finish_group_generic(state, node, text, index, call_arguments, call_text, scratch)
 }
 
 // Checks one call expression against a concrete procedure type:
@@ -902,12 +3040,16 @@ check_generic_call :: proc(state: ^Check_State, node: syntax.Node, id: syntax.No
 // Void calls answer with no operand and multi-result calls with
 // the first result, both carrying the callee type so value lists
 // can fan out per result; findings poison the value instead, which
-// still expands. Non-procedure, polymorphic, and otherwise
-// uncountable callees keep the unchecked path.
+// still expands. Non-procedure callees report through the callee
+// path below; polymorphic and otherwise uncountable callees keep
+// the unchecked path.
 @(private="package")
-check_direct_call :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node_ID, name: string, symbol_type: semantic.Type_ID, scratch: mem.Allocator) -> Check_Value {
+check_direct_call :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node_ID, name: string, found: semantic.Symbol_ID, symbol_type: semantic.Type_ID, scratch: mem.Allocator) -> Check_Value {
 	nodes := state.active
 	results, count_error := semantic.proc_result_count(state.artifact, symbol_type)
+	if count_error == .Invalid_Kind {
+		return check_non_proc_call(state, node, id, name, found, symbol_type, scratch)
+	}
 	if count_error != .None {
 		return {ok = false}
 	}
@@ -961,9 +3103,281 @@ check_direct_call :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Nod
 	return {operand = answer, spelling = call_text, ok = true, call_proc = symbol_type}
 }
 
+// Reports one call whose callee resolved to a non-procedure type:
+// type names convert through the shared conversion path and
+// procedure groups still trial, so groups keep the unchecked path,
+// as do untracked callees. Anything else reports at the callee span
+// and concludes poisoned. Callee findings dominate, so arguments
+// never expand on the diagnostic path.
+@(private="package")
+check_non_proc_call :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node_ID, name: string, found: semantic.Symbol_ID, symbol_type: semantic.Type_ID, scratch: mem.Allocator) -> Check_Value {
+	if found == 0 {
+		return {ok = false}
+	}
+	kind, kind_error := semantic.symbol_kind(state.artifact, found)
+	if kind_error != .None {
+		state.error = .Artifact_Failure
+		return {ok = false}
+	}
+	if kind == .Procedure_Group {
+		return {ok = false}
+	}
+	if kind == .Type_Name {
+		// Polymorphic variables have no conversion domain: they
+		// keep the unchecked path they always had.
+		canonical, canonical_error := semantic.type_identity(state.artifact, symbol_type)
+		if canonical_error != .None {
+			state.error = .Artifact_Failure
+			return {ok = false}
+		}
+		if canonical != 0 {
+			info, info_error := semantic.type_info(state.artifact, canonical)
+			if info_error != .None {
+				state.error = .Artifact_Failure
+				return {ok = false}
+			}
+			if info.kind == .Poly {
+				return {ok = false}
+			}
+		}
+		return check_conversion_call(state, node, id, symbol_type, scratch)
+	}
+	span := node.span
+	kids: [4]syntax.Node_ID
+	if check_children(state.active, id, kids[:]) >= 1 {
+		if callee_node, callee_ok := check_at(state.active, kids[0]); callee_ok {
+			span = callee_node.span
+		}
+	}
+	constant: semantic.Constant_ID = 0
+	if stored, stored_ok := state.const_values[found]; stored_ok && stored.type == 0 {
+		constant = stored.constant
+	}
+	call_text, call_ok := check_node_text(state, node)
+	if !call_ok {
+		return {ok = false}
+	}
+	reported, call_error := semantic.check_call_callee(state.artifact, name, symbol_type, constant, span, state.description, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	if call_error == .Exhausted {
+		state.error = .Capacity
+		return {ok = false}
+	}
+	if call_error != .None {
+		state.error = .Artifact_Failure
+		return {ok = false}
+	}
+	if !check_drain(state, reported) {
+		return {ok = false}
+	}
+	return {spelling = call_text, poisoned = true, ok = true}
+}
+
+// Checks one conversion call `T(v)` where the callee resolved to
+// a builtin type (missed lookup) or a non-procedure type name:
+// missing and extra arguments report at the whole call without
+// evaluating anything, mixed positional and named arguments report
+// at the first divergent argument the same way, and a lone
+// `field = value` reports at the whole call before its value still
+// evaluates for follow-on findings. A single positional value
+// evaluates, gates void and multi-result calls at the value span,
+// and converts through the shared cast checker, answering the goal
+// type with any folded constant. Argument lists longer than the
+// batch cap still count as too many either way.
+@(private="package")
+check_conversion_call :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node_ID, goal: semantic.Type_ID, scratch: mem.Allocator) -> Check_Value {
+	nodes := state.active
+	kids: [4]syntax.Node_ID
+	count := check_children(nodes, id, kids[:])
+	if count < 1 || count > 2 {
+		return {ok = false}
+	}
+	arguments: [GENERIC_CALL_ARGS]syntax.Node_ID
+	argument_count := 0
+	if count == 2 {
+		list, list_ok := check_at(nodes, kids[1])
+		if !list_ok || list.kind != .Argument_List {
+			return {ok = false}
+		}
+		argument_count = check_children(nodes, kids[1], arguments[:])
+		if argument_count < 0 || argument_count > GENERIC_CALL_ARGS {
+			return {ok = false}
+		}
+	}
+	arg_names: [GENERIC_CALL_ARGS]string
+	targets: [GENERIC_CALL_ARGS]syntax.Node_ID
+	for i in 0..<argument_count {
+		if !generic_read_argument(state, nodes, arguments[i], &arg_names[i], &targets[i]) {
+			return {ok = false}
+		}
+	}
+	call_text, call_ok := check_node_text(state, node)
+	if !call_ok {
+		return {ok = false}
+	}
+	if argument_count >= 2 {
+		first_named := len(arg_names[0]) != 0
+		for i in 1..<argument_count {
+			if (len(arg_names[i]) != 0) != first_named {
+				arg_node, arg_ok := check_at(nodes, arguments[i])
+				if !arg_ok {
+					return {ok = false}
+				}
+				reported, arity_error := semantic.check_conversion_arity(state.artifact, goal, .Mixture, arg_node.span, state.description, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+				if !check_reported(state, reported, arity_error) {
+					return {ok = false}
+				}
+				return Check_Value{spelling = call_text, poisoned = true, ok = true}
+			}
+		}
+		reported, arity_error := semantic.check_conversion_arity(state.artifact, goal, .Too_Many, node.span, state.description, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if !check_reported(state, reported, arity_error) {
+			return {ok = false}
+		}
+		return Check_Value{spelling = call_text, poisoned = true, ok = true}
+	}
+	if argument_count == 0 {
+		reported, arity_error := semantic.check_conversion_arity(state.artifact, goal, .Missing, node.span, state.description, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if !check_reported(state, reported, arity_error) {
+			return {ok = false}
+		}
+		return Check_Value{spelling = call_text, poisoned = true, ok = true}
+	}
+	target_node, target_ok := check_at(nodes, targets[0])
+	if !target_ok {
+		return {ok = false}
+	}
+	// A lone `field = value` reports at the whole call, then its
+	// value still evaluates and converts for follow-on findings;
+	// the arity finding dominates the answer either way.
+	named := len(arg_names[0]) != 0
+	if named {
+		reported, arity_error := semantic.check_conversion_arity(state.artifact, goal, .Named_Field, node.span, state.description, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if !check_reported(state, reported, arity_error) {
+			return {ok = false}
+		}
+	}
+	value := check_eval(state, targets[0], scratch)
+	if state.error != .None {
+		return {ok = false}
+	}
+	if value.deferred {
+		return {deferred = true, ok = true}
+	}
+	if !value.ok || value.poisoned {
+		return Check_Value{spelling = call_text, poisoned = true, ok = true}
+	}
+	// Void and multi-result calls gate at the value span: voids take
+	// the compound value-use shape here, not the call-argument one.
+	if value.call_proc != 0 && !value.gated && len(value.spelling) > 0 {
+		yielded, yield_ok := check_call_result_count(state, value.call_proc)
+		if !yield_ok {
+			return {ok = false}
+		}
+		if yielded == 0 {
+			reported, void_error := semantic.check_void_compound_use(state.artifact, target_node.span, value.spelling, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+			if !check_reported(state, reported, void_error) {
+				return {ok = false}
+			}
+			return Check_Value{spelling = call_text, poisoned = true, ok = true}
+		}
+		if yielded > 1 {
+			if !check_report_multi_use(state, target_node.span, value.spelling, yielded) {
+				return {ok = false}
+			}
+			return Check_Value{spelling = call_text, poisoned = true, ok = true}
+		}
+	}
+	spelling, spelling_ok := check_node_text(state, target_node)
+	if !spelling_ok {
+		return {ok = false}
+	}
+	result, found, cast_error := semantic.check_cast(state.artifact, goal, value.operand, spelling, target_node.span, state.description, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	if !check_reported(state, found, cast_error) {
+		return {ok = false}
+	}
+	if named || check_error_reported(state, found) {
+		return Check_Value{spelling = call_text, poisoned = true, ok = true}
+	}
+	return Check_Value{operand = result, spelling = call_text, folded = check_folded(state, result.constant), ok = true}
+}
+
+// Checks one `typeid_of(T)` call: arities other than one report at
+// the call-end point, the argument evaluates, and type answers
+// conclude cleanly with the typeid type while every other argument
+// reports the expected-type shape at the argument span. Failed
+// arguments propagate their poison; tool failures stop the call
+// silently.
+@(private="package")
+check_typeid_of_call :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node_ID, scratch: mem.Allocator) -> Check_Value {
+	nodes := state.active
+	kids: [4]syntax.Node_ID
+	count := check_children(nodes, id, kids[:])
+	if count < 1 || count > 2 {
+		return {ok = false}
+	}
+	arguments: [GENERIC_CALL_ARGS]syntax.Node_ID
+	argument_count := 0
+	if count == 2 {
+		list, list_ok := check_at(nodes, kids[1])
+		if !list_ok || list.kind != .Argument_List {
+			return {ok = false}
+		}
+		argument_count = check_children(nodes, kids[1], arguments[:])
+		if argument_count < 0 || argument_count > GENERIC_CALL_ARGS {
+			return {ok = false}
+		}
+	}
+	call_text, call_ok := check_node_text(state, node)
+	if !call_ok {
+		return {ok = false}
+	}
+	if argument_count != 1 {
+		// The reference points arities at the closing parenthesis
+		// byte, not the exclusive call end.
+		if node.span.end == 0 {
+			return {ok = false}
+		}
+		point := source.Span{node.span.file, node.span.end - 1, node.span.end - 1}
+		arity_found, arity_error := semantic.check_typeid_of_arity(argument_count, point, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if !check_reported(state, arity_found, arity_error) {
+			return {ok = false}
+		}
+		return Check_Value{spelling = call_text, poisoned = true, ok = true}
+	}
+	target_node, target_ok := check_at(nodes, arguments[0])
+	if !target_ok {
+		return {ok = false}
+	}
+	value := check_eval(state, arguments[0], scratch)
+	if state.error != .None {
+		return {ok = false}
+	}
+	if value.deferred {
+		return {deferred = true, ok = true}
+	}
+	if !value.ok || value.poisoned {
+		return Check_Value{spelling = call_text, poisoned = true, ok = true}
+	}
+	if !value.is_type {
+		expected_found, expected_error := semantic.check_typeid_of_expected(target_node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if !check_reported(state, expected_found, expected_error) {
+			return {ok = false}
+		}
+		return Check_Value{spelling = call_text, poisoned = true, ok = true}
+	}
+	typeid_type, typeid_error := semantic.artifact_type(state.artifact, .Typeid)
+	if typeid_error != .None || typeid_type == 0 {
+		state.error = .Artifact_Failure
+		return {ok = false}
+	}
+	return Check_Value{operand = {type = typeid_type}, spelling = call_text, ok = true}
+}
+
 // Gates one indirect call's callee expression: void and
 // multi-result callees report at the callee span, and the outer
-// call never runs. Anything else keeps the unchecked path.
+// call never runs. Non-procedure callees report the callee shape
+// there too; procedures, type values, and otherwise uncountable
+// callees keep the unchecked path.
 @(private="package")
 check_indirect_call :: proc(state: ^Check_State, node: syntax.Node, callee: syntax.Node_ID, scratch: mem.Allocator) -> Check_Value {
 	nodes := state.active
@@ -981,6 +3395,39 @@ check_indirect_call :: proc(state: ^Check_State, node: syntax.Node, callee: synt
 	if !check_gate_call_value(state, &value, callee_node.span) {
 		return {ok = false}
 	}
-	return {ok = false}
+	operand := value.operand
+	if len(value.invalid_text) > 0 || (operand.type == 0 && operand.constant == 0) {
+		return {ok = false}
+	}
+	if operand.type != 0 {
+		_, count_error := semantic.proc_result_count(state.artifact, operand.type)
+		if count_error != .Invalid_Kind {
+			return {ok = false}
+		}
+	}
+	callee_text := value.spelling
+	if text, text_ok := check_node_text(state, callee_node); text_ok && len(text) > 0 {
+		callee_text = text
+	}
+	if len(callee_text) == 0 {
+		return {ok = false}
+	}
+	call_text, call_ok := check_node_text(state, node)
+	if !call_ok {
+		return {ok = false}
+	}
+	reported, call_error := semantic.check_call_callee(state.artifact, callee_text, operand.type, operand.constant, callee_node.span, state.description, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	if call_error == .Exhausted {
+		state.error = .Capacity
+		return {ok = false}
+	}
+	if call_error != .None {
+		state.error = .Artifact_Failure
+		return {ok = false}
+	}
+	if !check_drain(state, reported) {
+		return {ok = false}
+	}
+	return {spelling = call_text, poisoned = true, ok = true}
 }
 

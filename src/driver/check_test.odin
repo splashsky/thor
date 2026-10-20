@@ -16,10 +16,13 @@ check_case :: struct {
 	nodes:    [512]syntax.Node,
 	digits:   [512]u8,
 	strings:  [512]u8,
-	raw:      [128]lexer.Token,
-	input:    [128]parser.Input_Token,
-	outline:  [128]syntax.Node,
-	scratch:  [128]syntax.Token_Index,
+	// Wide member lists (sixty-five enum members run past
+	// one hundred fifty tokens) need headroom here; node
+	// buffers stay small since outlines hold declarations.
+	raw:      [256]lexer.Token,
+	input:    [256]parser.Input_Token,
+	outline:  [512]syntax.Node,
+	scratch:  [512]syntax.Token_Index,
 	probe:    [128]diagnostic.Message,
 }
 
@@ -85,6 +88,726 @@ typed_mismatch_reports_conversion :: proc(t: ^testing.T) {
 	testing.expect_value(t, c.messages[0].message, "Cannot convert '\"s\"' to 'int' from 'untyped string', got \"s\"")
 	testing.expect_value(t, c.messages[0].primary.start, u64(23))
 	testing.expect_value(t, c.messages[0].primary.end, u64(26))
+}
+
+@(test)
+binary_mixed_string_poisons :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmix_a :: proc(a: i32) -> i32 {\nreturn a\n}\nmain :: proc() {\na := mix_a(3)\nb := a + \"s\"\n_ = b\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM009")
+	testing.expect_value(t, c.messages[0].message, "Cannot convert '\"s\"' to 'i32' from 'untyped string', got \"s\"")
+}
+
+@(test)
+body_binary_untyped_left_span :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\n\t_ = 1 + \"s\";\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM009")
+	testing.expect_value(t, c.messages[0].message, "Cannot convert untyped value '1' to 'untyped string' from 'untyped integer'")
+	testing.expect_value(t, c.messages[0].primary.start, u64(35))
+	testing.expect_value(t, c.messages[0].primary.end, u64(36))
+}
+
+@(test)
+body_binary_typed_goal_span :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\ns: string : \"a\";\nmain :: proc() {\n\t_ = s + 7;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM009")
+	testing.expect_value(t, c.messages[0].message, "Cannot convert '7' to 'string' from 'untyped integer', got 7")
+	testing.expect_value(t, c.messages[0].primary.start, u64(56))
+	testing.expect_value(t, c.messages[0].primary.end, u64(57))
+}
+
+@(test)
+body_binary_int_overflow_span :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\n\tx: u8 = 1;\n\t_ = x + 300;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM009")
+	testing.expect_value(t, c.messages[0].message, "Cannot convert numeric value '300' from '300' to 'u8' from 'untyped integer'")
+	testing.expect_value(t, len(c.messages[0].notes), 1)
+	testing.expect_value(t, c.messages[0].notes[0], "\tThe maximum value that can be represented by 'u8' is '255'")
+	testing.expect_value(t, c.messages[0].primary.start, u64(51))
+	testing.expect_value(t, c.messages[0].primary.end, u64(54))
+}
+
+@(test)
+body_binary_fraction_truncates_span :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\n\tx: i8 = 1;\n\t_ = x + 1.5;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM009")
+	testing.expect_value(t, c.messages[0].message, "'1.5' truncated to 'i8', got 3.0/2")
+	testing.expect_value(t, c.messages[0].primary.start, u64(51))
+	testing.expect_value(t, c.messages[0].primary.end, u64(54))
+}
+
+@(test)
+body_compare_mismatch_span :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\ns: string : \"a\";\nmain :: proc() {\n\tx: int = 1;\n\t_ = s == x;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM009")
+	testing.expect_value(t, c.messages[0].message, "Cannot compare expression. Mismatched types 'string' and 'int'.")
+	testing.expect_value(t, c.messages[0].primary.start, u64(65))
+	testing.expect_value(t, c.messages[0].primary.end, u64(71))
+}
+
+@(test)
+body_compare_unordered_span :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\n\tb, c: bool;\n\t_ = b < c;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM009")
+	testing.expect_value(t, c.messages[0].message, "Cannot compare expression. Operator '<' not defined between the types 'bool' and 'bool'.")
+	testing.expect_value(t, c.messages[0].primary.start, u64(48))
+	testing.expect_value(t, c.messages[0].primary.end, u64(53))
+}
+
+@(test)
+body_compare_nil_both_span :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\n\t_ = nil == nil;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM009")
+	testing.expect_value(t, c.messages[0].message, "Cannot compare expression. Type 'untyped nil' is not simply comparable, so operator '==' is not defined for it.")
+	testing.expect_value(t, c.messages[0].primary.start, u64(35))
+	testing.expect_value(t, c.messages[0].primary.end, u64(45))
+}
+
+@(test)
+body_compare_nilable_equality_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nValue :: union {int, string};\nmain :: proc() {\n\tp: ^int = nil;\n\ts: []int = nil;\n\tm: map[string]int = nil;\n\tE :: enum {A, B};\n\te: E = .A;\n\tc: Value = nil;\n\t_ = p == nil;\n\t_ = nil != s;\n\t_ = m == nil;\n\t_ = e != nil;\n\t_ = c == nil;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+body_compare_nil_convert_span :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\n\ti := 3;\n\t_ = i == nil;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM009")
+	testing.expect_value(t, c.messages[0].message, "Cannot convert untyped value 'nil' to 'int' from 'untyped nil'")
+	testing.expect_value(t, c.messages[0].primary.start, u64(49))
+	testing.expect_value(t, c.messages[0].primary.end, u64(52))
+}
+
+@(test)
+body_compare_nil_convert_left_span :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\n\ti := 3;\n\t_ = nil == i;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM009")
+	testing.expect_value(t, c.messages[0].message, "Cannot convert untyped value 'nil' to 'int' from 'untyped nil'")
+	testing.expect_value(t, c.messages[0].primary.start, u64(44))
+	testing.expect_value(t, c.messages[0].primary.end, u64(47))
+}
+
+@(test)
+body_compare_nil_ordered_names_nil_span :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\n\tp: ^int = nil;\n\t_ = p < nil;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM009")
+	testing.expect_value(t, c.messages[0].message, "Cannot compare expression. Type 'untyped nil' is not simply comparable, so operator '<' is not defined for it.")
+	testing.expect_value(t, c.messages[0].primary.start, u64(51))
+	testing.expect_value(t, c.messages[0].primary.end, u64(58))
+}
+
+@(test)
+body_compare_nil_ordered_names_goal_span :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\n\ts: []int = nil;\n\t_ = s < nil;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM009")
+	testing.expect_value(t, c.messages[0].message, "Cannot compare expression. Type '[]int' is not simply comparable, so operator '<' is not defined for it.")
+	testing.expect_value(t, c.messages[0].primary.start, u64(52))
+	testing.expect_value(t, c.messages[0].primary.end, u64(59))
+}
+
+@(test)
+body_compare_nil_ordered_map_names_goal_span :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\n\tm: map[string]int = nil;\n\t_ = m >= nil;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM009")
+	testing.expect_value(t, c.messages[0].message, "Cannot compare expression. Type 'map[string]int' is not simply comparable, so operator '>=' is not defined for it.")
+	testing.expect_value(t, c.messages[0].primary.start, u64(61))
+	testing.expect_value(t, c.messages[0].primary.end, u64(69))
+}
+
+@(test)
+body_compare_nil_ordered_nil_left_span :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\n\ts: []int = nil;\n\t_ = nil < s;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM009")
+	testing.expect_value(t, c.messages[0].message, "Cannot compare expression. Type 'untyped nil' is not simply comparable, so operator '<' is not defined for it.")
+	testing.expect_value(t, c.messages[0].primary.start, u64(52))
+	testing.expect_value(t, c.messages[0].primary.end, u64(59))
+}
+
+@(test)
+body_compare_nil_ordered_convert_span :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\n\ti := 3;\n\t_ = i < nil;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM009")
+	testing.expect_value(t, c.messages[0].message, "Cannot convert untyped value 'nil' to 'int' from 'untyped nil'")
+	testing.expect_value(t, c.messages[0].primary.start, u64(48))
+	testing.expect_value(t, c.messages[0].primary.end, u64(51))
+}
+
+@(test)
+body_compare_nil_ordered_enum_union_span :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\n\tE :: enum {A, B};\n\te: E = .A;\n\t_ = e < nil;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM009")
+	testing.expect_value(t, c.messages[0].message, "Cannot compare expression. Type 'untyped nil' is not simply comparable, so operator '<' is not defined for it.")
+	testing.expect_value(t, c.messages[0].primary.start, u64(66))
+	testing.expect_value(t, c.messages[0].primary.end, u64(73))
+}
+
+@(test)
+body_compare_ptr_ordered_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\n\tp, q: ^int = nil, nil;\n\t_ = p < q;\n\t_ = q >= p;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+body_compare_slice_equality_span :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\n\ta, b: []int = nil, nil;\n\t_ = a == b;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM009")
+	testing.expect_value(t, c.messages[0].message, "Cannot compare expression. Type '[]int' is not simply comparable, so operator '==' is not defined for it.")
+	testing.expect_value(t, c.messages[0].primary.start, u64(60))
+	testing.expect_value(t, c.messages[0].primary.end, u64(66))
+}
+
+@(test)
+body_compare_struct_ordered_span :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nS :: struct{x: int};\nmain :: proc() {\n\ta, b: S = {}, {};\n\t_ = a < b;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM009")
+	testing.expect_value(t, c.messages[0].message, "Cannot compare expression. Operator '<' not defined between the types 'S' and 'S'.")
+	testing.expect_value(t, c.messages[0].primary.start, u64(75))
+	testing.expect_value(t, c.messages[0].primary.end, u64(80))
+}
+
+@(test)
+body_compare_union_ordered_span :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nValue :: union {int, string};\nmain :: proc() {\n\tc, d: Value = nil, nil;\n\t_ = c < d;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM009")
+	testing.expect_value(t, c.messages[0].message, "Cannot compare expression. Operator '<' not defined between the types 'Value' and 'Value'.")
+	testing.expect_value(t, c.messages[0].primary.start, u64(90))
+	testing.expect_value(t, c.messages[0].primary.end, u64(95))
+}
+
+@(test)
+body_compare_distinct_ordered_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nI :: distinct int;\nmain :: proc() {\n\ta, b: I = 1, 2;\n\t_ = a < b;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+body_proc_type_alias_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\n\tP :: proc(x: int);\n\tp: P = nil;\n\t_ = p == nil;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+body_proc_type_convert_span :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\n\tP :: proc(x: int);\n\tp: P = nil;\n\t_ = p == 1;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM009")
+	testing.expect_value(t, c.messages[0].message, "Cannot convert untyped value '1' to 'P' from 'untyped integer'")
+	testing.expect_value(t, c.messages[0].primary.start, u64(73))
+	testing.expect_value(t, c.messages[0].primary.end, u64(74))
+}
+
+@(test)
+body_proc_var_call_truncation_span :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\n\tP :: proc(x: int);\n\tp: P = nil;\n\tp(1.5);\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM015")
+	testing.expect_value(t, c.messages[0].message, "'1.5' truncated to 'int', got 3.0/2")
+	testing.expect_value(t, c.messages[0].primary.start, u64(66))
+	testing.expect_value(t, c.messages[0].primary.end, u64(69))
+}
+
+@(test)
+body_proc_same_signature_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\ng :: proc(x: int) {}\nh :: proc(x: int) {}\nmain :: proc() {\n\t_ = g == h;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+body_proc_convention_mismatch_span :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nP :: proc \"c\" (x: int);\nQ :: proc(x: int);\nmain :: proc() {\n\tp: P = nil;\n\tq: Q = nil;\n\t_ = p == q;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM009")
+	testing.expect_value(t, c.messages[0].message, "Cannot compare expression. Mismatched types 'P' and 'Q'.")
+	testing.expect_value(t, c.messages[0].primary.start, u64(104))
+	testing.expect_value(t, c.messages[0].primary.end, u64(110))
+}
+
+@(test)
+body_bit_set_convert_span :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nE :: enum { A, B }\nS :: bit_set[E]\nb: S\nd: S\nmain :: proc() {\n\t_ = b == 1;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM009")
+	testing.expect_value(t, c.messages[0].message, "Cannot convert untyped value '1' to 'bit_set[E]' from 'untyped integer'")
+	testing.expect_value(t, c.messages[0].primary.start, u64(85))
+	testing.expect_value(t, c.messages[0].primary.end, u64(86))
+}
+
+@(test)
+body_bit_set_backing_convert_span :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nE :: enum { A, B }\nS :: bit_set[E; u16]\nb: S\nmain :: proc() {\n\t_ = b == 1;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM009")
+	testing.expect_value(t, c.messages[0].message, "Cannot convert untyped value '1' to 'bit_set[E; u16]' from 'untyped integer'")
+	testing.expect_value(t, c.messages[0].primary.start, u64(85))
+	testing.expect_value(t, c.messages[0].primary.end, u64(86))
+}
+
+@(test)
+body_bit_set_mismatch_span :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nE :: enum { A, B }\nF :: enum { X, Y }\nS :: bit_set[E]\nT :: bit_set[F]\nb: S\nt: T\nmain :: proc() {\n\t_ = b == t;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM009")
+	testing.expect_value(t, c.messages[0].message, "Cannot compare expression. Mismatched types 'bit_set[E]' and 'bit_set[F]'.")
+	testing.expect_value(t, c.messages[0].primary.start, u64(115))
+	testing.expect_value(t, c.messages[0].primary.end, u64(121))
+}
+
+@(test)
+body_bit_set_same_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nE :: enum { A, B }\nS :: bit_set[E]\nb: S\nd: S\nmain :: proc() {\n\t_ = b == d;\n\t_ = b < d;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+body_bit_set_nil_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nE :: enum { A, B }\nS :: bit_set[E]\nb: S\nmain :: proc() {\n\t_ = b == nil;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+body_nil_add_convert_span :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\ni: int\nmain :: proc() {\n\t_ = i + nil;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM009")
+	testing.expect_value(t, c.messages[0].message, "Cannot convert untyped value 'nil' to 'int' from 'untyped nil'")
+	testing.expect_value(t, c.messages[0].primary.start, u64(46))
+	testing.expect_value(t, c.messages[0].primary.end, u64(49))
+}
+
+@(test)
+body_nil_add_mismatch_span :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\np: ^int\nmain :: proc() {\n\t_ = p + nil;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM009")
+	testing.expect_value(t, c.messages[0].message, "Mismatched types in binary expression 'p + nil' : '^int' vs 'untyped nil'")
+	testing.expect_value(t, c.messages[0].primary.start, u64(45))
+	testing.expect_value(t, c.messages[0].primary.end, u64(45))
+}
+
+@(test)
+body_nil_both_numeric_span :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\n\t_ = nil + nil;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM009")
+	testing.expect_value(t, c.messages[0].message, "Operator '+' is only allowed with numeric expressions")
+	testing.expect_value(t, c.messages[0].primary.start, u64(39))
+	testing.expect_value(t, c.messages[0].primary.end, u64(39))
+}
+
+@(test)
+body_nil_shift_count_span :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\ni: int\nmain :: proc() {\n\t_ = i << nil;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM009")
+	testing.expect_value(t, c.messages[0].message, "Cannot convert untyped value 'nil' to 'untyped integer' from 'untyped nil'")
+	testing.expect_value(t, c.messages[0].primary.start, u64(47))
+	testing.expect_value(t, c.messages[0].primary.end, u64(50))
+}
+
+@(test)
+body_nil_shift_base_span :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\ni: int\nmain :: proc() {\n\t_ = nil << i;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM009")
+	testing.expect_value(t, c.messages[0].message, "Shift amount 'i' must be an unsigned integer")
+	testing.expect_value(t, c.messages[0].primary.start, u64(49))
+	testing.expect_value(t, c.messages[0].primary.end, u64(50))
+}
+
+@(test)
+body_nil_neg_span :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\n\t_ = -nil;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM010")
+	testing.expect_value(t, c.messages[0].message, "Operator '-' is not allowed with 'nil'")
+	testing.expect_value(t, c.messages[0].primary.start, u64(35))
+	testing.expect_value(t, c.messages[0].primary.end, u64(35))
+}
+
+@(test)
+body_nil_address_span :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\n\t_ = &nil;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].message, "Cannot take the pointer address of 'nil'")
+	testing.expect_value(t, c.messages[0].primary.start, u64(35))
+	testing.expect_value(t, c.messages[0].primary.end, u64(35))
+}
+
+@(test)
+body_nil_not_span :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\n\t_ = !nil;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM009")
+	testing.expect_value(t, c.messages[0].message, "Operator '!' is only allowed on boolean expressions")
+	testing.expect_value(t, c.messages[0].primary.start, u64(35))
+	testing.expect_value(t, c.messages[0].primary.end, u64(35))
+}
+
+@(test)
+body_nil_complement_span :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\n\t_ = ~nil;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].message, "Operator '~' is only allowed with integers, booleans, or bit sets")
+	testing.expect_value(t, c.messages[0].primary.start, u64(35))
+	testing.expect_value(t, c.messages[0].primary.end, u64(35))
+}
+
+@(test)
+body_compare_nil_ordered_union_names_nil_span :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nValue :: union {int, string};\nmain :: proc() {\n\tc: Value = nil;\n\t_ = c < nil;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM009")
+	testing.expect_value(t, c.messages[0].message, "Cannot compare expression. Type 'untyped nil' is not simply comparable, so operator '<' is not defined for it.")
+	testing.expect_value(t, c.messages[0].primary.start, u64(82))
+	testing.expect_value(t, c.messages[0].primary.end, u64(89))
+}
+
+@(test)
+body_binary_mismatch_span :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\ns: string : \"a\";\nmain :: proc() {\n\tx: int = 1;\n\t_ = s % x;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM009")
+	testing.expect_value(t, c.messages[0].message, "Mismatched types in binary expression 's % x' : 'string' vs 'int'")
+	testing.expect_value(t, c.messages[0].primary.start, u64(67))
+	testing.expect_value(t, c.messages[0].primary.end, u64(67))
+}
+
+@(test)
+body_not_integer_suggests_span :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\n\tx: int = 5;\n\t_ = !x;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM009")
+	testing.expect_value(t, c.messages[0].message, "Operator '!' is only allowed on boolean expressions")
+	testing.expect_value(t, len(c.messages[0].notes), 3)
+	testing.expect_value(t, c.messages[0].notes[0], "\tSuggestion: Did you mean to do one of the following?")
+	testing.expect_value(t, c.messages[0].notes[1], "\t\t'x == 0'?")
+	testing.expect_value(t, c.messages[0].notes[2], "\t\tUse of the bitwise not operator '~'?")
+	testing.expect_value(t, c.messages[0].primary.start, u64(48))
+	testing.expect_value(t, c.messages[0].primary.end, u64(50))
+}
+
+@(test)
+body_aggregate_goal_names_nominal_span :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nS :: struct { x: int }\nmain :: proc() {\n\ts: S;\n\t_ = s + 1;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM009")
+	testing.expect_value(t, c.messages[0].message, "Cannot convert untyped value '1' to 'S' from 'untyped integer'")
+	testing.expect_value(t, c.messages[0].primary.start, u64(69))
+	testing.expect_value(t, c.messages[0].primary.end, u64(70))
+	compare: check_case
+	compare_result, compare_ok := check_source(t, &compare, "package main\nS :: struct { x: int }\nmain :: proc() {\n\ts: S;\n\tb: bool;\n\t_ = s == b;\n}\n")
+	if !compare_ok {
+		return
+	}
+	testing.expect_value(t, compare_result.error, Check_Error.None)
+	testing.expect_value(t, compare_result.diagnostics, 1)
+	testing.expect_value(t, compare.messages[0].code, "SEM009")
+	testing.expect_value(t, compare.messages[0].message, "Cannot compare expression. Mismatched types 'S' and 'bool'.")
+	testing.expect_value(t, compare.messages[0].primary.start, u64(75))
+	testing.expect_value(t, compare.messages[0].primary.end, u64(81))
+}
+
+@(test)
+body_declare_negative_unsigned_span :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\n\tx: u8 = -1;\n\t_ = x;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM016")
+	testing.expect_value(t, c.messages[0].message, "Cannot convert numeric value '-1' from '-1' to 'u8' from 'untyped integer'")
+	testing.expect_value(t, c.messages[0].notes[0], "\tA negative value cannot be represented by the unsigned integer type 'u8'")
+	testing.expect_value(t, c.messages[0].notes[1], "\tSuggestion: ~u8(0)")
+	testing.expect_value(t, c.messages[0].primary.start, u64(39))
+	testing.expect_value(t, c.messages[0].primary.end, u64(41))
+}
+
+@(test)
+body_switch_case_mismatch_span :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nK : int : 5;\nmain :: proc() {\n\ts: string;\n\tswitch s {\n\tcase K:\n\t\t_ = s;\n\t}\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM021")
+	testing.expect_value(t, c.messages[0].message, "Cannot compare expression. Mismatched types 'int' and 'string'.")
+	testing.expect_value(t, c.messages[0].primary.start, u64(73))
+	testing.expect_value(t, c.messages[0].primary.end, u64(74))
+}
+
+@(test)
+body_duplicate_params_report_once :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nfoo :: proc(x, x: int) {\n\t_ = x;\n}\nmain :: proc() {\n\tfoo(1, 2);\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM001")
+	testing.expect_value(t, c.messages[0].message, "Redeclaration of 'x' in this scope")
+	testing.expect_value(t, c.messages[0].primary.start, u64(28))
+	testing.expect_value(t, c.messages[0].primary.end, u64(28))
+}
+
+@(test)
+unary_string_operand_poisons :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\nb := -\"s\"\n_ = b\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM010")
+	testing.expect_value(t, c.messages[0].message, "Operator '-' is only allowed with numeric expressions")
 }
 
 @(test)
@@ -201,15 +924,20 @@ undeclared_types_report_once :: proc(t: ^testing.T) {
 }
 
 @(test)
-call_values_stay_unchecked :: proc(t: ^testing.T) {
+call_undeclared_callee_reports :: proc(t: ^testing.T) {
 	c: check_case
 	result, ok := check_source(t, &c, "package main\nx := foo()\n")
 	if !ok {
 		return
 	}
+	// A callee nothing declares can never resolve on a later pass,
+	// so it reports through the ordinary use entry instead of
+	// stalling silently, matching the reference.
 	testing.expect_value(t, result.error, Check_Error.None)
-	testing.expect_value(t, result.skipped, 1)
-	testing.expect_value(t, result.diagnostics, 0)
+	testing.expect_value(t, result.skipped, 0)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM025")
+	testing.expect_value(t, c.messages[0].message, "Undeclared name: foo")
 }
 
 @(test)
@@ -794,6 +1522,217 @@ body_cstyle_scopes_initializer :: proc(t: ^testing.T) {
 }
 
 @(test)
+body_range_induction_shadows_param :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nf :: proc(x: string) {\nfor x in 0..<3 {\n_ = undefined\n}\n}\n")
+	if !ok {
+		return
+	}
+	// The induction variable shadows the parameter, so the body
+	// still walks and the body finding reports at its own site.
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM025")
+	testing.expect_value(t, c.messages[0].message, "Undeclared name: undefined")
+	testing.expect_value(t, c.messages[0].primary.start, u64(57))
+	testing.expect_value(t, c.messages[0].primary.end, u64(66))
+}
+
+@(test)
+body_range_duplicate_induction_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\nfor x, x in 0..<3 {\n_ = x\n}\n}\n")
+	if !ok {
+		return
+	}
+	// Both induction names declare in the header scope, so the
+	// duplicate reports a same-scope redeclaration at the later
+	// name, matching the reference.
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM001")
+	testing.expect_value(t, c.messages[0].message, "Redeclaration of 'x' in this scope")
+	testing.expect_value(t, c.messages[0].primary.start, u64(37))
+	testing.expect_value(t, c.messages[0].primary.end, u64(37))
+}
+
+@(test)
+body_bare_block_walks :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\n{\n_ = undefined\n}\n}\n")
+	if !ok {
+		return
+	}
+	// A bare block walks like any other block scope, so findings
+	// inside it report at their own sites.
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM025")
+	testing.expect_value(t, c.messages[0].message, "Undeclared name: undefined")
+	testing.expect_value(t, c.messages[0].primary.start, u64(36))
+	testing.expect_value(t, c.messages[0].primary.end, u64(45))
+}
+
+@(test)
+body_for_post_only_walks :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\nk := 0\nfor ; ; k += 1 {\n_ = undefined\nbreak\n}\n_ = k\n}\n")
+	if !ok {
+		return
+	}
+	// A post clause without an initializer or condition still
+	// walks, so the body finding reports at its own site.
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM025")
+	testing.expect_value(t, c.messages[0].message, "Undeclared name: undefined")
+	testing.expect_value(t, c.messages[0].primary.start, u64(58))
+	testing.expect_value(t, c.messages[0].primary.end, u64(67))
+}
+
+@(test)
+body_const_hides_block_variable :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\nv := 1\nC :: v\n_ = C\n}\n")
+	if !ok {
+		return
+	}
+	// Constants evaluate before block variables, so a same-block
+	// variable stays undeclared in a constant value.
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM025")
+	testing.expect_value(t, c.messages[0].message, "Undeclared name: v")
+	testing.expect_value(t, c.messages[0].primary.start, u64(42))
+	testing.expect_value(t, c.messages[0].primary.end, u64(43))
+}
+
+@(test)
+body_const_skips_to_outer_binding :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\nv :: 100\n{\nv := 1\nC :: v\n_ = C\n}\n_ = v\n}\n")
+	if !ok {
+		return
+	}
+	// The hidden inner variable falls through to the outer
+	// constant, so the constant value checks clean.
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+body_const_invalid_use_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\nC :: nosuch\nD :: C\n_, _ = C, D\n}\n")
+	if !ok {
+		return
+	}
+	// Using a concluded-but-invalid constant concludes invalid
+	// instead of deferring, reporting at the use.
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 2)
+	testing.expect_value(t, c.messages[0].code, "SEM025")
+	testing.expect_value(t, c.messages[0].message, "Undeclared name: nosuch")
+	testing.expect_value(t, c.messages[1].code, "SEM016")
+	testing.expect_value(t, c.messages[1].message, "Invalid declaration value 'C'")
+}
+
+@(test)
+body_const_proc_value_stays_visible :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\nf :: proc(x: int) -> int {\nreturn x\n}\nE :: f\n_ = E(1)\n}\n")
+	if !ok {
+		return
+	}
+	// A concluded `::` name is a constant even when its value is
+	// a procedure, so later constant values keep seeing it.
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+body_const_paren_followon_unwraps :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\nx :: (1 + undefined)\n_ = x\n}\n")
+	if !ok {
+		return
+	}
+	// Parentheses are transparent to evaluation, so the
+	// invalid-declaration follow-on locates the inner value.
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 2)
+	testing.expect_value(t, c.messages[0].code, "SEM016")
+	testing.expect_value(t, c.messages[0].message, "Invalid declaration value '1 + undefined'")
+	testing.expect_value(t, c.messages[0].primary.start, u64(36))
+	testing.expect_value(t, c.messages[0].primary.end, u64(49))
+	testing.expect_value(t, c.messages[1].code, "SEM025")
+	testing.expect_value(t, c.messages[1].message, "Undeclared name: undefined")
+}
+
+@(test)
+body_const_paren_notconst_unwraps :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nfoo :: proc(s: int) {\nC :: (s + 1)\n_ = C\n}\nmain :: proc() {\nfoo(1)\n}\n")
+	if !ok {
+		return
+	}
+	// The not-a-constant diagnostic locates the inner value too.
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM016")
+	testing.expect_value(t, c.messages[0].message, "'s + 1' is not a compile-time known constant")
+	testing.expect_value(t, c.messages[0].primary.start, u64(41))
+	testing.expect_value(t, c.messages[0].primary.end, u64(46))
+}
+
+@(test)
+body_const_alias_declares :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\nx :: int\ny: x = 1\n_ = y\n}\n")
+	if !ok {
+		return
+	}
+	// A constant value that resolves as a type declares a type
+	// alias instead of evaluating a value.
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+body_const_alias_result_shadow :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nfoo :: proc() -> (res: int) {\nres :: int\nreturn 1\n}\nmain :: proc() {\n_ = foo()\n}\n")
+	if !ok {
+		return
+	}
+	// The alias still reports the direct-shadow shape at the
+	// name and never declares, so later uses see the result.
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM030")
+	testing.expect_value(t, c.messages[0].message, "Direct shadowing of the named return value 'res' in this scope")
+	testing.expect_value(t, c.messages[0].primary.start, u64(43))
+	testing.expect_value(t, c.messages[0].primary.end, u64(43))
+}
+
+@(test)
+body_const_trailing_concat_whole :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nfoo :: proc(s: string) {\nC :: \"x\" + s\n_ = C\n}\nmain :: proc() {\nfoo(\"a\")\n}\n")
+	if !ok {
+		return
+	}
+	// A constant leading side locates the whole binary with no
+	// invalid-declaration follow-on.
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM009")
+	testing.expect_value(t, c.messages[0].message, "String concatenation is only allowed with constant strings")
+	testing.expect_value(t, c.messages[0].primary.start, u64(43))
+	testing.expect_value(t, c.messages[0].primary.end, u64(50))
+}
+
+@(test)
 body_for_bad_condition_reports :: proc(t: ^testing.T) {
 	c: check_case
 	result, ok := check_source(t, &c, "package main\nf :: proc() {\nfor 1 {\n}\n}\n")
@@ -978,6 +1917,8 @@ body_type_switch_unhandled_reports :: proc(t: ^testing.T) {
 	testing.expect_value(t, result.diagnostics, 1)
 	testing.expect_value(t, c.messages[0].code, "SEM021")
 	testing.expect_value(t, c.messages[0].message, "Unhandled switch case: string")
+	testing.expect_value(t, c.messages[0].primary.start, u64(64))
+	testing.expect_value(t, c.messages[0].primary.end, u64(64))
 }
 
 @(test)
@@ -1828,6 +2769,242 @@ body_enum_declare_clean :: proc(t: ^testing.T) {
 }
 
 @(test)
+body_nested_forward_proc_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\np := foo()\n_ = p\nfoo :: proc() -> int {\nreturn 7\n}\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+body_forward_const_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\np := C\n_ = p\nC :: 7\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+body_shadow_const_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nC := \"outer\"\nmain :: proc() {\np := C\n_ = p\n_ = C\nC :: 7\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+body_var_use_before_decl_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\np := x\n_ = p\nx := 1\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM025")
+	testing.expect_value(t, c.messages[0].message, "Undeclared name: x")
+}
+
+@(test)
+body_sig_undeclared_param_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nfoo :: proc(x: zzz) {\ny := qqq\n_, _ = x, y\n}\nmain :: proc() {\nfoo(1)\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 3)
+	testing.expect_value(t, c.messages[0].code, "SEM025")
+	testing.expect_value(t, c.messages[0].message, "Undeclared name: zzz")
+	testing.expect_value(t, c.messages[1].code, "SEM025")
+	testing.expect_value(t, c.messages[1].message, "Undeclared name: qqq")
+	testing.expect_value(t, c.messages[2].code, "SEM015")
+	testing.expect_value(t, c.messages[2].message, "Cannot assign value '1' of type 'untyped integer' to 'invalid type' in a procedure argument")
+}
+
+@(test)
+body_sig_undeclared_result_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nfoo :: proc() -> zzz {\nreturn 1\n}\nmain :: proc() {\nfoo()\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 2)
+	testing.expect_value(t, c.messages[0].code, "SEM025")
+	testing.expect_value(t, c.messages[0].message, "Undeclared name: zzz")
+	testing.expect_value(t, c.messages[1].code, "SEM018")
+	testing.expect_value(t, c.messages[1].message, "Cannot assign value '1' of type 'untyped integer' to 'invalid type' in return statement")
+}
+
+@(test)
+body_forward_param_type_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nFoo :: struct { n: int }\nfoo :: proc(x: Foo) {\n_ = x\n}\nmain :: proc() {\nf: Foo = {n = 1}\nfoo(f)\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+body_recursion_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nfact :: proc(n: int) -> int {\nif n <= 1 {\nreturn 1\n}\nreturn n * fact(n - 1)\n}\nmain :: proc() {\n_ = fact(5)\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+body_stub_use_counts_for_arity :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nfoo :: proc(x: zzz) {\n_, _ = x\n}\nmain :: proc() {\n}\n")
+	if !ok {
+		return
+	}
+	// A stubbed name counts as a value instead of deferring the
+	// statement, so the arity check fires around the finding.
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 2)
+	testing.expect_value(t, c.messages[0].code, "SEM025")
+	testing.expect_value(t, c.messages[0].message, "Undeclared name: zzz")
+	testing.expect_value(t, c.messages[1].code, "SEM016")
+	testing.expect_value(t, c.messages[1].message, "Assignment count mismatch '2' = '1'")
+}
+
+@(test)
+body_assign_mismatch_first_target :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\nabcdef := 0\nabcdef, _ = x\nx := 1\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 2)
+	testing.expect_value(t, c.messages[0].code, "SEM016")
+	testing.expect_value(t, c.messages[0].message, "Assignment count mismatch '2' = '1'")
+	testing.expect_value(t, c.messages[1].code, "SEM025")
+	testing.expect_value(t, c.messages[1].message, "Undeclared name: x")
+}
+
+@(test)
+body_nested_call_checks_arity :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\nfoo :: proc(x: int) -> int {\nreturn x\n}\nfoo(1, 2)\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM015")
+	testing.expect_value(t, c.messages[0].message, "Too many arguments for 'foo', expected 1 arguments, got 2")
+}
+
+@(test)
+body_nested_call_checks_missing :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\nfoo :: proc(x: int) -> int {\nreturn x\n}\nfoo()\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM015")
+	testing.expect_value(t, c.messages[0].message, "Parameter 'x' of type 'int' is missing in procedure call")
+}
+
+@(test)
+body_nested_call_checks_argument :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\nfoo :: proc(x: int) -> int {\nreturn x\n}\ny := foo(\"s\")\n_ = y\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM015")
+	testing.expect_value(t, c.messages[0].message, "Cannot convert '\"s\"' to 'int' from 'untyped string', got \"s\"")
+}
+
+@(test)
+body_nested_call_result_checks :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\nfoo :: proc(x: int) -> int {\nreturn x\n}\ny: string = foo(1)\n_ = y\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM016")
+	testing.expect_value(t, c.messages[0].message, "Cannot assign value 'foo(1)' of type 'int' to 'string' in a variable declaration")
+}
+
+@(test)
+body_nested_bad_signature_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\nfoo := proc(x: zzz) {\n_, _ = x\n}\nfoo(1)\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 3)
+	testing.expect_value(t, c.messages[0].code, "SEM025")
+	testing.expect_value(t, c.messages[0].message, "Undeclared name: zzz")
+	testing.expect_value(t, c.messages[1].code, "SEM016")
+	testing.expect_value(t, c.messages[1].message, "Assignment count mismatch '2' = '1'")
+	testing.expect_value(t, c.messages[2].code, "SEM015")
+	testing.expect_value(t, c.messages[2].message, "Cannot assign value '1' of type 'untyped integer' to 'invalid type' in a procedure argument")
+}
+
+@(test)
+body_nested_forward_signature_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\nfoo :: proc(x: Bar) -> int {\nreturn x.n\n}\nBar :: struct { n: int }\nb: Bar = {n = 1}\n_ = foo(b)\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+body_nested_alias_call_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\nfoo :: proc(x: int) -> int {\nreturn x\n}\nf := foo\ny := f(1)\n_ = y\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+body_mutual_recursion_silent :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\na :: proc() {\nb()\n}\nb :: proc() {\na()\n}\nmain :: proc() {\na()\n}\n")
+	if !ok {
+		return
+	}
+	// Dependency cycles stay silent by design: neither callee is
+	// provably absent, so neither reports.
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
 body_enum_declare_unlisted_reports :: proc(t: ^testing.T) {
 	c: check_case
 	result, ok := check_source(t, &c, "package main\nC :: enum {Red, Green, Blue}\nf :: proc() {\nx: C = 1\n_ = x\n}\n")
@@ -2496,14 +3673,16 @@ body_nested_proc_outer_variable_hidden_reports :: proc(t: ^testing.T) {
 }
 
 @(test)
-body_nested_proc_sibling_constant_unchecked :: proc(t: ^testing.T) {
+body_nested_proc_sibling_constant_clean :: proc(t: ^testing.T) {
 	c: check_case
 	result, ok := check_source(t, &c, "package main\nmain :: proc() {\nhelp :: proc() {\n}\nwork :: proc() {\nhelp()\n}\nwork()\n}\n")
 	if !ok {
 		return
 	}
+	// Sibling procedures resolve through their type rows, so the
+	// call checks instead of stalling silently.
 	testing.expect_value(t, result.error, Check_Error.None)
-	testing.expect_value(t, result.skipped, 1)
+	testing.expect_value(t, result.skipped, 0)
 	testing.expect_value(t, result.diagnostics, 0)
 }
 
@@ -2531,4 +3710,1961 @@ file_untyped_nil_reports :: proc(t: ^testing.T) {
 	testing.expect_value(t, result.diagnostics, 1)
 	testing.expect_value(t, c.messages[0].code, "SEM025")
 	testing.expect_value(t, c.messages[0].message, "Invalid use of untyped nil in variable declaration")
+}
+@(test)
+body_param_shadow_accepts :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nfoo :: proc(x: int) -> int {\nx := 2\nreturn x\n}\nmain :: proc() {\n_ = foo(1)\n}\n")
+	if !ok {
+		return
+	}
+	// Body-level declarations shadow parameters in the nested
+	// body scope, matching the reference.
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+@(test)
+body_result_shadow_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nfoo :: proc() -> (res: int) {\nres := 2\nreturn res\n}\nmain :: proc() {\n_ = foo()\n}\n")
+	if !ok {
+		return
+	}
+	// Directly shadowing a named result reports once at the name
+	// point with the result declaration as the label.
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM030")
+	testing.expect_value(t, c.messages[0].message, "Direct shadowing of the named return value 'res' in this scope")
+	testing.expect_value(t, c.messages[0].primary.start, u64(43))
+	testing.expect_value(t, c.messages[0].primary.end, u64(43))
+	testing.expect(t, len(c.messages[0].labels) == 1, "result shadow names its result declaration")
+	testing.expect_value(t, c.messages[0].labels[0].span.start, u64(31))
+}
+@(test)
+body_result_shadow_double_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nfoo :: proc() -> (res: int) {\nres = 0\nres := 1\nres := 2\nreturn res\n}\nmain :: proc() {\n_ = foo()\n}\n")
+	if !ok {
+		return
+	}
+	// Rejected shadows never declare, so each one reports again.
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 2)
+	testing.expect_value(t, c.messages[0].code, "SEM030")
+	testing.expect_value(t, c.messages[0].message, "Direct shadowing of the named return value 'res' in this scope")
+	testing.expect_value(t, c.messages[1].code, "SEM030")
+	testing.expect_value(t, c.messages[1].message, "Direct shadowing of the named return value 'res' in this scope")
+}
+@(test)
+body_result_shadow_const_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nfoo :: proc() -> (res: int) {\nres :: 2\nreturn res\n}\nmain :: proc() {\n_ = foo()\n}\n")
+	if !ok {
+		return
+	}
+	// Constant declarations shadow results too, reporting once
+	// at the statement even though pre-recording sees the name.
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM030")
+	testing.expect_value(t, c.messages[0].message, "Direct shadowing of the named return value 'res' in this scope")
+}
+@(test)
+body_result_shadow_nested_accepts :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nfoo :: proc() -> (res: int) {\nres = 1\n{\nres := 2\n_ = res\n}\nreturn res\n}\nmain :: proc() {\n_ = foo()\n}\n")
+	if !ok {
+		return
+	}
+	// Deeper blocks shadow named results normally.
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+@(test)
+body_same_scope_redeclaration_point :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\nx := 1\nx := 2\n_ = x\n}\n")
+	if !ok {
+		return
+	}
+	// Same-scope redeclarations locate a point at the later name,
+	// matching the reference.
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM001")
+	testing.expect_value(t, c.messages[0].message, "Redeclaration of 'x' in this scope")
+	testing.expect_value(t, c.messages[0].primary.start, u64(37))
+	testing.expect_value(t, c.messages[0].primary.end, u64(37))
+}
+@(test)
+body_param_shadow_value_uses_shadow :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nfoo :: proc(x: int) -> int {\nx := 2\ny := x + 1\nreturn y\n}\nmain :: proc() {\n_ = foo(1)\n}\n")
+	if !ok {
+		return
+	}
+	// Later uses see the shadowing declaration.
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+@(test)
+body_const_undeclared_suppresses_followon :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\nx :: undefined_name\n_ = x\n}\n")
+	if !ok {
+		return
+	}
+	// An undeclared const value already concluded at the use, so
+	// no invalid-declaration follow-on reports.
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM025")
+	testing.expect_value(t, c.messages[0].message, "Undeclared name: undefined_name")
+}
+@(test)
+body_const_poison_expression_suppresses :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\nx :: undefined_name + 1\n_ = x\n}\n")
+	if !ok {
+		return
+	}
+	// A leading undeclared name means the value never got off the
+	// ground, so the composition stays silent too.
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM025")
+	testing.expect_value(t, c.messages[0].message, "Undeclared name: undefined_name")
+}
+@(test)
+body_const_undeclared_call_suppresses :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\nx :: nosuch()\n_ = x\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM025")
+	testing.expect_value(t, c.messages[0].message, "Undeclared name: nosuch")
+}
+@(test)
+body_const_annotated_undeclared_suppresses :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\nx: string : undefined_name\n_ = x\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM025")
+	testing.expect_value(t, c.messages[0].message, "Undeclared name: undefined_name")
+}
+@(test)
+body_const_domain_failure_keeps_invalid_decl :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nfoo :: proc(s: string) {\nC :: s + \"x\"\n_ = C\n}\nmain :: proc() {\nfoo(\"a\")\n}\n")
+	if !ok {
+		return
+	}
+	// A domain failure means the composition itself ran, so the
+	// invalid-declaration shape stays.
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 2)
+	testing.expect_value(t, c.messages[0].code, "SEM016")
+	testing.expect_value(t, c.messages[0].message, "Invalid declaration value 's + \"x\"'")
+	testing.expect_value(t, c.messages[1].code, "SEM009")
+}
+@(test)
+body_const_trailing_undeclared_keeps :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\nx :: \"a\" + undefined\n_ = x\n}\n")
+	if !ok {
+		return
+	}
+	// A trailing undeclared name leaves a valid prefix behind, so
+	// the composition itself stays invalid.
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 2)
+	testing.expect_value(t, c.messages[0].code, "SEM016")
+	testing.expect_value(t, c.messages[0].message, "Invalid declaration value '\"a\" + undefined'")
+	testing.expect_value(t, c.messages[1].code, "SEM025")
+	testing.expect_value(t, c.messages[1].message, "Undeclared name: undefined")
+}
+@(test)
+body_const_paren_leading_suppresses :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\nx :: (undefined + 1)\n_ = x\n}\n")
+	if !ok {
+		return
+	}
+	// Parentheses are transparent: the inner leading failure
+	// still suppresses the follow-on.
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM025")
+	testing.expect_value(t, c.messages[0].message, "Undeclared name: undefined")
+}
+@(test)
+body_const_stubbed_keeps_invalid_decl :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nfoo :: proc(x: zzz) {\nC :: x\n_ = C\n}\nmain :: proc() {\n}\n")
+	if !ok {
+		return
+	}
+	// A resolvable-but-poisoned stub still takes the follow-on:
+	// only unresolvable uses suppress it.
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 2)
+	testing.expect_value(t, c.messages[0].code, "SEM025")
+	testing.expect_value(t, c.messages[0].message, "Undeclared name: zzz")
+	testing.expect_value(t, c.messages[1].code, "SEM016")
+	testing.expect_value(t, c.messages[1].message, "Invalid declaration value 'x'")
+}
+@(test)
+body_const_concat_reports_operator_point :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nfoo :: proc(s: string) {\nC :: s + \"x\"\n_ = C\n}\nmain :: proc() {\nfoo(\"a\")\n}\n")
+	if !ok {
+		return
+	}
+	// Non-constant concatenation locates a point at the operator,
+	// matching the reference.
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 2)
+	testing.expect_value(t, c.messages[0].code, "SEM016")
+	testing.expect_value(t, c.messages[1].code, "SEM009")
+	testing.expect_value(t, c.messages[1].message, "String concatenation is only allowed with constant strings")
+	testing.expect_value(t, c.messages[1].primary.start, u64(45))
+	testing.expect_value(t, c.messages[1].primary.end, u64(45))
+}
+@(test)
+body_var_concat_reports_operator_point :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nfoo :: proc(s: string) {\nv := s + \"x\"\n_ = v\n}\nmain :: proc() {\nfoo(\"a\")\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM009")
+	testing.expect_value(t, c.messages[0].message, "String concatenation is only allowed with constant strings")
+	testing.expect_value(t, c.messages[0].primary.start, u64(45))
+	testing.expect_value(t, c.messages[0].primary.end, u64(45))
+}
+@(test)
+body_non_proc_var_call_reports_callee :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\nv := 1\n_ = v()\n}\n")
+	if !ok {
+		return
+	}
+	// A variable callee reports at the callee span with its
+	// type, matching the reference.
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM015")
+	testing.expect_value(t, c.messages[0].message, "Cannot call a non-procedure: 'v' of type 'int'")
+	testing.expect_value(t, c.messages[0].primary.start, u64(41))
+	testing.expect_value(t, c.messages[0].primary.end, u64(42))
+}
+@(test)
+body_non_proc_const_call_reports_domain :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\nC :: 5\n_ = C()\n}\n")
+	if !ok {
+		return
+	}
+	// An unannotated constant callee keeps its untyped domain.
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM015")
+	testing.expect_value(t, c.messages[0].message, "Cannot call a non-procedure: 'C' of type 'untyped integer'")
+	testing.expect_value(t, c.messages[0].primary.start, u64(41))
+	testing.expect_value(t, c.messages[0].primary.end, u64(42))
+}
+@(test)
+body_non_proc_annotated_const_reports_type :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\nC: int : 5\n_ = C()\n}\n")
+	if !ok {
+		return
+	}
+	// An annotated constant callee keeps its declared type.
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM015")
+	testing.expect_value(t, c.messages[0].message, "Cannot call a non-procedure: 'C' of type 'int'")
+}
+@(test)
+body_type_name_call_stays_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nMyInt :: int\nmain :: proc() {\n_ = MyInt(300)\n}\n")
+	if !ok {
+		return
+	}
+	// Conversions through type names are not procedure calls
+	// and stay silent.
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+@(test)
+body_shadowed_result_call_reports_callee :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nfoo :: proc() -> (res: int) {\nres := proc() -> int {\n_ = nosuch\nreturn 1\n}\nreturn res()\n}\nmain :: proc() {\n_ = foo()\n}\n")
+	if !ok {
+		return
+	}
+	// A rejected shadow still checks its value: the stray use
+	// reports, and the shadow name calls as its value type.
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 3)
+	testing.expect_value(t, c.messages[0].code, "SEM030")
+	testing.expect_value(t, c.messages[0].message, "Direct shadowing of the named return value 'res' in this scope")
+	testing.expect_value(t, c.messages[1].code, "SEM025")
+	testing.expect_value(t, c.messages[1].message, "Undeclared name: nosuch")
+	testing.expect_value(t, c.messages[2].code, "SEM015")
+	testing.expect_value(t, c.messages[2].message, "Cannot call a non-procedure: 'res' of type 'int'")
+	testing.expect_value(t, c.messages[2].primary.start, u64(95))
+	testing.expect_value(t, c.messages[2].primary.end, u64(98))
+}
+@(test)
+body_whole_exponent_literal_records :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\nE3 := 1e3\n_ = E3\n}\n")
+	if !ok {
+		return
+	}
+	// Scientific integer literals record instead of failing the
+	// pipeline.
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+@(test)
+body_dotted_whole_declare_domain :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\nx: string = 3.0\n_ = x\n}\n")
+	if !ok {
+		return
+	}
+	// A whole-valued decimal literal keeps its float domain with an
+	// integer folded tail, matching the reference.
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].message, "Cannot convert '3.0' to 'string' from 'untyped float', got 3")
+}
+@(test)
+body_exponent_integer_declare_domain :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\ny: string = 1e3\n_ = y\n}\n")
+	if !ok {
+		return
+	}
+	// A dotless exponent literal stays an integer, matching the
+	// reference.
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].message, "Cannot convert '1e3' to 'string' from 'untyped integer', got 1000")
+}
+@(test)
+body_conversion_builtin_overflow_reports_notes :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\nx := u8(300)\n_ = x\n}\n")
+	if !ok {
+		return
+	}
+	// Builtin type names in callee position convert through the
+	// shared cast checker with the reference head and notes.
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM013")
+	testing.expect_value(t, c.messages[0].message, "Cannot cast '300' as 'u8' from 'untyped integer'")
+	testing.expect_value(t, c.messages[0].primary.start, u64(38))
+	testing.expect_value(t, c.messages[0].primary.end, u64(41))
+	testing.expect_value(t, len(c.messages[0].notes), 2)
+	testing.expect_value(t, c.messages[0].notes[0], "\t'300' cannot be represented as the type 'u8'")
+	testing.expect_value(t, c.messages[0].notes[1], "\tThe maximum value that can be represented by 'u8' is '255'")
+}
+@(test)
+body_conversion_clean_answers_value :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\nx := u8(5)\n_ = x\n}\n")
+	if !ok {
+		return
+	}
+	// A representable conversion answers with no findings.
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+@(test)
+body_conversion_arity_reports_at_call :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\nx := u8(1, 2)\n_ = x\n}\n")
+	if !ok {
+		return
+	}
+	// Extra arguments report at the whole call without evaluating.
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].message, "Too many arguments in conversion to 'u8'")
+	testing.expect_value(t, c.messages[0].primary.start, u64(35))
+	testing.expect_value(t, c.messages[0].primary.end, u64(43))
+	missing: check_case
+	missing_result, missing_ok := check_source(t, &missing, "package main\nmain :: proc() {\nx := u8()\n_ = x\n}\n")
+	if !missing_ok {
+		return
+	}
+	testing.expect_value(t, missing_result.error, Check_Error.None)
+	testing.expect_value(t, missing_result.diagnostics, 1)
+	testing.expect_value(t, missing.messages[0].message, "Missing argument in conversion to 'u8'")
+	testing.expect_value(t, missing.messages[0].primary.start, u64(35))
+	testing.expect_value(t, missing.messages[0].primary.end, u64(39))
+}
+@(test)
+body_conversion_named_then_converts :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\nx := u8(v = 300)\n_ = x\n}\n")
+	if !ok {
+		return
+	}
+	// A lone `field = value` reports at the whole call, then its
+	// value still converts for follow-on findings.
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 2)
+	testing.expect_value(t, c.messages[0].message, "'field = value' cannot be used in a type conversion")
+	testing.expect_value(t, c.messages[0].primary.start, u64(35))
+	testing.expect_value(t, c.messages[0].primary.end, u64(46))
+	testing.expect_value(t, c.messages[1].message, "Cannot cast '300' as 'u8' from 'untyped integer'")
+	testing.expect_value(t, c.messages[1].primary.start, u64(42))
+	testing.expect_value(t, c.messages[1].primary.end, u64(45))
+}
+@(test)
+body_conversion_mixture_reports_divergent :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\nx := u8(1, v = 2)\n_ = x\n}\n")
+	if !ok {
+		return
+	}
+	// Mixed arguments report once at the first divergent argument
+	// with no evaluation.
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].message, "Mixture of 'field = value' and value elements in a type conversion is not allowed")
+	testing.expect_value(t, c.messages[0].primary.start, u64(41))
+	testing.expect_value(t, c.messages[0].primary.end, u64(46))
+}
+@(test)
+body_conversion_nominal_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nMyInt :: distinct int\nColor :: enum { Red, Green, Blue }\nmain :: proc() {\nx := MyInt(300)\ny := Color(200)\n_ = x\n_ = y\n}\n")
+	if !ok {
+		return
+	}
+	// Nominal type names convert with no findings.
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+@(test)
+body_conversion_nominal_overflow_names_type :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nMyInt :: distinct int\nmain :: proc() {\nx := MyInt(300.5)\n_ = x\n}\n")
+	if !ok {
+		return
+	}
+	// Nominal goals keep their name in the head and notes.
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].message, "Cannot cast '300.5' as 'MyInt' from 'untyped float'")
+	testing.expect_value(t, len(c.messages[0].notes), 1)
+	testing.expect_value(t, c.messages[0].notes[0], "\t601.0/2 cannot be represented without truncation/rounding as the type 'MyInt'")
+}
+@(test)
+body_conversion_void_arg_reports_use :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nnoret :: proc() {}\nmain :: proc() {\nx := u8(noret())\n_ = x\n}\n")
+	if !ok {
+		return
+	}
+	// Void calls gate at the value span with the value-use shape.
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].message, "'noret()' used as a value")
+	testing.expect_value(t, c.messages[0].primary.start, u64(57))
+	testing.expect_value(t, c.messages[0].primary.end, u64(64))
+}
+@(test)
+body_conversion_shadowed_builtin_calls_value :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\nu8 := 5\nx := u8(3)\n_ = x\n}\n")
+	if !ok {
+		return
+	}
+	// A shadowing local wins over the builtin: the call checks as
+	// a non-procedure callee, matching the reference.
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].message, "Cannot call a non-procedure: 'u8' of type 'int'")
+	testing.expect_value(t, c.messages[0].primary.start, u64(43))
+	testing.expect_value(t, c.messages[0].primary.end, u64(45))
+}
+@(test)
+body_shared_result_counts_two :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nfoo :: proc() -> (a, b: int) {\na = 1\nb = 2\nreturn a, b\n}\nmain :: proc() {\n_, _ = foo()\n}\n")
+	if !ok {
+		return
+	}
+	// One shared result declaration binds every name, so the
+	// two-result call checks clean, matching the reference.
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+@(test)
+body_shared_result_short_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nfoo :: proc() -> (a, b: int) {\nreturn 1\n}\nmain :: proc() {\n_, _ = foo()\n}\n")
+	if !ok {
+		return
+	}
+	// A short return against a shared declaration reports two
+	// expected, and the call below checks clean.
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].message, "Expected 2 return values, got 1 (untyped integer)")
+}
+@(test)
+body_paren_declare_reports_source :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\nx: u8 = (300)\n_ = x\n}\n")
+	if !ok {
+		return
+	}
+	// Parenthesized values spell as written in the `from` slot,
+	// matching the reference; the bound detail rides in the
+	// message as with every implicit conversion.
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].message, "Cannot convert numeric value '300' from '(300)' to 'u8' from 'untyped integer'")
+	testing.expect_value(t, c.messages[0].notes[0], "\tThe maximum value that can be represented by 'u8' is '255'")
+}
+@(test)
+body_cascade_annotated_reports_all :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\nx: string = nosuch1\ny: string = nosuch2\n_, _ = x, y\n}\n")
+	if !ok {
+		return
+	}
+	// A failing annotated declaration never suppresses later
+	// ones: every finding surfaces, matching the reference.
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 2)
+	testing.expect_value(t, c.messages[0].message, "Undeclared name: nosuch1")
+	testing.expect_value(t, c.messages[1].message, "Undeclared name: nosuch2")
+}
+@(test)
+body_cascade_mixed_kinds_report :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\nx: string = 5\ny: string = nosuch\n_, _ = x, y\n}\n")
+	if !ok {
+		return
+	}
+	// Conversion and resolution findings cascade across annotated
+	// declarations in either order.
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 2)
+	testing.expect_value(t, c.messages[0].message, "Cannot convert '5' to 'string' from 'untyped integer', got 5")
+	testing.expect_value(t, c.messages[1].message, "Undeclared name: nosuch")
+}
+@(test)
+body_cascade_bad_type_evaluates_value :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\nx: nosuchtype = nosuchval\n_ = x\n}\n")
+	if !ok {
+		return
+	}
+	// A missing annotation type still evaluates its value for
+	// follow-on findings before declaring untyped.
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 2)
+	testing.expect_value(t, c.messages[0].message, "Undeclared name: nosuchtype")
+	testing.expect_value(t, c.messages[1].message, "Undeclared name: nosuchval")
+}
+@(test)
+body_paren_return_reports_source :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nfoo :: proc() -> string {\nreturn (300)\n}\nmain :: proc() {\n_ = foo()\n}\n")
+	if !ok {
+		return
+	}
+	// Parenthesized return values spell as written too.
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].message, "Cannot convert '(300)' to 'string' from 'untyped integer', got 300")
+}
+@(test)
+body_shared_result_assigns_two :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nfoo :: proc() -> (a, b: int) {\na = 1\nb = 2\nreturn a, b\n}\nmain :: proc() {\nx, y := foo()\n_, _ = x, y\n}\n")
+	if !ok {
+		return
+	}
+	// Destructuring a shared-declaration call binds both names.
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+body_any_compare_reject :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nv: any\nw: any\nmain :: proc() {\n\t_ = v == w;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM009")
+	testing.expect_value(t, c.messages[0].message, "Cannot compare expression. Type 'any' is not simply comparable, so operator '==' is not defined for it.")
+	testing.expect_value(t, c.messages[0].primary.start, u64(49))
+	testing.expect_value(t, c.messages[0].primary.end, u64(55))
+}
+
+@(test)
+body_any_ordered_reject :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nv: any\nw: any\nmain :: proc() {\n\t_ = v < w;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM009")
+	testing.expect_value(t, c.messages[0].message, "Cannot compare expression. Type 'any' is not simply comparable, so operator '<' is not defined for it.")
+	testing.expect_value(t, c.messages[0].primary.start, u64(49))
+	testing.expect_value(t, c.messages[0].primary.end, u64(54))
+}
+
+@(test)
+body_any_typed_reject :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nv: any\ni: int\nmain :: proc() {\n\t_ = v == i;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM009")
+	testing.expect_value(t, c.messages[0].message, "Cannot compare expression. Type 'any' is not simply comparable, so operator '==' is not defined for it.")
+	testing.expect_value(t, c.messages[0].primary.start, u64(49))
+	testing.expect_value(t, c.messages[0].primary.end, u64(55))
+}
+
+@(test)
+body_any_convert_span :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nv: any\nmain :: proc() {\n\t_ = v == 1;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM009")
+	testing.expect_value(t, c.messages[0].message, "Cannot convert '1' to 'any' from 'untyped integer', got 1")
+	testing.expect_value(t, c.messages[0].primary.start, u64(47))
+	testing.expect_value(t, c.messages[0].primary.end, u64(48))
+}
+
+@(test)
+body_any_float_convert_span :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nv: any\nmain :: proc() {\n\t_ = v == 1.5;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM009")
+	testing.expect_value(t, c.messages[0].message, "Cannot convert '1.5' to 'any' from 'untyped float', got 3.0/2")
+	testing.expect_value(t, c.messages[0].primary.start, u64(47))
+	testing.expect_value(t, c.messages[0].primary.end, u64(50))
+}
+
+@(test)
+body_any_arith_mismatch_span :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nv: any\ni: int\nmain :: proc() {\n\t_ = v + i;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM009")
+	testing.expect_value(t, c.messages[0].message, "Mismatched types in binary expression 'v + i' : 'any' vs 'int'")
+	testing.expect_value(t, c.messages[0].primary.start, u64(51))
+	testing.expect_value(t, c.messages[0].primary.end, u64(51))
+}
+
+@(test)
+body_any_nil_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nv: any\nmain :: proc() {\n\t_ = v == nil;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+body_any_ordered_nil_span :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nv: any\nmain :: proc() {\n\t_ = v < nil;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM009")
+	testing.expect_value(t, c.messages[0].message, "Cannot compare expression. Type 'any' is not simply comparable, so operator '<' is not defined for it.")
+	testing.expect_value(t, c.messages[0].primary.start, u64(42))
+	testing.expect_value(t, c.messages[0].primary.end, u64(49))
+}
+
+@(test)
+body_nil_any_ordered_span :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nv: any\nmain :: proc() {\n\t_ = nil < v;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM009")
+	testing.expect_value(t, c.messages[0].message, "Cannot compare expression. Type 'untyped nil' is not simply comparable, so operator '<' is not defined for it.")
+	testing.expect_value(t, c.messages[0].primary.start, u64(42))
+	testing.expect_value(t, c.messages[0].primary.end, u64(49))
+}
+
+@(test)
+body_any_deref_span :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nv: any\nmain :: proc() {\n\t_ = ^v;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM010")
+	testing.expect_value(t, c.messages[0].message, "^ is used for pointer types, did you mean '&v'?")
+	testing.expect_value(t, c.messages[0].primary.start, u64(42))
+	testing.expect_value(t, c.messages[0].primary.end, u64(44))
+}
+
+@(test)
+body_cstring_compare_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\ns: cstring\nmain :: proc() {\n\t_ = s == \"lit\";\n\t_ = s != \"lit\";\n\t_ = s < \"lit\";\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+body_cstring_concat_span :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\ns: cstring\nmain :: proc() {\n\t_ = s + \"x\";\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM009")
+	testing.expect_value(t, c.messages[0].message, "String concatenation is only allowed with constant strings")
+	testing.expect_value(t, c.messages[0].primary.start, u64(48))
+	testing.expect_value(t, c.messages[0].primary.end, u64(48))
+}
+
+@(test)
+body_cstring_concat_leading_span :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\ns: cstring\nmain :: proc() {\n\t_ = \"x\" + s;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM009")
+	testing.expect_value(t, c.messages[0].message, "String concatenation is only allowed with constant strings")
+	testing.expect_value(t, c.messages[0].primary.start, u64(46))
+	testing.expect_value(t, c.messages[0].primary.end, u64(53))
+}
+
+@(test)
+body_cstring_pair_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\ns: cstring\nr: cstring\nmain :: proc() {\n\t_ = s == r;\n\t_ = s < r;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+body_cstring_nil_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\ns: cstring\nmain :: proc() {\n\t_ = s == nil;\n\t_ = s < nil;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+body_typeid_same_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nt: typeid\nu: typeid\nmain :: proc() {\n\t_ = t == t;\n\t_ = t == u;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+body_typeid_ordered_span :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nt: typeid\nu: typeid\nmain :: proc() {\n\t_ = t < u;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM009")
+	testing.expect_value(t, c.messages[0].message, "Cannot compare expression. Operator '<' not defined between the types 'typeid' and 'typeid'.")
+	testing.expect_value(t, c.messages[0].primary.start, u64(55))
+	testing.expect_value(t, c.messages[0].primary.end, u64(60))
+}
+
+@(test)
+body_typeid_nil_ordered_span :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nt: typeid\nmain :: proc() {\n\t_ = t < nil;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM009")
+	testing.expect_value(t, c.messages[0].message, "Cannot compare expression. Operator '<' not defined between the types 'typeid' and 'typeid'.")
+	testing.expect_value(t, c.messages[0].primary.start, u64(45))
+	testing.expect_value(t, c.messages[0].primary.end, u64(52))
+}
+
+@(test)
+body_typeid_nil_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nt: typeid\nmain :: proc() {\n\t_ = t == nil;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+body_any_nil_init_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\n\tv: any = nil;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+body_cstring_nil_init_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\n\ts: cstring = nil;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+body_typeid_nil_init_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\n\tt: typeid = nil;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+body_any_nil_call_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\ntake_any :: proc(v: any) {}\nmain :: proc() {\n\ttake_any(nil);\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+body_cstring_nil_call_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\ntake_cs :: proc(s: cstring) {}\nmain :: proc() {\n\ttake_cs(nil);\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+body_typeid_nil_call_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\ntake_ti :: proc(t: typeid) {}\nmain :: proc() {\n\ttake_ti(nil);\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+body_nil_caret_span :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\n\t_ = ^nil;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM025")
+	testing.expect_value(t, c.messages[0].message, "'nil' used as a type when not a type")
+	testing.expect_value(t, c.messages[0].primary.start, u64(36))
+	testing.expect_value(t, c.messages[0].primary.end, u64(39))
+}
+
+@(test)
+body_bit_set_add_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nE :: enum { A, B }\nS :: bit_set[E]\nb: S\nc: S\nmain :: proc() {\n\t_ = b + c;\n\t_ = b - c;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+body_bit_set_mul_reject :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nE :: enum { A, B }\nS :: bit_set[E]\nb: S\nc: S\nmain :: proc() {\n\t_ = b * c;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM009")
+	testing.expect_value(t, c.messages[0].message, "Operator '*' is not allowed with bit sets")
+	testing.expect_value(t, c.messages[0].primary.start, u64(82))
+	testing.expect_value(t, c.messages[0].primary.end, u64(82))
+}
+
+@(test)
+body_bit_set_quo_reject :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nE :: enum { A, B }\nS :: bit_set[E]\nb: S\nc: S\nmain :: proc() {\n\t_ = b / c;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM009")
+	testing.expect_value(t, c.messages[0].message, "Operator '/' is not allowed with bit sets")
+	testing.expect_value(t, c.messages[0].primary.start, u64(82))
+	testing.expect_value(t, c.messages[0].primary.end, u64(82))
+}
+
+@(test)
+body_bit_set_bitwise_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nE :: enum { A, B }\nS :: bit_set[E]\nb: S\nc: S\nmain :: proc() {\n\t_ = b | c;\n\t_ = b & c;\n\t_ = b ~ c;\n\t_ = b &~ c;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+body_bit_set_shift_count_span :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nE :: enum { A, B }\nS :: bit_set[E]\nb: S\nc: S\nmain :: proc() {\n\t_ = b << c;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM009")
+	testing.expect_value(t, c.messages[0].message, "Shift amount 'c' must be an unsigned integer")
+	testing.expect_value(t, c.messages[0].primary.start, u64(85))
+	testing.expect_value(t, c.messages[0].primary.end, u64(86))
+}
+
+@(test)
+body_bit_set_shift_base_span :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nE :: enum { A, B }\nS :: bit_set[E]\nb: S\nmain :: proc() {\n\t_ = b << 1;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM009")
+	testing.expect_value(t, c.messages[0].message, "Shifted operand 'b' must be an integer")
+	testing.expect_value(t, c.messages[0].primary.start, u64(75))
+	testing.expect_value(t, c.messages[0].primary.end, u64(76))
+}
+
+@(test)
+body_compound_int_reject :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\n\tx := int{1};\n\t_ = x;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM027")
+	testing.expect_value(t, c.messages[0].message, "Illegal compound literal, int cannot be used as a compound literal with fields")
+	testing.expect_value(t, c.messages[0].primary.start, u64(36))
+	testing.expect_value(t, c.messages[0].primary.end, u64(42))
+}
+
+@(test)
+body_compound_int_multi_reject :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\n\tx := int{1, 2};\n\t_ = x;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM027")
+	testing.expect_value(t, c.messages[0].message, "Illegal compound literal, int cannot be used as a compound literal with fields")
+	testing.expect_value(t, c.messages[0].primary.start, u64(36))
+	testing.expect_value(t, c.messages[0].primary.end, u64(45))
+}
+
+@(test)
+body_compound_distinct_reject :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nD :: distinct int\nmain :: proc() {\n\tx := D{1};\n\t_ = x;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM027")
+	testing.expect_value(t, c.messages[0].message, "Illegal compound literal, int cannot be used as a compound literal with fields")
+	testing.expect_value(t, c.messages[0].primary.start, u64(54))
+	testing.expect_value(t, c.messages[0].primary.end, u64(58))
+}
+
+@(test)
+body_compound_string_reject :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\n\ts := string{\"a\"};\n\t_ = s;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM027")
+	testing.expect_value(t, c.messages[0].message, "Illegal compound literal, string cannot be used as a compound literal with fields")
+	testing.expect_value(t, c.messages[0].primary.start, u64(36))
+	testing.expect_value(t, c.messages[0].primary.end, u64(47))
+}
+
+@(test)
+body_compound_bool_reject :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\n\tb := bool{true};\n\t_ = b;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM027")
+	testing.expect_value(t, c.messages[0].message, "Illegal compound literal, bool cannot be used as a compound literal with fields")
+	testing.expect_value(t, c.messages[0].primary.start, u64(36))
+	testing.expect_value(t, c.messages[0].primary.end, u64(46))
+}
+
+@(test)
+body_compound_enum_reject :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nE :: enum { A, B }\nmain :: proc() {\n\tx := E{A};\n\t_ = x;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM027")
+	testing.expect_value(t, c.messages[0].message, "Invalid compound literal type 'E'")
+	testing.expect_value(t, c.messages[0].primary.start, u64(55))
+	testing.expect_value(t, c.messages[0].primary.end, u64(59))
+}
+
+@(test)
+body_compound_empty_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\n\tx := int{};\n\t_ = x;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+body_compound_enum_empty_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nE :: enum { A, B }\nmain :: proc() {\n\tx := E{};\n\t_ = x;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+body_compound_bare_type_reject :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\n\tx := int;\n\t_ = x;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM016")
+	testing.expect_value(t, c.messages[0].message, "Cannot assign a type 'int' to variable 'x'")
+	testing.expect_value(t, c.messages[0].primary.start, u64(36))
+	testing.expect_value(t, c.messages[0].primary.end, u64(39))
+	testing.expect_value(t, len(c.messages[0].notes), 1)
+	testing.expect_value(t, c.messages[0].notes[0], "\tThe type of the variable 'x' cannot be inferred as a type and does not have a default type")
+}
+
+@(test)
+body_shift_float_typed_span :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\n\ti: int\n\tf: f32\n\t_ = i << f;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM009")
+	testing.expect_value(t, c.messages[0].message, "Shift amount 'f' must be an unsigned integer")
+	testing.expect_value(t, c.messages[0].primary.start, u64(56))
+	testing.expect_value(t, c.messages[0].primary.end, u64(57))
+}
+
+@(test)
+body_unary_set_neg_span :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nA :: enum { X, Y }\nmain :: proc() {\n\ts: bit_set[A]\n\t_ = -s;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM010")
+	testing.expect_value(t, c.messages[0].message, "Operator '-' is not allowed with 's'")
+	testing.expect_value(t, c.messages[0].primary.start, u64(69))
+	testing.expect_value(t, c.messages[0].primary.end, u64(69))
+	testing.expect_value(t, len(c.messages[0].notes), 0)
+}
+
+@(test)
+body_unary_set_pos_span :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nA :: enum { X, Y }\nmain :: proc() {\n\ts: bit_set[A]\n\t_ = +s;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM010")
+	testing.expect_value(t, c.messages[0].message, "Operator '+' is not allowed with 's'")
+	testing.expect_value(t, c.messages[0].primary.start, u64(69))
+	testing.expect_value(t, c.messages[0].primary.end, u64(69))
+	testing.expect_value(t, len(c.messages[0].notes), 0)
+}
+
+@(test)
+body_mixed_set_add_span :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nA :: enum { X, Y }\nB :: enum { P, Q }\nmain :: proc() {\n\ts: bit_set[A]\n\tt: bit_set[B]\n\t_ = s + t;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM009")
+	testing.expect_value(t, c.messages[0].message, "Mismatched types in binary expression 's + t' : 'bit_set[A]' vs 'bit_set[B]'")
+	testing.expect_value(t, c.messages[0].primary.start, u64(105))
+	testing.expect_value(t, c.messages[0].primary.end, u64(105))
+}
+
+@(test)
+body_mixed_set_eq_span :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nA :: enum { X, Y }\nB :: enum { P, Q }\nmain :: proc() {\n\ts: bit_set[A]\n\tt: bit_set[B]\n\t_ = s == t;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM009")
+	testing.expect_value(t, c.messages[0].message, "Cannot compare expression. Mismatched types 'bit_set[A]' and 'bit_set[B]'.")
+	testing.expect_value(t, c.messages[0].primary.start, u64(103))
+	testing.expect_value(t, c.messages[0].primary.end, u64(109))
+}
+
+@(test)
+body_cstring_to_string_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\n\ts: cstring\n\t_ = string(s);\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+body_string_to_cstring_span :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\n\tx: string\n\t_ = cstring(x);\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM013")
+	testing.expect_value(t, c.messages[0].message, "Cannot cast 'x' as 'cstring' from 'string'")
+	testing.expect_value(t, c.messages[0].primary.start, u64(54))
+	testing.expect_value(t, c.messages[0].primary.end, u64(55))
+}
+
+@(test)
+body_distinct_any_span :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nD :: distinct any\nmain :: proc() {\n\tx: D\n\t_ = x == nil;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM031")
+	testing.expect_value(t, c.messages[0].message, "'distinct' cannot be applied to 'any'")
+	testing.expect_value(t, c.messages[0].primary.start, u64(18))
+	testing.expect_value(t, c.messages[0].primary.end, u64(30))
+}
+
+@(test)
+body_distinct_typeid_span :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nD :: distinct typeid\nmain :: proc() {\n\tx: D\n\ty: D\n\t_ = x == y;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM031")
+	testing.expect_value(t, c.messages[0].message, "'distinct' cannot be applied to 'typeid'")
+	testing.expect_value(t, c.messages[0].primary.start, u64(18))
+	testing.expect_value(t, c.messages[0].primary.end, u64(33))
+}
+
+@(test)
+body_distinct_cstring_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nD :: distinct cstring\nmain :: proc() {\n\tx: D\n\t_ = x == \"lit\";\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+body_composite_keyed_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nS :: struct { x, y: int }\nmain :: proc() {\n\t_ = S{ x = 1, y = 2 };\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+body_composite_mixture_spans :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nS :: struct { x, y: int }\nmain :: proc() {\n\t_ = S{ 1, y = 2 };\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 2)
+	testing.expect_value(t, c.messages[0].code, "SEM027")
+	testing.expect_value(t, c.messages[0].message, "Mixture of 'field = value' and value elements in a literal is not allowed")
+	testing.expect_value(t, c.messages[0].primary.start, u64(67))
+	testing.expect_value(t, c.messages[0].primary.end, u64(72))
+	testing.expect_value(t, c.messages[1].code, "SEM027")
+	testing.expect_value(t, c.messages[1].message, "Too few values in structure literal, expected 2, got 1")
+	testing.expect_value(t, c.messages[1].primary.start, u64(73))
+	testing.expect_value(t, c.messages[1].primary.end, u64(73))
+}
+
+@(test)
+body_any_pair_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\n\tp: ^int\n\tt: typeid\n\t_ = any{ p, t };\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+body_any_nil_pair_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\n\t_ = any{ nil, nil };\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+body_any_empty_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\n\t_ = any{};\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+body_any_single_convert_few :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\n\t_ = any{ 1 };\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 2)
+	testing.expect_value(t, c.messages[0].code, "SEM027")
+	testing.expect_value(t, c.messages[0].message, "Cannot convert '1' to 'rawptr' from 'untyped integer', got 1")
+	testing.expect_value(t, c.messages[0].primary.start, u64(40))
+	testing.expect_value(t, c.messages[0].primary.end, u64(41))
+	testing.expect_value(t, c.messages[1].code, "SEM027")
+	testing.expect_value(t, c.messages[1].message, "Too few values in 'any' literal, expected 2, got 1")
+	testing.expect_value(t, c.messages[1].primary.start, u64(42))
+	testing.expect_value(t, c.messages[1].primary.end, u64(42))
+}
+
+@(test)
+body_any_triple_convert_many :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\n\t_ = any{ 1, 2, 3 };\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 3)
+	testing.expect_value(t, c.messages[0].message, "Cannot convert '1' to 'rawptr' from 'untyped integer', got 1")
+	testing.expect_value(t, c.messages[0].primary.start, u64(40))
+	testing.expect_value(t, c.messages[0].primary.end, u64(41))
+	testing.expect_value(t, c.messages[1].message, "Cannot convert '2' to 'typeid' from 'untyped integer', got 2")
+	testing.expect_value(t, c.messages[1].primary.start, u64(43))
+	testing.expect_value(t, c.messages[1].primary.end, u64(44))
+	testing.expect_value(t, c.messages[2].message, "Too many values in 'any' literal, expected 2")
+	testing.expect_value(t, c.messages[2].primary.start, u64(46))
+	testing.expect_value(t, c.messages[2].primary.end, u64(47))
+}
+
+@(test)
+body_any_keyed_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\n\tp: ^int\n\tt: typeid\n\t_ = any{ data = p, id = t };\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+body_any_mixture_span :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\n\tp: ^int\n\tt: typeid\n\t_ = any{ p, id = t };\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM027")
+	testing.expect_value(t, c.messages[0].message, "Mixture of 'field = value' and value elements in a 'any' literal is not allowed")
+	testing.expect_value(t, c.messages[0].primary.start, u64(63))
+	testing.expect_value(t, c.messages[0].primary.end, u64(69))
+}
+
+@(test)
+body_any_unknown_span :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\n\tp: ^int\n\tt: typeid\n\t_ = any{ foo = p, id = t };\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM027")
+	testing.expect_value(t, c.messages[0].message, "Unknown field 'foo' in 'any' literal")
+	testing.expect_value(t, c.messages[0].primary.start, u64(60))
+	testing.expect_value(t, c.messages[0].primary.end, u64(67))
+}
+
+@(test)
+body_any_duplicate_span :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\n\tp: ^int\n\tq: ^int\n\t_ = any{ data = p, data = q };\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM027")
+	testing.expect_value(t, c.messages[0].message, "Duplicate field 'data' in 'any' literal")
+	testing.expect_value(t, c.messages[0].primary.start, u64(68))
+	testing.expect_value(t, c.messages[0].primary.end, u64(76))
+}
+
+@(test)
+body_any_assign_typeid :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\n\tp: ^int\n\tx: int\n\t_ = any{ p, x };\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM027")
+	testing.expect_value(t, c.messages[0].message, "Cannot assign value 'x' of type 'int' to 'typeid' in an 'any' literal")
+	testing.expect_value(t, c.messages[0].primary.start, u64(60))
+	testing.expect_value(t, c.messages[0].primary.end, u64(61))
+}
+
+@(test)
+body_cast_string_from_cstring_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\n\ts: cstring\n\t_ = cast(string)s;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+body_cast_cstring_from_literal_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\n\t_ = cast(cstring)\"hi\";\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+body_cast_numeric_cleans :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\n\t_ = cast(f32)1;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+	truth: check_case
+	truth_result, truth_ok := check_source(t, &truth, "package main\nmain :: proc() {\n\t_ = cast(bool)true;\n}\n")
+	if !truth_ok {
+		return
+	}
+	testing.expect_value(t, truth_result.error, Check_Error.None)
+	testing.expect_value(t, truth_result.diagnostics, 0)
+	same: check_case
+	same_result, same_ok := check_source(t, &same, "package main\nmain :: proc() {\n\ti: int\n\t_ = cast(int)i;\n}\n")
+	if !same_ok {
+		return
+	}
+	testing.expect_value(t, same_result.error, Check_Error.None)
+	testing.expect_value(t, same_result.diagnostics, 0)
+}
+
+@(test)
+body_cast_nil_pointer_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\n\t_ = cast(^int)nil;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+body_cast_string_reject :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\n\tx := cast(int)\"s\";\n\t_ = x;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM013")
+	testing.expect_value(t, c.messages[0].message, "Cannot cast '\"s\"' as 'int' from 'untyped string'")
+	testing.expect_value(t, len(c.messages[0].notes), 1)
+	testing.expect_value(t, c.messages[0].notes[0], "\t'\"s\"' cannot be represented as the type 'int'")
+	testing.expect_value(t, c.messages[0].primary.start, u64(45))
+	testing.expect_value(t, c.messages[0].primary.end, u64(48))
+}
+
+@(test)
+body_cast_fraction_reject :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\n\tx := cast(int)1.5;\n\t_ = x;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM013")
+	testing.expect_value(t, c.messages[0].message, "Cannot cast '1.5' as 'int' from 'untyped float'")
+	testing.expect_value(t, len(c.messages[0].notes), 1)
+	testing.expect_value(t, c.messages[0].notes[0], "\t3.0/2 cannot be represented without truncation/rounding as the type 'int'")
+	testing.expect_value(t, c.messages[0].primary.start, u64(45))
+	testing.expect_value(t, c.messages[0].primary.end, u64(48))
+}
+
+@(test)
+body_cast_bool_reject :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\n\tx := cast(bool)1;\n\t_ = x;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM013")
+	testing.expect_value(t, c.messages[0].message, "Cannot cast '1' as 'bool' from 'untyped integer'")
+	testing.expect_value(t, len(c.messages[0].notes), 1)
+	testing.expect_value(t, c.messages[0].notes[0], "\t'1' cannot be represented as the type 'bool'")
+	testing.expect_value(t, c.messages[0].primary.start, u64(46))
+	testing.expect_value(t, c.messages[0].primary.end, u64(47))
+}
+
+@(test)
+body_cast_overflow_reject :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\n\tx := cast(u8)300;\n\t_ = x;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM013")
+	testing.expect_value(t, c.messages[0].message, "Cannot cast '300' as 'u8' from 'untyped integer'")
+	testing.expect_value(t, len(c.messages[0].notes), 2)
+	testing.expect_value(t, c.messages[0].notes[0], "\t'300' cannot be represented as the type 'u8'")
+	testing.expect_value(t, c.messages[0].notes[1], "\tThe maximum value that can be represented by 'u8' is '255'")
+	testing.expect_value(t, c.messages[0].primary.start, u64(44))
+	testing.expect_value(t, c.messages[0].primary.end, u64(47))
+}
+
+@(test)
+body_cast_cstring_reject :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\n\ts: string\n\tx := cast(cstring)s;\n\t_ = x;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM013")
+	testing.expect_value(t, c.messages[0].message, "Cannot cast 's' as 'cstring' from 'string'")
+	testing.expect_value(t, len(c.messages[0].notes), 0)
+	testing.expect_value(t, c.messages[0].primary.start, u64(60))
+	testing.expect_value(t, c.messages[0].primary.end, u64(61))
+}
+
+@(test)
+body_cast_nil_reject :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\n\tx := cast(int)nil;\n\t_ = x;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM013")
+	testing.expect_value(t, c.messages[0].message, "Cannot cast 'nil' as 'int' from 'untyped nil'")
+	testing.expect_value(t, len(c.messages[0].notes), 0)
+	testing.expect_value(t, c.messages[0].primary.start, u64(45))
+	testing.expect_value(t, c.messages[0].primary.end, u64(48))
+}
+
+@(test)
+body_cast_undeclared_goal :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\n\tx := cast(Foo)1;\n\t_ = x;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM025")
+	testing.expect_value(t, c.messages[0].message, "Undeclared name: Foo")
+	testing.expect_value(t, c.messages[0].primary.start, u64(41))
+	testing.expect_value(t, c.messages[0].primary.end, u64(44))
+}
+
+@(test)
+body_transmute_sizes :: proc(t: ^testing.T) {
+	clean: check_case
+	clean_result, clean_ok := check_source(t, &clean, "package main\nmain :: proc() {\n\tw: i64\n\t_ = transmute(int)w;\n}\n")
+	if !clean_ok {
+		return
+	}
+	testing.expect_value(t, clean_result.error, Check_Error.None)
+	testing.expect_value(t, clean_result.diagnostics, 0)
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\n\ta: any\n\tx := transmute(int)a;\n\t_ = x;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM014")
+	testing.expect_value(t, c.messages[0].message, "Cannot transmute 'a' to 'int', 16 vs 8 bytes")
+	testing.expect_value(t, c.messages[0].primary.start, u64(58))
+	testing.expect_value(t, c.messages[0].primary.end, u64(59))
+	naked: check_case
+	naked_result, naked_ok := check_source(t, &naked, "package main\nmain :: proc() {\n\tx := transmute(int)1;\n\t_ = x;\n}\n")
+	if !naked_ok {
+		return
+	}
+	testing.expect_value(t, naked_result.error, Check_Error.None)
+	testing.expect_value(t, naked_result.diagnostics, 1)
+	testing.expect_value(t, naked.messages[0].code, "SEM014")
+	testing.expect_value(t, naked.messages[0].message, "Cannot transmute untyped expression: '1'")
+	testing.expect_value(t, naked.messages[0].primary.start, u64(50))
+	testing.expect_value(t, naked.messages[0].primary.end, u64(51))
+}
+
+@(test)
+body_convert_any_string_reject :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\n\ta: any\n\ts := string(a);\n\t_ = s;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM013")
+	testing.expect_value(t, c.messages[0].message, "Cannot cast 'a' as 'string' from 'any'")
+	testing.expect_value(t, len(c.messages[0].notes), 0)
+	testing.expect_value(t, c.messages[0].primary.start, u64(51))
+	testing.expect_value(t, c.messages[0].primary.end, u64(52))
+}
+
+@(test)
+body_cast_any_rejects :: proc(t: ^testing.T) {
+	text: check_case
+	text_result, text_ok := check_source(t, &text, "package main\nmain :: proc() {\n\ta: any\n\ts := cast(string)a;\n\t_ = s;\n}\n")
+	if !text_ok {
+		return
+	}
+	testing.expect_value(t, text_result.error, Check_Error.None)
+	testing.expect_value(t, text_result.diagnostics, 1)
+	testing.expect_value(t, text.messages[0].code, "SEM013")
+	testing.expect_value(t, text.messages[0].message, "Cannot cast 'a' as 'string' from 'any'")
+	testing.expect_value(t, len(text.messages[0].notes), 0)
+	testing.expect_value(t, text.messages[0].primary.start, u64(56))
+	testing.expect_value(t, text.messages[0].primary.end, u64(57))
+	number: check_case
+	number_result, number_ok := check_source(t, &number, "package main\nmain :: proc() {\n\ta: any\n\ts := cast(int)a;\n\t_ = s;\n}\n")
+	if !number_ok {
+		return
+	}
+	testing.expect_value(t, number_result.error, Check_Error.None)
+	testing.expect_value(t, number_result.diagnostics, 1)
+	testing.expect_value(t, number.messages[0].message, "Cannot cast 'a' as 'int' from 'any'")
+	testing.expect_value(t, len(number.messages[0].notes), 0)
+	testing.expect_value(t, number.messages[0].primary.start, u64(53))
+	testing.expect_value(t, number.messages[0].primary.end, u64(54))
+	pointed: check_case
+	pointed_result, pointed_ok := check_source(t, &pointed, "package main\nmain :: proc() {\n\ta: any\n\ts := cast(^int)a;\n\t_ = s;\n}\n")
+	if !pointed_ok {
+		return
+	}
+	testing.expect_value(t, pointed_result.error, Check_Error.None)
+	testing.expect_value(t, pointed_result.diagnostics, 1)
+	testing.expect_value(t, pointed.messages[0].message, "Cannot cast 'a' as '^int' from 'any'")
+	testing.expect_value(t, len(pointed.messages[0].notes), 0)
+	testing.expect_value(t, pointed.messages[0].primary.start, u64(54))
+	testing.expect_value(t, pointed.messages[0].primary.end, u64(55))
+}
+
+@(test)
+body_cast_any_identity_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\n\ta: any\n\t_ = cast(any)a;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+body_typeid_of_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\n\tt := typeid_of(int);\n\t_ = t;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+	pair: check_case
+	pair_result, pair_ok := check_source(t, &pair, "package main\nmain :: proc() {\n\tp: ^int\n\t_ = any{ p, typeid_of(int) };\n}\n")
+	if !pair_ok {
+		return
+	}
+	testing.expect_value(t, pair_result.error, Check_Error.None)
+	testing.expect_value(t, pair_result.diagnostics, 0)
+}
+
+@(test)
+body_typeid_of_rejects :: proc(t: ^testing.T) {
+	valued: check_case
+	valued_result, valued_ok := check_source(t, &valued, "package main\nmain :: proc() {\n\tx: int\n\tt := typeid_of(x);\n\t_ = t;\n}\n")
+	if !valued_ok {
+		return
+	}
+	testing.expect_value(t, valued_result.error, Check_Error.None)
+	testing.expect_value(t, valued_result.diagnostics, 1)
+	testing.expect_value(t, valued.messages[0].code, "SEM013")
+	testing.expect_value(t, valued.messages[0].message, "Expected a type for 'typeid_of'")
+	testing.expect_value(t, valued.messages[0].primary.start, u64(54))
+	testing.expect_value(t, valued.messages[0].primary.end, u64(55))
+	plain: check_case
+	plain_result, plain_ok := check_source(t, &plain, "package main\nmain :: proc() {\n\tt := typeid_of(1);\n\t_ = t;\n}\n")
+	if !plain_ok {
+		return
+	}
+	testing.expect_value(t, plain_result.error, Check_Error.None)
+	testing.expect_value(t, plain_result.diagnostics, 1)
+	testing.expect_value(t, plain.messages[0].message, "Expected a type for 'typeid_of'")
+	testing.expect_value(t, plain.messages[0].primary.start, u64(46))
+	testing.expect_value(t, plain.messages[0].primary.end, u64(47))
+	missed: check_case
+	missed_result, missed_ok := check_source(t, &missed, "package main\nmain :: proc() {\n\tt := typeid_of(Foo);\n\t_ = t;\n}\n")
+	if !missed_ok {
+		return
+	}
+	testing.expect_value(t, missed_result.error, Check_Error.None)
+	testing.expect_value(t, missed_result.diagnostics, 1)
+	testing.expect_value(t, missed.messages[0].code, "SEM025")
+	testing.expect_value(t, missed.messages[0].message, "Undeclared name: Foo")
+	testing.expect_value(t, missed.messages[0].primary.start, u64(46))
+	testing.expect_value(t, missed.messages[0].primary.end, u64(49))
+	few: check_case
+	few_result, few_ok := check_source(t, &few, "package main\nmain :: proc() {\n\tt := typeid_of();\n\t_ = t;\n}\n")
+	if !few_ok {
+		return
+	}
+	testing.expect_value(t, few_result.error, Check_Error.None)
+	testing.expect_value(t, few_result.diagnostics, 1)
+	testing.expect_value(t, few.messages[0].code, "SEM013")
+	testing.expect_value(t, few.messages[0].message, "Too few arguments for 'typeid_of', expected 1, got 0")
+	testing.expect_value(t, few.messages[0].primary.start, u64(46))
+	testing.expect_value(t, few.messages[0].primary.end, u64(46))
+	many: check_case
+	many_result, many_ok := check_source(t, &many, "package main\nmain :: proc() {\n\tt := typeid_of(int, int);\n\t_ = t;\n}\n")
+	if !many_ok {
+		return
+	}
+	testing.expect_value(t, many_result.error, Check_Error.None)
+	testing.expect_value(t, many_result.diagnostics, 1)
+	testing.expect_value(t, many.messages[0].code, "SEM013")
+	testing.expect_value(t, many.messages[0].message, "Too many arguments for 'typeid_of', expected 1, got 2")
+	testing.expect_value(t, many.messages[0].primary.start, u64(54))
+	testing.expect_value(t, many.messages[0].primary.end, u64(54))
+}
+
+@(test)
+body_convert_distinct_base_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nD :: distinct string\nmain :: proc() {\n\td: D\n\t_ = string(d);\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+	back: check_case
+	back_result, back_ok := check_source(t, &back, "package main\nD :: distinct string\nmain :: proc() {\n\ts: string\n\t_ = D(s);\n}\n")
+	if !back_ok {
+		return
+	}
+	testing.expect_value(t, back_result.error, Check_Error.None)
+	testing.expect_value(t, back_result.diagnostics, 0)
+}
+
+@(test)
+body_composite_paren_undeclared :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\n\t_ = (Foo){ 1 };\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 2)
+	testing.expect_value(t, c.messages[0].code, "SEM027")
+	testing.expect_value(t, c.messages[0].message, "Illegal compound literal, invalid type cannot be used as a compound literal with fields")
+	testing.expect_value(t, c.messages[0].primary.start, u64(35))
+	testing.expect_value(t, c.messages[0].primary.end, u64(45))
+	testing.expect_value(t, c.messages[1].code, "SEM025")
+	testing.expect_value(t, c.messages[1].message, "Undeclared name: Foo")
+	testing.expect_value(t, c.messages[1].primary.start, u64(36))
+	testing.expect_value(t, c.messages[1].primary.end, u64(39))
+}
+
+@(test)
+body_composite_self_selector :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nS :: struct { x: int }\nmain :: proc() {\n\t_ = main.S{ x = 1 };\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM011")
+	testing.expect_value(t, c.messages[0].message, "'S' is not declared by 'main'")
+	testing.expect_value(t, c.messages[0].primary.start, u64(58))
+	testing.expect_value(t, c.messages[0].primary.end, u64(64))
+}
+
+@(test)
+body_select_procedure_member :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\np :: proc() {}\nmain :: proc() {\n\t_ = p.S;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM011")
+	testing.expect_value(t, c.messages[0].message, "'S' is not declared by 'p'")
+	testing.expect_value(t, c.messages[0].primary.start, u64(50))
+	testing.expect_value(t, c.messages[0].primary.end, u64(53))
+}
+
+@(test)
+body_alias_any_span :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nA :: any\nmain :: proc() {\n\tx: A\n\t_ = x;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM031")
+	testing.expect_value(t, c.messages[0].message, "'any' cannot be aliased")
+	testing.expect_value(t, c.messages[0].primary.start, u64(18))
+	testing.expect_value(t, c.messages[0].primary.end, u64(21))
+}
+
+@(test)
+body_alias_typeid_span :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nT :: typeid\nmain :: proc() {\n\tx: T\n\t_ = x;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM031")
+	testing.expect_value(t, c.messages[0].message, "'typeid' cannot be aliased")
+	testing.expect_value(t, c.messages[0].primary.start, u64(18))
+	testing.expect_value(t, c.messages[0].primary.end, u64(24))
+}
+
+@(test)
+body_cstring_head_span :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\n\ts: cstring\n\t_ = cstring{ s };\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM027")
+	testing.expect_value(t, c.messages[0].message, "Illegal compound literal, cstring cannot be used as a compound literal with fields")
+	testing.expect_value(t, c.messages[0].primary.start, u64(47))
+	testing.expect_value(t, c.messages[0].primary.end, u64(59))
+}
+
+@(test)
+body_var_head_span :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\n\tp: ^int\n\t_ = p{ nil };\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM025")
+	testing.expect_value(t, c.messages[0].message, "'p' used as a type when not a type")
+	testing.expect_value(t, c.messages[0].primary.start, u64(44))
+	testing.expect_value(t, c.messages[0].primary.end, u64(45))
+}
+
+@(test)
+body_unary_set_complement_clean :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nA :: enum { X, Y }\nmain :: proc() {\n\ts: bit_set[A]\n\t_ = ~s;\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
 }

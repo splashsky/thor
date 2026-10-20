@@ -26,6 +26,52 @@ MAX_FINDINGS :: 2048
 // Usage line written on argument errors.
 USAGE :: "usage: thor check <file>\n"
 
+// Resolves the tool host's operating-system and architecture words
+// for the check description. This is a documented compatibility
+// default, mirroring the reference's host-default target: the
+// driver itself takes the description as explicit input and never
+// infers it. Unknown hosts resolve to empty words, which mint no
+// configuration names. The vocabulary matches the build-tag words
+// owned by the driver's file-selection tables.
+@(private="package", require_results)
+host_build_words :: proc() -> (operating_system, architecture: string) {
+	when ODIN_OS == .Windows {
+		operating_system = "windows"
+	} else when ODIN_OS == .Darwin {
+		operating_system = "darwin"
+	} else when ODIN_OS == .Linux {
+		operating_system = "linux"
+	} else when ODIN_OS == .FreeBSD {
+		operating_system = "freebsd"
+	} else when ODIN_OS == .OpenBSD {
+		operating_system = "openbsd"
+	} else when ODIN_OS == .NetBSD {
+		operating_system = "netbsd"
+	} else when ODIN_OS == .WASI {
+		operating_system = "wasi"
+	} else when ODIN_OS == .JS {
+		operating_system = "js"
+	} else when ODIN_OS == .Freestanding {
+		operating_system = "freestanding"
+	}
+	when ODIN_ARCH == .amd64 {
+		architecture = "amd64"
+	} else when ODIN_ARCH == .i386 {
+		architecture = "i386"
+	} else when ODIN_ARCH == .arm32 {
+		architecture = "arm32"
+	} else when ODIN_ARCH == .arm64 {
+		architecture = "arm64"
+	} else when ODIN_ARCH == .wasm32 {
+		architecture = "wasm32"
+	} else when ODIN_ARCH == .wasm64p32 {
+		architecture = "wasm64p32"
+	} else when ODIN_ARCH == .riscv64 {
+		architecture = "riscv64"
+	}
+	return operating_system, architecture
+}
+
 // Parsed command line. `command` is always "check" and `path`
 // names the source file when parsing succeeds. `json_errors`
 // selects the structured error stream over human text.
@@ -141,14 +187,22 @@ check_text :: proc(name, text: string, allocator: mem.Allocator) -> Check_Bundle
 	}
 	bundle.messages = messages
 	token_cap := len(text) + 1
+	// Literal decode buffers must fit expansions, not source text:
+	// `1e100` decodes to 101 digits from 5 characters, and the
+	// reference lexes exponents into the hundreds, so small files
+	// keep a floor past anything the reference accepts.
+	literal_cap := token_cap
+	if literal_cap < 8192 {
+		literal_cap = 8192
+	}
 	raw := make([]lexer.Token, token_cap, allocator)
 	input := make([]parser.Input_Token, token_cap, allocator)
 	nodes := make([]syntax.Node, token_cap*2, allocator)
 	scratch := make([]syntax.Token_Index, token_cap, allocator)
 	outcomes := make([]driver.Unit_Outcome, token_cap, allocator)
 	stack := make([]driver.Unit_Pending, 1024, allocator)
-	digits := make([]u8, token_cap, allocator)
-	literals := make([]u8, token_cap, allocator)
+	digits := make([]u8, literal_cap, allocator)
+	literals := make([]u8, literal_cap, allocator)
 	if raw == nil || input == nil || nodes == nil || scratch == nil || outcomes == nil || stack == nil || digits == nil || literals == nil {
 		if raw != nil {
 			delete(raw, allocator)
@@ -265,7 +319,8 @@ check_text :: proc(name, text: string, allocator: mem.Allocator) -> Check_Bundle
 		bundle.check_labels = check_labels
 		bundle.check_notes = check_notes
 		bundle.check_pool = check_pool
-		checked := driver.check_unit(snapshot, input[:normalized.token_count], raw[:lexical.token_count], bundle.outline_copy, outlined, workspace, driver.default_check_description(), allocator, nodes, digits, literals, messages[check_tail:], check_labels, check_notes, check_pool)
+		host_os, host_arch := host_build_words()
+		checked := driver.check_unit(snapshot, input[:normalized.token_count], raw[:lexical.token_count], bundle.outline_copy, outlined, workspace, driver.check_description_for_host(host_os, host_arch), allocator, nodes, digits, literals, messages[check_tail:], check_labels, check_notes, check_pool)
 		if checked.error != .None {
 			bundle.tool_failure = "check"
 			return bundle
@@ -441,9 +496,10 @@ json_severity :: proc(severity: diagnostic.Severity) -> (string, bool) {
 
 // Appends one finding in the reference shape: severity, byte
 // offset with located line and columns, then the primary
-// message, `\tat` label locations, and verbatim notes. Help
-// text never appears in any probed reference stream, so it is
-// omitted.
+// message, label locations, and verbatim notes. Bare labels
+// render as `\tat` locations; labels carrying text render the
+// text first (`\t<text> at <location>`). Help text never
+// appears in any probed reference stream, so it is omitted.
 @(private="package")
 json_finding :: proc(buffer: ^Json_Buffer, message: diagnostic.Message, snapshot: source.Snapshot) {
 	word, word_ok := json_severity(message.severity)
@@ -491,9 +547,11 @@ json_finding :: proc(buffer: ^Json_Buffer, message: diagnostic.Message, snapshot
 			buffer.failed = true
 			return
 		}
-		// Assemble the location first so quotes and backslashes
-		// anywhere in the line escape exactly once below.
-		line := make([]u8, len(view.name)+len(label.message)+64, buffer.allocator)
+		// Assemble the location so quotes and backslashes
+		// escape exactly once below. Labels carrying text lead
+		// with it (`\t<text> at <location>`); bare labels keep
+		// the `\tat <location>` shape.
+		line := make([]u8, len(view.name)+64, buffer.allocator)
 		if line == nil {
 			buffer.failed = true
 			return
@@ -510,12 +568,12 @@ json_finding :: proc(buffer: ^Json_Buffer, message: diagnostic.Message, snapshot
 		line[at] = ')'
 		at += 1
 		if len(label.message) > 0 {
-			copy(line[at:], ": ")
-			at += 2
-			copy(line[at:], label.message)
-			at += len(label.message)
+			json_write(buffer, ",\n\t\t\t\t\"\\t")
+			json_escape_text(buffer, label.message, false)
+			json_write(buffer, " at ")
+		} else {
+			json_write(buffer, ",\n\t\t\t\t\"\\tat ")
 		}
-		json_write(buffer, ",\n\t\t\t\t\"\\tat ")
 		json_escape_text(buffer, string(line[:at]), true)
 		delete(line, buffer.allocator)
 		json_write(buffer, "\"")

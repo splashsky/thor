@@ -1,0 +1,2085 @@
+package driver
+
+import "core:mem"
+
+import "../source"
+import "../parser"
+import "../syntax"
+import "../diagnostic"
+import "../semantic"
+
+// File-scope conditional selection and foreign-region declaration
+// collection. File `when` chains select one branch's declarations
+// using compile-time constant conditions; `foreign` blocks contribute
+// their selected declarations once their library name resolves
+// against a file `foreign import`. Untaken branches contribute
+// nothing: same-name declarations across branches are legal, and
+// uses of untaken names report the ordinary undeclared shape at the
+// use. Anything unselectable (unparseable conditions, unknown
+// configuration names, unresolvable members, malformed headers)
+// keeps the established unchecked behavior: names stay absent and
+// use sites report through the ordinary paths. Only taken-branch
+// declarations join checking; non-declaration statements inside
+// taken foreign branches stay unchecked like the reference.
+//
+// Configuration names (`ODIN_OS`, `ODIN_ARCH`, `ODIN_DEBUG`,
+// `ODIN_ENDIAN`) resolve as a lookup fallback, never as scope
+// entries, so user declarations shadow them without duplicate
+// errors. The values come from the injected target description;
+// unknown or missing identity mints nothing and conditions over
+// those names keep the undeclared path. Member tables below were
+// measured from the reference nightly (OS/arch integer values via
+// cross-target checks, full OS membership via switch
+// exhaustiveness) and must be re-measured when the reference
+// vocabulary changes.
+
+// One minted configuration enum: its type, the member scope that
+// answers `.Member` selectors, the selected member's constant, and
+// every member constant in table order for selector resolution.
+// Zero type means unminted (unknown identity); callers fail closed.
+@(private="package")
+Config_Enum :: struct {
+	type:   semantic.Type_ID,
+	scope:  semantic.Scope_ID,
+	value:  semantic.Constant_ID,
+	consts: [11]semantic.Constant_ID,
+	count:  int,
+}
+
+// Minted configuration enums backing the lookup fallback. `debug`
+// carries the boolean constant directly; the reference default for
+// check flows is non-debug and no debug input is injected yet.
+@(private="package")
+File_Config :: struct {
+	os:     Config_Enum,
+	arch:   Config_Enum,
+	endian: Config_Enum,
+	debug:  semantic.Constant_ID,
+}
+
+// Reference-measured OS members in value order with the lowercase
+// build words that select them in the target description.
+@(private="package")
+CONFIG_OS_NAMES := [11]string{
+	"Unknown", "Windows", "Darwin", "Linux", "FreeBSD", "OpenBSD",
+	"NetBSD", "WASI", "JS", "Orca", "Freestanding",
+}
+@(private="package")
+CONFIG_OS_WORDS := [11]string{
+	"unknown", "windows", "darwin", "linux", "freebsd", "openbsd",
+	"netbsd", "wasi", "js", "orca", "freestanding",
+}
+@(private="package")
+CONFIG_OS_VALUES := [11]string{
+	"0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10",
+}
+
+// Reference-measured architecture members in value order.
+@(private="package")
+CONFIG_ARCH_NAMES := [8]string{
+	"Unknown", "amd64", "i386", "arm32", "arm64", "wasm32",
+	"wasm64p32", "riscv64",
+}
+@(private="package")
+CONFIG_ARCH_WORDS := [8]string{
+	"unknown", "amd64", "i386", "arm32", "arm64", "wasm32",
+	"wasm64p32", "riscv64",
+}
+@(private="package")
+CONFIG_ARCH_VALUES := [8]string{
+	"0", "1", "2", "3", "4", "5", "6", "7",
+}
+
+// Reference-measured endian members. Only little-endian is
+// observable on available targets; big-endian rides the same table.
+@(private="package")
+CONFIG_ENDIAN_NAMES := [2]string{"Little", "Big"}
+@(private="package")
+CONFIG_ENDIAN_VALUES := [2]string{"0", "1"}
+
+// Mints one configuration enum over a member scope with an integer
+// base: one constant symbol per table member with the measured
+// value text, answering the selected index. Any construction
+// failure answers zero without findings so the caller fails closed.
+@(private="package")
+check_mint_config_enum :: proc(state: ^Check_State, scope: semantic.Scope_ID, names, values: []string, selected: int) -> Config_Enum {
+	minted := Config_Enum{}
+	if selected < 0 || selected >= len(names) || len(values) < len(names) {
+		return minted
+	}
+	builtin := Resolver{artifact = state.artifact}
+	integer, integer_ok := resolve_builtin(&builtin, "int")
+	if !integer_ok || integer == 0 {
+		return minted
+	}
+	point := source.Span{}
+	if view, view_error := source.view(state.snapshot); view_error == .None {
+		point = source.Span{view.file, 0, 0}
+	}
+	members, scope_error := semantic.artifact_scope(state.artifact, scope, .Block)
+	if scope_error != .None || members == 0 {
+		return minted
+	}
+	made, made_error := semantic.artifact_enum(state.artifact, members, integer)
+	if made_error != .None || made == 0 {
+		return minted
+	}
+	minted.type = made
+	minted.scope = members
+	for i in 0..<len(names) {
+		symbol, symbol_error := semantic.artifact_symbol(state.artifact, names[i], members, .Constant, made, false, point)
+		if symbol_error != .None || symbol == 0 {
+			return Config_Enum{}
+		}
+		constant, constant_error := semantic.artifact_constant_integer(state.artifact, made, values[i])
+		if constant_error != .None || constant == 0 {
+			return Config_Enum{}
+		}
+		if i < len(minted.consts) {
+			minted.consts[i] = constant
+		}
+		if i == selected {
+			minted.value = constant
+		}
+	}
+	minted.count = len(names)
+	if minted.value == 0 {
+		return Config_Enum{}
+	}
+	return minted
+}
+
+// Answers the source text of one span. Out-of-range spans fail,
+// keeping token walks fail-closed without findings.
+@(private="package", require_results)
+check_span_text :: proc(state: ^Check_State, span: source.Span) -> (string, bool) {
+	if u64(span.end) > u64(len(state.text)) || span.start > span.end {
+		return "", false
+	}
+	return state.text[span.start:span.end], true
+}
+
+// Matches one lowercase build word against a word table, answering
+// its member index or -1 for unknown identity.
+@(private="package", require_results)
+check_config_word :: proc(word: string, words: []string) -> int {
+	for candidate, i in words {
+		if word == candidate {
+			return i
+		}
+	}
+	return -1
+}
+
+// Mints the configuration enums for the injected description into
+// the check state. Unknown or missing identity mints nothing; debug
+// is always the non-debug boolean constant. Fallible only through
+// artifact construction, which answers zero enums fail-closed.
+@(private="package")
+check_mint_config :: proc(state: ^Check_State) {
+	state.select.config = File_Config{}
+	state.select.config.os = check_mint_config_enum(state, state.scope, CONFIG_OS_NAMES[:], CONFIG_OS_VALUES[:], check_config_word(state.description.operating_system, CONFIG_OS_WORDS[:]))
+	state.select.config.arch = check_mint_config_enum(state, state.scope, CONFIG_ARCH_NAMES[:], CONFIG_ARCH_VALUES[:], check_config_word(state.description.architecture, CONFIG_ARCH_WORDS[:]))
+	selected := -1
+	if state.description.byte_order == .Little {
+		selected = 0
+	} else if state.description.byte_order == .Big {
+		selected = 1
+	}
+	state.select.config.endian = check_mint_config_enum(state, state.scope, CONFIG_ENDIAN_NAMES[:], CONFIG_ENDIAN_VALUES[:], selected)
+	if id, constant_error := semantic.artifact_constant_boolean(state.artifact, 0, "false"); constant_error == .None && id != 0 {
+		state.select.config.debug = id
+	}
+}
+
+// Answers one configuration name as a constant value for the
+// identifier fallback. Anything unminted or unknown answers false
+// so lookup keeps the ordinary undeclared path.
+@(private="package", require_results)
+check_config_value :: proc(state: ^Check_State, text, spelling: string) -> (Check_Value, bool) {
+	switch text {
+	case "ODIN_OS":
+		if state.select.config.os.type != 0 && state.select.config.os.value != 0 {
+			return Check_Value{operand = {type = state.select.config.os.type, constant = state.select.config.os.value}, spelling = spelling, folded = check_folded(state, state.select.config.os.value), ok = true}, true
+		}
+	case "ODIN_ARCH":
+		if state.select.config.arch.type != 0 && state.select.config.arch.value != 0 {
+			return Check_Value{operand = {type = state.select.config.arch.type, constant = state.select.config.arch.value}, spelling = spelling, folded = check_folded(state, state.select.config.arch.value), ok = true}, true
+		}
+	case "ODIN_ENDIAN":
+		if state.select.config.endian.type != 0 && state.select.config.endian.value != 0 {
+			return Check_Value{operand = {type = state.select.config.endian.type, constant = state.select.config.endian.value}, spelling = spelling, folded = check_folded(state, state.select.config.endian.value), ok = true}, true
+		}
+	case "ODIN_DEBUG":
+		if state.select.config.debug != 0 {
+			return Check_Value{operand = {constant = state.select.config.debug}, spelling = spelling, folded = "false", ok = true}, true
+		}
+	}
+	return {}, false
+}
+
+// One `foreign import` awaiting path checks: its library name and
+// the path slots to validate. Single-form paths hold one token;
+// list forms hold the brace-inner range for comma splitting.
+// `paths_done` marks completed validation so attempts never re-run.
+@(private="package")
+Foreign_Lib :: struct {
+	name:       string,
+	span:       source.Span,
+	named:      bool,
+	list:       bool,
+	list_start: int,
+	list_end:   int,
+	paths_done: bool,
+}
+
+// One foreign value shape for declaration checking. `Var` shares
+// the ordinary zero-value path; signatures resolve their procedure
+// type with no body walk; every other shape reports its reference
+// wording and concludes.
+@(private="package")
+Foreign_Kind :: enum {
+	None,
+	Var,
+	Proc_Sig,
+	Proc_Body,
+	Proc_Bare,
+	Var_Default,
+	Value_Literal,
+	Value_Struct,
+}
+
+// File-scope selection state: pending `when` records over the
+// outline or retained foreign parses, foreign imports and blocks,
+// retained foreign-body buffers, and names that may still be
+// selected (uses of absent pending names defer until selection
+// settles instead of reporting early).
+@(private="package")
+Select_State :: struct {
+	config:        File_Config,
+	whens:         []When_Record,
+	when_count:    int,
+	libs:          []Foreign_Lib,
+	lib_count:     int,
+	bufs:          [][]syntax.Node,
+	buf_count:     int,
+	pending:       []string,
+	pending_count: int,
+}
+
+// One file-scope `when` awaiting selection: the tree holding it
+// (the outline or a retained foreign-body parse) and its id.
+// Resolved selections never retry, so diagnostics emit once.
+@(private="package")
+When_Record :: struct {
+	nodes:    []syntax.Node,
+	id:       syntax.Node_ID,
+	outline:  bool,
+	resolved: bool,
+}
+
+// Selection attempt outcome. Ready means the branch settled (taken
+// or discarded with diagnostics); deferred means an untyped
+// dependency may still resolve, so the attempt retries later.
+@(private="package")
+Select_Outcome :: enum {
+	Ready,
+	Deferred,
+}
+
+// Splits one `when` node into its condition, taken branch, and
+// alternative, mirroring the body-level layout: the first
+// block-like child after the condition is the taken branch, and
+// the child after the `else` operator is the alternative (a nested
+// `when` for chains). Anything else answers false.
+@(private="package", require_results)
+check_file_when_parts :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax.Node_ID) -> (condition, taken, alternative: syntax.Node_ID, ok: bool) {
+	node, node_ok := check_at(nodes, id)
+	if !node_ok || node.kind != .When_Statement {
+		return 0, 0, 0, false
+	}
+	kids: [8]syntax.Node_ID
+	count := check_children(nodes, id, kids[:])
+	if count < 0 {
+		return 0, 0, 0, false
+	}
+	condition_set, taken_set, else_seen := false, false, false
+	for i in 0..<count {
+		child, child_ok := check_at(nodes, kids[i])
+		if !child_ok {
+			return 0, 0, 0, false
+		}
+		#partial switch child.kind {
+		case .Condition:
+			if condition_set {
+				return 0, 0, 0, false
+			}
+			condition = kids[i]
+			condition_set = true
+		case .Block_Statement, .Do_Body:
+			if !condition_set {
+				return 0, 0, 0, false
+			}
+			if !taken_set {
+				taken = kids[i]
+				taken_set = true
+			} else if else_seen && alternative == 0 {
+				alternative = kids[i]
+			} else {
+				return 0, 0, 0, false
+			}
+		case .If_Statement, .When_Statement:
+			if !condition_set || !taken_set || !else_seen || alternative != 0 {
+				return 0, 0, 0, false
+			}
+			alternative = kids[i]
+		case .Operator:
+			if end, end_ok := check_span_text(state, child.span); end_ok && end == "else" {
+				else_seen = true
+			}
+		case:
+			return 0, 0, 0, false
+		}
+	}
+	if !condition_set || !taken_set {
+		return 0, 0, 0, false
+	}
+	return condition, taken, alternative, true
+}
+
+// Parses one condition token range into the shared scratch tree
+// without touching pass state on failure: conditions with grammar
+// findings stay the discharge pass's findings, and selection keeps
+// the unchecked path.
+@(private="package", require_results)
+check_select_parse :: proc(state: ^Check_State, range: syntax.Token_Range) -> (syntax.Node_ID, bool) {
+	scratch_messages: [8]diagnostic.Message
+	parsed, parse_error := parser.parse_expression(state.snapshot, state.tokens, range, state.workspace, false, false, state.nodes, scratch_messages[:])
+	if parse_error != .None || parsed.has_errors || parsed.diagnostic_count > 0 || parsed.expression == 0 {
+		return 0, false
+	}
+	if parsed.node_count <= 0 || parsed.node_count > len(state.nodes) {
+		return 0, false
+	}
+	state.active = state.nodes[:parsed.node_count]
+	return parsed.expression, true
+}
+
+// Evaluates one parsed condition in the file scope with a caller
+// scratch arena, answering the value and whether any finding was
+// recorded during evaluation. Silent failures (unsupported shapes
+// with no findings) leave the flag clear so selector folds and
+// other structural retries can proceed.
+@(private="package")
+check_select_eval :: proc(state: ^Check_State, root: syntax.Node_ID, scratch: mem.Allocator) -> (value: Check_Value, grew: bool) {
+	before := state.msg_used
+	value = check_eval(state, root, scratch)
+	if state.error != .None {
+		return value, true
+	}
+	return value, state.msg_used != before
+}
+
+// Answers the lazily created boolean type for selector folds,
+// mirroring the comparison path.
+@(private="package", require_results)
+check_select_bool :: proc(state: ^Check_State) -> (semantic.Type_ID, bool) {
+	if state.bool_type != 0 {
+		return state.bool_type, true
+	}
+	boolean, boolean_error := semantic.artifact_type(state.artifact, .Boolean)
+	if boolean_error != .None || boolean == 0 {
+		state.error = .Artifact_Failure
+		return 0, false
+	}
+	state.bool_type = boolean
+	return boolean, true
+}
+
+// Folds one `==`/`!=` side pairing a configuration enum constant
+// with an implicit `.Member` selector through the shared comparison,
+// which folds same-enum pairs. Anything else answers false without
+// findings so the caller keeps the unchecked path.
+@(private="package")
+check_fold_selector_side :: proc(state: ^Check_State, op: semantic.Binary_Op, enum_value: Check_Value, selector: syntax.Node_ID, whole, enum_span: source.Span, enum_is_lhs: bool, spelling: string, scratch: mem.Allocator) -> (Check_Value, bool) {
+	sel, sel_ok := check_at(state.active, selector)
+	if !sel_ok || sel.kind != .Implicit_Selector_Expression {
+		return {}, false
+	}
+	kids: [4]syntax.Node_ID
+	count := check_children(state.active, selector, kids[:])
+	name := ""
+	for i in 0..<count {
+		child, child_ok := check_at(state.active, kids[i])
+		if !child_ok {
+			return {}, false
+		}
+		if child.kind == .Name {
+			if text, text_ok := check_node_text(state, child); text_ok {
+				name = text
+			}
+		}
+	}
+	if name == "" {
+		return {}, false
+	}
+	member, member_ok := check_config_member(state, enum_value.operand.type, name)
+	if !member_ok || member == 0 {
+		return {}, false
+	}
+	boolean, boolean_ok := check_select_bool(state)
+	if !boolean_ok {
+		return {}, false
+	}
+	rhs := Check_Value{operand = {type = enum_value.operand.type, constant = member}, spelling = name, folded = check_folded(state, member), ok = true}
+	lhs_operand, rhs_operand := enum_value.operand, rhs.operand
+	lhs_span, rhs_span := enum_span, sel.span
+	lhs_spelling, rhs_spelling := enum_value.spelling, name
+	if !enum_is_lhs {
+		lhs_operand, rhs_operand = rhs_operand, lhs_operand
+		lhs_span, rhs_span = rhs_span, lhs_span
+		lhs_spelling, rhs_spelling = rhs_spelling, lhs_spelling
+	}
+	result, check_diagnostics, check_error := semantic.check_binary_wide(state.artifact, op, lhs_operand, rhs_operand, boolean, sel.span, whole, lhs_span, rhs_span, lhs_spelling, rhs_spelling, state.description, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	if check_error == .Exhausted {
+		state.error = .Capacity
+		return {}, false
+	}
+	if check_diagnostics > 0 {
+		check_drain(state, check_diagnostics)
+		return {}, false
+	}
+	if state.error != .None {
+		return {}, false
+	}
+	return Check_Value{operand = result, spelling = spelling, folded = spelling, ok = true}, true
+}
+
+// Folds one `==`/`!=` condition pairing a configuration enum
+// constant with an implicit `.Member` on either side. Clean folds
+// answer a boolean value; anything else answers deferred only when
+// a side awaits typing, else a silent skip.
+@(private="package")
+check_fold_selector_compare :: proc(state: ^Check_State, root: syntax.Node_ID, spelling: string, scratch: mem.Allocator) -> (value: Check_Value, deferred: bool, ok: bool) {
+	node, node_ok := check_at(state.active, root)
+	if !node_ok || node.kind != .Binary_Expression {
+		return {}, false, false
+	}
+	kids: [8]syntax.Node_ID
+	count := check_operands(state, root, kids[:])
+	if count != 2 {
+		return {}, false, false
+	}
+	operator, op_ok := check_operator_child(state, root)
+	if !op_ok {
+		return {}, false, false
+	}
+	op_text, text_ok := check_node_text(state, operator)
+	if !text_ok {
+		return {}, false, false
+	}
+	binary, binary_ok := check_binary_op(op_text)
+	if !binary_ok || (binary != .Eq && binary != .Ne) {
+		return {}, false, false
+	}
+	whole, whole_ok := check_at(state.active, root)
+	if !whole_ok {
+		return {}, false, false
+	}
+	for attempt in 0..<2 {
+		enum_id := kids[attempt]
+		sel_id := kids[1 - attempt]
+		sel, sel_ok := check_at(state.active, sel_id)
+		if !sel_ok || sel.kind != .Implicit_Selector_Expression {
+			continue
+		}
+		side_node, side_ok := check_at(state.active, enum_id)
+		if !side_ok {
+			continue
+		}
+		before := state.msg_used
+		side := check_eval(state, enum_id, scratch)
+		if state.error != .None {
+			return {}, false, false
+		}
+		if side.deferred {
+			return {}, true, false
+		}
+		if state.msg_used != before || !side.ok {
+			return {}, false, false
+		}
+		if side.operand.constant == 0 || side.operand.type == 0 {
+			continue
+		}
+		if folded, folded_ok := check_fold_selector_side(state, binary, side, sel_id, whole.span, side_node.span, attempt == 0, spelling, scratch); folded_ok {
+			return folded, false, true
+		}
+	}
+	return {}, false, false
+}
+
+// Selects one `when` node: evaluates its condition in the file
+// scope, reports non-constant and non-boolean conditions through
+// the shared checker, and answers the taken branch. Selections
+// with untyped dependencies defer for a later attempt; anything
+// unselectable settles as unknown without findings.
+@(private="package")
+check_select_condition :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax.Node_ID, scratch: mem.Allocator) -> (taken: semantic.Body_When, outcome: Select_Outcome) {
+	condition, _, _, parts_ok := check_file_when_parts(state, nodes, id)
+	if !parts_ok {
+		return .Unknown, .Ready
+	}
+	condition_node, condition_ok := check_at(nodes, condition)
+	if !condition_ok || condition_node.kind != .Condition {
+		return .Unknown, .Ready
+	}
+	// Outline conditions hold a token-only value region to parse;
+	// foreign-body conditions hold the parsed expression directly.
+	region_node, expr_node: syntax.Node_ID
+	{
+		kids: [4]syntax.Node_ID
+		count := check_children(nodes, condition, kids[:])
+		for i in 0..<count {
+			child, child_ok := check_at(nodes, kids[i])
+			if !child_ok {
+				return .Unknown, .Ready
+			}
+			if child.kind == .Value_Region {
+				region_node = kids[i]
+				break
+			}
+			if child.kind != .Operator && expr_node == 0 {
+				expr_node = kids[i]
+			}
+		}
+	}
+	root: syntax.Node_ID
+	if region_node != 0 {
+		region, region_ok := check_at(nodes, region_node)
+		if !region_ok {
+			return .Unknown, .Ready
+		}
+		parsed, parse_ok := check_select_parse(state, region.tokens)
+		if !parse_ok {
+			return .Unknown, .Ready
+		}
+		root = parsed
+	} else if expr_node != 0 {
+		state.active = nodes
+		root = expr_node
+	} else {
+		return .Unknown, .Ready
+	}
+	if _, root_ok := check_at(state.active, root); !root_ok {
+		return .Unknown, .Ready
+	}
+	value, grew := check_select_eval(state, root, scratch)
+	if value.deferred {
+		return .Unknown, .Deferred
+	}
+	if grew {
+		return .Unknown, .Ready
+	}
+	// Implicit-selector comparisons fold in the shared evaluator,
+	// so anything still failing here keeps the unchecked path.
+	if !value.ok {
+		return .Unknown, .Ready
+	}
+	when_diagnostics, when_error := semantic.check_when(state.artifact, value.operand, condition_node.span, state.description, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	if when_error == .Exhausted {
+		state.error = .Capacity
+		return .Unknown, .Ready
+	}
+	if when_diagnostics > 0 {
+		check_drain(state, when_diagnostics)
+		return .Unknown, .Ready
+	}
+	if state.error != .None {
+		return .Unknown, .Ready
+	}
+	settled, taken_error := semantic.check_when_taken(state.artifact, value.operand, state.description)
+	if taken_error != .None {
+		return .Unknown, .Ready
+	}
+	if settled == .Unknown {
+		return .Unknown, .Ready
+	}
+	return settled, .Ready
+}
+
+// Answers one configuration enum member constant by name for
+// implicit-selector folding. Unknown members answer zero so the
+// caller keeps the unchecked path.
+@(private="package", require_results)
+check_config_member :: proc(state: ^Check_State, enum_type: semantic.Type_ID, name: string) -> (semantic.Constant_ID, bool) {
+	tables: [3]^Config_Enum
+	tables[0] = &state.select.config.os
+	tables[1] = &state.select.config.arch
+	tables[2] = &state.select.config.endian
+	names: [3][]string
+	names[0] = CONFIG_OS_NAMES[:]
+	names[1] = CONFIG_ARCH_NAMES[:]
+	names[2] = CONFIG_ENDIAN_NAMES[:]
+	for i in 0..<len(tables) {
+		if tables[i].type != enum_type {
+			continue
+		}
+		for member, j in names[i] {
+			if member == name && j < tables[i].count {
+				constant := tables[i].consts[j]
+				if constant != 0 {
+					return constant, true
+				}
+				return 0, false
+			}
+		}
+		return 0, false
+	}
+	return 0, false
+}
+
+// Bounds-checked token fetch over the normalized stream. Anything
+// outside [0, end) fails so header walks stay fail-closed.
+@(private="package", require_results)
+check_foreign_token :: proc(state: ^Check_State, i, end: int) -> (parser.Input_Token, bool) {
+	if i < 0 || i >= end || i >= len(state.tokens) {
+		return {}, false
+	}
+	return state.tokens[i], true
+}
+
+// Answers the source text of the token at one index.
+@(private="package", require_results)
+check_foreign_word :: proc(state: ^Check_State, i: int) -> (string, bool) {
+	if i < 0 || i >= len(state.tokens) {
+		return "", false
+	}
+	return check_span_text(state, state.tokens[i].span)
+}
+
+// Matches one `{` at `open` against its closer within [open, end),
+// answering the closer index. Only braces count: mismatched
+// interiors keep positions for the other scanners instead of
+// failing the whole header.
+@(private="package", require_results)
+check_foreign_match :: proc(state: ^Check_State, open, end: int) -> (int, bool) {
+	depth := 0
+	for i in open..<end {
+		token, token_ok := check_foreign_token(state, i, end)
+		if !token_ok {
+			return 0, false
+		}
+		if token.kind == .Open_Brace {
+			depth += 1
+		} else if token.kind == .Close_Brace {
+			depth -= 1
+			if depth == 0 {
+				return i, true
+			}
+		}
+	}
+	return 0, false
+}
+
+// Skips synthetic separators (line breaks the outline kept as
+// tokens) from the index on.
+@(private="package")
+check_foreign_seps :: proc(state: ^Check_State, i, end: int) -> int {
+	at := i
+	for at < end {
+		token, token_ok := check_foreign_token(state, at, end)
+		if !token_ok || !(token.kind == .Semicolon && token.synthetic) {
+			break
+		}
+		at += 1
+	}
+	return at
+}
+
+// Scans one file-level `foreign import` region consumed from a
+// token range starting at `foreign`. Records the library name when
+// written and the single path token or brace-list range. Anything
+// malformed answers false with no findings: the discharge pass owns
+// malformed-header diagnostics.
+@(private="package")
+check_scan_foreign_import :: proc(state: ^Check_State, start, end: int) -> (lib: Foreign_Lib, ok: bool) {
+	i := start + 1
+	token, token_ok := check_foreign_token(state, i, end)
+	if !token_ok || token.kind != .Kw_Import {
+		return {}, false
+	}
+	i = check_foreign_seps(state, i + 1, end)
+	token, token_ok = check_foreign_token(state, i, end)
+	if token_ok && token.kind == .Identifier {
+		if word, word_ok := check_foreign_word(state, i); word_ok {
+			lib.name = word
+			lib.span = token.span
+			lib.named = true
+		} else {
+			return {}, false
+		}
+		i += 1
+	}
+	token, token_ok = check_foreign_token(state, i, end)
+	if token_ok && token.kind == .Open_Brace {
+		match, match_ok := check_foreign_match(state, i, end)
+		if !match_ok {
+			return {}, false
+		}
+		lib.list = true
+		lib.list_start = i + 1
+		lib.list_end = match
+		return lib, true
+	}
+	if !token_ok {
+		return {}, false
+	}
+	return lib, true
+}
+
+// Scans one file-level `foreign` block region consumed from a token
+// range starting at `foreign`. Records the library name when
+// written (blank counts as anonymous) and the body brace range.
+// Anything malformed answers false with no findings.
+@(private="package")
+check_scan_foreign_block :: proc(state: ^Check_State, start, end: int) -> (lib: string, span: source.Span, named: bool, open, close: int, ok: bool) {
+	i := check_foreign_seps(state, start + 1, end)
+	token, token_ok := check_foreign_token(state, i, end)
+	if token_ok && token.kind == .Identifier {
+		if word, word_ok := check_foreign_word(state, i); word_ok {
+			if word != "_" {
+				lib = word
+				named = true
+			}
+			span = token.span
+		} else {
+			return "", {}, false, 0, 0, false
+		}
+		i = check_foreign_seps(state, i + 1, end)
+	}
+	token, token_ok = check_foreign_token(state, i, end)
+	if !token_ok || token.kind != .Open_Brace {
+		return "", {}, false, 0, 0, false
+	}
+	match, match_ok := check_foreign_match(state, i, end)
+	if !match_ok {
+		return "", {}, false, 0, 0, false
+	}
+	return lib, span, named, i, match, true
+}
+
+// Splits one brace-inner path range at top-level commas, answering
+// up to 64 path token ranges. Depth counts all three bracket
+// shapes; strings lex as single tokens so commas inside paths never
+// split. Separators other than commas stay inside their segment for
+// the expression check to reject.
+@(private="package")
+check_split_foreign_paths :: proc(state: ^Check_State, start, end: int, out: []syntax.Token_Range) -> int {
+	count := 0
+	depth := 0
+	segment := start
+	i := start
+	for i <= end {
+		is_stop := i == end
+		comma := false
+		if !is_stop {
+			token, token_ok := check_foreign_token(state, i, end + 1)
+			if !token_ok {
+				return count
+			}
+			#partial switch token.kind {
+			case .Open_Paren, .Open_Bracket, .Open_Brace:
+				depth += 1
+			case .Close_Paren, .Close_Bracket, .Close_Brace:
+				depth -= 1
+			case .Comma:
+				comma = depth == 0
+			}
+		}
+		if is_stop || comma {
+			if segment < i && count < len(out) {
+				if lo, hi, trim_ok := check_trim_foreign_path(state, segment, i); trim_ok {
+					out[count] = syntax.Token_Range{start = syntax.Token_Index(lo), end = syntax.Token_Index(hi)}
+					count += 1
+				}
+			}
+			segment = i + 1
+		}
+		i += 1
+	}
+	return count
+}
+
+// Trims synthetic line separators off one path segment. Empty
+// segments answer false; explicit separators stay for the
+// expression check to reject.
+@(private="package", require_results)
+check_trim_foreign_path :: proc(state: ^Check_State, start, end: int) -> (int, int, bool) {
+	lo, hi := start, end
+	for lo < hi {
+		token, token_ok := check_foreign_token(state, lo, end)
+		if !token_ok || !(token.kind == .Semicolon && token.synthetic) {
+			break
+		}
+		lo += 1
+	}
+	for hi > lo {
+		token, token_ok := check_foreign_token(state, hi - 1, end)
+		if !token_ok || !(token.kind == .Semicolon && token.synthetic) {
+			break
+		}
+		hi -= 1
+	}
+	if lo >= hi {
+		return 0, 0, false
+	}
+	return lo, hi, true
+}
+
+// Composes a diagnostic message from fixed parts in the text pool,
+// answering the joined string. Anything unpoolable answers false.
+@(private="package")
+check_pool_compose :: proc(state: ^Check_State, a, b, c: string) -> (string, bool) {
+	total := len(a) + len(b) + len(c)
+	if total <= 0 || total > len(state.pool) - state.pool_used {
+		return "", false
+	}
+	at := state.pool_used
+	copy(state.pool[at:], a)
+	at += len(a)
+	copy(state.pool[at:], b)
+	at += len(b)
+	copy(state.pool[at:], c)
+	at += len(c)
+	state.pool_used = at
+	return string(state.pool[state.pool_used - total:state.pool_used]), true
+}
+
+// Evaluates one conditional path expression (`value when cond else
+// alternative`, possibly chained): the condition evaluates through
+// ordinary evaluation, and the taken side recurses structurally.
+// Anything unresolvable answers deferred only when a side awaits
+// typing, else a silent skip.
+@(private="package")
+check_conditional_path_value :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax.Node_ID, scratch: mem.Allocator) -> (value: Check_Value, deferred: bool, ok: bool) {
+	node, node_ok := check_at(nodes, id)
+	if !node_ok || node.kind != .Conditional_Expression {
+		return {}, false, false
+	}
+	kids: [8]syntax.Node_ID
+	count := check_children(nodes, id, kids[:])
+	if count < 0 {
+		return {}, false, false
+	}
+	value_id, cond_id, alt_id: syntax.Node_ID
+	when_op := false
+	seen_value := false
+	for i in 0..<count {
+		child, child_ok := check_at(nodes, kids[i])
+		if !child_ok {
+			return {}, false, false
+		}
+		#partial switch child.kind {
+		case .Operator:
+			if text, text_ok := check_span_text(state, child.span); text_ok && text == "when" {
+				when_op = true
+			}
+		case:
+			if !seen_value {
+				value_id = kids[i]
+				seen_value = true
+			} else if cond_id == 0 {
+				cond_id = kids[i]
+			} else if alt_id == 0 {
+				alt_id = kids[i]
+			} else {
+				return {}, false, false
+			}
+		}
+	}
+	if !when_op || value_id == 0 || cond_id == 0 || alt_id == 0 {
+		return {}, false, false
+	}
+	saved := state.active
+	state.active = nodes
+	before := state.msg_used
+	cond := check_eval(state, cond_id, scratch)
+	grew := state.msg_used != before
+	state.active = saved
+	if state.error != .None {
+		return {}, false, false
+	}
+	if cond.deferred {
+		return {}, true, false
+	}
+	if grew || !cond.ok {
+		return {}, false, false
+	}
+	when_diagnostics, when_error := semantic.check_when(state.artifact, cond.operand, node.span, state.description, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	if when_error == .Exhausted {
+		state.error = .Capacity
+		return {}, false, false
+	}
+	if when_diagnostics > 0 {
+		check_drain(state, when_diagnostics)
+		return {}, false, false
+	}
+	settled, taken_error := semantic.check_when_taken(state.artifact, cond.operand, state.description)
+	if taken_error != .None || settled == .Unknown {
+		return {}, false, false
+	}
+	side := value_id if settled == .True else alt_id
+	side_node, side_ok := check_at(nodes, side)
+	if !side_ok {
+		return {}, false, false
+	}
+	if side_node.kind == .Conditional_Expression {
+		return check_conditional_path_value(state, nodes, side, scratch)
+	}
+	state.active = nodes
+	before = state.msg_used
+	result := check_eval(state, side, scratch)
+	grew = state.msg_used != before
+	state.active = saved
+	if state.error != .None {
+		return {}, false, false
+	}
+	if result.deferred {
+		return {}, true, false
+	}
+	if grew || !result.ok {
+		return {}, false, false
+	}
+	return result, false, true
+}
+
+// Checks that one foreign import path is a constant string: plain
+// values evaluate through ordinary evaluation (undeclared names
+// report there), and `when` conditionals select structurally.
+// Anything else reports the reference wording with the written
+// spelling at the path span. Deferred values answer deferred for a
+// later attempt.
+@(private="package")
+check_foreign_path :: proc(state: ^Check_State, range: syntax.Token_Range, scratch: mem.Allocator) -> (done: bool, deferred: bool) {
+	root, parse_ok := check_select_parse(state, range)
+	if !parse_ok {
+		return true, false
+	}
+	node, node_ok := check_at(state.active, root)
+	if !node_ok {
+		return true, false
+	}
+	if node.kind == .Conditional_Expression {
+		before := state.msg_used
+		path_value, path_wait, path_ok := check_conditional_path_value(state, state.active, root, scratch)
+		if state.error != .None {
+			return true, false
+		}
+		if path_wait {
+			return false, true
+		}
+		if !path_ok {
+			if state.msg_used != before {
+				return true, false
+			}
+			return check_foreign_path_spelling(state, node)
+		}
+		return check_foreign_path_value(state, node, path_value, state.msg_used != before)
+	}
+	before := state.msg_used
+	value := check_eval(state, root, scratch)
+	grew := state.msg_used != before
+	if state.error != .None {
+		return true, false
+	}
+	if value.deferred {
+		return false, true
+	}
+	return check_foreign_path_value(state, node, value, grew)
+}
+
+// Concludes one evaluated path: constant strings pass, untyped
+// constants report their domain word, reported values stay silent,
+// and anything else reports the written spelling. Deferred values
+// never reach here.
+@(private="package")
+check_foreign_path_value :: proc(state: ^Check_State, node: syntax.Node, value: Check_Value, grew: bool) -> (done: bool, deferred: bool) {
+	if value.ok && !grew && value.operand.constant != 0 {
+		if info, info_error := semantic.constant_info(state.artifact, value.operand.constant); info_error == .None {
+			if info.kind == .String {
+				return true, false
+			}
+			if value.operand.type == 0 {
+				if word, word_ok := check_untyped_word(info.kind); word_ok {
+					if text, text_ok := check_pool_compose(state, "Expected a constant string value, got value of type '", word, "'"); text_ok {
+						check_report(state, node.span, "SEM025", text)
+					}
+					return true, false
+				}
+			}
+		}
+	}
+	if grew {
+		return true, false
+	}
+	return check_foreign_path_spelling(state, node)
+}
+
+// Answers the reference domain word for one untyped constant kind,
+// mirroring the call-argument rendering. Anything else answers
+// false so the caller reports the written spelling.
+@(private="package", require_results)
+check_untyped_word :: proc(kind: semantic.Constant_Kind) -> (string, bool) {
+	#partial switch kind {
+	case .Integer:
+		return "untyped integer", true
+	case .Rational, .Float_Bits:
+		return "untyped float", true
+	case .Boolean:
+		return "untyped bool", true
+	}
+	return "", false
+}
+
+// Reports the constant-string wording with the written path
+// spelling. Uncomposable spellings keep today's silent path.
+@(private="package")
+check_foreign_path_spelling :: proc(state: ^Check_State, node: syntax.Node) -> (done: bool, deferred: bool) {
+	spelling, spelling_ok := check_node_text(state, node)
+	if !spelling_ok {
+		return true, false
+	}
+	text, text_ok := check_pool_compose(state, "Expected a constant string value, got '", spelling, "'")
+	if !text_ok {
+		return true, false
+	}
+	check_report(state, node.span, "SEM025", text)
+	return true, false
+}
+
+// Parses one foreign body brace range into a retained buffer,
+// registering the buffer for pass-end release. Grammar findings go
+// to a scratch buffer and are discarded: the discharge pass owns
+// them, and selection only needs the tree. Parse failures answer
+// false with no findings.
+@(private="package")
+check_consume_foreign_body :: proc(state: ^Check_State, open, close: int) -> (nodes: []syntax.Node, body: syntax.Node_ID, ok: bool) {
+	select := &state.select
+	if select.buf_count >= len(select.bufs) {
+		return nil, 0, false
+	}
+	measured, measure_error := parser.measure_foreign_body(state.snapshot, state.tokens, syntax.Token_Range{start = syntax.Token_Index(open), end = syntax.Token_Index(close + 1)}, state.workspace, false, .File)
+	if measure_error != .None || measured.node_count <= 0 {
+		return nil, 0, false
+	}
+	buf := make([]syntax.Node, measured.node_count, state.allocator)
+	if buf == nil {
+		return nil, 0, false
+	}
+	scratch_messages: [64]diagnostic.Message
+	parsed, parse_error := parser.parse_foreign_body(state.snapshot, state.tokens, syntax.Token_Range{start = syntax.Token_Index(open), end = syntax.Token_Index(close + 1)}, state.workspace, false, .File, buf, scratch_messages[:])
+	if parse_error != .None || parsed.body == 0 {
+		delete(buf, state.allocator)
+		return nil, 0, false
+	}
+	if parsed.node_count <= 0 || parsed.node_count > len(buf) {
+		delete(buf, state.allocator)
+		return nil, 0, false
+	}
+	nodes = buf[:parsed.node_count]
+	select.bufs[select.buf_count] = nodes
+	select.buf_count += 1
+	return nodes, parsed.body, true
+}
+
+// Classifies one foreign value declaration into a check declaration
+// plus its foreign shape. Names, operator shapes, and value kinds
+// come from the retained foreign parse; token ranges are absolute,
+// so the declaration checks without the tree. Anything outside the
+// reference-pinned shapes answers false with no findings.
+@(private="package")
+check_classify_foreign_value :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax.Node_ID) -> (decl: Check_Decl, kind: Foreign_Kind, ok: bool) {
+	node, node_ok := check_at(nodes, id)
+	if !node_ok || node.kind != .Foreign_Value_Declaration {
+		return {}, .None, false
+	}
+	kids: [8]syntax.Node_ID
+	count := check_children(nodes, id, kids[:])
+	if count < 0 {
+		return {}, .None, false
+	}
+	names: [4]string
+	name_spans: [4]source.Span
+	name_count := 0
+	ops: [4]string
+	op_count := 0
+	type_child, value_child: syntax.Node_ID
+	for i in 0..<count {
+		child, child_ok := check_at(nodes, kids[i])
+		if !child_ok {
+			return {}, .None, false
+		}
+		#partial switch child.kind {
+		case .Name_List:
+			grand: [8]syntax.Node_ID
+			grand_count := check_children(nodes, kids[i], grand[:])
+			for j in 0..<grand_count {
+				grand_node, grand_ok := check_at(nodes, grand[j])
+				if !grand_ok || grand_node.kind != .Name || name_count >= len(names) {
+					return {}, .None, false
+				}
+				if text, text_ok := check_node_text(state, grand_node); text_ok {
+					names[name_count] = text
+					name_spans[name_count] = grand_node.span
+					name_count += 1
+				} else {
+					return {}, .None, false
+				}
+			}
+		case .Operator:
+			if op_count >= len(ops) {
+				return {}, .None, false
+			}
+			if text, text_ok := check_span_text(state, child.span); text_ok {
+				ops[op_count] = text
+				op_count += 1
+			} else {
+				return {}, .None, false
+			}
+		case .Expression_List:
+			if value_child != 0 {
+				return {}, .None, false
+			}
+			value_child = kids[i]
+		case:
+			if type_child != 0 || value_child != 0 {
+				return {}, .None, false
+			}
+			type_child = kids[i]
+		}
+	}
+	if name_count != 1 || names[0] == "" || names[0] == "_" {
+		return {}, .None, false
+	}
+	decl.node = id
+	decl.name = names[0]
+	decl.name_span = name_spans[0]
+	decl.decl_span = node.span
+	decl.value_span = node.span
+	if op_count == 1 && ops[0] == ":" && value_child == 0 && type_child != 0 {
+		type_node, type_ok := check_at(nodes, type_child)
+		if !type_ok {
+			return {}, .None, false
+		}
+		decl.has_type = true
+		decl.type_range = type_node.tokens
+		decl.form = .Zero
+		return decl, .Var, true
+	}
+	if (op_count == 2 && ops[0] == ":" && ops[1] == "=") || (op_count == 1 && ops[0] == ":=") {
+		return decl, .Var_Default, true
+	}
+	if op_count == 2 && ops[0] == ":" && ops[1] == ":" && value_child != 0 && type_child == 0 {
+		items: [4]syntax.Node_ID
+		item_count := check_children(nodes, value_child, items[:])
+		if item_count != 1 {
+			return {}, .None, false
+		}
+		item, item_ok := check_at(nodes, items[0])
+		if !item_ok {
+			return {}, .None, false
+		}
+		if item.kind == .Procedure_Type {
+			return decl, .Proc_Bare, true
+		}
+		if item.kind == .Procedure_Expression {
+			parts: [4]syntax.Node_ID
+			part_count := check_children(nodes, items[0], parts[:])
+			if part_count < 1 {
+				return {}, .None, false
+			}
+			head, head_ok := check_at(nodes, parts[0])
+			if !head_ok || head.kind != .Procedure_Type {
+				return {}, .None, false
+			}
+			if part_count == 1 {
+				return decl, .Proc_Bare, true
+			}
+			if part_count == 2 {
+				tail, tail_ok := check_at(nodes, parts[1])
+				if !tail_ok {
+					return {}, .None, false
+				}
+				if tail.kind == .Operator {
+					if text, text_ok := check_span_text(state, tail.span); text_ok && text == "---" {
+						decl.has_type = false
+						decl.type_range = head.tokens
+						decl.form = .Constant
+						return decl, .Proc_Sig, true
+					}
+					return {}, .None, false
+				}
+				decl.foreign_body = tail.span
+				return decl, .Proc_Body, true
+			}
+			return {}, .None, false
+		}
+		if item.kind == .Literal_Expression {
+			return decl, .Value_Literal, true
+		}
+		if item.kind == .Struct_Type {
+			return decl, .Value_Struct, true
+		}
+		return {}, .None, false
+	}
+	return {}, .None, false
+}
+
+// Records one classified declaration with its symbol, mirroring the
+// file-level collection: constants and procedures keep their kinds,
+// everything else is a variable. Artifact failures answer false.
+@(private="package")
+check_record_shape :: proc(state: ^Check_State, shape: Check_Decl, decls: []Check_Decl, symbols: []semantic.Symbol_ID, recorded: ^int) -> bool {
+	if recorded^ < 0 || recorded^ >= len(decls) || recorded^ >= len(symbols) {
+		return false
+	}
+	kind := semantic.Symbol_Kind.Variable
+	if shape.form == .Constant {
+		kind = .Constant
+	}
+	if shape.form != .Typed && int(shape.value_range.start) < len(state.tokens) && state.tokens[int(shape.value_range.start)].kind == .Kw_Proc {
+		kind = .Procedure
+	}
+	point := source.Span{shape.name_span.file, shape.name_span.start, shape.name_span.start}
+	symbol, symbol_error := semantic.artifact_symbol(state.artifact, shape.name, state.scope, kind, 0, false, point)
+	if symbol_error != .None || symbol == 0 {
+		return false
+	}
+	decls[recorded^] = shape
+	symbols[recorded^] = symbol
+	recorded^ += 1
+	return true
+}
+
+// Registers one `when` for selection and every declaration name in
+// its subtree as pending: uses of absent pending names defer until
+// selection settles instead of reporting early.
+@(private="package")
+check_register_when :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax.Node_ID, is_outline: bool) {
+	select := &state.select
+	if select.when_count >= len(select.whens) {
+		return
+	}
+	select.whens[select.when_count] = When_Record{nodes = nodes, id = id, outline = is_outline}
+	select.when_count += 1
+	check_register_names(state, nodes, id)
+}
+
+// Registers one name node as pending unless blank.
+@(private="package")
+check_register_name_node :: proc(state: ^Check_State, node: syntax.Node) {
+	if node.kind != .Name {
+		return
+	}
+	if text, text_ok := check_node_text(state, node); text_ok && text != "" && text != "_" {
+		check_register_pending(state, text)
+	}
+}
+
+// Walks one subtree registering every declaration name as pending.
+// Outline declarations hold bare names; foreign trees wrap them in
+// name lists. Extra names only delay findings (the settled pass
+// reports survivors), so every name registers.
+@(private="package")
+check_register_names :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax.Node_ID) {
+	node, node_ok := check_at(nodes, id)
+	if !node_ok {
+		return
+	}
+	if node.kind == .Value_Declaration || node.kind == .Foreign_Value_Declaration {
+		kids: [8]syntax.Node_ID
+		count := check_children(nodes, id, kids[:])
+		for i in 0..<count {
+			child, child_ok := check_at(nodes, kids[i])
+			if !child_ok {
+				continue
+			}
+			if child.kind == .Name {
+				check_register_name_node(state, child)
+			} else if child.kind == .Name_List {
+				grand: [8]syntax.Node_ID
+				grand_count := check_children(nodes, kids[i], grand[:])
+				for j in 0..<grand_count {
+					grand_node, grand_ok := check_at(nodes, grand[j])
+					if grand_ok {
+						check_register_name_node(state, grand_node)
+					}
+				}
+			}
+		}
+		return
+	}
+	kids: [16]syntax.Node_ID
+	count := check_children(nodes, id, kids[:])
+	for i in 0..<count {
+		check_register_names(state, nodes, kids[i])
+	}
+}
+
+// Appends one name to the pending set unless already present.
+@(private="package")
+check_register_pending :: proc(state: ^Check_State, name: string) {
+	select := &state.select
+	for i in 0..<select.pending_count {
+		if select.pending[i] == name {
+			return
+		}
+	}
+	if select.pending_count >= len(select.pending) {
+		return
+	}
+	select.pending[select.pending_count] = name
+	select.pending_count += 1
+}
+
+// Answers whether one absent name may still be selected. Only the
+// undeclared-identifier path consults this, so hot lookups never
+// touch it.
+@(private="package", require_results)
+check_select_pending :: proc(state: ^Check_State, name: string) -> bool {
+	for i in 0..<state.select.pending_count {
+		if state.select.pending[i] == name {
+			return true
+		}
+	}
+	return false
+}
+
+// Collects one taken-branch child: value declarations check in,
+// nested whens register, and foreign regions consume their block.
+@(private="package")
+check_collect_branch_child :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax.Node_ID, is_outline: bool, decls: []Check_Decl, symbols: []semantic.Symbol_ID, recorded: ^int, scratch: mem.Allocator) -> bool {
+	child, child_ok := check_at(nodes, id)
+	if !child_ok {
+		return true
+	}
+	#partial switch child.kind {
+	case .Value_Declaration:
+		if !is_outline {
+			return true
+		}
+		shape, shape_ok := check_form_in(state, nodes, id)
+		if !shape_ok {
+			return true
+		}
+		if !check_record_shape(state, shape, decls, symbols, recorded) {
+			return false
+		}
+		return true
+	case .Foreign_Value_Declaration:
+		if is_outline {
+			return true
+		}
+		return check_record_foreign(state, nodes, id, decls, symbols, recorded)
+	case .When_Statement:
+		check_register_when(state, nodes, id, is_outline)
+		return true
+	case .Region:
+		start := int(child.tokens.start)
+		end := int(child.tokens.end)
+		if end - start < 2 {
+			return true
+		}
+		first, first_ok := check_foreign_token(state, start, end)
+		if !first_ok || first.kind != .Kw_Foreign {
+			return true
+		}
+		second, second_ok := check_foreign_token(state, start + 1, end)
+		if second_ok && second.kind == .Kw_Import {
+			return true
+		}
+		return check_collect_foreign_region(state, start, end, decls, symbols, recorded, scratch)
+	}
+	return true
+}
+
+// Collects the taken declarations of one branch node: block
+// children, do-body singles, or nested chains (which register for
+// their own selection). Anything else stays unchecked.
+@(private="package")
+check_collect_branch :: proc(state: ^Check_State, nodes: []syntax.Node, branch: syntax.Node_ID, is_outline: bool, decls: []Check_Decl, symbols: []semantic.Symbol_ID, recorded: ^int, scratch: mem.Allocator) -> bool {
+	node, node_ok := check_at(nodes, branch)
+	if !node_ok {
+		return true
+	}
+	#partial switch node.kind {
+	case .Block_Statement:
+		kids: [64]syntax.Node_ID
+		count := check_children(nodes, branch, kids[:])
+		for i in 0..<count {
+			if !check_collect_branch_child(state, nodes, kids[i], is_outline, decls, symbols, recorded, scratch) {
+				return false
+			}
+		}
+		return true
+	case .Do_Body:
+		kids: [8]syntax.Node_ID
+		count := check_children(nodes, branch, kids[:])
+		for i in 0..<count {
+			child, child_ok := check_at(nodes, kids[i])
+			if !child_ok || child.kind == .Operator {
+				continue
+			}
+			if !check_collect_branch_child(state, nodes, kids[i], is_outline, decls, symbols, recorded, scratch) {
+				return false
+			}
+		}
+		return true
+	case .When_Statement:
+		check_register_when(state, nodes, branch, is_outline)
+		return true
+	}
+	return true
+}
+
+// Consumes one foreign block region: matches its library name,
+// parses its body, and collects its direct declarations while
+// registering inner whens. Anonymous and blank blocks skip
+// matching; library mismatches report the reference wordings.
+@(private="package")
+check_collect_foreign_region :: proc(state: ^Check_State, start, end: int, decls: []Check_Decl, symbols: []semantic.Symbol_ID, recorded: ^int, scratch: mem.Allocator) -> bool {
+	lib, span, named, open, close, scan_ok := check_scan_foreign_block(state, start, end)
+	if !scan_ok {
+		return true
+	}
+	if named {
+		matched, plain := check_match_foreign_lib(state, lib)
+		if !matched && !plain {
+			found, use_diagnostics, use_error := semantic.check_use(state.artifact, state.scope, lib, span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+			_ = found
+			if use_error == .Exhausted {
+				state.error = .Capacity
+				return false
+			}
+			check_drain(state, use_diagnostics)
+			return true
+		}
+		if !matched && plain {
+			if text, text_ok := check_pool_compose(state, "'", lib, "' cannot be used as a library name"); text_ok {
+				check_report(state, span, "SEM025", text)
+			}
+			return true
+		}
+	}
+	nodes, body, consume_ok := check_consume_foreign_body(state, open, close)
+	if !consume_ok {
+		return true
+	}
+	body_node, body_ok := check_at(nodes, body)
+	if !body_ok {
+		return true
+	}
+	_ = body_node
+	kids: [128]syntax.Node_ID
+	count := check_children(nodes, body, kids[:])
+	for i in 0..<count {
+		child, child_ok := check_at(nodes, kids[i])
+		if !child_ok {
+			continue
+		}
+		#partial switch child.kind {
+		case .Foreign_Value_Declaration:
+			if !check_record_foreign(state, nodes, kids[i], decls, symbols, recorded) {
+				return false
+			}
+		case .When_Statement:
+			check_register_when(state, nodes, kids[i], false)
+		}
+	}
+	return true
+}
+
+// Records one foreign value declaration: variables and signatures
+// declare symbols and check through the shared paths, while
+// rejected shapes record symbol-less so their reference wording
+// reports and their names stay absent. Anything unclassifiable
+// stays silent.
+@(private="package")
+check_record_foreign :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax.Node_ID, decls: []Check_Decl, symbols: []semantic.Symbol_ID, recorded: ^int) -> bool {
+	shape, kind, class_ok := check_classify_foreign_value(state, nodes, id)
+	if !class_ok {
+		return true
+	}
+	shape.foreign_kind = kind
+	if kind == .Var || kind == .Proc_Sig {
+		return check_record_shape(state, shape, decls, symbols, recorded)
+	}
+	if recorded^ < 0 || recorded^ >= len(decls) || recorded^ >= len(symbols) {
+		return false
+	}
+	decls[recorded^] = shape
+	symbols[recorded^] = 0
+	recorded^ += 1
+	return true
+}
+
+// Answers the file root id of one outline, or zero.
+@(private="package", require_results)
+check_file_root :: proc(nodes: []syntax.Node, count: int) -> syntax.Node_ID {
+	limit := count
+	if limit > len(nodes) {
+		limit = len(nodes)
+	}
+	for node, i in nodes[:limit] {
+		if node.kind == .File {
+			return syntax.Node_ID(i + 1)
+		}
+	}
+	return 0
+}
+
+// Matches one block library name against the file's foreign
+// imports, answering whether a foreign import matched and whether
+// a plain import holds the name.
+@(private="package", require_results)
+check_match_foreign_lib :: proc(state: ^Check_State, lib: string) -> (matched, plain: bool) {
+	for i in 0..<state.select.lib_count {
+		if state.select.libs[i].named && state.select.libs[i].name == lib {
+			return true, false
+		}
+	}
+	return check_match_plain_import(state, lib)
+}
+
+// Scans the outline for a plain import holding one name.
+@(private="package", require_results)
+check_match_plain_import :: proc(state: ^Check_State, lib: string) -> (matched, plain: bool) {
+	file := check_file_root(state.outline, state.node_count)
+	for node, i in state.outline[:state.node_count] {
+		id := syntax.Node_ID(i + 1)
+		if node.kind != .Import_Declaration || node.parent != file {
+			continue
+		}
+		_ = node
+		kids: [8]syntax.Node_ID
+		count := check_children(state.outline, id, kids[:])
+		for j in 0..<count {
+			child, child_ok := check_at(state.outline, kids[j])
+			if child_ok && child.kind == .Name {
+				if text, text_ok := check_node_text(state, child); text_ok && text == lib {
+					return false, true
+				}
+			}
+		}
+	}
+	return false, false
+}
+
+// Checks one foreign import's brace-list paths, validating every
+// path slot.
+// wording, empty lists the missing-paths wording, single forms the
+// quoted-path wording, and list forms check every path. Deferred
+// paths answer deferred for a later attempt.
+@(private="package")
+check_attempt_lib :: proc(state: ^Check_State, index: int, scratch: mem.Allocator) -> (deferred: bool) {
+	select := &state.select
+	lib := &select.libs[index]
+	if lib.paths_done {
+		return false
+	}
+	// Header shapes (blank names, empty lists, single paths) stay
+	// the discharge pass's findings: malformed headers never reach
+	// checking, and valid singles are silent. Only brace-list
+	// paths check here.
+	if !lib.list {
+		lib.paths_done = true
+		return false
+	}
+	segments: [64]syntax.Token_Range
+	count := check_split_foreign_paths(state, lib.list_start, lib.list_end, segments[:])
+	if count <= 0 {
+		// Empty lists never reach checking with a clean unit:
+		// the grammar owns them.
+		lib.paths_done = true
+		return false
+	}
+	still := false
+	for i in 0..<count {
+		done, wait := check_foreign_path(state, segments[i], scratch)
+		_ = done
+		still = still || wait
+		if state.error != .None {
+			return false
+		}
+	}
+	if !still {
+		lib.paths_done = true
+	}
+	return still
+}
+
+// Attempts every unresolved selection: whens select and collect
+// taken branches (registering chained whens), and imports check
+// their paths. Newly registered whens join the same attempt.
+@(private="package")
+check_attempt_selection :: proc(state: ^Check_State, decls: []Check_Decl, symbols: []semantic.Symbol_ID, recorded: ^int, scratch: mem.Allocator) -> bool {
+	select := &state.select
+	i := 0
+	for i < select.when_count {
+		if state.error != .None {
+			return false
+		}
+		record := &select.whens[i]
+		i += 1
+		if record.resolved {
+			continue
+		}
+		taken, outcome := check_select_condition(state, record.nodes, record.id, scratch)
+		if state.error != .None {
+			return false
+		}
+		if outcome == .Deferred {
+			continue
+		}
+		record.resolved = true
+		if taken == .Unknown {
+			continue
+		}
+		_, then_branch, alternative, parts_ok := check_file_when_parts(state, record.nodes, record.id)
+		if !parts_ok {
+			continue
+		}
+		branch := then_branch if taken == .True else alternative
+		if branch == 0 {
+			continue
+		}
+		if !check_collect_branch(state, record.nodes, branch, record.outline, decls, symbols, recorded, scratch) {
+			return false
+		}
+	}
+	for j in 0..<select.lib_count {
+		if state.error != .None {
+			return false
+		}
+		check_attempt_lib(state, j, scratch)
+	}
+	return true
+}
+
+// Checks one non-variable foreign declaration: signatures resolve
+// their procedure type with no body walk, and every rejected shape
+// reports its reference wording and concludes. Variables share the
+// ordinary zero-value path and never reach here.
+@(private="package")
+check_foreign_one :: proc(state: ^Check_State, index: int, scratch: mem.Allocator) -> (bool, Check_Step) {
+	decl := state.decls[index]
+	switch decl.foreign_kind {
+	case .None, .Var:
+		return false, .Checked
+	case .Proc_Sig:
+		return check_foreign_sig(state, index, scratch)
+	case .Proc_Body:
+		check_report(state, decl.foreign_body, "SEM025", "A foreign procedure cannot have a body")
+		return true, .Checked
+	case .Proc_Bare:
+		check_report_notes(state, decl.name_span, "SEM025", "Only procedures and variables are allowed to be in a foreign block, got procedure type", "\tDid you forget to append '---' to the procedure?", "")
+		return true, .Checked
+	case .Var_Default:
+		point := source.Span{decl.name_span.file, decl.name_span.start, decl.name_span.start}
+		check_report(state, point, "SEM025", "A foreign variable declaration cannot have a default value")
+		return true, .Checked
+	case .Value_Literal:
+		check_report(state, decl.name_span, "SEM025", "Only procedures and variables are allowed to be in a foreign block, got basic literal")
+		return true, .Checked
+	case .Value_Struct:
+		check_report(state, decl.name_span, "SEM025", "Only procedures and variables are allowed to be in a foreign block, got struct type")
+		return true, .Checked
+	}
+	return false, .Checked
+}
+
+// Climbs one scope to the file root for library diagnostics:
+// imports resolve at file scope even from procedure bodies.
+// Climbing failures fall back to the given scope so findings
+// still report instead of failing the pass.
+@(private="package", require_results)
+check_file_scope :: proc(state: ^Check_State, scope: semantic.Scope_ID) -> semantic.Scope_ID {
+	current := scope
+	for current != 0 {
+		parent, parent_error := semantic.scope_parent(state.artifact, current)
+		if parent_error != .None {
+			return scope
+		}
+		if parent == 0 {
+			return current
+		}
+		current = parent
+	}
+	return scope
+}
+
+// Declares one foreign body name with its type and kind in the
+// walk scope, mirroring the body-name entry (shadow reporting,
+// duplicate symbols for validation, walk bookkeeping).
+@(private="package")
+body_declare_foreign :: proc(walker: ^Body_Walker, name: string, span: source.Span, type: semantic.Type_ID, kind: semantic.Symbol_Kind) -> bool {
+	state := walker.state
+	if body_result_shadowed(walker, name, span, true) {
+		return false
+	}
+	symbol, symbol_error := semantic.artifact_symbol(state.artifact, name, walker.scope, kind, 0, false, span)
+	if symbol_error != .None || symbol == 0 {
+		state.error = .Artifact_Failure
+		return false
+	}
+	if assign_error := semantic.artifact_assign_symbol_type(state.artifact, symbol, type); assign_error != .None {
+		state.error = .Artifact_Failure
+		return false
+	}
+	if append(&walker.declared, name) != 1 {
+		state.error = .Capacity
+		return false
+	}
+	return true
+}
+
+// Resolves one foreign signature's procedure type and declares the
+// procedure with no body walk. Deferred types retry; anything else
+// concludes through the shared procedure-type path.
+@(private="package")
+check_foreign_sig :: proc(state: ^Check_State, index: int, scratch: mem.Allocator) -> (bool, Check_Step) {
+	decl := state.decls[index]
+	scratch_messages: [8]diagnostic.Message
+	parsed, parse_error := parser.parse_type(state.snapshot, state.tokens, decl.type_range, state.workspace, false, state.nodes, scratch_messages[:])
+	if parse_error != .None || parsed.has_errors || parsed.diagnostic_count > 0 || parsed.type_node == 0 {
+		return false, .Skipped
+	}
+	if parsed.node_count <= 0 || parsed.node_count > len(state.nodes) {
+		return false, .Skipped
+	}
+	nodes := state.nodes[:parsed.node_count]
+	made, made_ok := check_proc_type(state, decl.name, state.scope, nodes, parsed.type_node, scratch)
+	if state.error != .None {
+		return true, .Skipped
+	}
+	if !made_ok {
+		return false, .Deferred
+	}
+	if assign_error := semantic.artifact_assign_symbol_type(state.artifact, state.symbols[index], made); assign_error != .None {
+		state.error = .Artifact_Failure
+		return true, .Skipped
+	}
+	if kind_error := semantic.artifact_assign_symbol_kind(state.artifact, state.symbols[index], .Procedure); kind_error != .None {
+		state.error = .Artifact_Failure
+		return true, .Skipped
+	}
+	return true, .Checked
+}
+
+// Checks one foreign block statement in a body walk: library
+// matching against the file imports, then selection and inline
+// declaration in the walk scope. Untaken branches contribute
+// nothing; taken declarations check like ordinary locals with no
+// body walks; taken calls stay unchecked. Anything unselectable
+// keeps the unchecked path; deferred dependencies retry the walk.
+@(private="package")
+check_body_foreign :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.Node_ID) {
+	state := walker.state
+	saved_active := state.active
+	defer state.active = saved_active
+	node, node_ok := check_at(active, id)
+	if !node_ok || node.kind != .Foreign_Block_Declaration {
+		return
+	}
+	kids: [8]syntax.Node_ID
+	count := check_children(active, id, kids[:])
+	lib, span, named := "", source.Span{}, false
+	region: syntax.Node_ID
+	for i in 0..<count {
+		child, child_ok := check_at(active, kids[i])
+		if !child_ok {
+			return
+		}
+		#partial switch child.kind {
+		case .Name:
+			if text, text_ok := check_node_text(state, child); text_ok && text != "" && text != "_" {
+				lib, span, named = text, child.span, true
+			} else if text_ok {
+				span = child.span
+			}
+		case .Foreign_Body_Region:
+			region = kids[i]
+		}
+	}
+	if region == 0 {
+		return
+	}
+	if named {
+		matched, plain := check_match_foreign_lib(state, lib)
+		if !matched && !plain {
+			file_scope := check_file_scope(state, walker.scope)
+			found, use_diagnostics, use_error := semantic.check_use(state.artifact, file_scope, lib, span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+			_ = found
+			if use_error == .Exhausted {
+				state.error = .Capacity
+				return
+			}
+			check_drain(state, use_diagnostics)
+			return
+		}
+		if !matched && plain {
+			if text, text_ok := check_pool_compose(state, "'", lib, "' cannot be used as a library name"); text_ok {
+				check_report(state, span, "SEM025", text)
+			}
+			return
+		}
+	}
+	region_node, region_ok := check_at(active, region)
+	if !region_ok {
+		return
+	}
+	open := int(region_node.tokens.start)
+	close := int(region_node.tokens.end) - 1
+	nodes, body, consume_ok := check_consume_foreign_body(state, open, close)
+	if !consume_ok {
+		return
+	}
+	body_walk_foreign_items(walker, nodes, body)
+}
+
+// Answers the reference span for one taken foreign control
+// statement: whole single-line statements, but a one-byte point
+// for multiline ones, matching the reference's measured spans.
+@(private="package", require_results)
+body_foreign_control_span :: proc(state: ^Check_State, span: source.Span) -> source.Span {
+	if u64(span.end) <= u64(len(state.text)) && span.start < span.end {
+		for i in span.start..<span.end {
+			if state.text[i] == '\n' {
+				return source.Span{span.file, span.start, span.start + 1}
+			}
+		}
+	}
+	return span
+}
+
+// Walks one taken foreign branch body: declarations declare,
+// nested selections recurse, calls stay unchecked, and control
+// statements take the reference wording. Anything else stays
+// silent. Deferred dependencies retry the walk.
+@(private="package")
+body_walk_foreign_items :: proc(walker: ^Body_Walker, nodes: []syntax.Node, body: syntax.Node_ID) {
+	state := walker.state
+	kids: [128]syntax.Node_ID
+	count := check_children(nodes, body, kids[:])
+	for i in 0..<count {
+		if state.error != .None || walker.deferred {
+			return
+		}
+		child, child_ok := check_at(nodes, kids[i])
+		if !child_ok {
+			continue
+		}
+		#partial switch child.kind {
+		case .Foreign_Value_Declaration:
+			body_declare_foreign_value(walker, nodes, kids[i])
+		case .When_Statement:
+			check_register_names(state, nodes, kids[i])
+			taken, outcome := check_select_condition(state, nodes, kids[i], walker.scratch)
+			if state.error != .None {
+				return
+			}
+			if outcome == .Deferred {
+				walker.deferred = true
+				return
+			}
+			if taken == .Unknown {
+				continue
+			}
+			_, then_branch, alternative, parts_ok := check_file_when_parts(state, nodes, kids[i])
+			if !parts_ok {
+				continue
+			}
+			branch := then_branch if taken == .True else alternative
+			if branch == 0 {
+				continue
+			}
+			body_walk_foreign_branch(walker, nodes, branch)
+		case .If_Statement, .Switch_Statement, .Block_Statement, .For_Statement, .Range_For_Statement, .Return_Statement, .Defer_Statement:
+			check_report(state, body_foreign_control_span(state, child.span), "SEM025", "Syntax Error: Foreign blocks only allow procedure and variable declarations")
+		}
+	}
+}
+
+// Walks one taken foreign branch node: block children, do-body
+// singles, or nested selections for chains.
+@(private="package")
+body_walk_foreign_branch :: proc(walker: ^Body_Walker, nodes: []syntax.Node, branch: syntax.Node_ID) {
+	state := walker.state
+	node, node_ok := check_at(nodes, branch)
+	if !node_ok {
+		return
+	}
+	#partial switch node.kind {
+	case .Block_Statement:
+		body_walk_foreign_items(walker, nodes, branch)
+	case .Do_Body:
+		kids: [8]syntax.Node_ID
+		count := check_children(nodes, branch, kids[:])
+		for i in 0..<count {
+			if state.error != .None || walker.deferred {
+				return
+			}
+			child, child_ok := check_at(nodes, kids[i])
+			if !child_ok || child.kind == .Operator {
+				continue
+			}
+			if child.kind == .Foreign_Value_Declaration {
+				body_declare_foreign_value(walker, nodes, kids[i])
+			} else if child.kind == .When_Statement {
+				check_register_names(state, nodes, kids[i])
+				taken, outcome := check_select_condition(state, nodes, kids[i], walker.scratch)
+				if state.error != .None {
+					return
+				}
+				if outcome == .Deferred {
+					walker.deferred = true
+					return
+				}
+				if taken == .Unknown {
+					continue
+				}
+				_, then_branch, alternative, parts_ok := check_file_when_parts(state, nodes, kids[i])
+				if !parts_ok {
+					continue
+				}
+				nested := then_branch if taken == .True else alternative
+				if nested != 0 {
+					body_walk_foreign_branch(walker, nodes, nested)
+				}
+			} else if child.kind == .If_Statement || child.kind == .Switch_Statement || child.kind == .Block_Statement || child.kind == .For_Statement || child.kind == .Range_For_Statement || child.kind == .Return_Statement || child.kind == .Defer_Statement {
+				check_report(state, body_foreign_control_span(state, child.span), "SEM025", "Syntax Error: Foreign blocks only allow procedure and variable declarations")
+			}
+		}
+	case .When_Statement:
+		check_register_names(state, nodes, branch)
+		taken, outcome := check_select_condition(state, nodes, branch, walker.scratch)
+		if state.error != .None {
+			return
+		}
+		if outcome == .Deferred {
+			walker.deferred = true
+			return
+		}
+		if taken == .Unknown {
+			return
+		}
+		_, then_branch, alternative, parts_ok := check_file_when_parts(state, nodes, branch)
+		if !parts_ok {
+			return
+		}
+		nested := then_branch if taken == .True else alternative
+		if nested != 0 {
+			body_walk_foreign_branch(walker, nodes, nested)
+		}
+	}
+}
+
+// Declares one taken foreign value in the walk scope: variables
+// and signatures check through the shared entries with no body
+// walks, while rejected shapes report their reference wordings.
+// Deferred dependencies retry the walk.
+@(private="package")
+body_declare_foreign_value :: proc(walker: ^Body_Walker, nodes: []syntax.Node, id: syntax.Node_ID) {
+	state := walker.state
+	shape, kind, class_ok := check_classify_foreign_value(state, nodes, id)
+	if !class_ok {
+		return
+	}
+	switch kind {
+	case .None, .Var:
+		if kind == .None {
+			return
+		}
+		type_id, type_ok := body_foreign_type(walker, shape)
+		if !type_ok {
+			return
+		}
+		body_declare_foreign(walker, shape.name, shape.name_span, type_id, .Variable)
+	case .Proc_Sig:
+		type_id, type_ok := body_foreign_proc_type(walker, shape)
+		if !type_ok {
+			return
+		}
+		body_declare_foreign(walker, shape.name, shape.name_span, type_id, .Procedure)
+	case .Proc_Body:
+		check_report(state, shape.foreign_body, "SEM025", "A foreign procedure cannot have a body")
+	case .Var_Default:
+		point := source.Span{shape.name_span.file, shape.name_span.start, shape.name_span.start}
+		check_report(state, point, "SEM025", "A foreign variable declaration cannot have a default value")
+	case .Proc_Bare:
+		check_report_notes(state, shape.name_span, "SEM025", "Only procedures and variables are allowed to be in a foreign block, got procedure type", "\tDid you forget to append '---' to the procedure?", "")
+	case .Value_Literal:
+		check_report(state, shape.name_span, "SEM025", "Only procedures and variables are allowed to be in a foreign block, got basic literal")
+	case .Value_Struct:
+		check_report(state, shape.name_span, "SEM025", "Only procedures and variables are allowed to be in a foreign block, got struct type")
+	}
+}
+
+// Resolves one foreign variable type in the walk scope: deferred
+// dependencies retry the walk, reported ones conclude without
+// declaring.
+@(private="package")
+body_foreign_type :: proc(walker: ^Body_Walker, shape: Check_Decl) -> (semantic.Type_ID, bool) {
+	state := walker.state
+	scratch_messages: [8]diagnostic.Message
+	parsed, parse_error := parser.parse_type(state.snapshot, state.tokens, shape.type_range, state.workspace, false, state.nodes, scratch_messages[:])
+	if parse_error != .None || parsed.has_errors || parsed.diagnostic_count > 0 || parsed.type_node == 0 {
+		return 0, false
+	}
+	if parsed.node_count <= 0 || parsed.node_count > len(state.nodes) {
+		return 0, false
+	}
+	saved := state.active
+	state.active = state.nodes[:parsed.node_count]
+	resolved, _, reported := body_resolve_type(walker, state.active, parsed.type_node, shape.name)
+	state.active = saved
+	if state.error != .None {
+		return 0, false
+	}
+	if resolved == 0 {
+		if !reported {
+			walker.deferred = true
+		}
+		return 0, false
+	}
+	return resolved, true
+}
+
+// Resolves one foreign signature type in the walk scope: deferred
+// dependencies retry the walk, reported ones conclude without
+// declaring.
+@(private="package")
+body_foreign_proc_type :: proc(walker: ^Body_Walker, shape: Check_Decl) -> (semantic.Type_ID, bool) {
+	state := walker.state
+	scratch_messages: [8]diagnostic.Message
+	parsed, parse_error := parser.parse_type(state.snapshot, state.tokens, shape.type_range, state.workspace, false, state.nodes, scratch_messages[:])
+	if parse_error != .None || parsed.has_errors || parsed.diagnostic_count > 0 || parsed.type_node == 0 {
+		return 0, false
+	}
+	if parsed.node_count <= 0 || parsed.node_count > len(state.nodes) {
+		return 0, false
+	}
+	nodes := state.nodes[:parsed.node_count]
+	before := state.msg_used
+	made, made_ok := check_proc_type(state, shape.name, walker.scope, nodes, parsed.type_node, walker.scratch)
+	if state.error != .None {
+		return 0, false
+	}
+	if !made_ok {
+		if state.msg_used == before {
+			walker.deferred = true
+		}
+		return 0, false
+	}
+	return made, true
+}

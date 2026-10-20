@@ -1,14 +1,20 @@
 package driver
 
+import "core:mem"
 import "../source"
 import "../syntax"
 import "../semantic"
+import "../target"
 
 // Resolution of type expressions to semantic types: builtins,
 // composites, `$` variables, and `$` specializations. The driver
 // owns the syntax side of this seam; semantic owns the types.
 // Anything outside the supported shapes fails closed without a
 // diagnostic so the driver can decide coverage per declaration.
+// Bit-set construction measures widths against the caller's
+// explicit target description with transient bigint temporaries
+// on the caller's scratch, so both travel in the resolver state;
+// the description is never inferred from the compiler host.
 Resolve_Result :: struct {
 	// Pattern to match or convert toward, and the specialization
 	// constraint (0 when the pattern is plain).
@@ -36,12 +42,12 @@ Resolve_Error :: enum {
 // as a `Type_Name` symbol spelled `$T` in `scope` so plain `T`
 // never collides. The spelling borrows the snapshot text.
 @(private="package", require_results)
-resolve_type :: proc(artifact: semantic.Artifact, scope: semantic.Scope_ID, snapshot: source.Snapshot, nodes: []syntax.Node, root: syntax.Node_ID) -> (result: Resolve_Result, error: Resolve_Error) {
+resolve_type :: proc(artifact: semantic.Artifact, scope: semantic.Scope_ID, snapshot: source.Snapshot, nodes: []syntax.Node, root: syntax.Node_ID, description: target.Description, scratch: mem.Allocator) -> (result: Resolve_Result, error: Resolve_Error) {
 	view, view_error := source.view(snapshot)
 	if view_error != .None {
 		return {}, .Artifact_Failure
 	}
-	resolver := Resolver{artifact = artifact, scope = scope, text = view.text, nodes = nodes}
+	resolver := Resolver{artifact = artifact, scope = scope, text = view.text, nodes = nodes, description = description, scratch = scratch}
 	pattern, spec := resolve_node(&resolver, root, 0)
 	if resolver.error != .None {
 		result.missing_name = resolver.failure_name
@@ -63,12 +69,12 @@ resolve_type :: proc(artifact: semantic.Artifact, scope: semantic.Scope_ID, snap
 // order. Callers sharing one scope across parts get reuse plus an
 // ordered variable list for generic signatures.
 @(private="package", require_results)
-resolve_pattern :: proc(artifact: semantic.Artifact, scope: semantic.Scope_ID, snapshot: source.Snapshot, nodes: []syntax.Node, root: syntax.Node_ID, minted: ^[dynamic]semantic.Type_ID) -> (result: Resolve_Result, error: Resolve_Error) {
+resolve_pattern :: proc(artifact: semantic.Artifact, scope: semantic.Scope_ID, snapshot: source.Snapshot, nodes: []syntax.Node, root: syntax.Node_ID, minted: ^[dynamic]semantic.Type_ID, description: target.Description, scratch: mem.Allocator) -> (result: Resolve_Result, error: Resolve_Error) {
 	view, view_error := source.view(snapshot)
 	if view_error != .None {
 		return {}, .Artifact_Failure
 	}
-	resolver := Resolver{artifact = artifact, scope = scope, text = view.text, nodes = nodes, minted = minted, poly_fallback = true}
+	resolver := Resolver{artifact = artifact, scope = scope, text = view.text, nodes = nodes, minted = minted, poly_fallback = true, description = description, scratch = scratch}
 	pattern, spec := resolve_node(&resolver, root, 0)
 	if resolver.error != .None {
 		result.missing_name = resolver.failure_name
@@ -91,7 +97,9 @@ resolve_pattern :: proc(artifact: semantic.Artifact, scope: semantic.Scope_ID, s
 // never append. When poly fallback is set, a plain identifier
 // also resolves through an in-scope `$` variable minted earlier,
 // so result and later parameter positions can reference declared
-// variables without the sigil.
+// variables without the sigil. The explicit target description
+// and the caller scratch serve bit-set width measurement; both
+// stay borrowed for the call and never enter the artifact.
 @(private="package")
 Resolver :: struct {
 	artifact:      semantic.Artifact,
@@ -103,14 +111,20 @@ Resolver :: struct {
 	failure_span:  source.Span,
 	minted:        ^[dynamic]semantic.Type_ID,
 	poly_fallback: bool,
+	description:   target.Description,
+	scratch:       mem.Allocator,
 }
 
 // Maximum composite nesting. Deeper shapes fail closed.
 RESOLVE_DEPTH :: 64
 
-// Maximum children examined on one node. Every supported shape
-// carries four or fewer.
-RESOLVE_CHILDREN :: 8
+// Maximum children examined on one node. Lists (parameter,
+// field, member, and name lists) legitimately run wide, so the
+// cap sits far above realistic shapes; anything wider keeps the
+// unchecked path. Fixed-arity shapes still reject on count, so a
+// wider collection cap only admits shapes their own checks
+// accept.
+RESOLVE_CHILDREN :: 64
 
 // Answers one node by id. Id 0 and out-of-range ids fail.
 @(private="package", require_results)
@@ -280,6 +294,12 @@ resolve_builtin :: proc(resolver: ^Resolver, name: string) -> (semantic.Type_ID,
 		return resolve_builtin_plain(resolver, .Boolean)
 	case "string":
 		return resolve_builtin_plain(resolver, .String)
+	case "any":
+		return resolve_builtin_plain(resolver, .Any)
+	case "cstring":
+		return resolve_builtin_plain(resolver, .CString)
+	case "typeid":
+		return resolve_builtin_plain(resolver, .Typeid)
 	}
 	return 0, false
 }
@@ -441,6 +461,20 @@ resolve_node :: proc(resolver: ^Resolver, id: syntax.Node_ID, depth: int) -> (pa
 			return 0, 0
 		}
 		return slice, 0
+	case .Multi_Pointer_Type:
+		element, element_spec := resolve_composite_element(resolver, id, depth, false)
+		if resolver.error != .None || element_spec != 0 {
+			if resolver.error == .None {
+				resolver.error = .Unsupported_Shape
+			}
+			return 0, 0
+		}
+		multi, multi_error := semantic.artifact_multi_pointer(resolver.artifact, element)
+		if multi_error != .None || multi == 0 {
+			resolver.error = .Artifact_Failure
+			return 0, 0
+		}
+		return multi, 0
 	case .Array_Type:
 		parameters, element, element_spec, shape_ok := resolve_headered_element(resolver, id, depth)
 		if !shape_ok || resolver.error != .None || element_spec != 0 {
@@ -500,14 +534,487 @@ resolve_node :: proc(resolver: ^Resolver, id: syntax.Node_ID, depth: int) -> (pa
 		return resolve_struct_type(resolver, id, depth)
 	case .Union_Type:
 		return resolve_union_type(resolver, id, depth)
+	case .Procedure_Type:
+		return resolve_proc_type(resolver, id, depth)
+	case .Bit_Set_Type:
+		return resolve_bit_set_type(resolver, id, depth)
 	case:
 		return resolve_fail(resolver)
 	}
 }
 
+// Reads one signature parameter or result's names, type, and
+// default nodes like the generic reader, but without
+// diagnostics or defaults evaluation: operators must read `:`
+// or `:=` in order, names must be plain identifiers, and
+// anything else fails the shape. Polymorphic names stay
+// outside; the poly gate above rejects them first.
+@(private="package")
+resolve_proc_param :: proc(resolver: ^Resolver, id: syntax.Node_ID, out_param: ^Sig_Param) -> bool {
+	node, node_ok := resolve_at(resolver.nodes, id)
+	if !node_ok || node.kind != .Parameter_Declaration {
+		return false
+	}
+	kids: [16]syntax.Node_ID
+	kid_count := 0
+	for child_node, i in resolver.nodes {
+		if child_node.parent != id {
+			continue
+		}
+		if kid_count >= len(kids) {
+			return false
+		}
+		kids[kid_count] = syntax.Node_ID(i + 1)
+		kid_count += 1
+	}
+	out_param^ = Sig_Param{}
+	others: [4]syntax.Node_ID
+	other_count := 0
+	operators: [4]string
+	operator_count := 0
+	for i in 0..<kid_count {
+		child, child_ok := resolve_at(resolver.nodes, kids[i])
+		if !child_ok {
+			return false
+		}
+		#partial switch child.kind {
+		case .Parameter_Prefix_List:
+			prefix_kids: [8]syntax.Node_ID
+			prefix_count := 0
+			for prefix_node, j in resolver.nodes {
+				if prefix_node.parent != kids[i] {
+					continue
+				}
+				if prefix_count >= len(prefix_kids) {
+					return false
+				}
+				prefix_kids[prefix_count] = syntax.Node_ID(j + 1)
+				prefix_count += 1
+			}
+			if prefix_count != 0 {
+				return false
+			}
+		case .Name_List:
+			name_kids: [34]syntax.Node_ID
+			name_count := 0
+			for name_node, j in resolver.nodes {
+				if name_node.parent != kids[i] {
+					continue
+				}
+				if name_count >= len(name_kids) {
+					return false
+				}
+				name_kids[name_count] = syntax.Node_ID(j + 1)
+				name_count += 1
+			}
+			if name_count > GENERIC_PARAM_NAMES {
+				return false
+			}
+			for j in 0..<name_count {
+				name_node, name_ok := resolve_at(resolver.nodes, name_kids[j])
+				if !name_ok || name_node.kind != .Name {
+					return false
+				}
+				text, text_ok := resolve_text(resolver, name_node)
+				if !text_ok {
+					return false
+				}
+				if out_param.name_count >= len(out_param.names) {
+					return false
+				}
+				out_param.names[out_param.name_count] = Sig_Name{text = text, span = name_node.span}
+				out_param.name_count += 1
+			}
+		case .Operator:
+			if operator_count >= len(operators) {
+				return false
+			}
+			text, text_ok := resolve_text(resolver, child)
+			if !text_ok || (text != ":" && text != "=") {
+				return false
+			}
+			operators[operator_count] = text
+			operator_count += 1
+		case:
+			if other_count >= len(others) {
+				return false
+			}
+			others[other_count] = kids[i]
+			other_count += 1
+		}
+	}
+	if operator_count == 1 && operators[0] != ":" {
+		return false
+	}
+	if operator_count == 2 && (operators[0] != ":" || operators[1] != "=") {
+		return false
+	}
+	if operator_count > 2 {
+		return false
+	}
+	if operator_count == 2 {
+		if other_count > 2 || other_count == 0 {
+			return false
+		}
+		if other_count == 2 {
+			out_param.types = others[0]
+		}
+		out_param.default = others[other_count - 1]
+		return true
+	}
+	if other_count != 1 {
+		return false
+	}
+	if out_param.name_count == 0 {
+		out_param.types = others[0]
+		return true
+	}
+	if operator_count == 0 {
+		return false
+	}
+	out_param.types = others[0]
+	return true
+}
+
+// Reads one procedure signature into parts like the generic
+// reader: the convention records opaquely, parameters must be
+// plain named declarations, results read in order with bare
+// types kept typeless, and where clauses and tags stay
+// outside.
+@(private="package")
+resolve_proc_signature :: proc(resolver: ^Resolver, id: syntax.Node_ID, info: ^Sig_Info) -> bool {
+	info^ = Sig_Info{}
+	type_kids: [10]syntax.Node_ID
+	type_count := 0
+	for child_node, i in resolver.nodes {
+		if child_node.parent != id {
+			continue
+		}
+		if type_count >= len(type_kids) {
+			return false
+		}
+		type_kids[type_count] = syntax.Node_ID(i + 1)
+		type_count += 1
+	}
+	param_list, result_list: syntax.Node_ID
+	for i in 0..<type_count {
+		child, child_ok := resolve_at(resolver.nodes, type_kids[i])
+		if !child_ok {
+			return false
+		}
+		#partial switch child.kind {
+		case .Calling_Convention:
+			text, text_ok := resolve_text(resolver, child)
+			if !text_ok {
+				return false
+			}
+			info.convention = text
+		case .Parameter_List:
+			if param_list != 0 {
+				return false
+			}
+			param_list = type_kids[i]
+		case .Result_List:
+			if result_list != 0 {
+				return false
+			}
+			result_list = type_kids[i]
+		case .Where_Clause, .Procedure_Tag_List:
+			return false
+		}
+	}
+	if param_list == 0 {
+		return false
+	}
+	param_kids: [128]syntax.Node_ID
+	param_count := 0
+	for param_node, i in resolver.nodes {
+		if param_node.parent != param_list {
+			continue
+		}
+		if param_count >= len(param_kids) {
+			return false
+		}
+		param_kids[param_count] = syntax.Node_ID(i + 1)
+		param_count += 1
+	}
+	if param_count > len(info.params) {
+		return false
+	}
+	for i in 0..<param_count {
+		if !resolve_proc_param(resolver, param_kids[i], &info.params[i]) {
+			return false
+		}
+		if info.params[i].name_count == 0 {
+			return false
+		}
+	}
+	info.param_count = param_count
+	if result_list == 0 {
+		return true
+	}
+	result_kids: [32]syntax.Node_ID
+	result_count := 0
+	for result_node, i in resolver.nodes {
+		if result_node.parent != result_list {
+			continue
+		}
+		if result_count >= len(result_kids) {
+			return false
+		}
+		result_kids[result_count] = syntax.Node_ID(i + 1)
+		result_count += 1
+	}
+	if result_count > len(info.results) {
+		return false
+	}
+	for i in 0..<result_count {
+		result_node, result_ok := resolve_at(resolver.nodes, result_kids[i])
+		if !result_ok {
+			return false
+		}
+		if result_node.kind == .Parameter_Declaration {
+			if !resolve_proc_param(resolver, result_kids[i], &info.results[i]) {
+				return false
+			}
+			if info.results[i].types == 0 {
+				return false
+			}
+		} else {
+			info.results[i] = Sig_Param{types = result_kids[i]}
+		}
+	}
+	info.result_count = result_count
+	if result_count == 1 {
+		info.result = info.results[0]
+		info.has_result = true
+	}
+	return true
+}
+
+// Resolves one procedure signature into a procedure type:
+// reads the convention, parameters, and results without
+// evaluating defaults, resolves every part type, and mints
+// parameter/result scopes holding a variable symbol per name.
+// Generic signatures stay outside; any unresolvable part
+// fails so the caller defers or reports. Mirrors the type
+// half of check_proc_type; default values and stubbed marks
+// belong to declaration checking, not resolution.
+@(private="package", require_results)
+resolve_proc_type :: proc(resolver: ^Resolver, id: syntax.Node_ID, depth: int) -> (pattern, spec: semantic.Type_ID) {
+	if resolve_has_poly(resolver.nodes, id, 0) {
+		return resolve_fail(resolver)
+	}
+	info: Sig_Info
+	if !resolve_proc_signature(resolver, id, &info) {
+		return resolve_fail(resolver)
+	}
+	patterns: [32]semantic.Type_ID
+	for i in 0..<info.param_count {
+		if info.params[i].types == 0 {
+			return resolve_fail(resolver)
+		}
+		param_pattern, param_spec := resolve_node(resolver, info.params[i].types, depth + 1)
+		if resolver.error != .None || param_spec != 0 || param_pattern == 0 {
+			if resolver.error == .None {
+				resolver.error = .Unsupported_Shape
+			}
+			return 0, 0
+		}
+		patterns[i] = param_pattern
+	}
+	params_scope, params_error := semantic.artifact_scope(resolver.artifact, resolver.scope, .Block)
+	if params_error != .None {
+		resolver.error = .Artifact_Failure
+		return 0, 0
+	}
+	results_scope, results_error := semantic.artifact_scope(resolver.artifact, resolver.scope, .Block)
+	if results_error != .None {
+		resolver.error = .Artifact_Failure
+		return 0, 0
+	}
+	for i in 0..<info.param_count {
+		for j in 0..<info.params[i].name_count {
+			made, symbol_error := semantic.artifact_symbol(resolver.artifact, info.params[i].names[j].text, params_scope, .Variable, patterns[i], false, info.params[i].names[j].span)
+			if symbol_error != .None || made == 0 {
+				resolver.error = .Artifact_Failure
+				return 0, 0
+			}
+		}
+	}
+	// Result types resolve in the parameter scope, mirroring
+	// declarations, so a parameter name shadows an outer type
+	// exactly as it does for declared procedures. Each swap
+	// restores before any return; failures latch in the
+	// resolver.
+	outer_scope := resolver.scope
+	if info.result_count == 1 {
+		if info.result.types == 0 {
+			return resolve_fail(resolver)
+		}
+		resolver.scope = params_scope
+		result_pattern, result_spec := resolve_node(resolver, info.result.types, depth + 1)
+		resolver.scope = outer_scope
+		if resolver.error != .None || result_spec != 0 || result_pattern == 0 {
+			if resolver.error == .None {
+				resolver.error = .Unsupported_Shape
+			}
+			return 0, 0
+		}
+		repeats := info.result.name_count
+		if repeats == 0 {
+			repeats = 1
+		}
+		for j in 0..<repeats {
+			result_name := "result"
+			result_span := source.Span{}
+			if info.result.name_count > 0 {
+				result_name = info.result.names[j].text
+				result_span = info.result.names[j].span
+			}
+			made, symbol_error := semantic.artifact_symbol(resolver.artifact, result_name, results_scope, .Variable, result_pattern, false, result_span)
+			if symbol_error != .None || made == 0 {
+				resolver.error = .Artifact_Failure
+				return 0, 0
+			}
+		}
+	} else if info.result_count > 1 {
+		for i in 0..<info.result_count {
+			if info.results[i].types == 0 {
+				return resolve_fail(resolver)
+			}
+			resolver.scope = params_scope
+			part, part_spec := resolve_node(resolver, info.results[i].types, depth + 1)
+			resolver.scope = outer_scope
+			if resolver.error != .None || part_spec != 0 || part == 0 {
+				if resolver.error == .None {
+					resolver.error = .Unsupported_Shape
+				}
+				return 0, 0
+			}
+			repeats := info.results[i].name_count
+			if repeats == 0 {
+				repeats = 1
+			}
+			for j in 0..<repeats {
+				result_name := "result"
+				result_span := source.Span{}
+				if info.results[i].name_count > 0 {
+					if j >= len(info.results[i].names) {
+						return resolve_fail(resolver)
+					}
+					result_name = info.results[i].names[j].text
+					result_span = info.results[i].names[j].span
+				}
+				made, symbol_error := semantic.artifact_symbol(resolver.artifact, result_name, results_scope, .Variable, part, false, result_span)
+				if symbol_error != .None || made == 0 {
+					resolver.error = .Artifact_Failure
+					return 0, 0
+				}
+			}
+		}
+	}
+	made, made_error := semantic.artifact_proc(resolver.artifact, params_scope, results_scope, info.convention)
+	if made_error != .None || made == 0 {
+		resolver.error = .Artifact_Failure
+		return 0, 0
+	}
+	return made, 0
+}
+
 // Reports whether a type subtree declares a `$` variable. Struct
 // fields never mint: polymorphic aggregates stay outside generic
 // signatures, so any `$` fails the struct shape without findings.
+// Detection scans children without a collection cap: a wide list
+// must never misreport as polymorphic, since that silently reroutes
+// shapes whose own checks handle any width. Collection limits live
+// with the resolving callers, which keep the unchecked path past
+// RESOLVE_CHILDREN children.
+// Resolves one `bit_set` element domain the way `resolve_node`
+// resolves identifiers: the `Type_Parameters` holder carries
+// the domain alone or the domain plus an explicit backing
+// behind its separator, while range domains keep the unchecked
+// path. The domain must name a declared enum type and the
+// backing a sized integer type; anything else fails the
+// construction and the caller defers or reports. Widths
+// measure against the resolver's explicit target description
+// with transient temporaries on the resolver scratch.
+@(private="package", require_results)
+resolve_bit_set_type :: proc(resolver: ^Resolver, id: syntax.Node_ID, depth: int) -> (pattern, spec: semantic.Type_ID) {
+	children, count, children_ok := resolve_children(resolver.nodes, id)
+	holder: syntax.Node_ID
+	found := 0
+	if children_ok {
+		for i := 0; i < count; i += 1 {
+			child, child_ok := resolve_at(resolver.nodes, children[i])
+			if !child_ok || child.kind == .Operator {
+				continue
+			}
+			holder = children[i]
+			found += 1
+		}
+	}
+	if !children_ok || found != 1 {
+		return resolve_fail(resolver)
+	}
+	domain_children, domain_count, domain_ok := resolve_children(resolver.nodes, holder)
+	if !domain_ok {
+		return resolve_fail(resolver)
+	}
+	parts: [2]syntax.Node_ID
+	part_count := 0
+	parts_ok := true
+	for i := 0; i < domain_count; i += 1 {
+		part, part_ok := resolve_at(resolver.nodes, domain_children[i])
+		if !part_ok {
+			parts_ok = false
+			break
+		}
+		if part.kind == .Operator {
+			continue
+		}
+		if part_count >= len(parts) {
+			parts_ok = false
+			break
+		}
+		parts[part_count] = domain_children[i]
+		part_count += 1
+	}
+	// Exactly the domain, or the domain plus an explicit
+	// backing behind its separator; anything else (ranges,
+	// empty or crowded holders) keeps the unchecked path.
+	if !parts_ok || (part_count != 1 && part_count != 2) {
+		return resolve_fail(resolver)
+	}
+	if part_count == 2 && domain_count != part_count + 1 {
+		return resolve_fail(resolver)
+	}
+	domain, domain_spec := resolve_node(resolver, parts[0], depth + 1)
+	if resolver.error != .None || domain_spec != 0 {
+		if resolver.error == .None {
+			resolver.error = .Unsupported_Shape
+		}
+		return 0, 0
+	}
+	backing: semantic.Type_ID
+	if part_count == 2 {
+		made_backing, backing_spec := resolve_node(resolver, parts[1], depth + 1)
+		if resolver.error != .None || backing_spec != 0 {
+			if resolver.error == .None {
+				resolver.error = .Unsupported_Shape
+			}
+			return 0, 0
+		}
+		backing = made_backing
+	}
+	made, made_error := semantic.artifact_bit_set(resolver.artifact, domain, backing, 0, 0, false, resolver.description, resolver.scratch)
+	if made_error != .None || made == 0 {
+		resolver.error = .Artifact_Failure
+		return 0, 0
+	}
+	return made, 0
+}
+
 @(private="package")
 resolve_has_poly :: proc(nodes: []syntax.Node, id: syntax.Node_ID, depth: int) -> bool {
 	if depth > RESOLVE_DEPTH {
@@ -520,12 +1027,11 @@ resolve_has_poly :: proc(nodes: []syntax.Node, id: syntax.Node_ID, depth: int) -
 	if node.kind == .Polymorphic_Type {
 		return true
 	}
-	children, count, children_ok := resolve_children(nodes, id)
-	if !children_ok {
-		return true
-	}
-	for i := 0; i < count; i += 1 {
-		if resolve_has_poly(nodes, children[i], depth + 1) {
+	for child, i in nodes {
+		if child.parent != id {
+			continue
+		}
+		if resolve_has_poly(nodes, syntax.Node_ID(i + 1), depth + 1) {
 			return true
 		}
 	}

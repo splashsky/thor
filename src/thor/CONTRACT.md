@@ -16,6 +16,12 @@ reuses `diagnostic` message data.
   outline, discharge, declaration checking) over the file bytes.
   Declaration checking runs only on complete units with no
   errors and appends source-ordered findings.
+- Resolve the tool host's operating-system and architecture
+  words for the check description (documented compatibility
+  default mirroring the reference's host-default target).
+  The driver itself takes the description as explicit input
+  and never infers it; unknown hosts resolve to empty words,
+  which mint no configuration names.
 - Render every finding to stderr and exit nonzero when any
   finding is an error or the pipeline cannot complete.
 - Standard output carries no findings in `check` mode.

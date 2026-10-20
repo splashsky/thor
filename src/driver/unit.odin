@@ -26,11 +26,16 @@ Unit_Entry :: enum {
 	Foreign,
 	Foreign_Body,
 	Attribute_Group,
+	Asm_Body,
 }
 
 Unit_Pending :: struct {
 	entry: Unit_Entry,
 	range: syntax.Token_Range,
+	// Foreign scope for nested body regions: file-originated
+	// regions check as file placement, procedure-body regions as
+	// procedure placement. The zero value selects file scope.
+	foreign_scope: parser.Foreign_Body_Scope,
 }
 
 Unit_Outcome :: struct {
@@ -127,7 +132,7 @@ unit_already_discharged :: proc(state: ^Unit_State, range: syntax.Token_Range) -
 }
 
 @(private="package")
-unit_collect :: proc(state: ^Unit_State, nodes: []syntax.Node, count: int) {
+unit_collect :: proc(state: ^Unit_State, nodes: []syntax.Node, count: int, foreign_scope: parser.Foreign_Body_Scope) {
 	for i in 0..<count {
 		if state.stop {
 			return
@@ -139,14 +144,20 @@ unit_collect :: proc(state: ^Unit_State, nodes: []syntax.Node, count: int) {
 				state.result.regions_skipped += 1
 				continue
 			}
-			unit_push_region(state, .Expression, node.tokens)
+			unit_push_region(state, .Expression, node.tokens, foreign_scope)
 		case .Type_Region:
-			unit_push_region(state, .Type, node.tokens)
+			unit_push_region(state, .Type, node.tokens, foreign_scope)
 		case .Foreign_Body_Region:
 			if unit_has_child(nodes, count, i, .Foreign_Declaration_Block) {
 				continue
 			}
-			unit_push_region(state, .Foreign_Body, node.tokens)
+			unit_push_region(state, .Foreign_Body, node.tokens, foreign_scope)
+		case .Asm_Body_Region:
+			unit_push_region(state, .Asm_Body, node.tokens, foreign_scope)
+		case .Asm_Group:
+			state.result.regions_found += 1
+			state.result.regions_opaque += 1
+			continue
 		case .Region:
 			entry := unit_plain_region_entry(state, nodes, count, i)
 			if entry == .None {
@@ -154,7 +165,7 @@ unit_collect :: proc(state: ^Unit_State, nodes: []syntax.Node, count: int) {
 				state.result.regions_opaque += 1
 				continue
 			}
-			unit_push_region(state, entry, node.tokens)
+			unit_push_region(state, entry, node.tokens, foreign_scope)
 		}
 	}
 }
@@ -164,7 +175,7 @@ unit_collect :: proc(state: ^Unit_State, nodes: []syntax.Node, count: int) {
 // Only queued obligations count toward regions_found, so it always equals
 // discharged plus opaque once the walk completes without stopping early.
 @(private="package")
-unit_push_region :: proc(state: ^Unit_State, entry: Unit_Entry, range: syntax.Token_Range) {
+unit_push_region :: proc(state: ^Unit_State, entry: Unit_Entry, range: syntax.Token_Range, foreign_scope: parser.Foreign_Body_Scope) {
 	if state.stop {
 		return
 	}
@@ -176,7 +187,7 @@ unit_push_region :: proc(state: ^Unit_State, entry: Unit_Entry, range: syntax.To
 		state.result.capacity_exceeded = true
 		return
 	}
-	state.stack[state.stack_count] = Unit_Pending{entry, range}
+	state.stack[state.stack_count] = Unit_Pending{entry, range, foreign_scope}
 	state.stack_count += 1
 	state.result.regions_found += 1
 }
@@ -261,7 +272,7 @@ unit_process :: proc(state: ^Unit_State, snapshot: source.Snapshot, tokens: []pa
 	state.result.diagnostics = outline.diagnostic_count
 	state.result.api_ok = true
 	state.api_ok = true
-	unit_collect(state, outline_nodes, outline.node_count)
+	unit_collect(state, outline_nodes, outline.node_count, .File)
 	for state.stack_count > 0 && !state.stop {
 		state.stack_count -= 1
 		pending := state.stack[state.stack_count]
@@ -286,15 +297,35 @@ unit_process :: proc(state: ^Unit_State, snapshot: source.Snapshot, tokens: []pa
 			result, error := parser.parse_foreign(snapshot, tokens, pending.range, workspace, state.result.has_errors, state.nodes, state.messages)
 			unit_record(state, pending, result.node_count, result.diagnostic_count, result.region_count, result.has_errors, error)
 		case .Foreign_Body:
-			result, error := parser.parse_foreign_body(snapshot, tokens, pending.range, workspace, state.result.has_errors, .File, state.nodes, state.messages)
+			result, error := parser.parse_foreign_body(snapshot, tokens, pending.range, workspace, state.result.has_errors, pending.foreign_scope, state.nodes, state.messages)
 			unit_record(state, pending, result.node_count, result.diagnostic_count, result.region_count, result.has_errors, error)
 		case .Attribute_Group:
 			result, error := parser.parse_attribute_group(snapshot, tokens, pending.range, workspace, state.result.has_errors, state.nodes, state.messages)
 			unit_record(state, pending, result.node_count, result.diagnostic_count, result.region_count, result.has_errors, error)
+		case .Asm_Body:
+			unit_record_asm_body(state, pending)
 		}
 	}
 	state.result.api_ok = state.api_ok
 	state.result.complete = state.api_ok && !state.stop && state.result.regions_opaque == 0
+}
+
+// Records an instruction-body handoff without validating mnemonics or
+// encodings: the outcome names the tracked region while the opaque count
+// keeps the full-unit gate closed until lowering checks the body against
+// the explicit target description. No nested obligations or literals hide
+// inside instruction text.
+@(private="package")
+unit_record_asm_body :: proc(state: ^Unit_State, pending: Unit_Pending) {
+	if state.outcome_count >= len(state.outcomes) {
+		state.stop = true
+		state.result.capacity_exceeded = true
+		return
+	}
+	state.outcomes[state.outcome_count] = Unit_Outcome{pending.entry, pending.range, 0, 0, 0, false, .None}
+	state.outcome_count += 1
+	state.result.regions_discharged += 1
+	state.result.regions_opaque += 1
 }
 
 // Records one discharge outcome, then collects nested obligations and
@@ -311,7 +342,13 @@ unit_record :: proc(state: ^Unit_State, pending: Unit_Pending, node_count, diagn
 		state.api_ok = false
 		return
 	}
-	unit_collect(state, state.nodes, node_count)
+	// Regions nested under a procedure body check as procedure
+	// placement; anything else inherits the pending scope.
+	nested_scope := pending.foreign_scope
+	if pending.entry == .Body {
+		nested_scope = .Procedure
+	}
+	unit_collect(state, state.nodes, node_count, nested_scope)
 	if state.stop {
 		return
 	}

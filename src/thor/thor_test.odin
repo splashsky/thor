@@ -30,6 +30,29 @@ arguments_require_check_and_path :: proc(t: ^testing.T) {
 }
 
 @(test)
+host_build_words_stay_in_vocabulary :: proc(t: ^testing.T) {
+	operating_system, architecture := host_build_words()
+	if len(operating_system) > 0 {
+		known := false
+		for word in ([?]string{"windows", "darwin", "linux", "freebsd", "openbsd", "netbsd", "wasi", "js", "orca", "freestanding"}) {
+			if operating_system == word {
+				known = true
+			}
+		}
+		testing.expect(t, known)
+	}
+	if len(architecture) > 0 {
+		known := false
+		for word in ([?]string{"amd64", "i386", "arm32", "arm64", "wasm32", "wasm64p32", "riscv64"}) {
+			if architecture == word {
+				known = true
+			}
+		}
+		testing.expect(t, known)
+	}
+}
+
+@(test)
 clean_source_checks_without_findings :: proc(t: ^testing.T) {
 	bundle := check_text("main.odin", "package main\nmain :: proc() {\n}\n", context.allocator)
 	defer check_free(&bundle)
@@ -192,6 +215,21 @@ reduplicate_label_json_matches_reference_shape :: proc(t: ^testing.T) {
 	}
 	testing.expect_value(t, encode_ok, true)
 	expected := "{\n\t\"error_count\": 1,\n\t\"errors\": [\n\t\t{\n\t\t\t\"type\": \"error\",\n\t\t\t\"pos\": {\n\t\t\t\t\"file\": \"main.odin\",\n\t\t\t\t\"offset\": 20,\n\t\t\t\t\"line\": 3,\n\t\t\t\t\"column\": 1,\n\t\t\t\t\"end_column\": 1\n\t\t\t},\n\t\t\t\"msgs\": [\n\t\t\t\t\"Redeclaration of 'x' in this scope\",\n\t\t\t\t\"\\tat main.odin(2:1)\"\n\t\t\t]\n\t\t}\n\t]\n}\n"
+	testing.expect_value(t, string(encoded), expected)
+}
+
+@(test)
+labeled_finding_json_leads_with_text :: proc(t: ^testing.T) {
+	bundle := check_text("main.odin", "package main\nmain :: proc() {\n\tx: u8 = 1;\n\tswitch x {\n\tcase 1:\n\t\t_ = x;\n\tcase 1:\n\t\t_ = x;\n\t}\n}\n", context.allocator)
+	defer check_free(&bundle)
+	testing.expect_value(t, bundle.tool_failure, "")
+	testing.expect_value(t, bundle.finding_count, 1)
+	encoded, encode_ok := encode_json_errors(&bundle, context.allocator)
+	defer if encoded != nil {
+		delete(encoded, context.allocator)
+	}
+	testing.expect_value(t, encode_ok, true)
+	expected := "{\n\t\"error_count\": 1,\n\t\"errors\": [\n\t\t{\n\t\t\t\"type\": \"error\",\n\t\t\t\"pos\": {\n\t\t\t\t\"file\": \"main.odin\",\n\t\t\t\t\"offset\": 78,\n\t\t\t\t\"line\": 7,\n\t\t\t\t\"column\": 7,\n\t\t\t\t\"end_column\": 8\n\t\t\t},\n\t\t\t\"msgs\": [\n\t\t\t\t\"Duplicate case '1'\",\n\t\t\t\t\"\\tprevious case at main.odin(5:7)\"\n\t\t\t]\n\t\t}\n\t]\n}\n"
 	testing.expect_value(t, string(encoded), expected)
 }
 
