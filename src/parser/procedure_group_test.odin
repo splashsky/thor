@@ -49,10 +49,8 @@ procedure_group_layouts_keep_source_order_and_newline_roles :: proc(t: ^testing.
 procedure_group_findings_identify_structure_and_entry_roles :: proc(t: ^testing.T) {
 	Example :: struct {text, code: string}
 	for example in ([?]Example{
-		{"proc{}", "PAR135"}, {"proc{,}", "PAR135"}, {"proc{a", "PAR135"},
+		{"proc{,}", "PAR135"}, {"proc{a", "PAR135"},
 		{"proc{a b}", "PAR135"}, {"proc{a; b}", "PAR135"}, {"proc{a,,b}", "PAR135"},
-		{"proc{a(1)}", "PAR136"}, {"proc{1}", "PAR136"}, {"proc{^a}", "PAR136"},
-		{"proc{-a}", "PAR136"}, {"proc{a + b}", "PAR136"},
 	}) {
 		f: Expression_Fixture
 		if make_expression(t, example.text, &f) {
@@ -65,10 +63,30 @@ procedure_group_findings_identify_structure_and_entry_roles :: proc(t: ^testing.
 }
 
 @(test)
+procedure_group_entries_parse_without_eager_findings :: proc(t: ^testing.T) {
+	// Empty groups and non-name entries keep their nodes with no
+	// grammar findings: membership validity is a checking
+	// obligation, so the driver reports those shapes.
+	for text in ([?]string{
+		"proc{}", "proc{a(1)}", "proc{1}",
+		"proc{-a}", "proc{a + b}", "proc{(a)}", "proc{proc(x: int) -> int { return x }}",
+	}) {
+		f: Expression_Fixture
+		if make_expression(t, text, &f) {
+			testing.expect(t, !f.result.has_errors, text)
+			testing.expect_value(t, f.result.diagnostic_count, 0)
+			root, _ := syntax.node(f.tree, f.result.expression)
+			testing.expect_value(t, root.kind, syntax.Kind.Procedure_Group)
+		}
+		destroy_expression_fixture(&f)
+	}
+}
+
+@(test)
 procedure_group_publication_is_atomic_and_independent_of_workspace_reuse :: proc(t: ^testing.T) {
 	f: Expression_Fixture
 	defer destroy_expression_fixture(&f)
-	if !make_expression(t, "proc{a(1)}", &f) {return}
+	if !make_expression(t, "proc{a", &f) {return}
 	nodes := make([]syntax.Node, f.result.node_count)
 	defer delete(nodes)
 	nodes[0].kind = .Invalid
@@ -88,7 +106,7 @@ procedure_group_publication_is_atomic_and_independent_of_workspace_reuse :: proc
 	destroy_expression_workspace(&f.workspace)
 	root, _ := syntax.node(f.tree, f.result.expression)
 	testing.expect_value(t, root.kind, syntax.Kind.Procedure_Group)
-	testing.expect_value(t, f.messages[0].code, "PAR136")
+	testing.expect_value(t, f.messages[0].code, "PAR135")
 }
 
 @(test)

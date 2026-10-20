@@ -10,9 +10,9 @@ procedure_group_complete :: proc(data: ^Expression_Data, frame: ^Expression_Fram
 	} else {
 		expression_message(data, "PAR135", "The procedure group needs a closing '}'.", "Close the entry list with '}'.")
 	}
-	if p.first == 0 {
-		expression_message(data, "PAR135", "The procedure group needs at least one entry.", "Write a procedure name between '{' and '}'.")
-	}
+	// Empty groups keep a node with no entries: membership
+	// validity (including the empty diagnostic) is a checking
+	// obligation, so the grammar stays silent here.
 	children := [?]int{p.operator}
 	group := expression_node(data, .Procedure_Group, frame.start, data.position, children[:])
 	if p.first != 0 {
@@ -30,20 +30,15 @@ procedure_group_complete :: proc(data: ^Expression_Data, frame: ^Expression_Fram
 @(private="package")
 procedure_group_append :: proc(data: ^Expression_Data, frame: ^Expression_Frame, entry: int) {
 	p := &frame.procedure
+	// Entries link verbatim: identifier, selector, and every
+	// other expression shape stays visible for checking, which
+	// owns membership validity. Only shapes the checker never
+	// classifies keep an eager finding below.
 	if entry != 0 {
-		target := entry
-		for data.nodes[target - 1].node.kind == .Parenthesized_Expression {
-			target = data.nodes[target - 1].first
-			if target == 0 {break}
-		}
-		if target == 0 {
-			expression_message(data, "PAR136", "The procedure group entry needs a procedure name.", "Write a procedure name or qualified name.")
-		} else {
-			#partial switch data.nodes[target - 1].node.kind {
-			case .Identifier_Expression, .Selector_Expression:
-			case:
-				expression_message(data, "PAR136", "The procedure group needs procedure names, not this expression.", "Write a procedure name or qualified name.")
-			}
+		#partial switch data.nodes[entry - 1].node.kind {
+		case .Identifier_Expression, .Selector_Expression, .Call_Expression, .Literal_Expression, .Parenthesized_Expression, .Procedure_Expression, .Unary_Expression, .Binary_Expression:
+		case:
+			expression_message(data, "PAR136", "The procedure group needs procedure names, not this expression.", "Write a procedure name or qualified name.")
 		}
 		if p.last == 0 {p.first = entry} else {data.nodes[p.last - 1].next = entry}
 		data.nodes[entry - 1].next = 0

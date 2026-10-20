@@ -298,6 +298,19 @@ overload order, or call targets. Recovery can omit missing entries or retain
 invalid ones with producer findings. These nodes do not resolve overloads, map
 calls, or authorize removing entries.
 
+`Asm_Template` has the `asm` operator, the parsed parameter and result lists,
+the optional `->` operator, retained `where`/tag children when written, and a
+brace-delimited token-only `Asm_Body_Region`. Parameters and results keep the
+shared signature layouts; defaults and `where` constraints are retained with
+producer findings rather than silently dropped. `Asm_Group` has the `asm`
+operator followed by its entry expressions in written order with no separate
+list wrapper. An `Asm_Body_Region` retains instruction text as tokens: its
+contents are never parsed as Odin expressions, and storage validity proves no
+mnemonic, operand, encoding, placement, or target property. Region counts and
+findings remain with the producer result. These nodes do not validate
+mnemonics, check operands, choose encodings, resolve placement or legality,
+evaluate defaults, or authorize removing any region.
+
 `Body_Region` is the selected statement-body wrapper, analogous to `Type_Region`
 and `Value_Region`; it is not counted as an unresolved `Region` by itself.
 `Block_Statement` includes braces and ordered statement children. Nested blocks

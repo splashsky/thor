@@ -22,6 +22,18 @@ basic_directive_known :: proc "contextless" (name: string) -> bool {
 }
 
 @(private="package", require_results)
+directive_known_name :: proc "contextless" (name: string) -> bool {
+	if name == "" {return false}
+	if basic_directive_known(name) {return true}
+	if checking_kind(name) != .Unknown {return true}
+	if control_directive_kind(name) != .Unknown {return true}
+	if call_policy_kind(name) != .Unknown {return true}
+	if unroll_directive_known(name) {return true}
+	if type_directive_kind(name) != .Unknown {return true}
+	return false
+}
+
+@(private="package", require_results)
 basic_directive_node :: proc(data: ^Expression_Data) -> int {
 	start := data.position
 	hash := expression_node(data, .Operator, start, start + 1)

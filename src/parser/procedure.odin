@@ -11,6 +11,7 @@ Procedure_Frame :: struct {
 	prefix_kinds: bit_set[Parameter_Prefix_Kind],
 	where_clause, where_operator, where_start, where_first, where_last: int,
 	result_list, named, seen_variadic: bool,
+	asm_template: bool,
 	polymorphic_names: bool,
 	record_parameters, record_names_seen, record_dollar_names: bool,
 	tags: Procedure_Tag_Frame,
@@ -245,6 +246,10 @@ procedure_parameter_start :: proc(data: ^Expression_Data, frame: ^Expression_Fra
 procedure_signature_complete :: proc(data: ^Expression_Data, frame: ^Expression_Frame) {
 	p := &frame.procedure
 	procedure_tags_complete(data, frame)
+	if p.asm_template {
+		asm_signature_complete(data, frame)
+		return
+	}
 	children := [?]int{p.operator, p.convention, p.parameters, p.arrow, p.results, p.where_clause, p.tags.list}
 	frame.left = expression_node(data, .Procedure_Type, frame.start, data.position, children[:])
 	if !frame.type_context {

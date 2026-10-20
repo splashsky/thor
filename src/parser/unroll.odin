@@ -95,9 +95,14 @@ unroll_argument_append :: proc(data: ^Expression_Data, frame: ^Expression_Frame,
 }
 
 @(private="package", require_results)
+unroll_directive_known :: proc "contextless" (name: string) -> bool {
+	return name == "unroll"
+}
+
+@(private="package", require_results)
 expression_unroll_phase :: proc(data: ^Expression_Data, frame: ^Expression_Frame, kind: lexer.Kind, snapshot: source.Snapshot) -> bool {
 	u := &frame.unroll
-	if frame.phase == .Statement_Start && !frame.statement.header && kind == .Hash && basic_directive_name(data, snapshot) == "unroll" {
+	if frame.phase == .Statement_Start && !frame.statement.header && kind == .Hash && unroll_directive_known(basic_directive_name(data, snapshot)) {
 		u.hash = expression_node(data, .Operator, data.position, data.position + 1)
 		u.name = expression_node(data, .Name, data.position + 1, data.position + 2)
 		data.position += 2

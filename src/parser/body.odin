@@ -95,6 +95,154 @@ statement_complete :: proc(data: ^Expression_Data, frame: ^Expression_Frame, nod
 	expression_finish(data, node)
 }
 
+// Reports one procedure-scope foreign finding at an exact point
+// span. The wording is reference-exact (including its prefix) under
+// a dedicated code; measurement counts it through the shared path.
+@(private="package")
+statement_foreign_message :: proc(data: ^Expression_Data, code, message, help: string, span: source.Span) {
+	data.messages[data.result.diagnostic_count] = diagnostic.Message{code = code, severity = .Error, primary = span, message = message, help = help}
+	data.result.diagnostic_count += 1
+	data.result.has_errors = true
+}
+
+// Consumes one `foreign import` item as a procedure-body statement,
+// reporting the procedure-placement finding. Blank names take the
+// illegal-name shape at the name point; anything else takes the
+// placement shape at the name point (`foreign` when nameless).
+// Single paths consume one token and brace lists match; the
+// statement itself is dropped since checking never runs past the
+// finding. Always handles `foreign import` in procedure scope.
+@(private="package")
+statement_foreign_import :: proc(data: ^Expression_Data, frame: ^Expression_Frame, snapshot: source.Snapshot, start, import_idx: int) -> bool {
+	i := import_idx + 1
+	name := -1
+	if i < data.end && data.tokens[i].kind == .Identifier {
+		name = i
+		i += 1
+	}
+	point := name if name >= 0 else start
+	blank := false
+	if name >= 0 {
+		view, _ := source.view(snapshot)
+		span := data.tokens[name].span
+		if u64(span.end) <= u64(len(view.text)) && span.start <= span.end {
+			blank = view.text[span.start:span.end] == "_"
+		}
+	}
+	at := data.tokens[point].span
+	at.end = at.start
+	if blank {
+		statement_foreign_message(data, "PAR145", "Syntax Error: Illegal foreign import name: '_'", "Choose a library name or omit the explicit name.", at)
+	} else {
+		statement_foreign_message(data, "PAR144", "Syntax Error: You cannot use foreign import within a procedure. This must be done at the file scope", "Move the foreign import to the file scope.", at)
+	}
+	if i < data.end && data.tokens[i].kind == .Open_Brace {
+		depth := 0
+		for i < data.end {
+			kind := data.tokens[i].kind
+			if kind == .Open_Brace {
+				depth += 1
+			}
+			if kind == .Close_Brace {
+				depth -= 1
+			}
+			i += 1
+			if depth == 0 {
+				break
+			}
+		}
+	} else if i < data.end && !statement_end(data.tokens[i].kind) {
+		i += 1
+	}
+	data.position = i
+	expression_finish(data, 0)
+	return true
+}
+
+// Parses one `foreign` block as a procedure-body statement: the
+// header operator, the optional library name, and a token-only
+// body region for the foreign-body entry with its own counted
+// obligation. Anything malformed answers false so the caller
+// keeps the handoff path.
+@(private="package")
+statement_foreign_block :: proc(data: ^Expression_Data, frame: ^Expression_Frame, start, at: int) -> bool {
+	at := at
+	name := 0
+	if at < data.end && data.tokens[at].kind == .Identifier {
+		name = expression_node(data, .Name, at, at + 1)
+		at += 1
+		if at < data.end && data.tokens[at].synthetic && at + 1 < data.end && data.tokens[at + 1].kind == .Open_Brace {
+			at += 1
+		}
+	}
+	if at >= data.end || data.tokens[at].kind != .Open_Brace {
+		return false
+	}
+	open := at
+	depth := 0
+	for at < data.end {
+		kind := data.tokens[at].kind
+		if kind == .Open_Brace {
+			depth += 1
+		}
+		if kind == .Close_Brace {
+			depth -= 1
+		}
+		at += 1
+		if depth == 0 {
+			break
+		}
+	}
+	if depth != 0 {
+		return false
+	}
+	operator := expression_node(data, .Operator, start, start + 1)
+	body := expression_node(data, .Foreign_Body_Region, open, at)
+	data.result.region_count += 1
+	children := [?]int{operator, name, body}
+	node := expression_node(data, .Foreign_Block_Declaration, start, at, children[:])
+	data.position = at
+	statement_complete(data, frame, node)
+	return true
+}
+
+// Parses one `foreign` item as a procedure-body statement. Imports
+// report the procedure-placement finding; blocks match into a
+// token-only region. Anything else (including foreign scopes, which
+// keep their entry) answers false so the caller keeps the handoff
+// path.
+@(private="package")
+statement_foreign :: proc(data: ^Expression_Data, frame: ^Expression_Frame, snapshot: source.Snapshot) -> bool {
+	s := &frame.statement
+	if s.scope != .Procedure {
+		return false
+	}
+	// Attributed blocks keep the handoff path so the attachment
+	// survives opaquely instead of parsing unattributed: any `@`
+	// after the previous separator marks one. (The attribute
+	// parses on its own frame, so only the tokens tell.)
+	j := data.position - 1
+	for j >= 0 {
+		kind := data.tokens[j].kind
+		if kind == .At {
+			return false
+		}
+		if kind == .Open_Brace || kind == .Close_Brace || (kind == .Semicolon && !data.tokens[j].synthetic) {
+			break
+		}
+		j -= 1
+	}
+	start := data.position
+	i := start + 1
+	for i < data.end && data.tokens[i].kind == .Semicolon && data.tokens[i].synthetic {
+		i += 1
+	}
+	if i < data.end && data.tokens[i].kind == .Kw_Import {
+		return statement_foreign_import(data, frame, snapshot, start, i)
+	}
+	return statement_foreign_block(data, frame, start, i)
+}
+
 @(private="package")
 statement_list_start :: proc(data: ^Expression_Data, frame: ^Expression_Frame, role: Statement_List_Role) {
 	s := &frame.statement
@@ -265,7 +413,12 @@ expression_statement_phase :: proc(data: ^Expression_Data, frame: ^Expression_Fr
 			switch_start(data, frame)
 		case .At:
 			frame.phase = .Attribute_Start
-		case .Kw_Foreign, .Kw_Import, .Hash, .Dollar:
+		case .Kw_Foreign:
+			if statement_foreign(data, frame, snapshot) {
+				return true
+			}
+			data.handoff = true
+		case .Kw_Import, .Hash, .Dollar:
 			data.handoff = true
 		case .EOF, .Close_Brace:
 			expression_message(data, "PAR051", "A deferred statement is needed here.", "Write a statement or block after 'defer'.")
@@ -308,7 +461,7 @@ expression_statement_phase :: proc(data: ^Expression_Data, frame: ^Expression_Fr
 		return true
 	case .Statement_Block_Append:
 		child := data.returned
-		if foreign_direct_context(s.scope) {foreign_item_check(data, child)}
+		if foreign_direct_context(s.scope) {foreign_item_check(data, child, s.scope == .Foreign_Procedure)}
 		if child != 0 {
 			if frame.last == 0 {frame.first = child} else {data.nodes[frame.last - 1].next = child}
 			frame.last = child

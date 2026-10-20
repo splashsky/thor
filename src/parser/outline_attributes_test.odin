@@ -193,6 +193,32 @@ file_attribute_constraint_commas_retain_a_whole_group_grammar_obligation :: proc
 }
 
 @(test)
+file_attributes_compose_with_directive_led_values :: proc(t: ^testing.T) {
+	text := "package main\n@cold f :: #force_inline proc() {}\n@cold @private g :: proc() {}\n"
+	f: Outline_Fixture
+	defer source.destroy_snapshot(&f.snapshot)
+	if !make_outline(t, text, &f) {return}
+	testing.expect(t, !f.result.has_errors)
+	wrappers, declarations := 0, 0
+	values := [?]string{"#force_inline proc() {}", "proc() {}"}
+	value_count := 0
+	for node in f.nodes[:f.result.node_count] {
+		if node.kind == .Attributed_Declaration {wrappers += 1}
+		if node.kind == .Value_Declaration {
+			declarations += 1
+			testing.expect_value(t, f.nodes[int(node.parent) - 1].kind, syntax.Kind.Attributed_Declaration)
+		}
+		if node.kind == .Value_Region {
+			if testing.expect(t, value_count < len(values)) {testing.expect_value(t, outline_text(&f, node), values[value_count])}
+			value_count += 1
+		}
+	}
+	testing.expect_value(t, wrappers, 2)
+	testing.expect_value(t, declarations, 2)
+	testing.expect_value(t, value_count, len(values))
+}
+
+@(test)
 generated_file_attributes_publish_valid_recovered_storage :: proc(t: ^testing.T) {
 	alphabet := "@()[]{}:;=, ab01\n"
 	seed: u32 = 0x938e724b

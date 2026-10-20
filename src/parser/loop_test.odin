@@ -111,6 +111,7 @@ loop_recovery_identifies_missing_header_roles_and_invalid_do_bodies :: proc(t: ^
 		{"{for true do {}}", "PAR060"}, {"{for do;}", "PAR060"}, {"{for do}", "PAR060"},
 		{"{for x in {}}", "PAR013"}, {"{for x in values, other {}}", "PAR065"},
 		{"{for a,b {}}", "PAR049"}, {"{for x not_in values {}}", "PAR065"},
+		{"{for v in [3]int{1, 2, 3} {}}", "PAR049"},
 	}) {
 		f: Expression_Fixture
 		if make_expression(t, example.text, &f, body_context = true) {

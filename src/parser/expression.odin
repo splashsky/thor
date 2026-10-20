@@ -43,6 +43,7 @@ Expression_Phase :: enum {
 	Call_Policy_Value, Call_Policy_Statement,
 	Attribute_Group_Next, Attribute_Group_Value,
 	Unroll_Argument_Next, Unroll_Argument, Unroll_Argument_Value, Unroll_Input, Unroll_Body,
+	Asm_Group_Next, Asm_Group_Value,
 	Switch_Initial, Switch_Value, Switch_Binding_Value,
 	Switch_Next, Switch_Case_Value, Switch_Body_Next, Switch_Body_Append, Switch_Recovery,
 }
@@ -73,6 +74,7 @@ Expression_Frame :: struct {
 	call_policy: Call_Policy_Frame,
 	attribute_group: Constrained_Group_Frame,
 	unroll: Unroll_Frame,
+	assembly: Asm_Frame,
 }
 
 @(private="package")
@@ -263,6 +265,7 @@ expression_parse :: proc(data: ^Expression_Data, snapshot: source.Snapshot) {
 		if expression_attribute_group_phase(data, frame, kind) {continue}
 		if expression_basic_directive_statement(data, frame, kind, snapshot) {continue}
 		if expression_statement_phase(data, frame, kind, snapshot) {continue}
+		if expression_asm_phase(data, frame, kind) {continue}
 		if expression_procedure_phase(data, frame, kind, snapshot) {continue}
 		if expression_aggregate_tag_phase(data, frame, kind, snapshot) {continue}
 		if expression_aggregate_phase(data, frame, kind) {continue}
@@ -285,6 +288,7 @@ expression_parse :: proc(data: ^Expression_Data, snapshot: source.Snapshot) {
 				continue
 			}
 			if expression_procedure_operand(data, frame, kind) {continue}
+			if expression_asm_operand(data, frame, kind) {continue}
 			if expression_aggregate_operand(data, frame, kind) {continue}
 			if expression_type_operand(data, frame, kind) {continue}
 			if expression_specialized_operand(data, frame, kind) {continue}

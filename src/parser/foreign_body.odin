@@ -34,12 +34,22 @@ foreign_when_context :: proc "contextless" (scope: Statement_Context) -> Stateme
 }
 
 @(private="package")
-foreign_item_check :: proc(data: ^Expression_Data, item: int) {
+foreign_item_check :: proc(data: ^Expression_Data, item: int, procedure: bool) {
 	target := statement_policy_target(data, item)
 	if target == 0 {return}
 	node := &data.nodes[target - 1]
 	kind := node.node.kind
 	if kind == .Foreign_Value_Declaration || kind == .When_Statement || kind == .Empty_Statement || kind == .Invalid {return}
+	if procedure {
+		// Procedure placement leaves probed bare statements and
+		// calls to the checker (skipped calls, foreign-block
+		// wording for control); directives, attributes, and
+		// anything else keep their findings here.
+		#partial switch kind {
+		case .If_Statement, .For_Statement, .Range_For_Statement, .Switch_Statement, .Return_Statement, .Expression_Statement:
+			return
+		}
+	}
 	expression_message(data, "PAR116", "A foreign block item must be a declaration or 'when'.", "Declare a procedure or variable, or select declarations with 'when'.", int(node.node.tokens.start))
 }
 

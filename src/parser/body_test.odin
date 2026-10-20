@@ -24,6 +24,43 @@ bodies_preserve_blocks_declarations_assignments_and_returns :: proc(t: ^testing.
 }
 
 @(test)
+foreign_statements_parse_imports_and_blocks_in_procedure_scope :: proc(t: ^testing.T) {
+	for text in ([?]string{"{foreign import lib \"system:example\"}", "{foreign import _ \"system:example\"}", "{foreign import \"system:example\"}"}) {
+		f: Expression_Fixture
+		if make_expression(t, text, &f, body_context = true) {
+			testing.expect(t, f.result.has_errors, text)
+			testing.expect_value(t, f.result.region_count, 0)
+			found := false
+			for message in f.messages[:f.result.diagnostic_count] {
+				found = found || message.code == "PAR144" || message.code == "PAR145"
+			}
+			testing.expect(t, found, text)
+		}
+		destroy_expression_fixture(&f)
+	}
+	f: Expression_Fixture
+	defer destroy_expression_fixture(&f)
+	if !make_expression(t, "{foreign lib {f :: proc() ---}; after()}", &f, body_context = true) {return}
+	testing.expect(t, !f.result.has_errors)
+	testing.expect_value(t, f.result.region_count, 1)
+	root, _ := syntax.node(f.tree, f.result.expression)
+	testing.expect_value(t, root.kind, syntax.Kind.Block_Statement)
+	block, _ := syntax.first_child(f.tree, f.result.expression)
+	node, _ := syntax.node(f.tree, block)
+	testing.expect_value(t, node.kind, syntax.Kind.Foreign_Block_Declaration)
+	name, _ := syntax.first_child(f.tree, block)
+	value, _ := syntax.node(f.tree, name)
+	testing.expect_value(t, value.kind, syntax.Kind.Operator)
+	name, _ = syntax.next_sibling(f.tree, name)
+	value, _ = syntax.node(f.tree, name)
+	testing.expect_value(t, value.kind, syntax.Kind.Name)
+	testing.expect_value(t, expression_text(&f, name), "lib")
+	name, _ = syntax.next_sibling(f.tree, name)
+	value, _ = syntax.node(f.tree, name)
+	testing.expect_value(t, value.kind, syntax.Kind.Foreign_Body_Region)
+}
+
+@(test)
 local_declarations_distinguish_names_type_and_initializer_roles :: proc(t: ^testing.T) {
 	Example :: struct {text: string, children: int}
 	examples := [?]Example{

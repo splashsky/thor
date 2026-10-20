@@ -270,7 +270,10 @@ immutable tree storage. No header IDs are reused in the body artifact.
 
 Direct items accept `Foreign_Value_Declaration`, `When_Statement`, attribute-wrapped
 declarations, and empty statements. Invalid direct statements remain in recovery
-with `PAR116`. `Foreign_Value_Declaration` shares the local declaration's ordered
+with `PAR116`, except procedure placement leaves probed bare statements and
+calls (`if`/`for`/`switch`/`return`/expressions) to the checker while
+directives, attributes, and anything else keep their findings there.
+`Foreign_Value_Declaration` shares the local declaration's ordered
 prefix/name-list/colon/type/initializer/value-list roles but retains foreign scope.
 Types, constant values, initializers, procedure bodies or missing '---', required
 attribute policies, and symbol/library resolution require separate semantic checks;
@@ -296,10 +299,15 @@ own ordinary body entry, which resets procedure context. No global file/foreign
 mode or hidden library/checking policy crosses grammar calls.
 
 `PAR118` covers outer foreign-body braces and `PAR119` trailing body tokens.
-Conditional/list/attribute/value findings retain their existing codes. Imports,
-nested foreign declarations, other directive statements and opaque operands retain whole-body
-handoff, a zero body ID, and one counted region, discarding provisional findings
-while preserving upstream errors and supplied placement. Nested procedure regions
+Conditional/list/attribute/value findings retain their existing codes. Procedure
+bodies parse `foreign` items as statements: imports report the placement
+finding (`PAR144`, blank names `PAR145`) and consume through their item,
+while blocks match braces into a token-only body region with its own
+counted obligation and continue parsing. Attributed blocks, malformed
+headers, nested foreign declarations, other directive statements and
+opaque operands retain whole-body handoff, a zero body ID, and one
+counted region, discarding provisional findings while preserving
+upstream errors and supplied placement. Nested procedure regions
 remain counted in parsed bodies. Neither a clean body nor zero remaining regions
 discharges literal validation, selected-declaration checking, effects/ABI, scope,
 symbol/library dependencies, roots, or default reachability/DCE obligations.
@@ -631,7 +639,11 @@ operators, and local newline rules apply. It cannot directly supply a composite
 literal's type. Bare forms and semantically invalid arguments remain syntax;
 call requirements, arity, constness, identifier roles, scope, and types require
 separate semantic validation. Unrecognized or ambiguous hash grammar retains
-whole-selection handoff and prior source errors.
+whole-selection handoff and prior source errors. `directive_known_name`
+composes every directive family's own matcher (basic, checking, control,
+call-policy, unroll, type) with no duplicated vocabulary; it classifies
+names for inventory only and never authorizes parsing or findings on its
+own.
 
 At ordinary statement entry only '#assert' and '#panic' enter this basic family.
 They require an immediate parenthesized call, with existing argument grammar,
@@ -925,10 +937,13 @@ the whole-selection handoff with prior errors preserved.
 
 Each entry list owns its comma/newline policy. A trailing comma or final
 synthetic separator before `}` is allowed; entries on separate lines still
-require commas. `PAR135` identifies empty groups, missing entries, missing
-closers, and separator violations; `PAR136` identifies entries that are not
-procedure names. Duplicate entries remain visible without an eager finding;
-overload identity, membership validity, and declaration/instantiation checking
+require commas. `PAR135` identifies missing entries, missing
+closers, and separator violations; empty groups and non-name
+entries link verbatim with no eager finding. `PAR136` identifies
+only entry shapes the checker never classifies, so unclassified
+shapes still fail closed at the grammar. Duplicate entries remain
+visible without an eager finding; overload identity, membership
+validity, and declaration/instantiation checking
 timing are separate semantic obligations. Recovery retains every written entry
 and never invents members or source bytes.
 
@@ -940,6 +955,42 @@ is added. Nested procedure bodies remain counted independent regions. Semantic
 analysis owns group resolution, ambiguity, and call mapping before lowering;
 spelling alone grants no retention or removal permission under default
 reachability/DCE.
+
+## Inline assembly templates and groups
+
+`asm` followed by `(` opens a template header parsed through the shared
+procedure list machinery: named or unnamed parameters, an optional `->`
+result list, then a brace body. `asm` followed by `{` opens a group of
+ordinary value expressions instead. A newline may separate `asm` from either
+opener, and type-context `asm` retains the whole-selection handoff with prior
+errors preserved. The template completes as one `Asm_Template` node holding
+the `asm` operator, parameter and result lists, retained `where`/tag children
+when written, and the token-only `Asm_Body_Region`; the group completes as
+one `Asm_Group` node holding the operator and its entries. Instruction text
+is balanced-brace scanned, never parsed as Odin, and string tokens cannot
+confuse the scan. Defaults and `where` constraints are retained with findings
+rather than dropped; prefixes, polymorphic names, tags, and variadic markers
+parse permissively and stay visible for checking.
+
+Each list owns its comma/newline policy. A trailing comma or final synthetic
+separator before `}` is allowed; entries on separate lines still require
+commas. `PAR142` identifies template structure (missing parameter list or
+body, unclosed body), defaults, and `where` constraints; `PAR143` identifies
+group structure (empty groups, missing entries, missing closers, separator
+violations). Placement of templates, legality of groups, mnemonic and operand
+validation, encodings, and result handling are separate checking obligations
+against the explicit target description; the reference reports those at
+check time. Recovery retains every written region and never invents members,
+instructions, or source bytes.
+
+The existing four-allocation iterative scratch, capacity bounds, call-only
+borrows, exact measurement, failure-atomic node/message publication,
+deterministic recovery, allocation-free calls, and cancellation rules apply.
+No public API, allocator, import allowance, checking policy, or target default
+is added. Instruction bodies remain counted handoff regions, never statement
+grammar. Semantic analysis owns placement, legality, validation, and encoding
+before lowering; spelling alone grants no retention or removal permission
+under default reachability/DCE.
 
 ## Parameter prefixes
 
