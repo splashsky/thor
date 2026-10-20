@@ -117,9 +117,16 @@ differential; open deltas are tracked in their topic note.
 - [ ] Implement polymorphic inference, constraints, specialization identity,
   instantiation ownership, and recursion/cycle handling. Preserve which checks
   happen at declaration versus instantiation, including unused generic bodies.
-- [ ] Resolve attributes and procedure/type tags: applicability, values,
+- [x] Resolve attributes and procedure/type tags: applicability, values,
   constantness, duplicate processing order, visibility, linkage/export metadata,
   and configured policy. Do not turn arbitrary metadata into roots or flags.
+  Done: see `attribute-checking.md` (`SEM032`/`SEM033`): wrapper traversal at
+  file/branch/body scope, entry/value/applicability/duplicate policy with
+  reference spans, result-use/deprecation call sites, optional-result
+  arity/types/exclusion with single-value mapping, and generic
+  declaration/instantiation provenance; deferred-procedure matching,
+  foreign-region applicability, configured custom attributes, and full
+  optional call mapping stay with their owning boxes.
 - [ ] Check runtime `if` scopes separately from compile-time `when` selection and
   selected declaration visibility. Preserve required syntax and deferred semantic
   obligations across every branch.

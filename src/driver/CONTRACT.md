@@ -347,13 +347,32 @@ Body attributes retain ordered metadata separately from the attached declaration
 and its binding names. Attribute values decode through authentic raw origins into
 independent caller buffers. Body artifacts retain exact source/span/full-stream
 association and their own IDs; releasing the outer tree cannot alter them.
-Semantic checking resolves applicability, value/type/constant requirements,
-duplicate processing order, private/link/export/result-use policy, and required
-generic checking provenance before lowering. Context checks such as deferred-
-declaration restrictions must account for the attribute wrapper. Written metadata
-cannot supply roots, retention, purity, or DCE permission. File outlines use the
+Attribute checking (`SEM032`) unwraps attachment layers through checking
+statements to the attached local declaration, then validates entries in
+written order: unknown names report, duplicates report at the second
+entry within one group and at the first entry across chained groups,
+and each known name checks its value shape (string/boolean/none),
+scope, and target applicability (procedure, file variable, constant,
+or body local). `private` on locals and `test` combinations, file
+`static` globals, `static`/`thread_local` combinations, `init`/`fini`
+conventions and arities, `require_results` result presence, and
+`link`/`deprecated`/`disabled` values all report at entry, value, or
+declaration spans per the reference. Required-result and deprecation
+policy records per procedure symbol: bare and deferred calls to
+flagged procedures report the must-handle error or the deprecation
+warning at the call, while handled positions (assignments,
+conditions, arguments, returns) and procedure-valued variables stay
+silent. Unused generic bodies skip instantiation-dependent attribute
+findings until instantiation walks them. Context checks such as deferred-
+declaration restrictions account for the attribute wrapper. Written metadata
+cannot supply roots, retention, purity, or DCE permission. Custom
+attributes stay rejected without configured `-custom-attribute` flags,
+which the check command does not accept yet. File outlines use the
 same ordered metadata roles under an attachment wrapper, with ordinary outlined
-value/import declarations or a whole foreign region. Attribute entry values remain
+value/import declarations or a whole foreign region. File value and
+import declarations validate with the same entry rules; import
+attributes always report unknown, and foreign-region attribute
+applicability stays with foreign policy. Attribute entry values remain
 `Value_Region` children. The driver separately parses each in ordinary value
 context with ranges disabled, preserving source/span/full-stream association and
 its own findings, literal decoding, and counted body/opaque-region obligations.
@@ -568,10 +587,18 @@ reference-required diagnostics and later explicit reachability analysis.
 
 Procedure suffix tags stay on the original signature artifact when body grammar
 is consumed into a separate tree. Associate policy with bodies through source
-identity, full-stream range, and span; IDs remain artifact-local. Semantic analysis
-must validate optional-result arity/types and exclusion, foreign markers, and
-checking-policy scope before lowering. Required signature checking can precede
-generic instantiation even when nested body checks are deferred. Default liveness
+identity, full-stream range, and span; IDs remain artifact-local. Tag checking
+(`SEM033`) validates optional-result arity (two expanded results), the boolean
+second result for `#optional_ok`, the allocator-error second result for
+`#optional_allocator_error`, and their mutual exclusion at procedure-type and
+result spans; a `---` signature outside a foreign block reports the
+foreign-body finding at the declaration. Optional-result calls take their
+first result in single-value positions and fan out normally in multi-value
+positions. Grammar still owns unknown/duplicate/conflict findings. Required
+signature checking can precede generic instantiation even when nested body
+checks are deferred: file-level generic signatures validate tags at
+declaration, while nested tags in unused generic bodies validate on
+instantiation walks. Default liveness
 cannot suppress those diagnostics or discard effects/traps based on tag spelling.
 Grammar workspace reuse never supplies hidden checking policy to body parsing.
 
@@ -814,8 +841,10 @@ for later phases with identical per-pass behavior.
 Non-generic procedure literals record their procedure type over
 parameter and result scopes, with results resolved with the
 parameters in scope; up to 32 results read in order with distinct
-member names, while polymorphic, unresolvable, where-claused, and
-tagged shapes stay untyped without findings. Non-generic
+member names, while polymorphic, unresolvable, and where-claused
+shapes stay untyped without findings. Tagged shapes resolve
+normally with tag policy validated separately, and optional-tagged
+types record for single-value call mapping. Non-generic
 procedure literals check return completion: valued
 procedures with unnamed single results must return on every
 straight-line path, while void, named-result, and multi-result

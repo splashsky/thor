@@ -17,10 +17,11 @@ the repository never forwards compilation to the reference as an implementation.
 
 ## Current status
 
-- HEAD: `c881a58` (file-level declaration grammar closed with `PAR146`).
+- HEAD: `5fdb7af` plus the attributes/tags slice (uncommitted during the
+  round; see git log for the landed commits).
 - Reference: `dev-2026-10-nightly:84bc3fc`.
 - Gates: `python tools/check.py` green; `python tools/corpus.py reference`
-  1489/1489; `compare` blocked pre-existing (candidate has no `version`
+  1528/1528; `compare` blocked pre-existing (candidate has no `version`
   command, so message-and-span differentials substitute).
 - Known flake: `import_package_mismatch_reject` fails intermittently in full
   runs; passes in isolation and on retry. History stays append-only.
