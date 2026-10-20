@@ -384,7 +384,12 @@ operand grammar are retained as a single `Region` for the entire
 selection. Such a handoff publishes no expression ID, sets `region_count = 1`, and
 discards provisional operator findings while preserving upstream errors. This is
 a grammar obligation, never acceptance or a source rejection. A region consumer
-must validate it before semantic use. Findings `PAR013` through `PAR017` identify
+must validate it before semantic use. Control statements (`defer`, `return`,
+`break`, `continue`, `fallthrough`, `if`, `when`, `for`, `switch`) can never
+start a value operand — Odin has no if/for/switch/when expressions — so they
+report `PAR013` and skip one token instead of handing off silently, which used
+to fail the pipeline with no finding at all. Type context keeps the opaque
+handoff so declarations, headers, and opaque directives stay distinct. Findings `PAR013` through `PAR017` identify
 missing operands, trailing tokens, group/conditional separators, and invalid
 increment/decrement expressions, in deterministic emission order.
 

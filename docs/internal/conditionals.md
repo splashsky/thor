@@ -44,7 +44,10 @@ visibility; a written block alone cannot decide semantic scope.
 
 Eleven tests cover source-ordered layouts, initializer roles, header brace context,
 nested groups/calls/subscripts/casts, newline rules, alternatives, 'do', recovery,
-prior findings, body obligations, atomic buffers, and workspace reuse. Stress
+prior findings, body obligations, atomic buffers, and workspace reuse. Nine
+operand-position control-keyword cases (`return`/`defer`/`break`/`continue`/
+`if`/`when`/`for`/`switch`) pin `PAR013` recovery instead of silent handoff.
+Stress
 checks use 2,000 nested conditionals, 2,000 alternative-chain links, 2,000 invalid
 assignment-condition/'do' levels, and 2,048 generated streams. Every published
 result crosses immutable syntax validation. Two driver tests retain exact literal

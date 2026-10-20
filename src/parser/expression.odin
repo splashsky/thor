@@ -340,6 +340,22 @@ expression_parse :: proc(data: ^Expression_Data, snapshot: source.Snapshot) {
 			} else if kind == .Assign || kind == .Range {
 				expression_message(data, "PAR013", "An expression needs an operand here.", "Write a value, name, or parenthesized expression.")
 				data.position += 1
+			} else if kind == .Kw_Defer || kind == .Kw_Return || kind == .Kw_Break || kind == .Kw_Continue || kind == .Kw_Fallthrough || kind == .Kw_If || kind == .Kw_When || kind == .Kw_For || kind == .Kw_Switch {
+				// Control statements can never start a value operand
+				// (Odin has no if/for/switch/when expressions):
+				// report and skip the keyword instead of handing off
+				// silently, which used to fail the pipeline with no
+				// finding at all. Skipping mirrors the neighbouring
+				// recovery branches and guarantees progress. Type
+				// context keeps the opaque handoff so declarations,
+				// headers, and opaque directives stay distinct.
+				if !frame.type_context {
+					expression_message(data, "PAR013", "An expression needs an operand here.", "Write a value, name, or parenthesized expression.")
+					data.position += 1
+					expression_finish(data, 0)
+				} else {
+					data.handoff = true
+				}
 			} else {
 				data.handoff = true
 			}

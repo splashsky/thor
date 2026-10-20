@@ -17,17 +17,14 @@ the repository never forwards compilation to the reference as an implementation.
 
 ## Current status
 
-- HEAD: foreign declaration checking closed (linkage/link_name/export/
-  thread_local/static/private/require/init/fini/test/deprecated/
-  disabled/cold policy with reference spans and entry/value/duplicate
-  rules; empty-path statement-span reporting; post-type init/fini/
-  require validation with resolved-signature rendering; foreign `"c"`
-  convention default; value-position convention vocabulary with escape
-  decoding; file init shape-first ordering and quote handling;
-  `SEM025` findings; `SEM032`/`SEM033`).
+- HEAD: runtime `if` scopes and `when` selection checking closed: initializer
+  visibility/leak rules, `else if` chains, branch scoping, proc/block-scope
+  `when` with reference visibility, plus `PAR013` for control keywords in
+  value-operand position instead of silent pipeline failure (type context
+  keeps the opaque handoff).
 - Reference: `dev-2026-10-nightly:84bc3fc`.
 - Gates: `python tools/check.py` green; `python tools/corpus.py reference`
-  1570/1570; `compare` blocked pre-existing (candidate has no `version`
+  1578/1578; `compare` blocked pre-existing (candidate has no `version`
   command, so message-and-span differentials substitute).
 - Known flake: `import_package_mismatch_reject` fails intermittently in full
   runs; passes in isolation and on retry. History stays append-only.
@@ -74,7 +71,7 @@ The per-slice log that used to live in this file is preserved in git history
 (`git log -- docs/internal/progress.md`). Do not re-append slice narratives
 here; record new slices in their topic note and in `frontend-todos.md`.
 
-Next: the remaining frontend items per `frontend-todos.md` (20 boxes). Choose
+Next: the remaining frontend items per `frontend-todos.md` (19 boxes). Choose
 and document the first explicit target/ABI before encoding machine code. Extend
 the corpus with each semantic addition. Keep accepted public contracts narrow;
 add APIs only when ownership and failure semantics are testable.

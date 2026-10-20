@@ -128,15 +128,30 @@ differential; open deltas are tracked in their topic note.
   deferred-procedure matching,
   configured custom attributes, and full
   optional call mapping stay with their owning boxes.
-- [ ] Check runtime `if` scopes separately from compile-time `when` selection and
+- [x] Check runtime `if` scopes separately from compile-time `when` selection and
   selected declaration visibility. Preserve required syntax and deferred semantic
   obligations across every branch.
-  - Progress (file-scope `when` selection done; runtime `if` scopes still
-    open): file `when` chains/`do`/nested selections check only the taken
-    branch with reference-measured `ODIN_OS`/`ODIN_ARCH`/`ODIN_DEBUG`/
-    `ODIN_ENDIAN` constants, non-constant/non-boolean wordings, and phased
-    fixpoint selection. See
-    [file-conditional-selection](file-conditional-selection.md).
+  Done: see `conditionals.md` (grammar/headers) and the corpus pins below.
+  Runtime `if` initializers (including multi-value) stay visible to the
+  condition and all branches without leaking; `else if` chains scope each
+  init to their branch; branch bodies scope independently; proc-scope and
+  block-scope `when` select with reference visibility (taken names usable,
+  untaken names undeclared); file `when` chains/`do`/nested selections check
+  only the taken branch with reference-measured `ODIN_OS`/`ODIN_ARCH`/
+  `ODIN_DEBUG`/`ODIN_ENDIAN` constants. Control keywords in value-operand
+  position (`defer`/`return`/`break`/`continue`/`fallthrough`/`if`/`when`/
+  `for`/`switch`) report `PAR013` instead of failing silently with no
+  finding; type context keeps the opaque handoff. 8 corpus additions
+  (4 rejections, 4 scope/selection accepts) with exact LF byte offsets.
+  Remaining with owning boxes: `ODIN_OPTIMIZATION_MODE`/other unmapped
+  config builtins (directives inventory), `size_of`-family builtins
+  (directives inventory), generic-`when` instantiation conditions
+  (polymorphism), and recovery-cascade wording (documented parser delta).
+  - Progress (prior state kept for history): file `when` chains/`do`/nested selections check only the taken
+  branch with reference-measured `ODIN_OS`/`ODIN_ARCH`/`ODIN_DEBUG`/
+  `ODIN_ENDIAN` constants, non-constant/non-boolean wordings, and phased
+  fixpoint selection. See
+  [file-conditional-selection](file-conditional-selection.md).
 - [x] Check loops, value/type switches, labels, branch targets, fallthrough,
   return completion, unreachable-code rules, `defer`, and optional-result exits.
   Establish explicit control-flow and evaluation/defer ordering rather than

@@ -237,6 +237,10 @@ expression_recovery_is_distinct_from_api_failure :: proc(t: ^testing.T) {
 		{"1 2", "PAR014"}, {"(1 + 2", "PAR015"},
 		{"1 if ready", "PAR016"}, {"ready ? 1", "PAR016"}, {"++value", "PAR017"},
 		{"true ?\n1 : 2", "PAR013"}, {"1 if true\nelse 2", "PAR016"},
+		{"return 1", "PAR013"}, {"defer f()", "PAR013"},
+		{"break", "PAR013"}, {"continue", "PAR013"},
+		{"if ready", "PAR013"}, {"when ready", "PAR013"},
+		{"for", "PAR013"}, {"switch 1", "PAR013"},
 	}
 	for example in examples {
 		f: Expression_Fixture

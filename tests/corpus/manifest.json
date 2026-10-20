@@ -22473,6 +22473,106 @@
       "mode": "check",
       "compile_exit": 0,
       "flags": []
+    },
+    {
+      "id": "conditional_defer_initializer",
+      "category": "conditional_statement_rejection",
+      "path": "cases/conditional_defer_initializer",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected an operand",
+      "diagnostic_position": {
+        "offset": 49,
+        "line": 5,
+        "column": 4
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "conditional_return_initializer",
+      "category": "conditional_statement_rejection",
+      "path": "cases/conditional_return_initializer",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected an operand",
+      "diagnostic_position": {
+        "offset": 33,
+        "line": 3,
+        "column": 4
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "conditional_break_initializer",
+      "category": "conditional_statement_rejection",
+      "path": "cases/conditional_break_initializer",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected an operand",
+      "diagnostic_position": {
+        "offset": 44,
+        "line": 4,
+        "column": 4
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "conditional_operand_if",
+      "category": "conditional_statement_rejection",
+      "path": "cases/conditional_operand_if",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected an operand",
+      "diagnostic_position": {
+        "offset": 35,
+        "line": 3,
+        "column": 6
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "conditional_initializer_else_visible",
+      "category": "conditional_statements",
+      "path": "cases/conditional_initializer_else_visible",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "conditional_elseif_chain",
+      "category": "conditional_statements",
+      "path": "cases/conditional_elseif_chain",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "conditional_when_proc_chain",
+      "category": "conditional_statements",
+      "path": "cases/conditional_when_proc_chain",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "conditional_when_block_scope",
+      "category": "conditional_statements",
+      "path": "cases/conditional_when_block_scope",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
     }
   ]
 }
