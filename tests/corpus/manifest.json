@@ -20966,6 +20966,56 @@
         "column": 5
       },
       "diagnostic_severity": "error"
+    },
+    {
+      "id": "convert_union_clean",
+      "category": "expression_acceptance",
+      "path": "cases/convert_union_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "convert_union_reject",
+      "category": "expression_rejection",
+      "path": "cases/convert_union_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value '1.5' to 'U' from 'untyped float'",
+      "diagnostic_position": {
+        "offset": 62,
+        "line": 4,
+        "column": 8
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "convert_union_close_reject",
+      "category": "expression_rejection",
+      "path": "cases/convert_union_close_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value 'true' to 'int' from 'untyped bool'",
+      "diagnostic_position": {
+        "offset": 62,
+        "line": 4,
+        "column": 8
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "convert_union_nil_clean",
+      "category": "expression_acceptance",
+      "path": "cases/convert_union_nil_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
     }
   ]
 }
