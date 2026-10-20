@@ -75,8 +75,9 @@ check_when :: proc(artifact: Artifact, condition: Operand, span: source.Span, de
 }
 
 // Checks a `for-in` header: one or two loop variables bind the value
-// and index types of an array, slice, string, or map, or the key and
-// value types of a map, answered through types_out. Extra variables
+// and index types of an array, slice, string, or map, the key and
+// value types of a map, or the value and integer index of an enum,
+// answered through types_out. Extra variables
 // never bind, but the first two still do. Ranges have no expression
 // representation yet. Arity reports before iterability, matching
 // the reference. Non-iterable operands report the driver's iterable
@@ -119,6 +120,22 @@ check_for_in :: proc(artifact: Artifact, iterable: Operand, span: source.Span, i
 		types_out[1] = base.elem_b
 		return drained(&state)
 	}
+	// Enum types iterate their values in declaration order with
+	// integer indices: the first name takes the enum type itself
+	// while the second takes `int`, measured at runtime.
+	if base.kind == .Enum {
+		if side.type == 0 {
+			emit_cannot_iterate(&state, span, side, iter_spelling, artifact, description, scratch)
+			return drained(&state)
+		}
+		types_out[0] = side.type
+		index, index_error := artifact_integer(artifact, true, 0)
+		if index_error != .None {
+			return state.diagnostics, index_error
+		}
+		types_out[1] = index
+		return drained(&state)
+	}
 	value := base.elem_a
 	if base.kind == .String {
 		integer, integer_error := artifact_integer(artifact, true, 32)
@@ -141,10 +158,11 @@ check_for_in :: proc(artifact: Artifact, iterable: Operand, span: source.Span, i
 }
 
 // Resolves an iterable base behind one optional pointer dereference:
-// arrays, slices, strings, and maps iterate; anything else does not.
-// Distinct bindings unwrap to their base representation, so distinct
-// collections, strings, and pointers iterate like the underlying
-// type while distinct scalars keep the caller's missing-field shape.
+// arrays, slices, strings, maps, and enums iterate; anything else
+// does not. Distinct bindings unwrap to their base representation,
+// so distinct collections, strings, enums, and pointers iterate
+// like the underlying type while distinct scalars keep the
+// caller's missing-field shape.
 @(private="package", require_results)
 loop_target :: proc(artifact: Artifact, side: Side) -> (Type_Info, bool) {
 	operand_type := side.type
@@ -171,7 +189,7 @@ loop_target :: proc(artifact: Artifact, side: Side) -> (Type_Info, bool) {
 		return {}, false
 	}
 	#partial switch info.kind {
-	case .Array, .Slice, .String, .Map:
+	case .Array, .Slice, .String, .Map, .Enum:
 		return info, true
 	}
 	return {}, false
@@ -1311,6 +1329,158 @@ compose_loop_final_bool :: proc(state: ^name_check_state, count, element: string
 	at += len(element)
 	state.text_used = at
 	return string(state.text[at - need:at]), true
+}
+
+// Reports an unlabeled `break` or `continue` directly inside an
+// `#unroll` loop: inline loops cannot be exited that way. Loop
+// violations report `SEM020`. Borrows caller diagnostic buffers
+// for the call and retains nothing.
+@(require_results)
+check_inline_branch :: proc(kind: Branch_Kind, span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	if kind != .Break && kind != .Continue {
+		return 0, .Invalid_Kind
+	}
+	emit_inline_branch(&state, kind, span)
+	return drained(&state)
+}
+
+@(private="package")
+emit_inline_branch :: proc(state: ^name_check_state, kind: Branch_Kind, span: source.Span) {
+	if kind == .Break {
+		message, message_ok := compose_message(state, "'break' only allowed in non-inline loops or 'switch' statements", "", "")
+		if !message_ok {
+			state.exhausted = true
+			return
+		}
+		append_message(state, diagnostic.Message{"SEM020", .Error, span, message, nil, nil, "Break an enclosing non-inline loop or 'switch' by label."})
+		return
+	}
+	message, message_ok := compose_message(state, "'continue' only allowed in non-inline loops", "", "")
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM020", .Error, span, message, nil, nil, "Continue an enclosing non-inline loop by label."})
+}
+
+// Reports a non-constant or non-integer `#unroll` amount, quoting
+// the written spelling. Loop violations report `SEM020`. Borrows
+// caller diagnostic buffers for the call and retains nothing.
+@(require_results)
+check_unroll_argument :: proc(spelling: string, span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	quoted, quoted_ok := quote_spelling(&state, spelling)
+	if !quoted_ok {
+		return 0, .Exhausted
+	}
+	message, message_ok := compose_message(&state, "Expected a constant integer for #unroll, got ", quoted, "")
+	if !message_ok {
+		return 0, .Exhausted
+	}
+	append_message(&state, diagnostic.Message{"SEM020", .Error, span, message, nil, nil, "Write a constant integer amount."})
+	return drained(&state)
+}
+
+@(private="package", require_results)
+quote_spelling :: proc(state: ^name_check_state, spelling: string) -> (string, bool) {
+	need := len(spelling) + 2
+	if state.text_used + need > len(state.text) {
+		return "", false
+	}
+	at := state.text_used
+	state.text[at] = '\''
+	copy(state.text[at + 1:], spelling)
+	state.text[at + 1 + len(spelling)] = '\''
+	state.text_used = at + need
+	return string(state.text[at:at + need]), true
+}
+
+// Reports a constant `#unroll` amount below one, quoting the folded
+// value. Loop violations report `SEM020`. Borrows caller diagnostic
+// buffers for the call and retains nothing.
+@(require_results)
+check_unroll_amount :: proc(value: string, span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	message, message_ok := compose_message(&state, "Expected a constant integer >= 1 for #unroll, got ", value, "")
+	if !message_ok {
+		return 0, .Exhausted
+	}
+	append_message(&state, diagnostic.Message{"SEM020", .Error, span, message, nil, nil, "Write an amount of at least one."})
+	return drained(&state)
+}
+
+// Checks one positional `#unroll` amount operand: constant integers
+// of at least one pass, while variables, non-integers, and
+// below-one values report quoting the written spelling or the
+// folded value. Loop violations report `SEM020`. Borrows caller
+// diagnostic buffers for the call and retains nothing.
+@(require_results)
+check_unroll_amount_value :: proc(artifact: Artifact, operand: Operand, spelling: string, span: source.Span, description: target.Description, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	side, side_error := classify(artifact, operand, description)
+	if side_error != .None {
+		return 0, side_error
+	}
+	value := ""
+	#partial switch side.class {
+	case .Integer:
+		if side.constant == 0 || !side.has_text {
+			break
+		}
+		value = side.text
+	case .Untyped_Int:
+		if !side.has_text {
+			break
+		}
+		value = side.text
+	}
+	if len(value) == 0 {
+		return check_unroll_argument(spelling, span, messages, labels, text)
+	}
+	if value[0] == '-' || is_zero_text(value) {
+		return check_unroll_amount(value, span, messages, labels, text)
+	}
+	return 0, .None
+}
+
+// Reports a second `#unroll` argument: only one amount is allowed.
+// Loop violations report `SEM020`. Borrows caller diagnostic
+// buffers for the call and retains nothing.
+@(require_results)
+check_unroll_arity :: proc(span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	emit_unroll_arity(&state, span)
+	return drained(&state)
+}
+
+@(private="package")
+emit_unroll_arity :: proc(state: ^name_check_state, span: source.Span) {
+	message, message_ok := compose_message(state, "#unroll only supports a single argument for the unroll per loop amount", "", "")
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM020", .Error, span, message, nil, nil, "Keep a single amount argument."})
+}
+
+// Reports a named `#unroll` argument, which the reference leaves
+// unimplemented. Loop violations report `SEM020`. Borrows caller
+// diagnostic buffers for the call and retains nothing.
+@(require_results)
+check_unroll_named :: proc(span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	emit_unroll_named(&state, span)
+	return drained(&state)
+}
+
+@(private="package")
+emit_unroll_named :: proc(state: ^name_check_state, span: source.Span) {
+	message, message_ok := compose_message(state, "#unroll does not yet support named arguments", "", "")
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM020", .Error, span, message, nil, nil, "Write a single positional amount."})
 }
 
 // Reports `#reverse` over a range header: ranges iterate forward

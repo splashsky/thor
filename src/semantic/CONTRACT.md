@@ -578,7 +578,12 @@ base representation, so distinct arrays, slices, strings, maps,
 and pointers iterate like the underlying type. `#reverse` walks
 its loop with checking intact but refuses range headers at the
 `for` keyword over a clean header only, and refuses map iterables
-there once classified. Loop
+there once classified. `#unroll` amounts must be constant integers
+of at least one, quoting the written spelling for non-constant or
+non-integer amounts and the folded value below one; second and
+named arguments report at their own spans. Unlabeled `break` and
+`continue` directly inside `#unroll` report the inline restriction
+without diverging. Loop
 violations report `SEM020`. Switches convert untyped cases toward valued operands and
 boolean for tagless switches while typed cases must match, naming
 both declared domains on mismatch, with

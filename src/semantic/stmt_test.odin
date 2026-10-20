@@ -1391,6 +1391,97 @@ switches_reject_partial_non_enum_tags :: proc(t: ^testing.T) {
 }
 
 @(test)
+fors_iterate_enums :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	int_type := operator_int(t, artifact, true, 0)
+	color := operator_enum(t, artifact, "0", "2")
+	if int_type == 0 || color == 0 {
+		return
+	}
+	diagnostics: stmt_case
+	types := [?]Type_ID{0, 0}
+	found, check_error := check_for_in(artifact, Operand{type = color}, {}, "E", 1, {}, stmt_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:], types[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 0)
+	testing.expect_value(t, types[0], color)
+	keyed_diagnostics: stmt_case
+	keyed_types := [?]Type_ID{0, 0}
+	keyed_found, keyed_error := check_for_in(artifact, Operand{type = color}, {}, "E", 2, {}, stmt_description(), scratch, keyed_diagnostics.messages[:], keyed_diagnostics.labels[:], keyed_diagnostics.text[:], keyed_types[:])
+	testing.expect_value(t, keyed_error, Error.None)
+	testing.expect_value(t, keyed_found, 0)
+	testing.expect_value(t, keyed_types[0], color)
+	keyed_equal, _ := types_equal(artifact, keyed_types[1], int_type)
+	testing.expect_value(t, keyed_equal, true)
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+loops_reject_inline_branches :: proc(t: ^testing.T) {
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	diagnostics: stmt_case
+	found, check_error := check_inline_branch(.Break, {}, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM020")
+	testing.expect_value(t, diagnostics.messages[0].message, "'break' only allowed in non-inline loops or 'switch' statements")
+	again_diagnostics: stmt_case
+	again_found, again_error := check_inline_branch(.Continue, {}, again_diagnostics.messages[:], again_diagnostics.labels[:], again_diagnostics.text[:])
+	testing.expect_value(t, again_error, Error.None)
+	testing.expect_value(t, again_found, 1)
+	testing.expect_value(t, again_diagnostics.messages[0].message, "'continue' only allowed in non-inline loops")
+	_, kind_error := check_inline_branch(.Invalid, {}, again_diagnostics.messages[:], again_diagnostics.labels[:], again_diagnostics.text[:])
+	testing.expect_value(t, kind_error, Error.Invalid_Kind)
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+loops_check_unroll_amounts :: proc(t: ^testing.T) {
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	i32 := operator_int(t, artifact, true, 32)
+	if i32 == 0 {
+		return
+	}
+	diagnostics: stmt_case
+	found, check_error := check_unroll_argument("n", {}, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM020")
+	testing.expect_value(t, diagnostics.messages[0].message, "Expected a constant integer for #unroll, got 'n'")
+	low_diagnostics: stmt_case
+	low_found, low_error := check_unroll_amount("0", {}, low_diagnostics.messages[:], low_diagnostics.labels[:], low_diagnostics.text[:])
+	testing.expect_value(t, low_error, Error.None)
+	testing.expect_value(t, low_found, 1)
+	testing.expect_value(t, low_diagnostics.messages[0].message, "Expected a constant integer >= 1 for #unroll, got 0")
+	arity_diagnostics: stmt_case
+	arity_found, arity_error := check_unroll_arity({}, arity_diagnostics.messages[:], arity_diagnostics.labels[:], arity_diagnostics.text[:])
+	testing.expect_value(t, arity_error, Error.None)
+	testing.expect_value(t, arity_found, 1)
+	testing.expect_value(t, arity_diagnostics.messages[0].message, "#unroll only supports a single argument for the unroll per loop amount")
+	named_diagnostics: stmt_case
+	named_found, named_error := check_unroll_named({}, named_diagnostics.messages[:], named_diagnostics.labels[:], named_diagnostics.text[:])
+	testing.expect_value(t, named_error, Error.None)
+	testing.expect_value(t, named_found, 1)
+	testing.expect_value(t, named_diagnostics.messages[0].message, "#unroll does not yet support named arguments")
+	// A typed constant below one quotes its folded value.
+	value_diagnostics: stmt_case
+	value_found, value_error := check_unroll_amount_value(artifact, Operand{type = i32, constant = operator_const(t, artifact, 0, "-1")}, "-1", {}, stmt_description(), value_diagnostics.messages[:], value_diagnostics.labels[:], value_diagnostics.text[:])
+	testing.expect_value(t, value_error, Error.None)
+	testing.expect_value(t, value_found, 1)
+	testing.expect_value(t, value_diagnostics.messages[0].message, "Expected a constant integer >= 1 for #unroll, got -1")
+	// A typed variable is not constant.
+	variable_diagnostics: stmt_case
+	variable_found, variable_error := check_unroll_amount_value(artifact, Operand{type = i32}, "n", {}, stmt_description(), variable_diagnostics.messages[:], variable_diagnostics.labels[:], variable_diagnostics.text[:])
+	testing.expect_value(t, variable_error, Error.None)
+	testing.expect_value(t, variable_found, 1)
+	testing.expect_value(t, variable_diagnostics.messages[0].message, "Expected a constant integer for #unroll, got 'n'")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
 returns_reject_type_values :: proc(t: ^testing.T) {
 	scratch := context.allocator
 	artifact, _ := create_artifact(context.allocator)
