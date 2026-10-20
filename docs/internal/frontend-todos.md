@@ -58,10 +58,12 @@ extend it with each semantic addition.
   33-name directive registry plus 40-spelling keyword table pinned by test,
   silent whole-selection handoffs for non-identifier `#`, type-position, and
   foreign-body directives with four corpus regressions.
-- [ ] Audit lexical, literal, and separator edge cases exposed by complete grammar:
+- [x] Audit lexical, literal, and separator edge cases exposed by complete grammar:
   malformed encoding, comments/tags, continuations, line-sensitive attachment,
-  delimiters, and configured syntax/style restrictions. Add minimized regressions
-  for gaps rather than replacing the existing foundations.
+  delimiters, and configured syntax/style restrictions.
+  Done: see `lexical-audit.md`: exit agreement on every probed edge with
+  sixteen corpus regressions (nine original plus seven new), repository-worded
+  messages on matching partitions, and a documented literal capacity cliff.
 - [x] Add driver orchestration for nested grammar regions across all entry points. Associate independent artifacts by source and full-stream range; retain raw origins, independent literal storage, findings, and... Done: see `full-unit.md`.
 - [x] Publish a distinct full-unit parse result. Require all applicable regions discharged, all literal findings accounted for, and no source errors before permitting semantic input. Test clean outlines, recover... Done: see `full-unit.md`.
 
