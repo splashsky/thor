@@ -3055,7 +3055,7 @@ body_const_alias_goal_reports :: proc(t: ^testing.T) {
 	testing.expect_value(t, result.error, Check_Error.None)
 	testing.expect_value(t, result.diagnostics, 1)
 	testing.expect_value(t, c.messages[0].code, "SEM016")
-	testing.expect_value(t, c.messages[0].message, "Cannot convert '1' to 'S' from 'untyped integer', got 1")
+	testing.expect_value(t, c.messages[0].message, "Cannot convert untyped value '1' to 'S' from 'untyped integer'")
 }
 
 @(test)

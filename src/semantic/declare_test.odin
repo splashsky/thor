@@ -804,6 +804,34 @@ declare_union :: proc(t: ^testing.T, artifact: Artifact, variants: []Type_ID) ->
 }
 
 @(test)
+declares_report_aggregate_goal_untyped_head :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	root, _ := artifact_scope(artifact, 0, .Package)
+	members, scope_error := artifact_scope(artifact, root, .Block)
+	if !testing.expect_value(t, scope_error, Error.None) || members == 0 {
+		return
+	}
+	made, made_error := artifact_struct(artifact, members)
+	if !testing.expect_value(t, made_error, Error.None) || made == 0 {
+		return
+	}
+	// Untyped values toward aggregate goals take the reference
+	// head with no `got` tail, unlike scalar goals.
+	diagnostics: declare_case
+	names := [?]Declare_Name{{name = "x"}}
+	values := [?]Declare_Value{declare_value(t, artifact, "1")}
+	types := [?]Type_ID{0}
+	found, check_error := check_declare(artifact, names[:], made, "S", values[:], false, false, {}, declare_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:], types[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].code, "SEM016")
+	testing.expect_value(t, diagnostics.messages[0].message, "Cannot convert untyped value '1' to 'S' from 'untyped integer'")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
 declares_accept_union_variant_match :: proc(t: ^testing.T) {
 	scratch := context.allocator
 	artifact, _ := create_artifact(context.allocator)

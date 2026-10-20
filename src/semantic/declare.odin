@@ -366,6 +366,10 @@ convert_declare_value :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Ty
 			emit_numeric_overflow(state, value.span, value, spelling, signed, bits, scratch)
 			return false
 		}
+		if side.type == 0 && side.constant != 0 && goal_takes_untyped_head(artifact, goal) {
+			emit_declare_untyped(state, value.span, value.spelling, spelling, conversion.source)
+			return false
+		}
 		emit_declare_convert(state, value.span, value.spelling, spelling, conversion.source, declare_folded(value))
 		return false
 	case .Close:
@@ -402,6 +406,52 @@ int_goal_bits :: proc(artifact: Artifact, goal: Type_ID) -> (signed: bool, bits:
 		return false, 0, false
 	}
 	return info.signed, info.bits, true
+}
+
+// Whether an untyped conversion failure toward a goal takes the
+// reference `Cannot convert untyped value` head instead of the
+// `got` shape: array, slice, map, pointer, struct, procedure, and
+// bit-set goals, including through distinct bindings. Integer,
+// float, boolean, string, enum, union, and other goals keep their
+// own shapes; multi-pointer goals stay unprobed on the `got` path.
+@(private="package", require_results)
+goal_takes_untyped_head :: proc(artifact: Artifact, goal: Type_ID) -> bool {
+	current := goal
+	for _ in 0..=64 {
+		canonical, canonical_error := type_identity(artifact, current)
+		if canonical_error != .None || canonical == 0 {
+			return false
+		}
+		info, info_error := type_info(artifact, canonical)
+		if info_error != .None {
+			return false
+		}
+		#partial switch info.kind {
+		case .Array, .Slice, .Map, .Pointer, .Struct, .Proc, .Bit_Set:
+			return true
+		case .Distinct:
+			if info.elem_a == 0 {
+				return false
+			}
+			current = info.elem_a
+		case:
+			return false
+		}
+	}
+	return false
+}
+
+// Reports one untyped conversion failure toward an aggregate,
+// pointer, procedure, or bit-set goal: the reference head names
+// the written value with no `got` tail and carries no notes.
+@(private="package")
+emit_declare_untyped :: proc(state: ^name_check_state, span: source.Span, spelling, goal, source: string) {
+	message, message_ok := compose_convert(state, spelling, goal, source)
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM016", .Error, span, message, nil, nil, "Convert the value to the target type explicitly."})
 }
 
 // Whether a conversion goal has integer kind after unwrapping
