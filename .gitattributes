@@ -5,3 +5,4 @@
 *.md text eol=lf
 *.bin binary
 tests/corpus/cases/literal_raw_lines/* binary
+tests/corpus/cases/lex_crlf_string_reject/* binary

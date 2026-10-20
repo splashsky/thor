@@ -21271,6 +21271,104 @@
         "column": 1
       },
       "diagnostic_severity": "error"
+    },
+    {
+      "id": "lex_shebang_later_clean",
+      "category": "lexical",
+      "path": "cases/lex_shebang_later_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "lex_block_nest_clean",
+      "category": "lexical",
+      "path": "cases/lex_block_nest_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "lex_space_paren_clean",
+      "category": "lexical",
+      "path": "cases/lex_space_paren_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "lex_formfeed_reject",
+      "category": "lexical_rejection",
+      "path": "cases/lex_formfeed_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Illegal character",
+      "diagnostic_position": {
+        "offset": 32,
+        "line": 3,
+        "column": 2
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "lex_semi_else_reject",
+      "category": "body_rejection",
+      "path": "cases/lex_semi_else_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'else' unattached to an 'if' statement",
+      "diagnostic_position": {
+        "offset": 49,
+        "line": 5,
+        "column": 4
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "lex_crlf_string_reject",
+      "category": "lexical_rejection",
+      "path": "cases/lex_crlf_string_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Invalid string literal",
+      "diagnostic_position": {
+        "offset": 18,
+        "line": 2,
+        "column": 6
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "lex_long_literal_capacity_reject",
+      "category": "body_rejection",
+      "path": "cases/lex_long_literal_capacity_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert numeric value",
+      "diagnostic_position": {
+        "offset": 5040,
+        "line": 4,
+        "column": 5
+      },
+      "diagnostic_severity": "error"
     }
   ]
 }
