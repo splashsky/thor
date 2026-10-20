@@ -17,10 +17,11 @@ the repository never forwards compilation to the reference as an implementation.
 
 ## Current status
 
-- HEAD: loops/switches/labels/completion/defer/optional-exits checking closed
-  (empty cases, type-switch bindings, `for`-post, type-matched shadowing,
-  bit-set iteration, `#unroll` inputs, bare-type iteration, branch divergence,
-  last-based completion, blank assignment, two-result `SEM034` exits;
+- HEAD: `68be67a` (loops/switches/labels/completion/defer/optional-exits
+  checking closed: empty cases, type-switch bindings, `for`-post,
+  type-matched shadowing, bit-set iteration, `#unroll` inputs,
+  bare-type iteration, branch divergence, last-based completion,
+  blank assignment, two-result `SEM034` exits;
   `SEM020`/`SEM021`/`SEM023`/`SEM027`/`SEM034`).
 - Reference: `dev-2026-10-nightly:84bc3fc`.
 - Gates: `python tools/check.py` green; `python tools/corpus.py reference`
