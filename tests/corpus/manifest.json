@@ -21504,6 +21504,186 @@
         "column": 19
       },
       "diagnostic_severity": "error"
+    },
+    {
+      "id": "unroll_break_reject",
+      "category": "unroll_error",
+      "path": "cases/unroll_break_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'break' only allowed in non-inline loops",
+      "diagnostic_position": {
+        "offset": 55,
+        "line": 4,
+        "column": 1
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "unroll_continue_reject",
+      "category": "unroll_error",
+      "path": "cases/unroll_continue_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'continue' only allowed in non-inline loops",
+      "diagnostic_position": {
+        "offset": 55,
+        "line": 4,
+        "column": 1
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "unroll_amount_low_reject",
+      "category": "unroll_error",
+      "path": "cases/unroll_amount_low_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected a constant integer >= 1 for #unroll, got 0",
+      "diagnostic_position": {
+        "offset": 38,
+        "line": 3,
+        "column": 9
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "unroll_amount_neg_reject",
+      "category": "unroll_error",
+      "path": "cases/unroll_amount_neg_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected a constant integer >= 1 for #unroll, got -1",
+      "diagnostic_position": {
+        "offset": 38,
+        "line": 3,
+        "column": 9
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "unroll_amount_nonconst_reject",
+      "category": "unroll_error",
+      "path": "cases/unroll_amount_nonconst_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected a constant integer for #unroll, got 'n'",
+      "diagnostic_position": {
+        "offset": 45,
+        "line": 4,
+        "column": 9
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "unroll_amount_float_reject",
+      "category": "unroll_error",
+      "path": "cases/unroll_amount_float_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected a constant integer for #unroll, got '2.5'",
+      "diagnostic_position": {
+        "offset": 38,
+        "line": 3,
+        "column": 9
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "unroll_arity_reject",
+      "category": "unroll_error",
+      "path": "cases/unroll_arity_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "#unroll only supports a single argument",
+      "diagnostic_position": {
+        "offset": 41,
+        "line": 3,
+        "column": 12
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "unroll_named_reject",
+      "category": "unroll_error",
+      "path": "cases/unroll_named_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "#unroll does not yet support named arguments",
+      "diagnostic_position": {
+        "offset": 38,
+        "line": 3,
+        "column": 9
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "unroll_body_undeclared",
+      "category": "unroll_error",
+      "path": "cases/unroll_body_undeclared",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Undeclared name: nosuch",
+      "diagnostic_position": {
+        "offset": 59,
+        "line": 4,
+        "column": 5
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "unroll_body_oob",
+      "category": "unroll_error",
+      "path": "cases/unroll_body_oob",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Index '5' is out of bounds range 0..<3, got 5",
+      "diagnostic_position": {
+        "offset": 82,
+        "line": 5,
+        "column": 7
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "unroll_body_clean",
+      "category": "unroll_loops",
+      "path": "cases/unroll_body_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
     }
   ]
 }
