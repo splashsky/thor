@@ -21813,6 +21813,352 @@
       "flags": [
         "-json-errors"
       ]
+    },
+    {
+      "id": "body_blank_untyped_assign",
+      "category": "procedures",
+      "path": "cases/body_blank_untyped_assign",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "body_blank_nil_assign",
+      "category": "body_rejection",
+      "path": "cases/body_blank_nil_assign",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Use of untyped nil in assignment to '_' identifier",
+      "diagnostic_position": {
+        "offset": 36,
+        "line": 4,
+        "column": 6
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "body_blank_compound_assign",
+      "category": "body_rejection",
+      "path": "cases/body_blank_compound_assign",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'_' cannot be used as a value",
+      "diagnostic_position": {
+        "offset": 32,
+        "line": 4,
+        "column": 2
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "body_blank_missing_return",
+      "category": "procedure_rejection",
+      "path": "cases/body_blank_missing_return",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Missing return statement at the end of the procedure 'f'",
+      "diagnostic_position": {
+        "offset": 57,
+        "line": 5,
+        "column": 1
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "or_else_rejected_pair",
+      "category": "body_rejection",
+      "path": "cases/or_else_rejected_pair",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'or_else' expects an \"optional ok\" like value",
+      "diagnostic_position": {
+        "offset": 86,
+        "line": 8,
+        "column": 7
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "or_return_multi_unnamed",
+      "category": "procedure_rejection",
+      "path": "cases/or_return_multi_unnamed",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'or_return' within a procedure with more than 1 return value requires that the return values are named",
+      "diagnostic_position": {
+        "offset": 97,
+        "line": 8,
+        "column": 7
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "or_break_defer",
+      "category": "body_rejection",
+      "path": "cases/or_break_defer",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'or_break' cannot be used within a 'defer'",
+      "diagnostic_position": {
+        "offset": 105,
+        "line": 9,
+        "column": 9
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "loop_shadow_map_binding",
+      "category": "loop_statement_rejection",
+      "path": "cases/loop_shadow_map_binding",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "shadows a previous declaration which might be ambiguous",
+      "diagnostic_position": {
+        "offset": 64,
+        "line": 6,
+        "column": 6
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "or_else_clean",
+      "category": "procedures",
+      "path": "cases/or_else_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "bit_set_literal_clean",
+      "category": "composites",
+      "path": "cases/bit_set_literal_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "bit_set_entry_bounds",
+      "category": "composite_rejection",
+      "path": "cases/bit_set_entry_bounds",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Bit field value out of bounds, 5 (5) not in the range 0 .. 2",
+      "diagnostic_position": {
+        "offset": 52,
+        "line": 4,
+        "column": 22
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "bit_set_entry_keyed",
+      "category": "composite_rejection",
+      "path": "cases/bit_set_entry_keyed",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'field = value' in a bit_set literal is not allowed",
+      "diagnostic_position": {
+        "offset": 52,
+        "line": 4,
+        "column": 22
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "bit_set_entry_range",
+      "category": "composite_rejection",
+      "path": "cases/bit_set_entry_range",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Unknown operator '..<'",
+      "diagnostic_position": {
+        "offset": 53,
+        "line": 4,
+        "column": 23
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "bit_set_entry_typed",
+      "category": "composite_rejection",
+      "path": "cases/bit_set_entry_typed",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot assign value 'n' of type 'u8' to 'int' in a bit_set literal",
+      "diagnostic_position": {
+        "offset": 64,
+        "line": 5,
+        "column": 22
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "bit_set_entry_nil",
+      "category": "composite_rejection",
+      "path": "cases/bit_set_entry_nil",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value 'nil' to 'int' from 'untyped nil'",
+      "diagnostic_position": {
+        "offset": 52,
+        "line": 4,
+        "column": 22
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "bit_set_entry_call",
+      "category": "composite_rejection",
+      "path": "cases/bit_set_entry_call",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "2-valued expression found where single value expected",
+      "diagnostic_position": {
+        "offset": 96,
+        "line": 8,
+        "column": 22
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "bit_set_two_names",
+      "category": "loop_statement_rejection",
+      "path": "cases/bit_set_two_names",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected a maximum of 1 identifier, got 2",
+      "diagnostic_position": {
+        "offset": 63,
+        "line": 5,
+        "column": 9
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "unroll_map_reject",
+      "category": "unroll_error",
+      "path": "cases/unroll_map_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot iterate over 'm' of type 'map[int]int' in an '#unroll for' statement",
+      "diagnostic_position": {
+        "offset": 69,
+        "line": 5,
+        "column": 19
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "unroll_slice_reject",
+      "category": "unroll_error",
+      "path": "cases/unroll_slice_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot iterate over 's' of type '[]int' in an '#unroll for' statement",
+      "diagnostic_position": {
+        "offset": 67,
+        "line": 5,
+        "column": 19
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "unroll_array_clean",
+      "category": "unroll_loops",
+      "path": "cases/unroll_array_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "unroll_splat_reject",
+      "category": "unroll_error",
+      "path": "cases/unroll_splat_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "2-valued expression found where single value expected",
+      "diagnostic_position": {
+        "offset": 97,
+        "line": 8,
+        "column": 19
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "loop_type_iterable",
+      "category": "loop_statement_rejection",
+      "path": "cases/loop_type_iterable",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot iterate over the type 'int'",
+      "diagnostic_position": {
+        "offset": 41,
+        "line": 4,
+        "column": 11
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "loop_enum_clean",
+      "category": "loop_statements",
+      "path": "cases/loop_enum_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
     }
   ]
 }
