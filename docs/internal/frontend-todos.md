@@ -188,9 +188,10 @@ differential; open deltas are tracked in their topic note.
   inventory, including source/caller/branch metadata, configuration queries,
   assertions, compile-time panic, file/directory inputs, hashes, and type queries.
   Inject external inputs; record dependencies and checking timing explicitly.
-  - Progress (configuration constants and assertion builtins done;
-    type queries, other builtin procedures, and
-    installation-determined names remain): all `ODIN_*`
+  - Progress (configuration constants, assertion builtins, and
+    `size_of`/`align_of` done; `offset_of` family, `type_info_of`,
+    other builtin procedures, and installation-determined names
+    remain): all `ODIN_*`
     configuration values the reference accepts in check mode now resolve
     with host/target-correct types, members, values, and selection —
     5 new enums (`OPTIMIZATION_MODE`, `WINDOWS_SUBSYSTEM`,
@@ -205,9 +206,12 @@ differential; open deltas are tracked in their topic note.
     shared call entry — full arity/named/conversion/divergence/
     completion semantics with 22 corpus regressions, plus the
     `or_else` diverging-fallback fallout (bridge removed, pair-form
-    statement/defer unused reporting) with 11 more. See
+    statement/defer unused reporting) with 11 more. Type-layout
+    queries `size_of`/`align_of` check through hidden dispatch with
+    target-measured extents — 18 corpus regressions. See
     [assertion-checking](assertion-checking.md) (measured signatures
-    and shapes) and `file-conditional-selection.md` (measured tables).
+    and shapes), [sizeof-checking](sizeof-checking.md) (layout
+    queries), and `file-conditional-selection.md` (measured tables).
 - [x] Complete foreign library/path/symbol resolution, selected declaration
   checking, attributes, and ABI validation. Preserve the distinction between
   required unused-declaration checks and actual symbol-to-library link needs.

@@ -17,13 +17,12 @@ the repository never forwards compilation to the reference as an implementation.
 
 ## Current status
 
-- HEAD: assertion builtins `assert`/`panic`/`unreachable` with
-  `or_else` diverging-fallback fallout (33 corpus regressions, 22 new
-  fixtures here plus 11 `or_else`; semantic `SEM026` diverging-call
-  seam; driver `SEM015`/`SEM032` shapes; zero old-fixture diffs).
+- HEAD: type-layout queries `size_of`/`align_of` (18 corpus
+  regressions; hidden dispatch with `SEM013` query shapes,
+  untyped-integer answers, `SEM032` bare-use result-use).
 - Reference: `dev-2026-10-nightly:84bc3fc`.
 - Gates: `python tools/check.py` green; `python tools/corpus.py reference`
-  1624/1624; `compare` blocked pre-existing (candidate has no `version`
+  1642/1642; `compare` blocked pre-existing (candidate has no `version`
   command, so message-and-span differentials substitute).
 - Known flake: `import_package_mismatch_reject` fails intermittently in full
   runs; passes in isolation and on retry. History stays append-only.

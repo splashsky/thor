@@ -23184,6 +23184,258 @@
         "column": 18
       },
       "diagnostic_severity": "error"
+    },
+    {
+      "id": "size_of_type_accept",
+      "category": "layout_query",
+      "path": "cases/size_of_type_accept",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "size_of_value_accept",
+      "category": "layout_query",
+      "path": "cases/size_of_value_accept",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "align_of_accept",
+      "category": "layout_query",
+      "path": "cases/align_of_accept",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "size_of_const_accept",
+      "category": "layout_query",
+      "path": "cases/size_of_const_accept",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "size_of_shadow_accept",
+      "category": "layout_query",
+      "path": "cases/size_of_shadow_accept",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "size_of_arity_few",
+      "category": "layout_query_rejection",
+      "path": "cases/size_of_arity_few",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Too few arguments for 'size_of', expected 1, got 0",
+      "diagnostic_position": {
+        "offset": 43,
+        "line": 3,
+        "column": 14
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "size_of_arity_many",
+      "category": "layout_query_rejection",
+      "path": "cases/size_of_arity_many",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Too many arguments for 'size_of', expected 1, got 2",
+      "diagnostic_position": {
+        "offset": 51,
+        "line": 3,
+        "column": 22
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "size_of_named",
+      "category": "layout_query_rejection",
+      "path": "cases/size_of_named",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'field = value' calling is not allowed on built-in procedures",
+      "diagnostic_position": {
+        "offset": 35,
+        "line": 3,
+        "column": 6
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "size_of_mixed",
+      "category": "layout_query_rejection",
+      "path": "cases/size_of_mixed",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Mixture of 'field = value' and value elements in a builtin call is not allowed",
+      "diagnostic_position": {
+        "offset": 46,
+        "line": 3,
+        "column": 17
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "size_of_mixed_multi",
+      "category": "layout_query_rejection",
+      "path": "cases/size_of_mixed_multi",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Mixture of 'field = value' and value elements in a builtin call is not allowed",
+      "diagnostic_position": {
+        "offset": 52,
+        "line": 3,
+        "column": 23
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "size_of_undeclared",
+      "category": "layout_query_rejection",
+      "path": "cases/size_of_undeclared",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Undeclared name: Foo",
+      "diagnostic_position": {
+        "offset": 43,
+        "line": 3,
+        "column": 14
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "size_of_string_goal",
+      "category": "layout_query_rejection",
+      "path": "cases/size_of_string_goal",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert 'size_of(int)' to 'string' from 'untyped integer', got 8",
+      "diagnostic_position": {
+        "offset": 42,
+        "line": 3,
+        "column": 13
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "size_of_rune",
+      "category": "layout_query_rejection",
+      "path": "cases/size_of_rune",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert 'size_of('a')' to 'string' from 'untyped integer', got 4",
+      "diagnostic_position": {
+        "offset": 42,
+        "line": 3,
+        "column": 13
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "size_of_require",
+      "category": "layout_query_rejection",
+      "path": "cases/size_of_require",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'size_of' requires that its results must be handled",
+      "diagnostic_position": {
+        "offset": 30,
+        "line": 3,
+        "column": 1
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "size_of_require_paren",
+      "category": "layout_query_rejection",
+      "path": "cases/size_of_require_paren",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'size_of' requires that its results must be handled",
+      "diagnostic_position": {
+        "offset": 30,
+        "line": 3,
+        "column": 1
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "size_of_require_defer",
+      "category": "layout_query_rejection",
+      "path": "cases/size_of_require_defer",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'size_of' requires that its results must be handled",
+      "diagnostic_position": {
+        "offset": 36,
+        "line": 3,
+        "column": 7
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "align_of_arity",
+      "category": "layout_query_rejection",
+      "path": "cases/align_of_arity",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Too few arguments for 'align_of', expected 1, got 0",
+      "diagnostic_position": {
+        "offset": 44,
+        "line": 3,
+        "column": 15
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "align_of_value_accept",
+      "category": "layout_query",
+      "path": "cases/align_of_value_accept",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
     }
   ]
 }
