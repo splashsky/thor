@@ -2991,6 +2991,9 @@ check_generic_call :: proc(state: ^Check_State, node: syntax.Node, id: syntax.No
 		if text == "size_of" || text == "align_of" {
 			return check_size_of_call(state, node, id, text, scratch)
 		}
+		if text == "len" || text == "cap" {
+			return check_len_call(state, node, id, text, scratch)
+		}
 		resolver := Resolver{artifact = state.artifact}
 		if builtin, builtin_ok := resolve_builtin(&resolver, text); builtin_ok {
 			return check_conversion_call(state, node, id, builtin, scratch)
@@ -4007,6 +4010,322 @@ check_assertion_call :: proc(state: ^Check_State, node: syntax.Node, id: syntax.
 	}
 	diverging := name == "panic" || name == "unreachable"
 	return Check_Value{spelling = call_text, ok = true, call_proc = proc_type, diverging = diverging}
+}
+
+// Reports one `len`/`cap` domain mismatch at the call span,
+// suggesting `card` for bit sets. The goal selects the spelling
+// the reference names; a zero goal keeps the caller's untyped
+// spelling.
+@(private="package")
+len_report_unsupported :: proc(state: ^Check_State, name, domain: string, card: bool, span: source.Span) -> bool {
+	found, found_error := semantic.check_builtin_unsupported(name, domain, card, span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	if found_error == .Exhausted {
+		state.error = .Capacity
+		return false
+	}
+	if found_error != .None {
+		state.error = .Artifact_Failure
+		return false
+	}
+	return check_drain(state, found)
+}
+
+// One `len` or `cap` answer: known lengths answer untyped
+// integer constants while runtime lengths take the typed int
+// goal. Reported flags when the domain finding already
+// drained.
+Len_Answer :: struct {
+	known:    bool,
+	count:    u64,
+	reported: bool,
+}
+
+// Checks one `len(x)` or `cap(x)` call: arities other than one
+// report at the closing parenthesis point, lone named arguments
+// report at the whole call, and each mixing argument reports
+// without evaluating. The single positional argument evaluates
+// with void and multi-result calls gated at its span, then the
+// domain answers. Clean answers carry the builtin name so bare
+// uses report result-use, while value positions ignore it.
+@(private="package")
+check_len_call :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node_ID, name: string, scratch: mem.Allocator) -> Check_Value {
+	nodes := state.active
+	kids: [4]syntax.Node_ID
+	count := check_children(nodes, id, kids[:])
+	if count < 1 || count > 2 {
+		return {ok = false}
+	}
+	arguments: [GENERIC_CALL_ARGS]syntax.Node_ID
+	argument_count := 0
+	if count == 2 {
+		list, list_ok := check_at(nodes, kids[1])
+		if !list_ok || list.kind != .Argument_List {
+			return {ok = false}
+		}
+		argument_count = check_children(nodes, kids[1], arguments[:])
+		if argument_count < 0 || argument_count > GENERIC_CALL_ARGS {
+			return {ok = false}
+		}
+	}
+	call_text, call_ok := check_node_text(state, node)
+	if !call_ok {
+		return {ok = false}
+	}
+	names: [GENERIC_CALL_ARGS]string
+	for i in 0..<argument_count {
+		target: syntax.Node_ID
+		if !generic_read_argument(state, nodes, arguments[i], &names[i], &target) {
+			return {ok = false}
+		}
+	}
+	named_count := 0
+	for i in 0..<argument_count {
+		if len(names[i]) != 0 {
+			named_count += 1
+		}
+	}
+	if named_count > 0 && named_count < argument_count {
+		seen_named := false
+		seen_positional := false
+		for i in 0..<argument_count {
+			arg_node, arg_ok := check_at(nodes, arguments[i])
+			if !arg_ok {
+				return {ok = false}
+			}
+			if len(names[i]) != 0 {
+				if seen_positional {
+					mix_found, mix_error := semantic.check_builtin_field_mixture(arg_node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+					if !check_reported(state, mix_found, mix_error) {
+						return {ok = false}
+					}
+				}
+				seen_named = true
+				continue
+			}
+			if seen_named {
+				mix_found, mix_error := semantic.check_builtin_field_mixture(arg_node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+				if !check_reported(state, mix_found, mix_error) {
+					return {ok = false}
+				}
+			}
+			seen_positional = true
+		}
+		return Check_Value{spelling = call_text, poisoned = true, ok = true}
+	}
+	if named_count == argument_count && argument_count == 1 {
+		field_found, field_error := semantic.check_builtin_field_call(node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if !check_reported(state, field_found, field_error) {
+			return {ok = false}
+		}
+		return Check_Value{spelling = call_text, poisoned = true, ok = true}
+	}
+	if argument_count != 1 {
+		if node.span.end == 0 {
+			return {ok = false}
+		}
+		point := source.Span{node.span.file, node.span.end - 1, node.span.end - 1}
+		arity_found, arity_error := semantic.check_type_query_arity(name, argument_count, point, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if !check_reported(state, arity_found, arity_error) {
+			return {ok = false}
+		}
+		return Check_Value{spelling = call_text, poisoned = true, ok = true, query_builtin = name}
+	}
+	target_node, target_ok := check_at(nodes, arguments[0])
+	if !target_ok {
+		return {ok = false}
+	}
+	value := check_eval(state, arguments[0], scratch)
+	if state.error != .None {
+		return {ok = false}
+	}
+	if value.deferred {
+		return {deferred = true, ok = true}
+	}
+	if value.ok && value.call_proc != 0 && !value.gated {
+		if !check_gate_call_value(state, &value, target_node.span) {
+			return {ok = false}
+		}
+	}
+	if !value.ok || value.poisoned || value.gated {
+		return Check_Value{spelling = call_text, poisoned = true, ok = true, query_builtin = name}
+	}
+	answer, answer_ok := check_len_answer(state, name, value, node.span, scratch)
+	if !answer_ok {
+		return {ok = false}
+	}
+	if answer.reported {
+		return Check_Value{spelling = call_text, poisoned = true, ok = true, query_builtin = name}
+	}
+	if !answer.known {
+		resolver := Resolver{artifact = state.artifact}
+		int_type, int_ok := resolve_builtin(&resolver, "int")
+		if !int_ok || int_type == 0 {
+			state.error = .Artifact_Failure
+			return {ok = false}
+		}
+		return Check_Value{operand = {type = int_type}, spelling = call_text, ok = true, query_builtin = name}
+	}
+	digits: [20]u8
+	text, text_ok := check_proc_digits(answer.count, digits[:])
+	if !text_ok {
+		return {ok = false}
+	}
+	constant, constant_error := semantic.artifact_constant_integer(state.artifact, 0, text)
+	if constant_error != .None || constant == 0 {
+		state.error = .Artifact_Failure
+		return {ok = false}
+	}
+	return Check_Value{operand = {constant = constant}, spelling = call_text, folded = check_folded(state, constant), ok = true, query_builtin = name}
+}
+
+// Answers one `len`/`cap` argument: fixed arrays answer their
+// count and constant strings their decoded byte length, both
+// untyped; sized values of dynamic extent answer runtime. Anything
+// outside the domain reports at the argument span and answers
+// reported. Evaluation failures stop the call silently; artifact
+// failures latch on the state error.
+@(private="package")
+check_len_answer :: proc(state: ^Check_State, name: string, value: Check_Value, span: source.Span, scratch: mem.Allocator) -> (Len_Answer, bool) {
+	goal := value.operand.type
+	if goal == 0 {
+		if value.is_nil {
+			if !len_report_unsupported(state, name, "untyped nil", false, span) {
+				return {}, false
+			}
+			return Len_Answer{reported = true}, true
+		}
+		if value.operand.constant == 0 {
+			expected_found, expected_error := semantic.check_type_query_expected(name, span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+			if !check_reported(state, expected_found, expected_error) {
+				return {}, false
+			}
+			return Len_Answer{reported = true}, true
+		}
+		if value.rune_literal {
+			if !len_report_unsupported(state, name, "untyped rune", false, span) {
+				return {}, false
+			}
+			return Len_Answer{reported = true}, true
+		}
+		info, info_error := semantic.constant_info(state.artifact, value.operand.constant)
+		if info_error != .None {
+			state.error = .Artifact_Failure
+			return {}, false
+		}
+		switch info.kind {
+		case .Integer, .Rational, .Float_Bits, .Boolean:
+			domain, domain_ok := check_untyped_name(state, value.operand.constant, false)
+			if !domain_ok {
+				state.error = .Artifact_Failure
+				return {}, false
+			}
+			if !len_report_unsupported(state, name, domain, false, span) {
+				return {}, false
+			}
+			return Len_Answer{reported = true}, true
+		case .String:
+			if name != "len" {
+				if !len_report_unsupported(state, name, "untyped string", false, span) {
+					return {}, false
+				}
+				return Len_Answer{reported = true}, true
+			}
+			text, text_error := semantic.constant_text(state.artifact, value.operand.constant)
+			if text_error != .None {
+				state.error = .Artifact_Failure
+				return {}, false
+			}
+			return Len_Answer{known = true, count = u64(len(text))}, true
+		case .Empty:
+			if !len_report_unsupported(state, name, "untyped nil", false, span) {
+				return {}, false
+			}
+			return Len_Answer{reported = true}, true
+		}
+		state.error = .Artifact_Failure
+		return {}, false
+	}
+	canonical, canonical_error := semantic.type_identity(state.artifact, goal)
+	if canonical_error != .None || canonical == 0 {
+		return {}, false
+	}
+	domain, domain_card, domain_ok := semantic.render_len_domain(state.artifact, canonical, state.description, scratch)
+	if !domain_ok {
+		return {}, false
+	}
+	probe := canonical
+	for _ in 0..<8 {
+		info, info_error := semantic.type_info(state.artifact, probe)
+		if info_error != .None {
+			return {}, false
+		}
+		if info.kind == .Distinct && info.elem_a != 0 {
+			next, next_error := semantic.type_identity(state.artifact, info.elem_a)
+			if next_error != .None || next == 0 {
+				return {}, false
+			}
+			probe = next
+			continue
+		}
+		if (info.kind == .Pointer || info.kind == .Multi_Pointer) && info.elem_a != 0 {
+			next, next_error := semantic.type_identity(state.artifact, info.elem_a)
+			if next_error != .None || next == 0 {
+				return {}, false
+			}
+			probe = next
+			continue
+		}
+		break
+	}
+	probe_info, probe_error := semantic.type_info(state.artifact, probe)
+	if probe_error != .None {
+		return {}, false
+	}
+	// Polymorphic placeholders and invalid types keep the
+	// unchecked path for the owning generic and declaration
+	// boxes.
+	if probe_info.kind == .Poly || probe_info.kind == .Invalid {
+		return {}, false
+	}
+	if probe_info.kind == .String {
+		if name != "len" {
+			if !len_report_unsupported(state, name, domain, domain_card, span) {
+				return {}, false
+			}
+			return Len_Answer{reported = true}, true
+		}
+		if value.operand.constant != 0 {
+			text, text_error := semantic.constant_text(state.artifact, value.operand.constant)
+			if text_error != .None {
+				state.error = .Artifact_Failure
+				return {}, false
+			}
+			return Len_Answer{known = true, count = u64(len(text))}, true
+		}
+		return Len_Answer{}, true
+	}
+	if probe_info.kind == .CString {
+		if name != "len" {
+			if !len_report_unsupported(state, name, domain, domain_card, span) {
+				return {}, false
+			}
+			return Len_Answer{reported = true}, true
+		}
+		return Len_Answer{}, true
+	}
+	if probe_info.kind == .Array {
+		return Len_Answer{known = true, count = probe_info.count}, true
+	}
+	if probe_info.kind == .Slice && name == "len" {
+		return Len_Answer{}, true
+	}
+	if probe_info.kind == .Map {
+		return Len_Answer{}, true
+	}
+	if !len_report_unsupported(state, name, domain, domain_card, span) {
+		return {}, false
+	}
+	return Len_Answer{reported = true}, true
 }
 
 // Gates one indirect call's callee expression: void and

@@ -133,7 +133,15 @@ with untyped constants defaulting to their implicit type (rune
 literals take `i32`), answer the target extent as an untyped
 integer constant, and carry the builtin name so bare uses
 report result-use. Layout failures and missing primitive
-tables keep the unchecked path.
+tables keep the unchecked path. Length and capacity queries
+(`len`, `cap`) share the call shapes and the builtin name, then
+check domains of their own: strings, slices (length only),
+fixed arrays with known counts, dynamic arrays, maps, and
+constant strings answer through the shared entry, with
+fixed-array and constant-string lengths answering untyped and
+every other sized value the typed integer goal; anything else
+reports the unsupported shape at the whole call, suggesting
+`card` for bit sets.
 Conversion calls check
 missing and extra arguments at the whole call and mixtures at the
 first divergent argument without evaluating; a lone `field = value`

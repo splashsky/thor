@@ -331,6 +331,28 @@ type_query_forms :: proc(t: ^testing.T) {
 }
 
 @(test)
+builtin_unsupported_forms :: proc(t: ^testing.T) {
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	// Domain mismatches name the builtin and the domain at the
+	// call span, suggesting `card` for bit sets.
+	plain_diagnostics: cast_case
+	plain_found, plain_error := check_builtin_unsupported("len", "int", false, {1, 36, 42}, plain_diagnostics.messages[:], plain_diagnostics.labels[:], plain_diagnostics.text[:])
+	testing.expect_value(t, plain_error, Error.None)
+	testing.expect_value(t, plain_found, 1)
+	testing.expect_value(t, plain_diagnostics.messages[0].code, "SEM013")
+	testing.expect_value(t, plain_diagnostics.messages[0].message, "'len' is not supported for 'int'")
+	testing.expect_value(t, plain_diagnostics.messages[0].primary.start, u64(36))
+	testing.expect_value(t, plain_diagnostics.messages[0].primary.end, u64(42))
+	card_diagnostics: cast_case
+	card_found, card_error := check_builtin_unsupported("len", "bit_set[0..=1]", true, {1, 36, 56}, card_diagnostics.messages[:], card_diagnostics.labels[:], card_diagnostics.text[:])
+	testing.expect_value(t, card_error, Error.None)
+	testing.expect_value(t, card_found, 1)
+	testing.expect_value(t, card_diagnostics.messages[0].message, "'len' is not supported for 'bit_set[0..=1]', did you mean 'card'?")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
 casts_distinct_base :: proc(t: ^testing.T) {
 	scratch := context.allocator
 	artifact, _ := create_artifact(context.allocator)

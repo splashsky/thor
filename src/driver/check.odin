@@ -164,11 +164,12 @@ Check_Value :: struct {
 	// it, while every value position ignores it and takes the
 	// ordinary void-use path instead.
 	diverging: bool,
-	// A `size_of` or `align_of` call naming this builtin: bare
-	// statement and deferred uses report result-use, while value
-	// positions ignore it and take the constant instead. Set on
-	// every builtin-path answer except the `field = value`
-	// mixture shape, which preempts it.
+	// A `size_of`, `align_of`, `len`, or `cap` call naming this
+	// builtin: bare statement and deferred uses report
+	// result-use, while value positions ignore it and take the
+	// constant or typed answer instead. Set on every
+	// builtin-path answer except the `field = value` mixture
+	// shape, which preempts it.
 	query_builtin: string,
 }
 

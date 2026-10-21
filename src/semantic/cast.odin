@@ -945,6 +945,82 @@ check_type_query_expected :: proc(name: string, span: source.Span, messages: []d
 	return drained(&state)
 }
 
+// Reports one builtin query call (`len`, `cap`) whose argument
+// has no length or capacity, at the call span. Bit sets suggest
+// `card` in the message. Construction failures return Errors;
+// language violations report SEM013 into caller buffers.
+@(require_results)
+check_builtin_unsupported :: proc(name: string, domain: string, card: bool, span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	message, message_ok := compose_builtin_unsupported(&state, name, domain, card)
+	if !message_ok {
+		state.exhausted = true
+		return state.diagnostics, .None
+	}
+	help := "Pass a sized string, slice, array, or map."
+	if name == "cap" {
+		help = "Pass a sized array or map."
+	}
+	append_message(&state, diagnostic.Message{"SEM013", .Error, span, message, nil, nil, help})
+	return drained(&state)
+}
+
+@(private="package", require_results)
+compose_builtin_unsupported :: proc(state: ^name_check_state, name, domain: string, card: bool) -> (string, bool) {
+	before := "' is not supported for '"
+	after := "'"
+	tail := ""
+	if card {
+		tail = ", did you mean 'card'?"
+	}
+	need := len("'") + len(name) + len(before) + len(domain) + len(after) + len(tail)
+	if state.text_used + need > len(state.text) {
+		return "", false
+	}
+	at := state.text_used
+	copy(state.text[at:], "'")
+	at += 1
+	copy(state.text[at:], name)
+	at += len(name)
+	copy(state.text[at:], before)
+	at += len(before)
+	copy(state.text[at:], domain)
+	at += len(domain)
+	copy(state.text[at:], after)
+	at += len(after)
+	copy(state.text[at:], tail)
+	at += len(tail)
+	state.text_used = at
+	return string(state.text[at - need:at]), true
+}
+
+// Renders one `len`/`cap` domain in reference spelling: nominal
+// types by definition, structural composites, and bit sets in
+// reference form. Anything else fails closed. Scratch-owned.
+@(require_results)
+render_len_domain :: proc(artifact: Artifact, id: Type_ID, description: target.Description, scratch: mem.Allocator) -> (spelling: string, card: bool, ok: bool) {
+	canonical, canonical_error := type_identity(artifact, id)
+	if canonical_error != .None || canonical == 0 {
+		return "", false, false
+	}
+	info, info_error := type_info(artifact, canonical)
+	if info_error != .None {
+		return "", false, false
+	}
+	if info.kind == .Bit_Set {
+		rendered, rendered_ok := render_bit_set_source(artifact, canonical, description, scratch)
+		if !rendered_ok || len(rendered) == 0 {
+			return "", false, false
+		}
+		return rendered, true, true
+	}
+	rendered, rendered_ok := render_member_type(artifact, canonical, description, scratch)
+	if !rendered_ok || len(rendered) == 0 {
+		return "", false, false
+	}
+	return rendered, false, true
+}
+
 // Reports one `field = value` argument to a builtin procedure that
 // takes no named arguments, at the whole call when it is the only
 // shape present. Construction failures return Errors; language

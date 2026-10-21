@@ -331,7 +331,13 @@ argument span through `check_type_query_expected`, lone
 `field = value` calls at the whole call through
 `check_builtin_field_call`, and mixed positional and named
 arguments at each mixing argument through
-`check_builtin_field_mixture`; all report `SEM013`.
+`check_builtin_field_mixture`; all report `SEM013`. Builtin
+length queries (`len`, `cap`) report domain mismatches at the
+call span through `check_builtin_unsupported`, suggesting `card`
+for bit sets. `render_len_domain` renders the reference domain
+spelling for those diagnostics, naming untyped classes, nominal
+types with aliases resolved, structural composites, and bit
+sets.
 
 Calls match positional and named arguments against parameter symbols
 in order: extra positionals fail once with exact counts and suppress

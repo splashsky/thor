@@ -6703,6 +6703,192 @@ body_size_of_require :: proc(t: ^testing.T) {
 }
 
 @(test)
+body_len_clean :: proc(t: ^testing.T) {
+	// Strings, slices, arrays, dynamic arrays, and maps answer;
+	// fixed arrays and constant strings answer untyped.
+	str: check_case
+	str_result, str_ok := check_source(t, &str, "package main\nmain :: proc() {\n\ts := \"hi\"\n\tn := len(s)\n\t_ = n\n\t_ = s\n}\n")
+	if !str_ok {
+		return
+	}
+	testing.expect_value(t, str_result.error, Check_Error.None)
+	testing.expect_value(t, str_result.diagnostics, 0)
+	array: check_case
+	array_result, array_ok := check_source(t, &array, "package main\nmain :: proc() {\n\ta: [4]int\n\tn := len(a)\n\t_ = n\n\t_ = a\n}\n")
+	if !array_ok {
+		return
+	}
+	testing.expect_value(t, array_result.error, Check_Error.None)
+	testing.expect_value(t, array_result.diagnostics, 0)
+	fixed: check_case
+	fixed_result, fixed_ok := check_source(t, &fixed, "package main\nN :: len([4]int{1, 2, 3, 4})\nmain :: proc() {\n\ta: [N]int\n\t_ = a\n}\n")
+	if !fixed_ok {
+		return
+	}
+	testing.expect_value(t, fixed_result.error, Check_Error.None)
+	testing.expect_value(t, fixed_result.diagnostics, 0)
+	capped: check_case
+	capped_result, capped_ok := check_source(t, &capped, "package main\nmain :: proc() {\n\ta: [4]int\n\tn := cap(a)\n\t_ = n\n\t_ = a\n}\n")
+	if !capped_ok {
+		return
+	}
+	testing.expect_value(t, capped_result.error, Check_Error.None)
+	testing.expect_value(t, capped_result.diagnostics, 0)
+	mapped: check_case
+	mapped_result, mapped_ok := check_source(t, &mapped, "package main\nmain :: proc() {\n\tm := map[string]int{}\n\tn := len(m)\n\t_ = n\n\t_ = m\n}\n")
+	if !mapped_ok {
+		return
+	}
+	testing.expect_value(t, mapped_result.error, Check_Error.None)
+	testing.expect_value(t, mapped_result.diagnostics, 0)
+	// A shadowing file-level declaration wins over the builtin:
+	// the call checks as an ordinary procedure call.
+	shadow: check_case
+	shadow_result, shadow_ok := check_source(t, &shadow, "package main\nlen :: proc(x: int) -> int {\n\treturn x\n}\nmain :: proc() {\n\tn := len(1)\n\t_ = n\n}\n")
+	if !shadow_ok {
+		return
+	}
+	testing.expect_value(t, shadow_result.error, Check_Error.None)
+	testing.expect_value(t, shadow_result.diagnostics, 0)
+}
+
+@(test)
+body_len_rejects :: proc(t: ^testing.T) {
+	arity: check_case
+	arity_result, arity_ok := check_source(t, &arity, "package main\nmain :: proc() {\n\ts := \"hi\"\n\tn := len(s, s)\n\t_ = n\n\t_ = s\n}\n")
+	if !arity_ok {
+		return
+	}
+	testing.expect_value(t, arity_result.error, Check_Error.None)
+	testing.expect_value(t, arity_result.diagnostics, 1)
+	testing.expect_value(t, arity.messages[0].code, "SEM013")
+	testing.expect_value(t, arity.messages[0].message, "Too many arguments for 'len', expected 1, got 2")
+	testing.expect_value(t, arity.messages[0].primary.start, u64(55))
+	testing.expect_value(t, arity.messages[0].primary.end, u64(55))
+	named: check_case
+	named_result, named_ok := check_source(t, &named, "package main\nmain :: proc() {\n\ts := \"hi\"\n\tn := len(x = s)\n\t_ = n\n\t_ = s\n}\n")
+	if !named_ok {
+		return
+	}
+	testing.expect_value(t, named_result.error, Check_Error.None)
+	testing.expect_value(t, named_result.diagnostics, 1)
+	testing.expect_value(t, named.messages[0].code, "SEM013")
+	testing.expect_value(t, named.messages[0].message, "'field = value' calling is not allowed on built-in procedures")
+	testing.expect_value(t, named.messages[0].primary.start, u64(47))
+	testing.expect_value(t, named.messages[0].primary.end, u64(57))
+	mixed: check_case
+	mixed_result, mixed_ok := check_source(t, &mixed, "package main\nmain :: proc() {\n\ts := \"hi\"\n\tn := len(s, x = s)\n\t_ = n\n\t_ = s\n}\n")
+	if !mixed_ok {
+		return
+	}
+	testing.expect_value(t, mixed_result.error, Check_Error.None)
+	testing.expect_value(t, mixed_result.diagnostics, 1)
+	testing.expect_value(t, mixed.messages[0].code, "SEM013")
+	testing.expect_value(t, mixed.messages[0].message, "Mixture of 'field = value' and value elements in a builtin call is not allowed")
+	testing.expect_value(t, mixed.messages[0].primary.start, u64(54))
+	testing.expect_value(t, mixed.messages[0].primary.end, u64(59))
+	domain: check_case
+	domain_result, domain_ok := check_source(t, &domain, "package main\nmain :: proc() {\n\tx := len(1)\n\t_ = x\n}\n")
+	if !domain_ok {
+		return
+	}
+	testing.expect_value(t, domain_result.error, Check_Error.None)
+	testing.expect_value(t, domain_result.diagnostics, 1)
+	testing.expect_value(t, domain.messages[0].code, "SEM013")
+	testing.expect_value(t, domain.messages[0].message, "'len' is not supported for 'untyped integer'")
+	testing.expect_value(t, domain.messages[0].primary.start, u64(36))
+	testing.expect_value(t, domain.messages[0].primary.end, u64(42))
+	voided: check_case
+	voided_result, voided_ok := check_source(t, &voided, "package main\nfoo :: proc() {}\nmain :: proc() {\n\tx := len(foo())\n\t_ = x\n}\n")
+	if !voided_ok {
+		return
+	}
+	testing.expect_value(t, voided_result.error, Check_Error.None)
+	testing.expect_value(t, voided_result.diagnostics, 1)
+	testing.expect_value(t, voided.messages[0].code, "SEM015")
+	testing.expect_value(t, voided.messages[0].message, "'foo()' call does not return a value and cannot be used as a value")
+	testing.expect_value(t, voided.messages[0].primary.start, u64(57))
+	testing.expect_value(t, voided.messages[0].primary.end, u64(62))
+}
+
+@(test)
+body_len_gates :: proc(t: ^testing.T) {
+	// Multi-result arguments report where a single value is
+	// required.
+	multi: check_case
+	multi_result, multi_ok := check_source(t, &multi, "package main\npair :: proc() -> (int, int) {\n\treturn 1, 2\n}\nmain :: proc() {\n\tx := len(pair())\n\t_ = x\n}\n")
+	if !multi_ok {
+		return
+	}
+	testing.expect_value(t, multi_result.error, Check_Error.None)
+	testing.expect_value(t, multi_result.diagnostics, 1)
+	testing.expect_value(t, multi.messages[0].code, "SEM015")
+	testing.expect_value(t, multi.messages[0].message, "2-valued expression found where single value expected")
+	testing.expect_value(t, multi.messages[0].primary.start, u64(86))
+	testing.expect_value(t, multi.messages[0].primary.end, u64(92))
+	// A `cap` of a string is outside the domain.
+	capped: check_case
+	capped_result, capped_ok := check_source(t, &capped, "package main\nmain :: proc() {\n\ts := \"hi\"\n\tx := cap(s)\n\t_ = x\n\t_ = s\n}\n")
+	if !capped_ok {
+		return
+	}
+	testing.expect_value(t, capped_result.error, Check_Error.None)
+	testing.expect_value(t, capped_result.diagnostics, 1)
+	testing.expect_value(t, capped.messages[0].code, "SEM013")
+	testing.expect_value(t, capped.messages[0].message, "'cap' is not supported for 'string'")
+	testing.expect_value(t, capped.messages[0].primary.start, u64(47))
+	testing.expect_value(t, capped.messages[0].primary.end, u64(53))
+}
+
+@(test)
+body_len_require :: proc(t: ^testing.T) {
+	// Bare queries report result-use at the call span.
+	bare: check_case
+	bare_result, bare_ok := check_source(t, &bare, "package main\nmain :: proc() {\n\ts := \"hi\"\n\tlen(s)\n\t_ = s\n}\n")
+	if !bare_ok {
+		return
+	}
+	testing.expect_value(t, bare_result.error, Check_Error.None)
+	testing.expect_value(t, bare_result.diagnostics, 1)
+	testing.expect_value(t, bare.messages[0].code, "SEM032")
+	testing.expect_value(t, bare.messages[0].message, "'len' requires that its results must be handled")
+	testing.expect_value(t, bare.messages[0].primary.start, u64(42))
+	testing.expect_value(t, bare.messages[0].primary.end, u64(48))
+	// Parenthesized queries report at the parenthesis span.
+	paren: check_case
+	paren_result, paren_ok := check_source(t, &paren, "package main\nmain :: proc() {\n\ts := \"hi\"\n\t(len(s))\n\t_ = s\n}\n")
+	if !paren_ok {
+		return
+	}
+	testing.expect_value(t, paren_result.error, Check_Error.None)
+	testing.expect_value(t, paren_result.diagnostics, 1)
+	testing.expect_value(t, paren.messages[0].code, "SEM032")
+	testing.expect_value(t, paren.messages[0].message, "'len' requires that its results must be handled")
+	testing.expect_value(t, paren.messages[0].primary.start, u64(42))
+	testing.expect_value(t, paren.messages[0].primary.end, u64(50))
+	// Deferred queries report the same way.
+	deferred: check_case
+	deferred_result, deferred_ok := check_source(t, &deferred, "package main\nmain :: proc() {\n\ts := \"hi\"\n\tdefer len(s)\n\t_ = s\n}\n")
+	if !deferred_ok {
+		return
+	}
+	testing.expect_value(t, deferred_result.error, Check_Error.None)
+	testing.expect_value(t, deferred_result.diagnostics, 1)
+	testing.expect_value(t, deferred.messages[0].code, "SEM032")
+	testing.expect_value(t, deferred.messages[0].message, "'len' requires that its results must be handled")
+	testing.expect_value(t, deferred.messages[0].primary.start, u64(48))
+	testing.expect_value(t, deferred.messages[0].primary.end, u64(54))
+	// Assigned results never report.
+	used: check_case
+	used_result, used_ok := check_source(t, &used, "package main\nmain :: proc() {\n\ta: [4]int\n\tn := cap(a)\n\t_ = n\n\t_ = a\n}\n")
+	if !used_ok {
+		return
+	}
+	testing.expect_value(t, used_result.error, Check_Error.None)
+	testing.expect_value(t, used_result.diagnostics, 0)
+}
+
+@(test)
 body_convert_distinct_base_clean :: proc(t: ^testing.T) {
 	c: check_case
 	result, ok := check_source(t, &c, "package main\nD :: distinct string\nmain :: proc() {\n\td: D\n\t_ = string(d);\n}\n")
