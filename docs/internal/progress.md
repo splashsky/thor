@@ -17,14 +17,13 @@ the repository never forwards compilation to the reference as an implementation.
 
 ## Current status
 
-- HEAD: calling-convention vocabulary closed in all type positions
-  (shared subtree walk over aliases, annotations, parameters, results,
-  fields, composites, casts, nested and generic declarations; same
-  message/span/escape decoding as value positions; pre-existing
-  `procedure_unknown_convention` corpus case now passes).
+- HEAD: host/target-determined `ODIN_*` configuration constants
+  (5 new enums with reference-measured members/values/selection,
+  12 boolean flags, string constants, and minimum OS version;
+  explicit exclusions documented for installation-determined names).
 - Reference: `dev-2026-10-nightly:84bc3fc`.
 - Gates: `python tools/check.py` green; `python tools/corpus.py reference`
-  1584/1584; `compare` blocked pre-existing (candidate has no `version`
+  1591/1591; `compare` blocked pre-existing (candidate has no `version`
   command, so message-and-span differentials substitute).
 - Known flake: `import_package_mismatch_reject` fails intermittently in full
   runs; passes in isolation and on retry. History stays append-only.

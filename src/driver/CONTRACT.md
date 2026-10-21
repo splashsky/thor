@@ -889,14 +889,23 @@ Concluded constants record their value by
 symbol, so later uses answer the constant (untyped ones staying
 untyped), with shadowing safe through unique symbols. Undeclared type names defer when the
 name is declared but still untyped, and report otherwise. Configuration
-names (`ODIN_OS`, `ODIN_ARCH`, `ODIN_DEBUG`, `ODIN_ENDIAN`) resolve as a
-lookup fallback through the injected target description, never as scope
-entries, so user declarations shadow them without duplicate errors;
-unknown or missing identity mints nothing and keeps the undeclared path.
+names (build identity enums like `ODIN_OS`, optimization mode,
+Windows subsystem, build mode, platform subtarget, and error
+position style; the boolean flags and string/int constants below)
+resolve as a lookup fallback through the injected target
+description, never as scope entries, so user declarations shadow
+them without duplicate errors; unknown or missing identity mints
+nothing and keeps the undeclared path.
 Member tables are reference-measured and must be re-measured when the
 reference vocabulary changes. `==`/`!=` comparisons pairing a
 configuration enum constant with an implicit `.Member` selector fold
-through the shared comparison for conditions and ordinary values alike.
+through the shared comparison for conditions and ordinary values alike. Installation- and
+host-CPU-determined names (`ODIN_VERSION`, `ODIN_VERSION_HASH`,
+`ODIN_ROOT`, `ODIN_BUILD_PROJECT_NAME`, `ODIN_MICROARCH_STRING`,
+`ODIN_COMPILE_TIMESTAMP`, sanitizer flags, calling-convention
+introspection) stay undeclared by design: without injected build
+metadata Thor cannot know them, and a guessed value would silently
+check the wrong `when` branch where an undeclared name fails loud.
 File-scope selection runs in phases around the declaration fixpoint:
 literal conditions select before the first drive, constant-dependent
 ones after it, and a settled drive reports uses of never-selected

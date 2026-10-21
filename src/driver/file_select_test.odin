@@ -128,6 +128,138 @@ file_when_not_equal_selects_taken_branch :: proc(t: ^testing.T) {
 }
 
 @(test)
+file_when_optimization_selects_minimal :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source_with_description(t, &c, "package main\nwhen ODIN_OPTIMIZATION_MODE == .Minimal {\nO :: 1\n} else {\nO :: 2\n}\nmain :: proc() {\nwhen O == 1 {\n_ = 1\n} else {\n_ = nosuch_selection\n}\n}\n", select_description())
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+file_when_optimization_skips_size :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source_with_description(t, &c, "package main\nwhen ODIN_OPTIMIZATION_MODE == .Size {\nO :: 1\n} else {\nO :: 2\n}\nmain :: proc() {\nwhen O == 2 {\n_ = 1\n} else {\n_ = nosuch_selection\n}\n}\n", select_description())
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+file_when_subsystem_selects_console :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source_with_description(t, &c, "package main\nwhen ODIN_WINDOWS_SUBSYSTEM == .Console {\nS :: 1\n} else {\nS :: 2\n}\nmain :: proc() {\nwhen S == 1 {\n_ = 1\n} else {\n_ = nosuch_selection\n}\n}\n", select_description())
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+file_when_build_mode_selects_executable :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source_with_description(t, &c, "package main\nwhen ODIN_BUILD_MODE == .Executable {\nB :: 1\n} else {\nB :: 2\n}\nmain :: proc() {\nwhen B == 1 {\n_ = 1\n} else {\n_ = nosuch_selection\n}\n}\n", select_description())
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+file_when_subtarget_selects_default :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source_with_description(t, &c, "package main\nwhen ODIN_PLATFORM_SUBTARGET == .Default {\nP :: 1\n} else {\nP :: 2\n}\nmain :: proc() {\nwhen P == 1 {\n_ = 1\n} else {\n_ = nosuch_selection\n}\n}\n", select_description())
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+file_when_error_pos_selects_default :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source_with_description(t, &c, "package main\nwhen ODIN_ERROR_POS_STYLE == .Default {\nE :: 1\n} else {\nE :: 2\n}\nmain :: proc() {\nwhen E == 1 {\n_ = 1\n} else {\n_ = nosuch_selection\n}\n}\n", select_description())
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+file_when_bool_flags_select_taken_branches :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source_with_description(t, &c, "package main\nwhen !ODIN_DISABLE_ASSERT {\nA :: 1\n} else {\nA :: 2\n}\nwhen !ODIN_DEFAULT_TO_NIL_ALLOCATOR {\nB :: 10\n} else {\nB :: 20\n}\nwhen !ODIN_DEFAULT_TO_PANIC_ALLOCATOR {\nC :: 100\n} else {\nC :: 200\n}\nwhen !ODIN_NO_CRT {\nD :: 1000\n} else {\nD :: 2000\n}\nmain :: proc() {\nwhen A + B + C + D == 1111 {\n_ = 1\n} else {\n_ = nosuch_selection\n}\n}\n", select_description())
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+file_when_more_bool_flags_select_taken_branches :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source_with_description(t, &c, "package main\nwhen !ODIN_TEST {\nE :: 1\n} else {\nE :: 2\n}\nwhen !ODIN_VALGRIND_SUPPORT {\nF :: 10\n} else {\nF :: 20\n}\nwhen !ODIN_NO_BOUNDS_CHECK {\nG :: 100\n} else {\nG :: 200\n}\nwhen !ODIN_NO_TYPE_ASSERT {\nH :: 1000\n} else {\nH :: 2000\n}\nmain :: proc() {\nwhen E + F + G + H == 1111 {\n_ = 1\n} else {\n_ = nosuch_selection\n}\n}\n", select_description())
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+file_when_rest_bool_flags_select_taken_branches :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source_with_description(t, &c, "package main\nwhen ODIN_USE_SEPARATE_MODULES {\nI :: 1\n} else {\nI :: 2\n}\nwhen !ODIN_FOREIGN_ERROR_PROCEDURES {\nJ :: 10\n} else {\nJ :: 20\n}\nwhen !ODIN_NO_RTTI {\nK :: 100\n} else {\nK :: 200\n}\nwhen !ODIN_BEDROCK {\nL :: 1000\n} else {\nL :: 2000\n}\nmain :: proc() {\nwhen I + J + K + L == 1111 {\n_ = 1\n} else {\n_ = nosuch_selection\n}\n}\n", select_description())
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+file_when_string_constants_select_taken_branches :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source_with_description(t, &c, "package main\nwhen ODIN_VENDOR == \"odin\" {\nA :: \"v\"\n} else {\nA :: \"x\"\n}\nwhen ODIN_OS_STRING == \"windows\" {\nB :: \"w\"\n} else {\nB :: \"x\"\n}\nwhen ODIN_ARCH_STRING == \"amd64\" {\nC :: \"a\"\n} else {\nC :: \"x\"\n}\nmain :: proc() {\nwhen A + B + C == \"vwa\" {\n_ = 1\n} else {\n_ = nosuch_selection\n}\n}\n", select_description())
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+file_when_more_string_constants_select_taken_branches :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source_with_description(t, &c, "package main\nwhen ODIN_ENDIAN_STRING == \"little\" {\nD :: \"l\"\n} else {\nD :: \"x\"\n}\nwhen ODIN_WINDOWS_SUBSYSTEM_STRING == \"CONSOLE\" {\nE :: \"c\"\n} else {\nE :: \"x\"\n}\nwhen ODIN_MINIMUM_OS_VERSION == 0 {\nF :: 1\n} else {\nF :: 2\n}\nmain :: proc() {\nwhen F == 1 {\n_ = D + E\n} else {\n_ = nosuch_selection\n}\n}\n", select_description())
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+file_when_subsystem_selects_unknown_without_windows :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source_with_description(t, &c, "package main\nwhen ODIN_WINDOWS_SUBSYSTEM == .Unknown {\nS :: 1\n} else {\nS :: 2\n}\nmain :: proc() {\n_ = S\n}\n", default_check_description())
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
 file_when_user_constant_selects_after_fixpoint :: proc(t: ^testing.T) {
 	c: check_case
 	result, ok := check_source_with_description(t, &c, "package main\nwhen C {\nU :: 1\n} else {\nU :: 2\n}\nC :: true\nmain :: proc() {\n_ = U\n}\n", select_description())

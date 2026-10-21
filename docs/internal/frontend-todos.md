@@ -188,6 +188,18 @@ differential; open deltas are tracked in their topic note.
   inventory, including source/caller/branch metadata, configuration queries,
   assertions, compile-time panic, file/directory inputs, hashes, and type queries.
   Inject external inputs; record dependencies and checking timing explicitly.
+  - Progress (configuration constants done; builtin procedures, type queries,
+    assertions, and installation-determined names remain): all `ODIN_*`
+    configuration values the reference accepts in check mode now resolve
+    with host/target-correct types, members, values, and selection —
+    5 new enums (`OPTIMIZATION_MODE`, `WINDOWS_SUBSYSTEM`,
+    `BUILD_MODE`, `PLATFORM_SUBTARGET`, `ERROR_POS_STYLE`), 12 boolean
+    flags, 6 string constants, and `ODIN_MINIMUM_OS_VERSION`; explicit
+    exclusions are installation version/root/project/microarch/timestamp
+    strings (need build metadata), sanitizer bit-sets (need bit-set
+    constants), calling-convention introspection (compiler internals),
+    `-define` values (need flags), and builtin procedures (follow-up
+    round). See `file-conditional-selection.md` (measured tables).
 - [x] Complete foreign library/path/symbol resolution, selected declaration
   checking, attributes, and ABI validation. Preserve the distinction between
   required unused-declaration checks and actual symbol-to-library link needs.

@@ -22666,6 +22666,62 @@
       "mode": "check",
       "compile_exit": 0,
       "flags": []
+    },
+    {
+      "id": "config_optimization",
+      "category": "conditional_statements",
+      "path": "cases/config_optimization",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "config_subsystem",
+      "category": "conditional_statements",
+      "path": "cases/config_subsystem",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "config_build_mode",
+      "category": "conditional_statements",
+      "path": "cases/config_build_mode",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "config_subtarget",
+      "category": "conditional_statements",
+      "path": "cases/config_subtarget",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "config_error_pos",
+      "category": "conditional_statements",
+      "path": "cases/config_error_pos",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "config_bool_flags",
+      "category": "conditional_statements",
+      "path": "cases/config_bool_flags",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "config_strings",
+      "category": "conditional_statements",
+      "path": "cases/config_strings",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
     }
   ]
 }

@@ -20,6 +20,38 @@ names are NOT visible to user code (`Undeclared name: Odin_OS`); only
 the constants resolve. User file-scope declarations shadow the
 constants cleanly. Re-measure when the reference vocabulary changes.
 
+Further tables, measured from `core.odin`, the reference checker
+(`init_universal`, `build_settings.cpp`), and `when`-selection
+plus `int()`-conversion probes on Windows/amd64: `Odin_Optimization_Mode`
+(None -1, Minimal 0, Size 1, Speed 2, Aggressive 3; check flows select
+Minimal); `Odin_Windows_Subsystem_Type` (Unknown 0, Boot_Application 1,
+Console 2, EFI_Application 3, EFI_Boot_Service_Driver 4, EFI_Rom 5,
+EFI_Runtime_Driver 6, Native 7, Posix 8, Windows 9, Windows_CE 10;
+check flows on Windows select Console, other targets keep the zero
+value); `Odin_Build_Mode_Type` (Executable 0, Dynamic 1, Static 2,
+Object 3, Assembly 4, LLVM_IR 5; check flows select Executable);
+`Odin_Platform_Subtarget_Type` (Default 0, iPhone 1, iPhoneSimulator 2,
+Android 3, Playdate 4; check flows select Default);
+`Odin_Error_Pos_Style_Type` (Default 0, Unix 1; check flows select
+Default). Boolean flags all read false under plain `check`
+(`ODIN_DISABLE_ASSERT`, `ODIN_DEFAULT_TO_NIL_ALLOCATOR`,
+`ODIN_DEFAULT_TO_PANIC_ALLOCATOR`, `ODIN_NO_CRT`, `ODIN_TEST`,
+`ODIN_VALGRIND_SUPPORT`, `ODIN_NO_BOUNDS_CHECK`,
+`ODIN_NO_TYPE_ASSERT`, `ODIN_FOREIGN_ERROR_PROCEDURES`,
+`ODIN_NO_RTTI`, `ODIN_BEDROCK`) except
+`ODIN_USE_SEPARATE_MODULES`, which reads true. String constants:
+`ODIN_VENDOR` ("odin"), `ODIN_OS_STRING`/`ODIN_ARCH_STRING`/
+`ODIN_ENDIAN_STRING` (lowercase build words), `ODIN_WINDOWS_SUBSYSTEM_STRING`
+("CONSOLE" for the selected member), and `ODIN_MINIMUM_OS_VERSION`
+(untyped integer 0). Type names stay undeclared, only the constants
+resolve, and member spellings above are exact (e.g. `Windows_CE`, not
+`WindowsCE`). Installation- and host-CPU-determined names stay
+undeclared: `ODIN_VERSION`, `ODIN_VERSION_HASH`, `ODIN_ROOT`,
+`ODIN_BUILD_PROJECT_NAME`, `ODIN_MICROARCH_STRING`,
+`ODIN_COMPILE_TIMESTAMP`, `ODIN_SANITIZER_FLAGS` (needs bit-set
+constants), and `ODIN_DEFAULT_CALLING_CONVENTION` (compiler
+internals).
+
 ## Selection semantics (probed)
 
 - Only the taken branch's declarations enter scope (same name in

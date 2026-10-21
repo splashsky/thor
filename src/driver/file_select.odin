@@ -23,15 +23,22 @@ import "../semantic"
 // taken foreign branches stay unchecked like the reference.
 //
 // Configuration names (`ODIN_OS`, `ODIN_ARCH`, `ODIN_DEBUG`,
-// `ODIN_ENDIAN`) resolve as a lookup fallback, never as scope
-// entries, so user declarations shadow them without duplicate
-// errors. The values come from the injected target description;
-// unknown or missing identity mints nothing and conditions over
-// those names keep the undeclared path. Member tables below were
-// measured from the reference nightly (OS/arch integer values via
-// cross-target checks, full OS membership via switch
-// exhaustiveness) and must be re-measured when the reference
-// vocabulary changes.
+// `ODIN_ENDIAN`, plus the optimization, subsystem, build-mode,
+// subtarget, error-style, boolean-flag, and string constants below)
+// resolve as a lookup fallback, never as scope entries, so user
+// declarations shadow them without duplicate errors. The values
+// come from the injected target description; unknown or missing
+// identity mints nothing and conditions over those names keep the
+// undeclared path. Member tables below were measured from the
+// reference nightly (OS/arch integer values via cross-target
+// checks, full OS membership via switch exhaustiveness, enum
+// spellings and selection behavior via `when` probes) and must be
+// re-measured when the reference vocabulary changes. Constants
+// the check flow cannot determine (installation paths and version
+// identity, host microarchitecture, sanitizer flags needing bit-set
+// constants, compiler-internal calling conventions) stay undeclared
+// by design: a loud undeclared error beats silently checking the
+// wrong branch.
 
 // One minted configuration enum: its type, the member scope that
 // answers `.Member` selectors, the selected member's constant, and
@@ -49,12 +56,40 @@ Config_Enum :: struct {
 // Minted configuration enums backing the lookup fallback. `debug`
 // carries the boolean constant directly; the reference default for
 // check flows is non-debug and no debug input is injected yet.
+// Boolean flags below all mint the non-debug constant except
+// `use_separate_modules`, which the reference enables for check
+// flows (measured); flag-driven values ride with later `-flag`
+// support. String constants carry untyped string values; the
+// minimum OS version is an untyped integer.
 @(private="package")
 File_Config :: struct {
-	os:     Config_Enum,
-	arch:   Config_Enum,
-	endian: Config_Enum,
-	debug:  semantic.Constant_ID,
+	os:      Config_Enum,
+	arch:    Config_Enum,
+	endian:  Config_Enum,
+	debug:   semantic.Constant_ID,
+	opt:     Config_Enum,
+	subsys:  Config_Enum,
+	build:   Config_Enum,
+	subtarg: Config_Enum,
+	errpos:  Config_Enum,
+	disable_assert:         semantic.Constant_ID,
+	default_to_nil_alloc:   semantic.Constant_ID,
+	default_to_panic_alloc: semantic.Constant_ID,
+	no_crt:                 semantic.Constant_ID,
+	test_build:             semantic.Constant_ID,
+	valgrind:               semantic.Constant_ID,
+	no_bounds_check:        semantic.Constant_ID,
+	no_type_assert:         semantic.Constant_ID,
+	use_separate_modules:   semantic.Constant_ID,
+	foreign_error_procs:    semantic.Constant_ID,
+	no_rtti:                semantic.Constant_ID,
+	bedrock:                semantic.Constant_ID,
+	vendor:                 semantic.Constant_ID,
+	os_string:              semantic.Constant_ID,
+	arch_string:            semantic.Constant_ID,
+	endian_string:          semantic.Constant_ID,
+	subsys_string:          semantic.Constant_ID,
+	min_os_version:         semantic.Constant_ID,
 }
 
 // Reference-measured OS members in value order with the lowercase
@@ -96,6 +131,58 @@ CONFIG_ARCH_VALUES := [8]string{
 CONFIG_ENDIAN_NAMES := [2]string{"Little", "Big"}
 @(private="package")
 CONFIG_ENDIAN_VALUES := [2]string{"0", "1"}
+
+// Reference-measured optimization-mode members in value order.
+// The reference default for check flows (no `-o` flag accepted
+// yet) is Minimal; flag-driven selection rides with later
+// `-flag` support.
+@(private="package")
+CONFIG_OPTIMIZATION_NAMES := [5]string{"None", "Minimal", "Size", "Speed", "Aggressive"}
+@(private="package")
+CONFIG_OPTIMIZATION_VALUES := [5]string{"-1", "0", "1", "2", "3"}
+
+// Reference-measured Windows subsystem members in value order
+// with their uppercase windows_subsystem_names spellings. The
+// reference selects Console for Windows targets (measured);
+// non-Windows targets keep the zero value.
+@(private="package")
+CONFIG_SUBSYSTEM_NAMES := [11]string{
+	"Unknown", "Boot_Application", "Console", "EFI_Application",
+	"EFI_Boot_Service_Driver", "EFI_Rom", "EFI_Runtime_Driver",
+	"Native", "Posix", "Windows", "Windows_CE",
+}
+@(private="package")
+CONFIG_SUBSYSTEM_VALUES := [11]string{
+	"0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10",
+}
+@(private="package")
+CONFIG_SUBSYSTEM_STRINGS := [11]string{
+	"UNKNOWN", "BOOT_APPLICATION", "CONSOLE", "EFI_APPLICATION",
+	"EFI_BOOT_SERVICE_DRIVER", "EFI_ROM", "EFI_RUNTIME_DRIVER",
+	"NATIVE", "POSIX", "WINDOWS", "WINDOWSCE",
+}
+
+// Reference-measured build-mode members in value order. Check
+// flows report Executable (measured).
+@(private="package")
+CONFIG_BUILD_MODE_NAMES := [6]string{"Executable", "Dynamic", "Static", "Object", "Assembly", "LLVM_IR"}
+@(private="package")
+CONFIG_BUILD_MODE_VALUES := [6]string{"0", "1", "2", "3", "4", "5"}
+
+// Reference-measured platform-subtarget members in value order.
+// Check flows report Default (measured; Android/iOS selection
+// rides with later `-subtarget` support).
+@(private="package")
+CONFIG_SUBTARGET_NAMES := [5]string{"Default", "iPhone", "iPhoneSimulator", "Android", "Playdate"}
+@(private="package")
+CONFIG_SUBTARGET_VALUES := [5]string{"0", "1", "2", "3", "4"}
+
+// Reference-measured error-position-style members in value order.
+// Check flows report Default (measured).
+@(private="package")
+CONFIG_ERROR_POS_NAMES := [2]string{"Default", "Unix"}
+@(private="package")
+CONFIG_ERROR_POS_VALUES := [2]string{"0", "1"}
 
 // Mints one configuration enum over a member scope with an integer
 // base: one constant symbol per table member with the measured
@@ -173,8 +260,11 @@ check_config_word :: proc(word: string, words: []string) -> int {
 
 // Mints the configuration enums for the injected description into
 // the check state. Unknown or missing identity mints nothing; debug
-// is always the non-debug boolean constant. Fallible only through
-// artifact construction, which answers zero enums fail-closed.
+// is always the non-debug boolean constant. Boolean flags mint
+// their check-flow values (only `use_separate_modules` is set);
+// strings mint untyped constants; the minimum OS version mints
+// untyped zero. Fallible only through artifact construction, which
+// answers zero enums fail-closed.
 @(private="package")
 check_mint_config :: proc(state: ^Check_State) {
 	state.select.config = File_Config{}
@@ -190,6 +280,75 @@ check_mint_config :: proc(state: ^Check_State) {
 	if id, constant_error := semantic.artifact_constant_boolean(state.artifact, 0, "false"); constant_error == .None && id != 0 {
 		state.select.config.debug = id
 	}
+	state.select.config.opt = check_mint_config_enum(state, state.scope, CONFIG_OPTIMIZATION_NAMES[:], CONFIG_OPTIMIZATION_VALUES[:], 1)
+	subsys := 0
+	if state.description.operating_system == "windows" {
+		subsys = 2
+	}
+	state.select.config.subsys = check_mint_config_enum(state, state.scope, CONFIG_SUBSYSTEM_NAMES[:], CONFIG_SUBSYSTEM_VALUES[:], subsys)
+	state.select.config.build = check_mint_config_enum(state, state.scope, CONFIG_BUILD_MODE_NAMES[:], CONFIG_BUILD_MODE_VALUES[:], 0)
+	state.select.config.subtarg = check_mint_config_enum(state, state.scope, CONFIG_SUBTARGET_NAMES[:], CONFIG_SUBTARGET_VALUES[:], 0)
+	state.select.config.errpos = check_mint_config_enum(state, state.scope, CONFIG_ERROR_POS_NAMES[:], CONFIG_ERROR_POS_VALUES[:], 0)
+	state.select.config.disable_assert = check_mint_config_bool(state, "false")
+	state.select.config.default_to_nil_alloc = check_mint_config_bool(state, "false")
+	state.select.config.default_to_panic_alloc = check_mint_config_bool(state, "false")
+	state.select.config.no_crt = check_mint_config_bool(state, "false")
+	state.select.config.test_build = check_mint_config_bool(state, "false")
+	state.select.config.valgrind = check_mint_config_bool(state, "false")
+	state.select.config.no_bounds_check = check_mint_config_bool(state, "false")
+	state.select.config.no_type_assert = check_mint_config_bool(state, "false")
+	state.select.config.use_separate_modules = check_mint_config_bool(state, "true")
+	state.select.config.foreign_error_procs = check_mint_config_bool(state, "false")
+	state.select.config.no_rtti = check_mint_config_bool(state, "false")
+	state.select.config.bedrock = check_mint_config_bool(state, "false")
+	state.select.config.vendor = check_mint_config_string(state, "odin")
+	if os_word := check_config_selected_word(state.description.operating_system, CONFIG_OS_WORDS[:]); os_word != "" {
+		state.select.config.os_string = check_mint_config_string(state, os_word)
+	}
+	if arch_word := check_config_selected_word(state.description.architecture, CONFIG_ARCH_WORDS[:]); arch_word != "" {
+		state.select.config.arch_string = check_mint_config_string(state, arch_word)
+	}
+	if state.description.byte_order == .Little {
+		state.select.config.endian_string = check_mint_config_string(state, "little")
+	} else if state.description.byte_order == .Big {
+		state.select.config.endian_string = check_mint_config_string(state, "big")
+	}
+	if subsys >= 0 && subsys < len(CONFIG_SUBSYSTEM_STRINGS) {
+		state.select.config.subsys_string = check_mint_config_string(state, CONFIG_SUBSYSTEM_STRINGS[subsys])
+	}
+	if id, constant_error := semantic.artifact_constant_integer(state.artifact, 0, "0"); constant_error == .None {
+		state.select.config.min_os_version = id
+	}
+}
+
+// Mints one untyped boolean configuration constant, answering zero
+// on artifact failure.
+@(private="package", require_results)
+check_mint_config_bool :: proc(state: ^Check_State, text: string) -> semantic.Constant_ID {
+	if id, constant_error := semantic.artifact_constant_boolean(state.artifact, 0, text); constant_error == .None {
+		return id
+	}
+	return 0
+}
+
+// Mints one untyped string configuration constant, answering zero
+// on artifact failure.
+@(private="package", require_results)
+check_mint_config_string :: proc(state: ^Check_State, text: string) -> semantic.Constant_ID {
+	if id, constant_error := semantic.artifact_constant_string(state.artifact, 0, text); constant_error == .None {
+		return id
+	}
+	return 0
+}
+
+// Answers the matched build word itself, or empty when the
+// description word matches nothing.
+@(private="package", require_results)
+check_config_selected_word :: proc(word: string, words: []string) -> string {
+	if check_config_word(word, words) < 0 {
+		return ""
+	}
+	return word
 }
 
 // Answers one configuration name as a constant value for the
@@ -213,6 +372,98 @@ check_config_value :: proc(state: ^Check_State, text, spelling: string) -> (Chec
 	case "ODIN_DEBUG":
 		if state.select.config.debug != 0 {
 			return Check_Value{operand = {constant = state.select.config.debug}, spelling = spelling, folded = "false", ok = true}, true
+		}
+	case "ODIN_OPTIMIZATION_MODE":
+		if state.select.config.opt.type != 0 && state.select.config.opt.value != 0 {
+			return Check_Value{operand = {type = state.select.config.opt.type, constant = state.select.config.opt.value}, spelling = spelling, folded = check_folded(state, state.select.config.opt.value), ok = true}, true
+		}
+	case "ODIN_WINDOWS_SUBSYSTEM":
+		if state.select.config.subsys.type != 0 && state.select.config.subsys.value != 0 {
+			return Check_Value{operand = {type = state.select.config.subsys.type, constant = state.select.config.subsys.value}, spelling = spelling, folded = check_folded(state, state.select.config.subsys.value), ok = true}, true
+		}
+	case "ODIN_WINDOWS_SUBSYSTEM_STRING":
+		if state.select.config.subsys_string != 0 {
+			return Check_Value{operand = {constant = state.select.config.subsys_string}, spelling = spelling, folded = check_folded(state, state.select.config.subsys_string), ok = true}, true
+		}
+	case "ODIN_BUILD_MODE":
+		if state.select.config.build.type != 0 && state.select.config.build.value != 0 {
+			return Check_Value{operand = {type = state.select.config.build.type, constant = state.select.config.build.value}, spelling = spelling, folded = check_folded(state, state.select.config.build.value), ok = true}, true
+		}
+	case "ODIN_PLATFORM_SUBTARGET":
+		if state.select.config.subtarg.type != 0 && state.select.config.subtarg.value != 0 {
+			return Check_Value{operand = {type = state.select.config.subtarg.type, constant = state.select.config.subtarg.value}, spelling = spelling, folded = check_folded(state, state.select.config.subtarg.value), ok = true}, true
+		}
+	case "ODIN_ERROR_POS_STYLE":
+		if state.select.config.errpos.type != 0 && state.select.config.errpos.value != 0 {
+			return Check_Value{operand = {type = state.select.config.errpos.type, constant = state.select.config.errpos.value}, spelling = spelling, folded = check_folded(state, state.select.config.errpos.value), ok = true}, true
+		}
+	case "ODIN_DISABLE_ASSERT":
+		if state.select.config.disable_assert != 0 {
+			return Check_Value{operand = {constant = state.select.config.disable_assert}, spelling = spelling, folded = "false", ok = true}, true
+		}
+	case "ODIN_DEFAULT_TO_NIL_ALLOCATOR":
+		if state.select.config.default_to_nil_alloc != 0 {
+			return Check_Value{operand = {constant = state.select.config.default_to_nil_alloc}, spelling = spelling, folded = "false", ok = true}, true
+		}
+	case "ODIN_DEFAULT_TO_PANIC_ALLOCATOR":
+		if state.select.config.default_to_panic_alloc != 0 {
+			return Check_Value{operand = {constant = state.select.config.default_to_panic_alloc}, spelling = spelling, folded = "false", ok = true}, true
+		}
+	case "ODIN_NO_CRT":
+		if state.select.config.no_crt != 0 {
+			return Check_Value{operand = {constant = state.select.config.no_crt}, spelling = spelling, folded = "false", ok = true}, true
+		}
+	case "ODIN_TEST":
+		if state.select.config.test_build != 0 {
+			return Check_Value{operand = {constant = state.select.config.test_build}, spelling = spelling, folded = "false", ok = true}, true
+		}
+	case "ODIN_VALGRIND_SUPPORT":
+		if state.select.config.valgrind != 0 {
+			return Check_Value{operand = {constant = state.select.config.valgrind}, spelling = spelling, folded = "false", ok = true}, true
+		}
+	case "ODIN_NO_BOUNDS_CHECK":
+		if state.select.config.no_bounds_check != 0 {
+			return Check_Value{operand = {constant = state.select.config.no_bounds_check}, spelling = spelling, folded = "false", ok = true}, true
+		}
+	case "ODIN_NO_TYPE_ASSERT":
+		if state.select.config.no_type_assert != 0 {
+			return Check_Value{operand = {constant = state.select.config.no_type_assert}, spelling = spelling, folded = "false", ok = true}, true
+		}
+	case "ODIN_USE_SEPARATE_MODULES":
+		if state.select.config.use_separate_modules != 0 {
+			return Check_Value{operand = {constant = state.select.config.use_separate_modules}, spelling = spelling, folded = "true", ok = true}, true
+		}
+	case "ODIN_FOREIGN_ERROR_PROCEDURES":
+		if state.select.config.foreign_error_procs != 0 {
+			return Check_Value{operand = {constant = state.select.config.foreign_error_procs}, spelling = spelling, folded = "false", ok = true}, true
+		}
+	case "ODIN_NO_RTTI":
+		if state.select.config.no_rtti != 0 {
+			return Check_Value{operand = {constant = state.select.config.no_rtti}, spelling = spelling, folded = "false", ok = true}, true
+		}
+	case "ODIN_BEDROCK":
+		if state.select.config.bedrock != 0 {
+			return Check_Value{operand = {constant = state.select.config.bedrock}, spelling = spelling, folded = "false", ok = true}, true
+		}
+	case "ODIN_VENDOR":
+		if state.select.config.vendor != 0 {
+			return Check_Value{operand = {constant = state.select.config.vendor}, spelling = spelling, folded = check_folded(state, state.select.config.vendor), ok = true}, true
+		}
+	case "ODIN_OS_STRING":
+		if state.select.config.os_string != 0 {
+			return Check_Value{operand = {constant = state.select.config.os_string}, spelling = spelling, folded = check_folded(state, state.select.config.os_string), ok = true}, true
+		}
+	case "ODIN_ARCH_STRING":
+		if state.select.config.arch_string != 0 {
+			return Check_Value{operand = {constant = state.select.config.arch_string}, spelling = spelling, folded = check_folded(state, state.select.config.arch_string), ok = true}, true
+		}
+	case "ODIN_ENDIAN_STRING":
+		if state.select.config.endian_string != 0 {
+			return Check_Value{operand = {constant = state.select.config.endian_string}, spelling = spelling, folded = check_folded(state, state.select.config.endian_string), ok = true}, true
+		}
+	case "ODIN_MINIMUM_OS_VERSION":
+		if state.select.config.min_os_version != 0 {
+			return Check_Value{operand = {constant = state.select.config.min_os_version}, spelling = spelling, folded = check_folded(state, state.select.config.min_os_version), ok = true}, true
 		}
 	}
 	return {}, false
@@ -615,14 +866,24 @@ check_select_condition :: proc(state: ^Check_State, nodes: []syntax.Node, id: sy
 // caller keeps the unchecked path.
 @(private="package", require_results)
 check_config_member :: proc(state: ^Check_State, enum_type: semantic.Type_ID, name: string) -> (semantic.Constant_ID, bool) {
-	tables: [3]^Config_Enum
+	tables: [8]^Config_Enum
 	tables[0] = &state.select.config.os
 	tables[1] = &state.select.config.arch
 	tables[2] = &state.select.config.endian
-	names: [3][]string
+	tables[3] = &state.select.config.opt
+	tables[4] = &state.select.config.subsys
+	tables[5] = &state.select.config.build
+	tables[6] = &state.select.config.subtarg
+	tables[7] = &state.select.config.errpos
+	names: [8][]string
 	names[0] = CONFIG_OS_NAMES[:]
 	names[1] = CONFIG_ARCH_NAMES[:]
 	names[2] = CONFIG_ENDIAN_NAMES[:]
+	names[3] = CONFIG_OPTIMIZATION_NAMES[:]
+	names[4] = CONFIG_SUBSYSTEM_NAMES[:]
+	names[5] = CONFIG_BUILD_MODE_NAMES[:]
+	names[6] = CONFIG_SUBTARGET_NAMES[:]
+	names[7] = CONFIG_ERROR_POS_NAMES[:]
 	for i in 0..<len(tables) {
 		if tables[i].type != enum_type {
 			continue
