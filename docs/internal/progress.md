@@ -17,10 +17,11 @@ the repository never forwards compilation to the reference as an implementation.
 
 ## Current status
 
-- HEAD: `any` conversion acceptance (22 corpus regressions;
-  `convert_argument` fits `any` goals in every conversion
-  position, `check_cast` answers `any` goals, compound keeps
-  operator shapes; 22 fixed, 0 regressed).
+- HEAD: implicit `context` and capture rules (32 corpus
+  regressions; hidden `Context` type with runtime fields,
+  per-convention availability in body/signature-default walks,
+  value/target/callee/type positions with the three use
+  shapes; 32 fixed, 0 regressed).
 - Reference: `dev-2026-10-nightly:84bc3fc`.
 - Gates: `python tools/check.py` green; `python tools/corpus.py reference`
   1672/1672; `compare` blocked pre-existing (candidate has no `version`

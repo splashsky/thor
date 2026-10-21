@@ -25007,6 +25007,451 @@
         "column": 5
       },
       "diagnostic_severity": "error"
+    },
+    {
+      "id": "context_declare_accept",
+      "category": "procedures",
+      "path": "cases/context_declare_accept",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "context_field_accept",
+      "category": "procedures",
+      "path": "cases/context_field_accept",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "context_field_int_accept",
+      "category": "procedures",
+      "path": "cases/context_field_int_accept",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "context_assign_accept",
+      "category": "procedures",
+      "path": "cases/context_assign_accept",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "context_nested_accept",
+      "category": "procedures",
+      "path": "cases/context_nested_accept",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "context_odin_accept",
+      "category": "procedures",
+      "path": "cases/context_odin_accept",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "context_sizeof_accept",
+      "category": "procedures",
+      "path": "cases/context_sizeof_accept",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "context_compare_accept",
+      "category": "procedures",
+      "path": "cases/context_compare_accept",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "context_defer_accept",
+      "category": "procedures",
+      "path": "cases/context_defer_accept",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "context_field_assign_accept",
+      "category": "procedures",
+      "path": "cases/context_field_assign_accept",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "context_call_field_accept",
+      "category": "procedures",
+      "path": "cases/context_call_field_accept",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "context_capture_reject",
+      "category": "procedure_rejection",
+      "path": "cases/context_capture_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Undeclared name: x",
+      "diagnostic_position": {
+        "offset": 67,
+        "line": 4,
+        "column": 30
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "context_file_scope_reject",
+      "category": "procedure_rejection",
+      "path": "cases/context_file_scope_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'context' is only allowed within procedures",
+      "diagnostic_position": {
+        "offset": 18,
+        "line": 2,
+        "column": 6
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "context_file_value_reject",
+      "category": "procedure_rejection",
+      "path": "cases/context_file_value_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'context' is only allowed within procedures",
+      "diagnostic_position": {
+        "offset": 22,
+        "line": 2,
+        "column": 10
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "context_file_type_reject",
+      "category": "procedure_rejection",
+      "path": "cases/context_file_type_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'context' is only allowed within procedures",
+      "diagnostic_position": {
+        "offset": 16,
+        "line": 2,
+        "column": 4
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "context_contextless_reject",
+      "category": "procedure_rejection",
+      "path": "cases/context_contextless_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'context' has not been defined within this scope",
+      "diagnostic_position": {
+        "offset": 49,
+        "line": 3,
+        "column": 6
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "context_c_conv_reject",
+      "category": "procedure_rejection",
+      "path": "cases/context_c_conv_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'context' has not been defined within this scope",
+      "diagnostic_position": {
+        "offset": 39,
+        "line": 3,
+        "column": 6
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "context_nested_flat_reject",
+      "category": "procedure_rejection",
+      "path": "cases/context_nested_flat_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'context' has not been defined within this scope",
+      "diagnostic_position": {
+        "offset": 64,
+        "line": 3,
+        "column": 35
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "context_type_reject",
+      "category": "procedure_rejection",
+      "path": "cases/context_type_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'context' is not a type",
+      "diagnostic_position": {
+        "offset": 34,
+        "line": 3,
+        "column": 5
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "context_param_type_reject",
+      "category": "procedure_rejection",
+      "path": "cases/context_param_type_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'context' is not a type",
+      "diagnostic_position": {
+        "offset": 28,
+        "line": 2,
+        "column": 16
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "context_result_type_reject",
+      "category": "procedure_rejection",
+      "path": "cases/context_result_type_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'context' is not a type",
+      "diagnostic_position": {
+        "offset": 30,
+        "line": 2,
+        "column": 18
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "context_ptr_type_reject",
+      "category": "procedure_rejection",
+      "path": "cases/context_ptr_type_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'context' is not a type",
+      "diagnostic_position": {
+        "offset": 35,
+        "line": 3,
+        "column": 6
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "context_map_type_reject",
+      "category": "procedure_rejection",
+      "path": "cases/context_map_type_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'context' is not a type",
+      "diagnostic_position": {
+        "offset": 45,
+        "line": 3,
+        "column": 16
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "context_assign_int_reject",
+      "category": "procedure_rejection",
+      "path": "cases/context_assign_int_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value '1' to 'Context' from 'untyped integer'",
+      "diagnostic_position": {
+        "offset": 41,
+        "line": 3,
+        "column": 12
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "context_arith_reject",
+      "category": "procedure_rejection",
+      "path": "cases/context_arith_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value '1' to 'Context' from 'untyped integer'",
+      "diagnostic_position": {
+        "offset": 46,
+        "line": 3,
+        "column": 17
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "context_addr_reject",
+      "category": "procedure_rejection",
+      "path": "cases/context_addr_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot take the pointer address of 'context'",
+      "diagnostic_position": {
+        "offset": 36,
+        "line": 3,
+        "column": 7
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "context_field_addr_reject",
+      "category": "procedure_rejection",
+      "path": "cases/context_field_addr_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot take the pointer address of 'context.allocator'",
+      "diagnostic_position": {
+        "offset": 36,
+        "line": 3,
+        "column": 7
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "context_callee_reject",
+      "category": "procedure_rejection",
+      "path": "cases/context_callee_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot call a non-procedure: 'context' of type 'Context'",
+      "diagnostic_position": {
+        "offset": 31,
+        "line": 3,
+        "column": 2
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "context_deref_reject",
+      "category": "procedure_rejection",
+      "path": "cases/context_deref_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot dereference 'context' of type 'Context'",
+      "diagnostic_position": {
+        "offset": 36,
+        "line": 3,
+        "column": 7
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "context_param_default_reject",
+      "category": "procedure_rejection",
+      "path": "cases/context_param_default_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot assign value 'context' of type 'Context' to 'int' in parameter value",
+      "diagnostic_position": {
+        "offset": 34,
+        "line": 2,
+        "column": 22
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "context_return_reject",
+      "category": "procedure_rejection",
+      "path": "cases/context_return_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot assign value 'context' of type 'Context' to 'int' in return statement",
+      "diagnostic_position": {
+        "offset": 44,
+        "line": 3,
+        "column": 9
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "context_field_assign_reject",
+      "category": "procedure_rejection",
+      "path": "cases/context_field_assign_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value '1' to 'Allocator' from 'untyped integer'",
+      "diagnostic_position": {
+        "offset": 51,
+        "line": 3,
+        "column": 22
+      },
+      "diagnostic_severity": "error"
     }
   ]
 }

@@ -115,6 +115,18 @@ differential; open deltas are tracked in their topic note.
 - [ ] Check procedure signatures/bodies, parameter prefixes, result paths,
   context/capture rules, escapes, and foreign procedure restrictions. Derive
   no-capture, purity, or ABI claims from validated policy rather than spellings.
+  - Progress (implicit `context` and capture rules done; signatures,
+    prefixes, escapes remain): every default/`odin`-convention
+    procedure carries the hidden `Context` value (eight runtime
+    fields over hidden nominals) in value, target, callee, and
+    signature-default positions with the file-scope, not-defined,
+    and not-a-type shapes; nested literals see their own
+    convention and never capture outer variables. See
+    `context-checking.md` (32 corpus regressions). Untyped and
+    non-constant selector defaults, the failed-runtime-default
+    missing cascade, `rawptr` goals, nominal selection/index
+    domains, aggregate member types, and declaration-name
+    wordings stay with their owning boxes.
 - [ ] Implement polymorphic inference, constraints, specialization identity,
   instantiation ownership, and recursion/cycle handling. Preserve which checks
   happen at declaration versus instantiation, including unused generic bodies.
