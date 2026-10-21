@@ -154,7 +154,11 @@ must be identifiers (or constant non-empty strings for
 cumulative offsets; pointer crossings report embedded while
 anything unresolvable reports missing with close-field
 suggestions. Clean answers take the typed `uintptr` goal as a
-constant.
+constant. Reflection queries (`type_info_of`) share the call
+shapes and the builtin name, then check their argument is a type
+or a typeid value, reporting the expected shape otherwise; clean
+answers take the hidden `^Type_Info` goal naming the runtime
+type information.
 Conversion calls check
 missing and extra arguments at the whole call and mixtures at the
 first divergent argument without evaluating; a lone `field = value`

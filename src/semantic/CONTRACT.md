@@ -346,6 +346,10 @@ spelling for those diagnostics, naming untyped classes, nominal
 types with aliases resolved, structural composites, and bit
 sets. Only nominal `uintptr` converts to and from pointers, with
 the conversion guidance note naming the required spelling.
+Reflection queries (`type_info_of`) check arities other than one
+at the call-end point through `check_type_query_arity`, and
+non-type, non-typeid arguments at the argument span through
+`check_type_info_expected`; all report `SEM013`.
 Offset queries (`offset_of`, `offset_of_by_string`) check arities
 through `check_offset_of_arity` (missing at the call-end point,
 any other count at the first argument span) and

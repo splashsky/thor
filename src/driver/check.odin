@@ -164,8 +164,8 @@ Check_Value :: struct {
 	// it, while every value position ignores it and takes the
 	// ordinary void-use path instead.
 	diverging: bool,
-	// A `size_of`, `align_of`, `len`, `cap`, `offset_of`, or
-	// `offset_of_by_string` call naming this
+	// A `size_of`, `align_of`, `len`, `cap`, `offset_of`,
+	// `offset_of_by_string`, or `type_info_of` call naming this
 	// builtin: bare statement and deferred uses report
 	// result-use, while value positions ignore it and take the
 	// constant or typed answer instead. Set on every
@@ -288,6 +288,12 @@ Check_State :: struct {
 	assert_builtin:      semantic.Type_ID,
 	panic_builtin:       semantic.Type_ID,
 	unreachable_builtin: semantic.Type_ID,
+	// Minted `^Type_Info` answer for `type_info_of` calls: a
+	// hidden empty struct spelling `Type_Info` with a pointer to
+	// it. Zero until the first call mints it; the struct lives
+	// in a hidden scope, so user lookup never sees the name
+	// while diagnostics still render it.
+	type_info_ptr: semantic.Type_ID,
 	// Deprecation messages by procedure symbol for call-site
 	// warnings. Nil until the first mark.
 	deprecated: map[semantic.Symbol_ID]string,

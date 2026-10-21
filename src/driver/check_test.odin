@@ -7091,6 +7091,209 @@ body_offset_require :: proc(t: ^testing.T) {
 }
 
 @(test)
+body_type_info_clean :: proc(t: ^testing.T) {
+	// Types, typeid values, and shadowed builtins all answer.
+	basic: check_case
+	basic_result, basic_ok := check_source(t, &basic, "package main\nS :: struct { x: int }\nmain :: proc() {\n\tt := type_info_of(S)\n\t_ = t\n}\n")
+	if !basic_ok {
+		return
+	}
+	testing.expect_value(t, basic_result.error, Check_Error.None)
+	testing.expect_value(t, basic_result.diagnostics, 0)
+	stored: check_case
+	stored_result, stored_ok := check_source(t, &stored, "package main\nmain :: proc() {\n\tid := typeid_of(int)\n\tt := type_info_of(id)\n\t_ = t\n\t_ = id\n}\n")
+	if !stored_ok {
+		return
+	}
+	testing.expect_value(t, stored_result.error, Check_Error.None)
+	testing.expect_value(t, stored_result.diagnostics, 0)
+	called: check_case
+	called_result, called_ok := check_source(t, &called, "package main\nmain :: proc() {\n\tt := type_info_of(typeid_of(int))\n\t_ = t\n}\n")
+	if !called_ok {
+		return
+	}
+	testing.expect_value(t, called_result.error, Check_Error.None)
+	testing.expect_value(t, called_result.diagnostics, 0)
+	// A shadowing file-level declaration wins over the builtin:
+	// the call checks as an ordinary procedure call.
+	shadow: check_case
+	shadow_result, shadow_ok := check_source(t, &shadow, "package main\ntype_info_of :: proc(x: int) -> int {\n\treturn x\n}\nmain :: proc() {\n\tn := type_info_of(1)\n\t_ = n\n}\n")
+	if !shadow_ok {
+		return
+	}
+	testing.expect_value(t, shadow_result.error, Check_Error.None)
+	testing.expect_value(t, shadow_result.diagnostics, 0)
+}
+
+@(test)
+body_type_info_rejects :: proc(t: ^testing.T) {
+	arity_few: check_case
+	arity_few_result, arity_few_ok := check_source(t, &arity_few, "package main\nmain :: proc() {\n\tt := type_info_of()\n\t_ = t\n}\n")
+	if !arity_few_ok {
+		return
+	}
+	testing.expect_value(t, arity_few_result.error, Check_Error.None)
+	testing.expect_value(t, arity_few_result.diagnostics, 1)
+	testing.expect_value(t, arity_few.messages[0].code, "SEM013")
+	testing.expect_value(t, arity_few.messages[0].message, "Too few arguments for 'type_info_of', expected 1, got 0")
+	testing.expect_value(t, arity_few.messages[0].primary.start, u64(49))
+	testing.expect_value(t, arity_few.messages[0].primary.end, u64(49))
+	arity_many: check_case
+	arity_many_result, arity_many_ok := check_source(t, &arity_many, "package main\nS :: struct { x: int }\nmain :: proc() {\n\tt := type_info_of(S, S)\n\t_ = t\n}\n")
+	if !arity_many_ok {
+		return
+	}
+	testing.expect_value(t, arity_many_result.error, Check_Error.None)
+	testing.expect_value(t, arity_many_result.diagnostics, 1)
+	testing.expect_value(t, arity_many.messages[0].code, "SEM013")
+	testing.expect_value(t, arity_many.messages[0].message, "Too many arguments for 'type_info_of', expected 1, got 2")
+	testing.expect_value(t, arity_many.messages[0].primary.start, u64(76))
+	testing.expect_value(t, arity_many.messages[0].primary.end, u64(76))
+	named: check_case
+	named_result, named_ok := check_source(t, &named, "package main\nS :: struct { x: int }\nmain :: proc() {\n\tt := type_info_of(T = S)\n\t_ = t\n}\n")
+	if !named_ok {
+		return
+	}
+	testing.expect_value(t, named_result.error, Check_Error.None)
+	testing.expect_value(t, named_result.diagnostics, 1)
+	testing.expect_value(t, named.messages[0].code, "SEM013")
+	testing.expect_value(t, named.messages[0].message, "'field = value' calling is not allowed on built-in procedures")
+	testing.expect_value(t, named.messages[0].primary.start, u64(59))
+	testing.expect_value(t, named.messages[0].primary.end, u64(78))
+	mixed: check_case
+	mixed_result, mixed_ok := check_source(t, &mixed, "package main\nS :: struct { x: int }\nmain :: proc() {\n\ts: S\n\tt := type_info_of(s, T = S)\n\t_ = t\n\t_ = s\n}\n")
+	if !mixed_ok {
+		return
+	}
+	testing.expect_value(t, mixed_result.error, Check_Error.None)
+	testing.expect_value(t, mixed_result.diagnostics, 1)
+	testing.expect_value(t, mixed.messages[0].code, "SEM013")
+	testing.expect_value(t, mixed.messages[0].message, "Mixture of 'field = value' and value elements in a builtin call is not allowed")
+	testing.expect_value(t, mixed.messages[0].primary.start, u64(81))
+	testing.expect_value(t, mixed.messages[0].primary.end, u64(86))
+	valued: check_case
+	valued_result, valued_ok := check_source(t, &valued, "package main\nmain :: proc() {\n\tx := 1\n\tt := type_info_of(x)\n\t_ = t\n\t_ = x\n}\n")
+	if !valued_ok {
+		return
+	}
+	testing.expect_value(t, valued_result.error, Check_Error.None)
+	testing.expect_value(t, valued_result.diagnostics, 1)
+	testing.expect_value(t, valued.messages[0].code, "SEM013")
+	testing.expect_value(t, valued.messages[0].message, "Expected a type or typeid for 'type_info_of'")
+	testing.expect_value(t, valued.messages[0].primary.start, u64(57))
+	testing.expect_value(t, valued.messages[0].primary.end, u64(58))
+	nothing: check_case
+	nothing_result, nothing_ok := check_source(t, &nothing, "package main\nmain :: proc() {\n\tt := type_info_of(nil)\n\t_ = t\n}\n")
+	if !nothing_ok {
+		return
+	}
+	testing.expect_value(t, nothing_result.error, Check_Error.None)
+	testing.expect_value(t, nothing_result.diagnostics, 1)
+	testing.expect_value(t, nothing.messages[0].code, "SEM013")
+	testing.expect_value(t, nothing.messages[0].message, "Expected a type or typeid for 'type_info_of'")
+	testing.expect_value(t, nothing.messages[0].primary.start, u64(49))
+	testing.expect_value(t, nothing.messages[0].primary.end, u64(52))
+}
+
+@(test)
+body_type_info_gates :: proc(t: ^testing.T) {
+	// Void and multi-result calls gate at the argument span.
+	voided: check_case
+	voided_result, voided_ok := check_source(t, &voided, "package main\nfoo :: proc() {}\nmain :: proc() {\n\tt := type_info_of(foo())\n\t_ = t\n}\n")
+	if !voided_ok {
+		return
+	}
+	testing.expect_value(t, voided_result.error, Check_Error.None)
+	testing.expect_value(t, voided_result.diagnostics, 1)
+	testing.expect_value(t, voided.messages[0].code, "SEM015")
+	testing.expect_value(t, voided.messages[0].message, "'foo()' call does not return a value and cannot be used as a value")
+	testing.expect_value(t, voided.messages[0].primary.start, u64(66))
+	testing.expect_value(t, voided.messages[0].primary.end, u64(71))
+	multi: check_case
+	multi_result, multi_ok := check_source(t, &multi, "package main\npair :: proc() -> (int, int) {\nreturn 1, 2\n}\nmain :: proc() {\n\tt := type_info_of(pair())\n\t_ = t\n}\n")
+	if !multi_ok {
+		return
+	}
+	testing.expect_value(t, multi_result.error, Check_Error.None)
+	testing.expect_value(t, multi_result.diagnostics, 1)
+	testing.expect_value(t, multi.messages[0].code, "SEM015")
+	testing.expect_value(t, multi.messages[0].message, "2-valued expression found where single value expected")
+	testing.expect_value(t, multi.messages[0].primary.start, u64(94))
+	testing.expect_value(t, multi.messages[0].primary.end, u64(100))
+	missed: check_case
+	missed_result, missed_ok := check_source(t, &missed, "package main\nmain :: proc() {\n\tt := type_info_of(ZZZ)\n\t_ = t\n}\n")
+	if !missed_ok {
+		return
+	}
+	testing.expect_value(t, missed_result.error, Check_Error.None)
+	testing.expect_value(t, missed_result.diagnostics, 1)
+	testing.expect_value(t, missed.messages[0].code, "SEM025")
+	testing.expect_value(t, missed.messages[0].message, "Undeclared name: ZZZ")
+	testing.expect_value(t, missed.messages[0].primary.start, u64(49))
+	testing.expect_value(t, missed.messages[0].primary.end, u64(52))
+	// Answers carry the hidden `^Type_Info` goal.
+	goal: check_case
+	goal_result, goal_ok := check_source(t, &goal, "package main\nS :: struct { x: int }\nmain :: proc() {\n\ts: string = type_info_of(S)\n\t_ = s\n}\n")
+	if !goal_ok {
+		return
+	}
+	testing.expect_value(t, goal_result.error, Check_Error.None)
+	testing.expect_value(t, goal_result.diagnostics, 1)
+	testing.expect_value(t, goal.messages[0].code, "SEM016")
+	testing.expect_value(t, goal.messages[0].message, "Cannot assign value 'type_info_of(S)' of type '^Type_Info' to 'string' in a variable declaration")
+	testing.expect_value(t, goal.messages[0].primary.start, u64(66))
+	testing.expect_value(t, goal.messages[0].primary.end, u64(81))
+}
+
+@(test)
+body_type_info_require :: proc(t: ^testing.T) {
+	// Bare queries report result-use at the call span.
+	bare: check_case
+	bare_result, bare_ok := check_source(t, &bare, "package main\nS :: struct { x: int }\nmain :: proc() {\n\ttype_info_of(S)\n}\n")
+	if !bare_ok {
+		return
+	}
+	testing.expect_value(t, bare_result.error, Check_Error.None)
+	testing.expect_value(t, bare_result.diagnostics, 1)
+	testing.expect_value(t, bare.messages[0].code, "SEM032")
+	testing.expect_value(t, bare.messages[0].message, "'type_info_of' requires that its results must be handled")
+	testing.expect_value(t, bare.messages[0].primary.start, u64(54))
+	testing.expect_value(t, bare.messages[0].primary.end, u64(69))
+	// Parenthesized queries report at the parenthesis span.
+	wrapped: check_case
+	wrapped_result, wrapped_ok := check_source(t, &wrapped, "package main\nS :: struct { x: int }\nmain :: proc() {\n\t(type_info_of(S))\n}\n")
+	if !wrapped_ok {
+		return
+	}
+	testing.expect_value(t, wrapped_result.error, Check_Error.None)
+	testing.expect_value(t, wrapped_result.diagnostics, 1)
+	testing.expect_value(t, wrapped.messages[0].code, "SEM032")
+	testing.expect_value(t, wrapped.messages[0].message, "'type_info_of' requires that its results must be handled")
+	testing.expect_value(t, wrapped.messages[0].primary.start, u64(54))
+	testing.expect_value(t, wrapped.messages[0].primary.end, u64(71))
+	// Deferred queries report the same way.
+	deferred: check_case
+	deferred_result, deferred_ok := check_source(t, &deferred, "package main\nS :: struct { x: int }\nmain :: proc() {\n\tdefer type_info_of(S)\n}\n")
+	if !deferred_ok {
+		return
+	}
+	testing.expect_value(t, deferred_result.error, Check_Error.None)
+	testing.expect_value(t, deferred_result.diagnostics, 1)
+	testing.expect_value(t, deferred.messages[0].code, "SEM032")
+	testing.expect_value(t, deferred.messages[0].message, "'type_info_of' requires that its results must be handled")
+	testing.expect_value(t, deferred.messages[0].primary.start, u64(60))
+	testing.expect_value(t, deferred.messages[0].primary.end, u64(75))
+	// Assigned results never report.
+	used: check_case
+	used_result, used_ok := check_source(t, &used, "package main\nS :: struct { x: int }\nmain :: proc() {\n\tt := type_info_of(S)\n\t_ = t\n}\n")
+	if !used_ok {
+		return
+	}
+	testing.expect_value(t, used_result.error, Check_Error.None)
+	testing.expect_value(t, used_result.diagnostics, 0)
+}
+
+@(test)
 body_convert_distinct_base_clean :: proc(t: ^testing.T) {
 	c: check_case
 	result, ok := check_source(t, &c, "package main\nD :: distinct string\nmain :: proc() {\n\td: D\n\t_ = string(d);\n}\n")

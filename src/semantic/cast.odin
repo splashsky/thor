@@ -918,6 +918,22 @@ compose_typeid_of_arity :: proc(state: ^name_check_state, before, got: string) -
 	return string(state.text[at - need:at]), true
 }
 
+// Reports one `type_info_of` call whose argument is neither a
+// type nor a typeid value, at the argument span. Construction
+// failures return Errors; language violations report SEM013 into
+// caller buffers.
+@(require_results)
+check_type_info_expected :: proc(span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	message, message_ok := compose_message(&state, "Expected a type or typeid for 'type_info_of'", "", "")
+	if !message_ok {
+		state.exhausted = true
+		return state.diagnostics, .None
+	}
+	append_message(&state, diagnostic.Message{"SEM013", .Error, span, message, nil, nil, "Pass a type or a typeid value."})
+	return drained(&state)
+}
+
 // Reports one `typeid_of` call whose argument is not a type, at the
 // argument span. Construction failures return Errors; language
 // violations report SEM013 into caller buffers.

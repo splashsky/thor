@@ -2997,6 +2997,9 @@ check_generic_call :: proc(state: ^Check_State, node: syntax.Node, id: syntax.No
 		if text == "offset_of" || text == "offset_of_by_string" {
 			return check_offset_of_call(state, node, id, text, scratch)
 		}
+		if text == "type_info_of" {
+			return check_type_info_of_call(state, node, id, scratch)
+		}
 		resolver := Resolver{artifact = state.artifact}
 		if builtin, builtin_ok := resolve_builtin(&resolver, text); builtin_ok {
 			return check_conversion_call(state, node, id, builtin, scratch)
@@ -4620,6 +4623,191 @@ check_offset_answer :: proc(state: ^Check_State, call_text, name: string, offset
 		return {ok = false}
 	}
 	return Check_Value{operand = {type = uintptr_type, constant = constant}, spelling = call_text, folded = check_folded(state, constant), ok = true, query_builtin = name}
+}
+
+// Mints the hidden `Type_Info` answer type on first use: an
+// empty struct spelling `Type_Info` with a pointer to it, cached
+// in the check state. Scopes nest under the minting scope, so
+// user lookup never sees the name while diagnostics still
+// render it. Artifact failures latch on the state error.
+@(private="package")
+check_mint_type_info :: proc(state: ^Check_State) -> (semantic.Type_ID, bool) {
+	if state.type_info_ptr != 0 {
+		return state.type_info_ptr, true
+	}
+	hidden, hidden_error := semantic.artifact_scope(state.artifact, state.scope, .Block)
+	if hidden_error != .None || hidden == 0 {
+		state.error = .Artifact_Failure
+		return 0, false
+	}
+	members, members_error := semantic.artifact_scope(state.artifact, hidden, .Block)
+	if members_error != .None || members == 0 {
+		state.error = .Artifact_Failure
+		return 0, false
+	}
+	info, info_error := semantic.artifact_struct(state.artifact, members)
+	if info_error != .None || info == 0 {
+		state.error = .Artifact_Failure
+		return 0, false
+	}
+	name, name_error := semantic.artifact_symbol(state.artifact, "Type_Info", hidden, .Type_Name, info, false, {})
+	if name_error != .None || name == 0 {
+		state.error = .Artifact_Failure
+		return 0, false
+	}
+	pointed, pointed_error := semantic.artifact_pointer(state.artifact, info)
+	if pointed_error != .None || pointed == 0 {
+		state.error = .Artifact_Failure
+		return 0, false
+	}
+	state.type_info_ptr = pointed
+	return pointed, true
+}
+
+// Checks one `type_info_of(T)` call: arities other than one
+// report at the closing parenthesis point, a lone named argument
+// reports the field-value shape at the whole call, and each
+// mixing argument reports without evaluating. The single
+// positional argument evaluates with void and multi-result calls
+// gated at its span, then types and typeid values answer while
+// anything else reports the expected shape. Clean answers carry
+// the builtin name so bare uses report result-use, while value
+// positions take the hidden `^Type_Info` goal.
+@(private="package")
+check_type_info_of_call :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node_ID, scratch: mem.Allocator) -> Check_Value {
+	name := "type_info_of"
+	nodes := state.active
+	kids: [4]syntax.Node_ID
+	count := check_children(nodes, id, kids[:])
+	if count < 1 || count > 2 {
+		return {ok = false}
+	}
+	arguments: [GENERIC_CALL_ARGS]syntax.Node_ID
+	argument_count := 0
+	if count == 2 {
+		list, list_ok := check_at(nodes, kids[1])
+		if !list_ok || list.kind != .Argument_List {
+			return {ok = false}
+		}
+		argument_count = check_children(nodes, kids[1], arguments[:])
+		if argument_count < 0 || argument_count > GENERIC_CALL_ARGS {
+			return {ok = false}
+		}
+	}
+	call_text, call_ok := check_node_text(state, node)
+	if !call_ok {
+		return {ok = false}
+	}
+	names: [GENERIC_CALL_ARGS]string
+	for i in 0..<argument_count {
+		target: syntax.Node_ID
+		if !generic_read_argument(state, nodes, arguments[i], &names[i], &target) {
+			return {ok = false}
+		}
+	}
+	named_count := 0
+	for i in 0..<argument_count {
+		if len(names[i]) != 0 {
+			named_count += 1
+		}
+	}
+	if named_count > 0 && named_count < argument_count {
+		seen_named := false
+		seen_positional := false
+		for i in 0..<argument_count {
+			arg_node, arg_ok := check_at(nodes, arguments[i])
+			if !arg_ok {
+				return {ok = false}
+			}
+			if len(names[i]) != 0 {
+				if seen_positional {
+					mix_found, mix_error := semantic.check_builtin_field_mixture(arg_node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+					if !check_reported(state, mix_found, mix_error) {
+						return {ok = false}
+					}
+				}
+				seen_named = true
+				continue
+			}
+			if seen_named {
+				mix_found, mix_error := semantic.check_builtin_field_mixture(arg_node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+				if !check_reported(state, mix_found, mix_error) {
+					return {ok = false}
+				}
+			}
+			seen_positional = true
+		}
+		return Check_Value{spelling = call_text, poisoned = true, ok = true}
+	}
+	if named_count == argument_count && argument_count == 1 {
+		field_found, field_error := semantic.check_builtin_field_call(node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if !check_reported(state, field_found, field_error) {
+			return {ok = false}
+		}
+		return Check_Value{spelling = call_text, poisoned = true, ok = true}
+	}
+	if argument_count != 1 {
+		if node.span.end == 0 {
+			return {ok = false}
+		}
+		point := source.Span{node.span.file, node.span.end - 1, node.span.end - 1}
+		arity_found, arity_error := semantic.check_type_query_arity(name, argument_count, point, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if !check_reported(state, arity_found, arity_error) {
+			return {ok = false}
+		}
+		return Check_Value{spelling = call_text, poisoned = true, ok = true, query_builtin = name}
+	}
+	target_node, target_ok := check_at(nodes, arguments[0])
+	if !target_ok {
+		return {ok = false}
+	}
+	value := check_eval(state, arguments[0], scratch)
+	if state.error != .None {
+		return {ok = false}
+	}
+	if value.deferred {
+		return {deferred = true, ok = true}
+	}
+	if value.ok && value.call_proc != 0 && !value.gated {
+		if !check_gate_call_value(state, &value, target_node.span) {
+			return {ok = false}
+		}
+	}
+	if !value.ok || value.poisoned || value.gated {
+		return Check_Value{spelling = call_text, poisoned = true, ok = true, query_builtin = name}
+	}
+	if !value.is_type {
+		goal := value.operand.type
+		identified := false
+		if goal != 0 {
+			canonical, canonical_error := semantic.type_identity(state.artifact, goal)
+			if canonical_error != .None {
+				return {ok = false}
+			}
+			if canonical != 0 {
+				info, info_error := semantic.type_info(state.artifact, canonical)
+				if info_error != .None {
+					return {ok = false}
+				}
+				if info.kind == .Poly || info.kind == .Invalid {
+					return {ok = false}
+				}
+				identified = info.kind == .Typeid
+			}
+		}
+		if !identified {
+			expected_found, expected_error := semantic.check_type_info_expected(target_node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+			if !check_reported(state, expected_found, expected_error) {
+				return {ok = false}
+			}
+			return Check_Value{spelling = call_text, poisoned = true, ok = true, query_builtin = name}
+		}
+	}
+	answer, answer_ok := check_mint_type_info(state)
+	if !answer_ok || answer == 0 {
+		return {ok = false}
+	}
+	return Check_Value{operand = {type = answer}, spelling = call_text, ok = true, query_builtin = name}
 }
 
 // Reports one `len`/`cap` domain mismatch at the call span,

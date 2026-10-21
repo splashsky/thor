@@ -359,6 +359,22 @@ casts_any_source :: proc(t: ^testing.T) {
 }
 
 @(test)
+type_info_of_forms :: proc(t: ^testing.T) {
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	// Non-type, non-typeid arguments report at the argument span.
+	value_diagnostics: cast_case
+	value_found, value_error := check_type_info_expected({1, 57, 58}, value_diagnostics.messages[:], value_diagnostics.labels[:], value_diagnostics.text[:])
+	testing.expect_value(t, value_error, Error.None)
+	testing.expect_value(t, value_found, 1)
+	testing.expect_value(t, value_diagnostics.messages[0].code, "SEM013")
+	testing.expect_value(t, value_diagnostics.messages[0].message, "Expected a type or typeid for 'type_info_of'")
+	testing.expect_value(t, value_diagnostics.messages[0].primary.start, u64(57))
+	testing.expect_value(t, value_diagnostics.messages[0].primary.end, u64(58))
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
 typeid_of_forms :: proc(t: ^testing.T) {
 	artifact, _ := create_artifact(context.allocator)
 	defer destroy_artifact(&artifact)
