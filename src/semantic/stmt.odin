@@ -664,6 +664,17 @@ check_unreachable_return :: proc(span: source.Span, messages: []diagnostic.Messa
 	return drained(&state)
 }
 
+// Reports statements after a diverging builtin call (`panic` or
+// `unreachable`): they never execute. Unreachable violations
+// report `SEM026`. Borrows caller diagnostic buffers for the call
+// and retains nothing.
+@(require_results)
+check_diverging_call :: proc(span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	emit_diverging_call(&state, span)
+	return drained(&state)
+}
+
 // Checks a `defer` statement: anything but a bare value expression
 // may defer, including calls, assignments, and control statements.
 // The text carries the driver-rendered statement spelling for the
@@ -2113,6 +2124,17 @@ emit_unreachable_branch :: proc(state: ^name_check_state, kind: Branch_Kind, spa
 @(private="package")
 emit_unreachable_return :: proc(state: ^name_check_state, span: source.Span) {
 	message, message_ok := compose_message(state, "Statements after this 'return' are never executed", "", "")
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM026", .Error, span, message, nil, nil, "Remove the unreachable statements."})
+}
+
+// SEM026 emitters: diverging-call unreachable statements.
+@(private="package")
+emit_diverging_call :: proc(state: ^name_check_state, span: source.Span) {
+	message, message_ok := compose_message(state, "Statements after a diverging procedure call are never executed", "", "")
 	if !message_ok {
 		state.exhausted = true
 		return

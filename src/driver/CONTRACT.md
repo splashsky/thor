@@ -103,7 +103,26 @@ a builtin type, which converts through the shared conversion entry.
 Direct calls branch on the invalid-kind result count into the
 non-procedure callee shape, except type names, which convert through
 the same conversion entry (polymorphic variables keep the unchecked
-path), and procedure groups, which trial. Conversion calls check
+path), and procedure groups, which trial. Assertion builtins
+(`assert`, `panic`, `unreachable`) with no shadowing declaration
+check through their own checker against hidden procedure types
+with recorded defaults for the optional parameters, so `assert`
+takes `condition, message, loc` and `panic` takes `message,
+loc` while `unreachable` takes none; the location goal spells
+`Source_Code_Location` explicitly. A positional argument after
+a named one reports the mixture shape without evaluating;
+overflow reports the reference range shape (`1..=3`, `1..=2`,
+bare `0`) at the whole call, evaluating arguments for their
+own findings first except for `unreachable`, which never
+evaluates; `unreachable` with arguments also reports the
+result-use shape. Everything else checks through the shared
+call entry, so missing, unknown, duplicate, and conversion
+findings match the ordinary shapes, including fanned-out
+multi-result arguments. Void answers carry the callee type for
+the value-use path; clean `panic` and `unreachable` calls
+diverge bare statements and complete `Diverge`, while every
+value position takes the ordinary void-use shape instead.
+Conversion calls check
 missing and extra arguments at the whole call and mixtures at the
 first divergent argument without evaluating; a lone `field = value`
 reports at the whole call, then its value still evaluates and
@@ -243,12 +262,14 @@ with a boolean (or, for `or_else`, nilable) last result,
 scope names. The walk mirrors loop, switch, defer, and inline
 depths plus the result snapshot per procedure for containment;
 lone boolean/pointer `or_else` operands take the statement form
-(both sides evaluate quietly, never unused), valued pair forms
-report unused in statement position unless the fallback
-diverges, and an unresolvable `panic()` fallback bridges as
-diverging until the builtins box owns it. These forms never
-diverge the walk: the false branch exits while the true edge
-carries on, so completion sees them as plain code.
+(both sides evaluate quietly, never unused), while valued pair
+forms always report unused in statement position, even when the
+fallback diverges. Assertion builtins check `or_else` fallbacks
+through their own checker, so erroneous calls poison like any
+other fallback while clean diverging calls answer the first
+result type in value positions. These forms never diverge the
+walk: the false branch exits while the true edge carries on, so
+completion sees them as plain code.
 The first statement outside the checked shapes aborts the walk with
 no findings, so deeper control flow never misreports. Checking-policy
 wrappers (`#bounds_check`, `#no_bounds_check`, `#type_assert`,

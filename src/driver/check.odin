@@ -159,10 +159,11 @@ Check_Value :: struct {
 	// consume it as an assign-a-type shape while every other
 	// position keeps the established operand behavior.
 	is_type: bool,
-	// An `or_else` whose fallback is a void call: the false
-	// branch never yields, so statement position stays clean
-	// while value positions still take the first result type.
-	or_void_fallback: bool,
+	// A clean `panic` or `unreachable` builtin call: statement
+	// position marks divergence and `Diverge` completion from
+	// it, while every value position ignores it and takes the
+	// ordinary void-use path instead.
+	diverging: bool,
 }
 
 // One addressability hop recorded while evaluating selectors,
@@ -270,6 +271,15 @@ Check_State :: struct {
 	// @(require_results), so bare/deferred calls report at the
 	// call. Nil until the first mark.
 	require_results: map[semantic.Symbol_ID]bool,
+	// Minted `assert`, `panic`, and `unreachable` procedure types
+	// for builtin-call checking: void results with recorded
+	// defaults for the optional parameters. Zero until the first
+	// builtin call mints them; minted types live in the artifact
+	// with hidden parameter scopes, so user lookup never sees
+	// them.
+	assert_builtin:      semantic.Type_ID,
+	panic_builtin:       semantic.Type_ID,
+	unreachable_builtin: semantic.Type_ID,
 	// Deprecation messages by procedure symbol for call-site
 	// warnings. Nil until the first mark.
 	deprecated: map[semantic.Symbol_ID]string,

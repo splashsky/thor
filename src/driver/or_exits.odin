@@ -270,16 +270,6 @@ check_or_else :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node_ID
 	if !fallback_ok {
 		return {ok = false}
 	}
-	// Universe `panic` bridge: the builtins box owns `panic`
-	// resolution, so an unresolvable `panic()` fallback diverges
-	// like a void call instead of misreporting, matching the
-	// reference's clean statement and first-result value. Any
-	// declared `panic` still resolves and evaluates normally.
-	if name, name_ok := or_call_name(state, fallback); name_ok && name == "panic" {
-		if found, lookup_error := semantic.lookup_name(state.artifact, state.scope, name); lookup_error == .Unresolved || (lookup_error == .None && found == 0) {
-			return Check_Value{operand = semantic.Operand{type = first}, spelling = spelling, or_void_fallback = true, ok = true}
-		}
-	}
 	fallback_value := check_eval(state, fallback, scratch)
 	if state.error != .None {
 		return {ok = false}
@@ -311,9 +301,9 @@ check_or_else :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node_ID
 	// A diverging void-call fallback never yields: the answer
 	// still carries the first result type for value positions.
 	// Anything else converts toward it with declaration
-	// rendering; the `panic` universe builtin stays undeclared
-	// pending the builtins box, so calls naming only it keep
-	// the unchecked path instead of misreporting.
+	// rendering; assertion builtins check through their own
+	// checker, so erroneous calls poison like any other
+	// fallback instead of misreporting.
 	if !void_fallback {
 		goal_spelling, goal_ok := semantic.render_member_type(state.artifact, first, state.description, scratch)
 		if !goal_ok {
@@ -339,7 +329,7 @@ check_or_else :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node_ID
 			return Check_Value{spelling = spelling, poisoned = true, ok = true}
 		}
 	}
-	return Check_Value{operand = semantic.Operand{type = first}, spelling = spelling, or_void_fallback = void_fallback, ok = true}
+	return Check_Value{operand = semantic.Operand{type = first}, spelling = spelling, ok = true}
 }
 
 // Answers one iteration membership-test operand type: map keys
@@ -598,27 +588,6 @@ check_bit_set_iter :: proc(state: ^Check_State, type: semantic.Type_ID) -> bool 
 		}
 	}
 	return false
-}
-
-// Answers the bare callee name of one call expression unwrapped
-// through parentheses, for the universe `panic` bridge below.
-@(private="package")
-or_call_name :: proc(state: ^Check_State, id: syntax.Node_ID) -> (string, bool) {
-	root := body_unwrap_value(state.active, id)
-	call, call_ok := check_at(state.active, root)
-	if !call_ok || call.kind != .Call_Expression {
-		return "", false
-	}
-	kids: [4]syntax.Node_ID
-	count := check_children(state.active, root, kids[:])
-	for i := 0; i < count; i += 1 {
-		child, child_ok := check_at(state.active, kids[i])
-		if !child_ok || child.kind != .Identifier_Expression {
-			continue
-		}
-		return check_node_text(state, child)
-	}
-	return "", false
 }
 
 // Resolves one `or_branch` label against enclosing labels then

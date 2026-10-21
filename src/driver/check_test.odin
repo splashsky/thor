@@ -6217,6 +6217,319 @@ body_typeid_of_rejects :: proc(t: ^testing.T) {
 }
 
 @(test)
+body_assertion_clean :: proc(t: ^testing.T) {
+	one: check_case
+	one_result, one_ok := check_source(t, &one, "package main\nmain :: proc() {\n\tassert(true);\n}\n")
+	if !one_ok {
+		return
+	}
+	testing.expect_value(t, one_result.error, Check_Error.None)
+	testing.expect_value(t, one_result.diagnostics, 0)
+	two: check_case
+	two_result, two_ok := check_source(t, &two, "package main\nmain :: proc() {\n\tassert(true, \"hi\");\n}\n")
+	if !two_ok {
+		return
+	}
+	testing.expect_value(t, two_result.error, Check_Error.None)
+	testing.expect_value(t, two_result.diagnostics, 0)
+	named: check_case
+	named_result, named_ok := check_source(t, &named, "package main\nmain :: proc() {\n\tassert(condition = true, message = \"hi\");\n}\n")
+	if !named_ok {
+		return
+	}
+	testing.expect_value(t, named_result.error, Check_Error.None)
+	testing.expect_value(t, named_result.diagnostics, 0)
+	panic_call: check_case
+	panic_result, panic_ok := check_source(t, &panic_call, "package main\nmain :: proc() {\n\tpanic(\"e\");\n}\n")
+	if !panic_ok {
+		return
+	}
+	testing.expect_value(t, panic_result.error, Check_Error.None)
+	testing.expect_value(t, panic_result.diagnostics, 0)
+	panic_named: check_case
+	panic_named_result, panic_named_ok := check_source(t, &panic_named, "package main\nmain :: proc() {\n\tpanic(message = \"e\");\n}\n")
+	if !panic_named_ok {
+		return
+	}
+	testing.expect_value(t, panic_named_result.error, Check_Error.None)
+	testing.expect_value(t, panic_named_result.diagnostics, 0)
+	unreach: check_case
+	unreach_result, unreach_ok := check_source(t, &unreach, "package main\nmain :: proc() {\n\tunreachable();\n}\n")
+	if !unreach_ok {
+		return
+	}
+	testing.expect_value(t, unreach_result.error, Check_Error.None)
+	testing.expect_value(t, unreach_result.diagnostics, 0)
+}
+
+@(test)
+body_assertion_shadow_clean :: proc(t: ^testing.T) {
+	// A shadowing file-level declaration wins over the builtin:
+	// the call checks as an ordinary procedure call.
+	shadow: check_case
+	shadow_result, shadow_ok := check_source(t, &shadow, "package main\nassert :: proc(x: int) {\n\t_ = x;\n}\nmain :: proc() {\n\tassert(1);\n}\n")
+	if !shadow_ok {
+		return
+	}
+	testing.expect_value(t, shadow_result.error, Check_Error.None)
+	testing.expect_value(t, shadow_result.diagnostics, 0)
+	deferred: check_case
+	deferred_result, deferred_ok := check_source(t, &deferred, "package main\nmain :: proc() {\n\tdefer panic(\"e\");\n}\n")
+	if !deferred_ok {
+		return
+	}
+	testing.expect_value(t, deferred_result.error, Check_Error.None)
+	testing.expect_value(t, deferred_result.diagnostics, 0)
+}
+
+@(test)
+body_assertion_arity :: proc(t: ^testing.T) {
+	missing: check_case
+	missing_result, missing_ok := check_source(t, &missing, "package main\nmain :: proc() {\n\tassert();\n}\n")
+	if !missing_ok {
+		return
+	}
+	testing.expect_value(t, missing_result.error, Check_Error.None)
+	testing.expect_value(t, missing_result.diagnostics, 1)
+	testing.expect_value(t, missing.messages[0].code, "SEM015")
+	testing.expect_value(t, missing.messages[0].message, "Parameter 'condition' of type 'bool' is missing in procedure call")
+	testing.expect_value(t, missing.messages[0].primary.start, u64(31))
+	testing.expect_value(t, missing.messages[0].primary.end, u64(39))
+	many: check_case
+	many_result, many_ok := check_source(t, &many, "package main\nmain :: proc() {\n\tassert(true, \"x\", 1, 2);\n}\n")
+	if !many_ok {
+		return
+	}
+	testing.expect_value(t, many_result.error, Check_Error.None)
+	testing.expect_value(t, many_result.diagnostics, 1)
+	testing.expect_value(t, many.messages[0].code, "SEM015")
+	testing.expect_value(t, many.messages[0].message, "Too many arguments for 'assert', expected 1..=3 arguments, got 4")
+	testing.expect_value(t, many.messages[0].primary.start, u64(31))
+	testing.expect_value(t, many.messages[0].primary.end, u64(54))
+	panic_many: check_case
+	panic_many_result, panic_many_ok := check_source(t, &panic_many, "package main\nmain :: proc() {\n\tpanic(\"a\", \"b\", \"c\", 1);\n}\n")
+	if !panic_many_ok {
+		return
+	}
+	testing.expect_value(t, panic_many_result.error, Check_Error.None)
+	testing.expect_value(t, panic_many_result.diagnostics, 1)
+	testing.expect_value(t, panic_many.messages[0].code, "SEM015")
+	testing.expect_value(t, panic_many.messages[0].message, "Too many arguments for 'panic', expected 1..=2 arguments, got 4")
+	testing.expect_value(t, panic_many.messages[0].primary.start, u64(31))
+	testing.expect_value(t, panic_many.messages[0].primary.end, u64(54))
+	unreach: check_case
+	unreach_result, unreach_ok := check_source(t, &unreach, "package main\nmain :: proc() {\n\tunreachable(1);\n}\n")
+	if !unreach_ok {
+		return
+	}
+	testing.expect_value(t, unreach_result.error, Check_Error.None)
+	testing.expect_value(t, unreach_result.diagnostics, 2)
+	testing.expect_value(t, unreach.messages[0].code, "SEM032")
+	testing.expect_value(t, unreach.messages[0].message, "'unreachable' requires that its results must be handled")
+	testing.expect_value(t, unreach.messages[0].primary.start, u64(31))
+	testing.expect_value(t, unreach.messages[0].primary.end, u64(45))
+	testing.expect_value(t, unreach.messages[1].code, "SEM015")
+	testing.expect_value(t, unreach.messages[1].message, "Too many arguments for 'unreachable', expected 0, got 1")
+	testing.expect_value(t, unreach.messages[1].primary.start, u64(44))
+	testing.expect_value(t, unreach.messages[1].primary.end, u64(44))
+}
+
+@(test)
+body_assertion_conversions :: proc(t: ^testing.T) {
+	condition: check_case
+	condition_result, condition_ok := check_source(t, &condition, "package main\nmain :: proc() {\n\tassert(1);\n}\n")
+	if !condition_ok {
+		return
+	}
+	testing.expect_value(t, condition_result.error, Check_Error.None)
+	testing.expect_value(t, condition_result.diagnostics, 1)
+	testing.expect_value(t, condition.messages[0].code, "SEM015")
+	testing.expect_value(t, condition.messages[0].message, "Cannot convert '1' to 'bool' from 'untyped integer', got 1")
+	testing.expect_value(t, condition.messages[0].primary.start, u64(38))
+	testing.expect_value(t, condition.messages[0].primary.end, u64(39))
+	message: check_case
+	message_result, message_ok := check_source(t, &message, "package main\nmain :: proc() {\n\tassert(true, 42);\n}\n")
+	if !message_ok {
+		return
+	}
+	testing.expect_value(t, message_result.error, Check_Error.None)
+	testing.expect_value(t, message_result.diagnostics, 1)
+	testing.expect_value(t, message.messages[0].code, "SEM015")
+	testing.expect_value(t, message.messages[0].message, "Cannot convert '42' to 'string' from 'untyped integer', got 42")
+	testing.expect_value(t, message.messages[0].primary.start, u64(44))
+	testing.expect_value(t, message.messages[0].primary.end, u64(46))
+	panic_message: check_case
+	panic_message_result, panic_message_ok := check_source(t, &panic_message, "package main\nmain :: proc() {\n\tpanic(42);\n}\n")
+	if !panic_message_ok {
+		return
+	}
+	testing.expect_value(t, panic_message_result.error, Check_Error.None)
+	testing.expect_value(t, panic_message_result.diagnostics, 1)
+	testing.expect_value(t, panic_message.messages[0].code, "SEM015")
+	testing.expect_value(t, panic_message.messages[0].message, "Cannot convert '42' to 'string' from 'untyped integer', got 42")
+	testing.expect_value(t, panic_message.messages[0].primary.start, u64(37))
+	testing.expect_value(t, panic_message.messages[0].primary.end, u64(39))
+	location: check_case
+	location_result, location_ok := check_source(t, &location, "package main\nmain :: proc() {\n\tpanic(\"a\", \"b\");\n}\n")
+	if !location_ok {
+		return
+	}
+	testing.expect_value(t, location_result.error, Check_Error.None)
+	testing.expect_value(t, location_result.diagnostics, 1)
+	testing.expect_value(t, location.messages[0].code, "SEM015")
+	testing.expect_value(t, location.messages[0].message, "Cannot convert untyped value '\"b\"' to 'Source_Code_Location' from 'untyped string'")
+	testing.expect_value(t, location.messages[0].primary.start, u64(42))
+	testing.expect_value(t, location.messages[0].primary.end, u64(45))
+	typed: check_case
+	typed_result, typed_ok := check_source(t, &typed, "package main\nmain :: proc() {\n\tx := 1;\n\tassert(x);\n}\n")
+	if !typed_ok {
+		return
+	}
+	testing.expect_value(t, typed_result.error, Check_Error.None)
+	testing.expect_value(t, typed_result.diagnostics, 1)
+	testing.expect_value(t, typed.messages[0].code, "SEM015")
+	testing.expect_value(t, typed.messages[0].message, "Cannot assign value 'x' of type 'int' to 'bool' in a procedure argument")
+	testing.expect_value(t, typed.messages[0].primary.start, u64(47))
+	testing.expect_value(t, typed.messages[0].primary.end, u64(48))
+}
+
+@(test)
+body_assertion_named :: proc(t: ^testing.T) {
+	mixed: check_case
+	mixed_result, mixed_ok := check_source(t, &mixed, "package main\nmain :: proc() {\n\tassert(condition = true, \"x\");\n}\n")
+	if !mixed_ok {
+		return
+	}
+	testing.expect_value(t, mixed_result.error, Check_Error.None)
+	testing.expect_value(t, mixed_result.diagnostics, 1)
+	testing.expect_value(t, mixed.messages[0].code, "SEM015")
+	testing.expect_value(t, mixed.messages[0].message, "Non-named parameter is not allowed to follow named parameter i.e. 'field = value' in a procedure call")
+	testing.expect_value(t, mixed.messages[0].primary.start, u64(56))
+	testing.expect_value(t, mixed.messages[0].primary.end, u64(59))
+	unknown: check_case
+	unknown_result, unknown_ok := check_source(t, &unknown, "package main\nmain :: proc() {\n\tpanic(\"e\", foo = 1);\n}\n")
+	if !unknown_ok {
+		return
+	}
+	testing.expect_value(t, unknown_result.error, Check_Error.None)
+	testing.expect_value(t, unknown_result.diagnostics, 1)
+	testing.expect_value(t, unknown.messages[0].code, "SEM015")
+	testing.expect_value(t, unknown.messages[0].message, "No parameter named 'foo' for this procedure type")
+	testing.expect_value(t, unknown.messages[0].primary.start, u64(42))
+	testing.expect_value(t, unknown.messages[0].primary.end, u64(49))
+	duplicate: check_case
+	duplicate_result, duplicate_ok := check_source(t, &duplicate, "package main\nmain :: proc() {\n\tassert(condition = true, condition = false);\n}\n")
+	if !duplicate_ok {
+		return
+	}
+	testing.expect_value(t, duplicate_result.error, Check_Error.None)
+	testing.expect_value(t, duplicate_result.diagnostics, 1)
+	testing.expect_value(t, duplicate.messages[0].code, "SEM015")
+	testing.expect_value(t, duplicate.messages[0].message, "Duplicate parameter 'condition' in procedure call")
+	testing.expect_value(t, duplicate.messages[0].primary.start, u64(56))
+	testing.expect_value(t, duplicate.messages[0].primary.end, u64(73))
+}
+
+@(test)
+body_assertion_diverges :: proc(t: ^testing.T) {
+	after_panic: check_case
+	after_panic_result, after_panic_ok := check_source(t, &after_panic, "package main\nmain :: proc() {\n\tpanic(\"e\");\n\t_ = 1;\n}\n")
+	if !after_panic_ok {
+		return
+	}
+	testing.expect_value(t, after_panic_result.error, Check_Error.None)
+	testing.expect_value(t, after_panic_result.diagnostics, 1)
+	testing.expect_value(t, after_panic.messages[0].code, "SEM026")
+	testing.expect_value(t, after_panic.messages[0].message, "Statements after a diverging procedure call are never executed")
+	testing.expect_value(t, after_panic.messages[0].primary.start, u64(31))
+	testing.expect_value(t, after_panic.messages[0].primary.end, u64(41))
+	// A diverging call completes a valued procedure, so no
+	// missing-return finding follows.
+	completed: check_case
+	completed_result, completed_ok := check_source(t, &completed, "package main\nfoo :: proc() -> int {\n\tunreachable();\n}\nmain :: proc() {\n\t_ = foo();\n}\n")
+	if !completed_ok {
+		return
+	}
+	testing.expect_value(t, completed_result.error, Check_Error.None)
+	testing.expect_value(t, completed_result.diagnostics, 0)
+	// `assert` never diverges: following statements stay clean.
+	soft: check_case
+	soft_result, soft_ok := check_source(t, &soft, "package main\nmain :: proc() {\n\tassert(false);\n\t_ = 1;\n}\n")
+	if !soft_ok {
+		return
+	}
+	testing.expect_value(t, soft_result.error, Check_Error.None)
+	testing.expect_value(t, soft_result.diagnostics, 0)
+	// Value positions take the no-value shape with the full call
+	// spelling instead of diverging.
+	valued: check_case
+	valued_result, valued_ok := check_source(t, &valued, "package main\nmain :: proc() {\n\tx := panic(\"e\");\n\t_ = x;\n}\n")
+	if !valued_ok {
+		return
+	}
+	testing.expect_value(t, valued_result.error, Check_Error.None)
+	testing.expect_value(t, valued_result.diagnostics, 1)
+	testing.expect_value(t, valued.messages[0].code, "SEM015")
+	testing.expect_value(t, valued.messages[0].message, "'panic(\"e\")' call does not return a value and cannot be used as a value")
+	testing.expect_value(t, valued.messages[0].primary.start, u64(36))
+	testing.expect_value(t, valued.messages[0].primary.end, u64(46))
+}
+
+@(test)
+body_assertion_or_else :: proc(t: ^testing.T) {
+	// `or_else` fallbacks check through the assertion builtins:
+	// an erroneous `panic()` poisons like any other fallback.
+	missing: check_case
+	missing_result, missing_ok := check_source(t, &missing, "package main\nf :: proc() -> (int, bool) {\n\treturn 1, false;\n}\nmain :: proc() {\n\tx := f() or_else panic();\n\t_ = x;\n}\n")
+	if !missing_ok {
+		return
+	}
+	testing.expect_value(t, missing_result.error, Check_Error.None)
+	testing.expect_value(t, missing_result.diagnostics, 1)
+	testing.expect_value(t, missing.messages[0].message, "Parameter 'message' of type 'string' is missing in procedure call")
+	testing.expect_value(t, missing.messages[0].primary.start, u64(97))
+	testing.expect_value(t, missing.messages[0].primary.end, u64(104))
+	// A clean diverging fallback answers the first result type
+	// in value position.
+	clean: check_case
+	clean_result, clean_ok := check_source(t, &clean, "package main\nf :: proc() -> (int, bool) {\n\treturn 1, false;\n}\nmain :: proc() {\n\tx := f() or_else panic(\"e\");\n\t_ = x;\n}\n")
+	if !clean_ok {
+		return
+	}
+	testing.expect_value(t, clean_result.error, Check_Error.None)
+	testing.expect_value(t, clean_result.diagnostics, 0)
+	// Pair-operand forms still report unused in statement
+	// position, even when the fallback diverges.
+	unused: check_case
+	unused_result, unused_ok := check_source(t, &unused, "package main\nf :: proc() -> (int, bool) {\n\treturn 1, false;\n}\nmain :: proc() {\n\tf() or_else panic(\"e\");\n}\n")
+	if !unused_ok {
+		return
+	}
+	testing.expect_value(t, unused_result.error, Check_Error.None)
+	testing.expect_value(t, unused_result.diagnostics, 1)
+	testing.expect_value(t, unused.messages[0].message, "Expression is not used: 'f() or_else panic(\"e\")'")
+	testing.expect_value(t, unused.messages[0].primary.start, u64(80))
+	testing.expect_value(t, unused.messages[0].primary.end, u64(102))
+	// Deferred pair forms report unused the same way, while
+	// lone boolean operands conclude quietly.
+	deferred: check_case
+	deferred_result, deferred_ok := check_source(t, &deferred, "package main\nf :: proc() -> (int, bool) {\n\treturn 1, false;\n}\nmain :: proc() {\n\tdefer f() or_else unreachable();\n}\n")
+	if !deferred_ok {
+		return
+	}
+	testing.expect_value(t, deferred_result.error, Check_Error.None)
+	testing.expect_value(t, deferred_result.diagnostics, 1)
+	testing.expect_value(t, deferred.messages[0].message, "Expression is not used: 'f() or_else unreachable()'")
+	bool_quiet: check_case
+	bool_quiet_result, bool_quiet_ok := check_source(t, &bool_quiet, "package main\nmain :: proc() {\n\tok := false;\n\t_ = ok;\n\tdefer ok or_else panic(\"e\");\n}\n")
+	if !bool_quiet_ok {
+		return
+	}
+	testing.expect_value(t, bool_quiet_result.error, Check_Error.None)
+	testing.expect_value(t, bool_quiet_result.diagnostics, 0)
+}
+
+@(test)
 body_convert_distinct_base_clean :: proc(t: ^testing.T) {
 	c: check_case
 	result, ok := check_source(t, &c, "package main\nD :: distinct string\nmain :: proc() {\n\td: D\n\t_ = string(d);\n}\n")

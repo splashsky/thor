@@ -2978,9 +2978,14 @@ check_generic_call :: proc(state: ^Check_State, node: syntax.Node, id: syntax.No
 	}
 	found, lookup_error := semantic.lookup_name(state.artifact, state.scope, text)
 	if lookup_error == .Unresolved || (lookup_error == .None && found == 0) {
-		// A missed callee spelling a builtin type converts its
-		// single argument through the shared cast checker; anything
-		// else reports through the ordinary use entry below.
+		// The assertion builtins never declare: with no shadowing
+		// declaration in scope they check through their own
+		// checker, which mints hidden procedure types with the
+		// reference signatures. Anything else spelling a builtin
+		// type converts through the shared cast checker.
+		if text == "assert" || text == "panic" || text == "unreachable" {
+			return check_assertion_call(state, node, id, text, scratch)
+		}
 		resolver := Resolver{artifact = state.artifact}
 		if builtin, builtin_ok := resolve_builtin(&resolver, text); builtin_ok {
 			return check_conversion_call(state, node, id, builtin, scratch)
@@ -3441,6 +3446,344 @@ check_typeid_of_call :: proc(state: ^Check_State, node: syntax.Node, id: syntax.
 		return {ok = false}
 	}
 	return Check_Value{operand = {type = typeid_type}, spelling = call_text, ok = true}
+}
+
+// Maximum positional arguments each assertion builtin accepts:
+// `condition, message, loc` for assert, `message, loc` for panic,
+// and none for unreachable. Overflow renders the reference range
+// (`1..=3`, `1..=2`) or the bare zero for unreachable, which omits
+// the `arguments` word ordinary calls keep.
+@(private="package", require_results)
+assertion_max_args :: proc(name: string) -> int {
+	switch name {
+	case "assert":
+		return 3
+	case "panic":
+		return 2
+	}
+	return 0
+}
+
+// Mints one hidden parameter scope with the named, typed
+// parameters: entries at and past `defaults_from` record an empty
+// default, so calls may omit them. Artifact failures latch on the
+// state error.
+@(private="package")
+check_mint_assertion_params :: proc(state: ^Check_State, hidden: semantic.Scope_ID, names: []string, types: []semantic.Type_ID, defaults_from: int) -> (semantic.Scope_ID, bool) {
+	params, params_error := semantic.artifact_scope(state.artifact, hidden, .Block)
+	if params_error != .None || params == 0 {
+		state.error = .Artifact_Failure
+		return 0, false
+	}
+	point := source.Span{}
+	for i in 0..<len(names) {
+		symbol, symbol_error := semantic.artifact_symbol(state.artifact, names[i], params, .Variable, types[i], false, point)
+		if symbol_error != .None || symbol == 0 {
+			state.error = .Artifact_Failure
+			return 0, false
+		}
+		if i >= defaults_from {
+			if default_error := semantic.artifact_param_default(state.artifact, symbol, 0, ""); default_error != .None {
+				state.error = .Artifact_Failure
+				return 0, false
+			}
+		}
+	}
+	return params, true
+}
+
+// Mints the hidden `assert`, `panic`, and `unreachable` procedure
+// types on first use: void results with recorded defaults for the
+// optional parameters, cached in the check state. The boolean and
+// string goals come from the semantic vocabulary; the location
+// goal is a hidden empty struct whose spelling the call passes
+// explicitly as `Source_Code_Location`, so only identical types
+// (unreachable from file scope today) could ever fit. Scopes nest
+// under the minting scope, so user lookup never sees them.
+// Artifact failures latch on the state error.
+@(private="package")
+check_mint_assertion_procs :: proc(state: ^Check_State) -> bool {
+	if state.assert_builtin != 0 && state.panic_builtin != 0 && state.unreachable_builtin != 0 {
+		return true
+	}
+	boolean, boolean_error := semantic.artifact_type(state.artifact, .Boolean)
+	if boolean_error != .None || boolean == 0 {
+		state.error = .Artifact_Failure
+		return false
+	}
+	string_type, string_error := semantic.artifact_type(state.artifact, .String)
+	if string_error != .None || string_type == 0 {
+		state.error = .Artifact_Failure
+		return false
+	}
+	hidden, hidden_error := semantic.artifact_scope(state.artifact, state.scope, .Block)
+	if hidden_error != .None || hidden == 0 {
+		state.error = .Artifact_Failure
+		return false
+	}
+	loc_members, loc_members_error := semantic.artifact_scope(state.artifact, hidden, .Block)
+	if loc_members_error != .None || loc_members == 0 {
+		state.error = .Artifact_Failure
+		return false
+	}
+	location, location_error := semantic.artifact_struct(state.artifact, loc_members)
+	if location_error != .None || location == 0 {
+		state.error = .Artifact_Failure
+		return false
+	}
+	results, results_error := semantic.artifact_scope(state.artifact, hidden, .Block)
+	if results_error != .None || results == 0 {
+		state.error = .Artifact_Failure
+		return false
+	}
+	assert_names := [?]string{"condition", "message", "loc"}
+	assert_types := [?]semantic.Type_ID{boolean, string_type, location}
+	assert_params, assert_params_ok := check_mint_assertion_params(state, hidden, assert_names[:], assert_types[:], 1)
+	if !assert_params_ok {
+		return false
+	}
+	assert_proc, assert_error := semantic.artifact_proc(state.artifact, assert_params, results, "odin")
+	if assert_error != .None || assert_proc == 0 {
+		state.error = .Artifact_Failure
+		return false
+	}
+	panic_names := [?]string{"message", "loc"}
+	panic_types := [?]semantic.Type_ID{string_type, location}
+	panic_params, panic_params_ok := check_mint_assertion_params(state, hidden, panic_names[:], panic_types[:], 1)
+	if !panic_params_ok {
+		return false
+	}
+	panic_proc, panic_error := semantic.artifact_proc(state.artifact, panic_params, results, "odin")
+	if panic_error != .None || panic_proc == 0 {
+		state.error = .Artifact_Failure
+		return false
+	}
+	unreachable_params, unreachable_params_error := semantic.artifact_scope(state.artifact, hidden, .Block)
+	if unreachable_params_error != .None || unreachable_params == 0 {
+		state.error = .Artifact_Failure
+		return false
+	}
+	unreachable_proc, unreachable_error := semantic.artifact_proc(state.artifact, unreachable_params, results, "odin")
+	if unreachable_error != .None || unreachable_proc == 0 {
+		state.error = .Artifact_Failure
+		return false
+	}
+	state.assert_builtin = assert_proc
+	state.panic_builtin = panic_proc
+	state.unreachable_builtin = unreachable_proc
+	return true
+}
+
+// Reports one assertion-builtin arity violation at the closing
+// parenthesis point: the reference range for assert and panic, the
+// bare zero without the `arguments` word for unreachable.
+@(private="package")
+check_report_assertion_arity :: proc(state: ^Check_State, point: source.Span, name: string, got: int) -> bool {
+	digits: [20]u8
+	count, count_ok := check_proc_digits(u64(got), digits[:])
+	if !count_ok {
+		return false
+	}
+	if name == "unreachable" {
+		head, head_ok := check_pool_compose(state, "Too many arguments for '", name, "', expected ")
+		if !head_ok {
+			return false
+		}
+		middle, middle_ok := check_pool_compose(state, head, "0", ", got ")
+		if !middle_ok {
+			return false
+		}
+		full, full_ok := check_pool_compose(state, middle, count, "")
+		if !full_ok {
+			return false
+		}
+		return check_report(state, point, "SEM015", full)
+	}
+	range_text := "1..=3"
+	if name == "panic" {
+		range_text = "1..=2"
+	}
+	head, head_ok := check_pool_compose(state, "Too many arguments for '", name, "', expected ")
+	if !head_ok {
+		return false
+	}
+	middle, middle_ok := check_pool_compose(state, head, range_text, " arguments, got ")
+	if !middle_ok {
+		return false
+	}
+	full, full_ok := check_pool_compose(state, middle, count, "")
+	if !full_ok {
+		return false
+	}
+	return check_report(state, point, "SEM015", full)
+}
+
+// Checks one `assert`, `panic`, or `unreachable` call against the
+// reference builtin signatures: `assert(condition, message, loc)`
+// and `panic(message, loc)` with defaults for everything past the
+// first parameter, and no parameters for `unreachable`. The caller
+// already confirmed no shadowing declaration. A positional argument
+// after a named one reports the mixture shape without evaluating
+// anything; overflow reports the builtin range shape before
+// arguments evaluate for their own findings, then concludes without
+// conversions; `unreachable` with any arguments reports the
+// result-use shape plus the bare-zero arity without evaluating
+// either. Everything else evaluates through the shared argument
+// expansion and checks through `check_call` against the minted
+// procedure type with the `Source_Code_Location` goal spelling, so
+// missing, unknown, duplicate, and conversion findings match the
+// ordinary call shapes. Void answers carry the callee type for the
+// value-use path; clean `panic` and `unreachable` calls also mark
+// divergence for statement position.
+@(private="package")
+check_assertion_call :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node_ID, name: string, scratch: mem.Allocator) -> Check_Value {
+	nodes := state.active
+	kids: [4]syntax.Node_ID
+	count := check_children(nodes, id, kids[:])
+	if count < 1 || count > 2 {
+		return {ok = false}
+	}
+	arguments: [GENERIC_CALL_ARGS]syntax.Node_ID
+	argument_count := 0
+	if count == 2 {
+		list, list_ok := check_at(nodes, kids[1])
+		if !list_ok || list.kind != .Argument_List {
+			return {ok = false}
+		}
+		argument_count = check_children(nodes, kids[1], arguments[:])
+		if argument_count < 0 || argument_count > GENERIC_CALL_ARGS {
+			return {ok = false}
+		}
+	}
+	call_text, call_ok := check_node_text(state, node)
+	if !call_ok {
+		return {ok = false}
+	}
+	max_args := assertion_max_args(name)
+	seen_named := false
+	positionals := 0
+	for i in 0..<argument_count {
+		arg_name := ""
+		target: syntax.Node_ID
+		if !generic_read_argument(state, nodes, arguments[i], &arg_name, &target) {
+			return {ok = false}
+		}
+		if len(arg_name) != 0 {
+			seen_named = true
+			continue
+		}
+		if seen_named {
+			arg_node, arg_ok := check_at(nodes, arguments[i])
+			if !arg_ok {
+				return {ok = false}
+			}
+			if !check_report(state, arg_node.span, "SEM015", "Non-named parameter is not allowed to follow named parameter i.e. 'field = value' in a procedure call") {
+				return {ok = false}
+			}
+			return Check_Value{spelling = call_text, poisoned = true, ok = true}
+		}
+		positionals += 1
+	}
+	if name == "unreachable" && argument_count > 0 {
+		required, required_ok := check_pool_compose(state, "'", name, "' requires that its results must be handled")
+		if !required_ok {
+			return {ok = false}
+		}
+		if !check_report(state, node.span, ATTR_SEM, required) {
+			return {ok = false}
+		}
+		if node.span.end == 0 {
+			return {ok = false}
+		}
+		point := source.Span{node.span.file, node.span.end - 1, node.span.end - 1}
+		if !check_report_assertion_arity(state, point, name, argument_count) {
+			return {ok = false}
+		}
+		return Check_Value{spelling = call_text, poisoned = true, ok = true}
+	}
+	if positionals > max_args {
+		// Overflow shapes evaluate arguments for their own
+		// findings after reporting, then conclude without
+		// conversions; the span covers the whole call like
+		// ordinary calls. (`unreachable` with arguments exits
+		// through the result-use path above, which keeps its
+		// own closing-paren arity span.)
+		if !check_report_assertion_arity(state, node.span, name, positionals) {
+			return {ok = false}
+		}
+		expanded, args_outcome := check_expand_call_args(state, nodes, arguments[:argument_count], scratch)
+		defer if expanded != nil {
+			delete(expanded, state.allocator)
+		}
+		switch args_outcome {
+		case .Deferred:
+			return {deferred = true, ok = true}
+		case .Skipped:
+			return {ok = false}
+		case .Ready:
+		}
+		return Check_Value{spelling = call_text, poisoned = true, ok = true}
+	}
+	expanded, args_outcome := check_expand_call_args(state, nodes, arguments[:argument_count], scratch)
+	defer if expanded != nil {
+		delete(expanded, state.allocator)
+	}
+	switch args_outcome {
+	case .Deferred:
+		return {deferred = true, ok = true}
+	case .Skipped:
+		return {ok = false}
+	case .Ready:
+	}
+	// Multi-result arguments fan out during expansion, so a call
+	// that fits syntactically can still overflow once expanded;
+	// like syntactic overflow it reports the range shape without
+	// conversions. (`unreachable` with arguments already exited
+	// through the result-use path, which counts syntactically.)
+	if name != "unreachable" {
+		fanned := 0
+		for arg in expanded {
+			if arg.name == "" {
+				fanned += 1
+			}
+		}
+		if fanned > max_args {
+			if !check_report_assertion_arity(state, node.span, name, fanned) {
+				return {ok = false}
+			}
+			return Check_Value{spelling = call_text, poisoned = true, ok = true}
+		}
+	}
+	if !check_mint_assertion_procs(state) {
+		return {ok = false}
+	}
+	proc_type: semantic.Type_ID
+	spellings: []string
+	switch name {
+	case "assert":
+		proc_type = state.assert_builtin
+		spellings = []string{"", "", "Source_Code_Location"}
+	case "panic":
+		proc_type = state.panic_builtin
+		spellings = []string{"", "Source_Code_Location"}
+	case:
+		proc_type = state.unreachable_builtin
+		spellings = {}
+	}
+	_, answer_diagnostics, answer_error := semantic.check_call(state.artifact, proc_type, name, expanded, node.span, spellings, state.description, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	if answer_error == .Exhausted {
+		state.error = .Capacity
+		return {ok = false}
+	}
+	failed := answer_error != .None || check_error_reported(state, answer_diagnostics)
+	if !check_drain(state, answer_diagnostics) {
+		return {ok = false}
+	}
+	if failed {
+		return Check_Value{spelling = call_text, poisoned = true, ok = true, call_proc = proc_type}
+	}
+	diverging := name == "panic" || name == "unreachable"
+	return Check_Value{spelling = call_text, ok = true, call_proc = proc_type, diverging = diverging}
 }
 
 // Gates one indirect call's callee expression: void and

@@ -660,8 +660,10 @@ with every case completing; only procedures with no results
 are exempt. Body-completion violations report `SEM023`. Body
 checking borrows the driver's statement tree for the call and
 retains nothing. Statements after a `return`, `break`, or
-`continue` report separately with the diverging keyword;
-unreachable violations report `SEM026`.
+`continue` report separately with the diverging keyword, as do
+statements after a diverging builtin call (`panic` or
+`unreachable` completing `Diverge`); unreachable violations report
+`SEM026`.
 
 Allowed dependencies are defined in `config/architecture.json`. Public additions
 must update this contract, declare allocation and lifetime rules, and include

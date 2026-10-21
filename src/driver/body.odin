@@ -84,6 +84,11 @@ Body_Walker :: struct {
 	// Diverging keyword for the unreachable diagnostic: break or
 	// continue from branches, anything else means return.
 	diverge_branch: semantic.Branch_Kind,
+	// A clean `panic` or `unreachable` statement diverged the walk:
+	// the follow-on diagnostic names the diverging call instead
+	// of a return or branch keyword. Saved and restored with the
+	// divergence above.
+	diverge_call: bool,
 	dead:     bool,
 	loops:    int,
 	switches: int,
@@ -1778,7 +1783,10 @@ body_walk_single :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax
 		}
 	case .Expression_Statement:
 		if params_ok {
-			body_check_expr(walker, active, id)
+			if body_check_expr(walker, active, id) {
+				kind = .Diverge
+				body_note_diverge_call(walker, node.span)
+			}
 		}
 	case .Defer_Statement:
 		if params_ok {
@@ -1967,10 +1975,32 @@ body_note_diverged :: proc(walker: ^Body_Walker, span: source.Span, kind: semant
 	walker.diverge_branch = kind
 }
 
+// Notes one diverged path through a clean `panic` or
+// `unreachable` statement: later statements report the
+// diverging-call shape instead of the return shape, and the
+// statement completes like a return. Calls inside defers never
+// arrive here, so deferred divergence stays silent.
+body_note_diverge_call :: proc(walker: ^Body_Walker, span: source.Span) {
+	walker.diverged = true
+	walker.diverger = span
+	walker.diverge_branch = .Invalid
+	walker.diverge_call = true
+}
+
 // Reports statements after the diverged return or branch. Earlier
 // findings never suppress it.
 body_report_unreachable :: proc(walker: ^Body_Walker) {
 	state := walker.state
+	if walker.diverge_call {
+		found, unreachable_error := semantic.check_diverging_call(walker.diverger, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if !body_fold_report(walker, found, unreachable_error) {
+			return
+		}
+		if !check_drain(state, found) {
+			return
+		}
+		return
+	}
 	if walker.diverge_branch == .Break || walker.diverge_branch == .Continue {
 		found, unreachable_error := semantic.check_unreachable_branch(walker.diverge_branch, walker.diverger, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
 		if !body_fold_report(walker, found, unreachable_error) {
@@ -3162,44 +3192,50 @@ body_check_assign :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 	}
 }
 
-// Checks one expression statement for findings, discarding the value.
-body_check_expr :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.Node_ID) {
+// Checks one expression statement for findings, discarding the
+// value. Answers whether a clean diverging builtin call (`panic`
+// or `unreachable`) evaluated at the top level: only the
+// statement-position caller acts on it, while conditions,
+// initializers, and every other value position ignore it and
+// take the ordinary void-use path instead.
+body_check_expr :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.Node_ID) -> bool {
 	state := walker.state
 	kids: [BODY_KIDS]syntax.Node_ID
 	count := body_child_ids(active, id, kids[:])
 	if count < 0 {
-		return
+		return false
 	}
 	values: [BODY_KIDS]syntax.Node_ID
 	value_count := 0
 	for i := 0; i < count; i += 1 {
 		child, child_ok := check_at(active, kids[i])
 		if !child_ok {
-			return
+			return false
 		}
 		if child.kind == .Operator {
-			return
+			return false
 		}
 		items: [BODY_KIDS]syntax.Node_ID
 		item_count := body_expr_ids(active, kids[i], items[:])
 		if item_count <= 0 {
-			return
+			return false
 		}
 		for j := 0; j < item_count; j += 1 {
 			if value_count >= BODY_KIDS {
-				return
+				return false
 			}
 			values[value_count] = items[j]
 			value_count += 1
 		}
 	}
+	diverged := false
 	for i := 0; i < value_count; i += 1 {
 		// Statement-position `or_else` on lone boolean/pointer
 		// operands takes the statement form and concludes here.
 		if body_is_or_else(active, values[i]) {
 			form := body_check_or_else_statement(walker, active, values[i])
 			if state.error != .None || walker.deferred {
-				return
+				return false
 			}
 			if form != .Other {
 				continue
@@ -3207,7 +3243,10 @@ body_check_expr :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.
 		}
 		value := check_eval(state, values[i], walker.scratch)
 		if !body_fold_value(walker, value) {
-			return
+			return false
+		}
+		if value.diverging && !body_is_or_else(active, values[i]) {
+			diverged = true
 		}
 		// Result-use policy: bare calls to @(require_results)
 		// procedures report at the call; deprecated calls warn.
@@ -3241,32 +3280,35 @@ body_check_expr :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.
 			before := state.msg_used
 			check_attr_call_site(state, active, call, call_node.span)
 			if state.error != .None {
-				return
+				return false
 			}
 			if state.msg_used > before {
 				walker.reported = true
 			}
 		}
-		// Statement-position `or_else` must use its value, unless
-		// the fallback diverges.
-		if body_is_or_else(active, values[i]) && value.operand.type != 0 && !value.or_void_fallback {
+		// Statement-position `or_else` must use its value, even
+		// when the fallback diverges: pair-operand forms always
+		// report unused, while lone boolean/pointer operands took
+		// the quiet statement form above and never arrive here.
+		if body_is_or_else(active, values[i]) && value.operand.type != 0 {
 			target, target_ok := check_at(active, values[i])
 			if !target_ok {
-				return
+				return false
 			}
 			spelling, spelling_ok := check_node_text(state, target)
 			if !spelling_ok {
-				return
+				return false
 			}
 			found, unused_error := semantic.check_or_else_unused(target.span, spelling, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
 			if !body_fold_report(walker, found, unused_error) {
-				return
+				return false
 			}
 			if !check_drain(state, found) {
-				return
+				return false
 			}
 		}
 	}
+	return diverged
 }
 
 // Checks one defer statement: declarations never defer; calls and
@@ -3456,14 +3498,10 @@ body_check_deferred_value :: proc(walker: ^Body_Walker, active: []syntax.Node, d
 	}
 	spelling := ""
 	span := source.Span{}
-	or_void := false
 	for i := 0; i < value_count; i += 1 {
 		value := check_eval(state, values[i], walker.scratch)
 		if !body_fold_value(walker, value) {
 			return
-		}
-		if body_is_or_else(active, values[i]) && value.or_void_fallback {
-			or_void = true
 		}
 		target, target_ok := check_at(active, values[i])
 		if !target_ok {
@@ -3478,10 +3516,9 @@ body_check_deferred_value :: proc(walker: ^Body_Walker, active: []syntax.Node, d
 			span = target.span
 		}
 	}
-	// A diverging void-call fallback leaves no value to use.
-	if value_count == 1 && or_void {
-		return
-	}
+	// Lone boolean/pointer `or_else` operands concluded quietly
+	// through the statement form above; every other deferred
+	// value reports unused, even when the fallback diverges.
 	found, defer_error := semantic.check_defer(true, spelling, span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
 	if !body_fold_report(walker, found, defer_error) {
 		return
@@ -3642,8 +3679,10 @@ body_walk_branch :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax
 	saved_diverged := walker.diverged
 	saved_diverger := walker.diverger
 	saved_branch := walker.diverge_branch
+	saved_call := walker.diverge_call
 	saved_dead := walker.dead
 	walker.diverged = false
+	walker.diverge_call = false
 	walker.dead = false
 	defer {
 		if !leak {
@@ -3656,6 +3695,7 @@ body_walk_branch :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax
 		walker.diverged = saved_diverged
 		walker.diverger = saved_diverger
 		walker.diverge_branch = saved_branch
+		walker.diverge_call = saved_call
 		walker.dead = saved_dead
 	}
 	if !leak {
@@ -5296,10 +5336,12 @@ body_walk_case :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.N
 	saved_diverged := walker.diverged
 	saved_diverger := walker.diverger
 	saved_branch := walker.diverge_branch
+	saved_call := walker.diverge_call
 	saved_dead := walker.dead
 	saved_switches := walker.switches
 	saved_or_switches := state.or_switches
 	walker.diverged = false
+	walker.diverge_call = false
 	walker.dead = false
 	walker.switches += 1
 	state.or_switches += 1
@@ -5312,6 +5354,7 @@ body_walk_case :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.N
 		walker.diverged = saved_diverged
 		walker.diverger = saved_diverger
 		walker.diverge_branch = saved_branch
+		walker.diverge_call = saved_call
 		walker.dead = saved_dead
 		walker.switches = saved_switches
 		state.or_switches = saved_or_switches
