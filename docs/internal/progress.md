@@ -17,10 +17,10 @@ the repository never forwards compilation to the reference as an implementation.
 
 ## Current status
 
-- HEAD: reflection queries `type_info_of` (22 corpus
-  regressions; hidden dispatch with `SEM013` query shapes,
-  hidden `^Type_Info` answers, `SEM032` bare-use result-use;
-  22 fixed, 0 regressed).
+- HEAD: `any` conversion acceptance (22 corpus regressions;
+  `convert_argument` fits `any` goals in every conversion
+  position, `check_cast` answers `any` goals, compound keeps
+  operator shapes; 22 fixed, 0 regressed).
 - Reference: `dev-2026-10-nightly:84bc3fc`.
 - Gates: `python tools/check.py` green; `python tools/corpus.py reference`
   1672/1672; `compare` blocked pre-existing (candidate has no `version`

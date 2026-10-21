@@ -97,7 +97,8 @@ procedure groups (`call-checking.md`, `SEM015`/`SEM030`), declarations
 `SEM017`), returns (`return-checking.md`, `SEM018`), conditions/loops/switches/
 branches/defer/completion (`statement-checking.md`, `body-checking.md`,
 `SEM019`–`SEM023`/`SEM026`), composites (`SEM027`), enums/unions/distinct/nil/
-casts/conversions (`SEM004`–`SEM008`, `SEM024`, `SEM028`/`SEM029`/`SEM031`), and
+casts/conversions (`SEM004`–`SEM008`, `SEM024`, `SEM028`/`SEM029`/`SEM031`,
+`any` acceptance (`any-conversion.md`)), and
 polymorphism/instantiation (`polymorphism-checking.md`). Each slice landed with
 reference probes, focused tests, corpus regressions, and a HEAD-baseline exit
 differential; open deltas are tracked in their topic note.

@@ -24759,6 +24759,254 @@
         "column": 6
       },
       "diagnostic_severity": "error"
+    },
+    {
+      "id": "any_declare_int_accept",
+      "category": "conversion",
+      "path": "cases/any_declare_int_accept",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "any_declare_string_accept",
+      "category": "conversion",
+      "path": "cases/any_declare_string_accept",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "any_declare_float_accept",
+      "category": "conversion",
+      "path": "cases/any_declare_float_accept",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "any_declare_bool_accept",
+      "category": "conversion",
+      "path": "cases/any_declare_bool_accept",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "any_declare_typed_accept",
+      "category": "conversion",
+      "path": "cases/any_declare_typed_accept",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "any_declare_const_accept",
+      "category": "conversion",
+      "path": "cases/any_declare_const_accept",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "any_from_any_accept",
+      "category": "conversion",
+      "path": "cases/any_from_any_accept",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "any_infer_accept",
+      "category": "conversion",
+      "path": "cases/any_infer_accept",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "any_assign_accept",
+      "category": "conversion",
+      "path": "cases/any_assign_accept",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "any_call_accept",
+      "category": "conversion",
+      "path": "cases/any_call_accept",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "any_return_accept",
+      "category": "conversion",
+      "path": "cases/any_return_accept",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "any_cast_accept",
+      "category": "conversion",
+      "path": "cases/any_cast_accept",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "any_cast_nil_accept",
+      "category": "conversion",
+      "path": "cases/any_cast_nil_accept",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "any_default_accept",
+      "category": "conversion",
+      "path": "cases/any_default_accept",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "any_compound_untyped_reject",
+      "category": "conversion_rejection",
+      "path": "cases/any_compound_untyped_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert '1' to 'any' from 'untyped integer', got 1",
+      "diagnostic_position": {
+        "offset": 48,
+        "line": 4,
+        "column": 7
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "any_compound_nil_reject",
+      "category": "conversion_rejection",
+      "path": "cases/any_compound_nil_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Mismatched types in binary expression 'x += nil' : 'any' vs 'untyped nil'",
+      "diagnostic_position": {
+        "offset": 45,
+        "line": 4,
+        "column": 4
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "any_compound_typed_reject",
+      "category": "conversion_rejection",
+      "path": "cases/any_compound_typed_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Mismatched types in binary expression 'x += n' : 'any' vs 'int'",
+      "diagnostic_position": {
+        "offset": 53,
+        "line": 5,
+        "column": 4
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "any_compound_any_reject",
+      "category": "conversion_rejection",
+      "path": "cases/any_compound_any_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Operator '+=' is only allowed with numeric expressions",
+      "diagnostic_position": {
+        "offset": 57,
+        "line": 5,
+        "column": 4
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "any_to_int_reject",
+      "category": "conversion_rejection",
+      "path": "cases/any_to_int_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot assign value 'x' of type 'any' to 'int' in a variable declaration",
+      "diagnostic_position": {
+        "offset": 52,
+        "line": 4,
+        "column": 11
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "any_call_int_reject",
+      "category": "conversion_rejection",
+      "path": "cases/any_call_int_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot assign value 'x' of type 'any' to 'int' in a procedure argument",
+      "diagnostic_position": {
+        "offset": 77,
+        "line": 5,
+        "column": 6
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "any_arith_reject",
+      "category": "conversion_rejection",
+      "path": "cases/any_arith_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert '1' to 'any' from 'untyped integer', got 1",
+      "diagnostic_position": {
+        "offset": 52,
+        "line": 4,
+        "column": 11
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "any_cond_reject",
+      "category": "conversion_rejection",
+      "path": "cases/any_cond_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Non-boolean condition in 'if' statement",
+      "diagnostic_position": {
+        "offset": 49,
+        "line": 4,
+        "column": 5
+      },
+      "diagnostic_severity": "error"
     }
   ]
 }
