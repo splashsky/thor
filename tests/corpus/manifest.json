@@ -23436,6 +23436,444 @@
       "mode": "check",
       "compile_exit": 0,
       "flags": []
+    },
+    {
+      "id": "len_string_accept",
+      "category": "length_query",
+      "path": "cases/len_string_accept",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "len_array_accept",
+      "category": "length_query",
+      "path": "cases/len_array_accept",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "len_const_accept",
+      "category": "length_query",
+      "path": "cases/len_const_accept",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "cap_array_accept",
+      "category": "length_query",
+      "path": "cases/cap_array_accept",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "len_map_accept",
+      "category": "length_query",
+      "path": "cases/len_map_accept",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "len_shadow_accept",
+      "category": "length_query",
+      "path": "cases/len_shadow_accept",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "len_distinct_accept",
+      "category": "length_query",
+      "path": "cases/len_distinct_accept",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "len_ptr_accept",
+      "category": "length_query",
+      "path": "cases/len_ptr_accept",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "len_arity_few",
+      "category": "length_query_rejection",
+      "path": "cases/len_arity_few",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Too few arguments for 'len', expected 1, got 0",
+      "diagnostic_position": {
+        "offset": 40,
+        "line": 3,
+        "column": 11
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "len_arity_many",
+      "category": "length_query_rejection",
+      "path": "cases/len_arity_many",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Too many arguments for 'len', expected 1, got 2",
+      "diagnostic_position": {
+        "offset": 55,
+        "line": 4,
+        "column": 15
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "len_named",
+      "category": "length_query_rejection",
+      "path": "cases/len_named",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'field = value' calling is not allowed on built-in procedures",
+      "diagnostic_position": {
+        "offset": 36,
+        "line": 3,
+        "column": 7
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "len_mixed",
+      "category": "length_query_rejection",
+      "path": "cases/len_mixed",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Mixture of 'field = value' and value elements in a builtin call is not allowed",
+      "diagnostic_position": {
+        "offset": 54,
+        "line": 4,
+        "column": 14
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "len_mixed_multi",
+      "category": "length_query_rejection",
+      "path": "cases/len_mixed_multi",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Mixture of 'field = value' and value elements in a builtin call is not allowed",
+      "diagnostic_position": {
+        "offset": 58,
+        "line": 4,
+        "column": 18
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "len_untyped",
+      "category": "length_query_rejection",
+      "path": "cases/len_untyped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'len' is not supported for 'untyped integer'",
+      "diagnostic_position": {
+        "offset": 36,
+        "line": 3,
+        "column": 7
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "len_rune",
+      "category": "length_query_rejection",
+      "path": "cases/len_rune",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'len' is not supported for 'untyped rune'",
+      "diagnostic_position": {
+        "offset": 36,
+        "line": 3,
+        "column": 7
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "len_nil",
+      "category": "length_query_rejection",
+      "path": "cases/len_nil",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'len' is not supported for 'untyped nil'",
+      "diagnostic_position": {
+        "offset": 36,
+        "line": 3,
+        "column": 7
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "len_type_arg",
+      "category": "length_query_rejection",
+      "path": "cases/len_type_arg",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'len' is not supported for 'int'",
+      "diagnostic_position": {
+        "offset": 36,
+        "line": 3,
+        "column": 7
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "len_struct",
+      "category": "length_query_rejection",
+      "path": "cases/len_struct",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'len' is not supported for 'S'",
+      "diagnostic_position": {
+        "offset": 65,
+        "line": 5,
+        "column": 7
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "len_bitset",
+      "category": "length_query_rejection",
+      "path": "cases/len_bitset",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'len' is not supported for 'bit_set[0..=1]', did you mean 'card'?",
+      "diagnostic_position": {
+        "offset": 36,
+        "line": 3,
+        "column": 7
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "len_void",
+      "category": "length_query_rejection",
+      "path": "cases/len_void",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'foo()' call does not return a value and cannot be used as a value",
+      "diagnostic_position": {
+        "offset": 57,
+        "line": 4,
+        "column": 11
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "len_multi",
+      "category": "length_query_rejection",
+      "path": "cases/len_multi",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "2-valued expression found where single value expected",
+      "diagnostic_position": {
+        "offset": 86,
+        "line": 6,
+        "column": 11
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "len_undeclared",
+      "category": "length_query_rejection",
+      "path": "cases/len_undeclared",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Undeclared name: zzz",
+      "diagnostic_position": {
+        "offset": 40,
+        "line": 3,
+        "column": 11
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "len_require",
+      "category": "length_query_rejection",
+      "path": "cases/len_require",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'len' requires that its results must be handled",
+      "diagnostic_position": {
+        "offset": 42,
+        "line": 4,
+        "column": 2
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "len_require_paren",
+      "category": "length_query_rejection",
+      "path": "cases/len_require_paren",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'len' requires that its results must be handled",
+      "diagnostic_position": {
+        "offset": 42,
+        "line": 4,
+        "column": 2
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "len_require_defer",
+      "category": "length_query_rejection",
+      "path": "cases/len_require_defer",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'len' requires that its results must be handled",
+      "diagnostic_position": {
+        "offset": 48,
+        "line": 4,
+        "column": 8
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "cap_string",
+      "category": "length_query_rejection",
+      "path": "cases/cap_string",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'cap' is not supported for 'string'",
+      "diagnostic_position": {
+        "offset": 47,
+        "line": 4,
+        "column": 7
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "cap_arity",
+      "category": "length_query_rejection",
+      "path": "cases/cap_arity",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Too few arguments for 'cap', expected 1, got 0",
+      "diagnostic_position": {
+        "offset": 51,
+        "line": 4,
+        "column": 11
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "cap_require",
+      "category": "length_query_rejection",
+      "path": "cases/cap_require",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'cap' requires that its results must be handled",
+      "diagnostic_position": {
+        "offset": 42,
+        "line": 4,
+        "column": 2
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "len_typed_string",
+      "category": "length_query_rejection",
+      "path": "cases/len_typed_string",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot assign value 'len(s)' of type 'int' to 'string' in a variable declaration",
+      "diagnostic_position": {
+        "offset": 54,
+        "line": 4,
+        "column": 14
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "len_untyped_string",
+      "category": "length_query_rejection",
+      "path": "cases/len_untyped_string",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert 'len(\"hi\")' to 'string' from 'untyped integer', got 2",
+      "diagnostic_position": {
+        "offset": 43,
+        "line": 3,
+        "column": 14
+      },
+      "diagnostic_severity": "error"
     }
   ]
 }
