@@ -2994,6 +2994,9 @@ check_generic_call :: proc(state: ^Check_State, node: syntax.Node, id: syntax.No
 		if text == "len" || text == "cap" {
 			return check_len_call(state, node, id, text, scratch)
 		}
+		if text == "offset_of" || text == "offset_of_by_string" {
+			return check_offset_of_call(state, node, id, text, scratch)
+		}
 		resolver := Resolver{artifact = state.artifact}
 		if builtin, builtin_ok := resolve_builtin(&resolver, text); builtin_ok {
 			return check_conversion_call(state, node, id, builtin, scratch)
@@ -4010,6 +4013,613 @@ check_assertion_call :: proc(state: ^Check_State, node: syntax.Node, id: syntax.
 	}
 	diverging := name == "panic" || name == "unreachable"
 	return Check_Value{spelling = call_text, ok = true, call_proc = proc_type, diverging = diverging}
+}
+
+// One `offset_of` or `offset_of_by_string` type-argument outcome:
+// resolved carries the struct-side type, reported means a finding
+// already drained, silent keeps the unchecked path, and deferred
+// retries the call.
+Offset_Type_Arg :: enum {
+	Resolved,
+	Reported,
+	Silent,
+	Deferred,
+}
+
+// Strips parenthesized wrappers around one `offset_of` argument,
+// answering the innermost node. Anything unexpected stops at the
+// current node so callers stay silent instead of looping.
+@(private="package")
+offset_strip_parens :: proc(state: ^Check_State, id: syntax.Node_ID) -> syntax.Node_ID {
+	current := id
+	for _ in 0..=16 {
+		node, node_ok := check_at(state.active, current)
+		if !node_ok || node.kind != .Parenthesized_Expression {
+			return current
+		}
+		kids: [4]syntax.Node_ID
+		count := check_children(state.active, current, kids[:])
+		inner: syntax.Node_ID
+		for i in 0..<count {
+			part, part_ok := check_at(state.active, kids[i])
+			if part_ok && part.kind != .Operator {
+				if inner != 0 {
+					return current
+				}
+				inner = kids[i]
+			}
+		}
+		if inner == 0 {
+			return current
+		}
+		current = inner
+	}
+	return current
+}
+
+// Whether one `offset_of` type-argument node is a composite type
+// constructor rather than a value: pointers, slices, arrays,
+// maps, distinct bindings, aggregates, procedures, and their
+// helpers resolve directly instead of evaluating.
+@(private="package", require_results)
+is_offset_type_constructor :: proc(kind: syntax.Kind) -> bool {
+	#partial switch kind {
+	case .Pointer_Type, .Multi_Pointer_Type, .Slice_Type, .Array_Type, .Dynamic_Array_Type, .Fixed_Dynamic_Array_Type, .Map_Type, .Distinct_Type, .Struct_Type, .Union_Type, .Enum_Type, .Procedure_Type, .Matrix_Type, .Bit_Set_Type, .Bit_Field_Type, .Helper_Type:
+		return true
+	}
+	return false
+}
+
+// Classifies one `offset_of` type argument: types answer directly
+// while values report the reference shapes. Parenthesized
+// non-types report the expected shape at the outer span with the
+// value rule at the stripped span; void and multi-result calls
+// gate at the stripped span. Unresolvable and poisoned values
+// report through the ordinary paths; polymorphic placeholders keep
+// the unchecked path.
+@(private="package")
+check_offset_type_arg :: proc(state: ^Check_State, arg: syntax.Node_ID, scratch: mem.Allocator) -> (semantic.Type_ID, Offset_Type_Arg, bool) {
+	arg_node, arg_ok := check_at(state.active, arg)
+	if !arg_ok {
+		return 0, .Silent, false
+	}
+	stripped := offset_strip_parens(state, arg)
+	stripped_node, stripped_ok := check_at(state.active, stripped)
+	if !stripped_ok {
+		return 0, .Silent, false
+	}
+	// Composite type constructors resolve directly: evaluating
+	// them would reify the poisoned type-as-value shape instead.
+	// Anything unresolvable falls through to evaluation, so
+	// undeclared names still report through the use entry.
+	if is_offset_type_constructor(stripped_node.kind) {
+		resolved, resolve_error := resolve_type(state.artifact, state.scope, state.snapshot, state.active, stripped, state.description, scratch)
+		if resolve_error == .Artifact_Failure {
+			state.error = .Artifact_Failure
+			return 0, .Silent, false
+		}
+		if resolve_error == .None && resolved.spec == 0 && resolved.pattern != 0 {
+			return resolved.pattern, .Resolved, true
+		}
+	}
+	value := check_eval(state, arg, scratch)
+	if state.error != .None {
+		return 0, .Silent, false
+	}
+	if value.deferred {
+		return 0, .Deferred, true
+	}
+	// Parenthesized non-types report the expected shape at the
+	// outer span before any gate or value rule runs. Gates then
+	// quote the stripped spelling, matching the bare-call shape.
+	outer_paren := stripped != arg
+	if outer_paren && !value.is_type {
+		expected_found, expected_error := semantic.check_offset_expected_type(arg_node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if !check_reported(state, expected_found, expected_error) {
+			return 0, .Silent, false
+		}
+		if value.ok && value.call_proc != 0 {
+			inner_text, inner_ok := check_node_text(state, stripped_node)
+			if !inner_ok {
+				return 0, .Silent, false
+			}
+			value.spelling = inner_text
+		}
+	}
+	if value.ok && value.call_proc != 0 && !value.gated {
+		if !check_gate_call_value(state, &value, stripped_node.span) {
+			return 0, .Silent, false
+		}
+	}
+	if !value.ok || value.poisoned || value.gated {
+		return 0, .Reported, true
+	}
+	if value.is_type {
+		return value.operand.type, .Resolved, true
+	}
+	// Identifiers (including named constants) and nil report
+	// used-as-type; every other value reports is-not-a-type.
+	spelling, spelling_ok := check_node_text(state, stripped_node)
+	if !spelling_ok {
+		return 0, .Silent, false
+	}
+	if value.is_nil || stripped_node.kind == .Identifier_Expression {
+		used_found, used_error := semantic.check_offset_used_as_type(spelling, stripped_node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if !check_reported(state, used_found, used_error) {
+			return 0, .Silent, false
+		}
+		return 0, .Reported, true
+	}
+	if value.operand.constant != 0 {
+		info, info_error := semantic.constant_info(state.artifact, value.operand.constant)
+		if info_error != .None {
+			state.error = .Artifact_Failure
+			return 0, .Silent, false
+		}
+		if info.kind == .Boolean || info.kind == .Empty {
+			used_found, used_error := semantic.check_offset_used_as_type(spelling, stripped_node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+			if !check_reported(state, used_found, used_error) {
+				return 0, .Silent, false
+			}
+			return 0, .Reported, true
+		}
+	}
+	typed_found, typed_error := semantic.check_offset_not_type(spelling, stripped_node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	if !check_reported(state, typed_found, typed_error) {
+		return 0, .Silent, false
+	}
+	return 0, .Reported, true
+}
+
+// Reports one `offset_of` field lookup miss or pointer crossing:
+// single-pointer remainders with a resolving field report the
+// embedded shape, anything else the missing shape with struct
+// suggestions. Selections strip one pointer silently while type
+// arguments never do. Type rendering failures stop the call
+// silently; artifact failures latch on the state error.
+@(private="package")
+check_offset_lookup :: proc(state: ^Check_State, type: semantic.Type_ID, field: string, span: source.Span, deref: bool, scratch: mem.Allocator) -> (offset: u64, found: bool, ok: bool) {
+	canonical, canonical_error := semantic.type_identity(state.artifact, type)
+	if canonical_error != .None || canonical == 0 {
+		return 0, false, false
+	}
+	probe := canonical
+	if probe_info, probe_error := semantic.type_info(state.artifact, probe); probe_error != .None {
+		return 0, false, false
+	} else if probe_info.kind == .Pointer && deref {
+		if pointed, pointed_error := semantic.type_identity(state.artifact, probe_info.elem_a); pointed_error != .None || pointed == 0 {
+			return 0, false, false
+		} else {
+			probe = pointed
+		}
+	}
+	if probe_info, probe_error := semantic.type_info(state.artifact, probe); probe_error != .None {
+		return 0, false, false
+	} else if probe_info.kind == .Pointer {
+		pointed, pointed_error := semantic.type_identity(state.artifact, probe_info.elem_a)
+		if pointed_error != .None || pointed == 0 {
+			return 0, false, false
+		}
+		prims, prims_ok := check_cast_prims(state.description)
+		if !prims_ok {
+			return 0, false, false
+		}
+		location, location_error := semantic.struct_field_location(state.artifact, pointed, field, prims, state.description)
+		if location_error != .None {
+			return 0, false, false
+		}
+		spelling, spelling_ok := semantic.render_member_type(state.artifact, probe, state.description, scratch)
+		if !spelling_ok || len(spelling) == 0 {
+			return 0, false, false
+		}
+		if location.found {
+			embedded_found, embedded_error := semantic.check_offset_embedded(field, spelling, span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+			if !check_reported(state, embedded_found, embedded_error) {
+				return 0, false, false
+			}
+			return 0, false, true
+		}
+		missing_found, missing_error := semantic.check_offset_field_missing(spelling, field, span, state.artifact, 0, state.description, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if !check_reported(state, missing_found, missing_error) {
+			return 0, false, false
+		}
+		return 0, false, true
+	}
+	prims, prims_ok := check_cast_prims(state.description)
+	if !prims_ok {
+		return 0, false, false
+	}
+	location, location_error := semantic.struct_field_location(state.artifact, probe, field, prims, state.description)
+	if location_error != .None {
+		return 0, false, false
+	}
+	spelling, spelling_ok := semantic.render_member_type(state.artifact, canonical, state.description, scratch)
+	if !spelling_ok || len(spelling) == 0 {
+		return 0, false, false
+	}
+	if location.found && location.embedded {
+		embedded_found, embedded_error := semantic.check_offset_embedded(field, spelling, span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if !check_reported(state, embedded_found, embedded_error) {
+			return 0, false, false
+		}
+		return 0, false, true
+	}
+	if location.found {
+		return location.offset, true, true
+	}
+	suggest: semantic.Type_ID
+	if probe_info, probe_error := semantic.type_info(state.artifact, probe); probe_error == .None && probe_info.kind == .Struct {
+		suggest = probe
+	}
+	missing_found, missing_error := semantic.check_offset_field_missing(spelling, field, span, state.artifact, suggest, state.description, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	if !check_reported(state, missing_found, missing_error) {
+		return 0, false, false
+	}
+	return 0, false, true
+}
+
+// Checks one `offset_of(S, x)` or `offset_of_by_string(S, "x")`
+// call: arities other than two report (the closing parenthesis
+// point for `offset_of_by_string`, the reference spans for
+// `offset_of`), lone named arguments report at the whole call,
+// and each mixing argument reports without evaluating. Clean
+// calls evaluate the type argument with void and multi-result
+// calls gated, then locate the field: single-pointer crossings
+// report embedded while anything unresolvable reports missing.
+// Clean answers carry the builtin name so bare uses report
+// result-use, while value positions take the typed `uintptr`
+// constant.
+@(private="package")
+check_offset_of_call :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node_ID, name: string, scratch: mem.Allocator) -> Check_Value {
+	nodes := state.active
+	kids: [4]syntax.Node_ID
+	count := check_children(nodes, id, kids[:])
+	if count < 1 || count > 2 {
+		return {ok = false}
+	}
+	arguments: [GENERIC_CALL_ARGS]syntax.Node_ID
+	argument_count := 0
+	if count == 2 {
+		list, list_ok := check_at(nodes, kids[1])
+		if !list_ok || list.kind != .Argument_List {
+			return {ok = false}
+		}
+		argument_count = check_children(nodes, kids[1], arguments[:])
+		if argument_count < 0 || argument_count > GENERIC_CALL_ARGS {
+			return {ok = false}
+		}
+	}
+	call_text, call_ok := check_node_text(state, node)
+	if !call_ok {
+		return {ok = false}
+	}
+	names: [GENERIC_CALL_ARGS]string
+	for i in 0..<argument_count {
+		target: syntax.Node_ID
+		if !generic_read_argument(state, nodes, arguments[i], &names[i], &target) {
+			return {ok = false}
+		}
+	}
+	named_count := 0
+	for i in 0..<argument_count {
+		if len(names[i]) != 0 {
+			named_count += 1
+		}
+	}
+	if named_count > 0 && named_count < argument_count {
+		seen_named := false
+		seen_positional := false
+		for i in 0..<argument_count {
+			arg_node, arg_ok := check_at(nodes, arguments[i])
+			if !arg_ok {
+				return {ok = false}
+			}
+			if len(names[i]) != 0 {
+				if seen_positional {
+					mix_found, mix_error := semantic.check_builtin_field_mixture(arg_node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+					if !check_reported(state, mix_found, mix_error) {
+						return {ok = false}
+					}
+				}
+				seen_named = true
+				continue
+			}
+			if seen_named {
+				mix_found, mix_error := semantic.check_builtin_field_mixture(arg_node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+				if !check_reported(state, mix_found, mix_error) {
+					return {ok = false}
+				}
+			}
+			seen_positional = true
+		}
+		return Check_Value{spelling = call_text, poisoned = true, ok = true}
+	}
+	if named_count == argument_count && argument_count == 1 {
+		field_found, field_error := semantic.check_builtin_field_call(node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if !check_reported(state, field_found, field_error) {
+			return {ok = false}
+		}
+		return Check_Value{spelling = call_text, poisoned = true, ok = true}
+	}
+	if name == "offset_of_by_string" {
+		if argument_count != 2 {
+			if node.span.end == 0 {
+				return {ok = false}
+			}
+			point := source.Span{node.span.file, node.span.end - 1, node.span.end - 1}
+			arity_found, arity_error := semantic.check_offset_by_string_arity(argument_count, point, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+			if !check_reported(state, arity_found, arity_error) {
+				return {ok = false}
+			}
+			return Check_Value{spelling = call_text, poisoned = true, ok = true, query_builtin = name}
+		}
+	} else if argument_count != 1 && argument_count != 2 {
+		if argument_count == 0 {
+			if node.span.end == 0 {
+				return {ok = false}
+			}
+			point := source.Span{node.span.file, node.span.end - 1, node.span.end - 1}
+			arity_found, arity_error := semantic.check_offset_of_arity(0, point, {}, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+			if !check_reported(state, arity_found, arity_error) {
+				return {ok = false}
+			}
+		} else {
+			first_node, first_ok := check_at(nodes, arguments[0])
+			if !first_ok {
+				return {ok = false}
+			}
+			arity_found, arity_error := semantic.check_offset_of_arity(argument_count, first_node.span, first_node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+			if !check_reported(state, arity_found, arity_error) {
+				return {ok = false}
+			}
+		}
+		return Check_Value{spelling = call_text, poisoned = true, ok = true, query_builtin = name}
+	}
+	if name == "offset_of" && argument_count == 1 {
+		return check_offset_selector(state, node, call_text, arguments[0], scratch)
+	}
+	return check_offset_two_arg(state, call_text, name, arguments[0], arguments[1], scratch)
+}
+
+// Checks one single-argument `offset_of(value.field)` call: the
+// argument must select a single field, the base must be a value
+// (gated for void and multi-result calls), and one pointer
+// crossing reports embedded while anything unresolvable reports
+// missing. Clean answers carry the builtin name so bare uses
+// report result-use, while value positions take the typed
+// `uintptr` constant.
+@(private="package")
+check_offset_selector :: proc(state: ^Check_State, node: syntax.Node, call_text: string, arg: syntax.Node_ID, scratch: mem.Allocator) -> Check_Value {
+	query := Check_Value{spelling = call_text, poisoned = true, ok = true, query_builtin = "offset_of"}
+	arg_node, arg_ok := check_at(state.active, arg)
+	if !arg_ok {
+		return {ok = false}
+	}
+	raw_text, raw_ok := check_node_text(state, arg_node)
+	if !raw_ok {
+		return {ok = false}
+	}
+	stripped := offset_strip_parens(state, arg)
+	stripped_node, stripped_ok := check_at(state.active, stripped)
+	if !stripped_ok || stripped_node.kind != .Selector_Expression {
+		inner_text, inner_ok := check_node_text(state, stripped_node)
+		if !stripped_ok || !inner_ok {
+			return {ok = false}
+		}
+		invalid_found, invalid_error := semantic.check_offset_invalid_expression(inner_text, arg_node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if !check_reported(state, invalid_found, invalid_error) {
+			return {ok = false}
+		}
+		return query
+	}
+	kids: [3]syntax.Node_ID
+	if check_children(state.active, stripped, kids[:]) != 3 {
+		return {ok = false}
+	}
+	field_node, field_at_ok := check_at(state.active, kids[2])
+	if !field_at_ok || field_node.kind != .Name {
+		return {ok = false}
+	}
+	field, field_ok := check_node_text(state, field_node)
+	if !field_ok || len(field) == 0 {
+		return {ok = false}
+	}
+	base := offset_strip_parens(state, kids[0])
+	base_node, base_ok := check_at(state.active, base)
+	if !base_ok {
+		return {ok = false}
+	}
+	if base_node.kind == .Selector_Expression {
+		chained_found, chained_error := semantic.check_offset_chained(raw_text, arg_node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if !check_reported(state, chained_found, chained_error) {
+			return {ok = false}
+		}
+		return query
+	}
+	value := check_eval(state, kids[0], scratch)
+	if state.error != .None {
+		return {ok = false}
+	}
+	if value.deferred {
+		return {deferred = true, ok = true}
+	}
+	if base != kids[0] && value.ok && value.call_proc != 0 {
+		inner_text, inner_ok := check_node_text(state, base_node)
+		if !inner_ok {
+			return {ok = false}
+		}
+		value.spelling = inner_text
+	}
+	if value.ok && value.call_proc != 0 && !value.gated {
+		if !check_gate_call_value(state, &value, base_node.span) {
+			return {ok = false}
+		}
+	}
+	if !value.ok || value.poisoned || value.gated {
+		return query
+	}
+	if value.is_type {
+		base_text, base_text_ok := check_node_text(state, base_node)
+		if !base_text_ok {
+			return {ok = false}
+		}
+		typed_found, typed_error := semantic.check_offset_not_expression(base_text, base_node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if !check_reported(state, typed_found, typed_error) {
+			return {ok = false}
+		}
+		return query
+	}
+	if value.is_nil {
+		missing_found, missing_error := semantic.check_offset_field_missing("untyped nil", field, arg_node.span, state.artifact, 0, state.description, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if !check_reported(state, missing_found, missing_error) {
+			return {ok = false}
+		}
+		return query
+	}
+	if value.operand.type == 0 {
+		return query
+	}
+	offset, located, lookup_ok := check_offset_lookup(state, value.operand.type, field, arg_node.span, true, scratch)
+	if !lookup_ok {
+		return {ok = false}
+	}
+	if !located {
+		return query
+	}
+	return check_offset_answer(state, call_text, "offset_of", offset, scratch)
+}
+
+// Checks one two-argument `offset_of(T, x)` or
+// `offset_of_by_string(T, "x")` call: the first argument must be a
+// type while the second names the field (an identifier for
+// `offset_of`, a constant string for `offset_of_by_string`).
+// Pointer crossings report embedded and anything unresolvable
+// reports missing. Clean answers carry the builtin name so bare
+// uses report result-use, while value positions take the typed
+// `uintptr` constant.
+@(private="package")
+check_offset_two_arg :: proc(state: ^Check_State, call_text, name: string, first, second: syntax.Node_ID, scratch: mem.Allocator) -> Check_Value {
+	query := Check_Value{spelling = call_text, poisoned = true, ok = true, query_builtin = name}
+	goal, goal_status, goal_ok := check_offset_type_arg(state, first, scratch)
+	if !goal_ok {
+		return {ok = false}
+	}
+	if goal_status == .Deferred {
+		return {deferred = true, ok = true}
+	}
+	if goal_status != .Resolved {
+		return query
+	}
+	field := ""
+	if name == "offset_of_by_string" {
+		second_node, second_ok := check_at(state.active, second)
+		if !second_ok {
+			return {ok = false}
+		}
+		stripped := offset_strip_parens(state, second)
+		stripped_node, stripped_ok := check_at(state.active, stripped)
+		if !stripped_ok {
+			return {ok = false}
+		}
+		value := check_eval(state, second, scratch)
+		if state.error != .None {
+			return {ok = false}
+		}
+		if value.deferred {
+			return {deferred = true, ok = true}
+		}
+		if stripped != second && value.ok && value.call_proc != 0 {
+			inner_text, inner_ok := check_node_text(state, stripped_node)
+			if !inner_ok {
+				return {ok = false}
+			}
+			value.spelling = inner_text
+		}
+		if value.ok && value.call_proc != 0 && !value.gated {
+			if !check_gate_call_value(state, &value, stripped_node.span) {
+				return {ok = false}
+			}
+		}
+		if !value.ok || value.poisoned || value.gated {
+			return query
+		}
+		if value.operand.constant == 0 {
+			string_found, string_error := semantic.check_offset_expected_string(second_node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+			if !check_reported(state, string_found, string_error) {
+				return {ok = false}
+			}
+			return query
+		}
+		info, info_error := semantic.constant_info(state.artifact, value.operand.constant)
+		if info_error != .None {
+			state.error = .Artifact_Failure
+			return {ok = false}
+		}
+		text, text_error := semantic.constant_text(state.artifact, value.operand.constant)
+		if info.kind != .String || text_error != .None || len(text) == 0 {
+			string_found, string_error := semantic.check_offset_expected_string(second_node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+			if !check_reported(state, string_found, string_error) {
+				return {ok = false}
+			}
+			return query
+		}
+		field = text
+	} else {
+		second_node, second_ok := check_at(state.active, second)
+		if !second_ok {
+			return {ok = false}
+		}
+		stripped := offset_strip_parens(state, second)
+		stripped_node, stripped_ok := check_at(state.active, stripped)
+		if !stripped_ok || stripped_node.kind != .Identifier_Expression {
+			identifier_found, identifier_error := semantic.check_offset_expected_identifier(second_node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+			if !check_reported(state, identifier_found, identifier_error) {
+				return {ok = false}
+			}
+			return query
+		}
+		name_text, name_ok := check_node_text(state, stripped_node)
+		if !name_ok {
+			return {ok = false}
+		}
+		field = name_text
+	}
+	first_node, first_ok := check_at(state.active, first)
+	if !first_ok {
+		return {ok = false}
+	}
+	offset, located, lookup_ok := check_offset_lookup(state, goal, field, first_node.span, false, scratch)
+	if !lookup_ok {
+		return {ok = false}
+	}
+	if !located {
+		return query
+	}
+	return check_offset_answer(state, call_text, name, offset, scratch)
+}
+
+// Answers one resolved `offset_of` field with a typed `uintptr`
+// constant. Type resolution and constant recording failures stop
+// the call silently; artifact failures latch on the state error.
+@(private="package")
+check_offset_answer :: proc(state: ^Check_State, call_text, name: string, offset: u64, scratch: mem.Allocator) -> Check_Value {
+	resolver := Resolver{artifact = state.artifact}
+	uintptr_type, uintptr_ok := resolve_builtin(&resolver, "uintptr")
+	if !uintptr_ok || uintptr_type == 0 {
+		state.error = .Artifact_Failure
+		return {ok = false}
+	}
+	digits: [20]u8
+	text, text_ok := check_proc_digits(offset, digits[:])
+	if !text_ok {
+		return {ok = false}
+	}
+	constant, constant_error := semantic.artifact_constant_integer(state.artifact, uintptr_type, text)
+	if constant_error != .None || constant == 0 {
+		state.error = .Artifact_Failure
+		return {ok = false}
+	}
+	return Check_Value{operand = {type = uintptr_type, constant = constant}, spelling = call_text, folded = check_folded(state, constant), ok = true, query_builtin = name}
 }
 
 // Reports one `len`/`cap` domain mismatch at the call span,

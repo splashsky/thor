@@ -164,7 +164,8 @@ Check_Value :: struct {
 	// it, while every value position ignores it and takes the
 	// ordinary void-use path instead.
 	diverging: bool,
-	// A `size_of`, `align_of`, `len`, or `cap` call naming this
+	// A `size_of`, `align_of`, `len`, `cap`, `offset_of`, or
+	// `offset_of_by_string` call naming this
 	// builtin: bare statement and deferred uses report
 	// result-use, while value positions ignore it and take the
 	// constant or typed answer instead. Set on every

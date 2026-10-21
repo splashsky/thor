@@ -6889,6 +6889,208 @@ body_len_require :: proc(t: ^testing.T) {
 }
 
 @(test)
+body_offset_clean :: proc(t: ^testing.T) {
+	// Struct types, selectors, constant strings, distinct
+	// bindings, and shadowed builtins all answer.
+	basic: check_case
+	basic_result, basic_ok := check_source(t, &basic, "package main\nS :: struct { x: int, y: int }\nmain :: proc() {\n\tn: uintptr = offset_of(S, y)\n\t_ = n\n}\n")
+	if !basic_ok {
+		return
+	}
+	testing.expect_value(t, basic_result.error, Check_Error.None)
+	testing.expect_value(t, basic_result.diagnostics, 0)
+	sel: check_case
+	sel_result, sel_ok := check_source(t, &sel, "package main\nS :: struct { x: int, y: int }\nmain :: proc() {\n\ts: S\n\tn: uintptr = offset_of(s.y)\n\t_ = n\n\t_ = s\n}\n")
+	if !sel_ok {
+		return
+	}
+	testing.expect_value(t, sel_result.error, Check_Error.None)
+	testing.expect_value(t, sel_result.diagnostics, 0)
+	folded: check_case
+	folded_result, folded_ok := check_source(t, &folded, "package main\nS :: struct { a: u8, b: int }\nN :: offset_of(S, b)\nmain :: proc() {\n\ta: [N]int\n\tb: [8]int\n\ta = b\n}\n")
+	if !folded_ok {
+		return
+	}
+	testing.expect_value(t, folded_result.error, Check_Error.None)
+	testing.expect_value(t, folded_result.diagnostics, 0)
+	bystring: check_case
+	bystring_result, bystring_ok := check_source(t, &bystring, "package main\nS :: struct { x: int, y: int }\nF :: \"y\"\nN :: offset_of_by_string(S, F)\nmain :: proc() {\n\ta: [N]int\n\tb: [8]int\n\ta = b\n}\n")
+	if !bystring_ok {
+		return
+	}
+	testing.expect_value(t, bystring_result.error, Check_Error.None)
+	testing.expect_value(t, bystring_result.diagnostics, 0)
+	// A shadowing file-level declaration wins over the builtin:
+	// the call checks as an ordinary procedure call.
+	shadow: check_case
+	shadow_result, shadow_ok := check_source(t, &shadow, "package main\noffset_of :: proc(x: int) -> int {\n\treturn x\n}\nmain :: proc() {\n\tn := offset_of(1)\n\t_ = n\n}\n")
+	if !shadow_ok {
+		return
+	}
+	testing.expect_value(t, shadow_result.error, Check_Error.None)
+	testing.expect_value(t, shadow_result.diagnostics, 0)
+}
+
+@(test)
+body_offset_rejects :: proc(t: ^testing.T) {
+	arity: check_case
+	arity_result, arity_ok := check_source(t, &arity, "package main\nS :: struct { x: int }\nmain :: proc() {\n\tn := offset_of(S, x, y)\n\t_ = n\n}\n")
+	if !arity_ok {
+		return
+	}
+	testing.expect_value(t, arity_result.error, Check_Error.None)
+	testing.expect_value(t, arity_result.diagnostics, 1)
+	testing.expect_value(t, arity.messages[0].code, "SEM013")
+	testing.expect_value(t, arity.messages[0].message, "Expected either 1 or 2 arguments to 'offset_of', in the format of 'offset_of(Type, field)', 'offset_of(value.field)'")
+	testing.expect_value(t, arity.messages[0].primary.start, u64(69))
+	testing.expect_value(t, arity.messages[0].primary.end, u64(70))
+	named: check_case
+	named_result, named_ok := check_source(t, &named, "package main\nS :: struct { x: int }\nmain :: proc() {\n\tn := offset_of(T = S)\n\t_ = n\n}\n")
+	if !named_ok {
+		return
+	}
+	testing.expect_value(t, named_result.error, Check_Error.None)
+	testing.expect_value(t, named_result.diagnostics, 1)
+	testing.expect_value(t, named.messages[0].code, "SEM013")
+	testing.expect_value(t, named.messages[0].message, "'field = value' calling is not allowed on built-in procedures")
+	testing.expect_value(t, named.messages[0].primary.start, u64(59))
+	testing.expect_value(t, named.messages[0].primary.end, u64(75))
+	mixed: check_case
+	mixed_result, mixed_ok := check_source(t, &mixed, "package main\nS :: struct { x: int }\nmain :: proc() {\n\tn := offset_of(S, F = x)\n\t_ = n\n}\n")
+	if !mixed_ok {
+		return
+	}
+	testing.expect_value(t, mixed_result.error, Check_Error.None)
+	testing.expect_value(t, mixed_result.diagnostics, 1)
+	testing.expect_value(t, mixed.messages[0].code, "SEM013")
+	testing.expect_value(t, mixed.messages[0].message, "Mixture of 'field = value' and value elements in a builtin call is not allowed")
+	testing.expect_value(t, mixed.messages[0].primary.start, u64(72))
+	testing.expect_value(t, mixed.messages[0].primary.end, u64(77))
+	domain: check_case
+	domain_result, domain_ok := check_source(t, &domain, "package main\nS :: struct { x: int, y: int }\nmain :: proc() {\n\tn := offset_of(S, zzz)\n\t_ = n\n}\n")
+	if !domain_ok {
+		return
+	}
+	testing.expect_value(t, domain_result.error, Check_Error.None)
+	testing.expect_value(t, domain_result.diagnostics, 1)
+	testing.expect_value(t, domain.messages[0].code, "SEM013")
+	testing.expect_value(t, domain.messages[0].message, "'S' has no field named 'zzz'")
+	voided: check_case
+	voided_result, voided_ok := check_source(t, &voided, "package main\nfoo :: proc() {}\nS :: struct { x: int }\nmain :: proc() {\n\tn := offset_of(foo(), x)\n\t_ = n\n}\n")
+	if !voided_ok {
+		return
+	}
+	testing.expect_value(t, voided_result.error, Check_Error.None)
+	testing.expect_value(t, voided_result.diagnostics, 1)
+	testing.expect_value(t, voided.messages[0].code, "SEM015")
+	testing.expect_value(t, voided.messages[0].message, "'foo()' call does not return a value and cannot be used as a value")
+	testing.expect_value(t, voided.messages[0].primary.start, u64(86))
+	testing.expect_value(t, voided.messages[0].primary.end, u64(91))
+}
+
+@(test)
+body_offset_gates :: proc(t: ^testing.T) {
+	// Multi-result arguments report where a single value is
+	// required.
+	multi: check_case
+	multi_result, multi_ok := check_source(t, &multi, "package main\npair :: proc() -> (int, int) {\nreturn 1, 2\n}\nS :: struct { x: int }\nmain :: proc() {\n\tn := offset_of(pair(), x)\n\t_ = n\n}\n")
+	if !multi_ok {
+		return
+	}
+	testing.expect_value(t, multi_result.error, Check_Error.None)
+	testing.expect_value(t, multi_result.diagnostics, 1)
+	testing.expect_value(t, multi.messages[0].code, "SEM015")
+	testing.expect_value(t, multi.messages[0].message, "2-valued expression found where single value expected")
+	testing.expect_value(t, multi.messages[0].primary.start, u64(114))
+	testing.expect_value(t, multi.messages[0].primary.end, u64(120))
+	// Pointer crossings report embedded at the type argument.
+	embedded: check_case
+	embedded_result, embedded_ok := check_source(t, &embedded, "package main\nS :: struct { x: int }\nmain :: proc() {\n\tn := offset_of(^S, x)\n\t_ = n\n}\n")
+	if !embedded_ok {
+		return
+	}
+	testing.expect_value(t, embedded_result.error, Check_Error.None)
+	testing.expect_value(t, embedded_result.diagnostics, 1)
+	testing.expect_value(t, embedded.messages[0].code, "SEM013")
+	testing.expect_value(t, embedded.messages[0].message, "Field 'x' is embedded via a pointer in '^S'")
+	testing.expect_value(t, embedded.messages[0].primary.start, u64(69))
+	testing.expect_value(t, embedded.messages[0].primary.end, u64(71))
+	// Parenthesized non-types report the expected shape before
+	// the value rule runs at the inner span.
+	paren: check_case
+	paren_result, paren_ok := check_source(t, &paren, "package main\nfoo :: proc() {}\nS :: struct { x: int }\nmain :: proc() {\n\tn := offset_of((foo()), x)\n\t_ = n\n}\n")
+	if !paren_ok {
+		return
+	}
+	testing.expect_value(t, paren_result.error, Check_Error.None)
+	testing.expect_value(t, paren_result.diagnostics, 2)
+	testing.expect_value(t, paren.messages[0].code, "SEM013")
+	testing.expect_value(t, paren.messages[0].message, "Expected a type for 'offset_of'")
+	testing.expect_value(t, paren.messages[0].primary.start, u64(86))
+	testing.expect_value(t, paren.messages[0].primary.end, u64(93))
+	testing.expect_value(t, paren.messages[1].code, "SEM015")
+	testing.expect_value(t, paren.messages[1].primary.start, u64(87))
+	testing.expect_value(t, paren.messages[1].primary.end, u64(92))
+	// Answers carry the typed `uintptr` goal.
+	goal: check_case
+	goal_result, goal_ok := check_source(t, &goal, "package main\nS :: struct { x: int, y: int }\nmain :: proc() {\n\tx: string = offset_of(S, y)\n\t_ = x\n}\n")
+	if !goal_ok {
+		return
+	}
+	testing.expect_value(t, goal_result.error, Check_Error.None)
+	testing.expect_value(t, goal_result.diagnostics, 1)
+	testing.expect_value(t, goal.messages[0].code, "SEM016")
+}
+
+@(test)
+body_offset_require :: proc(t: ^testing.T) {
+	// Bare queries report result-use at the call span.
+	bare: check_case
+	bare_result, bare_ok := check_source(t, &bare, "package main\nS :: struct { x: int }\nmain :: proc() {\n\toffset_of(S, x)\n}\n")
+	if !bare_ok {
+		return
+	}
+	testing.expect_value(t, bare_result.error, Check_Error.None)
+	testing.expect_value(t, bare_result.diagnostics, 1)
+	testing.expect_value(t, bare.messages[0].code, "SEM032")
+	testing.expect_value(t, bare.messages[0].message, "'offset_of' requires that its results must be handled")
+	testing.expect_value(t, bare.messages[0].primary.start, u64(54))
+	testing.expect_value(t, bare.messages[0].primary.end, u64(69))
+	// Parenthesized queries report at the parenthesis span.
+	wrapped: check_case
+	wrapped_result, wrapped_ok := check_source(t, &wrapped, "package main\nS :: struct { x: int }\nmain :: proc() {\n\t(offset_of(S, x))\n}\n")
+	if !wrapped_ok {
+		return
+	}
+	testing.expect_value(t, wrapped_result.error, Check_Error.None)
+	testing.expect_value(t, wrapped_result.diagnostics, 1)
+	testing.expect_value(t, wrapped.messages[0].code, "SEM032")
+	testing.expect_value(t, wrapped.messages[0].message, "'offset_of' requires that its results must be handled")
+	testing.expect_value(t, wrapped.messages[0].primary.start, u64(54))
+	testing.expect_value(t, wrapped.messages[0].primary.end, u64(71))
+	// Deferred queries report the same way.
+	deferred: check_case
+	deferred_result, deferred_ok := check_source(t, &deferred, "package main\nS :: struct { x: int }\nmain :: proc() {\n\tdefer offset_of(S, x)\n}\n")
+	if !deferred_ok {
+		return
+	}
+	testing.expect_value(t, deferred_result.error, Check_Error.None)
+	testing.expect_value(t, deferred_result.diagnostics, 1)
+	testing.expect_value(t, deferred.messages[0].code, "SEM032")
+	testing.expect_value(t, deferred.messages[0].message, "'offset_of' requires that its results must be handled")
+	testing.expect_value(t, deferred.messages[0].primary.start, u64(60))
+	testing.expect_value(t, deferred.messages[0].primary.end, u64(75))
+	// Assigned results never report.
+	used: check_case
+	used_result, used_ok := check_source(t, &used, "package main\nS :: struct { x: int }\nmain :: proc() {\n\tn: uintptr = offset_of_by_string(S, \"x\")\n\t_ = n\n}\n")
+	if !used_ok {
+		return
+	}
+	testing.expect_value(t, used_result.error, Check_Error.None)
+	testing.expect_value(t, used_result.diagnostics, 0)
+}
+
+@(test)
 body_convert_distinct_base_clean :: proc(t: ^testing.T) {
 	c: check_case
 	result, ok := check_source(t, &c, "package main\nD :: distinct string\nmain :: proc() {\n\td: D\n\t_ = string(d);\n}\n")

@@ -1002,7 +1002,7 @@ is_negative :: proc "contextless" (text: string) -> bool {
 @(private="package", require_results)
 render_int_bound :: proc(signed: bool, bits: u16, minimum: bool, digits: []u8) -> (string, bool) {
 	width := bits
-	if width == 0 {
+	if width == 0 || width == UINTPTR_BITS {
 		width = 64
 	}
 	if width > 64 {

@@ -12,9 +12,17 @@ import "../target"
 // recorded, so type-ID cycles are impossible by construction and nominal
 // recursion lives one level up through type-name symbols, which checking
 // resolves. Pointer-sized integers store bits 0 with their signedness;
-// integer_width resolves them against an explicit target description and
-// never the host. Aggregates and procedure types arrive with member and
-// signature storage.
+// the nominal `uintptr` spelling stores the reserved `UINTPTR_BITS`
+// width instead so structural identity keeps it distinct from `uint`.
+// integer_width resolves both against an explicit target description
+// and never the host. Aggregates and procedure types arrive with member
+// and signature storage.
+
+// Reserved integer width naming the `uintptr` spelling: pointer-sized
+// and unsigned like bits 0, but structurally distinct so `uint`
+// answers never satisfy `uintptr` goals. Width helpers resolve it to
+// the target pointer width; renderers name it `uintptr`.
+UINTPTR_BITS :: u16(max(u16))
 
 @(require_results)
 artifact_integer :: proc(artifact: Artifact, signed: bool, bits: u16) -> (Type_ID, Error) {
@@ -23,6 +31,21 @@ artifact_integer :: proc(artifact: Artifact, signed: bool, bits: u16) -> (Type_I
 		return 0, data_error
 	}
 	return append_type(data, Type_Info{kind = .Integer, bits = bits, signed = signed})
+}
+
+// Mints the nominal `uintptr` spelling: an unsigned pointer-sized
+// integer structurally distinct from `uint`, so `uint` answers never
+// satisfy `uintptr` goals and mismatches name `uintptr`. Width,
+// layout, cast, and conversion helpers treat it as an integer of
+// target pointer width; only renderers and identity see the reserved
+// width.
+@(require_results)
+artifact_uintptr :: proc(artifact: Artifact) -> (Type_ID, Error) {
+	data, data_error := artifact_writable(artifact)
+	if data_error != .None {
+		return 0, data_error
+	}
+	return append_type(data, Type_Info{kind = .Integer, bits = UINTPTR_BITS, signed = false})
 }
 
 @(require_results)
@@ -436,14 +459,14 @@ conv_canonical :: proc "contextless" (data: ^Artifact_Data, off, length: u32) ->
 }
 
 // Resolves an integer type to its width in bits against an explicit target
-// description. Bits 0 means pointer-sized. A zero pointer width is a
+// description. Bits 0 and `UINTPTR_BITS` mean pointer-sized. A zero pointer width is a
 // misconfigured target, never the host.
 @(require_results)
 integer_width :: proc "contextless" (info: Type_Info, description: target.Description) -> (u16, Error) {
 	if info.kind != .Integer {
 		return 0, .Invalid_Type
 	}
-	if info.bits != 0 {
+	if info.bits != 0 && info.bits != UINTPTR_BITS {
 		return info.bits, .None
 	}
 	if description.pointer_bits == 0 {

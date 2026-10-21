@@ -141,7 +141,20 @@ constant strings answer through the shared entry, with
 fixed-array and constant-string lengths answering untyped and
 every other sized value the typed integer goal; anything else
 reports the unsupported shape at the whole call, suggesting
-`card` for bit sets.
+`card` for bit sets. Offset queries (`offset_of` with one or two
+arguments, `offset_of_by_string`) share the call shapes and the
+builtin name, then locate one named field: the type argument must
+be a type (parenthesized non-types report expected, identifiers
+and boolean or nil constants report used-as-type, everything else
+reports not-a-type), single-argument calls must select a single
+field from a value (other shapes report invalid, chains report
+chained, type bases report not-an-expression), field arguments
+must be identifiers (or constant non-empty strings for
+`offset_of_by_string`), and lookups follow `using` promotion with
+cumulative offsets; pointer crossings report embedded while
+anything unresolvable reports missing with close-field
+suggestions. Clean answers take the typed `uintptr` goal as a
+constant.
 Conversion calls check
 missing and extra arguments at the whole call and mixtures at the
 first divergent argument without evaluating; a lone `field = value`

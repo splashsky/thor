@@ -48,7 +48,12 @@ Types build structural identity over fresh IDs with no interning.
 `types_equal` compares canonical structure, so identical composites match
 and distinct bindings never do. Operands must already exist, so type-ID
 cycles are impossible by construction. Pointer-sized integers resolve
-against an explicit target description, never the host. Aggregates build
+against an explicit target description, never the host; the nominal
+`uintptr` spelling stores the reserved `UINTPTR_BITS` width so
+structural identity keeps it distinct from `uint`, with widths,
+layouts, casts, and conversions treating it as an unsigned
+pointer-sized integer and only renderers and identity seeing the
+reserved width. Aggregates build
 over member scopes whose field symbols reuse lookup and duplicate
 checking; procedure types carry parameter and result scopes with opaque
 conventions. Separately declared aggregates compare nominally while
@@ -131,7 +136,9 @@ for tag conflicts, and array counts check with `SEM008`, keeping the
 reference's negative-versus-shape split. Extents compute on demand from
 explicit primitive extents and the target description, never the host;
 slices, maps, and procedures have lowering-owned representations and
-fail layout here. Construction errors carry no span; drivers attach
+fail layout here. `struct_field_location` resolves one named field to
+its cumulative byte offset following `using` promotion, flagging
+resolutions that cross a pointer instead of offsetting. Construction errors carry no span; drivers attach
 expression sites when rendering diagnostics. Struct composite
 literals answer ordered fields for entry checking: unknown and
 repeated names, keyed/positional mixture, positional arity, and
@@ -337,7 +344,26 @@ call span through `check_builtin_unsupported`, suggesting `card`
 for bit sets. `render_len_domain` renders the reference domain
 spelling for those diagnostics, naming untyped classes, nominal
 types with aliases resolved, structural composites, and bit
-sets.
+sets. Only nominal `uintptr` converts to and from pointers, with
+the conversion guidance note naming the required spelling.
+Offset queries (`offset_of`, `offset_of_by_string`) check arities
+through `check_offset_of_arity` (missing at the call-end point,
+any other count at the first argument span) and
+`check_offset_by_string_arity` (any other count at the call-end
+point), selector shapes
+through `check_offset_invalid_expression` and
+`check_offset_chained`, value bases that are types through
+`check_offset_not_expression`, parenthesized non-types through
+`check_offset_expected_type`, non-identifier values through
+`check_offset_not_type`, named values through
+`check_offset_used_as_type`, non-identifier field arguments
+through `check_offset_expected_identifier`, and non-constant
+field strings through `check_offset_expected_string`; resolved
+fields locate through `struct_field_location` (cumulative offsets
+following `using` promotion, flagging pointer crossings), misses
+report through `check_offset_field_missing` (suggesting close
+direct fields), and pointer crossings through
+`check_offset_embedded`; all report `SEM013`.
 
 Calls match positional and named arguments against parameter symbols
 in order: extra positionals fail once with exact counts and suppress

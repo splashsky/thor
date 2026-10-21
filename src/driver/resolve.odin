@@ -300,6 +300,9 @@ resolve_builtin :: proc(resolver: ^Resolver, name: string) -> (semantic.Type_ID,
 		return resolve_builtin_plain(resolver, .CString)
 	case "typeid":
 		return resolve_builtin_plain(resolver, .Typeid)
+	case "uintptr":
+		id, uintptr_error := semantic.artifact_uintptr(resolver.artifact)
+		return id, uintptr_error == .None && id != 0
 	}
 	return 0, false
 }

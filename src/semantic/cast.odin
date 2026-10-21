@@ -21,9 +21,9 @@ import "core:mem"
 // convert only from bools and non-constant integers, strings convert
 // only from strings and u8 slices, enums convert through their base,
 // distinct bindings convert through their base domain keeping the
-// nominal spelling, and pointers convert only through unsigned
-// pointer-sized integers (structurally: the nominal `uintptr` has no
-// registry yet, so `uint` passes too). Constant results fold when
+// nominal spelling, and pointers convert only through nominal
+// `uintptr` (structurally distinct from `uint`, which fails with
+// the conversion guidance). Constant results fold when
 // representable; everything else answers the target type alone. A
 // non-empty spelling quotes the written source value in the head
 // (conversion calls); empty spellings quote the canonical value.
@@ -270,10 +270,19 @@ cast_to_integer :: proc(artifact: Artifact, goal: Type_ID, signed: bool, bits: u
 			return {}, state.diagnostics, source_info_error
 		}
 		if source_info.kind == .Pointer {
-			if !signed && bits == 0 {
+			if !signed && bits == UINTPTR_BITS {
 				return Operand{type = goal}, drained(state)
 			}
+			before := state.diagnostics
 			emit_cast_failed(state, span, side, shown, target_name, rule, artifact, scratch)
+			// Only nominal `uintptr` converts from pointers; every
+			// other integer goal names the required conversion.
+			// Enum and other goal modes keep the head-only shape.
+			if rule.mode == .Integer && state.diagnostics > before {
+				if !append_cast_uintptr_guidance(state, false, scratch) {
+					state.exhausted = true
+				}
+			}
 			return {}, drained(state)
 		}
 	}
@@ -620,9 +629,9 @@ check_cast_nil :: proc(artifact: Artifact, goal: Type_ID, span: source.Span, des
 	return {}, drained(&state)
 }
 
-// Casts into a pointer: pointers pass through and unsigned
-// pointer-sized integers convert. Every other integer, including
-// signed and explicitly sized ones, fails with the uintptr guidance.
+// Casts into a pointer: pointers pass through and nominal `uintptr`
+// converts. Every other integer fails with the uintptr guidance;
+// every other source keeps the head-only shape.
 @(private="package", require_results)
 cast_to_pointer :: proc(artifact: Artifact, goal: Type_ID, side: Side, target_name, shown: string, rule: Cast_Note_Rule, span: source.Span, scratch: mem.Allocator, state: ^name_check_state) -> (Operand, int, Error) {
 	if side.type != 0 {
@@ -637,12 +646,46 @@ cast_to_pointer :: proc(artifact: Artifact, goal: Type_ID, side: Side, target_na
 		if info.kind == .Pointer {
 			return Operand{type = goal}, drained(state)
 		}
-		if info.kind == .Integer && !info.signed && info.bits == 0 {
+		if info.kind == .Integer && !info.signed && info.bits == UINTPTR_BITS {
 			return Operand{type = goal}, drained(state)
 		}
+		before := state.diagnostics
+		emit_cast_failed(state, span, side, shown, target_name, rule, artifact, scratch)
+		if info.kind == .Integer && state.diagnostics > before {
+			if !append_cast_uintptr_guidance(state, true, scratch) {
+				state.exhausted = true
+			}
+		}
+		return {}, drained(state)
 	}
 	emit_cast_failed(state, span, side, shown, target_name, rule, artifact, scratch)
 	return {}, drained(state)
+}
+
+// Appends one `uintptr` conversion-guidance note to the diagnostic
+// just emitted: pointer-to-integer failures name the integer
+// conversion, integer-to-pointer failures the pointer one. The
+// caller guarantees a fresh message; anything else fails closed.
+@(private="package")
+append_cast_uintptr_guidance :: proc(state: ^name_check_state, to_pointer: bool, scratch: mem.Allocator) -> bool {
+	line := "\tSuggestion: for a pointer to be casted to an integer, it must be converted to 'uintptr' first"
+	if to_pointer {
+		line = "\tSuggestion: for an integer to be casted to a pointer, it must be converted to 'uintptr' first"
+	}
+	need := len(line)
+	if state.text_used + need > len(state.text) {
+		return false
+	}
+	at := state.text_used
+	copy(state.text[at:], line)
+	at += len(line)
+	state.text_used = at
+	notes, notes_ok := own_note(string(state.text[at - need:at]), scratch)
+	if !notes_ok {
+		return false
+	}
+	state.messages[state.diagnostics - 1].notes = notes
+	return true
 }
 
 // Transmute size in bytes: aggregate layout where it exists, explicit
@@ -699,6 +742,9 @@ target_spelling :: proc(artifact: Artifact, goal: Type_ID, description: target.D
 	}
 	switch info.kind {
 	case .Integer:
+		if info.bits == UINTPTR_BITS {
+			return "uintptr"
+		}
 		if info.bits == 0 {
 			if info.signed {
 				return "int"
@@ -769,8 +815,9 @@ cast_value :: proc(side: Side, scratch: mem.Allocator) -> (string, bool) {
 
 // Which notes a failed cast carries: integers take the bound,
 // negative, and suggestion notes; enums, floats, booleans, strings,
-// and other goals take the cannot note alone; pointer and
-// unsupported paths stay head-only.
+// and other goals take the cannot note alone; pointer crossings
+// take the `uintptr` conversion guidance while unsupported paths
+// stay head-only.
 Cast_Note_Mode :: enum {
 	None,
 	Integer,
@@ -1021,6 +1068,436 @@ render_len_domain :: proc(artifact: Artifact, id: Type_ID, description: target.D
 	return rendered, false, true
 }
 
+// Reports one `offset_of` arity violation: no arguments report the
+// missing shape at the closing parenthesis point while any other
+// count reports the either-or shape at the first argument span.
+// Construction failures return Errors; language violations report
+// SEM013 into caller buffers.
+@(require_results)
+check_offset_of_arity :: proc(got: int, point, first: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	head := ""
+	head_ok := false
+	span := first
+	help := "Pass a struct type and a field name, or a struct value field selection."
+	if got == 0 {
+		digits: [32]u8
+		head, head_ok = compose_offset_arity(&state, "Too few arguments for 'offset_of', expected 1, got ", render_u64(u64(got), digits[:]))
+		span = point
+		help = "Pass one or two arguments."
+	} else {
+		head, head_ok = compose_message(&state, "Expected either 1 or 2 arguments to 'offset_of', in the format of 'offset_of(Type, field)', 'offset_of(value.field)'", "", "")
+	}
+	if !head_ok {
+		state.exhausted = true
+		return state.diagnostics, .None
+	}
+	append_message(&state, diagnostic.Message{"SEM013", .Error, span, head, nil, nil, help})
+	return drained(&state)
+}
+
+// Reports one `offset_of_by_string` arity violation: arities other
+// than two report at the call-end point. Construction failures
+// return Errors; language violations report SEM013 into caller
+// buffers.
+@(require_results)
+check_offset_by_string_arity :: proc(got: int, point: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	digits: [32]u8
+	head := ""
+	head_ok := false
+	if got < 2 {
+		head, head_ok = compose_offset_arity(&state, "Too few arguments for 'offset_of_by_string', expected 2, got ", render_u64(u64(got), digits[:]))
+	} else {
+		head, head_ok = compose_offset_arity(&state, "Too many arguments for 'offset_of_by_string', expected 2, got ", render_u64(u64(got), digits[:]))
+	}
+	if !head_ok {
+		state.exhausted = true
+		return state.diagnostics, .None
+	}
+	append_message(&state, diagnostic.Message{"SEM013", .Error, point, head, nil, nil, "Pass a struct type and a constant field-name string."})
+	return drained(&state)
+}
+
+@(private="package", require_results)
+compose_offset_arity :: proc(state: ^name_check_state, before, got: string) -> (string, bool) {	need := len(before) + len(got)
+	if state.text_used + need > len(state.text) {
+		return "", false
+	}
+	at := state.text_used
+	copy(state.text[at:], before)
+	at += len(before)
+	copy(state.text[at:], got)
+	at += len(got)
+	state.text_used = at
+	return string(state.text[at - need:at]), true
+}
+
+// Composes one `offset_of` head naming the spelling at fault.
+// Construction failures answer false so callers stay silent
+// instead of guessing.
+@(private="package", require_results)
+compose_offset_message :: proc(state: ^name_check_state, a, b, c, d, e: string) -> (string, bool) {
+	need := len(a) + len(b) + len(c) + len(d) + len(e)
+	if state.text_used + need > len(state.text) {
+		return "", false
+	}
+	at := state.text_used
+	copy(state.text[at:], a)
+	at += len(a)
+	copy(state.text[at:], b)
+	at += len(b)
+	copy(state.text[at:], c)
+	at += len(c)
+	copy(state.text[at:], d)
+	at += len(d)
+	copy(state.text[at:], e)
+	at += len(e)
+	state.text_used = at
+	return string(state.text[at - need:at]), true
+}
+
+// Reports one single-argument `offset_of` call whose argument is
+// not a field selection, at the argument span. Construction
+// failures return Errors; language violations report SEM013 into
+// caller buffers.
+@(require_results)
+check_offset_invalid_expression :: proc(spelling: string, span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	message, message_ok := compose_offset_message(&state, "Invalid expression for 'offset_of', '", spelling, "' is not a selector expression", "", "")
+	if !message_ok {
+		state.exhausted = true
+		return state.diagnostics, .None
+	}
+	append_message(&state, diagnostic.Message{"SEM013", .Error, span, message, nil, nil, "Pass a struct value field selection."})
+	return drained(&state)
+}
+
+// Reports one single-argument `offset_of` call selecting through
+// more than one field, at the argument span. Construction failures
+// return Errors; language violations report SEM013 into caller
+// buffers.
+@(require_results)
+check_offset_chained :: proc(spelling: string, span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	message, message_ok := compose_offset_message(&state, "Chained expressions are not allowed for 'offset_of', got '", spelling, "'", "", "")
+	if !message_ok {
+		state.exhausted = true
+		return state.diagnostics, .None
+	}
+	append_message(&state, diagnostic.Message{"SEM013", .Error, span, message, nil, nil, "Select a single field from a struct value."})
+	return drained(&state)
+}
+
+// Reports one `offset_of` selection whose base is a type rather
+// than a value, at the base span. Construction failures return
+// Errors; language violations report SEM013 into caller buffers.
+@(require_results)
+check_offset_not_expression :: proc(spelling: string, span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	message, message_ok := compose_offset_message(&state, "'", spelling, "' is not an expression but a type", "", "")
+	if !message_ok {
+		state.exhausted = true
+		return state.diagnostics, .None
+	}
+	append_message(&state, diagnostic.Message{"SEM013", .Error, span, message, nil, nil, "Select a field from a struct value."})
+	return drained(&state)
+}
+
+// Reports one parenthesized `offset_of` type argument that is not
+// a type, at the parenthesis span. Construction failures return
+// Errors; language violations report SEM013 into caller buffers.
+@(require_results)
+check_offset_expected_type :: proc(span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	message, message_ok := compose_message(&state, "Expected a type for 'offset_of'", "", "")
+	if !message_ok {
+		state.exhausted = true
+		return state.diagnostics, .None
+	}
+	append_message(&state, diagnostic.Message{"SEM013", .Error, span, message, nil, nil, "Pass a struct type and a field name, or a struct value field selection."})
+	return drained(&state)
+}
+
+// Reports one `offset_of` type argument that is a non-identifier
+// value, at the argument span. Construction failures return
+// Errors; language violations report SEM013 into caller buffers.
+@(require_results)
+check_offset_not_type :: proc(spelling: string, span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	message, message_ok := compose_offset_message(&state, "'", spelling, "' is not a type", "", "")
+	if !message_ok {
+		state.exhausted = true
+		return state.diagnostics, .None
+	}
+	append_message(&state, diagnostic.Message{"SEM013", .Error, span, message, nil, nil, "Pass a struct type and a field name, or a struct value field selection."})
+	return drained(&state)
+}
+
+// Reports one `offset_of` type argument that names a value, at the
+// argument span. Construction failures return Errors; language
+// violations report SEM013 into caller buffers.
+@(require_results)
+check_offset_used_as_type :: proc(spelling: string, span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	message, message_ok := compose_offset_message(&state, "'", spelling, "' used as a type when not a type", "", "")
+	if !message_ok {
+		state.exhausted = true
+		return state.diagnostics, .None
+	}
+	append_message(&state, diagnostic.Message{"SEM013", .Error, span, message, nil, nil, "Pass a struct type and a field name, or a struct value field selection."})
+	return drained(&state)
+}
+
+// Reports one `offset_of` field argument that is not a plain
+// identifier, at the argument span. Construction failures return
+// Errors; language violations report SEM013 into caller buffers.
+@(require_results)
+check_offset_expected_identifier :: proc(span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	message, message_ok := compose_message(&state, "Expected an identifier for field argument", "", "")
+	if !message_ok {
+		state.exhausted = true
+		return state.diagnostics, .None
+	}
+	append_message(&state, diagnostic.Message{"SEM013", .Error, span, message, nil, nil, "Name a field of the struct type."})
+	return drained(&state)
+}
+
+// Reports one `offset_of_by_string` field argument that is not a
+// constant non-empty string, at the argument span. Construction
+// failures return Errors; language violations report SEM013 into
+// caller buffers.
+@(require_results)
+check_offset_expected_string :: proc(span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	message, message_ok := compose_message(&state, "Expected a constant (non-empty) string for field argument", "", "")
+	if !message_ok {
+		state.exhausted = true
+		return state.diagnostics, .None
+	}
+	append_message(&state, diagnostic.Message{"SEM013", .Error, span, message, nil, nil, "Name a field of the struct type with a constant string."})
+	return drained(&state)
+}
+
+// Reports one `offset_of` field lookup that resolves no field, at
+// the type argument span (or the whole selector for selections).
+// Struct lookups suggest close direct-field spellings; anything
+// else stays head-only. Construction failures return Errors;
+// language violations report SEM013 into caller buffers.
+@(require_results)
+check_offset_field_missing :: proc(type_spelling, field: string, span: source.Span, artifact: Artifact, suggest: Type_ID, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	message, message_ok := compose_offset_message(&state, "'", type_spelling, "' has no field named '", field, "'")
+	if !message_ok {
+		state.exhausted = true
+		return state.diagnostics, .None
+	}
+	notes, notes_ok := compose_offset_suggest_notes(&state, artifact, suggest, field, scratch)
+	if !notes_ok {
+		state.exhausted = true
+		return state.diagnostics, .None
+	}
+	append_message(&state, diagnostic.Message{"SEM013", .Error, span, message, nil, notes, "Name a field of the struct type."})
+	return drained(&state)
+}
+
+// Reports one `offset_of` field lookup that reaches its field
+// through a pointer, at the pointer argument span. Construction
+// failures return Errors; language violations report SEM013 into
+// caller buffers.
+@(require_results)
+check_offset_embedded :: proc(field, pointer_spelling: string, span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	message, message_ok := compose_offset_message(&state, "Field '", field, "' is embedded via a pointer in '", pointer_spelling, "'")
+	if !message_ok {
+		state.exhausted = true
+		return state.diagnostics, .None
+	}
+	append_message(&state, diagnostic.Message{"SEM013", .Error, span, message, nil, nil, "Offset through a pointer with no address to read from."})
+	return drained(&state)
+}
+
+// One close-field suggestion candidate: the field name, its
+// case-insensitive distance to the query, and its declaration
+// order for tie-breaking.
+@(private="package")
+Offset_Candidate :: struct {
+	name:     string,
+	distance: int,
+	order:    int,
+}
+
+// Maximum close-field suggestions on one `offset_of` missing-field
+// diagnostic; anything more folds into the `... and N more ...`
+// tail. Matches the enum suggestion convention.
+OFFSET_SUGGEST_SHOWN :: 10
+
+// Builds one `Did you mean?` suggestion list for an `offset_of`
+// missing-field diagnostic: direct named fields of the struct in
+// declaration order whose case-insensitive edit distance to the
+// query is at most two, closest first. A zero suggest type, a
+// non-struct type, or no close field answers no notes without
+// failing, so those shapes keep the exact head-only diagnostic;
+// unreadable artifacts and exhausted buffers answer false. Member
+// text composes into the caller's text and the list is
+// scratch-owned, living as long as the diagnostics.
+@(require_results)
+compose_offset_suggest_notes :: proc(state: ^name_check_state, artifact: Artifact, suggest: Type_ID, query: string, scratch: mem.Allocator) -> (notes: []string, ok: bool) {
+	if suggest == 0 {
+		return nil, true
+	}
+	data, data_error := artifact_data(artifact)
+	if data_error != .None {
+		return nil, false
+	}
+	unwrapped, unwrap_ok := unwrap_distinct(artifact, suggest)
+	if !unwrap_ok || unwrapped == 0 || u64(unwrapped) > u64(len(data.types)) {
+		return nil, true
+	}
+	if data.types[int(unwrapped) - 1].kind != .Struct {
+		return nil, true
+	}
+	members := data.types[int(unwrapped) - 1].members
+	found := make([dynamic]Offset_Candidate, 0, 4, scratch)
+	if found == nil {
+		return nil, false
+	}
+	order := 0
+	for symbol in data.symbols {
+		if symbol.scope != members || symbol.kind == .Import_Name {
+			continue
+		}
+		name := member_name(data, symbol)
+		order += 1
+		if len(name) == 0 || name == "_" {
+			continue
+		}
+		distance, distance_ok := offset_field_distance(query, name, scratch)
+		if !distance_ok {
+			return nil, false
+		}
+		if distance > 2 {
+			continue
+		}
+		if append(&found, Offset_Candidate{name = name, distance = distance, order = order}) != 1 {
+			return nil, false
+		}
+	}
+	if len(found) == 0 {
+		return nil, true
+	}
+	// Closest first, declaration order breaking ties. The
+	// reference order for several candidates is an internal
+	// detail this port does not reproduce; see the topic note.
+	i := 1
+	for i < len(found) {
+		j := i
+		for j > 0 && (found[j].distance < found[j - 1].distance || (found[j].distance == found[j - 1].distance && found[j].order < found[j - 1].order)) {
+			found[j], found[j - 1] = found[j - 1], found[j]
+			j -= 1
+		}
+		i += 1
+	}
+	shown := min(len(found), OFFSET_SUGGEST_SHOWN)
+	out := make([dynamic]string, 0, shown + 2, scratch)
+	if out == nil {
+		return nil, false
+	}
+	if append(&out, "\tSuggestion: Did you mean?") != 1 {
+		return nil, false
+	}
+	for shown_index in 0..<shown {
+		need := 2 + len(found[shown_index].name)
+		if state.text_used + need > len(state.text) {
+			return nil, false
+		}
+		at := state.text_used
+		copy(state.text[at:], "\t\t")
+		at += 2
+		copy(state.text[at:], found[shown_index].name)
+		at += len(found[shown_index].name)
+		state.text_used = at
+		if append(&out, string(state.text[at - need:at])) != 1 {
+			return nil, false
+		}
+	}
+	if len(found) > OFFSET_SUGGEST_SHOWN {
+		digits: [32]u8
+		count := render_u64(u64(len(found) - OFFSET_SUGGEST_SHOWN), digits[:])
+		if len(count) == 0 {
+			return nil, false
+		}
+		before := "\t\t... and "
+		after := " more ..."
+		need := len(before) + len(count) + len(after)
+		if state.text_used + need > len(state.text) {
+			return nil, false
+		}
+		at := state.text_used
+		copy(state.text[at:], before)
+		at += len(before)
+		copy(state.text[at:], count)
+		at += len(count)
+		copy(state.text[at:], after)
+		at += len(after)
+		state.text_used = at
+		if append(&out, string(state.text[at - need:at])) != 1 {
+			return nil, false
+		}
+	}
+	return out[:], true
+}
+
+// Case-insensitive edit distance between a mistyped field name and
+// one candidate, folding ASCII letters so `Foobar` matches
+// `foobar`. Byte-oriented; longer names cost scratch rows only,
+// and every row frees before return.
+@(private="package", require_results)
+offset_field_distance :: proc(query, candidate: string, scratch: mem.Allocator) -> (int, bool) {
+	previous := make([]int, len(candidate) + 1, scratch)
+	if previous == nil {
+		return 0, false
+	}
+	for j in 0..=len(candidate) {
+		previous[j] = j
+	}
+	current := make([]int, len(candidate) + 1, scratch)
+	if current == nil {
+		return 0, false
+	}
+	for i in 1..=len(query) {
+		current[0] = i
+		q := query[i - 1]
+		if q >= 'A' && q <= 'Z' {
+			q += 'a' - 'A'
+		}
+		for j in 1..=len(candidate) {
+			c := candidate[j - 1]
+			if c >= 'A' && c <= 'Z' {
+				c += 'a' - 'A'
+			}
+			cost := 1
+			if q == c {
+				cost = 0
+			}
+			substitution := previous[j - 1] + cost
+			insertion := current[j - 1] + 1
+			deletion := previous[j] + 1
+			best := substitution
+			if insertion < best {
+				best = insertion
+			}
+			if deletion < best {
+				best = deletion
+			}
+			current[j] = best
+		}
+		previous, current = current, previous
+	}
+	return previous[len(candidate)], true
+}
+
 // Reports one `field = value` argument to a builtin procedure that
 // takes no named arguments, at the whole call when it is the only
 // shape present. Construction failures return Errors; language
@@ -1109,7 +1586,7 @@ cast_complement_text :: proc(magnitude: string, bits: u16, out: []u8) -> (string
 		return "", false
 	}
 	width := bits
-	if width == 0 {
+	if width == 0 || width == UINTPTR_BITS {
 		width = 64
 	}
 	threshold: u64

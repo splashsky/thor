@@ -1253,8 +1253,7 @@ type_extent :: proc "contextless" (artifact: Artifact, id: Type_ID, prims: Primi
 // Byte offset of a struct field symbol within its aggregate. Union
 // variants and raw-union fields sit at the payload offset, 0.
 @(require_results)
-field_offset :: proc "contextless" (artifact: Artifact, struct_type: Type_ID, symbol: Symbol_ID, prims: Primitive_Extents, description: target.Description) -> (u64, Error) {
-	data, data_error := artifact_data(artifact)
+field_offset :: proc "contextless" (artifact: Artifact, struct_type: Type_ID, symbol: Symbol_ID, prims: Primitive_Extents, description: target.Description) -> (u64, Error) {	data, data_error := artifact_data(artifact)
 	if data_error != .None {
 		return 0, data_error
 	}
@@ -1303,6 +1302,126 @@ field_offset :: proc "contextless" (artifact: Artifact, struct_type: Type_ID, sy
 		offset = next
 	}
 	return 0, .Invalid_Symbol
+}
+
+// One named-field resolution within a struct type: the cumulative
+// byte offset following `using` promotion in declaration order.
+// Direct members answer their layout offset; promoted fields add the
+// carrier offset. Resolutions crossing a pointer carrier (or a
+// pointer pointee, per the caller) answer embedded with a zero
+// offset instead. Anything unresolvable (missing names, non-struct
+// kinds, unreadable storage, unlayoutable members, promotion cycles)
+// answers found=false without diagnostics, so the caller reports its
+// own shape. Construction failures return Errors.
+@(require_results)
+struct_field_location :: proc(artifact: Artifact, struct_id: Type_ID, field: string, prims: Primitive_Extents, description: target.Description) -> (location: Field_Location, error: Error) {
+	return field_location_rec(artifact, struct_id, field, prims, description, 0)
+}
+
+// One resolved field position: the cumulative offset, whether the
+// field resolves at all, and whether the resolution crosses a
+// pointer (for which no offset exists).
+Field_Location :: struct {
+	offset:   u64,
+	found:    bool,
+	embedded: bool,
+}
+
+@(private="package", require_results)
+field_location_rec :: proc(artifact: Artifact, struct_id: Type_ID, field: string, prims: Primitive_Extents, description: target.Description, depth: int) -> (Field_Location, Error) {
+	if depth > 32 {
+		return {}, .None
+	}
+	data, data_error := artifact_data(artifact)
+	if data_error != .None {
+		return {}, data_error
+	}
+	current, unwrap_ok := unwrap_distinct(artifact, struct_id)
+	if !unwrap_ok || current == 0 || u64(current) > u64(len(data.types)) {
+		return {}, .Invalid_Type
+	}
+	info := data.types[int(current) - 1]
+	if info.kind != .Struct {
+		return {}, .None
+	}
+	// Direct members win over promotion, in table order.
+	if direct := scope_member(data, info.members, field, false); direct != 0 {
+		at, offset_error := field_offset(artifact, current, direct, prims, description)
+		if offset_error != .None {
+			return {}, offset_error
+		}
+		return Field_Location{offset = at, found = true}, .None
+	}
+	// Otherwise each `using` carrier contributes its offset, in
+	// declaration order. Pointer carriers embed the field instead
+	// of offsetting it; anything else unresolvable keeps looking.
+	for edge in data.usings {
+		if edge.scope != info.members || edge.symbol == 0 || u64(edge.symbol) > u64(len(data.symbols)) {
+			continue
+		}
+		carrier := data.symbols[int(edge.symbol) - 1]
+		if carrier.type == 0 {
+			continue
+		}
+		canonical, canonical_error := type_identity(artifact, carrier.type)
+		if canonical_error != .None || canonical == 0 {
+			return {}, canonical_error
+		}
+		carrier_info, carrier_error := type_info(artifact, canonical)
+		if carrier_error != .None {
+			return {}, carrier_error
+		}
+		nested := canonical
+		if carrier_info.kind == .Distinct {
+			inner_unwrapped, inner_unwrap_ok := unwrap_distinct(artifact, canonical)
+			if !inner_unwrap_ok || inner_unwrapped == 0 {
+				continue
+			}
+			nested_info, nested_error := type_info(artifact, inner_unwrapped)
+			if nested_error != .None {
+				return {}, nested_error
+			}
+			nested = inner_unwrapped
+			carrier_info = nested_info
+		}
+		if carrier_info.kind == .Pointer {
+			pointed, pointed_error := type_identity(artifact, carrier_info.elem_a)
+			if pointed_error != .None || pointed == 0 {
+				return {}, pointed_error
+			}
+			inner, inner_error := field_location_rec(artifact, pointed, field, prims, description, depth + 1)
+			if inner_error != .None {
+				return {}, inner_error
+			}
+			if inner.found {
+				return Field_Location{found = true, embedded = true}, .None
+			}
+			continue
+		}
+		if carrier_info.kind != .Struct {
+			continue
+		}
+		base, base_error := field_offset(artifact, current, edge.symbol, prims, description)
+		if base_error != .None {
+			return {}, base_error
+		}
+		inner, inner_error := field_location_rec(artifact, nested, field, prims, description, depth + 1)
+		if inner_error != .None {
+			return {}, inner_error
+		}
+		if !inner.found {
+			continue
+		}
+		if inner.embedded {
+			return Field_Location{found = true, embedded = true}, .None
+		}
+		total, total_error := add_checked(base, inner.offset)
+		if total_error != .None {
+			return {}, total_error
+		}
+		return Field_Location{offset = total, found = true}, .None
+	}
+	return {}, .None
 }
 
 // Tag offset and width in bytes for a union. Unions without variants

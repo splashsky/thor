@@ -826,7 +826,7 @@ const_fit_u64 :: proc(value: ^big.Int, signed: bool, bits: u16, description: tar
 	// Big frees through context.allocator, so it must match scratch.
 	context.allocator = scratch
 	width := bits
-	if width == 0 {
+	if width == 0 || width == UINTPTR_BITS {
 		if description.pointer_bits == 0 {
 			return 0, .Invalid_Kind
 		}

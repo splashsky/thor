@@ -791,8 +791,8 @@ assign_source_name :: proc(artifact: Artifact, side: Side, description: target.D
 		canonical, canonical_error := type_identity(artifact, side.type)
 		if canonical_error == .None {
 			info, info_error := type_info(artifact, canonical)
-			if info_error == .None && info.kind == .Integer && info.bits == 0 {
-				return integer_name(info.signed, 0)
+			if info_error == .None && info.kind == .Integer && (info.bits == 0 || info.bits == UINTPTR_BITS) {
+				return integer_name(info.signed, info.bits)
 			}
 			if info_error == .None && (info.kind == .Pointer || info.kind == .Multi_Pointer) {
 				if rendered, rendered_ok := render_member_type(artifact, canonical, description, scratch); rendered_ok {
@@ -1351,6 +1351,9 @@ render_member_depth :: proc(artifact: Artifact, id: Type_ID, description: target
 	}
 	switch info.kind {
 	case .Integer:
+		if info.bits == UINTPTR_BITS {
+			return "uintptr", true
+		}
 		if info.bits == 0 {
 			if info.signed {
 				return "int", true
@@ -1715,6 +1718,9 @@ proc_source_head :: proc(artifact: Artifact, info: Type_Info, scratch: mem.Alloc
 
 @(private="package", require_results)
 integer_name :: proc "contextless" (signed: bool, bits: u16) -> string {
+	if bits == UINTPTR_BITS {
+		return "uintptr"
+	}
 	if bits == 0 {
 		if signed {
 			return "int"

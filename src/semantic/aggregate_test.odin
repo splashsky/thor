@@ -389,6 +389,67 @@ aggregate_struct_fixture :: proc(artifact: Artifact, byte_type, word_type, quad_
 }
 
 @(test)
+struct_field_location_follows_using :: proc(t: ^testing.T) {
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	byte_type, _ := artifact_integer(artifact, false, 8)
+	word_type, _ := artifact_integer(artifact, false, 32)
+	inner, inner_fields, _, _, _ := aggregate_struct_fixture(artifact, byte_type, word_type, byte_type)
+	if inner == 0 || inner_fields == 0 {
+		return
+	}
+	root, _ := artifact_scope(artifact, 0, .Package)
+	outer_fields, _ := artifact_scope(artifact, root, .Block)
+	outer, _ := artifact_struct(artifact, outer_fields)
+	carrier, _ := artifact_symbol(artifact, "i", outer_fields, .Variable, inner, false, {})
+	direct, _ := artifact_symbol(artifact, "w", outer_fields, .Variable, byte_type, false, {})
+	pointed, _ := artifact_pointer(artifact, inner)
+	plain_fields, _ := artifact_scope(artifact, root, .Block)
+	plain_outer, _ := artifact_struct(artifact, plain_fields)
+	ptr_carrier, _ := artifact_symbol(artifact, "p", plain_fields, .Variable, pointed, false, {})
+	distinct_inner, _ := artifact_distinct(artifact, inner)
+	if outer == 0 || carrier == 0 || direct == 0 || pointed == 0 || plain_outer == 0 || ptr_carrier == 0 || distinct_inner == 0 {
+		return
+	}
+	using_error := artifact_using(artifact, outer_fields, inner_fields, carrier, {})
+	testing.expect_value(t, using_error, Error.None)
+	ptr_using_error := artifact_using(artifact, plain_fields, inner_fields, ptr_carrier, {})
+	testing.expect_value(t, ptr_using_error, Error.None)
+	description := test_description()
+	prims := host64_extents()
+	// Direct members answer their layout offset; promoted fields
+	// add the carrier offset, and distinct bindings unwrap
+	// transparently. Pointer carriers embed instead of
+	// offsetting, and unknown names stay missing.
+	plain, plain_error := struct_field_location(artifact, inner, "b", prims, description)
+	testing.expect_value(t, plain_error, Error.None)
+	testing.expect_value(t, plain.found, true)
+	testing.expect_value(t, plain.embedded, false)
+	testing.expect_value(t, plain.offset, u64(4))
+	promoted, promoted_error := struct_field_location(artifact, outer, "b", prims, description)
+	testing.expect_value(t, promoted_error, Error.None)
+	testing.expect_value(t, promoted.found, true)
+	testing.expect_value(t, promoted.embedded, false)
+	testing.expect_value(t, promoted.offset, u64(4))
+	held, held_error := struct_field_location(artifact, outer, "i", prims, description)
+	testing.expect_value(t, held_error, Error.None)
+	testing.expect_value(t, held.found, true)
+	testing.expect_value(t, held.offset, u64(0))
+	wrapped, wrapped_error := struct_field_location(artifact, distinct_inner, "b", prims, description)
+	testing.expect_value(t, wrapped_error, Error.None)
+	testing.expect_value(t, wrapped.found, true)
+	testing.expect_value(t, wrapped.offset, u64(4))
+	through, through_error := struct_field_location(artifact, plain_outer, "b", prims, description)
+	testing.expect_value(t, through_error, Error.None)
+	testing.expect_value(t, through.found, true)
+	testing.expect_value(t, through.embedded, true)
+	missing, missing_error := struct_field_location(artifact, outer, "zzz", prims, description)
+	testing.expect_value(t, missing_error, Error.None)
+	testing.expect_value(t, missing.found, false)
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
 struct_layout_matches_reference_probes :: proc(t: ^testing.T) {
 	artifact, _ := create_artifact(context.allocator)
 	defer destroy_artifact(&artifact)

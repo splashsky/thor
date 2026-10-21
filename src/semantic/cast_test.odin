@@ -18,6 +18,113 @@ cast_description :: proc() -> target.Description {
 }
 
 @(test)
+offset_query_shapes :: proc(t: ^testing.T) {
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	// Missing arguments report at the call-end point; any other
+	// count reports the either-or shape at the first argument.
+	none_diagnostics: cast_case
+	none_found, none_error := check_offset_of_arity(0, {1, 46, 46}, {1, 36, 37}, none_diagnostics.messages[:], none_diagnostics.labels[:], none_diagnostics.text[:])
+	testing.expect_value(t, none_error, Error.None)
+	testing.expect_value(t, none_found, 1)
+	testing.expect_value(t, none_diagnostics.messages[0].code, "SEM013")
+	testing.expect_value(t, none_diagnostics.messages[0].message, "Too few arguments for 'offset_of', expected 1, got 0")
+	testing.expect_value(t, none_diagnostics.messages[0].primary.start, u64(46))
+	testing.expect_value(t, none_diagnostics.messages[0].primary.end, u64(46))
+	many_diagnostics: cast_case
+	many_found, many_error := check_offset_of_arity(3, {1, 70, 70}, {1, 69, 70}, many_diagnostics.messages[:], many_diagnostics.labels[:], many_diagnostics.text[:])
+	testing.expect_value(t, many_error, Error.None)
+	testing.expect_value(t, many_found, 1)
+	testing.expect_value(t, many_diagnostics.messages[0].message, "Expected either 1 or 2 arguments to 'offset_of', in the format of 'offset_of(Type, field)', 'offset_of(value.field)'")
+	testing.expect_value(t, many_diagnostics.messages[0].primary.start, u64(69))
+	testing.expect_value(t, many_diagnostics.messages[0].primary.end, u64(70))
+	// Non-selector arguments, chained selections, type bases,
+	// parenthesized non-types, and non-identifier values each
+	// name the spelling at fault.
+	invalid_diagnostics: cast_case
+	invalid_found, invalid_error := check_offset_invalid_expression("S", {1, 69, 70}, invalid_diagnostics.messages[:], invalid_diagnostics.labels[:], invalid_diagnostics.text[:])
+	testing.expect_value(t, invalid_error, Error.None)
+	testing.expect_value(t, invalid_found, 1)
+	testing.expect_value(t, invalid_diagnostics.messages[0].message, "Invalid expression for 'offset_of', 'S' is not a selector expression")
+	chained_diagnostics: cast_case
+	chained_found, chained_error := check_offset_chained("t.s.a", {1, 96, 101}, chained_diagnostics.messages[:], chained_diagnostics.labels[:], chained_diagnostics.text[:])
+	testing.expect_value(t, chained_error, Error.None)
+	testing.expect_value(t, chained_found, 1)
+	testing.expect_value(t, chained_diagnostics.messages[0].message, "Chained expressions are not allowed for 'offset_of', got 't.s.a'")
+	expression_diagnostics: cast_case
+	expression_found, expression_error := check_offset_not_expression("S", {1, 69, 70}, expression_diagnostics.messages[:], expression_diagnostics.labels[:], expression_diagnostics.text[:])
+	testing.expect_value(t, expression_error, Error.None)
+	testing.expect_value(t, expression_found, 1)
+	testing.expect_value(t, expression_diagnostics.messages[0].message, "'S' is not an expression but a type")
+	expected_diagnostics: cast_case
+	expected_found, expected_error := check_offset_expected_type({1, 75, 79}, expected_diagnostics.messages[:], expected_diagnostics.labels[:], expected_diagnostics.text[:])
+	testing.expect_value(t, expected_error, Error.None)
+	testing.expect_value(t, expected_found, 1)
+	testing.expect_value(t, expected_diagnostics.messages[0].message, "Expected a type for 'offset_of'")
+	typed_diagnostics: cast_case
+	typed_found, typed_error := check_offset_not_type("1", {1, 69, 70}, typed_diagnostics.messages[:], typed_diagnostics.labels[:], typed_diagnostics.text[:])
+	testing.expect_value(t, typed_error, Error.None)
+	testing.expect_value(t, typed_found, 1)
+	testing.expect_value(t, typed_diagnostics.messages[0].message, "'1' is not a type")
+	named_diagnostics: cast_case
+	named_found, named_error := check_offset_used_as_type("s", {1, 75, 76}, named_diagnostics.messages[:], named_diagnostics.labels[:], named_diagnostics.text[:])
+	testing.expect_value(t, named_error, Error.None)
+	testing.expect_value(t, named_found, 1)
+	testing.expect_value(t, named_diagnostics.messages[0].message, "'s' used as a type when not a type")
+	identifier_diagnostics: cast_case
+	identifier_found, identifier_error := check_offset_expected_identifier({1, 72, 75}, identifier_diagnostics.messages[:], identifier_diagnostics.labels[:], identifier_diagnostics.text[:])
+	testing.expect_value(t, identifier_error, Error.None)
+	testing.expect_value(t, identifier_found, 1)
+	testing.expect_value(t, identifier_diagnostics.messages[0].message, "Expected an identifier for field argument")
+	string_diagnostics: cast_case
+	string_found, string_error := check_offset_expected_string({1, 82, 85}, string_diagnostics.messages[:], string_diagnostics.labels[:], string_diagnostics.text[:])
+	testing.expect_value(t, string_error, Error.None)
+	testing.expect_value(t, string_found, 1)
+	testing.expect_value(t, string_diagnostics.messages[0].message, "Expected a constant (non-empty) string for field argument")
+	embedded_diagnostics: cast_case
+	embedded_found, embedded_error := check_offset_embedded("x", "^S", {1, 69, 71}, embedded_diagnostics.messages[:], embedded_diagnostics.labels[:], embedded_diagnostics.text[:])
+	testing.expect_value(t, embedded_error, Error.None)
+	testing.expect_value(t, embedded_found, 1)
+	testing.expect_value(t, embedded_diagnostics.messages[0].message, "Field 'x' is embedded via a pointer in '^S'")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+offset_field_missing_suggests :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	node, _, _ := select_struct_fixture(t, artifact)
+	if node == 0 {
+		return
+	}
+	// Close spellings suggest the direct fields in order; anything
+	// else keeps the head-only shape, as do non-struct lookups.
+	close_diagnostics: cast_case
+	close_found, close_error := check_offset_field_missing("S", "xy", {1, 85, 89}, artifact, node, cast_description(), scratch, close_diagnostics.messages[:], close_diagnostics.labels[:], close_diagnostics.text[:])
+	testing.expect_value(t, close_error, Error.None)
+	testing.expect_value(t, close_found, 1)
+	testing.expect_value(t, close_diagnostics.messages[0].message, "'S' has no field named 'xy'")
+	testing.expect_value(t, len(close_diagnostics.messages[0].notes), 3)
+	testing.expect_value(t, close_diagnostics.messages[0].notes[0], "\tSuggestion: Did you mean?")
+	testing.expect_value(t, close_diagnostics.messages[0].notes[1], "\t\tx")
+	testing.expect_value(t, close_diagnostics.messages[0].notes[2], "\t\ty")
+	far_diagnostics: cast_case
+	far_found, far_error := check_offset_field_missing("S", "zzz", {1, 77, 78}, artifact, node, cast_description(), scratch, far_diagnostics.messages[:], far_diagnostics.labels[:], far_diagnostics.text[:])
+	testing.expect_value(t, far_error, Error.None)
+	testing.expect_value(t, far_found, 1)
+	testing.expect_value(t, far_diagnostics.messages[0].message, "'S' has no field named 'zzz'")
+	testing.expect_value(t, len(far_diagnostics.messages[0].notes), 0)
+	plain_diagnostics: cast_case
+	plain_found, plain_error := check_offset_field_missing("int", "xy", {1, 54, 57}, artifact, 0, cast_description(), scratch, plain_diagnostics.messages[:], plain_diagnostics.labels[:], plain_diagnostics.text[:])
+	testing.expect_value(t, plain_error, Error.None)
+	testing.expect_value(t, plain_found, 1)
+	testing.expect_value(t, plain_diagnostics.messages[0].message, "'int' has no field named 'xy'")
+	testing.expect_value(t, len(plain_diagnostics.messages[0].notes), 0)
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
 casts_name_nominal_sides :: proc(t: ^testing.T) {
 	scratch := context.allocator
 	artifact, _ := create_artifact(context.allocator)
@@ -412,12 +519,18 @@ casts_pointers_through_uintptr :: proc(t: ^testing.T) {
 	node, _, _ := select_struct_fixture(t, artifact)
 	i32 := operator_int(t, artifact, true, 32)
 	int_type := operator_int(t, artifact, true, 0)
-	uintptr_type, _ := artifact_integer(artifact, false, 0)
+	uint_type, _ := artifact_integer(artifact, false, 0)
+	uintptr_type, _ := artifact_uintptr(artifact)
 	pointer, _ := artifact_pointer(artifact, node)
 	other, _ := artifact_pointer(artifact, i32)
-	if node == 0 || i32 == 0 || int_type == 0 || uintptr_type == 0 || pointer == 0 || other == 0 {
+	if node == 0 || i32 == 0 || int_type == 0 || uint_type == 0 || uintptr_type == 0 || pointer == 0 || other == 0 {
 		return
 	}
+	// Only nominal `uintptr` converts to and from pointers; the
+	// unsigned pointer-sized `uint` stays a distinct spelling and
+	// fails with the conversion guidance.
+	equal, _ := types_equal(artifact, uint_type, uintptr_type)
+	testing.expect(t, !equal)
 	diagnostics: cast_case
 	address, _, address_error := check_cast(artifact, uintptr_type, Operand{type = pointer}, "", {}, cast_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
 	testing.expect_value(t, address_error, Error.None)
@@ -428,17 +541,29 @@ casts_pointers_through_uintptr :: proc(t: ^testing.T) {
 	across, _, across_error := check_cast(artifact, other, Operand{type = pointer}, "", {}, cast_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
 	testing.expect_value(t, across_error, Error.None)
 	testing.expect_value(t, across.type, other)
+	wide_diagnostics: cast_case
+	_, wide_found, wide_error := check_cast(artifact, uint_type, Operand{type = pointer}, "", {}, cast_description(), scratch, wide_diagnostics.messages[:], wide_diagnostics.labels[:], wide_diagnostics.text[:])
+	testing.expect_value(t, wide_error, Error.None)
+	testing.expect_value(t, wide_found, 1)
+	testing.expect_value(t, wide_diagnostics.messages[0].code, "SEM013")
+	testing.expect_value(t, wide_diagnostics.messages[0].message, "Cannot cast value as 'uint' from 'the operand type'")
+	testing.expect_value(t, len(wide_diagnostics.messages[0].notes), 1)
+	testing.expect_value(t, wide_diagnostics.messages[0].notes[0], "\tSuggestion: for a pointer to be casted to an integer, it must be converted to 'uintptr' first")
 	signed_diagnostics: cast_case
 	_, signed_found, signed_error := check_cast(artifact, int_type, Operand{type = pointer}, "", {}, cast_description(), scratch, signed_diagnostics.messages[:], signed_diagnostics.labels[:], signed_diagnostics.text[:])
 	testing.expect_value(t, signed_error, Error.None)
 	testing.expect_value(t, signed_found, 1)
 	testing.expect_value(t, signed_diagnostics.messages[0].code, "SEM013")
 	testing.expect_value(t, signed_diagnostics.messages[0].message, "Cannot cast value as 'int' from 'the operand type'")
+	testing.expect_value(t, len(signed_diagnostics.messages[0].notes), 1)
+	testing.expect_value(t, signed_diagnostics.messages[0].notes[0], "\tSuggestion: for a pointer to be casted to an integer, it must be converted to 'uintptr' first")
 	number_diagnostics: cast_case
 	_, number_found, number_error := check_cast(artifact, pointer, Operand{type = i32}, "", {}, cast_description(), scratch, number_diagnostics.messages[:], number_diagnostics.labels[:], number_diagnostics.text[:])
 	testing.expect_value(t, number_error, Error.None)
 	testing.expect_value(t, number_found, 1)
 	testing.expect_value(t, number_diagnostics.messages[0].message, "Cannot cast value as 'the operand type' from 'i32'")
+	testing.expect_value(t, len(number_diagnostics.messages[0].notes), 1)
+	testing.expect_value(t, number_diagnostics.messages[0].notes[0], "\tSuggestion: for an integer to be casted to a pointer, it must be converted to 'uintptr' first")
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
 }
 
