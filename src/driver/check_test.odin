@@ -6412,3 +6412,63 @@ file_fini_signature_reports_shape :: proc(t: ^testing.T) {
 	testing.expect_value(t, result.diagnostics, 1)
 	testing.expect_value(t, c.messages[0].message, "@(fini) procedures must have a signature type with no parameters nor results, got proc(int)")
 }
+
+@(test)
+proc_convention_type_alias_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nCallback :: proc \"bogus\" ()\nmain :: proc() {\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].message, "Syntax Error: Unknown procedure calling convention: '\"bogus\"'")
+}
+
+@(test)
+proc_convention_annotation_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nmain :: proc() {\nf : proc \"bogus\" ()\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].message, "Syntax Error: Unknown procedure calling convention: '\"bogus\"'")
+}
+
+@(test)
+proc_convention_nested_reports_each :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nfoo :: proc(cb: proc \"outer\" (x: proc \"inner\" ())) {\n}\nmain :: proc() {\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 2)
+	testing.expect_value(t, c.messages[0].message, "Syntax Error: Unknown procedure calling convention: '\"outer\"'")
+	testing.expect_value(t, c.messages[1].message, "Syntax Error: Unknown procedure calling convention: '\"inner\"'")
+}
+
+@(test)
+proc_convention_generic_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nf :: proc(x: $T, cb: proc \"bogus\" (x: T)) {\n}\nmain :: proc() {\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].message, "Syntax Error: Unknown procedure calling convention: '\"bogus\"'")
+}
+
+@(test)
+proc_convention_escaped_type_passes :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nCallback :: proc \"c\\x64ecl\" ()\nmain :: proc() {\nf : Callback\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}

@@ -1748,6 +1748,7 @@ check_proc_tag_policy :: proc(state: ^Check_State, nodes: []syntax.Node, proc_ty
 	if resolve_has_poly(nodes, second, 0) {
 		return false
 	}
+	check_type_conventions(state, nodes, second)
 	resolved, resolve_error := resolve_type(state.artifact, scope, state.snapshot, nodes, second, state.description, scratch)
 	if resolve_error == .Undeclared_Name {
 		return false

@@ -1787,6 +1787,7 @@ generic_record_length :: proc(state: ^Check_State, sig_scope: semantic.Scope_ID,
 // specializations and other failures end silently.
 @(private="package")
 generic_resolve_part :: proc(state: ^Check_State, scope: semantic.Scope_ID, nodes: []syntax.Node, root: syntax.Node_ID, minted: ^[dynamic]semantic.Type_ID, scratch: mem.Allocator) -> (resolved: Resolve_Result, outcome: Resolve_Outcome) {
+	check_type_conventions(state, nodes, root)
 	pattern, resolve_error := resolve_pattern(state.artifact, scope, state.snapshot, nodes, root, minted, state.description, scratch)
 	if resolve_error == .Undeclared_Name {
 		if !generic_report_undeclared(state, pattern.missing_name, pattern.missing_span) {
@@ -1851,6 +1852,11 @@ generic_declare :: proc(state: ^Check_State, index: int, root: syntax.Node_ID, s
 		check_report(state, state.decls[index].decl_span, TAG_SEM, "Only a foreign procedure cannot have a body")
 		return true, .Checked
 	}
+	// Conventions validate at declaration even when nested `$`
+	// variables skip the rest of generic checking: the walk needs
+	// no resolution and matches the reference's declaration-site
+	// finding.
+	check_type_conventions(state, nodes, proc_type)
 	if proc_type == 0 || body == 0 {
 		return true, .Skipped
 	}

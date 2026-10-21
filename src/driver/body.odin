@@ -427,6 +427,7 @@ check_proc_type :: proc(state: ^Check_State, self: string, scope: semantic.Scope
 		if info.params[i].types == 0 {
 			return 0, false
 		}
+		check_type_conventions(state, nodes, info.params[i].types)
 		resolved, resolve_error := resolve_type(state.artifact, scope, state.snapshot, nodes, info.params[i].types, state.description, scratch)
 		if resolve_error == .None && resolved.spec == 0 && resolved.pattern != 0 {
 			patterns[i] = resolved.pattern
@@ -495,6 +496,7 @@ check_proc_type :: proc(state: ^Check_State, self: string, scope: semantic.Scope
 		if info.result.types == 0 {
 			return 0, false
 		}
+		check_type_conventions(state, nodes, info.result.types)
 		resolved, resolve_error := resolve_type(state.artifact, params_scope, state.snapshot, nodes, info.result.types, state.description, scratch)
 		if resolve_error == .Undeclared_Name && check_defer_name(state, self, resolved.missing_name) {
 			return 0, false
@@ -548,6 +550,7 @@ check_proc_type :: proc(state: ^Check_State, self: string, scope: semantic.Scope
 			if info.results[i].types == 0 {
 				return 0, false
 			}
+			check_type_conventions(state, nodes, info.results[i].types)
 			resolved, resolve_error := resolve_type(state.artifact, params_scope, state.snapshot, nodes, info.results[i].types, state.description, scratch)
 			if resolve_error == .Undeclared_Name && check_defer_name(state, self, resolved.missing_name) {
 				return 0, false
@@ -658,9 +661,7 @@ check_proc_convention :: proc(state: ^Check_State, nodes: []syntax.Node, proc_ty
 		if check_calling_kind(decoded) {
 			return true
 		}
-		if message, message_ok := check_pool_compose(state, "Syntax Error: Unknown procedure calling convention: '", written, "'"); message_ok {
-			check_report(state, child.span, "SEM025", message)
-		}
+		check_report_bad_convention(state, child.span, written)
 		return state.error == .None
 	}
 	return true
@@ -707,6 +708,78 @@ check_calling_kind :: proc(text: string) -> bool {
 		return true
 	}
 	return false
+}
+
+// Reports one unknown calling convention quoting the written
+// literal at its span. Answers false only on tool failure.
+@(private="package")
+check_report_bad_convention :: proc(state: ^Check_State, span: source.Span, written: string) -> bool {
+	if message, message_ok := check_pool_compose(state, "Syntax Error: Unknown procedure calling convention: '", written, "'"); message_ok {
+		check_report(state, span, "SEM025", message)
+	}
+	return state.error == .None
+}
+
+// Validates every calling convention in one type subtree against
+// the reference vocabulary, reporting each unknown spelling at
+// its own token. Values already validate through procedure-type
+// construction; this covers every pure type position (aliases,
+// annotations, parameters, results, fields, composites, casts),
+// including nested procedure types. Literals decode before
+// comparison so escaped spellings behave; undecodable spellings
+// keep the silent path. Depth caps pathological nesting by
+// stopping silently. Answers false when any finding reported,
+// true otherwise (and on tool failure, when the state already
+// latched it).
+@(private="package")
+check_type_conventions :: proc(state: ^Check_State, nodes: []syntax.Node, root: syntax.Node_ID) -> bool {
+	return check_type_conventions_depth(state, nodes, root, 0)
+}
+
+// Maximum type nesting examined for conventions. Deeper shapes
+// stay silent; recovered trees are finite so the cap only guards
+// pathological input.
+TYPE_CONVENTION_DEPTH :: 64
+
+@(private="package")
+check_type_conventions_depth :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax.Node_ID, depth: int) -> bool {
+	if depth > TYPE_CONVENTION_DEPTH {
+		return true
+	}
+	node, node_ok := check_at(nodes, id)
+	if !node_ok {
+		return true
+	}
+	if node.kind == .Calling_Convention {
+		written, written_ok := check_node_text(state, node)
+		if !written_ok {
+			return state.error == .None
+		}
+		decoded, decode_ok := check_convention_text(state, nodes, id)
+		if !decode_ok {
+			return state.error == .None
+		}
+		if check_calling_kind(decoded) {
+			return true
+		}
+		check_report_bad_convention(state, node.span, written)
+		return false
+	}
+	kids: [64]syntax.Node_ID
+	count := check_children(nodes, id, kids[:])
+	if count < 0 {
+		return true
+	}
+	ok := true
+	for i in 0..<count {
+		if !check_type_conventions_depth(state, nodes, kids[i], depth + 1) {
+			ok = false
+		}
+		if state.error != .None {
+			return false
+		}
+	}
+	return ok
 }
 
 // Checks one non-generic procedure: records its procedure type,
@@ -1179,6 +1252,10 @@ body_resolve_type :: proc(walker: ^Body_Walker, nodes: []syntax.Node, id: syntax
 	if resolve_has_poly(nodes, id, 0) {
 		return 0, false, false
 	}
+	// Calling conventions validate against the reference vocabulary
+	// before resolution so poisoned types still report at their own
+	// token; resolution then proceeds normally.
+	check_type_conventions(state, nodes, id)
 	resolved, resolve_error := resolve_type(state.artifact, walker.scope, state.snapshot, nodes, id, walker.state.description, walker.scratch)
 	if resolve_error == .None && resolved.spec == 0 && resolved.pattern != 0 {
 		return resolved.pattern, true, false
@@ -2709,6 +2786,7 @@ body_local_type :: proc(walker: ^Body_Walker, active: []syntax.Node, type_node: 
 	if resolve_has_poly(active, type_node, 0) {
 		return 0, ""
 	}
+	check_type_conventions(state, active, type_node)
 	resolved, resolve_error := resolve_type(state.artifact, walker.scope, state.snapshot, active, type_node, walker.state.description, walker.scratch)
 	if resolve_error == .None && resolved.spec == 0 && resolved.pattern != 0 {
 		if semantic.pattern_has_poly_var(state.artifact, resolved.pattern, 0) {
@@ -2741,6 +2819,7 @@ body_try_type_alias :: proc(walker: ^Body_Walker, active: []syntax.Node, name_ki
 	if resolve_has_poly(active, value, 0) {
 		return false
 	}
+	check_type_conventions(state, active, value)
 	resolved, resolve_error := resolve_type(state.artifact, walker.scope, state.snapshot, active, value, walker.state.description, walker.scratch)
 	if resolve_error != .None || resolved.spec != 0 || resolved.pattern == 0 {
 		return false
@@ -5837,6 +5916,7 @@ body_case_item_type :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syn
 	if spelling == "nil" {
 		return semantic.Type_Switch_Case{spelling = "nil", span = node.span, kind = .Nil}, tag_type, true
 	}
+	check_type_conventions(state, active, id)
 	resolved, resolve_error := resolve_type(state.artifact, walker.scope, state.snapshot, active, id, walker.state.description, walker.scratch)
 	if resolve_error == .None && resolved.spec == 0 && resolved.pattern != 0 {
 		return semantic.Type_Switch_Case{type = resolved.pattern, span = node.span, spelling = resolved.spelling, kind = .Type}, resolved.pattern, true

@@ -1846,6 +1846,7 @@ check_caret_type_expr :: proc(state: ^Check_State, node: syntax.Node, id: syntax
 	// undeclared names still report through the use entry and
 	// genuine values still reach the misuse shape.
 	if !resolve_has_poly(state.active, kids[1], 0) {
+		check_type_conventions(state, state.active, kids[1])
 		resolved, resolve_error := resolve_type(state.artifact, state.scope, state.snapshot, state.active, kids[1], state.description, scratch)
 		if resolve_error == .None && resolved.spec == 0 && resolved.pattern != 0 {
 			pooled, pooled_ok := check_pool_copy(state, spelling)
@@ -2062,6 +2063,7 @@ check_deref_expr :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node
 	// dereferencing it reports the type shape at the operand
 	// instead of failing name lookup.
 	if !resolve_has_poly(state.active, kids[0], 0) {
+		check_type_conventions(state, state.active, kids[0])
 		resolved, resolve_error := resolve_type(state.artifact, state.scope, state.snapshot, state.active, kids[0], state.description, scratch)
 		if resolve_error == .None && resolved.spec == 0 && resolved.pattern != 0 {
 			operand_text, text_ok := check_node_text(state, operand_node)
@@ -2267,6 +2269,7 @@ check_apply_unary :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Nod
 		// check_caret_type_expr. Anything else evaluates below so
 		// undeclared names still report through the use entry.
 		if op_text == "&" && !resolve_has_poly(state.active, sides[0], 0) {
+			check_type_conventions(state, state.active, sides[0])
 			resolved, resolve_error := resolve_type(state.artifact, state.scope, state.snapshot, state.active, sides[0], state.description, scratch)
 			if resolve_error == .None && resolved.spec == 0 && resolved.pattern != 0 {
 				if operand_node, operand_ok := check_at(state.active, sides[0]); operand_ok {
@@ -3172,6 +3175,7 @@ check_enum_type :: proc(state: ^Check_State, scope: semantic.Scope_ID, root: syn
 	}
 	base: semantic.Type_ID
 	if base_node != 0 {
+		check_type_conventions(state, nodes, base_node)
 		resolved, resolve_error := resolve_type(state.artifact, scope, state.snapshot, nodes, base_node, state.description, scratch)
 		if resolve_error == .Undeclared_Name {
 			if check_defer_name(state, self, resolved.missing_name) {
@@ -3578,6 +3582,7 @@ check_type_alias :: proc(state: ^Check_State, index: int, root: syntax.Node_ID, 
 			return false, .Checked
 		}
 	}
+	check_type_conventions(state, state.active, root)
 	resolved, resolve_error := resolve_type(state.artifact, state.scope, state.snapshot, state.active, root, state.description, scratch)
 	if resolve_error != .None || resolved.spec != 0 || resolved.pattern == 0 {
 		return false, .Checked
@@ -3728,6 +3733,7 @@ check_one :: proc(state: ^Check_State, index: int) -> Check_Step {
 			state.error = .Artifact_Failure
 			return .Skipped
 		}
+		check_type_conventions(state, state.nodes[:parsed.node_count], parsed.type_node)
 		resolved, resolve_error := resolve_type(state.artifact, state.scope, state.snapshot, state.nodes[:parsed.node_count], parsed.type_node, state.description, decl_scratch)
 		if resolve_error == .Undeclared_Name {
 			if check_defer_name(state, decl.name, resolved.missing_name) {

@@ -242,6 +242,7 @@ check_composite_expr :: proc(state: ^Check_State, node: syntax.Node, id: syntax.
 	if paren_head.kind == .Parenthesized_Expression {
 		sides: [1]syntax.Node_ID
 		if check_operands(state, kids[0], sides[:]) == 1 && !resolve_has_poly(nodes, sides[0], 0) {
+			check_type_conventions(state, nodes, sides[0])
 			_, inner_error := resolve_type(state.artifact, state.scope, state.snapshot, nodes, sides[0], state.description, scratch)
 			if inner_error == .Undeclared_Name {
 				invalid_found, invalid_error := semantic.check_composite_invalid_head(node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
@@ -262,6 +263,7 @@ check_composite_expr :: proc(state: ^Check_State, node: syntax.Node, id: syntax.
 		if resolve_has_poly(nodes, kids[0], 0) {
 			return {ok = false}
 		}
+		check_type_conventions(state, nodes, kids[0])
 		resolved, resolve_error := resolve_type(state.artifact, state.scope, state.snapshot, nodes, kids[0], state.description, scratch)
 		if resolve_error != .None || resolved.spec != 0 || resolved.pattern == 0 {
 			return {ok = false}
@@ -512,6 +514,7 @@ check_cast_expr :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node_
 	if check_children(nodes, kids[1], inner[:]) != 1 {
 		return {ok = false}
 	}
+	check_type_conventions(state, nodes, inner[0])
 	resolved, resolve_error := resolve_type(state.artifact, state.scope, state.snapshot, nodes, inner[0], state.description, scratch)
 	if resolve_error == .Undeclared_Name {
 		if !generic_report_undeclared(state, resolved.missing_name, resolved.missing_span) {

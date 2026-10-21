@@ -377,12 +377,19 @@ signature never authorizes compilation of its body. Calling-convention strings
 and parameter defaults retain raw origins for separate literal decoding into
 caller-owned storage. Convention vocabulary validates at procedure-type
 construction quoting the written literal at its token; bodies with the
-`none` convention report at the body open and still walk. ABI/convention validity, file feature policy, constness,
+`none` convention report at the body open and still walk. Every pure type
+position (aliases, annotations, parameters, results, fields, composites,
+casts, including nested and generic declarations) validates through a
+shared subtree walk with the same message, span, and escape decoding;
+literals decode before comparison and undecodable spellings stay silent.
+Convention findings do not suppress follow-on checking, so poisoned types
+may report additional errors where the reference stops at the convention
+(documented recovery delta shared with value positions). ABI/convention validity, file feature policy, constness,
 foreign body requirements, and result/control-flow checks remain distinct
 obligations before semantic use or liveness analysis. File `init`/`fini`
 shape and convention rules run after the procedure type resolves (generic
-signatures validate from syntactic parts); type-position conventions
-stay a parser-vocabulary follow-up.
+signatures validate from syntactic parts); nested `$` traversal stays a
+polymorphism-box obligation.
 
 Parameter prefix entries retain written order, names/hash origins, and declaration
 association across nested procedure types. 'using' is an entry in that same ordered

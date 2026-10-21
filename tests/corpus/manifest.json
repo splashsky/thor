@@ -22573,6 +22573,99 @@
       "mode": "check",
       "compile_exit": 0,
       "flags": []
+    },
+    {
+      "id": "procedure_convention_variable",
+      "category": "procedure_rejection",
+      "path": "cases/procedure_convention_variable",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Unknown procedure calling convention",
+      "diagnostic_position": {
+        "offset": 39,
+        "line": 3,
+        "column": 10
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "procedure_convention_parameter",
+      "category": "procedure_rejection",
+      "path": "cases/procedure_convention_parameter",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Unknown procedure calling convention",
+      "diagnostic_position": {
+        "offset": 34,
+        "line": 2,
+        "column": 22
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "procedure_convention_field",
+      "category": "procedure_rejection",
+      "path": "cases/procedure_convention_field",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Unknown procedure calling convention",
+      "diagnostic_position": {
+        "offset": 36,
+        "line": 3,
+        "column": 10
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "procedure_convention_nested",
+      "category": "procedure_rejection",
+      "path": "cases/procedure_convention_nested",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Unknown procedure calling convention",
+      "diagnostic_position": {
+        "offset": 34,
+        "line": 2,
+        "column": 22
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "procedure_convention_generic",
+      "category": "procedure_rejection",
+      "path": "cases/procedure_convention_generic",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Unknown procedure calling convention",
+      "diagnostic_position": {
+        "offset": 39,
+        "line": 2,
+        "column": 27
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "procedure_convention_escaped_type",
+      "category": "procedure_rejection",
+      "path": "cases/procedure_convention_escaped_type",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
     }
   ]
 }

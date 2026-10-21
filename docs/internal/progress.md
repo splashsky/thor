@@ -17,14 +17,14 @@ the repository never forwards compilation to the reference as an implementation.
 
 ## Current status
 
-- HEAD: runtime `if` scopes and `when` selection checking closed: initializer
-  visibility/leak rules, `else if` chains, branch scoping, proc/block-scope
-  `when` with reference visibility, plus `PAR013` for control keywords in
-  value-operand position instead of silent pipeline failure (type context
-  keeps the opaque handoff).
+- HEAD: calling-convention vocabulary closed in all type positions
+  (shared subtree walk over aliases, annotations, parameters, results,
+  fields, composites, casts, nested and generic declarations; same
+  message/span/escape decoding as value positions; pre-existing
+  `procedure_unknown_convention` corpus case now passes).
 - Reference: `dev-2026-10-nightly:84bc3fc`.
 - Gates: `python tools/check.py` green; `python tools/corpus.py reference`
-  1578/1578; `compare` blocked pre-existing (candidate has no `version`
+  1584/1584; `compare` blocked pre-existing (candidate has no `version`
   command, so message-and-span differentials substitute).
 - Known flake: `import_package_mismatch_reject` fails intermittently in full
   runs; passes in isolation and on retry. History stays append-only.

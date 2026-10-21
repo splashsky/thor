@@ -197,11 +197,15 @@ differential; open deltas are tracked in their topic note.
   reference spans and entry/value/duplicate rules), empty-path
   statement-span reporting, post-type init/fini/require validation
   with resolved-signature rendering, foreign `"c"` convention default,
-  and value-position convention vocabulary; 20 corpus additions,
-  14 driver + 2 semantic tests, exit differential 4 fixed / 0
+  value-position convention vocabulary, and type-position convention
+  vocabulary across all pure type positions (shared subtree walk,
+  alias/annotation/parameter/result/field/composite/cast/nested/
+  generic, escape decoding); 26 corpus additions,
+  19 driver + 2 semantic tests, exit differential 4 fixed / 0
   regressed. Remaining with owning boxes: bare-`linkage`
-  null-position grumble, type-position conventions
-  (parser-vocabulary follow-up), and `-custom-attribute` flags.
+  null-position grumble, follow-on errors after poisoned conventions
+  (recovery delta shared with value positions), nested-`$` traversal
+  (polymorphism), and `-custom-attribute` flags.
   - Progress (prior state kept for history): named blocks
   match file foreign imports, signatures/vars check, rejected shapes
   report reference wordings, brace-list paths check to constant strings.
