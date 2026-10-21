@@ -23874,6 +23874,562 @@
         "column": 14
       },
       "diagnostic_severity": "error"
+    },
+    {
+      "id": "off_basic_accept",
+      "category": "offset_query",
+      "path": "cases/off_basic_accept",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "off_sel_accept",
+      "category": "offset_query",
+      "path": "cases/off_sel_accept",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "off_const_accept",
+      "category": "offset_query",
+      "path": "cases/off_const_accept",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "off_zero_accept",
+      "category": "offset_query",
+      "path": "cases/off_zero_accept",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "off_distinct_accept",
+      "category": "offset_query",
+      "path": "cases/off_distinct_accept",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "off_using_accept",
+      "category": "offset_query",
+      "path": "cases/off_using_accept",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "off_ptr_sel_accept",
+      "category": "offset_query",
+      "path": "cases/off_ptr_sel_accept",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "off_shadow_accept",
+      "category": "offset_query",
+      "path": "cases/off_shadow_accept",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "off_paren_accept",
+      "category": "offset_query",
+      "path": "cases/off_paren_accept",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "bystring_accept",
+      "category": "offset_query",
+      "path": "cases/bystring_accept",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "off_arity_none",
+      "category": "offset_query_rejection",
+      "path": "cases/off_arity_none",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Too few arguments for 'offset_of', expected 1, got 0",
+      "diagnostic_position": {
+        "offset": 46,
+        "line": 3,
+        "column": 17
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "off_arity_many",
+      "category": "offset_query_rejection",
+      "path": "cases/off_arity_many",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected either 1 or 2 arguments to 'offset_of'",
+      "diagnostic_position": {
+        "offset": 69,
+        "line": 4,
+        "column": 17
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "off_named",
+      "category": "offset_query_rejection",
+      "path": "cases/off_named",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'field = value' calling is not allowed on built-in procedures",
+      "diagnostic_position": {
+        "offset": 59,
+        "line": 4,
+        "column": 7
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "off_mixed",
+      "category": "offset_query_rejection",
+      "path": "cases/off_mixed",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Mixture of 'field = value' and value elements in a builtin call is not allowed",
+      "diagnostic_position": {
+        "offset": 72,
+        "line": 4,
+        "column": 20
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "off_invalid",
+      "category": "offset_query_rejection",
+      "path": "cases/off_invalid",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'S' is not a selector expression",
+      "diagnostic_position": {
+        "offset": 69,
+        "line": 4,
+        "column": 17
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "off_chained",
+      "category": "offset_query_rejection",
+      "path": "cases/off_chained",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Chained expressions are not allowed for 'offset_of'",
+      "diagnostic_position": {
+        "offset": 96,
+        "line": 6,
+        "column": 17
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "off_type_base",
+      "category": "offset_query_rejection",
+      "path": "cases/off_type_base",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'S' is not an expression but a type",
+      "diagnostic_position": {
+        "offset": 69,
+        "line": 4,
+        "column": 17
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "off_used_as_type",
+      "category": "offset_query_rejection",
+      "path": "cases/off_used_as_type",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'s' used as a type when not a type",
+      "diagnostic_position": {
+        "offset": 75,
+        "line": 5,
+        "column": 17
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "off_not_type",
+      "category": "offset_query_rejection",
+      "path": "cases/off_not_type",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'1' is not a type",
+      "diagnostic_position": {
+        "offset": 46,
+        "line": 3,
+        "column": 17
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "off_expected_identifier",
+      "category": "offset_query_rejection",
+      "path": "cases/off_expected_identifier",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected an identifier for field argument",
+      "diagnostic_position": {
+        "offset": 72,
+        "line": 4,
+        "column": 20
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "off_no_field",
+      "category": "offset_query_rejection",
+      "path": "cases/off_no_field",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'S' has no field named 'zzz'",
+      "diagnostic_position": {
+        "offset": 77,
+        "line": 4,
+        "column": 17
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "off_suggest",
+      "category": "offset_query_rejection",
+      "path": "cases/off_suggest",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'S' has no field named 'xy'",
+      "diagnostic_position": {
+        "offset": 79,
+        "line": 4,
+        "column": 17
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "off_embedded",
+      "category": "offset_query_rejection",
+      "path": "cases/off_embedded",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Field 'x' is embedded via a pointer in '^S'",
+      "diagnostic_position": {
+        "offset": 69,
+        "line": 4,
+        "column": 17
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "off_void",
+      "category": "offset_query_rejection",
+      "path": "cases/off_void",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'foo()' call does not return a value and cannot be used as a value",
+      "diagnostic_position": {
+        "offset": 86,
+        "line": 5,
+        "column": 17
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "off_multi",
+      "category": "offset_query_rejection",
+      "path": "cases/off_multi",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "2-valued expression found where single value expected",
+      "diagnostic_position": {
+        "offset": 114,
+        "line": 7,
+        "column": 17
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "off_undeclared",
+      "category": "offset_query_rejection",
+      "path": "cases/off_undeclared",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Undeclared name: ZZZ",
+      "diagnostic_position": {
+        "offset": 46,
+        "line": 3,
+        "column": 17
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "off_require",
+      "category": "offset_query_rejection",
+      "path": "cases/off_require",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'offset_of' requires that its results must be handled",
+      "diagnostic_position": {
+        "offset": 54,
+        "line": 4,
+        "column": 2
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "off_require_paren",
+      "category": "offset_query_rejection",
+      "path": "cases/off_require_paren",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'offset_of' requires that its results must be handled",
+      "diagnostic_position": {
+        "offset": 54,
+        "line": 4,
+        "column": 2
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "off_require_defer",
+      "category": "offset_query_rejection",
+      "path": "cases/off_require_defer",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'offset_of' requires that its results must be handled",
+      "diagnostic_position": {
+        "offset": 60,
+        "line": 4,
+        "column": 8
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "off_answer_typed",
+      "category": "offset_query_rejection",
+      "path": "cases/off_answer_typed",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "of type 'uintptr' to 'string'",
+      "diagnostic_position": {
+        "offset": 74,
+        "line": 4,
+        "column": 14
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "off_nil_first",
+      "category": "offset_query_rejection",
+      "path": "cases/off_nil_first",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'nil' used as a type when not a type",
+      "diagnostic_position": {
+        "offset": 46,
+        "line": 3,
+        "column": 17
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "off_named_const",
+      "category": "offset_query_rejection",
+      "path": "cases/off_named_const",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'C' used as a type when not a type",
+      "diagnostic_position": {
+        "offset": 76,
+        "line": 5,
+        "column": 17
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "off_alias_embedded",
+      "category": "offset_query_rejection",
+      "path": "cases/off_alias_embedded",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Field 'x' is embedded via a pointer in '^S'",
+      "diagnostic_position": {
+        "offset": 77,
+        "line": 5,
+        "column": 17
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "off_bare_named",
+      "category": "offset_query_rejection",
+      "path": "cases/off_bare_named",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'field = value' calling is not allowed on built-in procedures",
+      "diagnostic_position": {
+        "offset": 54,
+        "line": 4,
+        "column": 2
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "bystring_arity",
+      "category": "offset_query_rejection",
+      "path": "cases/bystring_arity",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Too few arguments for 'offset_of_by_string', expected 2, got 1",
+      "diagnostic_position": {
+        "offset": 80,
+        "line": 4,
+        "column": 28
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "bystring_string",
+      "category": "offset_query_rejection",
+      "path": "cases/bystring_string",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected a constant (non-empty) string for field argument",
+      "diagnostic_position": {
+        "offset": 92,
+        "line": 5,
+        "column": 30
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "bystring_bad",
+      "category": "offset_query_rejection",
+      "path": "cases/bystring_bad",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'S' has no field named 'zzz'",
+      "diagnostic_position": {
+        "offset": 79,
+        "line": 4,
+        "column": 27
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "bystring_require",
+      "category": "offset_query_rejection",
+      "path": "cases/bystring_require",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'offset_of_by_string' requires that its results must be handled",
+      "diagnostic_position": {
+        "offset": 54,
+        "line": 4,
+        "column": 2
+      },
+      "diagnostic_severity": "error"
     }
   ]
 }
