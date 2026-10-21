@@ -22722,6 +22722,468 @@
       "mode": "check",
       "compile_exit": 0,
       "flags": []
+    },
+    {
+      "id": "assertion_assert_accept",
+      "category": "assertion",
+      "path": "cases/assertion_assert_accept",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "assertion_panic_accept",
+      "category": "assertion",
+      "path": "cases/assertion_panic_accept",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "assertion_unreachable_accept",
+      "category": "assertion",
+      "path": "cases/assertion_unreachable_accept",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "assertion_shadow_accept",
+      "category": "assertion",
+      "path": "cases/assertion_shadow_accept",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "assertion_defer_accept",
+      "category": "assertion",
+      "path": "cases/assertion_defer_accept",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "assertion_complete_accept",
+      "category": "assertion",
+      "path": "cases/assertion_complete_accept",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "assertion_soft_accept",
+      "category": "assertion",
+      "path": "cases/assertion_soft_accept",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "assertion_missing_condition",
+      "category": "assertion_rejection",
+      "path": "cases/assertion_missing_condition",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Parameter 'condition' of type 'bool' is missing in procedure call",
+      "diagnostic_position": {
+        "offset": 30,
+        "line": 3,
+        "column": 1
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "assertion_condition_type",
+      "category": "assertion_rejection",
+      "path": "cases/assertion_condition_type",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert '1' to 'bool' from 'untyped integer', got 1",
+      "diagnostic_position": {
+        "offset": 37,
+        "line": 3,
+        "column": 8
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "assertion_message_type",
+      "category": "assertion_rejection",
+      "path": "cases/assertion_message_type",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert '42' to 'string' from 'untyped integer', got 42",
+      "diagnostic_position": {
+        "offset": 43,
+        "line": 3,
+        "column": 14
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "assertion_typed_condition",
+      "category": "assertion_rejection",
+      "path": "cases/assertion_typed_condition",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot assign value 'x' of type 'int' to 'bool' in a procedure argument",
+      "diagnostic_position": {
+        "offset": 44,
+        "line": 4,
+        "column": 8
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "assertion_location_type",
+      "category": "assertion_rejection",
+      "path": "cases/assertion_location_type",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value",
+      "diagnostic_position": {
+        "offset": 41,
+        "line": 3,
+        "column": 12
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "assertion_location_typed",
+      "category": "assertion_rejection",
+      "path": "cases/assertion_location_typed",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot assign value 'x' of type 'string' to 'Source_Code_Location' in a procedure argument",
+      "diagnostic_position": {
+        "offset": 50,
+        "line": 4,
+        "column": 12
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "assertion_too_many",
+      "category": "assertion_rejection",
+      "path": "cases/assertion_too_many",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Too many arguments for 'assert', expected 1..=3 arguments, got 4",
+      "diagnostic_position": {
+        "offset": 30,
+        "line": 3,
+        "column": 1
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "assertion_panic_arguments",
+      "category": "assertion_rejection",
+      "path": "cases/assertion_panic_arguments",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Too many arguments for 'panic', expected 1..=2 arguments, got 4",
+      "diagnostic_position": {
+        "offset": 30,
+        "line": 3,
+        "column": 1
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "assertion_unreachable_arguments",
+      "category": "assertion_rejection",
+      "path": "cases/assertion_unreachable_arguments",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'unreachable' requires that its results must be handled",
+      "diagnostic_position": {
+        "offset": 30,
+        "line": 3,
+        "column": 1
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "assertion_mixed_arguments",
+      "category": "assertion_rejection",
+      "path": "cases/assertion_mixed_arguments",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Non-named parameter is not allowed to follow named parameter",
+      "diagnostic_position": {
+        "offset": 55,
+        "line": 3,
+        "column": 26
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "assertion_unknown_parameter",
+      "category": "assertion_rejection",
+      "path": "cases/assertion_unknown_parameter",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "No parameter named 'foo' for this procedure type",
+      "diagnostic_position": {
+        "offset": 41,
+        "line": 3,
+        "column": 12
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "assertion_duplicate_parameter",
+      "category": "assertion_rejection",
+      "path": "cases/assertion_duplicate_parameter",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Duplicate parameter 'condition' in procedure call",
+      "diagnostic_position": {
+        "offset": 55,
+        "line": 3,
+        "column": 26
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "assertion_diverging_statements",
+      "category": "assertion_rejection",
+      "path": "cases/assertion_diverging_statements",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Statements after a diverging procedure call are never executed",
+      "diagnostic_position": {
+        "offset": 30,
+        "line": 3,
+        "column": 1
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "assertion_result_use",
+      "category": "assertion_rejection",
+      "path": "cases/assertion_result_use",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "call does not return a value and cannot be used as a value",
+      "diagnostic_position": {
+        "offset": 35,
+        "line": 3,
+        "column": 6
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "assertion_expanded_arguments",
+      "category": "assertion_rejection",
+      "path": "cases/assertion_expanded_arguments",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Too many arguments for 'assert', expected 1..=3 arguments, got 4",
+      "diagnostic_position": {
+        "offset": 75,
+        "line": 6,
+        "column": 1
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "assertion_or_else_missing",
+      "category": "assertion_rejection",
+      "path": "cases/assertion_or_else_missing",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Parameter 'message' of type 'string' is missing in procedure call",
+      "diagnostic_position": {
+        "offset": 94,
+        "line": 6,
+        "column": 18
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "assertion_or_else_panic",
+      "category": "assertion",
+      "path": "cases/assertion_or_else_panic",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "assertion_or_else_statement",
+      "category": "assertion_rejection",
+      "path": "cases/assertion_or_else_statement",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expression is not used",
+      "diagnostic_position": {
+        "offset": 77,
+        "line": 6,
+        "column": 1
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "assertion_or_else_unreachable",
+      "category": "assertion_rejection",
+      "path": "cases/assertion_or_else_unreachable",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expression is not used",
+      "diagnostic_position": {
+        "offset": 77,
+        "line": 6,
+        "column": 1
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "assertion_or_else_bool",
+      "category": "assertion",
+      "path": "cases/assertion_or_else_bool",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "assertion_or_else_defer",
+      "category": "assertion_rejection",
+      "path": "cases/assertion_or_else_defer",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expression is not used",
+      "diagnostic_position": {
+        "offset": 83,
+        "line": 6,
+        "column": 7
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "assertion_or_else_defer_bool",
+      "category": "assertion",
+      "path": "cases/assertion_or_else_defer_bool",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "assertion_or_else_conversion",
+      "category": "assertion_rejection",
+      "path": "cases/assertion_or_else_conversion",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert '1' to 'string'",
+      "diagnostic_position": {
+        "offset": 100,
+        "line": 6,
+        "column": 24
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "assertion_or_else_value",
+      "category": "assertion_rejection",
+      "path": "cases/assertion_or_else_value",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expression is not used",
+      "diagnostic_position": {
+        "offset": 77,
+        "line": 6,
+        "column": 1
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "assertion_or_else_unreachable_value",
+      "category": "assertion",
+      "path": "cases/assertion_or_else_unreachable_value",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "assertion_or_else_bad_arity",
+      "category": "assertion_rejection",
+      "path": "cases/assertion_or_else_bad_arity",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Too many arguments for 'panic'",
+      "diagnostic_position": {
+        "offset": 94,
+        "line": 6,
+        "column": 18
+      },
+      "diagnostic_severity": "error"
     }
   ]
 }

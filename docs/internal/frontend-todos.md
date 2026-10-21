@@ -188,8 +188,9 @@ differential; open deltas are tracked in their topic note.
   inventory, including source/caller/branch metadata, configuration queries,
   assertions, compile-time panic, file/directory inputs, hashes, and type queries.
   Inject external inputs; record dependencies and checking timing explicitly.
-  - Progress (configuration constants done; builtin procedures, type queries,
-    assertions, and installation-determined names remain): all `ODIN_*`
+  - Progress (configuration constants and assertion builtins done;
+    type queries, other builtin procedures, and
+    installation-determined names remain): all `ODIN_*`
     configuration values the reference accepts in check mode now resolve
     with host/target-correct types, members, values, and selection —
     5 new enums (`OPTIMIZATION_MODE`, `WINDOWS_SUBSYSTEM`,
@@ -198,8 +199,15 @@ differential; open deltas are tracked in their topic note.
     exclusions are installation version/root/project/microarch/timestamp
     strings (need build metadata), sanitizer bit-sets (need bit-set
     constants), calling-convention introspection (compiler internals),
-    `-define` values (need flags), and builtin procedures (follow-up
-    round). See `file-conditional-selection.md` (measured tables).
+    `-define` values (need flags), and non-assertion builtin procedures
+    (follow-up round). Assertion builtins `assert`/`panic`/`unreachable`
+    check through hidden procedure types with recorded defaults via the
+    shared call entry — full arity/named/conversion/divergence/
+    completion semantics with 22 corpus regressions, plus the
+    `or_else` diverging-fallback fallout (bridge removed, pair-form
+    statement/defer unused reporting) with 11 more. See
+    [assertion-checking](assertion-checking.md) (measured signatures
+    and shapes) and `file-conditional-selection.md` (measured tables).
 - [x] Complete foreign library/path/symbol resolution, selected declaration
   checking, attributes, and ABI validation. Preserve the distinction between
   required unused-declaration checks and actual symbol-to-library link needs.
