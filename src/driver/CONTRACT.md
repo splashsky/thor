@@ -49,7 +49,14 @@ control flow, and a reverse loop cannot erase input/body checking or dictate an
 effect schedule from spelling alone. Preserve unmatched continuation, input/index/
 initializer effects, labels, defer order, traps, and roots before default DCE.
 
-Procedure bodies check statement by statement through the driver. A non-generic
+Procedure bodies check statement by statement through the driver. Each body
+and signature-default walk pushes the implicit-`context` scope: only
+the default and `odin` conventions carry one, so nested literals
+see their own convention while outer variables (and any redeclared
+`context`, which the parser rejects) stay hidden; file scope and
+procedures without one report uses at the name. The depth and
+availability restore around every walk like the optional-exit
+depths. A non-generic
 procedure literal with an unnamed single result re-parses its body range into a
 walker-local statement list, declares its parameters and named result names in
 a fresh signature scope, then walks statements in a direct body block scope
@@ -158,7 +165,18 @@ constant. Reflection queries (`type_info_of`) share the call
 shapes and the builtin name, then check their argument is a type
 or a typeid value, reporting the expected shape otherwise; clean
 answers take the hidden `^Type_Info` goal naming the runtime
-type information.
+type information. The implicit `context` value never declares:
+value, target, and callee uses with no shadowing declaration
+answer the hidden `Context` goal (runtime fields over hidden
+nominals with `user_index` as a plain integer, spelling
+`Context`) in procedures carrying one, report the
+only-allowed-within shape at file scope and the not-defined
+shape in procedures without one, and type positions report the
+not-a-type shape in procedures carrying one instead; selectors,
+calls, conversions, and assignments flow through the shared
+entries from the answered operand, and nominal-domain rendering
+keeps the shared selection/index fallback. Signature defaults
+evaluate with the declared procedure's own `context`.
 Conversion calls check
 missing and extra arguments at the whole call and mixtures at the
 first divergent argument without evaluating; a lone `field = value`

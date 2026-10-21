@@ -5185,6 +5185,236 @@ body_any_nil_clean :: proc(t: ^testing.T) {
 }
 
 @(test)
+body_context_value_accepts :: proc(t: ^testing.T) {
+	// The implicit `context` value answers the hidden `Context`
+	// type in every ordinary procedure, including nested ones.
+	basic: check_case
+	basic_result, basic_ok := check_source(t, &basic, "package main\nmain :: proc() {\n\tx := context\n\t_ = x\n}\n")
+	if !basic_ok {
+		return
+	}
+	testing.expect_value(t, basic_result.error, Check_Error.None)
+	testing.expect_value(t, basic_result.diagnostics, 0)
+	field: check_case
+	field_result, field_ok := check_source(t, &field, "package main\nmain :: proc() {\n\tx := context.user_index\n\t_ = x\n}\n")
+	if !field_ok {
+		return
+	}
+	testing.expect_value(t, field_result.error, Check_Error.None)
+	testing.expect_value(t, field_result.diagnostics, 0)
+	assigned: check_case
+	assigned_result, assigned_ok := check_source(t, &assigned, "package main\nmain :: proc() {\n\tcontext = context\n}\n")
+	if !assigned_ok {
+		return
+	}
+	testing.expect_value(t, assigned_result.error, Check_Error.None)
+	testing.expect_value(t, assigned_result.diagnostics, 0)
+	nested: check_case
+	nested_result, nested_ok := check_source(t, &nested, "package main\nmain :: proc() {\n\tf := proc() { _ = context }\n\t_ = f\n}\n")
+	if !nested_ok {
+		return
+	}
+	testing.expect_value(t, nested_result.error, Check_Error.None)
+	testing.expect_value(t, nested_result.diagnostics, 0)
+}
+
+@(test)
+body_context_scope_reports :: proc(t: ^testing.T) {
+	// File scope never carries `context`; every non-default
+	// convention leaves it undefined.
+	file: check_case
+	file_result, file_ok := check_source(t, &file, "package main\nx := context\nmain :: proc() { _ = x }\n")
+	if !file_ok {
+		return
+	}
+	testing.expect_value(t, file_result.error, Check_Error.None)
+	testing.expect_value(t, file_result.diagnostics, 1)
+	testing.expect_value(t, file.messages[0].code, "SEM025")
+	testing.expect_value(t, file.messages[0].message, "'context' is only allowed within procedures")
+	flat: check_case
+	flat_result, flat_ok := check_source(t, &flat, "package main\nfoo :: proc \"contextless\" () {\n\t_ = context\n}\nmain :: proc() { foo() }\n")
+	if !flat_ok {
+		return
+	}
+	testing.expect_value(t, flat_result.error, Check_Error.None)
+	testing.expect_value(t, flat_result.diagnostics, 1)
+	testing.expect_value(t, flat.messages[0].code, "SEM025")
+	testing.expect_value(t, flat.messages[0].message, "'context' has not been defined within this scope")
+	cconv: check_case
+	cconv_result, cconv_ok := check_source(t, &cconv, "package main\nfoo :: proc \"c\" () {\n\t_ = context\n}\nmain :: proc() { foo() }\n")
+	if !cconv_ok {
+		return
+	}
+	testing.expect_value(t, cconv_result.error, Check_Error.None)
+	testing.expect_value(t, cconv_result.diagnostics, 1)
+	testing.expect_value(t, cconv.messages[0].code, "SEM025")
+	testing.expect_value(t, cconv.messages[0].message, "'context' has not been defined within this scope")
+	nested_flat: check_case
+	nested_flat_result, nested_flat_ok := check_source(t, &nested_flat, "package main\nmain :: proc() {\n\tf := proc \"contextless\" () { _ = context }\n\t_ = f\n}\n")
+	if !nested_flat_ok {
+		return
+	}
+	testing.expect_value(t, nested_flat_result.error, Check_Error.None)
+	testing.expect_value(t, nested_flat_result.diagnostics, 1)
+	testing.expect_value(t, nested_flat.messages[0].code, "SEM025")
+	testing.expect_value(t, nested_flat.messages[0].message, "'context' has not been defined within this scope")
+}
+
+@(test)
+body_context_type_reports :: proc(t: ^testing.T) {
+	// `context` never names a type: procedures with one report
+	// the not-a-type shape, anything else its own scope shape.
+	local: check_case
+	local_result, local_ok := check_source(t, &local, "package main\nmain :: proc() {\n\tx: context\n\t_ = x\n}\n")
+	if !local_ok {
+		return
+	}
+	testing.expect_value(t, local_result.error, Check_Error.None)
+	testing.expect_value(t, local_result.diagnostics, 1)
+	testing.expect_value(t, local.messages[0].code, "SEM025")
+	testing.expect_value(t, local.messages[0].message, "'context' is not a type")
+	param: check_case
+	param_result, param_ok := check_source(t, &param, "package main\nfoo :: proc(x: context) {\n\t_ = x\n}\nmain :: proc() {}\n")
+	if !param_ok {
+		return
+	}
+	testing.expect_value(t, param_result.error, Check_Error.None)
+	testing.expect_value(t, param_result.diagnostics, 1)
+	testing.expect_value(t, param.messages[0].code, "SEM025")
+	testing.expect_value(t, param.messages[0].message, "'context' is not a type")
+	file: check_case
+	file_result, file_ok := check_source(t, &file, "package main\nx: context\nmain :: proc() { _ = x }\n")
+	if !file_ok {
+		return
+	}
+	testing.expect_value(t, file_result.error, Check_Error.None)
+	testing.expect_value(t, file_result.diagnostics, 1)
+	testing.expect_value(t, file.messages[0].code, "SEM025")
+	testing.expect_value(t, file.messages[0].message, "'context' is only allowed within procedures")
+}
+
+@(test)
+body_context_target_shapes :: proc(t: ^testing.T) {
+	// Assignment targets carry the hidden `Context` type, so
+	// values convert toward it; address and dereference keep
+	// their operator shapes.
+	whole: check_case
+	whole_result, whole_ok := check_source(t, &whole, "package main\nmain :: proc() {\n\tcontext = 1\n}\n")
+	if !whole_ok {
+		return
+	}
+	testing.expect_value(t, whole_result.error, Check_Error.None)
+	testing.expect_value(t, whole_result.diagnostics, 1)
+	testing.expect_value(t, whole.messages[0].code, "SEM016")
+	testing.expect_value(t, whole.messages[0].message, "Cannot convert untyped value '1' to 'Context' from 'untyped integer'")
+	arith: check_case
+	arith_result, arith_ok := check_source(t, &arith, "package main\nmain :: proc() {\n\tx := context + 1\n\t_ = x\n}\n")
+	if !arith_ok {
+		return
+	}
+	testing.expect_value(t, arith_result.error, Check_Error.None)
+	testing.expect_value(t, arith_result.diagnostics, 1)
+	testing.expect_value(t, arith.messages[0].code, "SEM009")
+	testing.expect_value(t, arith.messages[0].message, "Cannot convert untyped value '1' to 'Context' from 'untyped integer'")
+	taken: check_case
+	taken_result, taken_ok := check_source(t, &taken, "package main\nmain :: proc() {\n\tp := &context\n\t_ = p\n}\n")
+	if !taken_ok {
+		return
+	}
+	testing.expect_value(t, taken_result.error, Check_Error.None)
+	testing.expect_value(t, taken_result.diagnostics, 1)
+	testing.expect_value(t, taken.messages[0].code, "SEM010")
+	testing.expect_value(t, taken.messages[0].message, "Cannot take the pointer address of 'context'")
+	deref: check_case
+	deref_result, deref_ok := check_source(t, &deref, "package main\nmain :: proc() {\n\tx := context^\n\t_ = x\n}\n")
+	if !deref_ok {
+		return
+	}
+	testing.expect_value(t, deref_result.error, Check_Error.None)
+	testing.expect_value(t, deref_result.diagnostics, 1)
+	testing.expect_value(t, deref.messages[0].code, "SEM010")
+	testing.expect_value(t, deref.messages[0].message, "Cannot dereference 'context' of type 'Context'")
+}
+
+@(test)
+body_context_call_shapes :: proc(t: ^testing.T) {
+	// Calls through `context` report the non-procedure shape;
+	// typed defaults convert with the signature rules.
+	callee: check_case
+	callee_result, callee_ok := check_source(t, &callee, "package main\nmain :: proc() {\n\tcontext()\n}\n")
+	if !callee_ok {
+		return
+	}
+	testing.expect_value(t, callee_result.error, Check_Error.None)
+	testing.expect_value(t, callee_result.diagnostics, 1)
+	testing.expect_value(t, callee.messages[0].code, "SEM015")
+	testing.expect_value(t, callee.messages[0].message, "Cannot call a non-procedure: 'context' of type 'Context'")
+	defaulted: check_case
+	defaulted_result, defaulted_ok := check_source(t, &defaulted, "package main\nfoo :: proc(c: int = context) { _ = c }\nmain :: proc() {}\n")
+	if !defaulted_ok {
+		return
+	}
+	testing.expect_value(t, defaulted_result.error, Check_Error.None)
+	testing.expect_value(t, defaulted_result.diagnostics, 1)
+	testing.expect_value(t, defaulted.messages[0].code, "SEM017")
+	testing.expect_value(t, defaulted.messages[0].message, "Cannot assign value 'context' of type 'Context' to 'int' in parameter value")
+	returned: check_case
+	returned_result, returned_ok := check_source(t, &returned, "package main\nfoo :: proc() -> int {\n\treturn context\n}\nmain :: proc() { _ = foo() }\n")
+	if !returned_ok {
+		return
+	}
+	testing.expect_value(t, returned_result.error, Check_Error.None)
+	testing.expect_value(t, returned_result.diagnostics, 1)
+	testing.expect_value(t, returned.messages[0].code, "SEM018")
+	testing.expect_value(t, returned.messages[0].message, "Cannot assign value 'context' of type 'Context' to 'int' in return statement")
+	fielded: check_case
+	fielded_result, fielded_ok := check_source(t, &fielded, "package main\nmain :: proc() {\n\tcontext.allocator = 1\n}\n")
+	if !fielded_ok {
+		return
+	}
+	testing.expect_value(t, fielded_result.error, Check_Error.None)
+	testing.expect_value(t, fielded_result.diagnostics, 1)
+	testing.expect_value(t, fielded.messages[0].code, "SEM016")
+	testing.expect_value(t, fielded.messages[0].message, "Cannot convert untyped value '1' to 'Allocator' from 'untyped integer'")
+}
+
+@(test)
+body_context_capture_kept :: proc(t: ^testing.T) {
+	// Nested literals see their own `context` but never outer
+	// variables: captures keep reporting undeclared.
+	inner: check_case
+	inner_result, inner_ok := check_source(t, &inner, "package main\nmain :: proc() {\n\tf := proc() { _ = context }\n\t_ = f\n\t_ = context\n}\n")
+	if !inner_ok {
+		return
+	}
+	testing.expect_value(t, inner_result.error, Check_Error.None)
+	testing.expect_value(t, inner_result.diagnostics, 0)
+	outer: check_case
+	outer_result, outer_ok := check_source(t, &outer, "package main\nmain :: proc() {\n\tx := 1\n\tf := proc() -> int { return x }\n\t_ = f\n}\n")
+	if !outer_ok {
+		return
+	}
+	testing.expect_value(t, outer_result.error, Check_Error.None)
+	testing.expect_value(t, outer_result.diagnostics, 1)
+	testing.expect_value(t, outer.messages[0].code, "SEM025")
+	testing.expect_value(t, outer.messages[0].message, "Undeclared name: x")
+	explicit: check_case
+	explicit_result, explicit_ok := check_source(t, &explicit, "package main\nfoo :: proc \"odin\" () {\n\t_ = context\n}\nmain :: proc() { foo() }\n")
+	if !explicit_ok {
+		return
+	}
+	testing.expect_value(t, explicit_result.error, Check_Error.None)
+	testing.expect_value(t, explicit_result.diagnostics, 0)
+	sized: check_case
+	sized_result, sized_ok := check_source(t, &sized, "package main\nmain :: proc() {\n\tx := size_of(context)\n\t_ = x\n}\n")
+	if !sized_ok {
+		return
+	}
+	testing.expect_value(t, sized_result.error, Check_Error.None)
+	testing.expect_value(t, sized_result.diagnostics, 0)
+}
+
+@(test)
 body_any_ordered_nil_span :: proc(t: ^testing.T) {
 	c: check_case
 	result, ok := check_source(t, &c, "package main\nv: any\nmain :: proc() {\n\t_ = v < nil;\n}\n")

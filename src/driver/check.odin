@@ -294,6 +294,23 @@ Check_State :: struct {
 	// in a hidden scope, so user lookup never sees the name
 	// while diagnostics still render it.
 	type_info_ptr: semantic.Type_ID,
+	// Minted `Context` answer for the implicit `context` value: a
+	// hidden struct spelling `Context` with the runtime fields
+	// (`allocator`, `temp_allocator`, `assertion_failure_proc`,
+	// `logger`, `random_generator`, `user_ptr`, `user_index`,
+	// `_internal`). Zero until the first in-procedure use mints
+	// it; hidden nominals back the opaque field types while
+	// diagnostics render their names. Scopes nest under the
+	// minting scope, so user lookup never sees any of them.
+	context_type: semantic.Type_ID,
+	// Procedure-nesting depth for the implicit `context` value:
+	// zero at file scope, pushed around every procedure body and
+	// signature-default walk. `context_available` names whether
+	// the innermost procedure carries one (only the default and
+	// `odin` conventions do); saved and restored with the depth
+	// so nested literals see their own convention.
+	proc_depth:        int,
+	context_available: bool,
 	// Deprecation messages by procedure symbol for call-site
 	// warnings. Nil until the first mark.
 	deprecated: map[semantic.Symbol_ID]string,
@@ -961,6 +978,24 @@ check_ident :: proc(state: ^Check_State, node: syntax.Node, spelling: string) ->
 	}
 	if text == "nil" {
 		return Check_Value{spelling = spelling, is_nil = true, ok = true}
+	}
+	// The implicit `context` value never declares: procedures with
+	// the default or `odin` convention answer the hidden `Context`
+	// type, while file scope and every other convention report.
+	// Selectors, calls, and conversions flow through the ordinary
+	// entries from the answered operand.
+	if text == "context" {
+		if state.proc_depth == 0 || !state.context_available {
+			if !check_report_context(state, node.span, false) {
+				return {ok = false}
+			}
+			return Check_Value{spelling = spelling, name = text, poisoned = true, ok = true}
+		}
+		context_type, context_ok := check_mint_context(state)
+		if !context_ok {
+			return {ok = false}
+		}
+		return Check_Value{operand = {type = context_type}, spelling = spelling, name = text, ok = true}
 	}
 	found, lookup_error := semantic.lookup_name(state.artifact, state.scope, text)
 	use_scope := state.scope
@@ -2930,6 +2965,24 @@ check_report :: proc(state: ^Check_State, span: source.Span, code, message: stri
 	return true
 }
 
+// Reports one implicit-`context` name finding for `span`,
+// selected by position: outside procedures the
+// only-allowed-within shape, in procedures without one the
+// not-defined shape, and `for_type` positions inside procedures
+// with one the not-a-type shape. All ride the use family
+// (`SEM025`), replacing the undeclared shape. Answers false only
+// on tool failure.
+@(private="package")
+check_report_context :: proc(state: ^Check_State, span: source.Span, for_type: bool) -> bool {
+	if state.proc_depth == 0 {
+		return check_report(state, span, "SEM025", "'context' is only allowed within procedures")
+	}
+	if !state.context_available || !for_type {
+		return check_report(state, span, "SEM025", "'context' has not been defined within this scope")
+	}
+	return check_report(state, span, "SEM025", "'context' is not a type")
+}
+
 // Reports one driver-composed warning, pooling its text. Capacity
 // failures latch on the state error like the error entry.
 @(private="package")
@@ -3762,6 +3815,15 @@ check_one :: proc(state: ^Check_State, index: int) -> Check_Step {
 		if resolve_error == .Undeclared_Name {
 			if check_defer_name(state, decl.name, resolved.missing_name) {
 				return .Deferred
+			}
+			// The implicit `context` name never resolves as a type:
+			// report its own shape instead of the undeclared one.
+			if resolved.missing_name == "context" {
+				if !check_report_context(state, resolved.missing_span, true) {
+					state.error = .Capacity
+					return .Skipped
+				}
+				return .Checked
 			}
 			_, use_diagnostics, use_error := semantic.check_use(state.artifact, state.scope, resolved.missing_name, resolved.missing_span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
 			if use_error == .Exhausted {

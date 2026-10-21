@@ -2978,6 +2978,24 @@ check_generic_call :: proc(state: ^Check_State, node: syntax.Node, id: syntax.No
 	}
 	found, lookup_error := semantic.lookup_name(state.artifact, state.scope, text)
 	if lookup_error == .Unresolved || (lookup_error == .None && found == 0) {
+		// The implicit `context` value never declares: outside
+		// procedures and in procedures without one it reports
+		// its own shape, while procedures with one evaluate the
+		// callee through the indirect path so the call reports
+		// the non-procedure shape.
+		if text == "context" {
+			if state.proc_depth == 0 || !state.context_available {
+				if !check_report_context(state, callee.span, false) {
+					return {ok = false}
+				}
+				call_text, call_ok := check_node_text(state, node)
+				if !call_ok {
+					return {ok = false}
+				}
+				return Check_Value{spelling = call_text, poisoned = true, ok = true}
+			}
+			return check_indirect_call(state, node, kids[0], scratch)
+		}
 		// The assertion builtins never declare: with no shadowing
 		// declaration in scope they check through their own
 		// checker, which mints hidden procedure types with the
@@ -4662,6 +4680,109 @@ check_mint_type_info :: proc(state: ^Check_State) -> (semantic.Type_ID, bool) {
 	}
 	state.type_info_ptr = pointed
 	return pointed, true
+}
+
+// Mints one hidden nominal struct spelling `name` with no fields
+// for opaque `Context` field types, caching nothing: the caller
+// keeps the answer in the minted `Context` shape. Scopes nest
+// under the given hidden scope, so user lookup never sees the
+// name while diagnostics still render it. Artifact failures latch
+// on the state error.
+@(private="package")
+check_mint_context_field :: proc(state: ^Check_State, hidden: semantic.Scope_ID, name: string) -> (semantic.Type_ID, bool) {
+	members, members_error := semantic.artifact_scope(state.artifact, hidden, .Block)
+	if members_error != .None || members == 0 {
+		state.error = .Artifact_Failure
+		return 0, false
+	}
+	made, made_error := semantic.artifact_struct(state.artifact, members)
+	if made_error != .None || made == 0 {
+		state.error = .Artifact_Failure
+		return 0, false
+	}
+	if _, name_error := semantic.artifact_symbol(state.artifact, name, hidden, .Type_Name, made, false, {}); name_error != .None {
+		state.error = .Artifact_Failure
+		return 0, false
+	}
+	return made, true
+}
+
+// Mints the hidden `Context` answer type on first use: the eight
+// runtime fields over hidden nominals (with `user_index` as a
+// plain integer), spelling `Context`, cached in the check state.
+// Scopes nest under the minting scope, so user lookup never sees
+// the name while diagnostics still render it. Artifact failures
+// latch on the state error.
+@(private="package")
+check_mint_context :: proc(state: ^Check_State) -> (semantic.Type_ID, bool) {
+	if state.context_type != 0 {
+		return state.context_type, true
+	}
+	hidden, hidden_error := semantic.artifact_scope(state.artifact, state.scope, .Block)
+	if hidden_error != .None || hidden == 0 {
+		state.error = .Artifact_Failure
+		return 0, false
+	}
+	members, members_error := semantic.artifact_scope(state.artifact, hidden, .Block)
+	if members_error != .None || members == 0 {
+		state.error = .Artifact_Failure
+		return 0, false
+	}
+	int_type, int_error := semantic.artifact_integer(state.artifact, true, 0)
+	if int_error != .None || int_type == 0 {
+		state.error = .Artifact_Failure
+		return 0, false
+	}
+	allocator, allocator_ok := check_mint_context_field(state, hidden, "Allocator")
+	if !allocator_ok {
+		return 0, false
+	}
+	assertion_failure_proc, assertion_failure_proc_ok := check_mint_context_field(state, hidden, "Assertion_Failure_Proc")
+	if !assertion_failure_proc_ok {
+		return 0, false
+	}
+	logger, logger_ok := check_mint_context_field(state, hidden, "Logger")
+	if !logger_ok {
+		return 0, false
+	}
+	random_generator, random_generator_ok := check_mint_context_field(state, hidden, "Random_Generator")
+	if !random_generator_ok {
+		return 0, false
+	}
+	rawptr, rawptr_ok := check_mint_context_field(state, hidden, "rawptr")
+	if !rawptr_ok {
+		return 0, false
+	}
+	fields := [8]struct {
+		name: string,
+		type: semantic.Type_ID,
+	}{
+		{"allocator", allocator},
+		{"temp_allocator", allocator},
+		{"assertion_failure_proc", assertion_failure_proc},
+		{"logger", logger},
+		{"random_generator", random_generator},
+		{"user_ptr", rawptr},
+		{"user_index", int_type},
+		{"_internal", rawptr},
+	}
+	for field in fields {
+		if _, symbol_error := semantic.artifact_symbol(state.artifact, field.name, members, .Variable, field.type, false, {}); symbol_error != .None {
+			state.error = .Artifact_Failure
+			return 0, false
+		}
+	}
+	made, made_error := semantic.artifact_struct(state.artifact, members)
+	if made_error != .None || made == 0 {
+		state.error = .Artifact_Failure
+		return 0, false
+	}
+	if _, name_error := semantic.artifact_symbol(state.artifact, "Context", hidden, .Type_Name, made, false, {}); name_error != .None {
+		state.error = .Artifact_Failure
+		return 0, false
+	}
+	state.context_type = made
+	return made, true
 }
 
 // Checks one `type_info_of(T)` call: arities other than one

@@ -426,6 +426,19 @@ check_proc_type :: proc(state: ^Check_State, self: string, scope: semantic.Scope
 	if len(info.convention) == 0 {
 		info.convention = default_conv
 	}
+	// Signature defaults evaluate with the declared procedure's own
+	// implicit `context`: only the default and `odin` conventions
+	// carry one. Saved and restored like the body-walk boundary so
+	// nested signatures see their own convention.
+	saved_proc_depth := state.proc_depth
+	saved_context_available := state.context_available
+	state.proc_depth += 1
+	inner := check_strip_convention(info.convention)
+	state.context_available = inner == "" || inner == "odin"
+	defer {
+		state.proc_depth = saved_proc_depth
+		state.context_available = saved_context_available
+	}
 	patterns: [32]semantic.Type_ID
 	spellings: [32]string
 	for i in 0..<info.param_count {
@@ -620,6 +633,11 @@ check_proc_type :: proc(state: ^Check_State, self: string, scope: semantic.Scope
 // any body walk. Answers whether the finding drained.
 @(private="package")
 check_proc_report_undeclared :: proc(state: ^Check_State, scope: semantic.Scope_ID, name: string, span: source.Span) -> bool {
+	// The implicit `context` name never resolves as a type: report
+	// its own shape instead of the undeclared one.
+	if name == "context" {
+		return check_report_context(state, span, true)
+	}
 	_, use_diagnostics, use_error := semantic.check_use(state.artifact, scope, name, span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
 	if use_error == .Exhausted {
 		state.error = .Capacity
@@ -861,9 +879,23 @@ check_proc_body_walk :: proc(state: ^Check_State, name: string, scope_parent: se
 	}
 	// The `none` convention forbids bodies: report at the body
 	// open like the reference, then continue walking so body
-	// contents keep their own findings.
-	if none_info: Sig_Info; generic_read_signature(state, nodes, proc_type, &none_info) {
-		inner := check_strip_convention(none_info.convention)
+	// contents keep their own findings. The same read sets the
+	// implicit-`context` scope: only the default and `odin`
+	// conventions carry one, so nested literals see their own
+	// convention. Depth and availability save and restore around
+	// nested walks like the depths above; an unreadable signature
+	// keeps availability, since the walk skips past it anyway.
+	saved_proc_depth := state.proc_depth
+	saved_context_available := state.context_available
+	state.proc_depth += 1
+	state.context_available = true
+	defer {
+		state.proc_depth = saved_proc_depth
+		state.context_available = saved_context_available
+	}
+	if scope_info: Sig_Info; generic_read_signature(state, nodes, proc_type, &scope_info) {
+		inner := check_strip_convention(scope_info.convention)
+		state.context_available = inner == "" || inner == "odin"
 		if inner == "none" {
 			point := source.Span{region.span.file, region.span.start, region.span.start}
 			check_report(state, point, "SEM025", "Procedures with the calling convention \"none\" are not allowed a body")
@@ -1274,6 +1306,14 @@ body_resolve_type :: proc(walker: ^Body_Walker, nodes: []syntax.Node, id: syntax
 		return 0, false, false
 	}
 	if resolve_error == .Undeclared_Name {
+		// The implicit `context` name never resolves as a type:
+		// report its own shape instead of the undeclared one.
+		if resolved.missing_name == "context" {
+			if !check_report_context(state, resolved.missing_span, true) {
+				return 0, false, false
+			}
+			return 0, false, true
+		}
 		body_report_use(walker, resolved.missing_name, resolved.missing_span)
 		return 0, false, true
 	}
@@ -2833,7 +2873,13 @@ body_local_type :: proc(walker: ^Body_Walker, active: []syntax.Node, type_node: 
 		return 0, ""
 	}
 	if resolve_error == .Undeclared_Name {
-		body_report_use(walker, resolved.missing_name, resolved.missing_span)
+		// The implicit `context` name never resolves as a type:
+		// report its own shape instead of the undeclared one.
+		if resolved.missing_name == "context" {
+			check_report_context(state, resolved.missing_span, true)
+		} else {
+			body_report_use(walker, resolved.missing_name, resolved.missing_span)
+		}
 	}
 	return 0, ""
 }
@@ -3149,6 +3195,26 @@ body_check_assign :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 				if check_select_pending(state, name) {
 					walker.deferred = true
 					return
+				}
+				// The implicit `context` value never declares: outside
+				// procedures and in procedures without one it reports
+				// its own shape, while procedures with one assign
+				// through the hidden `Context` type.
+				if name == "context" {
+					if state.proc_depth == 0 || !state.context_available {
+						if !check_report_context(state, target.span, false) {
+							state.error = .Capacity
+							return
+						}
+						walker.reported = true
+						return
+					}
+					made, made_ok := check_mint_context(state)
+					if !made_ok {
+						return
+					}
+					targets[i] = semantic.Assign_Target{name = name, span = target.span, type = made, mutable = true}
+					continue
 				}
 				body_report_use(walker, name, target.span)
 				return
