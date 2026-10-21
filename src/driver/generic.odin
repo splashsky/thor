@@ -2981,10 +2981,15 @@ check_generic_call :: proc(state: ^Check_State, node: syntax.Node, id: syntax.No
 		// The assertion builtins never declare: with no shadowing
 		// declaration in scope they check through their own
 		// checker, which mints hidden procedure types with the
-		// reference signatures. Anything else spelling a builtin
-		// type converts through the shared cast checker.
+		// reference signatures. Type-layout queries answer
+		// through their own checker the same way. Anything else
+		// spelling a builtin type converts through the shared
+		// cast checker.
 		if text == "assert" || text == "panic" || text == "unreachable" {
 			return check_assertion_call(state, node, id, text, scratch)
+		}
+		if text == "size_of" || text == "align_of" {
+			return check_size_of_call(state, node, id, text, scratch)
 		}
 		resolver := Resolver{artifact = state.artifact}
 		if builtin, builtin_ok := resolve_builtin(&resolver, text); builtin_ok {
@@ -3446,6 +3451,224 @@ check_typeid_of_call :: proc(state: ^Check_State, node: syntax.Node, id: syntax.
 		return {ok = false}
 	}
 	return Check_Value{operand = {type = typeid_type}, spelling = call_text, ok = true}
+}
+
+// Checks one `size_of(T)` or `align_of(T)` call: the callee answers
+// the target extent of a type or typed value as an untyped integer
+// constant, with untyped literals defaulting to their implicit
+// type (`rune` literals take `i32`). Arity and `field = value`
+// shapes report before evaluation: arities other than one point
+// at the closing parenthesis, a lone named argument reports at
+// the whole call, and each argument that mixes named and
+// positional form reports at its own span. Shadowing
+// declarations win through the ordinary lookup miss the caller
+// already confirmed. Failed arguments propagate their poison;
+// layout failures and missing primitive tables keep the unchecked
+// path, and tool failures stop the call silently. Clean answers
+// carry the builtin name so bare uses report result-use.
+@(private="package")
+check_size_of_call :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node_ID, name: string, scratch: mem.Allocator) -> Check_Value {
+	nodes := state.active
+	kids: [4]syntax.Node_ID
+	count := check_children(nodes, id, kids[:])
+	if count < 1 || count > 2 {
+		return {ok = false}
+	}
+	arguments: [GENERIC_CALL_ARGS]syntax.Node_ID
+	argument_count := 0
+	if count == 2 {
+		list, list_ok := check_at(nodes, kids[1])
+		if !list_ok || list.kind != .Argument_List {
+			return {ok = false}
+		}
+		argument_count = check_children(nodes, kids[1], arguments[:])
+		if argument_count < 0 || argument_count > GENERIC_CALL_ARGS {
+			return {ok = false}
+		}
+	}
+	call_text, call_ok := check_node_text(state, node)
+	if !call_ok {
+		return {ok = false}
+	}
+	names: [GENERIC_CALL_ARGS]string
+	for i in 0..<argument_count {
+		target: syntax.Node_ID
+		if !generic_read_argument(state, nodes, arguments[i], &names[i], &target) {
+			return {ok = false}
+		}
+	}
+	named_count := 0
+	for i in 0..<argument_count {
+		if len(names[i]) != 0 {
+			named_count += 1
+		}
+	}
+	// Mixed named and positional arguments report at each mixing
+	// argument without evaluating anything, preempting arity.
+	if named_count > 0 && named_count < argument_count {
+		seen_named := false
+		seen_positional := false
+		for i in 0..<argument_count {
+			arg_node, arg_ok := check_at(nodes, arguments[i])
+			if !arg_ok {
+				return {ok = false}
+			}
+			if len(names[i]) != 0 {
+				if seen_positional {
+					mix_found, mix_error := semantic.check_builtin_field_mixture(arg_node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+					if !check_reported(state, mix_found, mix_error) {
+						return {ok = false}
+					}
+				}
+				seen_named = true
+				continue
+			}
+			if seen_named {
+				mix_found, mix_error := semantic.check_builtin_field_mixture(arg_node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+				if !check_reported(state, mix_found, mix_error) {
+					return {ok = false}
+				}
+			}
+			seen_positional = true
+		}
+		return Check_Value{spelling = call_text, poisoned = true, ok = true}
+	}
+	// A lone named argument reports at the whole call without
+	// evaluating.
+	if named_count == argument_count && argument_count == 1 {
+		field_found, field_error := semantic.check_builtin_field_call(node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if !check_reported(state, field_found, field_error) {
+			return {ok = false}
+		}
+		return Check_Value{spelling = call_text, poisoned = true, ok = true}
+	}
+	if argument_count != 1 {
+		// The reference points arities at the closing parenthesis
+		// byte, not the exclusive call end.
+		if node.span.end == 0 {
+			return {ok = false}
+		}
+		point := source.Span{node.span.file, node.span.end - 1, node.span.end - 1}
+		arity_found, arity_error := semantic.check_type_query_arity(name, argument_count, point, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if !check_reported(state, arity_found, arity_error) {
+			return {ok = false}
+		}
+		return Check_Value{spelling = call_text, poisoned = true, ok = true, query_builtin = name}
+	}
+	target_node, target_ok := check_at(nodes, arguments[0])
+	if !target_ok {
+		return {ok = false}
+	}
+	value := check_eval(state, arguments[0], scratch)
+	if state.error != .None {
+		return {ok = false}
+	}
+	if value.deferred {
+		return {deferred = true, ok = true}
+	}
+	if !value.ok || value.poisoned {
+		return Check_Value{spelling = call_text, poisoned = true, ok = true, query_builtin = name}
+	}
+	goal, goal_ok := check_size_of_goal(state, name, value, target_node.span, scratch)
+	if !goal_ok {
+		return {ok = false}
+	}
+	if goal == 0 {
+		return Check_Value{spelling = call_text, poisoned = true, ok = true, query_builtin = name}
+	}
+	prims, prims_ok := check_cast_prims(state.description)
+	if !prims_ok {
+		return {ok = false}
+	}
+	measured: u64
+	if name == "align_of" {
+		_, align, extent_error := semantic.type_extent(state.artifact, goal, prims, state.description)
+		if extent_error != .None {
+			return {ok = false}
+		}
+		measured = align
+	} else {
+		size, _, extent_error := semantic.type_extent(state.artifact, goal, prims, state.description)
+		if extent_error != .None {
+			return {ok = false}
+		}
+		measured = size
+	}
+	digits: [20]u8
+	text, text_ok := check_proc_digits(measured, digits[:])
+	if !text_ok {
+		return {ok = false}
+	}
+	constant, constant_error := semantic.artifact_constant_integer(state.artifact, 0, text)
+	if constant_error != .None || constant == 0 {
+		state.error = .Artifact_Failure
+		return {ok = false}
+	}
+	return Check_Value{operand = {constant = constant}, spelling = call_text, folded = check_folded(state, constant), ok = true, query_builtin = name}
+}
+
+// Answers one `size_of`/`align_of` argument's extent goal: types
+// answer directly, typed values answer their type, and untyped
+// constants default to their implicit type with rune literals
+// taking `i32`. Anything without a usable type (such as `nil`)
+// reports the expected-type shape and answers zero. Evaluation
+// failures stop the call silently; artifact failures latch on the
+// state error.
+@(private="package")
+check_size_of_goal :: proc(state: ^Check_State, name: string, value: Check_Value, span: source.Span, scratch: mem.Allocator) -> (semantic.Type_ID, bool) {
+	if value.is_type {
+		return value.operand.type, true
+	}
+	if value.operand.type != 0 {
+		return value.operand.type, true
+	}
+	if value.operand.constant == 0 {
+		expected_found, expected_error := semantic.check_type_query_expected(name, span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if !check_reported(state, expected_found, expected_error) {
+			return 0, false
+		}
+		return 0, true
+	}
+	resolver := Resolver{artifact = state.artifact}
+	goal := ""
+	if value.rune_literal {
+		goal = "i32"
+	} else {
+		info, info_error := semantic.constant_info(state.artifact, value.operand.constant)
+		if info_error != .None {
+			state.error = .Artifact_Failure
+			return 0, false
+		}
+		switch info.kind {
+		case .Integer:
+			goal = "int"
+		case .Rational, .Float_Bits:
+			goal = "f64"
+		case .Boolean:
+			goal = "bool"
+		case .String:
+			goal = "string"
+		case .Empty:
+			expected_found, expected_error := semantic.check_type_query_expected(name, span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+			if !check_reported(state, expected_found, expected_error) {
+				return 0, false
+			}
+			return 0, true
+		}
+	}
+	if len(goal) == 0 {
+		expected_found, expected_error := semantic.check_type_query_expected(name, span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if !check_reported(state, expected_found, expected_error) {
+			return 0, false
+		}
+		return 0, true
+	}
+	builtin, builtin_ok := resolve_builtin(&resolver, goal)
+	if !builtin_ok || builtin == 0 {
+		state.error = .Artifact_Failure
+		return 0, false
+	}
+	return builtin, true
 }
 
 // Maximum positional arguments each assertion builtin accepts:

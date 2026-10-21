@@ -122,6 +122,18 @@ multi-result arguments. Void answers carry the callee type for
 the value-use path; clean `panic` and `unreachable` calls
 diverge bare statements and complete `Diverge`, while every
 value position takes the ordinary void-use shape instead.
+Type-layout queries (`size_of`, `align_of`) with no shadowing
+declaration check through their own checker: arities other than
+one report at the closing parenthesis point, a lone named
+argument reports the field-value shape at the whole call, and
+each argument mixing named and positional form reports the
+mixture shape at its own span, all without evaluating; clean
+single positional arguments evaluate to a type or typed value
+with untyped constants defaulting to their implicit type (rune
+literals take `i32`), answer the target extent as an untyped
+integer constant, and carry the builtin name so bare uses
+report result-use. Layout failures and missing primitive
+tables keep the unchecked path.
 Conversion calls check
 missing and extra arguments at the whole call and mixtures at the
 first divergent argument without evaluating; a lone `field = value`

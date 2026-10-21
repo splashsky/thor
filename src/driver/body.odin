@@ -3242,6 +3242,24 @@ body_check_expr :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.
 			}
 		}
 		value := check_eval(state, values[i], walker.scratch)
+		if state.error != .None {
+			return false
+		}
+		// Bare type-layout queries report result-use at the value
+		// span before their arguments check, even when those
+		// arguments fail: the query name rides the value so only
+		// builtins that set it report here. Handled positions
+		// never pass through this bare-expression entry.
+		if len(value.query_builtin) > 0 {
+			target_node, target_ok := check_at(active, values[i])
+			if !target_ok {
+				return false
+			}
+			if required, required_ok := check_pool_compose(state, "'", value.query_builtin, "' requires that its results must be handled"); required_ok {
+				check_report(state, target_node.span, ATTR_SEM, required)
+			}
+			walker.reported = true
+		}
 		if !body_fold_value(walker, value) {
 			return false
 		}

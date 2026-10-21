@@ -886,6 +886,97 @@ check_typeid_of_expected :: proc(span: source.Span, messages: []diagnostic.Messa
 	return drained(&state)
 }
 
+// Reports one type-query builtin (`size_of`, `align_of`) argument
+// violation: arities other than one report at the call-end point
+// while a non-type, non-value argument reports at the argument
+// span. Construction failures return Errors; language violations
+// report SEM013 into caller buffers.
+@(require_results)
+check_type_query_arity :: proc(name: string, got: int, point: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	digits: [32]u8
+	head := ""
+	head_ok := false
+	if got == 0 {
+		head, head_ok = compose_type_query_arity(&state, "Too few arguments for '", name, "', expected 1, got ", render_u64(u64(got), digits[:]))
+	} else {
+		head, head_ok = compose_type_query_arity(&state, "Too many arguments for '", name, "', expected 1, got ", render_u64(u64(got), digits[:]))
+	}
+	if !head_ok {
+		state.exhausted = true
+		return state.diagnostics, .None
+	}
+	append_message(&state, diagnostic.Message{"SEM013", .Error, point, head, nil, nil, "Pass exactly one type or value."})
+	return drained(&state)
+}
+
+@(private="package", require_results)
+compose_type_query_arity :: proc(state: ^name_check_state, before, name, middle, got: string) -> (string, bool) {
+	need := len(before) + len(name) + len(middle) + len(got)
+	if state.text_used + need > len(state.text) {
+		return "", false
+	}
+	at := state.text_used
+	copy(state.text[at:], before)
+	at += len(before)
+	copy(state.text[at:], name)
+	at += len(name)
+	copy(state.text[at:], middle)
+	at += len(middle)
+	copy(state.text[at:], got)
+	at += len(got)
+	state.text_used = at
+	return string(state.text[at - need:at]), true
+}
+
+// Reports one type-query builtin call whose argument is neither a
+// type nor a usable value, at the argument span. Construction
+// failures return Errors; language violations report SEM013 into
+// caller buffers.
+@(require_results)
+check_type_query_expected :: proc(name: string, span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	message, message_ok := compose_message(&state, "Expected a type or value for '", name, "'")
+	if !message_ok {
+		state.exhausted = true
+		return state.diagnostics, .None
+	}
+	append_message(&state, diagnostic.Message{"SEM013", .Error, span, message, nil, nil, "Pass a type or a value with a known layout."})
+	return drained(&state)
+}
+
+// Reports one `field = value` argument to a builtin procedure that
+// takes no named arguments, at the whole call when it is the only
+// shape present. Construction failures return Errors; language
+// violations report SEM013 into caller buffers.
+@(require_results)
+check_builtin_field_call :: proc(span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	message, message_ok := compose_message(&state, "'field = value' calling is not allowed on built-in procedures", "", "")
+	if !message_ok {
+		state.exhausted = true
+		return state.diagnostics, .None
+	}
+	append_message(&state, diagnostic.Message{"SEM013", .Error, span, message, nil, nil, "Pass a single positional type or value."})
+	return drained(&state)
+}
+
+// Reports one `field = value` argument mixed with positional values
+// in a builtin call, at the mixing argument span. Construction
+// failures return Errors; language violations report SEM013 into
+// caller buffers.
+@(require_results)
+check_builtin_field_mixture :: proc(span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	message, message_ok := compose_message(&state, "Mixture of 'field = value' and value elements in a builtin call is not allowed", "", "")
+	if !message_ok {
+		state.exhausted = true
+		return state.diagnostics, .None
+	}
+	append_message(&state, diagnostic.Message{"SEM013", .Error, span, message, nil, nil, "Pass a single positional type or value."})
+	return drained(&state)
+}
+
 // Diagnostic spelling of a cast or conversion goal: nominal
 // definitions by name (`U`, `Color`, with transparent aliases
 // resolved), then structural spellings, then builtins, and the

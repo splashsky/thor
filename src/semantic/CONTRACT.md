@@ -324,7 +324,14 @@ extra arguments, lone `field = value`, and mixed arguments. Union
 conversion calls convert with declaration-style diagnostics through
 `check_union_convert` (unique fits and nil conclude while ambiguous,
 close, and rejected shapes report); every other union outcome keeps
-the cast path.
+the cast path. Type-query builtins (`size_of`, `align_of`) check
+arities other than one at the call-end point through
+`check_type_query_arity`, non-type non-value arguments at the
+argument span through `check_type_query_expected`, lone
+`field = value` calls at the whole call through
+`check_builtin_field_call`, and mixed positional and named
+arguments at each mixing argument through
+`check_builtin_field_mixture`; all report `SEM013`.
 
 Calls match positional and named arguments against parameter symbols
 in order: extra positionals fail once with exact counts and suppress

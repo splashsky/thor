@@ -6530,6 +6530,179 @@ body_assertion_or_else :: proc(t: ^testing.T) {
 }
 
 @(test)
+body_size_of_clean :: proc(t: ^testing.T) {
+	// Types, typed values, and untyped constants all answer
+	// untyped integer extents.
+	one: check_case
+	one_result, one_ok := check_source(t, &one, "package main\nmain :: proc() {\n\tx := size_of(int);\n\t_ = x;\n}\n")
+	if !one_ok {
+		return
+	}
+	testing.expect_value(t, one_result.error, Check_Error.None)
+	testing.expect_value(t, one_result.diagnostics, 0)
+	valued: check_case
+	valued_result, valued_ok := check_source(t, &valued, "package main\nmain :: proc() {\n\ts := \"hi\";\n\tn := size_of(s);\n\t_ = n;\n\t_ = s;\n}\n")
+	if !valued_ok {
+		return
+	}
+	testing.expect_value(t, valued_result.error, Check_Error.None)
+	testing.expect_value(t, valued_result.diagnostics, 0)
+	aligned: check_case
+	aligned_result, aligned_ok := check_source(t, &aligned, "package main\nS :: struct { a: u8, b: int }\nmain :: proc() {\n\ty := align_of(S);\n\t_ = y;\n}\n")
+	if !aligned_ok {
+		return
+	}
+	testing.expect_value(t, aligned_result.error, Check_Error.None)
+	testing.expect_value(t, aligned_result.diagnostics, 0)
+	// Extents answer constants usable in constant contexts.
+	constant: check_case
+	constant_result, constant_ok := check_source(t, &constant, "package main\nA :: size_of(u8)\nmain :: proc() {\n\ta: [A]int\n\t_ = a\n}\n")
+	if !constant_ok {
+		return
+	}
+	testing.expect_value(t, constant_result.error, Check_Error.None)
+	testing.expect_value(t, constant_result.diagnostics, 0)
+	// A shadowing file-level declaration wins over the builtin:
+	// the call checks as an ordinary procedure call.
+	shadow: check_case
+	shadow_result, shadow_ok := check_source(t, &shadow, "package main\nsize_of :: proc(x: int) -> int {\n\treturn x\n}\nmain :: proc() {\n\tx := size_of(1)\n\t_ = x\n}\n")
+	if !shadow_ok {
+		return
+	}
+	testing.expect_value(t, shadow_result.error, Check_Error.None)
+	testing.expect_value(t, shadow_result.diagnostics, 0)
+}
+
+@(test)
+body_size_of_rejects :: proc(t: ^testing.T) {
+	few: check_case
+	few_result, few_ok := check_source(t, &few, "package main\nmain :: proc() {\n\tx := size_of();\n\t_ = x;\n}\n")
+	if !few_ok {
+		return
+	}
+	testing.expect_value(t, few_result.error, Check_Error.None)
+	testing.expect_value(t, few_result.diagnostics, 1)
+	testing.expect_value(t, few.messages[0].code, "SEM013")
+	testing.expect_value(t, few.messages[0].message, "Too few arguments for 'size_of', expected 1, got 0")
+	testing.expect_value(t, few.messages[0].primary.start, u64(44))
+	testing.expect_value(t, few.messages[0].primary.end, u64(44))
+	many: check_case
+	many_result, many_ok := check_source(t, &many, "package main\nmain :: proc() {\n\tx := size_of(int, int);\n\t_ = x;\n}\n")
+	if !many_ok {
+		return
+	}
+	testing.expect_value(t, many_result.error, Check_Error.None)
+	testing.expect_value(t, many_result.diagnostics, 1)
+	testing.expect_value(t, many.messages[0].code, "SEM013")
+	testing.expect_value(t, many.messages[0].message, "Too many arguments for 'size_of', expected 1, got 2")
+	testing.expect_value(t, many.messages[0].primary.start, u64(52))
+	testing.expect_value(t, many.messages[0].primary.end, u64(52))
+	named: check_case
+	named_result, named_ok := check_source(t, &named, "package main\nmain :: proc() {\n\tx := size_of(T = int);\n\t_ = x;\n}\n")
+	if !named_ok {
+		return
+	}
+	testing.expect_value(t, named_result.error, Check_Error.None)
+	testing.expect_value(t, named_result.diagnostics, 1)
+	testing.expect_value(t, named.messages[0].code, "SEM013")
+	testing.expect_value(t, named.messages[0].message, "'field = value' calling is not allowed on built-in procedures")
+	testing.expect_value(t, named.messages[0].primary.start, u64(36))
+	testing.expect_value(t, named.messages[0].primary.end, u64(52))
+	mixed: check_case
+	mixed_result, mixed_ok := check_source(t, &mixed, "package main\nmain :: proc() {\n\tx := size_of(1, T = int);\n\t_ = x;\n}\n")
+	if !mixed_ok {
+		return
+	}
+	testing.expect_value(t, mixed_result.error, Check_Error.None)
+	testing.expect_value(t, mixed_result.diagnostics, 1)
+	testing.expect_value(t, mixed.messages[0].code, "SEM013")
+	testing.expect_value(t, mixed.messages[0].message, "Mixture of 'field = value' and value elements in a builtin call is not allowed")
+	testing.expect_value(t, mixed.messages[0].primary.start, u64(47))
+	testing.expect_value(t, mixed.messages[0].primary.end, u64(54))
+}
+
+@(test)
+body_size_of_conversions :: proc(t: ^testing.T) {
+	goal: check_case
+	goal_result, goal_ok := check_source(t, &goal, "package main\nmain :: proc() {\n\tx: string = size_of(int);\n\t_ = x;\n}\n")
+	if !goal_ok {
+		return
+	}
+	testing.expect_value(t, goal_result.error, Check_Error.None)
+	testing.expect_value(t, goal_result.diagnostics, 1)
+	testing.expect_value(t, goal.messages[0].message, "Cannot convert 'size_of(int)' to 'string' from 'untyped integer', got 8")
+	testing.expect_value(t, goal.messages[0].primary.start, u64(43))
+	testing.expect_value(t, goal.messages[0].primary.end, u64(55))
+	rune_goal: check_case
+	rune_goal_result, rune_goal_ok := check_source(t, &rune_goal, "package main\nmain :: proc() {\n\tx: string = size_of('a');\n\t_ = x;\n}\n")
+	if !rune_goal_ok {
+		return
+	}
+	testing.expect_value(t, rune_goal_result.error, Check_Error.None)
+	testing.expect_value(t, rune_goal_result.diagnostics, 1)
+	testing.expect_value(t, rune_goal.messages[0].message, "Cannot convert 'size_of('a')' to 'string' from 'untyped integer', got 4")
+	nothing: check_case
+	nothing_result, nothing_ok := check_source(t, &nothing, "package main\nmain :: proc() {\n\tx := size_of(nil);\n\t_ = x;\n}\n")
+	if !nothing_ok {
+		return
+	}
+	testing.expect_value(t, nothing_result.error, Check_Error.None)
+	testing.expect_value(t, nothing_result.diagnostics, 1)
+	testing.expect_value(t, nothing.messages[0].code, "SEM013")
+	testing.expect_value(t, nothing.messages[0].message, "Expected a type or value for 'size_of'")
+	testing.expect_value(t, nothing.messages[0].primary.start, u64(44))
+	testing.expect_value(t, nothing.messages[0].primary.end, u64(47))
+}
+
+@(test)
+body_size_of_require :: proc(t: ^testing.T) {
+	// Bare queries report result-use at the call span.
+	bare: check_case
+	bare_result, bare_ok := check_source(t, &bare, "package main\nmain :: proc() {\n\tsize_of(int);\n}\n")
+	if !bare_ok {
+		return
+	}
+	testing.expect_value(t, bare_result.error, Check_Error.None)
+	testing.expect_value(t, bare_result.diagnostics, 1)
+	testing.expect_value(t, bare.messages[0].code, "SEM032")
+	testing.expect_value(t, bare.messages[0].message, "'size_of' requires that its results must be handled")
+	testing.expect_value(t, bare.messages[0].primary.start, u64(31))
+	testing.expect_value(t, bare.messages[0].primary.end, u64(43))
+	// Parenthesized queries report at the parenthesis span.
+	paren: check_case
+	paren_result, paren_ok := check_source(t, &paren, "package main\nmain :: proc() {\n\t(size_of(int));\n}\n")
+	if !paren_ok {
+		return
+	}
+	testing.expect_value(t, paren_result.error, Check_Error.None)
+	testing.expect_value(t, paren_result.diagnostics, 1)
+	testing.expect_value(t, paren.messages[0].code, "SEM032")
+	testing.expect_value(t, paren.messages[0].message, "'size_of' requires that its results must be handled")
+	testing.expect_value(t, paren.messages[0].primary.start, u64(31))
+	testing.expect_value(t, paren.messages[0].primary.end, u64(45))
+	// Deferred queries report the same way.
+	deferred: check_case
+	deferred_result, deferred_ok := check_source(t, &deferred, "package main\nmain :: proc() {\n\tdefer size_of(int);\n}\n")
+	if !deferred_ok {
+		return
+	}
+	testing.expect_value(t, deferred_result.error, Check_Error.None)
+	testing.expect_value(t, deferred_result.diagnostics, 1)
+	testing.expect_value(t, deferred.messages[0].code, "SEM032")
+	testing.expect_value(t, deferred.messages[0].message, "'size_of' requires that its results must be handled")
+	testing.expect_value(t, deferred.messages[0].primary.start, u64(37))
+	testing.expect_value(t, deferred.messages[0].primary.end, u64(49))
+	// Assigned results never report.
+	used: check_case
+	used_result, used_ok := check_source(t, &used, "package main\nmain :: proc() {\n\tx := align_of(int);\n\t_ = x;\n}\n")
+	if !used_ok {
+		return
+	}
+	testing.expect_value(t, used_result.error, Check_Error.None)
+	testing.expect_value(t, used_result.diagnostics, 0)
+}
+
+@(test)
 body_convert_distinct_base_clean :: proc(t: ^testing.T) {
 	c: check_case
 	result, ok := check_source(t, &c, "package main\nD :: distinct string\nmain :: proc() {\n\td: D\n\t_ = string(d);\n}\n")

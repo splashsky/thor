@@ -282,6 +282,55 @@ typeid_of_forms :: proc(t: ^testing.T) {
 }
 
 @(test)
+type_query_forms :: proc(t: ^testing.T) {
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	// Arity violations name the builtin and report at the call-end point.
+	few_diagnostics: cast_case
+	few_found, few_error := check_type_query_arity("size_of", 0, {1, 48, 48}, few_diagnostics.messages[:], few_diagnostics.labels[:], few_diagnostics.text[:])
+	testing.expect_value(t, few_error, Error.None)
+	testing.expect_value(t, few_found, 1)
+	testing.expect_value(t, few_diagnostics.messages[0].code, "SEM013")
+	testing.expect_value(t, few_diagnostics.messages[0].message, "Too few arguments for 'size_of', expected 1, got 0")
+	testing.expect_value(t, few_diagnostics.messages[0].primary.start, u64(48))
+	testing.expect_value(t, few_diagnostics.messages[0].primary.end, u64(48))
+	many_diagnostics: cast_case
+	many_found, many_error := check_type_query_arity("align_of", 2, {1, 56, 56}, many_diagnostics.messages[:], many_diagnostics.labels[:], many_diagnostics.text[:])
+	testing.expect_value(t, many_error, Error.None)
+	testing.expect_value(t, many_found, 1)
+	testing.expect_value(t, many_diagnostics.messages[0].code, "SEM013")
+	testing.expect_value(t, many_diagnostics.messages[0].message, "Too many arguments for 'align_of', expected 1, got 2")
+	// Non-type, non-value arguments report at the argument span.
+	value_diagnostics: cast_case
+	value_found, value_error := check_type_query_expected("size_of", {1, 54, 55}, value_diagnostics.messages[:], value_diagnostics.labels[:], value_diagnostics.text[:])
+	testing.expect_value(t, value_error, Error.None)
+	testing.expect_value(t, value_found, 1)
+	testing.expect_value(t, value_diagnostics.messages[0].code, "SEM013")
+	testing.expect_value(t, value_diagnostics.messages[0].message, "Expected a type or value for 'size_of'")
+	testing.expect_value(t, value_diagnostics.messages[0].primary.start, u64(54))
+	testing.expect_value(t, value_diagnostics.messages[0].primary.end, u64(55))
+	// Lone `field = value` calls report at the whole call while
+	// mixtures report at the mixing argument.
+	field_diagnostics: cast_case
+	field_found, field_error := check_builtin_field_call({1, 36, 52}, field_diagnostics.messages[:], field_diagnostics.labels[:], field_diagnostics.text[:])
+	testing.expect_value(t, field_error, Error.None)
+	testing.expect_value(t, field_found, 1)
+	testing.expect_value(t, field_diagnostics.messages[0].code, "SEM013")
+	testing.expect_value(t, field_diagnostics.messages[0].message, "'field = value' calling is not allowed on built-in procedures")
+	testing.expect_value(t, field_diagnostics.messages[0].primary.start, u64(36))
+	testing.expect_value(t, field_diagnostics.messages[0].primary.end, u64(52))
+	mix_diagnostics: cast_case
+	mix_found, mix_error := check_builtin_field_mixture({1, 51, 58}, mix_diagnostics.messages[:], mix_diagnostics.labels[:], mix_diagnostics.text[:])
+	testing.expect_value(t, mix_error, Error.None)
+	testing.expect_value(t, mix_found, 1)
+	testing.expect_value(t, mix_diagnostics.messages[0].code, "SEM013")
+	testing.expect_value(t, mix_diagnostics.messages[0].message, "Mixture of 'field = value' and value elements in a builtin call is not allowed")
+	testing.expect_value(t, mix_diagnostics.messages[0].primary.start, u64(51))
+	testing.expect_value(t, mix_diagnostics.messages[0].primary.end, u64(58))
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
 casts_distinct_base :: proc(t: ^testing.T) {
 	scratch := context.allocator
 	artifact, _ := create_artifact(context.allocator)
