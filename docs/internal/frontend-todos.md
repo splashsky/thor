@@ -189,8 +189,8 @@ differential; open deltas are tracked in their topic note.
   assertions, compile-time panic, file/directory inputs, hashes, and type queries.
   Inject external inputs; record dependencies and checking timing explicitly.
   - Progress (configuration constants, assertion builtins,
-    `size_of`/`align_of`, `len`/`cap`, and `offset_of` done;
-    `type_info_of`, other builtin procedures, and
+    `size_of`/`align_of`, `len`/`cap`, `offset_of`, and
+    `type_info_of` done; other builtin procedures and
     installation-determined names remain): all `ODIN_*`
     configuration values the reference accepts in check mode now resolve
     with host/target-correct types, members, values, and selection —
@@ -212,11 +212,11 @@ differential; open deltas are tracked in their topic note.
     `offset_of_by_string` check through hidden dispatch with
     target-measured extents and per-domain answers (the offset
     family adds nominal `uintptr` with pointer-only conversions)
-    — 18 plus 30 plus 38 corpus regressions. See
+    — 18 plus 30 plus 38 plus 22 corpus regressions. See
     `assertion-checking.md`, `sizeof-checking.md`,
-    `len-cap-checking.md`, and `offset-checking.md` (measured
-    signatures and shapes) as well as
-    `file-conditional-selection.md` (measured tables).
+    `len-cap-checking.md`, `offset-checking.md`, and
+    `typeinfo-checking.md` (measured signatures and shapes) as
+    well as `file-conditional-selection.md` (measured tables).
 - [x] Complete foreign library/path/symbol resolution, selected declaration
   checking, attributes, and ABI validation. Preserve the distinction between
   required unused-declaration checks and actual symbol-to-library link needs.

@@ -24430,6 +24430,335 @@
         "column": 2
       },
       "diagnostic_severity": "error"
+    },
+    {
+      "id": "ti_basic_accept",
+      "category": "reflection_query",
+      "path": "cases/ti_basic_accept",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "ti_typeid_accept",
+      "category": "reflection_query",
+      "path": "cases/ti_typeid_accept",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "ti_stored_accept",
+      "category": "reflection_query",
+      "path": "cases/ti_stored_accept",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "ti_alias_accept",
+      "category": "reflection_query",
+      "path": "cases/ti_alias_accept",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "ti_shadow_accept",
+      "category": "reflection_query",
+      "path": "cases/ti_shadow_accept",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "ti_arity_none",
+      "category": "reflection_query_rejection",
+      "path": "cases/ti_arity_none",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Too few arguments for 'type_info_of', expected 1, got 0",
+      "diagnostic_position": {
+        "offset": 49,
+        "line": 3,
+        "column": 20
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "ti_arity_many",
+      "category": "reflection_query_rejection",
+      "path": "cases/ti_arity_many",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Too many arguments for 'type_info_of', expected 1, got 2",
+      "diagnostic_position": {
+        "offset": 76,
+        "line": 4,
+        "column": 24
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "ti_named",
+      "category": "reflection_query_rejection",
+      "path": "cases/ti_named",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'field = value' calling is not allowed on built-in procedures",
+      "diagnostic_position": {
+        "offset": 59,
+        "line": 4,
+        "column": 7
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "ti_mixed",
+      "category": "reflection_query_rejection",
+      "path": "cases/ti_mixed",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Mixture of 'field = value' and value elements in a builtin call is not allowed",
+      "diagnostic_position": {
+        "offset": 81,
+        "line": 5,
+        "column": 23
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "ti_expected_value",
+      "category": "reflection_query_rejection",
+      "path": "cases/ti_expected_value",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected a type or typeid for 'type_info_of'",
+      "diagnostic_position": {
+        "offset": 57,
+        "line": 4,
+        "column": 20
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "ti_expected_nil",
+      "category": "reflection_query_rejection",
+      "path": "cases/ti_expected_nil",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected a type or typeid for 'type_info_of'",
+      "diagnostic_position": {
+        "offset": 49,
+        "line": 3,
+        "column": 20
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "ti_expected_untyped",
+      "category": "reflection_query_rejection",
+      "path": "cases/ti_expected_untyped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected a type or typeid for 'type_info_of'",
+      "diagnostic_position": {
+        "offset": 49,
+        "line": 3,
+        "column": 20
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "ti_expected_any",
+      "category": "reflection_query_rejection",
+      "path": "cases/ti_expected_any",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected a type or typeid for 'type_info_of'",
+      "diagnostic_position": {
+        "offset": 63,
+        "line": 4,
+        "column": 20
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "ti_expected_paren",
+      "category": "reflection_query_rejection",
+      "path": "cases/ti_expected_paren",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected a type or typeid for 'type_info_of'",
+      "diagnostic_position": {
+        "offset": 49,
+        "line": 3,
+        "column": 20
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "ti_void",
+      "category": "reflection_query_rejection",
+      "path": "cases/ti_void",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'foo()' call does not return a value and cannot be used as a value",
+      "diagnostic_position": {
+        "offset": 66,
+        "line": 4,
+        "column": 20
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "ti_multi",
+      "category": "reflection_query_rejection",
+      "path": "cases/ti_multi",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "2-valued expression found where single value expected",
+      "diagnostic_position": {
+        "offset": 94,
+        "line": 6,
+        "column": 20
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "ti_undeclared",
+      "category": "reflection_query_rejection",
+      "path": "cases/ti_undeclared",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Undeclared name: ZZZ",
+      "diagnostic_position": {
+        "offset": 49,
+        "line": 3,
+        "column": 20
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "ti_require",
+      "category": "reflection_query_rejection",
+      "path": "cases/ti_require",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'type_info_of' requires that its results must be handled",
+      "diagnostic_position": {
+        "offset": 54,
+        "line": 4,
+        "column": 2
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "ti_require_paren",
+      "category": "reflection_query_rejection",
+      "path": "cases/ti_require_paren",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'type_info_of' requires that its results must be handled",
+      "diagnostic_position": {
+        "offset": 54,
+        "line": 4,
+        "column": 2
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "ti_require_defer",
+      "category": "reflection_query_rejection",
+      "path": "cases/ti_require_defer",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'type_info_of' requires that its results must be handled",
+      "diagnostic_position": {
+        "offset": 60,
+        "line": 4,
+        "column": 8
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "ti_answer",
+      "category": "reflection_query_rejection",
+      "path": "cases/ti_answer",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "of type '^Type_Info' to 'string'",
+      "diagnostic_position": {
+        "offset": 66,
+        "line": 4,
+        "column": 14
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "ti_const",
+      "category": "reflection_query_rejection",
+      "path": "cases/ti_const",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'type_info_of(S)' is not a compile-time known constant",
+      "diagnostic_position": {
+        "offset": 41,
+        "line": 3,
+        "column": 6
+      },
+      "diagnostic_severity": "error"
     }
   ]
 }
