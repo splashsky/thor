@@ -2214,10 +2214,12 @@ compose_for_type_lit :: proc(state: ^name_check_state, spelling: string) -> (str
 
 // Reports one range-loop binding that shadows a visible variable
 // over a map or bit-set iterable, where `name in iter` also reads
-// as a membership test. Loop violations report `SEM020`. Borrows
+// as a membership test. Loop violations report `SEM020`. The note
+// rides scratch-owned storage like every other single-note
+// emitter, since stack-backed slices dangle after return. Borrows
 // caller diagnostic buffers for the call and retains nothing.
 @(require_results)
-check_loop_shadow :: proc(name: string, span: source.Span, iter_spelling: string, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+check_loop_shadow :: proc(name: string, span: source.Span, iter_spelling: string, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8, scratch: mem.Allocator) -> (diagnostics: int, error: Error) {
 	state := name_check_state{messages = messages, labels = labels, text = text}
 	head, head_ok := compose_loop_shadow(&state, name, iter_spelling)
 	if !head_ok {
@@ -2229,8 +2231,12 @@ check_loop_shadow :: proc(name: string, span: source.Span, iter_spelling: string
 		state.exhausted = true
 		return drained(&state)
 	}
-	notes := [1]string{note}
-	append_message(&state, diagnostic.Message{"SEM020", .Error, span, head, nil, notes[:], "Use a different loop variable name."})
+	notes, notes_ok := own_note(note, scratch)
+	if !notes_ok {
+		state.exhausted = true
+		return drained(&state)
+	}
+	append_message(&state, diagnostic.Message{"SEM020", .Error, span, head, nil, notes, "Use a different loop variable name."})
 	return drained(&state)
 }
 
@@ -2395,10 +2401,11 @@ check_or_return_named :: proc(span: source.Span, messages: []diagnostic.Message,
 
 // Reports one `or_return` end value that does not convert to the
 // single procedure result. Optional-exit violations report `SEM034`.
-// Borrows caller diagnostic buffers for the call and retains
-// nothing.
+// The note rides scratch-owned storage like every other
+// single-note emitter. Borrows caller diagnostic buffers for the
+// call and retains nothing.
 @(require_results)
-check_or_return_end :: proc(span: source.Span, end_spelling, goal_spelling: string, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+check_or_return_end :: proc(span: source.Span, end_spelling, goal_spelling: string, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8, scratch: mem.Allocator) -> (diagnostics: int, error: Error) {
 	state := name_check_state{messages = messages, labels = labels, text = text}
 	message, message_ok := compose_or_return_end(&state, end_spelling, goal_spelling)
 	if !message_ok {
@@ -2406,12 +2413,12 @@ check_or_return_end :: proc(span: source.Span, end_spelling, goal_spelling: stri
 		return drained(&state)
 	}
 	note, note_ok := compose_message(&state, "Procedure return value type: ", goal_spelling, "")
-	if !note_ok {
+	notes, notes_ok := own_note(note, scratch)
+	if !note_ok || !notes_ok {
 		state.exhausted = true
 		return drained(&state)
 	}
-	notes := [1]string{note}
-	append_message(&state, diagnostic.Message{"SEM034", .Error, span, message, nil, notes[:], "Return a value of the result type."})
+	append_message(&state, diagnostic.Message{"SEM034", .Error, span, message, nil, notes, "Return a value of the result type."})
 	return drained(&state)
 }
 

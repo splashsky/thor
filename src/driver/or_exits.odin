@@ -432,7 +432,7 @@ body_check_shadow_binding :: proc(walker: ^Body_Walker, name: string, span: sour
 	if !equal {
 		return true
 	}
-	shadow_found, shadow_error := semantic.check_loop_shadow(name, span, iterable.spelling, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	shadow_found, shadow_error := semantic.check_loop_shadow(name, span, iterable.spelling, state.wire_messages[:], state.wire_labels[:], state.wire_text[:], walker.scratch)
 	if !body_fold_report(walker, shadow_found, shadow_error) {
 		return false
 	}
@@ -728,7 +728,7 @@ check_or_return :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node_
 					goal = rendered
 				}
 			}
-			found, end_error := semantic.check_or_return_end(node.span, end_spelling, goal, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+			found, end_error := semantic.check_or_return_end(node.span, end_spelling, goal, state.wire_messages[:], state.wire_labels[:], state.wire_text[:], scratch)
 			if !check_reported(state, found, end_error) {
 				return {ok = false}
 			}

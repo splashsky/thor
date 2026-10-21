@@ -650,7 +650,7 @@ named arguments report at their own spans. `for` post statements
 must be simple: declarations report `SEM020` at the declaration.
 A lone binding that names a visible variable whose type matches
 the membership-test operand (map keys, bit-set elements) reports
-`SEM020` at the binding with the membership-test
+`SEM020` at the binding with the scratch-owned membership-test
 note; mismatched types, constants, and all other iterables shadow
 silently, and inline loops never report it. Unlabeled `break` and
 `continue` directly inside `#unroll` report the inline restriction

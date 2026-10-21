@@ -1573,11 +1573,13 @@ for_type_literals_report :: proc(t: ^testing.T) {
 @(test)
 loop_shadow_names_iterable :: proc(t: ^testing.T) {
 	diagnostics: stmt_case
-	found, check_error := check_loop_shadow("x", {}, "m", diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	found, check_error := check_loop_shadow("x", {}, "m", diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:], context.allocator)
 	testing.expect_value(t, check_error, Error.None)
 	testing.expect_value(t, found, 1)
 	testing.expect_value(t, diagnostics.messages[0].code, "SEM020")
 	testing.expect_value(t, diagnostics.messages[0].message, "'x' shadows a previous declaration which might be ambiguous with 'for (x in m)'")
+	testing.expect_value(t, len(diagnostics.messages[0].notes), 1)
+	testing.expect_value(t, diagnostics.messages[0].notes[0], "\tSuggestion: Use a different identifier if iteration is wanted, or surround in parentheses if a normal for loop is wanted")
 }
 
 @(test)
@@ -1614,11 +1616,13 @@ or_exits_report_operands :: proc(t: ^testing.T) {
 @(test)
 or_exits_report_context :: proc(t: ^testing.T) {
 	diagnostics: stmt_case
-	found, check_error := check_or_return_end({}, "bool", "int", diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	found, check_error := check_or_return_end({}, "bool", "int", diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:], context.allocator)
 	testing.expect_value(t, check_error, Error.None)
 	testing.expect_value(t, found, 1)
 	testing.expect_value(t, diagnostics.messages[0].code, "SEM034")
 	testing.expect_value(t, diagnostics.messages[0].message, "Cannot assign end value of type 'bool' to 'int' in 'or_return'")
+	testing.expect_value(t, len(diagnostics.messages[0].notes), 1)
+	testing.expect_value(t, diagnostics.messages[0].notes[0], "Procedure return value type: int")
 	defer_diagnostics: stmt_case
 	defer_found, defer_error := check_or_return_defer({}, defer_diagnostics.messages[:], defer_diagnostics.labels[:], defer_diagnostics.text[:])
 	testing.expect_value(t, defer_error, Error.None)

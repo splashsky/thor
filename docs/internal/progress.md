@@ -17,11 +17,11 @@ the repository never forwards compilation to the reference as an implementation.
 
 ## Current status
 
-- HEAD: implicit `context` and capture rules (32 corpus
-  regressions; hidden `Context` type with runtime fields,
-  per-convention availability in body/signature-default walks,
-  value/target/callee/type positions with the three use
-  shapes; 32 fixed, 0 regressed).
+- HEAD: dangling diagnostic notes fixed (`check_loop_shadow`,
+  `check_or_return_end` now own their note over scratch; the
+  stack-backed slice corrupted `for`-shadow findings under
+  optimization); 0 fixed, 0 regressed — `body_loop_shadow_map_reports`
+  passes under `-o:speed` again.
 - Reference: `dev-2026-10-nightly:84bc3fc`.
 - Gates: `python tools/check.py` green; `python tools/corpus.py reference`
   1672/1672; `compare` blocked pre-existing (candidate has no `version`
