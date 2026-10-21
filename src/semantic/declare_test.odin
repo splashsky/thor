@@ -28,6 +28,36 @@ declare_target :: proc(name: string, type: Type_ID, mutable: bool) -> Assign_Tar
 }
 
 @(test)
+declares_accept_any_goals :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	any_type, _ := artifact_type(artifact, .Any)
+	int_type := operator_int(t, artifact, true, 0)
+	if any_type == 0 || int_type == 0 {
+		return
+	}
+	// Untyped constants conclude into `any` without folding;
+	// typed values conclude by identity.
+	names := [?]Declare_Name{{name = "x"}}
+	whole := [?]Declare_Value{declare_value(t, artifact, "1")}
+	whole_types := [?]Type_ID{0}
+	whole_diagnostics: declare_case
+	whole_found, whole_error := check_declare(artifact, names[:], any_type, "any", whole[:], false, false, {}, declare_description(), scratch, whole_diagnostics.messages[:], whole_diagnostics.labels[:], whole_diagnostics.text[:], whole_types[:])
+	testing.expect_value(t, whole_error, Error.None)
+	testing.expect_value(t, whole_found, 0)
+	testing.expect_value(t, whole_types[0], any_type)
+	typed := [?]Declare_Value{{value = Operand{type = int_type}, spelling = "n", folded = "n"}}
+	typed_types := [?]Type_ID{0}
+	typed_diagnostics: declare_case
+	typed_found, typed_error := check_declare(artifact, names[:], any_type, "any", typed[:], false, false, {}, declare_description(), scratch, typed_diagnostics.messages[:], typed_diagnostics.labels[:], typed_diagnostics.text[:], typed_types[:])
+	testing.expect_value(t, typed_error, Error.None)
+	testing.expect_value(t, typed_found, 0)
+	testing.expect_value(t, typed_types[0], any_type)
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
 declares_match_counts :: proc(t: ^testing.T) {
 	scratch := context.allocator
 	artifact, _ := create_artifact(context.allocator)
@@ -539,6 +569,54 @@ assigns_compound_needs_single_values :: proc(t: ^testing.T) {
 	testing.expect_value(t, wide_found, 1)
 	testing.expect_value(t, wide_diagnostics.messages[0].code, "SEM016")
 	testing.expect_value(t, wide_diagnostics.messages[0].message, "Assignment operator '+=' requires single-valued operands")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+assigns_compound_any_shapes :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	any_type, _ := artifact_type(artifact, .Any)
+	int_type := operator_int(t, artifact, true, 0)
+	if any_type == 0 || int_type == 0 {
+		return
+	}
+	// Untyped values convert strictly toward `any`.
+	target := [?]Assign_Target{declare_target("x", any_type, true)}
+	whole := [?]Declare_Value{declare_value(t, artifact, "1")}
+	whole_diagnostics: declare_case
+	whole_found, whole_error := check_assign(artifact, target[:], whole[:], false, .Add, {}, {}, declare_description(), scratch, whole_diagnostics.messages[:], whole_diagnostics.labels[:], whole_diagnostics.text[:])
+	testing.expect_value(t, whole_error, Error.None)
+	testing.expect_value(t, whole_found, 1)
+	testing.expect_value(t, whole_diagnostics.messages[0].code, "SEM016")
+	testing.expect_value(t, whole_diagnostics.messages[0].message, "Cannot convert '1' to 'any' from 'untyped integer', got 1")
+	// Nil and typed outsiders take the binary mismatch shape at
+	// the operator point.
+	nothing := [?]Declare_Value{{spelling = "nil", folded = "nil", is_nil = true}}
+	nothing_diagnostics: declare_case
+	nothing_found, nothing_error := check_assign(artifact, target[:], nothing[:], false, .Add, {1, 40, 42}, {}, declare_description(), scratch, nothing_diagnostics.messages[:], nothing_diagnostics.labels[:], nothing_diagnostics.text[:])
+	testing.expect_value(t, nothing_error, Error.None)
+	testing.expect_value(t, nothing_found, 1)
+	testing.expect_value(t, nothing_diagnostics.messages[0].code, "SEM009")
+	testing.expect_value(t, nothing_diagnostics.messages[0].message, "Mismatched types in binary expression 'x += nil' : 'any' vs 'untyped nil'")
+	testing.expect_value(t, nothing_diagnostics.messages[0].primary.start, u64(40))
+	testing.expect_value(t, nothing_diagnostics.messages[0].primary.end, u64(40))
+	typed := [?]Declare_Value{{value = Operand{type = int_type}, spelling = "n", folded = "n"}}
+	typed_diagnostics: declare_case
+	typed_found, typed_error := check_assign(artifact, target[:], typed[:], false, .Add, {1, 40, 42}, {}, declare_description(), scratch, typed_diagnostics.messages[:], typed_diagnostics.labels[:], typed_diagnostics.text[:])
+	testing.expect_value(t, typed_error, Error.None)
+	testing.expect_value(t, typed_found, 1)
+	testing.expect_value(t, typed_diagnostics.messages[0].code, "SEM009")
+	testing.expect_value(t, typed_diagnostics.messages[0].message, "Mismatched types in binary expression 'x += n' : 'any' vs 'int'")
+	// `any` values fall through to the numeric domain error.
+	both := [?]Declare_Value{{value = Operand{type = any_type}, spelling = "y", folded = "y"}}
+	both_diagnostics: declare_case
+	both_found, both_error := check_assign(artifact, target[:], both[:], false, .Add, {1, 40, 42}, {}, declare_description(), scratch, both_diagnostics.messages[:], both_diagnostics.labels[:], both_diagnostics.text[:])
+	testing.expect_value(t, both_error, Error.None)
+	testing.expect_value(t, both_found, 1)
+	testing.expect_value(t, both_diagnostics.messages[0].code, "SEM016")
+	testing.expect_value(t, both_diagnostics.messages[0].message, "Operator '+=' is only allowed with numeric expressions")
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
 }
 

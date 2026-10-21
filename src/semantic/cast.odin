@@ -41,6 +41,12 @@ check_cast :: proc(artifact: Artifact, goal: Type_ID, value: Operand, spelling: 
 	if info_error != .None {
 		return {}, state.diagnostics, info_error
 	}
+	// `nil` converts into `any` without a value to classify; every
+	// other nil conversion keeps its own (currently internal)
+	// failure path in the owning nil-conversion work.
+	if value == (Operand{}) && info.kind == .Any {
+		return Operand{type = goal}, drained(&state)
+	}
 	side, side_error := classify(artifact, value, description)
 	if side_error != .None {
 		return {}, state.diagnostics, side_error
@@ -134,10 +140,15 @@ check_cast :: proc(artifact: Artifact, goal: Type_ID, value: Operand, spelling: 
 		return cast_to_pointer(artifact, goal, side, "the operand type", shown, Cast_Note_Rule{}, span, scratch, &state)
 	case .CString:
 		return cast_to_cstring(artifact, goal, side, target_name, shown, span, scratch, &state)
+	// `any` goals take every value without folding: the runtime
+	// box tags the operand, so checking concludes with the goal
+	// alone.
+	case .Any:
+		return Operand{type = goal}, drained(&state)
 	// Multi-pointer casts fail closed: no bit rule models them,
 	// so they report like every other unsupported cast goal, with
 	// the cannot note naming the canonical value.
-	case .Void, .Alias, .Poly, .Multi_Pointer, .Slice, .Array, .Map, .Struct, .Union, .Bit_Set, .Proc, .Any, .Typeid, .Invalid:
+	case .Void, .Alias, .Poly, .Multi_Pointer, .Slice, .Array, .Map, .Struct, .Union, .Bit_Set, .Proc, .Typeid, .Invalid:
 		emit_cast_failed(&state, span, side, shown, target_name, Cast_Note_Rule{mode = .Other}, artifact, scratch)
 		return {}, drained(&state)
 	}

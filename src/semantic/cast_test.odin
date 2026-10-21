@@ -359,6 +359,35 @@ casts_any_source :: proc(t: ^testing.T) {
 }
 
 @(test)
+casts_any_goal_accepts :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	int_type := operator_int(t, artifact, true, 0)
+	any_type, _ := artifact_type(artifact, .Any)
+	span := source.Span{1, 54, 55}
+	if int_type == 0 || any_type == 0 {
+		return
+	}
+	// Typed values conclude into `any` without folding.
+	typed_diagnostics: cast_case
+	typed, _, typed_error := check_cast(artifact, any_type, Operand{type = int_type}, "n", span, cast_description(), scratch, typed_diagnostics.messages[:], typed_diagnostics.labels[:], typed_diagnostics.text[:])
+	testing.expect_value(t, typed_error, Error.None)
+	testing.expect_value(t, typed.type, any_type)
+	testing.expect_value(t, typed.constant, Constant_ID(0))
+	// Untyped constants conclude the same way, keeping no
+	// constant behind.
+	whole := operator_const(t, artifact, 0, "1")
+	untyped_diagnostics: cast_case
+	untyped, untyped_found, untyped_error := check_cast(artifact, any_type, Operand{constant = whole}, "1", span, cast_description(), scratch, untyped_diagnostics.messages[:], untyped_diagnostics.labels[:], untyped_diagnostics.text[:])
+	testing.expect_value(t, untyped_error, Error.None)
+	testing.expect_value(t, untyped_found, 0)
+	testing.expect_value(t, untyped.type, any_type)
+	testing.expect_value(t, untyped.constant, Constant_ID(0))
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
 type_info_of_forms :: proc(t: ^testing.T) {
 	artifact, _ := create_artifact(context.allocator)
 	defer destroy_artifact(&artifact)

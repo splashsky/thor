@@ -84,10 +84,11 @@ literals and pairs, and `typeid` names a type identity that
 compares cleanly for equality but takes the pairwise ordered
 shape. All three accept `nil` for equality and as a value at
 every conversion site (declaration, call, assignment, return)
-through the shared nilable predicate; casts, transmutes,
-slices, and layout fail closed for them while substitution,
-generic matching, and declaration-compound checks treat them
-as atomic leaves.
+through the shared nilable predicate; conversions and casts to
+`any` take every value while casts from `any` keep the cannot
+shape, and transmutes, slices, and layout fail closed for them
+while substitution, generic matching, and
+declaration-compound checks treat them as atomic leaves.
 `check_poly_call` answers the substituted result type and, when
 given one slot per variable, reports the inferred types back for
 per-instantiation body walks. Read-only `symbol_type`,
@@ -379,7 +380,12 @@ arguments must equal the parameter type; untyped constants convert
 with representability enforced and score exact defaults first, then
 same-domain, then cross-domain conversion, while untyped bools toward
 integer goals (aliases resolved, distinct bindings unwrapped) report
-the legacy shape and rank closer than hard failures. Drivers read
+the legacy shape and rank closer than hard failures. `any` goals
+take every value at every conversion site through the shared
+converter, except compound assignment, which keeps strictness:
+untyped values convert strictly, nil and typed outsiders take
+the binary mismatch shape, and `any` values take the numeric
+domain error. Drivers read
 result counts to decide value positions and fill ordered result
 types for expansion; void calls and calls with three or more results
 used where one value is required report through the result-use

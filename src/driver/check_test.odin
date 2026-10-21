@@ -5089,6 +5089,91 @@ body_any_arith_mismatch_span :: proc(t: ^testing.T) {
 }
 
 @(test)
+body_any_convert_accept :: proc(t: ^testing.T) {
+	// Untyped and typed values conclude into `any` in every
+	// conversion position.
+	declared: check_case
+	declared_result, declared_ok := check_source(t, &declared, "package main\nmain :: proc() {\n\tx: any = 1\n\t_ = x\n}\n")
+	if !declared_ok {
+		return
+	}
+	testing.expect_value(t, declared_result.error, Check_Error.None)
+	testing.expect_value(t, declared_result.diagnostics, 0)
+	assigned: check_case
+	assigned_result, assigned_ok := check_source(t, &assigned, "package main\nmain :: proc() {\n\tx: any\n\tx = 1\n\t_ = x\n}\n")
+	if !assigned_ok {
+		return
+	}
+	testing.expect_value(t, assigned_result.error, Check_Error.None)
+	testing.expect_value(t, assigned_result.diagnostics, 0)
+	called: check_case
+	called_result, called_ok := check_source(t, &called, "package main\nfoo :: proc(x: any) {\n\t_ = x\n}\nmain :: proc() {\n\tfoo(1)\n}\n")
+	if !called_ok {
+		return
+	}
+	testing.expect_value(t, called_result.error, Check_Error.None)
+	testing.expect_value(t, called_result.diagnostics, 0)
+	returned: check_case
+	returned_result, returned_ok := check_source(t, &returned, "package main\nfoo :: proc() -> any {\n\treturn 1\n}\nmain :: proc() {\n\t_ = foo()\n}\n")
+	if !returned_ok {
+		return
+	}
+	testing.expect_value(t, returned_result.error, Check_Error.None)
+	testing.expect_value(t, returned_result.diagnostics, 0)
+	conversion: check_case
+	conversion_result, conversion_ok := check_source(t, &conversion, "package main\nmain :: proc() {\n\tx := any(1)\n\t_ = x\n}\n")
+	if !conversion_ok {
+		return
+	}
+	testing.expect_value(t, conversion_result.error, Check_Error.None)
+	testing.expect_value(t, conversion_result.diagnostics, 0)
+}
+
+@(test)
+body_any_compound_shapes :: proc(t: ^testing.T) {
+	// Untyped values convert strictly toward `any`.
+	untyped: check_case
+	untyped_result, untyped_ok := check_source(t, &untyped, "package main\nmain :: proc() {\n\tx: any = 1\n\tx += 1\n\t_ = x\n}\n")
+	if !untyped_ok {
+		return
+	}
+	testing.expect_value(t, untyped_result.error, Check_Error.None)
+	testing.expect_value(t, untyped_result.diagnostics, 1)
+	testing.expect_value(t, untyped.messages[0].code, "SEM016")
+	testing.expect_value(t, untyped.messages[0].message, "Cannot convert '1' to 'any' from 'untyped integer', got 1")
+	// Nil and typed outsiders take the binary mismatch shape at
+	// the operator point.
+	nothing: check_case
+	nothing_result, nothing_ok := check_source(t, &nothing, "package main\nmain :: proc() {\n\tx: any = 1\n\tx += nil\n\t_ = x\n}\n")
+	if !nothing_ok {
+		return
+	}
+	testing.expect_value(t, nothing_result.error, Check_Error.None)
+	testing.expect_value(t, nothing_result.diagnostics, 1)
+	testing.expect_value(t, nothing.messages[0].code, "SEM009")
+	testing.expect_value(t, nothing.messages[0].message, "Mismatched types in binary expression 'x += nil' : 'any' vs 'untyped nil'")
+	typed: check_case
+	typed_result, typed_ok := check_source(t, &typed, "package main\nmain :: proc() {\n\tx: any = 1\n\tn := 5\n\tx += n\n\t_ = x\n\t_ = n\n}\n")
+	if !typed_ok {
+		return
+	}
+	testing.expect_value(t, typed_result.error, Check_Error.None)
+	testing.expect_value(t, typed_result.diagnostics, 1)
+	testing.expect_value(t, typed.messages[0].code, "SEM009")
+	testing.expect_value(t, typed.messages[0].message, "Mismatched types in binary expression 'x += n' : 'any' vs 'int'")
+	// `any` values take the numeric domain error.
+	paired: check_case
+	paired_result, paired_ok := check_source(t, &paired, "package main\nmain :: proc() {\n\tx: any = 1\n\ty: any = 2\n\tx += y\n\t_ = x\n\t_ = y\n}\n")
+	if !paired_ok {
+		return
+	}
+	testing.expect_value(t, paired_result.error, Check_Error.None)
+	testing.expect_value(t, paired_result.diagnostics, 1)
+	testing.expect_value(t, paired.messages[0].code, "SEM016")
+	testing.expect_value(t, paired.messages[0].message, "Operator '+=' is only allowed with numeric expressions")
+}
+
+@(test)
 body_any_nil_clean :: proc(t: ^testing.T) {
 	c: check_case
 	result, ok := check_source(t, &c, "package main\nv: any\nmain :: proc() {\n\t_ = v == nil;\n}\n")

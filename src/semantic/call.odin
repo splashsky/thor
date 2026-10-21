@@ -731,11 +731,14 @@ Conversion :: struct {
 // Converts one value toward a goal type. Typed values must equal the
 // goal exactly; untyped constants convert with representability
 // enforced, scoring exact defaults first, same-domain conversion
-// next, and cross-domain conversion last. Type 0 (a stubbed
+// next, and cross-domain conversion last. `any` goals take every
+// value unless the caller passes strictness for operator shapes
+// that keep their own diagnostics (compound assignment, union
+// variant trials). Type 0 (a stubbed
 // unresolvable signature) never fits: every argument reports the
 // plain mismatch shape, whose goal spelling renders `invalid type`.
 @(private="package", require_results)
-convert_argument :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Type_ID, argument: Side, description: target.Description, scratch: mem.Allocator) -> (Conversion, Error) {
+convert_argument :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Type_ID, argument: Side, description: target.Description, scratch: mem.Allocator, strict_any := false) -> (Conversion, Error) {
 	if goal == 0 {
 		return Conversion{kind = .Assign}, .None
 	}
@@ -747,12 +750,21 @@ convert_argument :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Type_ID
 	if pinfo_error != .None {
 		return {}, pinfo_error
 	}
+	// `any` goals take every value: typed sides conclude while
+	// untyped constants fit, so declarations, assignments, calls,
+	// returns, defaults, and composites all accept. Compound
+	// assignment passes strictness to keep its operator shapes;
+	// comparisons keep their own incomparable and conversion
+	// shapes.
+	if pinfo.kind == .Any && !strict_any {
+		return Conversion{kind = .Fits}, .None
+	}
 	if pinfo.kind == .Distinct && argument.type == 0 {
 		base, base_ok := unwrap_distinct(artifact, canonical)
 		if !base_ok {
 			return {}, .Invalid_Type
 		}
-		return convert_argument(artifact, data, base, argument, description, scratch)
+		return convert_argument(artifact, data, base, argument, description, scratch, strict_any)
 	}
 	if pinfo.kind == .Union {
 		return convert_union_argument(artifact, data, canonical, argument, description, scratch)
@@ -1124,8 +1136,12 @@ convert_union_argument :: proc(artifact: Artifact, data: ^Artifact_Data, canonic
 	best_score := max(int)
 	best_tied := false
 	close_hit: Conversion
+	// Union variants never take untyped values into `any`: the
+	// reference reports the untyped-head conversion shape instead
+	// of fitting, so trials stay strict here while every other
+	// position takes the lenient rule.
 	for variant, i in variants {
-		trial, trial_error := convert_argument(artifact, data, variant, argument, description, scratch)
+		trial, trial_error := convert_argument(artifact, data, variant, argument, description, scratch, true)
 		if trial_error != .None {
 			return {}, trial_error
 		}

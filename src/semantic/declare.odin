@@ -195,7 +195,7 @@ check_declare :: proc(artifact: Artifact, names: []Declare_Name, declared: Type_
 		if goal == declared {
 			goal_spelling = declared_spelling
 		}
-		fits := convert_declare_value(artifact, data, goal, goal_spelling, side, values[i], site, names[i].span, description, scratch, &state)
+		fits := convert_declare_value(artifact, data, goal, goal_spelling, side, values[i], site, names[i].span, false, description, scratch, &state)
 		if !fits {
 			note_sibling_failure(&siblings, values[i].span, i)
 		}
@@ -308,7 +308,7 @@ check_assign :: proc(artifact: Artifact, targets: []Assign_Target, values: []Dec
 			return state.diagnostics, goal_error
 		}
 		if op == .None {
-			fits := convert_declare_value(artifact, data, goal, assign_goal_spelling(artifact, goal, targets[i].type_spelling, description, scratch), side, values[i], .Assignment, {}, description, scratch, &state)
+			fits := convert_declare_value(artifact, data, goal, assign_goal_spelling(artifact, goal, targets[i].type_spelling, description, scratch), side, values[i], .Assignment, {}, false, description, scratch, &state)
 			if !fits {
 				note_sibling_failure(&siblings, values[i].span, i)
 			}
@@ -363,8 +363,8 @@ check_arity :: proc(state: ^name_check_state, span: source.Span, names: []Declar
 // the value diagnostic. Untyped integer overflow toward an integer
 // goal takes the numeric shape with the violated bound.
 @(private="package", require_results)
-convert_declare_value :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Type_ID, goal_spelling: string, side: Side, value: Declare_Value, site: Declare_Site, name_span: source.Span, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> bool {
-	conversion, conversion_error := convert_argument(artifact, data, goal, side, description, scratch)
+convert_declare_value :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Type_ID, goal_spelling: string, side: Side, value: Declare_Value, site: Declare_Site, name_span: source.Span, strict_any: bool, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> bool {
+	conversion, conversion_error := convert_argument(artifact, data, goal, side, description, scratch, strict_any)
 	if conversion_error != .None {
 		if conversion_error == .Allocation_Failed {
 			state.exhausted = true
@@ -603,7 +603,52 @@ check_compound_value :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Typ
 		}
 		return .None
 	}
-	if !convert_declare_value(artifact, data, goal, goal_spelling, side, value, .Assignment, {}, description, scratch, state) {
+	// `any` goals keep their operator shapes: untyped values
+	// convert strictly, nil and typed outsiders mismatch like the
+	// binary expression, and `any` values fall through to the
+	// numeric domain error below.
+	if canonical, canonical_error := type_identity(artifact, goal); canonical_error != .None {
+		return canonical_error
+	} else if canonical != 0 {
+		if canonical_info, canonical_info_error := type_info(artifact, canonical); canonical_info_error != .None {
+			return canonical_info_error
+		} else if canonical_info.kind == .Any {
+			if value.is_nil {
+				statement: [128]u8
+				spelled, spelled_ok := compound_spelling(target_name, op, value.spelling, statement[:])
+				if !spelled_ok {
+					state.exhausted = true
+					return .None
+				}
+				emit_compound_any_mismatch(state, point_at(op_span), spelled, "untyped nil")
+				return .None
+			}
+			if side.type != 0 {
+				side_canonical, side_canonical_error := type_identity(artifact, side.type)
+				if side_canonical_error != .None {
+					return side_canonical_error
+				}
+				if side_canonical == 0 {
+					return .Invalid_Type
+				}
+				side_info, side_info_error := type_info(artifact, side_canonical)
+				if side_info_error != .None {
+					return side_info_error
+				}
+				if side_info.kind != .Any {
+					statement: [128]u8
+					spelled, spelled_ok := compound_spelling(target_name, op, value.spelling, statement[:])
+					if !spelled_ok {
+						state.exhausted = true
+						return .None
+					}
+					emit_compound_any_mismatch(state, point_at(op_span), spelled, assign_source_name(artifact, side, description, scratch))
+					return .None
+				}
+			}
+		}
+	}
+	if !convert_declare_value(artifact, data, goal, goal_spelling, side, value, .Assignment, {}, true, description, scratch, state) {
 		return .None
 	}
 	if !compound_domain_ok(info.kind, op) {
@@ -1319,6 +1364,71 @@ emit_compound_arity :: proc(state: ^name_check_state, span: source.Span, spellin
 		return
 	}
 	append_message(state, diagnostic.Message{"SEM016", .Error, span, message, nil, nil, "Assign one value to one target."})
+}
+
+// Zero-width point at the start of one span for operator-shaped
+// findings that locate the operator rather than an operand.
+@(private="package", require_results)
+point_at :: proc "contextless" (span: source.Span) -> source.Span {
+	return source.Span{span.file, span.start, span.start}
+}
+
+// Written spelling of one compound statement for diagnostics:
+// the target, the operator, and the value separated by spaces.
+// The caller supplies scratch storage; anything overfull fails
+// closed so the caller stays silent instead of guessing.
+@(private="package", require_results)
+compound_spelling :: proc(target_name: string, op: Assign_Op, value_spelling: string, out: []u8) -> (string, bool) {
+	operator := assign_op_text(op)
+	need := len(target_name) + 1 + len(operator) + 1 + len(value_spelling)
+	if need > len(out) {
+		return "", false
+	}
+	at := copy(out, target_name)
+	at += copy(out[at:], " ")
+	at += copy(out[at:], operator)
+	at += copy(out[at:], " ")
+	at += copy(out[at:], value_spelling)
+	return string(out[:at]), true
+}
+
+// Reports one compound assignment onto an `any` target whose
+// value is nil or typed: the binary mismatch shape naming the
+// written statement with the `any` goal and the value domain at
+// a point at the operator. Anything unconstructible fails closed
+// so the caller stays silent instead of guessing.
+@(private="package")
+emit_compound_any_mismatch :: proc(state: ^name_check_state, point: source.Span, spelling, rhs: string) {
+	message, message_ok := compose_compound_any_mismatch(state, spelling, rhs)
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM009", .Error, point, message, nil, nil, "Convert one side to the other's type explicitly."})
+}
+
+@(private="package", require_results)
+compose_compound_any_mismatch :: proc(state: ^name_check_state, spelling, rhs: string) -> (string, bool) {
+	before := "Mismatched types in binary expression '"
+	middle := "' : 'any' vs '"
+	after := "'"
+	need := len(before) + len(spelling) + len(middle) + len(rhs) + len(after)
+	if state.text_used + need > len(state.text) {
+		return "", false
+	}
+	at := state.text_used
+	copy(state.text[at:], before)
+	at += len(before)
+	copy(state.text[at:], spelling)
+	at += len(spelling)
+	copy(state.text[at:], middle)
+	at += len(middle)
+	copy(state.text[at:], rhs)
+	at += len(rhs)
+	copy(state.text[at:], after)
+	at += len(after)
+	state.text_used = at
+	return string(state.text[at - need:at]), true
 }
 
 @(private="package")
