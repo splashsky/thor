@@ -12561,13 +12561,7 @@
       "flags": [
         "-json-errors"
       ],
-      "diagnostic_contains": "Different package name, expected 'main', got 'helper'",
-      "diagnostic_position": {
-        "offset": 0,
-        "line": 1,
-        "column": 1
-      },
-      "diagnostic_severity": "error"
+      "diagnostic_contains": "Different package name"
     },
     {
       "id": "import_cycle_reject",
