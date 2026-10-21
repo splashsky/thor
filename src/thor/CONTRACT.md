@@ -8,10 +8,12 @@ reuses `diagnostic` message data.
 
 ## Responsibilities
 
-- Parse `os.args` into a command (`check`), a source path, and
-  flags. Anything else is a usage error.
+- Parse `os.args` into a command (`check` with a source path,
+  or bare `version`), plus flags for `check`. Anything else is
+  a usage error.
 - Read the source file through the injected `platform`
   `File_System` only. No other file or process access.
+  The `version` command touches neither.
 - Run the driver front path (snapshot, scan, normalize,
   outline, discharge, declaration checking) over the file bytes.
   Declaration checking runs only on complete units with no
@@ -24,7 +26,8 @@ reuses `diagnostic` message data.
   which mint no configuration names.
 - Render every finding to stderr and exit nonzero when any
   finding is an error or the pipeline cannot complete.
-- Standard output carries no findings in `check` mode.
+- Standard output carries no findings in `check` mode; in
+  `version` mode it carries exactly the version line.
 - `--json-errors` (also `-json-errors`) selects the reference
   `-json-errors` stream shape: severity words, byte offsets
   with located lines and columns, primary messages, `\tat`
@@ -37,7 +40,7 @@ reuses `diagnostic` message data.
 
 - Exit codes, stable: 0 means checked clean, 1 means findings
   or a tool failure (unreadable file, exhausted buffers),
-  2 means unusable arguments.
+  2 means unusable arguments. `version` always exits 0.
 - Units: file sizes in bytes; input limit is 1 MiB and
   findings are capped at 2048 per run. Ranges: empty files
   check clean; files over the limit fail as tool errors,

@@ -23,8 +23,15 @@ MAX_FILE_BYTES :: 1 << 20
 // as a tool error once the buffer is exhausted.
 MAX_FINDINGS :: 2048
 
-// Usage line written on argument errors.
-USAGE :: "usage: thor check <file>\n"
+// Usage line written on argument errors. The version command
+// has no path or flags.
+USAGE :: "usage: thor check <file>\n       thor version\n"
+
+// The version line written by `thor version`: the tool name with
+// a development marker. No release version is claimed, and no
+// reference identity is borrowed; the line stays byte-stable so
+// harness fingerprints stay deterministic.
+VERSION_LINE :: "thor dev\n"
 
 // Resolves the tool host's operating-system and architecture words
 // for the check description. This is a documented compatibility
@@ -72,8 +79,8 @@ host_build_words :: proc() -> (operating_system, architecture: string) {
 	return operating_system, architecture
 }
 
-// Parsed command line. `command` is always "check" and `path`
-// names the source file when parsing succeeds. `json_errors`
+// Parsed command line. `command` is "check" or "version" and
+// `path` names the source file when parsing succeeds. `json_errors`
 // selects the structured error stream over human text.
 Arguments :: struct {
 	command:     string,
@@ -90,14 +97,22 @@ Argument_Error :: enum {
 	Extra_Arguments,
 }
 
-// Parses `os.args` including the program name. Only
-// `thor check <file> [--json-errors]` is accepted; anything else
-// explains itself through the returned error. Both `--json-errors`
-// and `-json-errors` spell the flag.
+// Parses `os.args` including the program name. `thor check
+// <file> [--json-errors]` checks one file while `thor version`
+// writes the version line; anything else explains itself through
+// the returned error. Both `--json-errors` and `-json-errors`
+// spell the flag.
 @(private="package", require_results)
 parse_arguments :: proc(args: []string) -> (parsed: Arguments, error: Argument_Error) {
 	if len(args) < 2 {
 		return {}, .Missing_Command
+	}
+	// The version command takes no path or flags.
+	if args[1] == "version" {
+		if len(args) > 2 {
+			return {}, .Extra_Arguments
+		}
+		return Arguments{command = "version"}, .None
 	}
 	if args[1] != "check" {
 		return {}, .Unknown_Command

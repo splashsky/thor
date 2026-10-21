@@ -11,15 +11,21 @@ main :: proc() {
 	os.exit(run(os.args))
 }
 
-// Runs one command invocation to an exit code. File input flows
-// through the injected platform file system and every finding
-// flows to stderr; standard output carries nothing.
+// Runs one command invocation to an exit code. The version
+// command writes its line to standard output without touching
+// the file system. File input flows through the injected
+// platform file system and every finding flows to stderr;
+// standard output carries nothing else.
 @(private="package", require_results)
 run :: proc(args: []string) -> int {
 	parsed, argument_error := parse_arguments(args)
 	if argument_error != .None {
 		os.write_string(os.stderr, USAGE)
 		return EXIT_USAGE
+	}
+	if parsed.command == "version" {
+		os.write_string(os.stdout, VERSION_LINE)
+		return EXIT_CLEAN
 	}
 	system := platform.default_file_system()
 	buffer := make([]u8, MAX_FILE_BYTES, context.allocator)

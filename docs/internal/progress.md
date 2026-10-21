@@ -17,17 +17,17 @@ the repository never forwards compilation to the reference as an implementation.
 
 ## Current status
 
-- HEAD: dangling diagnostic notes fixed (`check_loop_shadow`,
-  `check_or_return_end` now own their note over scratch; the
-  stack-backed slice corrupted `for`-shadow findings under
-  optimization); 0 fixed, 0 regressed — `body_loop_shadow_map_reports`
-  passes under `-o:speed` again.
+- HEAD: blockers fixed (`thor version` unblocks the compare
+  gate mechanics; `import_package_mismatch_reject` relaxed to
+  its order-independent fragment after the reference showed
+  file-load-order nondeterminism; 0 fixed, 0 regressed).
 - Reference: `dev-2026-10-nightly:84bc3fc`.
 - Gates: `python tools/check.py` green; `python tools/corpus.py reference`
-  1672/1672; `compare` blocked pre-existing (candidate has no `version`
-  command, so message-and-span differentials substitute).
-- Known flake: `import_package_mismatch_reject` fails intermittently in full
-  runs; passes in isolation and on retry. History stays append-only.
+  1786/1786; `compare` runs end-to-end since `thor version`
+  landed, with systematic candidate divergence (file-mode CLI
+  cannot read package directories yet), so message-and-span
+  differentials still substitute per slice. History stays
+  append-only.
 
 ## What is done (summary)
 

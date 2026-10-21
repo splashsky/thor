@@ -30,6 +30,19 @@ arguments_require_check_and_path :: proc(t: ^testing.T) {
 }
 
 @(test)
+arguments_accept_version :: proc(t: ^testing.T) {
+	parsed, no_error := parse_arguments([]string{"thor", "version"})
+	testing.expect_value(t, no_error, Argument_Error.None)
+	testing.expect_value(t, parsed.command, "version")
+	testing.expect_value(t, parsed.path, "")
+	testing.expect_value(t, parsed.json_errors, false)
+	_, extra_arguments := parse_arguments([]string{"thor", "version", "extra"})
+	testing.expect_value(t, extra_arguments, Argument_Error.Extra_Arguments)
+	_, version_flag := parse_arguments([]string{"thor", "version", "--json-errors"})
+	testing.expect_value(t, version_flag, Argument_Error.Extra_Arguments)
+}
+
+@(test)
 host_build_words_stay_in_vocabulary :: proc(t: ^testing.T) {
 	operating_system, architecture := host_build_words()
 	if len(operating_system) > 0 {
