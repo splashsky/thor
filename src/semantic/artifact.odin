@@ -829,7 +829,7 @@ validate_artifact :: proc "contextless" (data: ^Artifact_Data) -> Error {
 		return error
 	}
 	for constant in data.constants {
-		if constant.kind < .Empty || constant.kind > .Array {
+		if constant.kind < .Empty || constant.kind > .Nil {
 			return .Invalid_Kind
 		}
 		switch constant.kind {
@@ -843,6 +843,14 @@ validate_artifact :: proc "contextless" (data: ^Artifact_Data) -> Error {
 			}
 		case .Array:
 			if constant.type == 0 { return .Dangling_Reference }
+		case .Nil:
+			if constant.type == 0 { return .Dangling_Reference }
+			_, permitted, nil_error := composite_nil_kind(Artifact(data), constant.type)
+			if nil_error != .None { return .Dangling_Reference }
+			if !permitted {
+				canonical, id_error := type_identity(Artifact(data), constant.type)
+				if id_error != .None || data.types[int(canonical)-1].kind != .Raw_Pointer { return .Dangling_Reference }
+			}
 		case .Float_Bits:
 			if constant.float_width != 16 && constant.float_width != 32 && constant.float_width != 64 {
 				return .Invalid_Kind

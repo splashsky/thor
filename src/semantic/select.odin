@@ -253,7 +253,9 @@ check_index :: proc(artifact: Artifact, base, index: Operand, span, index_span, 
 				append_message(&state, diagnostic.Message{"SEM012", .Error, base_span, message, nil, notes, "Use an explicitly initialized index."})
 				return Operand{type = indexed.elem}, drained(&state)
 			}
-			return Operand{type = indexed.elem, constant = value}, drained(&state)
+			info, info_error := constant_info(artifact, value)
+			if info_error != .None { return {}, state.diagnostics, info_error }
+			return Operand{type = indexed.elem, constant = value, known_nil = info.kind == .Nil}, drained(&state)
 		}
 	}
 	return Operand{type = indexed.elem}, drained(&state)

@@ -35918,6 +35918,268 @@
         "-json-errors"
       ],
       "diagnostic_contains": "Expected 3 values"
+    },
+    {
+      "id": "array_nil_integer_variable",
+      "category": "constant_checking",
+      "path": "cases/array_nil_integer_variable",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value"
+    },
+    {
+      "id": "array_nil_integer_constant",
+      "category": "constant_checking",
+      "path": "cases/array_nil_integer_constant",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "not a compile-time known constant"
+    },
+    {
+      "id": "array_nil_bool",
+      "category": "constant_checking",
+      "path": "cases/array_nil_bool",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value"
+    },
+    {
+      "id": "array_nil_string",
+      "category": "constant_checking",
+      "path": "cases/array_nil_string",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value"
+    },
+    {
+      "id": "array_nil_struct",
+      "category": "constant_checking",
+      "path": "cases/array_nil_struct",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value"
+    },
+    {
+      "id": "array_nil_pointer_variable",
+      "category": "constant_checking",
+      "path": "cases/array_nil_pointer_variable",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "array_nil_pointer_constant",
+      "category": "constant_checking",
+      "path": "cases/array_nil_pointer_constant",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "array_nil_pointer_keyed",
+      "category": "constant_checking",
+      "path": "cases/array_nil_pointer_keyed",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "array_nil_pointer_local",
+      "category": "constant_checking",
+      "path": "cases/array_nil_pointer_local",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "array_nil_pointer_nested",
+      "category": "constant_checking",
+      "path": "cases/array_nil_pointer_nested",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "array_nil_pointer_unroll",
+      "category": "constant_checking",
+      "path": "cases/array_nil_pointer_unroll",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "array_nil_slice_constant",
+      "category": "constant_checking",
+      "path": "cases/array_nil_slice_constant",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "array_nil_map_variable",
+      "category": "constant_checking",
+      "path": "cases/array_nil_map_variable",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "array_nil_enum_constant",
+      "category": "constant_checking",
+      "path": "cases/array_nil_enum_constant",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "array_nil_bitset_constant",
+      "category": "constant_checking",
+      "path": "cases/array_nil_bitset_constant",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "array_nil_any_constant",
+      "category": "constant_checking",
+      "path": "cases/array_nil_any_constant",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "not a compile-time known constant"
+    },
+    {
+      "id": "array_nil_typeid_constant",
+      "category": "constant_checking",
+      "path": "cases/array_nil_typeid_constant",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "not a compile-time known constant"
+    },
+    {
+      "id": "array_nil_pointer_assign",
+      "category": "constant_checking",
+      "path": "cases/array_nil_pointer_assign",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot assign"
+    },
+    {
+      "id": "array_nil_slice_literal",
+      "category": "constant_checking",
+      "path": "cases/array_nil_slice_literal",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "array_nil_keyed_integer",
+      "category": "constant_checking",
+      "path": "cases/array_nil_keyed_integer",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value"
+    },
+    {
+      "id": "array_nil_extra",
+      "category": "constant_checking",
+      "path": "cases/array_nil_extra",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "out of bounds"
+    },
+    {
+      "id": "array_nil_pointer_to_raw",
+      "category": "constant_checking",
+      "path": "cases/array_nil_pointer_to_raw",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "array_nil_pointer_to_any",
+      "category": "constant_checking",
+      "path": "cases/array_nil_pointer_to_any",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "not a compile-time known constant"
+    },
+    {
+      "id": "array_nil_proc_binding",
+      "category": "constant_checking",
+      "path": "cases/array_nil_proc_binding",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Illegal declaration of a constant procedure value"
+    },
+    {
+      "id": "array_nil_proc_copy",
+      "category": "constant_checking",
+      "path": "cases/array_nil_proc_copy",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
     }
   ]
 }

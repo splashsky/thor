@@ -823,6 +823,13 @@ composite_check_any_keyed :: proc(state: ^Check_State, failed: ^bool, nodes: []s
 @(private="package")
 composite_array_constant :: proc(state: ^Check_State, goal: semantic.Type_ID, operand: semantic.Operand, span: source.Span, scratch: mem.Allocator) -> (semantic.Constant_ID, bool) {
 	if operand.constant == 0 { return 0, false }
+	constant, info_error := semantic.constant_info(state.artifact, operand.constant)
+	if info_error != .None { state.error = .Artifact_Failure; return 0, false }
+	if constant.kind == .Nil {
+		converted, ok, convert_error := semantic.convert_nil_array_element(state.artifact, operand.constant, goal, state.description, scratch)
+		if convert_error != .None { state.error = .Artifact_Failure; return 0, false }
+		return converted, ok
+	}
 	converted, found, err := semantic.check_cast(state.artifact, goal, operand, "", span, state.description, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
 	if err == .Exhausted { state.error = .Capacity; return 0, false }
 	if err != .None { state.error = .Artifact_Failure; return 0, false }
@@ -1312,7 +1319,7 @@ check_array_composite :: proc(state: ^Check_State, node: syntax.Node, nodes: []s
 			positional_count += 1
 			continue
 		}
-		if value.operand.constant == 0 { nonconstant_element = true }
+		if value.operand.constant == 0 && !value.is_nil { nonconstant_element = true }
 		width := 1
 		skip := value.gated
 		results: [32]semantic.Type_ID
@@ -1338,6 +1345,7 @@ check_array_composite :: proc(state: ^Check_State, node: syntax.Node, nodes: []s
 			}
 		}
 		if fixed && u64(positional_count) >= count {
+			if value.is_nil { nonconstant_element = true }
 			// A discrete entry past the count reports bounds
 			// without converting; spliced call results below
 			// always convert per result, matching the reference.
@@ -1357,7 +1365,13 @@ check_array_composite :: proc(state: ^Check_State, node: syntax.Node, nodes: []s
 			}
 			if !skip {
 				entry_failed := false
-				if !composite_check_operand(state, &entry_failed, elem, operand, entry_node.span, entry_text, folded, " in an array literal", scratch) {
+				if value.is_nil {
+					nil_found: int
+					nil_error: semantic.Error
+					operand, nil_found, nil_error = semantic.check_composite_nil(state.artifact, elem, entry_node.span, entry_text, "", state.description, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+					if !composite_drain(state, &entry_failed, nil_found, nil_error) { return {ok = false} }
+					if operand.constant == 0 { nonconstant_element = true }
+				} else if !composite_check_operand(state, &entry_failed, elem, operand, entry_node.span, entry_text, folded, " in an array literal", scratch) {
 					return {ok = false}
 				}
 				if entry_failed { failed = true; invalid_element = true }
@@ -1694,6 +1708,15 @@ composite_check_value :: proc(state: ^Check_State, failed: ^bool, nodes: []synta
 	}
 	if value.poisoned {
 		return .Poisoned
+	}
+	if value.is_nil && goal != 0 {
+		spelling, spelling_ok := check_node_text(state, target)
+		if !spelling_ok { return .Halt }
+		result, found, nil_error := semantic.check_composite_nil(state.artifact, goal, target.span, spelling, goal_spelling, state.description, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if invalid_element != nil && check_error_reported(state, found) { invalid_element^ = true }
+		if !composite_drain(state, failed, found, nil_error) { return .Halt }
+		if out_value != nil { out_value^ = result }
+		return .Continue
 	}
 	if out_value != nil { out_value^ = value.operand }
 	if goal == 0 {

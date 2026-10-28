@@ -33,3 +33,9 @@ and invalid designator keys retain their separate diagnostic behavior.
 
 Reported array-structure failures now avoid redundant local constant
 declaration errors and propagate through nested positional and keyed arrays.
+
+Nil elements now check against scalar and nilable array and slice element
+types; nil pointer, slice, map, enum, bit-set and procedure elements can be
+retained in array constants. Union element checking still needs the driver to
+attach its nil policy. Bare nested literals and several other composite nil
+contexts need further checking.

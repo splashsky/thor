@@ -709,7 +709,7 @@ check_folded :: proc(state: ^Check_State, id: semantic.Constant_ID) -> string {
 		copy(state.digits[1:], text)
 		state.digits[len(text) + 1] = '"'
 		return string(state.digits[:len(text) + 2])
-	case .Empty, .Float_Bits, .Array:
+	case .Empty, .Float_Bits, .Array, .Nil:
 		return ""
 	}
 	return ""
@@ -2124,7 +2124,7 @@ check_untyped_name :: proc(state: ^Check_State, constant: semantic.Constant_ID, 
 		return "untyped bool", true
 	case .String:
 		return "untyped string", true
-	case .Empty, .Array:
+	case .Empty, .Array, .Nil:
 		return "", false
 	}
 	return "", false

@@ -4391,7 +4391,7 @@ check_size_of_goal :: proc(state: ^Check_State, name: string, value: Check_Value
 			goal = "bool"
 		case .String:
 			goal = "string"
-		case .Empty, .Array:
+		case .Empty, .Array, .Nil:
 			expected_found, expected_error := semantic.check_type_query_expected(name, span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
 			if !check_reported(state, expected_found, expected_error) {
 				return 0, false
@@ -5871,7 +5871,7 @@ check_len_answer :: proc(state: ^Check_State, name: string, value: Check_Value, 
 				return {}, false
 			}
 			return Len_Answer{known = true, count = u64(len(text))}, true
-		case .Empty, .Array:
+		case .Empty, .Array, .Nil:
 			if !len_report_unsupported(state, name, "untyped nil", false, span) {
 				return {}, false
 			}

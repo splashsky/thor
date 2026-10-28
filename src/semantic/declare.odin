@@ -168,6 +168,15 @@ check_declare :: proc(artifact: Artifact, names: []Declare_Name, declared: Type_
 				return state.diagnostics, side_error
 			}
 			side = classified
+			if is_const && side.constant != 0 && side_is_proc_value(artifact, side) {
+				constant, constant_error := constant_info(artifact, side.constant)
+				if constant_error != .None { return state.diagnostics, constant_error }
+				if constant.kind == .Nil {
+					append_message(&state, diagnostic.Message{"SEM016", .Error, point_at(names[i].span), "Illegal declaration of a constant procedure value", nil, nil, "Use a variable for the procedure value."})
+					types_out[i] = 0
+					continue
+				}
+			}
 			if is_const && side.constant == 0 {
 				types_out[i] = 0
 				if declared != 0 && len(values[i].name) > 0 {

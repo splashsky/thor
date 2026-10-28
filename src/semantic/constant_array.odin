@@ -1,5 +1,10 @@
 package semantic
 
+import "../diagnostic"
+import "../source"
+import "../target"
+import "core:mem"
+
 // One explicitly initialized array element. Its index is zero-based and the
 // value identifies an already-recorded constant in the same artifact.
 Array_Constant_Element :: struct {
@@ -118,4 +123,82 @@ validate_array_constants :: proc "contextless" (data: ^Artifact_Data) -> Error {
 	}
 	if end != u64(len(data.array_elements)) { return .Dangling_Reference }
 	return .None
+}
+
+// Checks a nil array element and retains a typed constant where permitted.
+@(require_results)
+check_composite_nil :: proc(artifact: Artifact, goal: Type_ID, span: source.Span, spelling, goal_spelling: string, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (Operand, int, Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	accepts, constant, err := composite_nil_kind(artifact, goal)
+	if err != .None { return {}, 0, err }
+	if !accepts {
+		rendered := assign_goal_spelling(artifact, goal, goal_spelling, description, scratch)
+		message, ok := compose_convert(&state, spelling, rendered, "untyped nil")
+		if !ok { state.exhausted = true; return {}, drained(&state) }
+		append_message(&state, diagnostic.Message{"SEM027", .Error, span, message, nil, nil, "Convert the value to a compatible element type."})
+		return {}, drained(&state)
+	}
+	answer := Operand{type = goal, known_nil = true}
+	if constant {
+		data, data_error := artifact_writable(artifact)
+		if data_error != .None { return {}, 0, data_error }
+		if u64(len(data.constants)) >= u64(max(u32)) { return {}, 0, .Too_Large }
+		if reserve(&data.constants, len(data.constants) + 1) != nil { return {}, 0, .Allocation_Failed }
+		append(&data.constants, Constant{type = goal, kind = .Nil})
+		answer.constant = Constant_ID(len(data.constants))
+	}
+	return answer, drained(&state)
+}
+
+@(private="package", require_results)
+composite_nil_kind :: proc "contextless" (artifact: Artifact, goal: Type_ID) -> (accepts, constant: bool, error: Error) {
+	current := goal
+	for {
+		canonical, err := type_identity(artifact, current)
+		if err != .None { return false, false, err }
+		info, info_error := type_info(artifact, canonical)
+		if info_error != .None { return false, false, info_error }
+		if info.kind == .Distinct { current = info.elem_a; continue }
+		#partial switch info.kind {
+		case .Pointer, .Multi_Pointer, .Proc, .Map, .Slice, .Enum, .Bit_Set:
+			return true, true, .None
+		case .Union:
+			data, data_error := artifact_data(artifact)
+			if data_error != .None { return false, false, data_error }
+			policy, found := find_policy(data, canonical)
+			if !found { return false, false, .Unresolved }
+			if policy.nil_policy == .No_Nil { return false, false, .None }
+			return true, true, .None
+		case .Any, .CString, .Typeid, .Raw_Pointer:
+			return true, false, .None
+		}
+		return false, false, .None
+	}
+}
+
+// Preserves a nil element through a valid array-element conversion.
+@(require_results)
+convert_nil_array_element :: proc(artifact: Artifact, id: Constant_ID, goal: Type_ID, description: target.Description, scratch: mem.Allocator) -> (Constant_ID, bool, Error) {
+	info, err := constant_info(artifact, id)
+	if err != .None { return 0, false, err }
+	if info.kind != .Nil || info.type == 0 { return 0, false, .Invalid_Kind }
+	equal, equal_error := types_equal(artifact, info.type, goal)
+	if equal_error != .None { return 0, false, equal_error }
+	if equal { return id, true, .None }
+	goal_id, goal_error := type_identity(artifact, goal)
+	if goal_error != .None { return 0, false, goal_error }
+	goal_info, goal_info_error := type_info(artifact, goal_id)
+	if goal_info_error != .None { return 0, false, goal_info_error }
+	if goal_info.kind != .Raw_Pointer { return 0, false, .None }
+	side, side_error := classify(artifact, Operand{type = info.type, constant = id, known_nil = true}, description)
+	if side_error != .None { return 0, false, side_error }
+	data, data_error := artifact_writable(artifact)
+	if data_error != .None { return 0, false, data_error }
+	conversion, conversion_error := convert_argument(artifact, data, goal, side, description, scratch)
+	if conversion_error != .None { return 0, false, conversion_error }
+	if conversion.kind != .Fits { return 0, false, .None }
+	if u64(len(data.constants)) >= u64(max(u32)) { return 0, false, .Too_Large }
+	if reserve(&data.constants, len(data.constants) + 1) != nil { return 0, false, .Allocation_Failed }
+	append(&data.constants, Constant{type = goal, kind = .Nil})
+	return Constant_ID(len(data.constants)), true, .None
 }

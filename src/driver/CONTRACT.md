@@ -1175,3 +1175,8 @@ nested literals and declaration value expansion. Local constant declarations
 do not add a redundant invalid-declaration finding for that value; separately
 nonconstant elements still require their own whole-literal finding. State is
 passed by value and borrows no storage.
+
+Array and slice literal nil entries are checked against their element types.
+Constant-capable nil elements use artifact-owned typed constants, so indexing
+and nested constants retain their values; other nilable goals remain
+nonconstant. The checker borrows syntax and scratch for the call.

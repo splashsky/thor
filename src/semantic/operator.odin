@@ -237,7 +237,7 @@ classify :: proc(artifact: Artifact, operand: Operand, description: target.Descr
 			return Side{class = .Untyped_Bool, constant = operand.constant, text = text, has_text = true, boolean_result = operand.boolean_result}, .None
 		case .String:
 			return Side{class = .Untyped_String, constant = operand.constant, text = text, has_text = true}, .None
-		case .Empty, .Float_Bits, .Array:
+		case .Empty, .Float_Bits, .Array, .Nil:
 			return {}, .Invalid_Value
 		}
 		return {}, .Invalid_Value
@@ -301,6 +301,8 @@ classify :: proc(artifact: Artifact, operand: Operand, description: target.Descr
 			side.fp_bits, side.fp_width, side.has_fp = constant.payload, constant.float_width, true
 		case .Array:
 			if side.class != .Other { return {}, .Invalid_Value }
+		case .Nil:
+			// The type is retained even when no scalar text exists.
 		case .Empty:
 			return {}, .Invalid_Value
 		}

@@ -128,6 +128,7 @@ Constant_Kind :: enum {
 	Boolean,
 	String,
 	Array,
+	Nil,
 }
 
 Check_Status :: enum {

@@ -954,3 +954,21 @@ construction. The existing artifact ownership and error rules apply.
 structural error. When it is also poisoned, constant declaration checking
 suppresses the redundant invalid-declaration finding. The field has no effect
 on clean values, conversion checking, or ownership.
+
+`Constant_Kind.Nil` is an artifact-owned typed nil element with no text.
+`check_composite_nil` checks nil against an element type, reports conversion
+failures at the supplied span, and returns a typed known-nil operand. It
+records a constant for pointer, multi-pointer, procedure, map, slice, enum,
+bit-set, and nilable union goals; `any`, `cstring`, `typeid`, and raw pointer
+goals return a nonconstant operand. Distinct and alias chains are followed.
+Union goals require an attached nil policy; absent policy returns Unresolved.
+Recording requires a writable artifact and reports allocation and size errors.
+The operation borrows diagnostic buffers and scratch only for the call;
+publication validates nil constant types. It is deterministic and performs no I/O.
+
+`convert_nil_array_element` accepts a typed nil constant and an element goal.
+Equal types preserve the ID; a permitted conversion to raw pointer records a
+new typed nil constant, while other goals return found=false. The call uses
+caller scratch and the writable artifact, retains no borrowed storage,
+returns allocation and type errors, and performs no I/O. Standalone constant
+declarations of nil procedure values report at the declared name.
