@@ -1076,3 +1076,7 @@ checker. It does not evaluate calls or unresolved bindings during diagnostic
 rendering. Division and remainder by zero report at the divisor while the
 invalid array shape retains a zero count. Existing target and scratch
 lifetimes apply.
+
+Unresolved array recovery validates evaluated integer counts against the
+semantic array count policy. Negative and oversized counts report at their
+expression span and render zero in the enclosing invalid type.

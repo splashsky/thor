@@ -878,3 +878,12 @@ call, retains and allocates nothing, and reports ordinary buffer exhaustion.
 caller-rendered unresolved type spelling, copied into the diagnostic text
 buffer. It borrows its inputs for the call, retains and allocates nothing,
 and reports ordinary buffer exhaustion.
+
+`ARRAY_COUNT_LIMIT` is the maximum accepted array count, in elements, for
+the configured language policy. `check_recovery_array_count` borrows a
+canonical integer text, span, scratch allocator, and diagnostic buffers for
+one call and retains no input. It returns a count in 0 through the limit, or
+zero with a SEM008 finding and `Negative_Count` or `Overflow`; malformed
+text returns `Invalid_Value` without a finding. Scratch allocation failures
+and exhausted buffers return their ordinary errors. It is deterministic and
+performs no I/O.

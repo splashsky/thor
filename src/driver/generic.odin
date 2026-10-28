@@ -1618,8 +1618,14 @@ recovery_count :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax.Nod
 	info, err := semantic.constant_info(state.artifact, value.operand.constant)
 	if err != .None || info.kind != .Integer { return 0, false }
 	text, text_error := semantic.constant_text(state.artifact, value.operand.constant)
-	if text_error != .None { return 0, false }
-	return resolve_count(text)
+	if text_error != .None { state.error = .Artifact_Failure; return 0, false }
+	bound, bound_ok := check_at(nodes, id)
+	if !bound_ok { return 0, false }
+	count, found, count_error := semantic.check_recovery_array_count(text, bound.span, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	if count_error == .Exhausted { state.error = .Capacity; return 0, false }
+	if count_error != .None && count_error != .Negative_Count && count_error != .Overflow { state.error = .Artifact_Failure; return 0, false }
+	if !check_drain(state, found) { return 0, false }
+	return count, true
 }
 
 // Builds the reference type spelling around one unresolved type name.
@@ -1665,12 +1671,7 @@ recovery_type_append :: proc(state: ^Check_State, nodes: []syntax.Node, id: synt
 	case .Array_Type:
 		bounds: [2]syntax.Node_ID
 		if parameters == 0 || check_children(nodes, parameters, bounds[:]) != 1 { return false }
-		bound, bound_ok := check_at(nodes, bounds[0])
-		if !bound_ok { return false }
-		written, written_ok := check_node_text(state, bound)
-		if !written_ok { return false }
-		amount, amount_ok := resolve_count(written)
-		if !amount_ok { amount, amount_ok = recovery_count(state, nodes, bounds[0], scratch) }
+		amount, amount_ok := recovery_count(state, nodes, bounds[0], scratch)
 		if !amount_ok { return false }
 		digits: [20]u8
 		at := len(digits)

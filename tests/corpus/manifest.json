@@ -32742,6 +32742,116 @@
         "-json-errors"
       ],
       "diagnostic_contains": "Division by zero"
+    },
+    {
+      "id": "any_int_missing_array_negative",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_missing_array_negative",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Invalid negative array count"
+    },
+    {
+      "id": "any_int_missing_array_negative_expr",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_missing_array_negative_expr",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Invalid negative array count"
+    },
+    {
+      "id": "any_int_missing_array_negative_parens",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_missing_array_negative_parens",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Invalid negative array count"
+    },
+    {
+      "id": "any_int_missing_array_negative_name",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_missing_array_negative_name",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Invalid negative array count"
+    },
+    {
+      "id": "any_int_missing_array_oversized",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_missing_array_oversized",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Array count too large"
+    },
+    {
+      "id": "any_int_missing_array_oversized_huge",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_missing_array_oversized_huge",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Array count too large"
+    },
+    {
+      "id": "any_int_missing_array_oversized_expr",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_missing_array_oversized_expr",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Array count too large"
+    },
+    {
+      "id": "any_int_missing_array_limit",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_missing_array_limit",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_missing_array_negative_generic",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_missing_array_negative_generic",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Invalid negative array count"
+    },
+    {
+      "id": "any_int_missing_array_negative_type",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_missing_array_negative_type",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Invalid negative array count"
     }
   ]
 }

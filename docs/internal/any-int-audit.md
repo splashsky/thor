@@ -37,7 +37,8 @@ Unresolved names inside pointers, slices, decimal-bound arrays, dynamic
 arrays, and maps with resolvable keys retain their structural diagnostic
 spellings and underlying name findings. Already-bound integer constant expressions also render their evaluated array
 counts; division and remainder by zero report at the divisor and render a zero
-count. Other unresolved composite forms, forward-dependent or invalid array
-bounds, unsupported operators, and multiple missing names remain open. Parenthesized and direct unknown names, value names, and implicit
+count. Other unresolved composite forms, forward-dependent and non-integer array bounds, unsupported operators, and
+multiple missing names remain open. Negative and oversized integer counts
+report their own findings and render zero in the enclosing type. Parenthesized and direct unknown names, value names, and implicit
 context names report both findings with their original positions and prefix
 precedence. Anonymous procedure and bit-set types render structurally.
