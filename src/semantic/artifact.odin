@@ -127,9 +127,6 @@ create_artifact :: proc(allocator: mem.Allocator) -> (Artifact, Error) {
 	defaults, defaults_error := make([dynamic]Symbol_Default, 0, 4, allocator)
 	group_members, group_members_error := make([dynamic]Proc_Group_Member, 0, 4, allocator)
 	pool, pool_error := make([dynamic]u8, 0, 64, allocator)
-	if scopes_error != nil || symbols_error != nil || types_error != nil || constants_error != nil || checked_error != nil || obligations_error != nil || usings_error != nil || enum_values_error != nil || bit_ranges_error != nil || policies_error != nil || defaults_error != nil || group_members_error != nil || pool_error != nil {
-		return nil, .Allocation_Failed
-	}
 	data.scopes = scopes
 	data.symbols = symbols
 	data.types = types
@@ -143,6 +140,9 @@ create_artifact :: proc(allocator: mem.Allocator) -> (Artifact, Error) {
 	data.defaults = defaults
 	data.group_members = group_members
 	data.pool = pool
+	if scopes_error != nil || symbols_error != nil || types_error != nil || constants_error != nil || checked_error != nil || obligations_error != nil || usings_error != nil || enum_values_error != nil || bit_ranges_error != nil || policies_error != nil || defaults_error != nil || group_members_error != nil || pool_error != nil {
+		return nil, .Allocation_Failed
+	}
 	array_constants, array_constants_error := make([dynamic]Array_Constant_Record, 0, 4, allocator)
 	if array_constants_error != nil { return nil, .Allocation_Failed }
 	data.array_constants = array_constants

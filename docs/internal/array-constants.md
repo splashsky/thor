@@ -65,3 +65,7 @@ Ambiguity and no-match diagnostics retain the written literal as untyped.
 Other argument expressions still report independent errors. Parentheses preserve
 the literal during this selection. Trial diagnostics and artifact mutations must
 remain isolated until selection; generic candidates also need their own trials.
+
+Semantic artifact forks now isolate generic procedure-group inference trials,
+including copied constants, metadata, and pooled text. Contextual literal
+candidate evaluation and overload ranking still require integration.

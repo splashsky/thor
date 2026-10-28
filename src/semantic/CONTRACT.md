@@ -992,3 +992,12 @@ non-procedure types, or dangling parameter types. Results are deterministic.
 `check_missing_composite_type` reports SEM027 at the supplied literal span.
 It borrows caller diagnostic buffers, retains nothing, and returns Exhausted
 if they cannot hold the finding. It is deterministic and performs no I/O.
+
+`fork_artifact` copies a valid artifact into an independently owned, writable
+artifact using the supplied allocator, even if the source was published.
+Every pre-fork handle maps to the same numeric handle in the copy; new handles
+belong only to the artifact that creates them. The copy owns all tables and
+text, retains no source storage, and remains valid after source destruction.
+The caller destroys it. Invalid handles and allocators and allocation failures
+return errors with no fork; partially allocated storage is released. It performs
+no I/O and is deterministic for the same source and allocator behavior.

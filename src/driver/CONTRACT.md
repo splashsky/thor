@@ -1207,3 +1207,7 @@ and the declared result shape remains available to enclosing expressions.
 
 Parentheses preserve array and slice literal goals in the enclosing context;
 the literal retains its own diagnostic span and the outer expression its spelling.
+
+Generic procedure-group inference trials run on independent artifact forks.
+The driver restores its original artifact after each trial and destroys the fork;
+trial-created handles never escape. Fork failures report as internal failures.

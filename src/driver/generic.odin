@@ -738,6 +738,17 @@ trial_generic_member :: proc(state: ^Check_State, node: syntax.Node, text: strin
 	if positionals < required && len(call_arguments) - positionals == 0 {
 		return .Blocked
 	}
+	fork, fork_error := semantic.fork_artifact(state.artifact, state.allocator)
+	if fork_error != .None {
+		state.error = .Artifact_Failure
+		return .Blocked
+	}
+	original := state.artifact
+	state.artifact = fork
+	defer {
+		state.artifact = original
+		semantic.destroy_artifact(&fork)
+	}
 	saved_error := state.error
 	trial, trial_ok := trial_generic_inference(state, node, text, record, call_arguments, scratch)
 	state.error = saved_error
@@ -1011,6 +1022,7 @@ check_group_call :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node
 			continue
 		}
 		members[i].generic = trial_generic_member(state, node, text, state.generics[gen_records[i]], call_arguments, scratch)
+		if state.error != .None { return {ok = false} }
 	}
 	answer, winner, generic, answer_diagnostics, answer_error := semantic.check_call_group(state.artifact, text, members[:count], call_arguments, node.span, callee.span, state.description, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
 	if answer_error == .Exhausted {
