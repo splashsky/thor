@@ -1218,3 +1218,9 @@ and generic records, and enclosing walker data. Source text and tokens remain
 borrowed read-only. Trial changes and handles are discarded with the trial arena;
 resource failures propagate as internal failures. The original state remains the
 owner of the final check and its published diagnostics.
+
+Nonempty map literals read the leading file feature words from the source and
+report the dynamic-literal policy diagnostic when `dynamic-literals` is absent.
+Empty maps remain valid and all entries still check after a policy violation.
+Feature words are per source file, borrowed only while checking; this does not
+discharge the literal’s allocation and runtime-effect obligations.

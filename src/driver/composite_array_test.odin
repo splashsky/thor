@@ -100,7 +100,7 @@ composite_array_clean_checks_without_findings :: proc(t: ^testing.T) {
 @(test)
 composite_map_key_converts :: proc(t: ^testing.T) {
 	c: check_case
-	result, ok := check_source(t, &c, "package main\nmain :: proc() {\nm := map[string]int{1 = 2}\n_ = m\n}\n")
+	result, ok := check_source(t, &c, "#+feature dynamic-literals\npackage main\nmain :: proc() {\nm := map[string]int{1 = 2}\n_ = m\n}\n")
 	if !ok {
 		return
 	}
@@ -113,7 +113,7 @@ composite_map_key_converts :: proc(t: ^testing.T) {
 @(test)
 composite_map_value_converts :: proc(t: ^testing.T) {
 	c: check_case
-	result, ok := check_source(t, &c, "package main\nmain :: proc() {\nm := map[string]int{\"a\" = \"s\"}\n_ = m\n}\n")
+	result, ok := check_source(t, &c, "#+feature dynamic-literals\npackage main\nmain :: proc() {\nm := map[string]int{\"a\" = \"s\"}\n_ = m\n}\n")
 	if !ok {
 		return
 	}
@@ -126,7 +126,7 @@ composite_map_value_converts :: proc(t: ^testing.T) {
 @(test)
 composite_map_positional_reports :: proc(t: ^testing.T) {
 	c: check_case
-	result, ok := check_source(t, &c, "package main\nmain :: proc() {\nm := map[string]int{\"a\"}\n_ = m\n}\n")
+	result, ok := check_source(t, &c, "#+feature dynamic-literals\npackage main\nmain :: proc() {\nm := map[string]int{\"a\"}\n_ = m\n}\n")
 	if !ok {
 		return
 	}
@@ -139,7 +139,7 @@ composite_map_positional_reports :: proc(t: ^testing.T) {
 @(test)
 composite_map_clean_checks_without_findings :: proc(t: ^testing.T) {
 	c: check_case
-	result, ok := check_source(t, &c, "package main\nmain :: proc() {\nm := map[string]int{\"a\" = 1}\n_ = m\n}\n")
+	result, ok := check_source(t, &c, "#+feature dynamic-literals\npackage main\nmain :: proc() {\nm := map[string]int{\"a\" = 1}\n_ = m\n}\n")
 	if !ok {
 		return
 	}

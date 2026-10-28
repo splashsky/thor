@@ -37217,6 +37217,80 @@
         "-json-errors"
       ],
       "diagnostic_contains": "Cannot convert untyped value"
+    },
+    {
+      "id": "dynamic_map_disabled",
+      "category": "composite_checking",
+      "path": "cases/dynamic_map_disabled",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Compound literals of dynamic types are disabled by default"
+    },
+    {
+      "id": "dynamic_map_enabled",
+      "category": "composite_checking",
+      "path": "cases/dynamic_map_enabled",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "dynamic_map_empty",
+      "category": "composite_checking",
+      "path": "cases/dynamic_map_empty",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "dynamic_map_value_error",
+      "category": "composite_checking",
+      "path": "cases/dynamic_map_value_error",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Compound literals of dynamic types are disabled by default"
+    },
+    {
+      "id": "dynamic_map_enabled_value_error",
+      "category": "composite_checking",
+      "path": "cases/dynamic_map_enabled_value_error",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value"
+    },
+    {
+      "id": "dynamic_map_other_feature",
+      "category": "composite_checking",
+      "path": "cases/dynamic_map_other_feature",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Compound literals of dynamic types are disabled by default"
+    },
+    {
+      "id": "dynamic_map_multiple_features",
+      "category": "composite_checking",
+      "path": "cases/dynamic_map_multiple_features",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
     }
   ]
 }

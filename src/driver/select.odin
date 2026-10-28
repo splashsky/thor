@@ -1620,6 +1620,10 @@ check_map_composite :: proc(state: ^Check_State, node: syntax.Node, nodes: []syn
 		return {ok = false}
 	}
 	failed := false
+	if element_count > 0 && !state.dynamic_literals {
+		if !check_report_notes(state, node.span, "SEM027", "Compound literals of dynamic types are disabled by default", "\tSuggestion: If you want to enable them for this specific file, add '#+feature dynamic-literals' at the top of the file", "\tWarning: Please understand that dynamic literals will implicitly allocate using the current 'context.allocator' in that scope") { return {ok = false} }
+		failed = true
+	}
 	for i := 0; i < element_count; i += 1 {
 		entry, entry_ok := check_at(nodes, elements[i])
 		if !entry_ok {

@@ -94,3 +94,7 @@ reference zero-value suggestion, including in selected overload diagnostics.
 Generic group inference now runs with an independent driver state as well as
 an artifact fork. Literal candidate checking still needs to use this state and
 replay the selected candidate, including generic literal inference.
+
+Map literal checking now observes the file-level dynamic-literals feature.
+Nonempty maps report the disabled policy while still checking entries; empty
+maps remain accepted. Other dynamic literal kinds and their effects remain open.
