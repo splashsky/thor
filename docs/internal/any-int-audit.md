@@ -61,3 +61,7 @@ procedure keys. Maps nested in maps or procedure signatures have additional
 reference recovery behavior that remains open, as do unresolved names inside
 composite struct and union keys. Anonymous struct key spelling also depends
 on type-rendering work outside the committed frontend.
+
+Resolved map keys are also checked by the type traversal, including nested
+maps, fields, local declarations, signatures, and forward aliases. Unresolved
+map keys outside `#any_int` recovery and generic key instantiation remain open.

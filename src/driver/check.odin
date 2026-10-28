@@ -3685,6 +3685,9 @@ check_type_alias :: proc(state: ^Check_State, index: int, root: syntax.Node_ID, 
 	}
 	check_type_conventions(state, state.active, root)
 	resolved, resolve_error := resolve_type(state.artifact, state.scope, state.snapshot, state.active, root, state.description, scratch)
+	if resolve_error == .Undeclared_Name && check_defer_name(state, state.decls[index].name, resolved.missing_name) {
+		return true, .Deferred
+	}
 	if resolve_error != .None || resolved.spec != 0 || resolved.pattern == 0 {
 		return false, .Checked
 	}

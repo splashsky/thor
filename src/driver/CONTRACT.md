@@ -1115,3 +1115,10 @@ It checks a recoverable key's eligibility and reports an invalid key at the
 whole-map span before the name findings. Recovery borrows syntax and artifact
 values for the call and owns temporary spellings and name lists in caller-local
 scratch; allocation failures propagate as capacity errors.
+
+The type-checking traversal validates resolved map keys in aliases,
+annotations, signatures, fields, and nested types. It reports a key finding
+at the whole map span and deduplicates repeated visits. Resolution borrows
+syntax and artifact values for the call; temporary rendering is caller-owned
+and released after the finding is copied. Forward type dependencies are
+retried before a type alias is settled.

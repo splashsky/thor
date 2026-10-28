@@ -848,6 +848,35 @@ check_report_bad_convention :: proc(state: ^Check_State, span: source.Span, writ
 	return state.error == .None
 }
 
+// Checks a resolved map key at its map type span. Unresolved keys retain
+// their ordinary name-resolution diagnostics.
+@(private="package")
+check_resolved_map_key :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax.Node_ID, node: syntax.Node) {
+	kids: [8]syntax.Node_ID
+	count := check_children(nodes, id, kids[:])
+	if count < 0 { return }
+	parameters: syntax.Node_ID
+	for i in 0..<count {
+		child, ok := check_at(nodes, kids[i])
+		if ok && child.kind == .Type_Parameters { parameters = kids[i]; break }
+	}
+	key: [2]syntax.Node_ID
+	if parameters == 0 || check_children(nodes, parameters, key[:]) != 1 { return }
+	arena: mem.Dynamic_Arena
+	mem.dynamic_arena_init(&arena, state.allocator, state.allocator)
+	defer mem.dynamic_arena_destroy(&arena)
+	scratch := mem.dynamic_arena_allocator(&arena)
+	resolved, err := resolve_type(state.artifact, state.scope, state.snapshot, nodes, key[0], state.description, scratch)
+	if err == .Artifact_Failure { state.error = .Artifact_Failure; return }
+	if err != .None || resolved.pattern == 0 || resolved.spec != 0 { return }
+	valid, key_error := semantic.is_map_key_type(state.artifact, resolved.pattern)
+	if key_error != .None { return }
+	if valid { return }
+	spelling, ok := semantic.render_deref_type(state.artifact, resolved.pattern, state.description, scratch)
+	if !ok { return }
+	_ = recovery_report_map_key(state, spelling, node.span)
+}
+
 // Validates every calling convention in one type subtree against
 // the reference vocabulary, reporting each unknown spelling at
 // its own token. Values already validate through procedure-type
@@ -933,6 +962,9 @@ check_type_conventions_depth :: proc(state: ^Check_State, nodes: []syntax.Node, 
 				}
 			}
 		}
+	}
+	if node.kind == .Map_Type {
+		check_resolved_map_key(state, nodes, id, node)
 	}
 	kids: [64]syntax.Node_ID
 	count := check_children(nodes, id, kids[:])

@@ -33985,6 +33985,210 @@
         "-json-errors"
       ],
       "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "map_key_slice_alias_reject",
+      "category": "type_checking",
+      "path": "cases/map_key_slice_alias_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Invalid type of a key for a map"
+    },
+    {
+      "id": "map_key_any_alias_reject",
+      "category": "type_checking",
+      "path": "cases/map_key_any_alias_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Invalid type of a key for a map"
+    },
+    {
+      "id": "map_key_variable_reject",
+      "category": "type_checking",
+      "path": "cases/map_key_variable_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Invalid type of a key for a map"
+    },
+    {
+      "id": "map_key_parameter_reject",
+      "category": "type_checking",
+      "path": "cases/map_key_parameter_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Invalid type of a key for a map"
+    },
+    {
+      "id": "map_key_local_reject",
+      "category": "type_checking",
+      "path": "cases/map_key_local_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Invalid type of a key for a map"
+    },
+    {
+      "id": "map_key_forward_reject",
+      "category": "type_checking",
+      "path": "cases/map_key_forward_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Invalid type of a key for a map"
+    },
+    {
+      "id": "map_key_forward_valid",
+      "category": "type_checking",
+      "path": "cases/map_key_forward_valid",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "map_key_distinct_reject",
+      "category": "type_checking",
+      "path": "cases/map_key_distinct_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Invalid type of a key for a map"
+    },
+    {
+      "id": "map_key_struct_reject",
+      "category": "type_checking",
+      "path": "cases/map_key_struct_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Invalid type of a key for a map"
+    },
+    {
+      "id": "map_key_union_reject",
+      "category": "type_checking",
+      "path": "cases/map_key_union_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Invalid type of a key for a map"
+    },
+    {
+      "id": "map_key_array_reject",
+      "category": "type_checking",
+      "path": "cases/map_key_array_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Invalid type of a key for a map"
+    },
+    {
+      "id": "map_key_field_reject",
+      "category": "type_checking",
+      "path": "cases/map_key_field_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Invalid type of a key for a map"
+    },
+    {
+      "id": "map_key_nested_value_reject",
+      "category": "type_checking",
+      "path": "cases/map_key_nested_value_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Invalid type of a key for a map"
+    },
+    {
+      "id": "map_key_nested_key_reject",
+      "category": "type_checking",
+      "path": "cases/map_key_nested_key_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Invalid type of a key for a map"
+    },
+    {
+      "id": "map_key_multiple_reject",
+      "category": "type_checking",
+      "path": "cases/map_key_multiple_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Invalid type of a key for a map"
+    },
+    {
+      "id": "map_key_array_valid",
+      "category": "type_checking",
+      "path": "cases/map_key_array_valid",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "map_key_procedure_valid",
+      "category": "type_checking",
+      "path": "cases/map_key_procedure_valid",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "map_key_pointer_valid",
+      "category": "type_checking",
+      "path": "cases/map_key_pointer_valid",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "map_key_union_valid",
+      "category": "type_checking",
+      "path": "cases/map_key_union_valid",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
     }
   ]
 }
