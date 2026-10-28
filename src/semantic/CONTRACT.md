@@ -834,3 +834,11 @@ scratch allocator; it lives through diagnostic consumption and the caller owns
 its release. The calls retain no input and use ordinary artifact, allocation,
 and buffer errors.
 Generic specialization must check the substituted type before using the policy.
+
+`is_any_int_parameter_type` borrows an artifact and answers whether a valid
+resolved type is an integer or enum after unwrapping aliases and distinct
+bindings. Invalid handles fail without a diagnostic. It allocates and retains
+nothing. `artifact_mark_parameter_any_int` records that validated policy on a
+variable symbol. The artifact owns the flag, `symbol_info` returns it, and
+publication makes it immutable; changing its type or kind cannot invalidate
+the recorded policy. Both procedures use the ordinary artifact error rules.

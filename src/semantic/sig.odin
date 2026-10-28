@@ -345,3 +345,14 @@ report_no_capture :: proc(state: ^name_check_state, span: source.Span, pointer_l
 	append_message(state, diagnostic.Message{"SEM017", .Error, span, message, nil, notes, "Remove the prefix from this parameter."})
 	return drained(state)
 }
+
+// Answers whether a resolved parameter type is an integer or enum, including
+// transparent aliases and distinct wrappers.
+@(require_results)
+is_any_int_parameter_type :: proc(artifact: Artifact, parameter: Type_ID) -> (bool, Error) {
+	base, base_ok := unwrap_distinct(artifact, parameter)
+	if !base_ok { return false, .Invalid_Type }
+	info, info_error := type_info(artifact, base)
+	if info_error != .None { return false, info_error }
+	return info.kind == .Integer || info.kind == .Enum, .None
+}
