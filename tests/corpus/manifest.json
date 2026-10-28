@@ -32204,6 +32204,72 @@
         "-json-errors"
       ],
       "diagnostic_contains": "Ambiguous procedure group call"
+    },
+    {
+      "id": "any_int_bad_procedure",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_bad_procedure",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_bad_procedure_named_args",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_bad_procedure_named_args",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_bad_procedure_named_type",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_bad_procedure_named_type",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_bad_procedure_distinct",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_bad_procedure_distinct",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_bad_bitset",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_bad_bitset",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_bad_bitset_range",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_bad_bitset_range",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
     }
   ]
 }

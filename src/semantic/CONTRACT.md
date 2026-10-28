@@ -862,3 +862,6 @@ including when nested in a composite type.
 
 `render_group_signature` includes the `#any_int` policy on each annotated
 parameter when rendering overload candidates.
+
+The `#any_int` diagnostic renders anonymous procedure and bit-set types
+structurally when no nominal spelling exists.

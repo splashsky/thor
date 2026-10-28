@@ -368,6 +368,9 @@ check_any_int_parameter :: proc(artifact: Artifact, parameter, specialization: T
 	if type_error != .None { return 0, type_error }
 	if valid { return 0, .None }
 	spelling := cast_goal_spelling(artifact, parameter, description, scratch)
+	if spelling == "the operand type" {
+		if rendered, rendered_ok := render_deref_type(artifact, parameter, description, scratch); rendered_ok { spelling = rendered }
+	}
 	if specialization != 0 {
 		specialized := cast_goal_spelling(artifact, specialization, description, scratch)
 		combined, combined_ok := compose_message(&state, spelling, "/", specialized)

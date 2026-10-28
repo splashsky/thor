@@ -1,0 +1,4 @@
+package main
+P :: proc(int)
+f :: proc(#any_int x: P) {}
+main :: proc() {}
