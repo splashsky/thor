@@ -34737,6 +34737,212 @@
         "-json-errors"
       ],
       "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "map_zero_array_int",
+      "category": "type_checking",
+      "path": "cases/map_zero_array_int",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Invalid type of a key for a map"
+    },
+    {
+      "id": "map_zero_array_string",
+      "category": "type_checking",
+      "path": "cases/map_zero_array_string",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Invalid type of a key for a map"
+    },
+    {
+      "id": "map_zero_array_proc",
+      "category": "type_checking",
+      "path": "cases/map_zero_array_proc",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Invalid type of a key for a map"
+    },
+    {
+      "id": "map_zero_nested_array",
+      "category": "type_checking",
+      "path": "cases/map_zero_nested_array",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Invalid type of a key for a map"
+    },
+    {
+      "id": "map_zero_nested_proc",
+      "category": "type_checking",
+      "path": "cases/map_zero_nested_proc",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Invalid type of a key for a map"
+    },
+    {
+      "id": "map_zero_struct_named",
+      "category": "type_checking",
+      "path": "cases/map_zero_struct_named",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Invalid type of a key for a map"
+    },
+    {
+      "id": "map_zero_struct_fields",
+      "category": "type_checking",
+      "path": "cases/map_zero_struct_fields",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Invalid type of a key for a map"
+    },
+    {
+      "id": "map_zero_union",
+      "category": "type_checking",
+      "path": "cases/map_zero_union",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Invalid type of a key for a map"
+    },
+    {
+      "id": "map_zero_union_named",
+      "category": "type_checking",
+      "path": "cases/map_zero_union_named",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Invalid type of a key for a map"
+    },
+    {
+      "id": "map_zero_nonzero_struct",
+      "category": "type_checking",
+      "path": "cases/map_zero_nonzero_struct",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "map_zero_nonempty_union",
+      "category": "type_checking",
+      "path": "cases/map_zero_nonempty_union",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "map_zero_pointer_key",
+      "category": "type_checking",
+      "path": "cases/map_zero_pointer_key",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "map_zero_unresolved_key",
+      "category": "type_checking",
+      "path": "cases/map_zero_unresolved_key",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Invalid type of a key for a map"
+    },
+    {
+      "id": "map_zero_unresolved_pointer",
+      "category": "type_checking",
+      "path": "cases/map_zero_unresolved_pointer",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Invalid type of a key for a map"
+    },
+    {
+      "id": "map_zero_unresolved_nested",
+      "category": "type_checking",
+      "path": "cases/map_zero_unresolved_nested",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Invalid type of a key for a map"
+    },
+    {
+      "id": "map_zero_unresolved_negative",
+      "category": "type_checking",
+      "path": "cases/map_zero_unresolved_negative",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Invalid type of a key for a map"
+    },
+    {
+      "id": "map_zero_unresolved_division",
+      "category": "type_checking",
+      "path": "cases/map_zero_unresolved_division",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Invalid type of a key for a map"
+    },
+    {
+      "id": "map_zero_any_int_unresolved",
+      "category": "type_checking",
+      "path": "cases/map_zero_any_int_unresolved",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Invalid type of a key for a map"
+    },
+    {
+      "id": "map_zero_any_int_named",
+      "category": "type_checking",
+      "path": "cases/map_zero_any_int_named",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Invalid type of a key for a map"
     }
   ]
 }

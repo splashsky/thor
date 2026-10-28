@@ -1512,7 +1512,9 @@ render_member_depth :: proc(artifact: Artifact, id: Type_ID, description: target
 		at += copy(out[at:], value)
 		return string(out[:at]), true
 	case .Struct, .Distinct, .Enum, .Proc:
-		return render_member_nominal(artifact, canonical, scratch)
+		if nominal, nominal_ok := render_member_nominal(artifact, canonical, scratch); nominal_ok { return nominal, true }
+		if info.kind == .Proc { return render_proc_source(artifact, info, scratch) }
+		return "", false
 	case .Union:
 		return render_member_union(artifact, info, description, scratch, depth)
 	case .Poly:
@@ -1607,9 +1609,6 @@ render_member_union :: proc(artifact: Artifact, info: Type_Info, description: ta
 		}
 		variants[count] = spelling
 		count += 1
-	}
-	if count == 0 {
-		return "", false
 	}
 	need := len("union {") + len("}")
 	for i in 0..<count {

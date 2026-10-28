@@ -73,3 +73,7 @@ checking. Forward map keys now retry even when the map value is unresolved,
 including local and signature types. Settled failed declarations now retain
 their type-use diagnostics, including pointer suppression and multiple uses.
 Result checking after an invalid result type retains separate diagnostic gaps.
+
+Map keys now reject structurally zero-sized arrays and aggregates, including
+zero counts around unresolved elements. Empty unions and procedure elements
+render in map-key diagnostics. Nested unresolved map recovery remains open.

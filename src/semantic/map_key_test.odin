@@ -61,3 +61,35 @@ failed_type_name_reports_span_and_buffer_exhaustion :: proc(t: ^testing.T) {
 	_, exhausted := check_failed_type_name("Key", span, messages[:0], labels[:], text[:])
 	testing.expect_value(t, exhausted, Error.Exhausted)
 }
+
+@(test)
+map_keys_reject_structural_zero_size :: proc(t: ^testing.T) {
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	scope, _ := artifact_scope(artifact, 0, .Block)
+	integer, _ := artifact_integer(artifact, true, 0)
+	zero_array, _ := artifact_array(artifact, integer, 0)
+	nested_array, _ := artifact_array(artifact, zero_array, 3)
+	empty_scope, _ := artifact_scope(artifact, scope, .Block)
+	empty_struct, _ := artifact_struct(artifact, empty_scope)
+	empty_union_scope, _ := artifact_scope(artifact, scope, .Block)
+	empty_union, _ := artifact_union(artifact, empty_union_scope)
+	zero_scope, _ := artifact_scope(artifact, scope, .Block)
+	_, _ = artifact_symbol(artifact, "a", zero_scope, .Variable, zero_array, false, {})
+	zero_struct, _ := artifact_struct(artifact, zero_scope)
+	mixed_scope, _ := artifact_scope(artifact, scope, .Block)
+	_, _ = artifact_symbol(artifact, "a", mixed_scope, .Variable, zero_array, false, {})
+	_, _ = artifact_symbol(artifact, "b", mixed_scope, .Variable, integer, false, {})
+	mixed_struct, _ := artifact_struct(artifact, mixed_scope)
+	for id in ([?]Type_ID{zero_array, nested_array, empty_struct, empty_union, zero_struct}) {
+		valid, err := is_map_key_type(artifact, id)
+		testing.expect_value(t, err, Error.None)
+		testing.expect(t, !valid, "zero-sized key is invalid")
+	}
+	valid, err := is_map_key_type(artifact, mixed_struct)
+	testing.expect_value(t, err, Error.None)
+	testing.expect(t, valid, "a nonzero field makes the aggregate nonzero")
+	text, ok := render_deref_type(artifact, empty_union, test_description(), context.allocator)
+	testing.expect(t, ok, "empty union renders")
+	if ok { testing.expect_value(t, text, "union {}") }
+}

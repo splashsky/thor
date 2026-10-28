@@ -1141,3 +1141,7 @@ Map recovery distinguishes a settled declaration with no type from a value
 used as a type. It reports the former at its type-use span, except for the
 immediate target of a pointer, and preserves the declaration's own finding.
 Recovery borrows the artifact and syntax for the call and retains no storage.
+
+Map-key recovery checks zero array counts even when their element type is
+unresolved, using the ordinary constant-count checker and retaining its
+findings. Invalid counts continue with the recovered zero count.

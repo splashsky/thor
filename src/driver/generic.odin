@@ -1659,6 +1659,21 @@ recovery_map_key :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax.N
 	case .Pointer_Type, .Multi_Pointer_Type, .Procedure_Type: return true, true
 	case .Slice_Type, .Dynamic_Array_Type, .Map_Type: return false, true
 	case .Array_Type, .Parenthesized_Expression, .Type_Region:
+		if node.kind == .Array_Type {
+			kids: [8]syntax.Node_ID
+			count := check_children(nodes, id, kids[:])
+			if count < 0 { return false, false }
+			for i in 0..<count {
+				child, child_ok := check_at(nodes, kids[i])
+				if !child_ok || child.kind != .Type_Parameters { continue }
+				bounds: [2]syntax.Node_ID
+				if check_children(nodes, kids[i], bounds[:]) != 1 { return false, false }
+				amount, known_count := recovery_count(state, nodes, bounds[0], scratch)
+				if !known_count { return false, false }
+				if amount == 0 { return false, true }
+				break
+			}
+		}
 		kids: [8]syntax.Node_ID
 		count := check_children(nodes, id, kids[:])
 		if count < 0 { return false, false }

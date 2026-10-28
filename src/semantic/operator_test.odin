@@ -1639,8 +1639,9 @@ members_reject_unrenderable_spellings :: proc(t: ^testing.T) {
 	if !testing.expect_value(t, anon_error, Error.None) || anon == 0 {
 		return
 	}
-	_, proc_ok := render_member_type(artifact, add, operator_description(), scratch)
-	testing.expect_value(t, proc_ok, false)
+	proc_text, proc_ok := render_member_type(artifact, add, operator_description(), scratch)
+	testing.expect_value(t, proc_ok, true)
+	testing.expect_value(t, proc_text, "proc(i32) -> i32")
 	empty, empty_error := artifact_type(artifact, .Void)
 	if !testing.expect_value(t, empty_error, Error.None) {
 		return

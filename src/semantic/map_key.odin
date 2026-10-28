@@ -8,7 +8,11 @@ import "../source"
 is_map_key_type :: proc(artifact: Artifact, key: Type_ID) -> (bool, Error) {
 	data, data_error := artifact_data(artifact)
 	if data_error != .None { return false, data_error }
-	return map_key_type_rec(artifact, data, key, 0)
+	valid, key_error := map_key_type_rec(artifact, data, key, 0)
+	if key_error != .None || !valid { return valid, key_error }
+	zero, zero_error := map_key_zero_size(artifact, data, key, 0)
+	if zero_error != .None { return false, zero_error }
+	return !zero, .None
 }
 
 @(private="package", require_results)
@@ -37,6 +41,38 @@ map_key_type_rec :: proc(artifact: Artifact, data: ^Artifact_Data, key: Type_ID,
 		return false, .Invalid_Type
 	}
 	return false, .Invalid_Type
+}
+
+// Detects structural zero sizes without relying on host layout. Nonempty
+// unions carry a discriminator; nonzero primitive and pointer extents are
+// established by the target contract.
+@(private="package", require_results)
+map_key_zero_size :: proc(artifact: Artifact, data: ^Artifact_Data, key: Type_ID, depth: int) -> (bool, Error) {
+	if depth > 64 { return false, .Too_Large }
+	canonical, identity_error := type_identity(artifact, key)
+	if identity_error != .None { return false, identity_error }
+	info, info_error := type_info(artifact, canonical)
+	if info_error != .None { return false, info_error }
+	#partial switch info.kind {
+	case .Distinct:
+		return map_key_zero_size(artifact, data, info.elem_a, depth + 1)
+	case .Array:
+		if info.count == 0 { return true, .None }
+		return map_key_zero_size(artifact, data, info.elem_a, depth + 1)
+	case .Struct:
+		for member in data.symbols {
+			if member.scope != info.members || member.kind != .Variable { continue }
+			zero, err := map_key_zero_size(artifact, data, member.type, depth + 1)
+			if err != .None || !zero { return zero, err }
+		}
+		return true, .None
+	case .Union:
+		for member in data.symbols {
+			if member.scope == info.members && member.kind == .Variable && member_name(data, member) == "" { return false, .None }
+		}
+		return true, .None
+	}
+	return false, .None
 }
 
 // Reports an invalid map key at the whole map type span.
