@@ -1158,3 +1158,8 @@ value. Assignment targets computed as constants are immutable; value and
 operator findings remain independent. Type-valued assignment operands retain
 their spelling for semantic checking. The walk borrows syntax and artifact
 values for the call and retains no scratch storage.
+
+Array and slice literal entries use caller-allocated, declaration-local scratch
+sized to their syntax. The scratch arena grows with the expression and is
+destroyed after the declaration; allocation failure is reported as capacity
+failure. Element checks preserve source order and retain no scratch storage.

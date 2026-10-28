@@ -35570,6 +35570,68 @@
         "-json-errors"
       ],
       "diagnostic_contains": "out of bounds"
+    },
+    {
+      "id": "array_wide_constant_16",
+      "category": "constant_checking",
+      "path": "cases/array_wide_constant_16",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "array_wide_constant_65",
+      "category": "constant_checking",
+      "path": "cases/array_wide_constant_65",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "array_wide_constant_128",
+      "category": "constant_checking",
+      "path": "cases/array_wide_constant_128",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "array_wide_runtime_bad",
+      "category": "constant_checking",
+      "path": "cases/array_wide_runtime_bad",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert"
+    },
+    {
+      "id": "array_wide_keyed_constant",
+      "category": "constant_checking",
+      "path": "cases/array_wide_keyed_constant",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "array_wide_keyed_duplicate",
+      "category": "composite_checking",
+      "path": "cases/array_wide_keyed_duplicate",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Duplicate"
     }
   ]
 }

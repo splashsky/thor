@@ -3755,21 +3755,11 @@ check_type_alias :: proc(state: ^Check_State, index: int, root: syntax.Node_ID, 
 @(private="package")
 check_one :: proc(state: ^Check_State, index: int) -> Check_Step {
 	decl := state.decls[index]
-	// Checker scratch is a declaration-local arena. Constant folding
-	// keeps `big` temporaries on the scratch it is given and frees
-	// them before returning (every semantic entry point pins
-	// `context.allocator` to scratch), so alloc/free stay consistent
-	// inside. Nothing the checkers answer references scratch:
-	// operands are artifact IDs, rendered text lands in the wire
-	// buffers, and retained constants are pool-copied. The arena
-	// keeps constant-folding temporaries off the shared heap. The
-	// buffer lives on the stack and is sized for a deep declaration;
-	// a declaration that still exhausts it fails closed as a capacity
-	// error instead of corrupting anything.
-	scratch_buf: [CHECK_SCRATCH_BYTES]u8
-	scratch_arena: mem.Arena
-	mem.arena_init(&scratch_arena, scratch_buf[:])
-	scratch := mem.arena_allocator(&scratch_arena)
+	// Declaration-local scratch grows with the checked expression.
+	scratch_arena: mem.Dynamic_Arena
+	mem.dynamic_arena_init(&scratch_arena, state.allocator, state.allocator)
+	defer mem.dynamic_arena_destroy(&scratch_arena)
+	scratch := mem.dynamic_arena_allocator(&scratch_arena)
 	decl_scratch := scratch
 	// Non-variable foreign declarations take the foreign path:
 	// signatures resolve their procedure type with no body walk,

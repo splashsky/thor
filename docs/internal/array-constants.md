@@ -22,3 +22,7 @@ Untyped scalar constant assignment wording and division-expression error spans
 still differ in some cases.
 Distinct array literals and indexing work through a 70-level type chain.
 Compile-time assertion evaluation for this case remains open.
+
+Array literals with more than 64 positional or keyed entries are checked;
+constant declarations no longer exhaust a fixed scratch buffer on modest
+number of elements. Tests cover wide literals and invalid trailing elements.

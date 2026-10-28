@@ -1202,19 +1202,22 @@ check_bit_set_range_entry :: proc(state: ^Check_State, nodes: []syntax.Node, id:
 // matching the structure-literal tail.
 @(private="package")
 check_array_composite :: proc(state: ^Check_State, node: syntax.Node, nodes: []syntax.Node, kids: [2]syntax.Node_ID, type_id: semantic.Type_ID, elem: semantic.Type_ID, count: u64, fixed: bool, scratch: mem.Allocator) -> Check_Value {
-	elements: [64]syntax.Node_ID
-	element_count := check_children(nodes, kids[1], elements[:])
-	if element_count < 0 {
+	element_count := 0
+	for item in nodes { if item.parent == kids[1] { element_count += 1 } }
+	elements := make([]syntax.Node_ID, element_count, scratch)
+	constant_elements := make([]semantic.Array_Constant_Element, element_count, scratch)
+	seen := make([]Designator_Index, element_count, scratch)
+	if element_count > 0 && (elements == nil || constant_elements == nil || seen == nil) {
+		state.error = .Capacity
 		return {ok = false}
 	}
+	if check_children(nodes, kids[1], elements) != element_count { return {ok = false} }
 	failed := false
-	constant_elements: [64]semantic.Array_Constant_Element
 	constant_count := 0
 	all_constant := fixed && (element_count > 0 || count == 0)
 	positional_count := 0
 	mode_keyed := false
 	entries_seen := false
-	seen: [64]Designator_Index
 	seen_count := 0
 	for i := 0; i < element_count; i += 1 {
 		entry, entry_ok := check_at(nodes, elements[i])
