@@ -770,3 +770,11 @@ and bitwise operations retain their operand-specific diagnostics. Cast
 notes borrow scratch for the caller-defined diagnostic lifetime; failures
 propagate through existing error results. No type or conversion operation
 performs I/O or establishes liveness roots.
+
+`check_no_alias_parameter` borrows an artifact-owned resolved type and caller
+message buffers for one call. It follows transparent aliases and distinct
+wrappers and accepts pointers, multi-pointers, raw pointers, cstrings, and
+procedure types. Other valid types, including unresolved type variables,
+produce one SEM017 error at the caller-supplied parameter-token span. Invalid
+handles fail without a source diagnostic; exhausted diagnostic buffers report
+the ordinary capacity error. No storage is retained or allocated.

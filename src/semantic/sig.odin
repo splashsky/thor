@@ -237,3 +237,19 @@ emit_default_numeric :: proc(state: ^name_check_state, span: source.Span, spelli
 	}
 	append_message(state, diagnostic.Message{"SEM017", .Error, span, head, nil, notes, "Give the default a value the binding type can represent."})
 }
+
+// Checks the resolved type of one parameter carrying #no_alias.
+// The caller supplies the declaration's first-token span.
+@(require_results)
+check_no_alias_parameter :: proc(artifact: Artifact, parameter: Type_ID, span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	base, base_ok := unwrap_distinct(artifact, parameter)
+	if !base_ok { return 0, .Invalid_Type }
+	info, info_error := type_info(artifact, base)
+	if info_error != .None { return 0, info_error }
+	if info.kind == .Pointer || info.kind == .Multi_Pointer || info.kind == .Raw_Pointer || info.kind == .CString || info.kind == .Proc {
+		return 0, .None
+	}
+	append_message(&state, diagnostic.Message{"SEM017", .Error, span, "'#no_alias' can only be applied to pointer-like type parameters", nil, nil, "Use a pointer-like parameter type or remove the prefix."})
+	return drained(&state)
+}
