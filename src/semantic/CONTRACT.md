@@ -1001,3 +1001,15 @@ text, retains no source storage, and remains valid after source destruction.
 The caller destroys it. Invalid handles and allocators and allocation failures
 return errors with no fork; partially allocated storage is released. It performs
 no I/O and is deterministic for the same source and allocator behavior.
+
+A group call may mark a bare compound argument with `is_composite` and its
+written spelling. For every concrete member, `composite_fits` must then have
+one entry per supplied argument; entries for other arguments are ignored.
+The caller checks each literal against that member's bound goal in isolation
+and supplies whether it succeeded. Binding and ordinary conversion failures
+rank first, then contextual success and ordinary conversion score. The selected
+member is returned to the caller, which must recheck its literals and publish
+their findings and values. Group diagnostics render the written literal as
+untyped. Missing outcome entries return Invalid_Value without a finding.
+Borrowed slices and strings live only for the call, which uses caller scratch
+and retains no input storage. The operation is deterministic and performs no I/O.

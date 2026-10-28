@@ -79,3 +79,7 @@ Additional overload probes show that a literal fit can outrank a difference
 between two otherwise successful ordinary numeric conversions. This differs
 from cases where one ordinary argument fails conversion, so a single flat
 score for literal and ordinary arguments is insufficient.
+
+The semantic group matcher now accepts per-candidate literal outcomes and
+ranks them separately from ordinary conversion failures and scores. Driver
+trial isolation and selected-candidate rechecking remain to be connected.

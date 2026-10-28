@@ -41,6 +41,8 @@ Call_Argument :: struct {
 	invalid_text: string,
 	// A nil literal has no operand and converts using the nil rules.
 	is_nil: bool,
+	// A bare compound literal awaits contextual checking by each group member.
+	is_composite: bool,
 }
 
 // Calls a procedure type with positional and named arguments. Missing
@@ -369,6 +371,8 @@ Call_Group_Member :: struct {
 	location:  string,
 	params:    []string,
 	generic:   Group_Generic,
+	// For each argument, whether its contextual literal checked cleanly.
+	composite_fits: []bool,
 }
 
 // Calls a procedure group, resolving the unique best overload. A
@@ -401,6 +405,13 @@ Call_Group_Member :: struct {
 @(require_results)
 check_call_group :: proc(artifact: Artifact, name: string, members: []Call_Group_Member, args: []Call_Argument, span, name_span: source.Span, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (result: Operand, winner: Type_ID, generic: int, diagnostics: int, error: Error) {
 	state := name_check_state{messages = messages, labels = labels, text = text}
+	has_composite := false
+	for arg in args { if arg.is_composite { has_composite = true; break } }
+	if has_composite {
+		for member in members {
+			if member.proc_type != 0 && len(member.composite_fits) != len(args) { return {}, 0, -1, 0, .Invalid_Value }
+		}
+	}
 	if len(members) == 0 {
 		emit_no_match_multi(&state, name_span, name, members, args, description, scratch, artifact)
 		return {}, 0, -1, drained(&state)
@@ -413,7 +424,7 @@ check_call_group :: proc(artifact: Artifact, name: string, members: []Call_Group
 		if info.kind != .Proc {
 			return {}, members[0].proc_type, -1, state.diagnostics, .Invalid_Symbol
 		}
-		outcome := match_call_arguments(artifact, info, name, args, span, members[0].params, description, scratch, &state)
+		outcome := match_call_arguments(artifact, info, name, args, span, members[0].params, description, scratch, &state, members[0].composite_fits)
 		if outcome.blocked != 0 || outcome.hard != 0 || outcome.close != 0 {
 			return {}, members[0].proc_type, -1, drained(&state)
 		}
@@ -436,7 +447,7 @@ check_call_group :: proc(artifact: Artifact, name: string, members: []Call_Group
 		if info.kind != .Proc {
 			return {}, 0, -1, state.diagnostics, .Invalid_Symbol
 		}
-		trials[i] = trial_call_arguments(artifact, info, name, args, span, description, scratch, &state)
+		trials[i] = trial_call_arguments(artifact, info, name, args, span, description, scratch, &state, member.composite_fits)
 	}
 	generic_clean := -1
 	generic_failed := 0
@@ -514,12 +525,12 @@ check_call_group :: proc(artifact: Artifact, name: string, members: []Call_Group
 	if winner_error != .None {
 		return {}, 0, -1, state.diagnostics, winner_error
 	}
-	_ = match_call_arguments(artifact, winner_info, name, args, span, members[best].params, description, scratch, &state)
+	_ = match_call_arguments(artifact, winner_info, name, args, span, members[best].params, description, scratch, &state, members[best].composite_fits)
 	return {}, members[best].proc_type, -1, drained(&state)
 }
 
-// Orders trial outcomes lexicographically: fewer hard failures win,
-// then fewer close failures, then the lower conversion score.
+// Orders trial outcomes by ordinary hard and close failures, then
+// contextual literal failures, then the ordinary conversion score.
 @(private="package", require_results)
 compare_trials :: proc "contextless" (a, b: Match_Result) -> int {
 	if a.hard != b.hard {
@@ -527,6 +538,9 @@ compare_trials :: proc "contextless" (a, b: Match_Result) -> int {
 	}
 	if a.close != b.close {
 		return -1 if a.close < b.close else 1
+	}
+	if a.composite_failed != b.composite_failed {
+		return -1 if a.composite_failed < b.composite_failed else 1
 	}
 	if a.score != b.score {
 		return -1 if a.score < b.score else 1
@@ -540,8 +554,9 @@ compare_trials :: proc "contextless" (a, b: Match_Result) -> int {
 // goals, diagnosed with the legacy shape), and hard failures (every
 // other failed conversion). Clean means no failures of any kind;
 // groups eliminate blocked candidates first, then rank survivors by
-// (hard, close, score).
+// (hard, close, contextual failures, score).
 Match_Result :: struct {
+	composite_failed: int,
 	score:   int,
 	close:   int,
 	hard:    int,
@@ -565,7 +580,7 @@ Arg_Match :: enum {
 // counts. Scores prefer exact types, then same-domain conversion,
 // then cross-domain conversion, with defaulted parameters penalized.
 @(private="package", require_results)
-match_call_arguments :: proc(artifact: Artifact, info: Type_Info, name: string, args: []Call_Argument, span: source.Span, param_spellings: []string, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> Match_Result {
+match_call_arguments :: proc(artifact: Artifact, info: Type_Info, name: string, args: []Call_Argument, span: source.Span, param_spellings: []string, description: target.Description, scratch: mem.Allocator, state: ^name_check_state, composite_fits: []bool = nil) -> Match_Result {
 	data, data_error := artifact_data(artifact)
 	if data_error != .None {
 		return Match_Result{blocked = 1}
@@ -657,6 +672,11 @@ match_call_arguments :: proc(artifact: Artifact, info: Type_Info, name: string, 
 		if sibling_suppressed(siblings, args[bound[i]].span, bound[i]) {
 			continue
 		}
+		if args[bound[i]].is_composite {
+			if bound[i] >= len(composite_fits) { outcome.blocked += 1; continue }
+			if !composite_fits[bound[i]] { outcome.composite_failed += 1 }
+			continue
+		}
 		if len(args[bound[i]].invalid_text) > 0 {
 			emit_invalid_type_arg(state, args[bound[i]].span, args[bound[i]].invalid_text)
 			outcome.hard += 1
@@ -699,12 +719,12 @@ match_call_arguments :: proc(artifact: Artifact, info: Type_Info, name: string, 
 // match is clean, and clean matches never emit, so a clean winner
 // needs no second pass.
 @(private="package", require_results)
-trial_call_arguments :: proc(artifact: Artifact, info: Type_Info, name: string, args: []Call_Argument, span: source.Span, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> Match_Result {
+trial_call_arguments :: proc(artifact: Artifact, info: Type_Info, name: string, args: []Call_Argument, span: source.Span, description: target.Description, scratch: mem.Allocator, state: ^name_check_state, composite_fits: []bool = nil) -> Match_Result {
 	saved_diagnostics := state.diagnostics
 	saved_labels := state.labels_used
 	saved_text := state.text_used
 	saved_exhausted := state.exhausted
-	outcome := match_call_arguments(artifact, info, name, args, span, nil, description, scratch, state)
+	outcome := match_call_arguments(artifact, info, name, args, span, nil, description, scratch, state, composite_fits)
 	if outcome.blocked != 0 || outcome.close != 0 || outcome.hard != 0 {
 		state.diagnostics = saved_diagnostics
 		state.labels_used = saved_labels
@@ -2033,13 +2053,16 @@ group_param_tryable :: proc(artifact: Artifact, param: Type_ID) -> bool {
 // failing the whole diagnostic.
 @(private="package", require_results)
 compose_arg_bullet :: proc(state: ^name_check_state, artifact: Artifact, arg: Call_Argument, description: target.Description, scratch: mem.Allocator) -> (string, bool) {
-	side, side_error := classify(artifact, arg.value, description)
-	if side_error != .None {
-		return "", true
-	}
-	type_text := domain_name(side)
-	if side.type != 0 {
-		type_text = call_goal_spelling("", artifact, side.type, description, scratch)
+	type_text := ""
+	if arg.is_composite {
+		text_ok: bool
+		type_text, text_ok = compose_message(state, arg.spelling, " (untyped)", "")
+		if !text_ok { return "", false }
+	} else {
+		side, side_error := classify(artifact, arg.value, description)
+		if side_error != .None { return "", true }
+		type_text = domain_name(side)
+		if side.type != 0 { type_text = call_goal_spelling("", artifact, side.type, description, scratch) }
 	}
 	head := "\t • "
 	middle := ""
