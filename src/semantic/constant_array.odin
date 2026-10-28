@@ -17,7 +17,7 @@ Array_Constant_Record :: struct {
 @(private="package", require_results)
 array_constant_base :: proc "contextless" (artifact: Artifact, id: Type_ID) -> (Type_ID, bool) {
 	current := id
-	for _ in 0..=64 {
+	for {
 		canonical, err := type_identity(artifact, current)
 		if err != .None { return 0, false }
 		info, info_error := type_info(artifact, canonical)
@@ -25,7 +25,6 @@ array_constant_base :: proc "contextless" (artifact: Artifact, id: Type_ID) -> (
 		if info.kind != .Distinct { return canonical, true }
 		current = info.elem_a
 	}
-	return 0, false
 }
 
 // Copies explicit elements into the artifact; absent indices stay absent.

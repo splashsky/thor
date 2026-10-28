@@ -35549,6 +35549,27 @@
       "flags": [
         "-json-errors"
       ]
+    },
+    {
+      "id": "distinct_array_deep_clean",
+      "category": "constant_checking",
+      "path": "cases/distinct_array_deep_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "distinct_array_deep_bounds",
+      "category": "constant_checking",
+      "path": "cases/distinct_array_deep_bounds",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "out of bounds"
     }
   ]
 }

@@ -945,3 +945,7 @@ Indexing a distinct fixed-array value follows distinct and alias bindings to
 the array shape for element types and bounds, while retaining the operand's
 nominal type for other checks. This traversal borrows the artifact and does
 not allocate or retain storage.
+
+Array constant construction, lookup, and publication follow distinct and
+alias chains without a fixed nesting limit; type references are acyclic by
+construction. The existing artifact ownership and error rules apply.

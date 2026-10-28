@@ -20,5 +20,5 @@ command-path differences.
 
 Untyped scalar constant assignment wording and division-expression error spans
 still differ in some cases.
-A 70-level distinct array type chain is accepted by the reference but still
-fails in the candidate; deep type-chain handling remains open.
+Distinct array literals and indexing work through a 70-level type chain.
+Compile-time assertion evaluation for this case remains open.

@@ -99,3 +99,24 @@ nested_array_constants_validate_publication :: proc(t: ^testing.T) {
 	data.array_constants[1].start = 0
 	testing.expect_value(t, publish_artifact(artifact), Error.Dangling_Reference)
 }
+
+@(test)
+array_constants_support_deep_distinct_types :: proc(t: ^testing.T) {
+	artifact, err := create_artifact(context.allocator)
+	testing.expect_value(t, err, Error.None)
+	defer destroy_artifact(&artifact)
+	integer, _ := artifact_integer(artifact, true, 0)
+	array, _ := artifact_array(artifact, integer, 1)
+	for _ in 0..<70 {
+		array, err = artifact_distinct(artifact, array)
+		testing.expect_value(t, err, Error.None)
+	}
+	one, _ := artifact_constant_integer(artifact, integer, "1")
+	constant, make_error := artifact_constant_array(artifact, array, []Array_Constant_Element{{0, one}})
+	testing.expect_value(t, make_error, Error.None)
+	value, found, get_error := array_constant_element(artifact, constant, 0)
+	testing.expect_value(t, get_error, Error.None)
+	testing.expect(t, found, "deeply wrapped array element found")
+	testing.expect_value(t, value, one)
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
