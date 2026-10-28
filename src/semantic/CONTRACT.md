@@ -1032,3 +1032,10 @@ Distinct parameter goals render their nominal names in call diagnostics.
 
 Computed boolean conversion diagnostics suggest a zero literal only when
 the constant result is false and the destination is an integer type.
+
+`composite_fields` follows alias and distinct chains to the underlying struct
+without a depth limit. It returns fields in declaration order and the full count
+even when the caller buffer is shorter. Non-structs return `is_struct=false`.
+It borrows the artifact and output for the call, allocates and retains nothing,
+and reports invalid type references. Returned names follow the artifact’s
+existing borrowed-name lifetime. It is deterministic and performs no I/O.

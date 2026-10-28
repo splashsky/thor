@@ -37291,6 +37291,82 @@
       "flags": [
         "-json-errors"
       ]
+    },
+    {
+      "id": "distinct_struct_literal_valid",
+      "category": "composite_checking",
+      "path": "cases/distinct_struct_literal_valid",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "distinct_struct_literal_bad",
+      "category": "composite_checking",
+      "path": "cases/distinct_struct_literal_bad",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value"
+    },
+    {
+      "id": "distinct_struct_literal_unknown",
+      "category": "composite_checking",
+      "path": "cases/distinct_struct_literal_unknown",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Unknown field"
+    },
+    {
+      "id": "distinct_struct_literal_few",
+      "category": "composite_checking",
+      "path": "cases/distinct_struct_literal_few",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Too few values"
+    },
+    {
+      "id": "distinct_struct_literal_extra",
+      "category": "composite_checking",
+      "path": "cases/distinct_struct_literal_extra",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Too many values"
+    },
+    {
+      "id": "distinct_struct_literal_nominal",
+      "category": "composite_checking",
+      "path": "cases/distinct_struct_literal_nominal",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot assign value"
+    },
+    {
+      "id": "distinct_struct_literal_nested_bad",
+      "category": "composite_checking",
+      "path": "cases/distinct_struct_literal_nested_bad",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value"
     }
   ]
 }

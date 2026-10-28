@@ -1224,3 +1224,6 @@ report the dynamic-literal policy diagnostic when `dynamic-literals` is absent.
 Empty maps remain valid and all entries still check after a policy violation.
 Feature words are per source file, borrowed only while checking; this does not
 discharge the literal’s allocation and runtime-effect obligations.
+
+Struct literal field checks follow distinct and alias chains while the result
+keeps the written nominal type for subsequent checking.

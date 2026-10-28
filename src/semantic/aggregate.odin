@@ -1885,17 +1885,17 @@ composite_fields :: proc(artifact: Artifact, aggregate: Type_ID, out: []Composit
 	if aggregate == 0 {
 		return 0, false, .None
 	}
-	canonical, canonical_error := type_identity(artifact, aggregate)
-	if canonical_error != .None {
-		return 0, false, canonical_error
+	current := aggregate
+	info: Type_Info
+	for {
+		canonical, canonical_error := type_identity(artifact, current)
+		if canonical_error != .None { return 0, false, canonical_error }
+		info, canonical_error = type_info(artifact, canonical)
+		if canonical_error != .None { return 0, false, canonical_error }
+		if info.kind != .Distinct { break }
+		current = info.elem_a
 	}
-	info, info_error := type_info(artifact, canonical)
-	if info_error != .None {
-		return 0, false, info_error
-	}
-	if info.kind != .Struct {
-		return 0, false, .None
-	}
+	if info.kind != .Struct { return 0, false, .None }
 	data, data_error := artifact_data(artifact)
 	if data_error != .None {
 		return 0, false, data_error

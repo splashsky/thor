@@ -98,3 +98,6 @@ replay the selected candidate, including generic literal inference.
 Map literal checking now observes the file-level dynamic-literals feature.
 Nonempty maps report the disabled policy while still checking entries; empty
 maps remain accepted. Other dynamic literal kinds and their effects remain open.
+
+Distinct struct literals now resolve and check their underlying fields while
+retaining the nominal result type. Contextual overload integration remains open.
