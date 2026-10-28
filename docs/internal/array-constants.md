@@ -43,3 +43,7 @@ contexts need further checking.
 Bare nested array and slice elements now check against their element goals,
 including keyed entries and distinct array types. Other bare-literal contexts
 remain separate work.
+
+Bare array and slice literals also check in typed file and local declarations,
+identifier assignments, and return positions. Other assignment targets and
+call-argument contexts remain separate work.

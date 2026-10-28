@@ -1190,3 +1190,8 @@ Bare array and slice literals used as composite elements are checked against
 their explicit element goal, including distinct and alias wrappers. Nested
 values and diagnostics follow the same rules as headed literals. Syntax and
 scratch are borrowed only for the call; results belong to the semantic artifact.
+
+Bare array and slice literals in typed declarations, identifier assignments,
+and return positions use the corresponding declared, target, or result type as
+the element-checking goal. Each value is checked with its own goal and retains
+no borrowed syntax or scratch after the call.

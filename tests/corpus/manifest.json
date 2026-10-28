@@ -36487,6 +36487,158 @@
       "flags": [
         "-json-errors"
       ]
+    },
+    {
+      "id": "bare_file_array_bad",
+      "category": "constant_checking",
+      "path": "cases/bare_file_array_bad",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value"
+    },
+    {
+      "id": "bare_file_array_const_bad",
+      "category": "constant_checking",
+      "path": "cases/bare_file_array_const_bad",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "not a compile-time known constant"
+    },
+    {
+      "id": "bare_file_array_const_bounds",
+      "category": "constant_checking",
+      "path": "cases/bare_file_array_const_bounds",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "out of bounds"
+    },
+    {
+      "id": "bare_file_array_nil",
+      "category": "constant_checking",
+      "path": "cases/bare_file_array_nil",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "bare_local_array_bad",
+      "category": "constant_checking",
+      "path": "cases/bare_local_array_bad",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value"
+    },
+    {
+      "id": "bare_local_array_const_bad",
+      "category": "constant_checking",
+      "path": "cases/bare_local_array_const_bad",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "not a compile-time known constant"
+    },
+    {
+      "id": "bare_local_array_const_short",
+      "category": "constant_checking",
+      "path": "cases/bare_local_array_const_short",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected 3 values"
+    },
+    {
+      "id": "bare_local_array_slice_bad",
+      "category": "constant_checking",
+      "path": "cases/bare_local_array_slice_bad",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value"
+    },
+    {
+      "id": "bare_local_array_distinct_bad",
+      "category": "constant_checking",
+      "path": "cases/bare_local_array_distinct_bad",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value"
+    },
+    {
+      "id": "bare_assign_array_bad",
+      "category": "constant_checking",
+      "path": "cases/bare_assign_array_bad",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value"
+    },
+    {
+      "id": "bare_assign_array_multi_bad",
+      "category": "constant_checking",
+      "path": "cases/bare_assign_array_multi_bad",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value"
+    },
+    {
+      "id": "bare_return_array_bad",
+      "category": "constant_checking",
+      "path": "cases/bare_return_array_bad",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value"
+    },
+    {
+      "id": "bare_return_array_multi_bad",
+      "category": "constant_checking",
+      "path": "cases/bare_return_array_multi_bad",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value"
+    },
+    {
+      "id": "bare_return_array_good",
+      "category": "constant_checking",
+      "path": "cases/bare_return_array_good",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
     }
   ]
 }

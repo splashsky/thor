@@ -2881,7 +2881,7 @@ body_check_local :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax
 			// variables order; anything else keeps full visibility.
 			saved_const := state.const_eval
 			state.const_eval = is_const
-			value := check_eval(state, value_kids[i], walker.scratch)
+			value := check_array_element_goal(state, active, value_kids[i], declared, walker.scratch)
 			state.const_eval = saved_const
 			if state.error != .None {
 				return
@@ -3417,7 +3417,17 @@ body_check_assign :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 	evaluated: [BODY_KIDS]Check_Value
 	evaluated_spans: [BODY_KIDS]source.Span
 	for i := 0; i < value_count; i += 1 {
-		value := check_eval(state, value_kids[i], walker.scratch)
+		assign_goal: semantic.Type_ID
+		if value_count == target_count {
+			if target_node, target_ok := check_at(active, target_kids[i]); target_ok && target_node.kind == .Identifier_Expression {
+				if target_text, target_text_ok := check_node_text(state, target_node); target_text_ok && len(target_text) > 0 && target_text != "_" {
+					if found, lookup_error := semantic.lookup_name(state.artifact, walker.scope, target_text); lookup_error == .None && found != 0 {
+						if symbol_type, type_error := semantic.symbol_type(state.artifact, found); type_error == .None { assign_goal = symbol_type }
+					}
+				}
+			}
+		}
+		value := check_array_element_goal(state, active, value_kids[i], assign_goal, walker.scratch)
 		if state.error != .None {
 			return
 		}
@@ -6921,7 +6931,9 @@ body_check_return :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 	evaluated: [BODY_KIDS]Check_Value
 	evaluated_spans: [BODY_KIDS]source.Span
 	for i := 0; i < value_count; i += 1 {
-		value := check_eval(state, values[i], walker.scratch)
+		return_goal: semantic.Type_ID
+		if value_count == walker.results.count && i < walker.results.count { return_goal = walker.results.types[i] }
+		value := check_array_element_goal(state, active, values[i], return_goal, walker.scratch)
 		if state.error != .None {
 			return
 		}

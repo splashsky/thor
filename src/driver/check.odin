@@ -3959,7 +3959,7 @@ check_one :: proc(state: ^Check_State, index: int) -> Check_Step {
 			return alias_status
 		}
 	}
-	value := check_eval(state, root, scratch)
+	value := check_array_element_goal(state, state.active, root, declared, scratch)
 	if state.error != .None {
 		return .Skipped
 	}
