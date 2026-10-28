@@ -6,7 +6,7 @@ import "../lexer"
 @(private="package")
 Loop_Frame :: struct {
 	operator, initializer, first_separator, condition, second_separator, post, iteration: int,
-	in_operator, iteration_start, do_operator, do_start, body_start: int,
+	in_operator, iteration_start, do_operator, do_start: int,
 }
 
 @(private="package", require_results)
@@ -64,14 +64,6 @@ loop_body_start :: proc(data: ^Expression_Data, frame: ^Expression_Frame, snapsh
 		l.do_start = data.position
 		l.do_operator = expression_node(data, .Operator, data.position, data.position + 1)
 		data.position += 1
-		l.body_start = data.position
-		anchor_token := frame.start
-		if l.operator != 0 {anchor_token = int(data.nodes[l.operator - 1].node.tokens.start)}
-		anchor, _ := source.locate(snapshot, data.tokens[anchor_token].span.start)
-		body, _ := source.locate(snapshot, data.tokens[data.position].span.start)
-		if anchor.line != body.line {
-			expression_message(data, "PAR059", "A loop's 'do' body must start on the same line as 'for'.", "Move the statement to that line, or use a body in braces.")
-		}
 		data.returned = 0
 		if expression_peek(data) == .EOF || expression_peek(data) == .Close_Brace {
 			expression_message(data, "PAR060", "A 'do' body needs a statement.", "Write one non-empty statement after 'do'.")
@@ -106,14 +98,13 @@ loop_after_condition :: proc(data: ^Expression_Data, frame: ^Expression_Frame, s
 }
 
 @(private="package", require_results)
-loop_body_node :: proc(data: ^Expression_Data, frame: ^Expression_Frame) -> int {
+loop_body_node :: proc(data: ^Expression_Data, frame: ^Expression_Frame, snapshot: source.Snapshot) -> int {
 	l := &frame.loop
 	body := data.returned
 	if l.do_operator != 0 {
-		target := statement_policy_target(data, body)
-		if target != 0 && (data.nodes[target - 1].node.kind == .Block_Statement || data.nodes[target - 1].node.kind == .Empty_Statement) {
-			expression_message(data, "PAR060", "A 'do' body needs one non-empty statement rather than a block.", "Remove 'do' before a block, or write a statement after it.", l.body_start)
-		}
+		anchor := frame.start
+		if l.operator != 0 { anchor = int(data.nodes[l.operator - 1].node.tokens.start) }
+		validate_do_statement(data, statement_policy_target(data, body), anchor, "for", snapshot)
 		children := [?]int{l.do_operator, body}
 		body = expression_node(data, .Do_Body, l.do_start, data.position, children[:])
 	}
@@ -170,7 +161,7 @@ expression_loop_phase :: proc(data: ^Expression_Data, frame: ^Expression_Frame, 
 		loop_body_start(data, frame, snapshot)
 		return true
 	case .Loop_Body:
-		body := loop_body_node(data, frame)
+		body := loop_body_node(data, frame, snapshot)
 		children := [?]int{l.operator, l.initializer, l.first_separator, l.condition, l.second_separator, l.post, l.iteration, body}
 		node := expression_node(data, .Range_For_Statement if l.iteration != 0 else .For_Statement, frame.start, data.position, children[:])
 		expression_finish(data, node)

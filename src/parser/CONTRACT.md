@@ -508,7 +508,12 @@ construction preserves braced/'do' roles and existing findings. A 'do' body is
 anchored to the actual 'for' token's line, independently of multiline arguments.
 Foreign file placement checks the unroll body, including 'do'. Loop/conditional
 'do' validation follows explicit wrapper targets so checking directives cannot
-hide blocks or empty statements from body constraints. Direct foreign-item,
+hide blocks or empty statements from body constraints. Block findings use the
+unwrapped block's complete single-line span, or a point at its opening brace
+for multiline blocks; empty-statement findings use the unwrapped statement span.
+Line findings are emitted after parsing the target, name the enclosing conditional,
+else, or loop, and point at the target's first token (the assignment operator for
+an assignment). Direct foreign-item,
 attribute, checking-policy, and defer constraints remain separate. Checking policies
 can attach to unroll loops, while '#reverse' cannot. Label/value/type/header forms
 that do not enter this production retain their existing opaque obligations.

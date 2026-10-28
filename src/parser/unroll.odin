@@ -148,7 +148,7 @@ expression_unroll_phase :: proc(data: ^Expression_Data, frame: ^Expression_Frame
 		unroll_body_start(data, frame, snapshot)
 		return true
 	case .Unroll_Body:
-		body := loop_body_node(data, frame)
+		body := loop_body_node(data, frame, snapshot)
 		children := [?]int{u.hash, u.name, u.arguments, frame.loop.operator, u.bindings, u.in_operator, u.input, body}
 		expression_finish(data, expression_node(data, .Unroll_For_Statement, frame.start, data.position, children[:]))
 		return true

@@ -77,12 +77,7 @@ conditional_body_start :: proc(data: ^Expression_Data, frame: ^Expression_Frame,
 		data.position += 1
 		anchor := int(data.nodes[c.else_operator - 1].node.tokens.start) if alternative else frame.start
 		if !alternative && c.condition != 0 {anchor = int(data.nodes[c.condition - 1].node.tokens.start)}
-		c.anchor = data.position
-		body_position, _ := source.locate(snapshot, data.tokens[data.position].span.start)
-		anchor_position, _ := source.locate(snapshot, data.tokens[anchor].span.start)
-		if body_position.line != anchor_position.line {
-			expression_message(data, "PAR059", "A 'do' body must start on the same line as its condition or 'else'.", "Move the statement to that line, or use a body in braces.")
-		}
+		c.anchor = anchor
 		if expression_peek(data) == .EOF || expression_peek(data) == .Close_Brace {
 			expression_message(data, "PAR060", "A 'do' body needs a statement.", "Write one non-empty statement after 'do'.")
 			data.returned = 0
@@ -99,18 +94,56 @@ conditional_body_start :: proc(data: ^Expression_Data, frame: ^Expression_Frame,
 	}
 }
 
+// Checks the unwrapped statement after its own parsing has completed, so
+// wrapper diagnostics retain source order and blocks take their full span.
+@(private="package")
+validate_do_statement :: proc(data: ^Expression_Data, target, anchor: int, body_context: string, snapshot: source.Snapshot) {
+	if target == 0 { return }
+	node := data.nodes[target - 1].node
+	at := int(node.tokens.start)
+	if node.kind == .Block_Statement {
+		expression_message(data, "PAR060", "Syntax Error: Expected a normal statement rather than a block statement", "Remove 'do' before the block.", at)
+		span := node.span
+		start, _ := source.locate(snapshot, span.start)
+		end, _ := source.locate(snapshot, span.end)
+		if start.line != end.line { span.end = span.start }
+		data.messages[data.result.diagnostic_count - 1].primary = span
+		return
+	}
+	if node.kind == .Empty_Statement {
+		expression_message(data, "PAR060", "Syntax Error: Expected a non-empty statement", "Write a statement after 'do'.", at)
+		return
+	}
+	body, _ := source.locate(snapshot, data.tokens[at].span.start)
+	parent, _ := source.locate(snapshot, data.tokens[anchor].span.start)
+	if body.line == parent.line { return }
+	// Assignment parsing consumes its left-hand expressions before the
+	// reference locates the body at the assignment operator.
+	if node.kind == .Assignment_Statement {
+		left := data.nodes[target - 1].first
+		operator := data.nodes[left - 1].next if left != 0 else 0
+		if operator != 0 && data.nodes[operator - 1].node.kind == .Operator {
+			at = int(data.nodes[operator - 1].node.tokens.start)
+		}
+	}
+	message := "Syntax Error: The body of a 'do' must be on the same line as the if statement"
+	switch body_context {
+	case "when": message = "Syntax Error: The body of a 'do' must be on the same line as then when statement"
+	case "else": message = "Syntax Error: The body of a 'do' must be on the same line as 'else'"
+	case "for": message = "Syntax Error: The body of a 'do' must be on the same line as the for statement"
+	}
+	expression_message(data, "PAR059", message, "Move the statement to that line, or use a body in braces.", at)
+}
+
 @(private="package", require_results)
-conditional_body_result :: proc(data: ^Expression_Data, frame: ^Expression_Frame) -> int {
+conditional_body_result :: proc(data: ^Expression_Data, frame: ^Expression_Frame, snapshot: source.Snapshot, alternative: bool) -> int {
 	c := &frame.conditional
 	child := data.returned
 	if c.do_operator == 0 {return child}
-	target := statement_policy_target(data, child)
-	if target != 0 {
-		kind := data.nodes[target - 1].node.kind
-		if kind == .Block_Statement || kind == .Empty_Statement {
-			expression_message(data, "PAR060", "A 'do' body needs one non-empty statement rather than a block.", "Remove 'do' before a block, or write a statement after it.", c.anchor)
-		}
-	}
+	body_context := "if"
+	if c.is_when { body_context = "when" }
+	if alternative { body_context = "else" }
+	validate_do_statement(data, statement_policy_target(data, child), c.anchor, body_context, snapshot)
 	children := [?]int{c.do_operator, child}
 	return expression_node(data, .Do_Body, c.do_start, data.position, children[:])
 }
@@ -154,7 +187,7 @@ expression_conditional_phase :: proc(data: ^Expression_Data, frame: ^Expression_
 		conditional_body_start(data, frame, snapshot, false)
 		return true
 	case .Conditional_Then:
-		c.then_branch = conditional_body_result(data, frame)
+		c.then_branch = conditional_body_result(data, frame, snapshot, false)
 		if data.position + 1 < data.end && data.tokens[data.position].synthetic && data.tokens[data.position + 1].kind == .Kw_Else {data.position += 1}
 		if expression_peek(data) == .Kw_Else {
 			c.else_operator = expression_node(data, .Operator, data.position, data.position + 1)
@@ -165,7 +198,7 @@ expression_conditional_phase :: proc(data: ^Expression_Data, frame: ^Expression_
 		}
 		return true
 	case .Conditional_Else:
-		conditional_complete(data, frame, conditional_body_result(data, frame))
+		conditional_complete(data, frame, conditional_body_result(data, frame, snapshot, true))
 		return true
 	}
 	return false

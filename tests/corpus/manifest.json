@@ -29386,6 +29386,519 @@
       "flags": [
         "-json-errors"
       ]
+    },
+    {
+      "id": "do_diagnostic_if_block",
+      "category": "do_rejection",
+      "path": "cases/do_diagnostic_if_block",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Syntax Error: Expected a normal statement rather than a block statement",
+      "diagnostic_position": {
+        "offset": 57,
+        "line": 4,
+        "column": 13
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "do_diagnostic_for_block",
+      "category": "do_rejection",
+      "path": "cases/do_diagnostic_for_block",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Syntax Error: Expected a normal statement rather than a block statement",
+      "diagnostic_position": {
+        "offset": 58,
+        "line": 4,
+        "column": 14
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "do_diagnostic_when_block",
+      "category": "do_rejection",
+      "path": "cases/do_diagnostic_when_block",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Syntax Error: Expected a normal statement rather than a block statement",
+      "diagnostic_position": {
+        "offset": 59,
+        "line": 4,
+        "column": 15
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "do_diagnostic_else_block",
+      "category": "do_rejection",
+      "path": "cases/do_diagnostic_else_block",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Syntax Error: Expected a normal statement rather than a block statement",
+      "diagnostic_position": {
+        "offset": 66,
+        "line": 4,
+        "column": 22
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "do_diagnostic_checked_block",
+      "category": "do_rejection",
+      "path": "cases/do_diagnostic_checked_block",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Syntax Error: Expected a normal statement rather than a block statement",
+      "diagnostic_position": {
+        "offset": 71,
+        "line": 4,
+        "column": 27
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "do_diagnostic_nested_checked",
+      "category": "do_rejection",
+      "path": "cases/do_diagnostic_nested_checked",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Syntax Error: Expected a normal statement rather than a block statement",
+      "diagnostic_position": {
+        "offset": 84,
+        "line": 4,
+        "column": 40
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "do_diagnostic_if_empty",
+      "category": "do_rejection",
+      "path": "cases/do_diagnostic_if_empty",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Syntax Error: Expected a non-empty statement",
+      "diagnostic_position": {
+        "offset": 57,
+        "line": 4,
+        "column": 13
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "do_diagnostic_for_empty",
+      "category": "do_rejection",
+      "path": "cases/do_diagnostic_for_empty",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Syntax Error: Expected a non-empty statement",
+      "diagnostic_position": {
+        "offset": 58,
+        "line": 4,
+        "column": 14
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "do_diagnostic_when_empty",
+      "category": "do_rejection",
+      "path": "cases/do_diagnostic_when_empty",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Syntax Error: Expected a non-empty statement",
+      "diagnostic_position": {
+        "offset": 59,
+        "line": 4,
+        "column": 15
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "do_diagnostic_if_newline_blank",
+      "category": "do_rejection",
+      "path": "cases/do_diagnostic_if_newline_blank",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Syntax Error: The body of a 'do' must be on the same line as the if statement",
+      "diagnostic_position": {
+        "offset": 59,
+        "line": 5,
+        "column": 3
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "do_diagnostic_for_newline_blank",
+      "category": "do_rejection",
+      "path": "cases/do_diagnostic_for_newline_blank",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Syntax Error: The body of a 'do' must be on the same line as the for statement",
+      "diagnostic_position": {
+        "offset": 60,
+        "line": 5,
+        "column": 3
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "do_diagnostic_if_newline_decl",
+      "category": "do_rejection",
+      "path": "cases/do_diagnostic_if_newline_decl",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Syntax Error: The body of a 'do' must be on the same line as the if statement",
+      "diagnostic_position": {
+        "offset": 57,
+        "line": 5,
+        "column": 1
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "do_diagnostic_if_newline_call",
+      "category": "do_rejection",
+      "path": "cases/do_diagnostic_if_newline_call",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Syntax Error: The body of a 'do' must be on the same line as the if statement",
+      "diagnostic_position": {
+        "offset": 57,
+        "line": 5,
+        "column": 1
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "do_diagnostic_if_newline_return",
+      "category": "do_rejection",
+      "path": "cases/do_diagnostic_if_newline_return",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Syntax Error: The body of a 'do' must be on the same line as the if statement",
+      "diagnostic_position": {
+        "offset": 57,
+        "line": 5,
+        "column": 1
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "do_diagnostic_if_newline_block",
+      "category": "do_rejection",
+      "path": "cases/do_diagnostic_if_newline_block",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Syntax Error: Expected a normal statement rather than a block statement",
+      "diagnostic_position": {
+        "offset": 57,
+        "line": 5,
+        "column": 1
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "do_diagnostic_if_newline_empty",
+      "category": "do_rejection",
+      "path": "cases/do_diagnostic_if_newline_empty",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Syntax Error: Expected a non-empty statement",
+      "diagnostic_position": {
+        "offset": 57,
+        "line": 5,
+        "column": 1
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "do_diagnostic_when_newline_call",
+      "category": "do_rejection",
+      "path": "cases/do_diagnostic_when_newline_call",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Syntax Error: The body of a 'do' must be on the same line as then when statement",
+      "diagnostic_position": {
+        "offset": 59,
+        "line": 5,
+        "column": 1
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "do_diagnostic_else_newline_call",
+      "category": "do_rejection",
+      "path": "cases/do_diagnostic_else_newline_call",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Syntax Error: The body of a 'do' must be on the same line as 'else'",
+      "diagnostic_position": {
+        "offset": 66,
+        "line": 5,
+        "column": 1
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "do_diagnostic_for_newline_call",
+      "category": "do_rejection",
+      "path": "cases/do_diagnostic_for_newline_call",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Syntax Error: The body of a 'do' must be on the same line as the for statement",
+      "diagnostic_position": {
+        "offset": 58,
+        "line": 5,
+        "column": 1
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "do_diagnostic_if_multiline_condition",
+      "category": "do_rejection",
+      "path": "cases/do_diagnostic_if_multiline_condition",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Syntax Error: The body of a 'do' must be on the same line as the if statement",
+      "diagnostic_position": {
+        "offset": 60,
+        "line": 5,
+        "column": 10
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "do_diagnostic_when_multiline_condition",
+      "category": "do_rejection",
+      "path": "cases/do_diagnostic_when_multiline_condition",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Syntax Error: The body of a 'do' must be on the same line as then when statement",
+      "diagnostic_position": {
+        "offset": 62,
+        "line": 5,
+        "column": 10
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "do_diagnostic_for_multiline_condition",
+      "category": "do_rejection",
+      "path": "cases/do_diagnostic_for_multiline_condition",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Syntax Error: The body of a 'do' must be on the same line as the for statement",
+      "diagnostic_position": {
+        "offset": 61,
+        "line": 5,
+        "column": 10
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "do_diagnostic_unroll_block",
+      "category": "do_rejection",
+      "path": "cases/do_diagnostic_unroll_block",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Syntax Error: Expected a normal statement rather than a block statement",
+      "diagnostic_position": {
+        "offset": 72,
+        "line": 4,
+        "column": 28
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "do_diagnostic_multiline_block",
+      "category": "do_rejection",
+      "path": "cases/do_diagnostic_multiline_block",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Syntax Error: Expected a normal statement rather than a block statement",
+      "diagnostic_position": {
+        "offset": 57,
+        "line": 4,
+        "column": 13
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "do_diagnostic_when_else_newline",
+      "category": "do_rejection",
+      "path": "cases/do_diagnostic_when_else_newline",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Syntax Error: The body of a 'do' must be on the same line as 'else'",
+      "diagnostic_position": {
+        "offset": 68,
+        "line": 5,
+        "column": 1
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "do_diagnostic_unroll_newline",
+      "category": "do_rejection",
+      "path": "cases/do_diagnostic_unroll_newline",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Syntax Error: The body of a 'do' must be on the same line as the for statement",
+      "diagnostic_position": {
+        "offset": 74,
+        "line": 5,
+        "column": 3
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "do_diagnostic_if_valid",
+      "category": "do_acceptance",
+      "path": "cases/do_diagnostic_if_valid",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "do_diagnostic_for_valid",
+      "category": "do_acceptance",
+      "path": "cases/do_diagnostic_for_valid",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "do_diagnostic_if_newline_index_assign",
+      "category": "do_rejection",
+      "path": "cases/do_diagnostic_if_newline_index_assign",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Syntax Error: The body of a 'do' must be on the same line as the if statement",
+      "diagnostic_position": {
+        "offset": 62,
+        "line": 5,
+        "column": 6
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "do_diagnostic_if_newline_multi_assign",
+      "category": "do_rejection",
+      "path": "cases/do_diagnostic_if_newline_multi_assign",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Syntax Error: The body of a 'do' must be on the same line as the if statement",
+      "diagnostic_position": {
+        "offset": 62,
+        "line": 5,
+        "column": 6
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "do_diagnostic_if_newline_field_assign",
+      "category": "do_rejection",
+      "path": "cases/do_diagnostic_if_newline_field_assign",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Syntax Error: The body of a 'do' must be on the same line as the if statement",
+      "diagnostic_position": {
+        "offset": 65,
+        "line": 5,
+        "column": 9
+      },
+      "diagnostic_severity": "error"
     }
   ]
 }
