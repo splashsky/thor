@@ -279,15 +279,18 @@ check_assign :: proc(artifact: Artifact, targets: []Assign_Target, values: []Dec
 		if targets[i].type == 0 {
 			return state.diagnostics, .Unresolved
 		}
-		if !targets[i].mutable {
+		if !targets[i].mutable && op == .None && !values[i].poisoned {
 			emit_immutable(&state, targets[i].span, targets[i].name)
-			continue
 		}
 		if sibling_suppressed(siblings, values[i].span, i) {
 			continue
 		}
 		if len(values[i].invalid_text) > 0 {
-			emit_invalid_type_assign(&state, values[i].span, values[i].invalid_text)
+			if op == .None {
+				emit_invalid_type_assign(&state, values[i].span, values[i].invalid_text)
+			} else {
+				emit_compound_type_value(&state, values[i].span, values[i].invalid_text)
+			}
 			note_sibling_failure(&siblings, values[i].span, i)
 			continue
 		}
@@ -316,8 +319,12 @@ check_assign :: proc(artifact: Artifact, targets: []Assign_Target, values: []Dec
 			}
 			continue
 		}
+		before := state.diagnostics
 		if compound_error := check_compound_value(artifact, data, goal, assign_goal_spelling(artifact, goal, targets[i].type_spelling, description, scratch), side, values[i], targets[i].name, targets[i].span, op, op_span, description, scratch, &state); compound_error != .None {
 			return state.diagnostics, compound_error
+		}
+		if !targets[i].mutable && state.diagnostics == before {
+			emit_immutable(&state, targets[i].span, targets[i].name)
 		}
 	}
 	return drained(&state)
@@ -669,6 +676,18 @@ check_compound_value :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Typ
 	if !compound_domain_ok(info.kind, op) {
 		emit_compound_domain(state, op_span, op)
 		return .None
+	}
+	if info.kind == .Integer && (op == .Quo || op == .Rem) && side.has_text {
+		order, compare_error := const_cmp(side.text, "0", scratch)
+		if compare_error != .None { return compare_error }
+		if order == 0 {
+			if op == .Quo {
+				emit_division_by_zero(state, value.span)
+			} else {
+				append_message(state, diagnostic.Message{"SEM009", .Error, value.span, "Division by zero through '%' not allowed", nil, nil, "Use a nonzero divisor."})
+			}
+			return .None
+		}
 	}
 	if info.kind == .String {
 		emit_nonconstant_concat(state, op_span, false)
@@ -1332,6 +1351,13 @@ emit_invalid_type_assign :: proc(state: ^name_check_state, span: source.Span, re
 		state.exhausted = true
 		return
 	}
+	append_message(state, diagnostic.Message{"SEM016", .Error, span, message, nil, nil, "Use a value instead of a type."})
+}
+
+@(private="package")
+emit_compound_type_value :: proc(state: ^name_check_state, span: source.Span, spelling: string) {
+	message, ok := compose_message(state, "'", spelling, "' is not an expression but a type, in this context it is ambiguous")
+	if !ok { state.exhausted = true; return }
 	append_message(state, diagnostic.Message{"SEM016", .Error, span, message, nil, nil, "Use a value instead of a type."})
 }
 

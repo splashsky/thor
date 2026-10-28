@@ -6,11 +6,19 @@ sparse keyed, nested, scalar-converted, and variable-index cases have focused
 reference comparisons. Array constants now make the existing `#unroll` array
 case pass.
 
-Empty nonzero-length literals, distinct-array literal construction, aggregate
-equality and arithmetic, constant structs, slicing, further error cascades,
+Distinct fixed-array literals now check entries and preserve constant values
+through nominal wrappers and aliases. Constant array elements reject assignment;
+plain conversion and compound zero-divisor findings remain separate.
+
+Empty nonzero-length literals, aggregate equality and arithmetic, constant structs, slicing, further error cascades,
 and compile-time assertion checking
 remain open. In particular, assertions inside unrolled bodies are not yet
 checked against the reference; a successful simple unroll comparison does not
 prove those body diagnostics. Diagnostics for float-to-integer casts and
 integer overflow after a constant index still differ in formatting and span. The full frontend corpus still has broader grammar, semantic, and
 command-path differences.
+
+Untyped scalar constant assignment wording and division-expression error spans
+still differ in some cases.
+A 70-level distinct array type chain is accepted by the reference but still
+fails earlier in the candidate; deep type-chain handling remains open.

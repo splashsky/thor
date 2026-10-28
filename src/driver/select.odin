@@ -868,6 +868,19 @@ check_nonstruct_composite :: proc(state: ^Check_State, node: syntax.Node, kids: 
 		return check_any_composite(state, node, kids, canonical, scratch)
 	}
 	nodes := state.active
+	if info.kind == .Distinct {
+		current := canonical
+		for {
+			base, base_error := semantic.type_info(state.artifact, current)
+			if base_error != .None { state.error = .Artifact_Failure; return {ok = false} }
+			if base.kind == .Array {
+				return check_array_composite(state, node, nodes, kids, type_id, base.elem_a, base.count, true, scratch)
+			}
+			if base.kind != .Distinct { break }
+			current, base_error = semantic.type_identity(state.artifact, base.elem_a)
+			if base_error != .None { state.error = .Artifact_Failure; return {ok = false} }
+		}
+	}
 	#partial switch info.kind {
 	case .Array:
 		return check_array_composite(state, node, nodes, kids, type_id, info.elem_a, info.count, true, scratch)

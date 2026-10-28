@@ -932,3 +932,11 @@ constant elements, validates constant-array bounds even when runtime bounds
 checking is disabled, and reports variable or absent constant indices with
 notes owned by the supplied scratch allocator. These operations are deterministic
 and perform no I/O.
+For plain assignment, an immutable target reports at its own span and an
+independently invalid value is still checked; poisoned values retain their
+own findings. Compound assignment checks the operation first and reports an
+immutable target only when that check succeeds. Integer compound division
+and remainder reject a constant zero divisor at the value span. Type values
+in compound assignment report the expression/type ambiguity. These checks
+borrow their inputs and diagnostic buffers, retain no values, and use the
+caller-supplied scratch allocator for temporary conversion work.

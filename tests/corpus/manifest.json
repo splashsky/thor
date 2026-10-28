@@ -35182,6 +35182,373 @@
         "-json-errors"
       ],
       "diagnostic_contains": "Cannot index a constant 'A' with index 1"
+    },
+    {
+      "id": "distinct_array_constant_index",
+      "category": "constant_checking",
+      "path": "cases/distinct_array_constant_index",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "out of bounds"
+    },
+    {
+      "id": "distinct_array_constant_oob",
+      "category": "constant_checking",
+      "path": "cases/distinct_array_constant_oob",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "out of bounds"
+    },
+    {
+      "id": "distinct_array_constant_sparse",
+      "category": "constant_checking",
+      "path": "cases/distinct_array_constant_sparse",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot index a constant 'A' with index 1"
+    },
+    {
+      "id": "distinct_array_runtime_clean",
+      "category": "constant_checking",
+      "path": "cases/distinct_array_runtime_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "distinct_array_runtime_oob",
+      "category": "constant_checking",
+      "path": "cases/distinct_array_runtime_oob",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "out of bounds"
+    },
+    {
+      "id": "distinct_array_unroll",
+      "category": "constant_checking",
+      "path": "cases/distinct_array_unroll",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "distinct_array_short",
+      "category": "constant_checking",
+      "path": "cases/distinct_array_short",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected 2 values"
+    },
+    {
+      "id": "distinct_array_extra",
+      "category": "constant_checking",
+      "path": "cases/distinct_array_extra",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "out of bounds"
+    },
+    {
+      "id": "distinct_array_duplicate",
+      "category": "constant_checking",
+      "path": "cases/distinct_array_duplicate",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Duplicate field index"
+    },
+    {
+      "id": "distinct_array_nested_nominal",
+      "category": "constant_checking",
+      "path": "cases/distinct_array_nested_nominal",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "out of bounds"
+    },
+    {
+      "id": "distinct_array_alias",
+      "category": "constant_checking",
+      "path": "cases/distinct_array_alias",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "out of bounds"
+    },
+    {
+      "id": "distinct_array_nested_values",
+      "category": "constant_checking",
+      "path": "cases/distinct_array_nested_values",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "distinct_array_runtime_value",
+      "category": "constant_checking",
+      "path": "cases/distinct_array_runtime_value",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "array_constant_assign_plain",
+      "category": "constant_checking",
+      "path": "cases/array_constant_assign_plain",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot assign to 'A[0]'"
+    },
+    {
+      "id": "array_constant_assign_bad_value",
+      "category": "constant_checking",
+      "path": "cases/array_constant_assign_bad_value",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot assign to 'A[0]'"
+    },
+    {
+      "id": "array_constant_assign_nil",
+      "category": "constant_checking",
+      "path": "cases/array_constant_assign_nil",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot assign to 'A[0]'"
+    },
+    {
+      "id": "array_constant_assign_compound",
+      "category": "constant_checking",
+      "path": "cases/array_constant_assign_compound",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot assign to 'A[0]'"
+    },
+    {
+      "id": "array_constant_assign_compound_bad",
+      "category": "constant_checking",
+      "path": "cases/array_constant_assign_compound_bad",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value 'true'"
+    },
+    {
+      "id": "array_constant_assign_div_zero",
+      "category": "constant_checking",
+      "path": "cases/array_constant_assign_div_zero",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Division by zero not allowed"
+    },
+    {
+      "id": "array_constant_assign_rem_zero",
+      "category": "constant_checking",
+      "path": "cases/array_constant_assign_rem_zero",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Division by zero through '%' not allowed"
+    },
+    {
+      "id": "array_constant_assign_distinct",
+      "category": "constant_checking",
+      "path": "cases/array_constant_assign_distinct",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot assign to 'A[0]'"
+    },
+    {
+      "id": "array_constant_assign_distinct_bad",
+      "category": "constant_checking",
+      "path": "cases/array_constant_assign_distinct_bad",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot assign to 'A[0]'"
+    },
+    {
+      "id": "array_constant_assign_variable",
+      "category": "constant_checking",
+      "path": "cases/array_constant_assign_variable",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "array_constant_assign_multiple",
+      "category": "constant_checking",
+      "path": "cases/array_constant_assign_multiple",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot assign to 'A[0]'"
+    },
+    {
+      "id": "compound_integer_div_zero",
+      "category": "constant_checking",
+      "path": "cases/compound_integer_div_zero",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Division by zero not allowed"
+    },
+    {
+      "id": "compound_integer_rem_zero",
+      "category": "constant_checking",
+      "path": "cases/compound_integer_rem_zero",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Division by zero through '%' not allowed"
+    },
+    {
+      "id": "compound_float_zero",
+      "category": "constant_checking",
+      "path": "cases/compound_float_zero",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "compound_integer_float_zero",
+      "category": "constant_checking",
+      "path": "cases/compound_integer_float_zero",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Division by zero not allowed"
+    },
+    {
+      "id": "array_constant_assign_undeclared",
+      "category": "constant_checking",
+      "path": "cases/array_constant_assign_undeclared",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Undeclared name: Missing"
+    },
+    {
+      "id": "array_constant_assign_type",
+      "category": "constant_checking",
+      "path": "cases/array_constant_assign_type",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot assign 'int', a type"
+    },
+    {
+      "id": "array_constant_assign_compound_type",
+      "category": "constant_checking",
+      "path": "cases/array_constant_assign_compound_type",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "not an expression but a type"
+    },
+    {
+      "id": "assign_value_type",
+      "category": "constant_checking",
+      "path": "cases/assign_value_type",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot assign 'int', a type"
+    },
+    {
+      "id": "compound_value_type",
+      "category": "constant_checking",
+      "path": "cases/compound_value_type",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "not an expression but a type"
+    },
+    {
+      "id": "assign_blank_type",
+      "category": "constant_checking",
+      "path": "cases/assign_blank_type",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
     }
   ]
 }

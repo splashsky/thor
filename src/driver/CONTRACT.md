@@ -1152,3 +1152,9 @@ nested arrays. The declaration keeps the array's type with its constant ID;
 indexing uses the artifact's element lookup and preserves bounds findings.
 The artifact owns copied entries; temporary checks use caller-local scratch.
 Nonconstant entries do not become constant values.
+Distinct fixed-array literal heads use their underlying array shape for
+entry checks while preserving the written nominal type in the resulting
+value. Assignment targets computed as constants are immutable; value and
+operator findings remain independent. Type-valued assignment operands retain
+their spelling for semantic checking. The walk borrows syntax and artifact
+values for the call and retains no scratch storage.

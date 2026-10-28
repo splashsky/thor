@@ -3577,10 +3577,12 @@ body_check_assign :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 		if !spelling_ok {
 			return
 		}
-		targets[i] = semantic.Assign_Target{name = spelling, span = target.span, type = place.operand.type, mutable = true}
+		targets[i] = semantic.Assign_Target{name = spelling, span = target.span, type = place.operand.type, mutable = place.operand.constant == 0}
 	}
 	for i := 0; i < total; i += 1 {
-		declare_values[i] = semantic.Declare_Value{span = entry_spans[i], value = entries[i].operand, spelling = entries[i].spelling, folded = entries[i].folded, name = entries[i].name, poisoned = entries[i].poisoned, is_nil = entries[i].is_nil, invalid_text = entries[i].invalid_text, addressable = entries[i].addressable}
+		invalid_text := entries[i].invalid_text
+		if len(invalid_text) == 0 && entries[i].is_type { invalid_text = entries[i].spelling }
+		declare_values[i] = semantic.Declare_Value{span = entry_spans[i], value = entries[i].operand, spelling = entries[i].spelling, folded = entries[i].folded, name = entries[i].name, poisoned = entries[i].poisoned, is_nil = entries[i].is_nil, invalid_text = invalid_text, addressable = entries[i].addressable}
 	}
 	found, assign_error := semantic.check_assign(state.artifact, targets, declare_values, false, assign_op, op_node.span, node.span, state.description, walker.scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
 	if !body_fold_report(walker, found, assign_error) {
