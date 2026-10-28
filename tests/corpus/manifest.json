@@ -28622,6 +28622,770 @@
       "flags": [
         "-json-errors"
       ]
+    },
+    {
+      "id": "boolean_flow_compare_call_int",
+      "category": "type_rejection",
+      "path": "cases/boolean_flow_compare_call_int",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value 'a == a' to 'int' from 'untyped bool'",
+      "diagnostic_position": {
+        "offset": 56,
+        "line": 3,
+        "column": 23
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "boolean_flow_compare_call_float",
+      "category": "type_rejection",
+      "path": "cases/boolean_flow_compare_call_float",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value 'a == a' to 'f32' from 'untyped bool'",
+      "diagnostic_position": {
+        "offset": 56,
+        "line": 3,
+        "column": 23
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "boolean_flow_compare_declare_int",
+      "category": "type_rejection",
+      "path": "cases/boolean_flow_compare_declare_int",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value 'a == a' to 'int' from 'untyped bool'",
+      "diagnostic_position": {
+        "offset": 42,
+        "line": 2,
+        "column": 30
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "boolean_flow_compare_return_int",
+      "category": "type_rejection",
+      "path": "cases/boolean_flow_compare_return_int",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value 'a == a' to 'int' from 'untyped bool'",
+      "diagnostic_position": {
+        "offset": 47,
+        "line": 2,
+        "column": 35
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "boolean_flow_compare_return_float",
+      "category": "type_rejection",
+      "path": "cases/boolean_flow_compare_return_float",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value 'a == a' to 'f32' from 'untyped bool'",
+      "diagnostic_position": {
+        "offset": 47,
+        "line": 2,
+        "column": 35
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "boolean_flow_compare_array_int",
+      "category": "type_rejection",
+      "path": "cases/boolean_flow_compare_array_int",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value 'a == a' to 'int' from 'untyped bool'",
+      "diagnostic_position": {
+        "offset": 45,
+        "line": 2,
+        "column": 33
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "boolean_flow_compare_struct_int",
+      "category": "type_rejection",
+      "path": "cases/boolean_flow_compare_struct_int",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value 'a == a' to 'int' from 'untyped bool'",
+      "diagnostic_position": {
+        "offset": 62,
+        "line": 2,
+        "column": 50
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "boolean_flow_compare_cast_float",
+      "category": "type_rejection",
+      "path": "cases/boolean_flow_compare_cast_float",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot cast '(a == a)' as 'f32' from 'untyped bool'",
+      "diagnostic_position": {
+        "offset": 47,
+        "line": 2,
+        "column": 35
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "boolean_flow_compare_numeric",
+      "category": "type_rejection",
+      "path": "cases/boolean_flow_compare_numeric",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value '(a == a)' to 'int' from 'untyped bool'",
+      "diagnostic_position": {
+        "offset": 45,
+        "line": 2,
+        "column": 33
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "boolean_flow_compare_ordered",
+      "category": "type_rejection",
+      "path": "cases/boolean_flow_compare_ordered",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot compare expression. Operator '<' not defined between the types 'b8' and 'b8'.",
+      "diagnostic_position": {
+        "offset": 44,
+        "line": 2,
+        "column": 32
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "boolean_flow_not_call_int",
+      "category": "type_rejection",
+      "path": "cases/boolean_flow_not_call_int",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value '!a' to 'int' from 'untyped bool'",
+      "diagnostic_position": {
+        "offset": 56,
+        "line": 3,
+        "column": 23
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "boolean_flow_not_call_float",
+      "category": "type_rejection",
+      "path": "cases/boolean_flow_not_call_float",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value '!a' to 'f32' from 'untyped bool'",
+      "diagnostic_position": {
+        "offset": 56,
+        "line": 3,
+        "column": 23
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "boolean_flow_not_declare_int",
+      "category": "type_rejection",
+      "path": "cases/boolean_flow_not_declare_int",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value '!a' to 'int' from 'untyped bool'",
+      "diagnostic_position": {
+        "offset": 42,
+        "line": 2,
+        "column": 30
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "boolean_flow_not_return_int",
+      "category": "type_rejection",
+      "path": "cases/boolean_flow_not_return_int",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value '!a' to 'int' from 'untyped bool'",
+      "diagnostic_position": {
+        "offset": 47,
+        "line": 2,
+        "column": 35
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "boolean_flow_not_return_float",
+      "category": "type_rejection",
+      "path": "cases/boolean_flow_not_return_float",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value '!a' to 'f32' from 'untyped bool'",
+      "diagnostic_position": {
+        "offset": 47,
+        "line": 2,
+        "column": 35
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "boolean_flow_not_array_int",
+      "category": "type_rejection",
+      "path": "cases/boolean_flow_not_array_int",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value '!a' to 'int' from 'untyped bool'",
+      "diagnostic_position": {
+        "offset": 45,
+        "line": 2,
+        "column": 33
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "boolean_flow_not_struct_int",
+      "category": "type_rejection",
+      "path": "cases/boolean_flow_not_struct_int",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value '!a' to 'int' from 'untyped bool'",
+      "diagnostic_position": {
+        "offset": 62,
+        "line": 2,
+        "column": 50
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "boolean_flow_not_cast_float",
+      "category": "type_rejection",
+      "path": "cases/boolean_flow_not_cast_float",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot cast '(!a)' as 'f32' from 'untyped bool'",
+      "diagnostic_position": {
+        "offset": 47,
+        "line": 2,
+        "column": 35
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "boolean_flow_not_numeric",
+      "category": "type_rejection",
+      "path": "cases/boolean_flow_not_numeric",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value '(!a)' to 'int' from 'untyped bool'",
+      "diagnostic_position": {
+        "offset": 45,
+        "line": 2,
+        "column": 33
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "boolean_flow_not_ordered",
+      "category": "type_rejection",
+      "path": "cases/boolean_flow_not_ordered",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot compare expression. Operator '<' not defined between the types 'b8' and 'b8'.",
+      "diagnostic_position": {
+        "offset": 44,
+        "line": 2,
+        "column": 32
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "boolean_flow_const_compare_call_int",
+      "category": "type_rejection",
+      "path": "cases/boolean_flow_const_compare_call_int",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value 'true == false' to 'int' from 'untyped bool' - Did you want '{}'?",
+      "diagnostic_position": {
+        "offset": 56,
+        "line": 3,
+        "column": 23
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "boolean_flow_const_compare_call_float",
+      "category": "type_rejection",
+      "path": "cases/boolean_flow_const_compare_call_float",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert 'true == false' to 'f32' from 'untyped bool', got false",
+      "diagnostic_position": {
+        "offset": 56,
+        "line": 3,
+        "column": 23
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "boolean_flow_const_compare_declare_int",
+      "category": "type_rejection",
+      "path": "cases/boolean_flow_const_compare_declare_int",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value 'true == false' to 'int' from 'untyped bool' - Did you want '{}'?",
+      "diagnostic_position": {
+        "offset": 42,
+        "line": 2,
+        "column": 30
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "boolean_flow_const_compare_return_int",
+      "category": "type_rejection",
+      "path": "cases/boolean_flow_const_compare_return_int",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value 'true == false' to 'int' from 'untyped bool' - Did you want '{}'?",
+      "diagnostic_position": {
+        "offset": 47,
+        "line": 2,
+        "column": 35
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "boolean_flow_const_compare_return_float",
+      "category": "type_rejection",
+      "path": "cases/boolean_flow_const_compare_return_float",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert 'true == false' to 'f32' from 'untyped bool', got false",
+      "diagnostic_position": {
+        "offset": 47,
+        "line": 2,
+        "column": 35
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "boolean_flow_const_compare_array_int",
+      "category": "type_rejection",
+      "path": "cases/boolean_flow_const_compare_array_int",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value 'true == false' to 'int' from 'untyped bool' - Did you want '{}'?",
+      "diagnostic_position": {
+        "offset": 45,
+        "line": 2,
+        "column": 33
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "boolean_flow_const_compare_struct_int",
+      "category": "type_rejection",
+      "path": "cases/boolean_flow_const_compare_struct_int",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value 'true == false' to 'int' from 'untyped bool' - Did you want '{}'?",
+      "diagnostic_position": {
+        "offset": 62,
+        "line": 2,
+        "column": 50
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "boolean_flow_const_compare_cast_float",
+      "category": "type_rejection",
+      "path": "cases/boolean_flow_const_compare_cast_float",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot cast '(true == false)' as 'f32' from 'untyped bool'",
+      "diagnostic_position": {
+        "offset": 47,
+        "line": 2,
+        "column": 35
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "boolean_flow_const_compare_numeric",
+      "category": "type_rejection",
+      "path": "cases/boolean_flow_const_compare_numeric",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value '(true == false)' to 'int' from 'untyped bool' - Did you want '{}'?",
+      "diagnostic_position": {
+        "offset": 45,
+        "line": 2,
+        "column": 33
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "boolean_flow_const_compare_ordered",
+      "category": "type_rejection",
+      "path": "cases/boolean_flow_const_compare_ordered",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot compare expression. Operator '<' not defined between the types 'b8' and 'b8'.",
+      "diagnostic_position": {
+        "offset": 44,
+        "line": 2,
+        "column": 32
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "boolean_flow_const_not_call_int",
+      "category": "type_rejection",
+      "path": "cases/boolean_flow_const_not_call_int",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value '!true' to 'int' from 'untyped bool' - Did you want '{}'?",
+      "diagnostic_position": {
+        "offset": 56,
+        "line": 3,
+        "column": 23
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "boolean_flow_const_not_call_float",
+      "category": "type_rejection",
+      "path": "cases/boolean_flow_const_not_call_float",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert '!true' to 'f32' from 'untyped bool', got false",
+      "diagnostic_position": {
+        "offset": 56,
+        "line": 3,
+        "column": 23
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "boolean_flow_const_not_declare_int",
+      "category": "type_rejection",
+      "path": "cases/boolean_flow_const_not_declare_int",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value '!true' to 'int' from 'untyped bool' - Did you want '{}'?",
+      "diagnostic_position": {
+        "offset": 42,
+        "line": 2,
+        "column": 30
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "boolean_flow_const_not_return_int",
+      "category": "type_rejection",
+      "path": "cases/boolean_flow_const_not_return_int",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value '!true' to 'int' from 'untyped bool' - Did you want '{}'?",
+      "diagnostic_position": {
+        "offset": 47,
+        "line": 2,
+        "column": 35
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "boolean_flow_const_not_return_float",
+      "category": "type_rejection",
+      "path": "cases/boolean_flow_const_not_return_float",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert '!true' to 'f32' from 'untyped bool', got false",
+      "diagnostic_position": {
+        "offset": 47,
+        "line": 2,
+        "column": 35
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "boolean_flow_const_not_array_int",
+      "category": "type_rejection",
+      "path": "cases/boolean_flow_const_not_array_int",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value '!true' to 'int' from 'untyped bool' - Did you want '{}'?",
+      "diagnostic_position": {
+        "offset": 45,
+        "line": 2,
+        "column": 33
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "boolean_flow_const_not_struct_int",
+      "category": "type_rejection",
+      "path": "cases/boolean_flow_const_not_struct_int",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value '!true' to 'int' from 'untyped bool' - Did you want '{}'?",
+      "diagnostic_position": {
+        "offset": 62,
+        "line": 2,
+        "column": 50
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "boolean_flow_const_not_cast_float",
+      "category": "type_rejection",
+      "path": "cases/boolean_flow_const_not_cast_float",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot cast '(!true)' as 'f32' from 'untyped bool'",
+      "diagnostic_position": {
+        "offset": 47,
+        "line": 2,
+        "column": 35
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "boolean_flow_const_not_numeric",
+      "category": "type_rejection",
+      "path": "cases/boolean_flow_const_not_numeric",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value '(!true)' to 'int' from 'untyped bool' - Did you want '{}'?",
+      "diagnostic_position": {
+        "offset": 45,
+        "line": 2,
+        "column": 33
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "boolean_flow_const_not_ordered",
+      "category": "type_rejection",
+      "path": "cases/boolean_flow_const_not_ordered",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot compare expression. Operator '<' not defined between the types 'b8' and 'b8'.",
+      "diagnostic_position": {
+        "offset": 44,
+        "line": 2,
+        "column": 32
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "boolean_flow_infer_not",
+      "category": "type_acceptance",
+      "path": "cases/boolean_flow_infer_not",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "boolean_flow_infer_not_reject",
+      "category": "type_rejection",
+      "path": "cases/boolean_flow_infer_not_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot assign value 'x' of type 'bool' to 'b32' in a variable declaration",
+      "diagnostic_position": {
+        "offset": 56,
+        "line": 2,
+        "column": 44
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "boolean_flow_infer_bitwise",
+      "category": "type_acceptance",
+      "path": "cases/boolean_flow_infer_bitwise",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "boolean_flow_distinct_not",
+      "category": "type_acceptance",
+      "path": "cases/boolean_flow_distinct_not",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "boolean_flow_ordered_untyped",
+      "category": "type_rejection",
+      "path": "cases/boolean_flow_ordered_untyped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot compare expression. Operator '<' not defined between the types 'untyped bool' and 'untyped bool'.",
+      "diagnostic_position": {
+        "offset": 42,
+        "line": 2,
+        "column": 30
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "boolean_flow_typed_constant_not",
+      "category": "type_acceptance",
+      "path": "cases/boolean_flow_typed_constant_not",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "boolean_flow_distinct_constant_not",
+      "category": "type_acceptance",
+      "path": "cases/boolean_flow_distinct_constant_not",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
     }
   ]
 }

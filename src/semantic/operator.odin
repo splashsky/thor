@@ -169,8 +169,24 @@ check_unary :: proc(artifact: Artifact, op: Unary_Op, operand: Operand, span: so
 	case .Neg:
 		return check_unary_neg(artifact, side, span, operand_spelling, description, scratch, &state)
 	case .Not:
-		negated, count, err := check_unary_not(artifact, side, span, operand_spelling, scratch, &state)
-		if err == .None && count == 0 { negated.boolean_result = true }
+		negated, count, err := check_unary_not(artifact, side, span, operand_spelling, description, scratch, &state)
+		if err == .None && count == 0 {
+			negated.boolean_result = true
+			if negated.type != 0 {
+				default_type, type_error := artifact_type(artifact, .Boolean)
+				if type_error != .None { return {}, count, type_error }
+				if negated.constant != 0 {
+					constant_text, text_error := constant_text(artifact, negated.constant)
+					if text_error != .None { return {}, count, text_error }
+					value := "false"
+					if constant_text == "true" { value = "true" }
+					constant, constant_error := artifact_constant_boolean(artifact, default_type, value)
+					if constant_error != .None { return {}, count, constant_error }
+					negated.constant = constant
+				}
+				negated.type = default_type
+			}
+		}
 		return negated, count, err
 	case .Complement:
 		return check_unary_complement(artifact, side, span, description, scratch, &state)
@@ -217,7 +233,7 @@ classify :: proc(artifact: Artifact, operand: Operand, description: target.Descr
 		case .Rational:
 			return Side{class = .Untyped_Float, constant = operand.constant, text = text, has_text = true}, .None
 		case .Boolean:
-			return Side{class = .Untyped_Bool, constant = operand.constant, text = text, has_text = true}, .None
+			return Side{class = .Untyped_Bool, constant = operand.constant, text = text, has_text = true, boolean_result = operand.boolean_result}, .None
 		case .String:
 			return Side{class = .Untyped_String, constant = operand.constant, text = text, has_text = true}, .None
 		case .Empty, .Float_Bits:
@@ -333,6 +349,10 @@ unify_numeric :: proc(artifact: Artifact, op: Binary_Op, mismatch: Mismatch_Styl
 	}
 	if lhs.class == .Enum || rhs.class == .Enum {
 		return unify_enum(artifact, op, mismatch, lhs, rhs, span, whole_span, lhs_span, rhs_span, lhs_spelling, rhs_spelling, description, scratch, state)
+	}
+	if (lhs.boolean_result && rhs.class == .String) || (rhs.boolean_result && lhs.class == .String) {
+		convert_bool_mixed(artifact, op, mismatch, lhs, rhs, span, whole_span, lhs_span, rhs_span, lhs_spelling, rhs_spelling, description, scratch, state)
+		return {}, false
 	}
 	if is_string_side(lhs) || is_string_side(rhs) {
 		if is_string_side(lhs) && is_string_side(rhs) {
@@ -749,6 +769,7 @@ unify_bit_set :: proc(artifact: Artifact, op: Binary_Op, mismatch: Mismatch_Styl
 // "the operand type" where a printer would be needed.
 @(private="package", require_results)
 domain_name :: proc "contextless" (side: Side) -> string {
+	if side.boolean_result { return "untyped bool" }
 	switch side.class {
 	case .Untyped_Int:
 		return "untyped integer"
@@ -806,6 +827,7 @@ boolean_name :: proc "contextless" (bits: u16) -> string {
 
 @(private="package", require_results)
 assign_source_name :: proc(artifact: Artifact, side: Side, description: target.Description, scratch: mem.Allocator) -> string {
+	if side.boolean_result { return "untyped bool" }
 	if side.type != 0 {
 		canonical, canonical_error := type_identity(artifact, side.type)
 		if canonical_error == .None {
@@ -2732,6 +2754,16 @@ convert_bool_mixed :: proc(artifact: Artifact, op: Binary_Op, mismatch: Mismatch
 		outsider_spelling = lhs_spelling
 		outsider_span = lhs_span
 	}
+	if boolean.boolean_result && (outsider.class == .Integer || outsider.class == .Float || outsider.class == .String) {
+		goal := assign_source_name(artifact, outsider, description, scratch)
+		shown, shown_ok := binary_shown(boolean_spelling, boolean, scratch)
+		if !shown_ok {
+			state.exhausted = true
+			return
+		}
+		emit_boolean_result_conversion(state, boolean_span, shown, goal, boolean, outsider.class == .Integer, "SEM009", "Convert the value to the operand type explicitly.")
+		return
+	}
 	if boolean.type == 0 && outsider.type == 0 {
 		_, _ = unify_untyped(op, lhs, rhs, span, lhs_spelling, lhs_span, scratch, state)
 		return
@@ -2775,6 +2807,24 @@ convert_bool_mixed :: proc(artifact: Artifact, op: Binary_Op, mismatch: Mismatch
 		return
 	}
 	report_mismatch(state, mismatch, artifact, op, lhs, rhs, span, whole_span, lhs_span, lhs_spelling, rhs_spelling, description, scratch)
+}
+
+// Renders conversion of an untyped boolean expression, whether or not
+// it has a constant value. Integer goals suggest a composite for constants.
+@(private="package")
+emit_boolean_result_conversion :: proc(state: ^name_check_state, span: source.Span, spelling, goal: string, side: Side, integer_goal: bool, code, help: string) {
+	message: string
+	ok: bool
+	if side.has_text && !integer_goal {
+		message, ok = compose_got_convert(state, spelling, goal, "untyped bool", side.text)
+	} else {
+		message, ok = compose_convert(state, spelling, goal, "untyped bool")
+		if ok && side.has_text && integer_goal {
+			message, ok = compose_message(state, message, " - Did you want '{}'?", "")
+		}
+	}
+	if !ok { state.exhausted = true; return }
+	append_message(state, diagnostic.Message{code, .Error, span, message, nil, nil, help})
 }
 
 // Diagnostic rendering of a converted value: string bytes quote with
@@ -3450,12 +3500,14 @@ check_comparison :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, bool
 			// the operator with both domains. Untyped pairs keep
 			// untyped names; any typed side lends its declared
 			// name to both; incompatible fixed types were rejected above.
-			if lhs.type == 0 && rhs.type == 0 {
-				emit_compare_unordered(state, whole_span, op, untyped_name(lhs), untyped_name(rhs))
+			left_flexible := lhs.type == 0 || lhs.boolean_result
+			right_flexible := rhs.type == 0 || rhs.boolean_result
+			if left_flexible && right_flexible {
+				emit_compare_unordered(state, whole_span, op, "untyped bool", "untyped bool")
 				return {}, drained(state)
 			}
 			typed := lhs
-			if lhs.type == 0 {
+			if left_flexible {
 				typed = rhs
 			}
 			name := assign_source_name(artifact, typed, description, scratch)
@@ -3737,7 +3789,17 @@ float_sign_shift :: proc "contextless" (width: u16) -> u64 {
 // operands take the reference suggestion notes naming the written
 // spelling; every other kind keeps the head alone.
 @(private="package", require_results)
-check_unary_not :: proc(artifact: Artifact, side: Side, span: source.Span, spelling: string, scratch: mem.Allocator, state: ^name_check_state) -> (Operand, int, Error) {
+check_unary_not :: proc(artifact: Artifact, input: Side, span: source.Span, spelling: string, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (Operand, int, Error) {
+	side := input
+	if side.class == .Other && side.type != 0 {
+		if base, ok := unwrap_distinct(artifact, side.type); ok {
+			if info, err := type_info(artifact, base); err == .None && info.kind == .Boolean {
+				unwrapped, classify_error := classify(artifact, Operand{type = base, constant = side.constant}, description)
+				if classify_error != .None { return {}, state.diagnostics, classify_error }
+				side = unwrapped
+			}
+		}
+	}
 	if side.class != .Untyped_Bool && side.class != .Bool {
 		integer := side.class == .Integer || side.class == .Untyped_Int
 		emit_boolean_only(state, span, "!", spelling, integer, scratch)

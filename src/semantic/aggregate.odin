@@ -1964,6 +1964,10 @@ check_composite_value :: proc(artifact: Artifact, goal: Type_ID, value: Operand,
 		return state.diagnostics, .None
 	}
 	rendered := type_spelling_or(goal_spelling, artifact, goal, description)
+	if side.boolean_result && (conversion.kind == .Convert || conversion.kind == .Close) {
+		emit_boolean_result_conversion(&state, span, spelling, rendered, side, is_integer_goal(artifact, goal), "SEM027", "Convert the value to the element type explicitly.")
+		return drained(&state)
+	}
 	switch conversion.kind {
 	case .Fits:
 		return drained(&state)

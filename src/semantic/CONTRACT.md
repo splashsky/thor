@@ -180,9 +180,13 @@ answers unhandled.
 Operators check over classified operand sides borrowed for the call:
 `Operand.boolean_result` marks a comparison or logical-negation result
 that can be assigned to any boolean width; its `type` carries the default
-boolean identity, and its optional constant remains artifact-owned. Logical
-conjunction and disjunction use the first typed operand, or the second when
-the first has no fixed boolean type.
+boolean identity, and its optional constant remains artifact-owned. The
+expression remains untyped in diagnostics and type queries until a context
+chooses a boolean type. Negation accepts boolean values through distinct
+wrappers and defaults a resulting inferred variable to plain `bool`; minting
+that type and its optional folded constant can fail through the artifact's
+ordinary allocation errors. Logical conjunction and disjunction use the first
+typed operand, or the second when the first has no fixed boolean type.
 
 `check_binary` and `check_unary` take artifact-owned constants and types
 plus caller-owned diagnostic buffers, retain nothing, and return folded

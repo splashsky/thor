@@ -781,8 +781,14 @@ convert_argument :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Type_ID
 			return Conversion{kind = .Fits}, .None
 		}
 	}
-	if argument.boolean_result && pinfo.kind == .Boolean {
-		return Conversion{kind = .Fits}, .None
+	if argument.boolean_result {
+		if pinfo.kind == .Boolean {
+			return Conversion{kind = .Fits}, .None
+		}
+		if is_integer_goal(artifact, goal) {
+			return Conversion{kind = .Close, value = argument.text, source = "untyped bool"}, .None
+		}
+		return Conversion{kind = .Convert, value = argument.text, source = "untyped bool"}, .None
 	}
 	if argument.type != 0 {
 		equal, equal_error := types_equal(artifact, argument.type, canonical)
@@ -1296,6 +1302,11 @@ check_call_argument :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Type
 		return 0, .Fails
 	}
 	rendered := call_goal_spelling(goal_spelling, artifact, goal, description, scratch)
+	if argument.boolean_result && (conversion.kind == .Convert || conversion.kind == .Close) && conversion.list_variants == nil {
+		emit_boolean_result_conversion(state, span, spelling, rendered, argument, is_integer_goal(artifact, goal), "SEM015", "Convert the argument to the parameter type explicitly.")
+		if conversion.kind == .Close { return 0, .Close }
+		return 0, .Fails
+	}
 	switch conversion.kind {
 	case .Fits:
 		return conversion.score, .Fits

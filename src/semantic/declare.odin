@@ -397,6 +397,10 @@ convert_declare_value :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Ty
 		emit_declare_union(state, value.span, value.spelling, spelling, conversion.source, conversion.list_variants, conversion.list_ambiguous, artifact, description, scratch)
 		return false
 	}
+	if side.boolean_result && (conversion.kind == .Convert || conversion.kind == .Close) {
+		emit_boolean_result_conversion(state, value.span, value.spelling, spelling, side, is_integer_goal(artifact, goal), "SEM016", "Convert the value to the target type explicitly.")
+		return false
+	}
 	switch conversion.kind {
 	case .Fits:
 		return true

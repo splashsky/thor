@@ -911,6 +911,11 @@ check_return :: proc(artifact: Artifact, results: []Type_ID, result_spellings: [
 			note_sibling_failure(&siblings, values[i].span, i)
 			continue
 		}
+		if side.boolean_result && (conversion.kind == .Convert || conversion.kind == .Close) {
+			emit_boolean_result_conversion(&state, values[i].span, values[i].spelling, spelling, side, is_integer_goal(artifact, results[i]), "SEM018", "Convert the value to the result type explicitly.")
+			note_sibling_failure(&siblings, values[i].span, i)
+			continue
+		}
 		switch conversion.kind {
 		case .Fits:
 			continue
