@@ -382,3 +382,21 @@ check_any_int_parameter :: proc(artifact: Artifact, parameter, specialization: T
 	append_message(&state, diagnostic.Message{"SEM017", .Error, span, message, nil, nil, "Use an integer parameter type or remove the prefix."})
 	return drained(&state)
 }
+
+// Reports a parameter whose type name could not be resolved.
+@(require_results)
+check_any_int_invalid :: proc(span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	append_message(&state, diagnostic.Message{"SEM017", .Error, span, "A parameter with '#any_int' must be an integer, got invalid type", nil, nil, "Use an integer parameter type or remove the prefix."})
+	return drained(&state)
+}
+
+// Reports a declared value used in a parameter type position.
+@(require_results)
+check_parameter_value_type :: proc(name: string, span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	message, ok := compose_message(&state, "'", name, "' used as a type when not a type")
+	if !ok { return 0, .Exhausted }
+	append_message(&state, diagnostic.Message{"SEM025", .Error, span, message, nil, nil, "Use a type name for the parameter."})
+	return drained(&state)
+}

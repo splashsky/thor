@@ -32270,6 +32270,148 @@
         "-json-errors"
       ],
       "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_missing_name",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_missing_name",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_missing_alias",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_missing_alias",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_missing_capture",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_missing_capture",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#no_capture' can only"
+    },
+    {
+      "id": "any_int_missing_capture_alias",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_missing_capture_alias",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#no_capture' can only"
+    },
+    {
+      "id": "any_int_missing_generic",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_missing_generic",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_missing_type_only",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_missing_type_only",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_missing_multiple",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_missing_multiple",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_forward_type",
+      "category": "parameter_acceptance",
+      "path": "cases/any_int_forward_type",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "any_int_missing_context",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_missing_context",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_missing_context_c",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_missing_context_c",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_missing_context_type",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_missing_context_type",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_missing_value",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_missing_value",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_forward_struct",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_forward_struct",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
     }
   ]
 }

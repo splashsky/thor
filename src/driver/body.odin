@@ -530,6 +530,10 @@ check_proc_type :: proc(state: ^Check_State, self: string, scope: semantic.Scope
 			return 0, false
 		}
 		if resolve_error == .Undeclared_Name {
+			if info.params[i].any_int && signature_bare_type_name(nodes, info.params[i].types) != 0 {
+				if info.params[i].no_capture { check_no_capture_shape(state, info.params[i], nodes, false) }
+				check_any_int_invalid(state, info.params[i], nodes)
+			}
 			if !check_proc_report_undeclared(state, scope, resolved.missing_name, resolved.missing_span) {
 				return 0, false
 			}
@@ -731,6 +735,9 @@ check_proc_type :: proc(state: ^Check_State, self: string, scope: semantic.Scope
 // any body walk. Answers whether the finding drained.
 @(private="package")
 check_proc_report_undeclared :: proc(state: ^Check_State, scope: semantic.Scope_ID, name: string, span: source.Span) -> bool {
+	for i in 0..<state.msg_used {
+		if state.messages[i].code == "SEM025" && state.messages[i].primary == span { return true }
+	}
 	// The implicit `context` name never resolves as a type: report
 	// its own shape instead of the undeclared one.
 	if name == "context" {
@@ -907,11 +914,35 @@ check_type_conventions_depth :: proc(state: ^Check_State, nodes: []syntax.Node, 
 				if parameter.no_capture && !has_poly && (pointer || nonpointer) { check_no_capture_shape(state, parameter, nodes, pointer) }
 				if (!nonpointer && !pointer && !has_poly) || parameter.any_int {
 					resolved, resolve_error := resolve_type(state.artifact, state.scope, state.snapshot, nodes, parameter.types, state.description, state.allocator)
+					bare_type := signature_bare_type_name(nodes, parameter.types)
+					if resolve_error == .Unsupported_Shape && bare_type != 0 {
+						resolved, resolve_error = resolve_type(state.artifact, state.scope, state.snapshot, nodes, bare_type, state.description, state.allocator)
+					}
 					if resolve_error == .None && resolved.pattern != 0 && resolved.spec == 0 {
 						_ = check_no_alias_type(state, parameter, nodes, resolved.pattern)
 						_ = check_by_ptr_type(state, parameter, nodes, resolved.pattern)
 						_ = check_no_capture_type(state, parameter, nodes, resolved.pattern)
 						_ = check_any_int_type(state, parameter, nodes, resolved.pattern, 0, state.allocator)
+					} else if resolve_error == .Undeclared_Name && parameter.any_int && type_ok && bare_type != 0 && !check_defer_name(state, "", resolved.missing_name) {
+						if parameter.no_capture { check_no_capture_shape(state, parameter, nodes, false) }
+						check_any_int_invalid(state, parameter, nodes)
+						if resolved.missing_name == "context" {
+							message := signature_context_type_message(state, nodes, parent.parent)
+							already := false
+							for i in 0..<state.msg_used { if state.messages[i].code == "SEM025" && state.messages[i].primary == resolved.missing_span { already = true; break } }
+							if !already && !check_report(state, resolved.missing_span, "SEM025", message) { return false }
+						} else {
+							symbol, lookup_error := semantic.lookup_name(state.artifact, state.scope, resolved.missing_name)
+							if lookup_error != .None && lookup_error != .Unresolved { state.error = .Artifact_Failure; return false }
+							if symbol != 0 {
+								already := false
+								for i in 0..<state.msg_used { if state.messages[i].code == "SEM025" && state.messages[i].primary == resolved.missing_span { already = true; break } }
+								if !already {
+									found, err := semantic.check_parameter_value_type(resolved.missing_name, resolved.missing_span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+									if !check_reported(state, found, err) { return false }
+								}
+							} else if !check_proc_report_undeclared(state, state.scope, resolved.missing_name, resolved.missing_span) { return false }
+						}
 					} else if resolve_error == .Artifact_Failure { state.error = .Artifact_Failure; return false }
 				}
 			}

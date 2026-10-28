@@ -32,3 +32,11 @@ assigning an ordinary procedure to an `#any_int`-annotated procedure type
 permits a `u8` argument; assigning an annotated procedure to an ordinary
 procedure type rejects the same argument. This must be carried by parameter
 symbols in procedure types, not by the initializer's declaration.
+
+Additional differential probes found remaining declaration diagnostics:
+`#any_int x: []Missing` omits the reference's `got []invalid type` finding;
+a parenthesized unknown type similarly misses its invalid-type finding.
+Direct unknown names, value names, and implicit context names now report
+both findings with their original positions and prefix precedence. Anonymous
+procedure and bit-set types render structurally. Local probes retain the
+reference and candidate inputs under `build/prefix-probe/`.

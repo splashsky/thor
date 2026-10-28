@@ -1059,3 +1059,7 @@ patterns. The driver preserves the policy for generic call checking and
 procedure-valued variables; a later prefix on a shared name does not set it.
 Earlier no-alias, by-pointer, and no-capture findings keep precedence on the
 same parameter. The normal type resolver and diagnostic lifetimes apply.
+
+An unresolved direct parameter type name with `#any_int` reports the invalid
+type finding and the name finding at their respective spans, with no-capture
+precedence; repeated walks do not duplicate either finding.

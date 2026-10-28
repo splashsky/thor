@@ -865,3 +865,11 @@ parameter when rendering overload candidates.
 
 The `#any_int` diagnostic renders anonymous procedure and bit-set types
 structurally when no nominal spelling exists.
+
+`check_any_int_invalid` reports the `#any_int` finding for a type that the
+caller has established is invalid. It borrows diagnostic buffers for the call,
+retains and allocates nothing, and reports ordinary buffer exhaustion.
+
+`check_parameter_value_type` reports a value used as a parameter type at
+the caller-supplied span. It borrows the name and diagnostic buffers for the
+call, retains and allocates nothing, and reports ordinary buffer exhaustion.

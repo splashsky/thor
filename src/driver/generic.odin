@@ -1462,6 +1462,54 @@ check_any_int_type :: proc(state: ^Check_State, param: Sig_Param, nodes: []synta
 	return found == 0
 }
 
+// A parenthesized name still has the invalid-type spelling of the name.
+@(private="package", require_results)
+signature_bare_type_name :: proc(nodes: []syntax.Node, id: syntax.Node_ID) -> syntax.Node_ID {
+	current := id
+	for _ in 0..<32 {
+		node, ok := check_at(nodes, current)
+		if !ok { return 0 }
+		if node.kind == .Identifier_Expression { return current }
+		if node.kind != .Parenthesized_Expression && node.kind != .Type_Region { return 0 }
+		kids: [4]syntax.Node_ID
+		count := check_children(nodes, current, kids[:])
+		inner: syntax.Node_ID
+		for i in 0..<count {
+			part, part_ok := check_at(nodes, kids[i])
+			if part_ok && part.kind != .Operator {
+				if inner != 0 { return 0 }
+				inner = kids[i]
+			}
+		}
+		if inner == 0 { return 0 }
+		current = inner
+	}
+	return 0
+}
+
+// Reports the implicit context name according to the enclosing signature.
+@(private="package", require_results)
+signature_context_type_message :: proc(state: ^Check_State, nodes: []syntax.Node, proc_type: syntax.Node_ID) -> string {
+	info: Sig_Info
+	convention := ""
+	if generic_read_signature(state, nodes, proc_type, &info) { convention = check_strip_convention(info.convention) }
+	if convention != "" && convention != "odin" { return "'context' has not been defined within this scope" }
+	return "'context' is not a type"
+}
+
+// Reports an unresolved parameter type without inventing a semantic type.
+@(private="package")
+check_any_int_invalid :: proc(state: ^Check_State, param: Sig_Param, nodes: []syntax.Node) {
+	span, ok := signature_parameter_span(state, param, nodes)
+	if !ok || by_ptr_already_reported(state, span) || no_alias_already_reported(state, span) || no_capture_already_reported(state, span) { return }
+	for i in 0..<state.msg_used {
+		message := state.messages[i]
+		if message.code == "SEM017" && message.primary == span && message.message == "A parameter with '#any_int' must be an integer, got invalid type" { return }
+	}
+	found, err := semantic.check_any_int_invalid(span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	_ = check_reported(state, found, err)
+}
+
 // Reads one parameter or result declaration's names, type, and
 // default nodes. Operators must read `:` or `: =` in order; bare
 // `=` never declares. Anything else fails closed for generics.
@@ -1697,6 +1745,9 @@ generic_read_signature :: proc(state: ^Check_State, nodes: []syntax.Node, proc_t
 // without a generic record either way.
 @(private="package")
 generic_report_undeclared :: proc(state: ^Check_State, name: string, span: source.Span) -> bool {
+	for i in 0..<state.msg_used {
+		if state.messages[i].code == "SEM025" && state.messages[i].primary == span { return true }
+	}
 	_, use_diagnostics, use_error := semantic.check_use(state.artifact, state.scope, name, span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
 	if use_error == .Exhausted {
 		state.error = .Capacity
