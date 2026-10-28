@@ -25769,6 +25769,74 @@
         "column": 12
       },
       "diagnostic_severity": "error"
+    },
+    {
+      "id": "unary_multi_point_neg",
+      "category": "procedure_rejection",
+      "path": "cases/unary_multi_point_neg",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Operator '-' is not allowed with 'f()'",
+      "diagnostic_position": {
+        "offset": 78,
+        "line": 4,
+        "column": 7
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "unary_multi_point_pos",
+      "category": "procedure_rejection",
+      "path": "cases/unary_multi_point_pos",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Operator '+' is not allowed with 'f()'",
+      "diagnostic_position": {
+        "offset": 78,
+        "line": 4,
+        "column": 7
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "unary_multi_point_not",
+      "category": "procedure_rejection",
+      "path": "cases/unary_multi_point_not",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Operator '!' is only allowed on boolean expressions",
+      "diagnostic_position": {
+        "offset": 78,
+        "line": 4,
+        "column": 7
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "unary_multi_point_complement",
+      "category": "procedure_rejection",
+      "path": "cases/unary_multi_point_complement",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Operator '~' is only allowed with integers, booleans, or bit sets",
+      "diagnostic_position": {
+        "offset": 78,
+        "line": 4,
+        "column": 7
+      },
+      "diagnostic_severity": "error"
     }
   ]
 }

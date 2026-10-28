@@ -2423,7 +2423,7 @@ check_apply_unary :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Nod
 			return Check_Value{spelling = spelling, ok = true, call_proc = side.call_proc, gated = true}
 		}
 		if count > 1 {
-			if !check_report_unary_call(state, op_text, side.spelling, operator.span) {
+			if !check_report_unary_call(state, op_text, side.spelling, source.Span{operator.span.file, operator.span.start, operator.span.start}) {
 				return {ok = false}
 			}
 			return Check_Value{operand = side.operand, spelling = spelling, ok = true, call_proc = side.call_proc, gated = true}

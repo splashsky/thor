@@ -274,8 +274,8 @@ operator (`Mismatched types in binary expression 's % x' :
 spelling is missing;
 diagnostic wording that quotes reference source or type spellings is
 a documented delta in `operator-checking.md`. Multi-result calls as
-unary operands report through the call-operand shape spelling the
-call text. Logical-not over an integer operand appends the
+unary operands report through the call-operand shape: signs name the
+call text, while logical not and complement name their operand domains. Logical-not over an integer operand appends the
 suggestion notes naming the written spelling; other operand kinds
 keep the head alone.
 

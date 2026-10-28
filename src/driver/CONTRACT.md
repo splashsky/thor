@@ -1018,3 +1018,6 @@ constants, bare parameters, call results, composite literals, string
 indices, poisoned values, and expanded call/assertion results do not.
 File declarations use the same decision. Eligibility affects correction
 notes only and never establishes conversion, effects, or retention.
+
+A unary operator applied to a multi-result call reports the operator
+violation at a zero-width UTF-8 byte span at the operator start.

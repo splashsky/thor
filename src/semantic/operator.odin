@@ -4256,7 +4256,16 @@ check_unary_call_operand :: proc(symbol, spelling: string, span: source.Span, me
 
 @(private="package")
 emit_unary_call_operand :: proc(state: ^name_check_state, span: source.Span, symbol, spelling: string) {
-	message, message_ok := compose_unary_call_operand(state, symbol, spelling)
+	message: string
+	message_ok: bool
+	switch symbol {
+	case "!":
+		message, message_ok = compose_message(state, "Operator '", symbol, "' is only allowed on boolean expressions")
+	case "~":
+		message, message_ok = compose_message(state, "Operator '", symbol, "' is only allowed with integers, booleans, or bit sets")
+	case:
+		message, message_ok = compose_unary_call_operand(state, symbol, spelling)
+	}
 	if !message_ok {
 		state.exhausted = true
 		return
