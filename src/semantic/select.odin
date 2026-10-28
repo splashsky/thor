@@ -217,8 +217,44 @@ check_index :: proc(artifact: Artifact, base, index: Operand, span, index_span, 
 		emit_cannot_index(&state, base_span, base_spelling, base_domain)
 		return {}, drained(&state)
 	}
-	if !check_index_value(artifact, indexed, index_side, index_span, index_spelling, description, scratch, check_bounds, &state) {
+	constant_array := false
+	if base.constant != 0 {
+		info, info_error := constant_info(artifact, base.constant)
+		if info_error != .None { return {}, state.diagnostics, info_error }
+		constant_array = info.kind == .Array
+	}
+	if !check_index_value(artifact, indexed, index_side, index_span, index_spelling, description, scratch, check_bounds || constant_array, &state) {
 		return {}, drained(&state)
+	}
+	if base.constant != 0 {
+		constant, constant_error := constant_info(artifact, base.constant)
+		if constant_error != .None { return {}, state.diagnostics, constant_error }
+		if constant.kind == .Array {
+			if index.constant == 0 {
+				message, ok := compose_message(&state, "Cannot index a constant '", base_spelling, "' with a variable index")
+				if !ok { return {}, state.diagnostics, .Exhausted }
+				notes, note_ok := own_note("\tSuggestion: store the constant into a variable or index it with a constant index", scratch)
+				if !note_ok { return {}, state.diagnostics, .Exhausted }
+				append_message(&state, diagnostic.Message{"SEM012", .Error, base_span, message, nil, notes, "Use a constant index."})
+				return Operand{type = indexed.elem}, drained(&state)
+			}
+			if !index_side.has_text { return Operand{type = indexed.elem}, drained(&state) }
+			position, position_error := const_to_integer(index_side.text, false, 64, description, scratch)
+			if position_error != .None { return Operand{type = indexed.elem}, drained(&state) }
+			value, found, element_error := array_constant_element(artifact, base.constant, position)
+			if element_error != .None { return {}, state.diagnostics, element_error }
+			if !found {
+				digits: [24]u8
+				index_text := render_u64(position, digits[:])
+				message, ok := compose_offset_message(&state, "Cannot index a constant '", base_spelling, "' with index ", index_text, "")
+				if !ok { return {}, state.diagnostics, .Exhausted }
+				notes, note_ok := own_note("\tSuggestion: store the constant into a variable in order to index it with a variable index", scratch)
+				if !note_ok { return {}, state.diagnostics, .Exhausted }
+				append_message(&state, diagnostic.Message{"SEM012", .Error, base_span, message, nil, notes, "Use an explicitly initialized index."})
+				return Operand{type = indexed.elem}, drained(&state)
+			}
+			return Operand{type = indexed.elem, constant = value}, drained(&state)
+		}
 	}
 	return Operand{type = indexed.elem}, drained(&state)
 }

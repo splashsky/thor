@@ -913,3 +913,22 @@ nothing, and reports ordinary buffer exhaustion.
 
 `render_member_type` also renders anonymous procedure signatures within
 composite types and empty unions using the caller-owned scratch allocator.
+
+`Array_Constant_Element` pairs a zero-based `u64` index with an existing
+artifact-owned constant ID. `artifact_constant_array` requires an array
+type, indices below its element count, unique indices, and already-recorded
+values whose types equal the element type. It copies the supplied entries in
+order, retains no caller storage, and returns an artifact-owned constant ID.
+Entries may be sparse; absent indices remain distinct from initialized zero
+values. Invalid handles, kinds, indices, duplicate indices, and mismatched
+types fail without recording a constant. Allocation and size failures use the
+ordinary artifact errors. Publication checks every reference and its ordering;
+published artifacts reject construction.
+
+`array_constant_element` borrows an artifact and returns an existing element
+ID or `found=false` for an absent index; invalid IDs, kinds, and indices return
+errors. It allocates and retains nothing. `check_index` folds explicit array
+constant elements, validates constant-array bounds even when runtime bounds
+checking is disabled, and reports variable or absent constant indices with
+notes owned by the supplied scratch allocator. These operations are deterministic
+and perform no I/O.

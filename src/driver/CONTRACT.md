@@ -1145,3 +1145,10 @@ Recovery borrows the artifact and syntax for the call and retains no storage.
 Map-key recovery checks zero array counts even when their element type is
 unresolved, using the ordinary constant-count checker and retaining its
 findings. Invalid counts continue with the recovered zero count.
+
+Fixed-array literals with checked constant entries preserve their converted
+element values in the semantic artifact, including sparse designators and
+nested arrays. The declaration keeps the array's type with its constant ID;
+indexing uses the artifact's element lookup and preserves bounds findings.
+The artifact owns copied entries; temporary checks use caller-local scratch.
+Nonconstant entries do not become constant values.

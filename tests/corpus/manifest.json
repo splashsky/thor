@@ -34943,6 +34943,245 @@
         "-json-errors"
       ],
       "diagnostic_contains": "Invalid type of a key for a map"
+    },
+    {
+      "id": "array_constant_positional",
+      "category": "constant_checking",
+      "path": "cases/array_constant_positional",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "array_constant_nested",
+      "category": "constant_checking",
+      "path": "cases/array_constant_nested",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "array_constant_sparse",
+      "category": "constant_checking",
+      "path": "cases/array_constant_sparse",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "array_constant_sparse_missing",
+      "category": "constant_checking",
+      "path": "cases/array_constant_sparse_missing",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot index a constant 'A' with index 1"
+    },
+    {
+      "id": "array_constant_variable_index",
+      "category": "constant_checking",
+      "path": "cases/array_constant_variable_index",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot index a constant 'A' with a variable index"
+    },
+    {
+      "id": "array_constant_out_of_bounds",
+      "category": "constant_checking",
+      "path": "cases/array_constant_out_of_bounds",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "out of bounds"
+    },
+    {
+      "id": "array_constant_negative",
+      "category": "constant_checking",
+      "path": "cases/array_constant_negative",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "cannot be a negative value"
+    },
+    {
+      "id": "array_constant_whole_float_index",
+      "category": "constant_checking",
+      "path": "cases/array_constant_whole_float_index",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "array_constant_fraction_index",
+      "category": "constant_checking",
+      "path": "cases/array_constant_fraction_index",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "truncated"
+    },
+    {
+      "id": "array_constant_float",
+      "category": "constant_checking",
+      "path": "cases/array_constant_float",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "array_constant_boolean",
+      "category": "constant_checking",
+      "path": "cases/array_constant_boolean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "array_constant_string",
+      "category": "constant_checking",
+      "path": "cases/array_constant_string",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "array_constant_alias",
+      "category": "constant_checking",
+      "path": "cases/array_constant_alias",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "array_constant_computed_index",
+      "category": "constant_checking",
+      "path": "cases/array_constant_computed_index",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "array_constant_computed_bounds",
+      "category": "constant_checking",
+      "path": "cases/array_constant_computed_bounds",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "out of bounds"
+    },
+    {
+      "id": "array_constant_unroll",
+      "category": "constant_checking",
+      "path": "cases/array_constant_unroll",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "array_constant_runtime_literal",
+      "category": "constant_checking",
+      "path": "cases/array_constant_runtime_literal",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "array_constant_no_bounds_oob",
+      "category": "constant_checking",
+      "path": "cases/array_constant_no_bounds_oob",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "out of bounds"
+    },
+    {
+      "id": "array_constant_no_bounds_negative",
+      "category": "constant_checking",
+      "path": "cases/array_constant_no_bounds_negative",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "cannot be a negative value"
+    },
+    {
+      "id": "array_variable_no_bounds",
+      "category": "constant_checking",
+      "path": "cases/array_variable_no_bounds",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "array_constant_local_index",
+      "category": "constant_checking",
+      "path": "cases/array_constant_local_index",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "array_constant_local_unroll",
+      "category": "constant_checking",
+      "path": "cases/array_constant_local_unroll",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "array_constant_local_missing",
+      "category": "constant_checking",
+      "path": "cases/array_constant_local_missing",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot index a constant 'A' with index 1"
     }
   ]
 }

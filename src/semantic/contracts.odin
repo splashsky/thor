@@ -127,6 +127,7 @@ Constant_Kind :: enum {
 	Float_Bits,
 	Boolean,
 	String,
+	Array,
 }
 
 Check_Status :: enum {

@@ -493,7 +493,13 @@ check_record_const :: proc(state: ^Check_State, symbol: semantic.Symbol_ID, type
 			return
 		}
 	}
-	state.const_values[symbol] = semantic.Operand{type = type, constant = constant}
+	recorded_type := type
+	if recorded_type == 0 {
+		info, info_error := semantic.constant_info(state.artifact, constant)
+		if info_error != .None { state.error = .Artifact_Failure; return }
+		if info.kind == .Array { recorded_type = info.type }
+	}
+	state.const_values[symbol] = semantic.Operand{type = recorded_type, constant = constant}
 }
 
 // Answers the named procedure when a value root is a bare identifier
@@ -702,7 +708,7 @@ check_folded :: proc(state: ^Check_State, id: semantic.Constant_ID) -> string {
 		copy(state.digits[1:], text)
 		state.digits[len(text) + 1] = '"'
 		return string(state.digits[:len(text) + 2])
-	case .Empty, .Float_Bits:
+	case .Empty, .Float_Bits, .Array:
 		return ""
 	}
 	return ""
@@ -2116,7 +2122,7 @@ check_untyped_name :: proc(state: ^Check_State, constant: semantic.Constant_ID, 
 		return "untyped bool", true
 	case .String:
 		return "untyped string", true
-	case .Empty:
+	case .Empty, .Array:
 		return "", false
 	}
 	return "", false

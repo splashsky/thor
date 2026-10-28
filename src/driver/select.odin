@@ -819,6 +819,17 @@ composite_check_any_keyed :: proc(state: ^Check_State, failed: ^bool, nodes: []s
 	return composite_check_any_slot(state, failed, nodes, slot, parts[2], scratch)
 }
 
+// Records a checked constant element in the array's element type.
+@(private="package")
+composite_array_constant :: proc(state: ^Check_State, goal: semantic.Type_ID, operand: semantic.Operand, span: source.Span, scratch: mem.Allocator) -> (semantic.Constant_ID, bool) {
+	if operand.constant == 0 { return 0, false }
+	converted, found, err := semantic.check_cast(state.artifact, goal, operand, "", span, state.description, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	if err == .Exhausted { state.error = .Capacity; return 0, false }
+	if err != .None { state.error = .Artifact_Failure; return 0, false }
+	if found != 0 || converted.constant == 0 { return 0, false }
+	return converted.constant, true
+}
+
 // Checks one non-struct composite literal: fixed arrays and
 // slices check entries against the element type while maps check
 // keys and values; anything else keeps the unchecked path.
@@ -1184,6 +1195,9 @@ check_array_composite :: proc(state: ^Check_State, node: syntax.Node, nodes: []s
 		return {ok = false}
 	}
 	failed := false
+	constant_elements: [64]semantic.Array_Constant_Element
+	constant_count := 0
+	all_constant := fixed && (element_count > 0 || count == 0)
 	positional_count := 0
 	mode_keyed := false
 	entries_seen := false
@@ -1213,8 +1227,18 @@ check_array_composite :: proc(state: ^Check_State, node: syntax.Node, nodes: []s
 			continue
 		}
 		if keyed {
-			switch composite_check_array_keyed(state, &failed, nodes, elements[i], entry, elem, count, fixed, seen[:], &seen_count, scratch) {
+			keyed_value: semantic.Operand
+			keyed_index: u64
+			switch composite_check_array_keyed(state, &failed, nodes, elements[i], entry, elem, count, fixed, seen[:], &seen_count, scratch, &keyed_index, &keyed_value) {
 			case .Continue:
+				if all_constant {
+					constant, ok := composite_array_constant(state, elem, keyed_value, entry.span, scratch)
+					if !ok { all_constant = false } else {
+						constant_elements[constant_count] = {index = keyed_index, value = constant}
+						constant_count += 1
+					}
+				}
+				if state.error != .None { return {ok = false} }
 				continue
 			case .Halt:
 				return {ok = false}
@@ -1232,6 +1256,7 @@ check_array_composite :: proc(state: ^Check_State, node: syntax.Node, nodes: []s
 			return {deferred = true, ok = true}
 		}
 		if value.poisoned && value.call_proc == 0 {
+			all_constant = false
 			// A poisoned entry already reported at its own
 			// site: it still fills its slot while later
 			// entries keep checking, matching the reference.
@@ -1259,6 +1284,7 @@ check_array_composite :: proc(state: ^Check_State, node: syntax.Node, nodes: []s
 			return {ok = false}
 		}
 		if value.poisoned && !value.gated {
+			all_constant = false
 			positional_count += 1
 			continue
 		}
@@ -1309,6 +1335,14 @@ check_array_composite :: proc(state: ^Check_State, node: syntax.Node, nodes: []s
 					return {ok = false}
 				}
 			}
+			if all_constant {
+				constant, ok := composite_array_constant(state, elem, operand, entry_node.span, scratch)
+				if !ok || skip { all_constant = false } else {
+					constant_elements[constant_count] = {index = u64(positional_count), value = constant}
+					constant_count += 1
+				}
+				if state.error != .None { return {ok = false} }
+			}
 			positional_count += 1
 		}
 	}
@@ -1324,6 +1358,11 @@ check_array_composite :: proc(state: ^Check_State, node: syntax.Node, nodes: []s
 	}
 	if failed {
 		return Check_Value{spelling = text, poisoned = true, ok = true}
+	}
+	if all_constant {
+		constant, err := semantic.artifact_constant_array(state.artifact, type_id, constant_elements[:constant_count])
+		if err != .None { state.error = .Artifact_Failure; return {ok = false} }
+		return Check_Value{operand = {type = type_id, constant = constant}, spelling = text, ok = true}
 	}
 	return Check_Value{operand = {type = type_id}, spelling = text, ok = true}
 }
@@ -1375,7 +1414,7 @@ composite_parse_designator_index :: proc(text: string) -> (index: Designator_Ind
 // type. Unknown shapes stop the composite silently; deferred and
 // poisoned keys propagate without invoking the checker.
 @(private="package")
-composite_check_array_keyed :: proc(state: ^Check_State, failed: ^bool, nodes: []syntax.Node, id: syntax.Node_ID, entry: syntax.Node, elem: semantic.Type_ID, count: u64, fixed: bool, seen: []Designator_Index, seen_count: ^int, scratch: mem.Allocator) -> Composite_Step {
+composite_check_array_keyed :: proc(state: ^Check_State, failed: ^bool, nodes: []syntax.Node, id: syntax.Node_ID, entry: syntax.Node, elem: semantic.Type_ID, count: u64, fixed: bool, seen: []Designator_Index, seen_count: ^int, scratch: mem.Allocator, out_index: ^u64, out_value: ^semantic.Operand) -> Composite_Step {
 	parts: [3]syntax.Node_ID
 	if check_children(nodes, id, parts[:]) != 3 {
 		return .Halt
@@ -1467,7 +1506,8 @@ composite_check_array_keyed :: proc(state: ^Check_State, failed: ^bool, nodes: [
 		seen[seen_count^] = index
 		seen_count^ += 1
 	}
-	return composite_check_value(state, failed, nodes, elem, parts[2], " in an array literal", "", scratch)
+	out_index^ = index.magnitude
+	return composite_check_value(state, failed, nodes, elem, parts[2], " in an array literal", "", scratch, out_value)
 }
 
 // Checks one map literal: keyed entries convert keys and values
@@ -1599,7 +1639,7 @@ composite_check_keyed :: proc(state: ^Check_State, failed: ^bool, nodes: []synta
 // report at the value span without converting; deferred and
 // poisoned values propagate without invoking the checker.
 @(private="package")
-composite_check_value :: proc(state: ^Check_State, failed: ^bool, nodes: []syntax.Node, goal: semantic.Type_ID, id: syntax.Node_ID, place, goal_spelling: string, scratch: mem.Allocator) -> Composite_Step {
+composite_check_value :: proc(state: ^Check_State, failed: ^bool, nodes: []syntax.Node, goal: semantic.Type_ID, id: syntax.Node_ID, place, goal_spelling: string, scratch: mem.Allocator, out_value: ^semantic.Operand = nil) -> Composite_Step {
 	value := check_eval(state, id, scratch)
 	if !value.ok {
 		return .Halt
@@ -1623,6 +1663,7 @@ composite_check_value :: proc(state: ^Check_State, failed: ^bool, nodes: []synta
 	if value.poisoned {
 		return .Poisoned
 	}
+	if out_value != nil { out_value^ = value.operand }
 	if goal == 0 {
 		return .Continue
 	}

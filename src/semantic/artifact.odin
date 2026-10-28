@@ -85,6 +85,8 @@ Artifact_Data :: struct {
 	symbols:   [dynamic]Symbol,
 	types:     [dynamic]Type_Info,
 	constants:   [dynamic]Constant,
+	array_constants: [dynamic]Array_Constant_Record,
+	array_elements: [dynamic]Array_Constant_Element,
 	checked:     [dynamic]Checked,
 	obligations: [dynamic]Obligation,
 	usings:      [dynamic]Using_Edge,
@@ -141,6 +143,12 @@ create_artifact :: proc(allocator: mem.Allocator) -> (Artifact, Error) {
 	data.defaults = defaults
 	data.group_members = group_members
 	data.pool = pool
+	array_constants, array_constants_error := make([dynamic]Array_Constant_Record, 0, 4, allocator)
+	if array_constants_error != nil { return nil, .Allocation_Failed }
+	data.array_constants = array_constants
+	array_elements, array_elements_error := make([dynamic]Array_Constant_Element, 0, 8, allocator)
+	if array_elements_error != nil { return nil, .Allocation_Failed }
+	data.array_elements = array_elements
 	succeeded = true
 	return artifact, .None
 }
@@ -155,6 +163,8 @@ destroy_artifact :: proc(artifact: ^Artifact) {
 	delete(data.symbols)
 	delete(data.types)
 	delete(data.constants)
+	delete(data.array_constants)
+	delete(data.array_elements)
 	delete(data.checked)
 	delete(data.obligations)
 	delete(data.usings)
@@ -819,7 +829,7 @@ validate_artifact :: proc "contextless" (data: ^Artifact_Data) -> Error {
 		return error
 	}
 	for constant in data.constants {
-		if constant.kind < .Empty || constant.kind > .String {
+		if constant.kind < .Empty || constant.kind > .Array {
 			return .Invalid_Kind
 		}
 		switch constant.kind {
@@ -831,6 +841,8 @@ validate_artifact :: proc "contextless" (data: ^Artifact_Data) -> Error {
 			if u64(constant.text_off) + u64(constant.text_len) > u64(len(data.pool)) {
 				return .Dangling_Reference
 			}
+		case .Array:
+			if constant.type == 0 { return .Dangling_Reference }
 		case .Float_Bits:
 			if constant.float_width != 16 && constant.float_width != 32 && constant.float_width != 64 {
 				return .Invalid_Kind
@@ -840,6 +852,7 @@ validate_artifact :: proc "contextless" (data: ^Artifact_Data) -> Error {
 			return .Dangling_Reference
 		}
 	}
+	if error := validate_array_constants(data); error != .None { return error }
 	for checked in data.checked {
 		if checked.status > .Has_Errors {
 			return .Invalid_Kind

@@ -104,7 +104,7 @@ callee_type_spelling :: proc(artifact: Artifact, callee: Type_ID, constant: Cons
 						return "untyped bool"
 					case .String:
 						return "untyped string"
-					case .Empty:
+					case .Empty, .Array:
 					}
 				}
 			}
