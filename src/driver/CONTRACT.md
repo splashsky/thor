@@ -1200,3 +1200,7 @@ For a known concrete procedure, positional and named bare array and slice
 arguments use their matched parameter types as goals. Named lookup stays within
 the procedure parameter scope; unresolved or polymorphic goals are not inferred
 from a guessed type. Arguments and scratch are borrowed only for the call.
+
+Bare literals at unknown named direct-call parameters report missing type;
+the remaining argument expressions still check, call binding is suppressed,
+and the declared result shape remains available to enclosing expressions.

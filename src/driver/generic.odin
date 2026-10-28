@@ -988,7 +988,7 @@ check_group_call :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node
 	switch args_outcome {
 	case .Deferred:
 		return {deferred = true, ok = true}
-	case .Skipped:
+	case .Skipped, .Missing_Context:
 		return {ok = false}
 	case .Ready:
 	}
@@ -3163,6 +3163,7 @@ generic_read_argument :: proc(state: ^Check_State, nodes: []syntax.Node, id: syn
 // checker; deferred retries the call, skipped keeps the unchecked
 // path, and ready lists check with expansion applied.
 Call_Args_Outcome :: enum {
+	Missing_Context,
 	Ready,
 	Deferred,
 	Skipped,
@@ -3249,6 +3250,7 @@ check_expand_call_args :: proc(state: ^Check_State, nodes: []syntax.Node, argume
 		if fill_error == .None && filled >= 0 && filled <= len(param_goals) { param_count = filled }
 	}
 	positional := 0
+	missing_named_literal := false
 	values: [GENERIC_CALL_ARGS]Check_Value
 	names: [GENERIC_CALL_ARGS]string
 	spellings: [GENERIC_CALL_ARGS]string
@@ -3263,14 +3265,33 @@ check_expand_call_args :: proc(state: ^Check_State, nodes: []syntax.Node, argume
 			return nil, .Skipped
 		}
 		goal: semantic.Type_ID
+		unknown_name := false
 		if len(name) == 0 {
 			if positional < param_count { goal = param_goals[positional] }
 		} else if known_proc != 0 {
 			parameter_type, found, param_error := semantic.proc_named_param_type(state.artifact, known_proc, name)
-			if param_error == .None && found { goal = parameter_type }
+			if param_error == .None {
+				unknown_name = !found
+				if found { goal = parameter_type }
+			}
 		}
 		if goal != 0 && semantic.pattern_has_poly_var(state.artifact, goal, 0) { goal = 0 }
-		value := check_array_element_goal(state, nodes, target, goal, scratch)
+		value: Check_Value
+		target_shape, shape_ok := check_at(nodes, target)
+		bare_children: [2]syntax.Node_ID
+		if unknown_name && shape_ok && target_shape.kind == .Composite_Expression && check_children(nodes, target, bare_children[:]) == 1 {
+			list, list_ok := check_at(nodes, bare_children[0])
+			if list_ok && list.kind == .Element_List {
+				found, report_error := semantic.check_missing_composite_type(target_shape.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+				if !check_reported(state, found, report_error) { return nil, .Skipped }
+				value = {poisoned = true, ok = true}
+				missing_named_literal = true
+			} else {
+				value = check_array_element_goal(state, nodes, target, goal, scratch)
+			}
+		} else {
+			value = check_array_element_goal(state, nodes, target, goal, scratch)
+		}
 		if len(name) == 0 { positional += check_expansion_width(state, value) }
 		if value.deferred {
 			return nil, .Deferred
@@ -3335,6 +3356,7 @@ check_expand_call_args :: proc(state: ^Check_State, nodes: []syntax.Node, argume
 		arg_spans[i] = arg_node.span
 		targets[i] = target
 	}
+	if missing_named_literal { return nil, .Missing_Context }
 	total := 0
 	for i in 0..<len(arguments) {
 		width := 1
@@ -3823,7 +3845,7 @@ check_generic_call :: proc(state: ^Check_State, node: syntax.Node, id: syntax.No
 	switch args_outcome {
 	case .Deferred:
 		return {deferred = true, ok = true}
-	case .Skipped:
+	case .Skipped, .Missing_Context:
 		return {ok = false}
 	case .Ready:
 	}
@@ -3878,6 +3900,15 @@ check_direct_call :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Nod
 		return {deferred = true, ok = true}
 	case .Skipped:
 		return {ok = false}
+	case .Missing_Context:
+		call_text, call_ok := check_node_text(state, node)
+		if !call_ok { return {ok = false} }
+		if results == 0 { return {spelling = call_text, ok = true, call_proc = symbol_type} }
+		result_types := make([]semantic.Type_ID, results, scratch)
+		if result_types == nil { state.error = .Capacity; return {ok = false} }
+		filled, result_error := semantic.proc_result_types(state.artifact, symbol_type, result_types)
+		if result_error != .None || filled != results { state.error = .Artifact_Failure; return {ok = false} }
+		return {operand = {type = result_types[0]}, spelling = call_text, ok = true, call_proc = symbol_type}
 	case .Ready:
 	}
 	call_text, call_ok := check_node_text(state, node)
@@ -4700,7 +4731,7 @@ check_assertion_call :: proc(state: ^Check_State, node: syntax.Node, id: syntax.
 		switch args_outcome {
 		case .Deferred:
 			return {deferred = true, ok = true}
-		case .Skipped:
+		case .Skipped, .Missing_Context:
 			return {ok = false}
 		case .Ready:
 		}
@@ -4713,7 +4744,7 @@ check_assertion_call :: proc(state: ^Check_State, node: syntax.Node, id: syntax.
 	switch args_outcome {
 	case .Deferred:
 		return {deferred = true, ok = true}
-	case .Skipped:
+	case .Skipped, .Missing_Context:
 		return {ok = false}
 	case .Ready:
 	}

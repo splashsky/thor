@@ -49,5 +49,8 @@ identifier assignments, and return positions. Other assignment targets and
 call-argument contexts remain separate work.
 
 Bare array and slice call arguments now use known direct procedure parameter
-types, including reordered named arguments. Overload selection and unknown
-parameter diagnostics for bare literals remain open.
+types, including reordered named arguments. Overload selection for bare literals remains open.
+
+Bare literals at unknown named direct-call parameters now report missing type,
+while other argument expressions still check, call binding findings are suppressed,
+and the declared call result remains available to enclosing expressions.

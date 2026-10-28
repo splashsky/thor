@@ -36789,6 +36789,105 @@
         "-json-errors"
       ],
       "diagnostic_contains": "Cannot convert untyped value"
+    },
+    {
+      "id": "bare_call_unknown_literal",
+      "category": "call_checking",
+      "path": "cases/bare_call_unknown_literal",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Missing type in compound literal"
+    },
+    {
+      "id": "bare_call_unknown_literal_multiple",
+      "category": "call_checking",
+      "path": "cases/bare_call_unknown_literal_multiple",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Missing type in compound literal"
+    },
+    {
+      "id": "bare_call_unknown_literal_other",
+      "category": "call_checking",
+      "path": "cases/bare_call_unknown_literal_other",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Missing type in compound literal"
+    },
+    {
+      "id": "bare_call_unknown_literal_duplicate",
+      "category": "call_checking",
+      "path": "cases/bare_call_unknown_literal_duplicate",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Missing type in compound literal"
+    },
+    {
+      "id": "bare_call_unknown_literal_conversion",
+      "category": "call_checking",
+      "path": "cases/bare_call_unknown_literal_conversion",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Missing type in compound literal"
+    },
+    {
+      "id": "bare_call_unknown_literal_overflow",
+      "category": "call_checking",
+      "path": "cases/bare_call_unknown_literal_overflow",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Missing type in compound literal"
+    },
+    {
+      "id": "bare_call_unknown_literal_outer_binary",
+      "category": "call_checking",
+      "path": "cases/bare_call_unknown_literal_outer_binary",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Missing type in compound literal"
+    },
+    {
+      "id": "bare_call_unknown_literal_outer_call",
+      "category": "call_checking",
+      "path": "cases/bare_call_unknown_literal_outer_call",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Missing type in compound literal"
+    },
+    {
+      "id": "bare_call_unknown_literal_bad_composite",
+      "category": "call_checking",
+      "path": "cases/bare_call_unknown_literal_bad_composite",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Missing type in compound literal"
     }
   ]
 }

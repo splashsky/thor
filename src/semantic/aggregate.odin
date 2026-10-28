@@ -2996,3 +2996,18 @@ emit_assign_composite :: proc(state: ^name_check_state, span: source.Span, spell
 	}
 	append_message(state, diagnostic.Message{"SEM027", .Error, span, message, nil, nil, "Convert the value to the field type explicitly."})
 }
+
+// Reports one bare composite literal without a goal type at the
+// whole literal span. Composite violations report `SEM027`.
+// Borrows caller diagnostic buffers for the call and retains nothing.
+@(require_results)
+check_missing_composite_type :: proc(span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	message, message_ok := compose_message(&state, "Missing type in compound literal", "", "")
+	if !message_ok {
+		state.exhausted = true
+		return state.diagnostics, .Exhausted
+	}
+	append_message(&state, diagnostic.Message{"SEM027", .Error, span, message, nil, nil, "Name the literal type explicitly."})
+	return drained(&state)
+}

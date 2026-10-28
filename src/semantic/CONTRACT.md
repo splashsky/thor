@@ -988,3 +988,7 @@ caller diagnostic buffers.
 procedure parameter scope and returns its type and whether it was found. It
 borrows the name, allocates and retains nothing, and reports invalid handles,
 non-procedure types, or dangling parameter types. Results are deterministic.
+
+`check_missing_composite_type` reports SEM027 at the supplied literal span.
+It borrows caller diagnostic buffers, retains nothing, and returns Exhausted
+if they cannot hold the finding. It is deterministic and performs no I/O.
