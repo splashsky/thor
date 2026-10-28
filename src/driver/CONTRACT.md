@@ -1008,3 +1008,13 @@ driver work.
 Allowed dependencies are defined in `config/architecture.json`. Public additions
 must update this contract, declare allocation and lifetime rules, and include
 focused producer/consumer tests. Internal declarations are package-private.
+
+Declaration and plain-assignment values carry address-hint eligibility
+through single-value expansion to semantic checking. The driver uses
+evaluated address hops and the bounded address-of designator walk,
+without reevaluation, allocation, or findings: variable/field/index/deref
+chains qualify, including pointer/slice hops over parameters or calls;
+constants, bare parameters, call results, composite literals, string
+indices, poisoned values, and expanded call/assertion results do not.
+File declarations use the same decision. Eligibility affects correction
+notes only and never establishes conversion, effects, or retention.

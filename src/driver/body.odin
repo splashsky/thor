@@ -2485,12 +2485,12 @@ body_check_local :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax
 		}
 	}
 	evaluated: [BODY_KIDS]Check_Value
+	value_kids: [BODY_KIDS]syntax.Node_ID
 	evaluated_spans: [BODY_KIDS]source.Span
 	evaluated_undeclared: [BODY_KIDS]bool
 	value_count := 0
 	malformed := false
 	if values != 0 {
-		value_kids: [BODY_KIDS]syntax.Node_ID
 		value_total := body_expr_ids(active, values, value_kids[:])
 		if value_total <= 0 {
 			body_declare_untyped(walker, active, name_kids[:name_count], declared, is_const)
@@ -2677,6 +2677,9 @@ body_check_local :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax
 		if !fill_ok || filled != width {
 			return
 		}
+		if filled == 1 {
+			entries[at].addressable = check_declare_addressable(state, active, value_kids[i], evaluated[i])
+		}
 		for j := 0; j < filled; j += 1 {
 			entry_spans[at] = evaluated_spans[i]
 			entry_undeclared[at] = evaluated_undeclared[i]
@@ -2720,7 +2723,7 @@ body_check_local :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax
 		declare_names[i] = semantic.Declare_Name{name = name_text, span = name_node.span}
 	}
 	for i := 0; i < total; i += 1 {
-		declare_values[i] = semantic.Declare_Value{span = entry_spans[i], value = entries[i].operand, spelling = entries[i].spelling, folded = entries[i].folded, name = entries[i].name, poisoned = entries[i].poisoned, is_nil = entries[i].is_nil, invalid_text = declare_invalid_text(is_const, entries[i]), only_undeclared = entry_undeclared[i]}
+		declare_values[i] = semantic.Declare_Value{span = entry_spans[i], value = entries[i].operand, spelling = entries[i].spelling, folded = entries[i].folded, name = entries[i].name, poisoned = entries[i].poisoned, is_nil = entries[i].is_nil, invalid_text = declare_invalid_text(is_const, entries[i]), only_undeclared = entry_undeclared[i], addressable = entries[i].addressable}
 	}
 	// Count mismatches locate a point at the first name, not
 	// the whole declaration: the statement span only feeds the
@@ -3149,6 +3152,9 @@ body_check_assign :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 		if !fill_ok || filled != width {
 			return
 		}
+		if filled == 1 {
+			entries[at].addressable = check_declare_addressable(state, active, value_kids[i], evaluated[i])
+		}
 		for j := 0; j < filled; j += 1 {
 			entry_spans[at] = evaluated_spans[i]
 			at += 1
@@ -3247,7 +3253,7 @@ body_check_assign :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 		targets[i] = semantic.Assign_Target{name = spelling, span = target.span, type = place.operand.type, mutable = true}
 	}
 	for i := 0; i < total; i += 1 {
-		declare_values[i] = semantic.Declare_Value{span = entry_spans[i], value = entries[i].operand, spelling = entries[i].spelling, folded = entries[i].folded, name = entries[i].name, poisoned = entries[i].poisoned, is_nil = entries[i].is_nil, invalid_text = entries[i].invalid_text}
+		declare_values[i] = semantic.Declare_Value{span = entry_spans[i], value = entries[i].operand, spelling = entries[i].spelling, folded = entries[i].folded, name = entries[i].name, poisoned = entries[i].poisoned, is_nil = entries[i].is_nil, invalid_text = entries[i].invalid_text, addressable = entries[i].addressable}
 	}
 	found, assign_error := semantic.check_assign(state.artifact, targets, declare_values, false, assign_op, op_node.span, node.span, state.description, walker.scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
 	if !body_fold_report(walker, found, assign_error) {

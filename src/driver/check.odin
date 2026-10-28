@@ -1209,6 +1209,7 @@ Expanded_Entry :: struct {
 	// report the assign-a-type shape while every other
 	// position keeps the established behavior.
 	is_type: bool,
+	addressable: bool,
 }
 
 // Answers one evaluated value's list width: multi-result calls fan
@@ -1674,6 +1675,25 @@ check_address_walk :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax
 		}
 	}
 	return .Plain, .None, ""
+}
+
+// Answers whether a declaration/assignment value earns an `&` hint using
+// its evaluated hop and the same designator walk as address-of.
+// Composite literal roots do not hint. No evaluation, allocation,
+// or diagnostic emission occurs here.
+@(private="package", require_results)
+check_declare_addressable :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax.Node_ID, value: Check_Value) -> bool {
+	if !value.ok || value.poisoned || value.deferred || value.gated || value.is_type || value.is_nil || value.operand.type == 0 || value.operand.constant != 0 || value.call_proc != 0 {
+		return false
+	}
+	if value.addr_hop == .Pointer {
+		return true
+	}
+	if value.addr_hop == .String {
+		return false
+	}
+	verdict, _, root := check_address_walk(state, nodes, id)
+	return verdict == .Accept && len(root) > 0
 }
 
 // Reports one `Cannot take the pointer address` finding at the
@@ -3970,7 +3990,7 @@ check_one :: proc(state: ^Check_State, index: int) -> Check_Step {
 	if value.gated {
 		return .Checked
 	}
-	one := [1]semantic.Declare_Value{{span = decl.value_span, value = value.operand, spelling = value.spelling, folded = value.folded, name = value.name, poisoned = false, is_nil = value.is_nil, invalid_text = value.invalid_text}}
+	one := [1]semantic.Declare_Value{{span = decl.value_span, value = value.operand, spelling = value.spelling, folded = value.folded, name = value.name, poisoned = false, is_nil = value.is_nil, invalid_text = value.invalid_text, addressable = check_declare_addressable(state, state.active, root, value)}}
 	found, declare_error := semantic.check_declare(state.artifact, names[:], declared, declared_spelling, one[:], false, is_const, decl.decl_span, state.description, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:], types[:])
 	if declare_error == .Exhausted {
 		state.error = .Capacity

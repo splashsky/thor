@@ -586,7 +586,14 @@ exactly one target and one value, and conversion runs before
 validity, which uses compound spellings, while shifts and string
 concatenation reuse the operator slice's rules. Declaration and
 assignment violations report `SEM016`, with plain-assignment
-count mismatches located at the first target name. Declaration checking borrows
+count mismatches located at the first target name.
+Values also carry a driver-verified `addressable` flag, default false.
+A typed non-constant value missing a pointer goal whose element equals
+its type receives the `&<spelling>` suggestion when that flag holds,
+before any cast note. This flag changes diagnostics only: conversion
+still fails. The checker borrows the flag and spelling for the call,
+allocates escaping notes on scratch, and reports text/note exhaustion
+through the existing error path. Declaration checking borrows
 operands and caller diagnostic buffers for the call, answers one
 type per name, and retains nothing.
 

@@ -52,6 +52,8 @@ Declare_Value :: struct {
 	// skip conversion and report the assign-a-type shape. Empty
 	// for valid values.
 	invalid_text: string,
+	// The driver verified eligibility for the address-taking hint.
+	addressable: bool,
 }
 
 // Conversion-failure position: selects the `Cannot assign` tail,
@@ -427,7 +429,10 @@ convert_declare_value :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Ty
 		emit_declare_enum(state, value.span, value.spelling, spelling, conversion.source, close_notes)
 		return false
 	case .Assign:
-		note, note_ok := assign_cast_note(artifact, goal, side.type, state, spelling)
+		note, note_ok := pointer_hint_note(artifact, goal, side, value.spelling, value.addressable, state)
+		if note_ok && len(note) == 0 {
+			note, note_ok = assign_cast_note(artifact, goal, side.type, state, spelling)
+		}
 		if !note_ok {
 			state.exhausted = true
 			return false

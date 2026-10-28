@@ -25446,6 +25446,278 @@
         "column": 22
       },
       "diagnostic_severity": "error"
+    },
+    {
+      "id": "declare_address_array_reject",
+      "category": "declaration_rejection",
+      "path": "cases/declare_address_array_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot assign value 'a[0]' of type 'S' to '^S' in a variable declaration",
+      "diagnostic_position": {
+        "offset": 66,
+        "line": 5,
+        "column": 9
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "declare_address_assign_reject",
+      "category": "declaration_rejection",
+      "path": "cases/declare_address_assign_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot assign value 's' of type 'S' to '^S' in assignment",
+      "diagnostic_position": {
+        "offset": 65,
+        "line": 6,
+        "column": 5
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "declare_address_call_reject",
+      "category": "declaration_rejection",
+      "path": "cases/declare_address_call_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot assign value 's()' of type 'S' to '^S' in a variable declaration",
+      "diagnostic_position": {
+        "offset": 89,
+        "line": 5,
+        "column": 9
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "declare_address_composite_reject",
+      "category": "declaration_rejection",
+      "path": "cases/declare_address_composite_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot assign value 'S{}' of type 'S' to '^S' in a variable declaration",
+      "diagnostic_position": {
+        "offset": 58,
+        "line": 4,
+        "column": 9
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "declare_address_const_reject",
+      "category": "declaration_rejection",
+      "path": "cases/declare_address_const_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value 's' to '^int' from 'untyped integer'",
+      "diagnostic_position": {
+        "offset": 67,
+        "line": 5,
+        "column": 11
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "declare_address_field_reject",
+      "category": "declaration_rejection",
+      "path": "cases/declare_address_field_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot assign value 's.x' of type 'S' to '^S' in a variable declaration",
+      "diagnostic_position": {
+        "offset": 75,
+        "line": 5,
+        "column": 9
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "declare_address_global_reject",
+      "category": "declaration_rejection",
+      "path": "cases/declare_address_global_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot assign value 's' of type 'S' to '^S' in a variable declaration",
+      "diagnostic_position": {
+        "offset": 46,
+        "line": 4,
+        "column": 9
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "declare_address_local_reject",
+      "category": "declaration_rejection",
+      "path": "cases/declare_address_local_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot assign value 's' of type 'S' to '^S' in a variable declaration",
+      "diagnostic_position": {
+        "offset": 63,
+        "line": 5,
+        "column": 9
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "declare_address_mismatch_reject",
+      "category": "declaration_rejection",
+      "path": "cases/declare_address_mismatch_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot assign value 's' of type 'S' to '^int' in a variable declaration",
+      "diagnostic_position": {
+        "offset": 65,
+        "line": 5,
+        "column": 11
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "declare_address_multi_reject",
+      "category": "declaration_rejection",
+      "path": "cases/declare_address_multi_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot assign value 's' of type 'S' to '^S' in a variable declaration",
+      "diagnostic_position": {
+        "offset": 66,
+        "line": 5,
+        "column": 12
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "declare_address_parameter_reject",
+      "category": "declaration_rejection",
+      "path": "cases/declare_address_parameter_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot assign value 's' of type 'S' to '^S' in a variable declaration",
+      "diagnostic_position": {
+        "offset": 76,
+        "line": 4,
+        "column": 27
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "declare_address_paren_reject",
+      "category": "declaration_rejection",
+      "path": "cases/declare_address_paren_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot assign value '(s)' of type 'S' to '^S' in a variable declaration",
+      "diagnostic_position": {
+        "offset": 63,
+        "line": 5,
+        "column": 9
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "declare_address_slice_reject",
+      "category": "declaration_rejection",
+      "path": "cases/declare_address_slice_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot assign value 'a[0]' of type 'S' to '^S' in a variable declaration",
+      "diagnostic_position": {
+        "offset": 65,
+        "line": 5,
+        "column": 9
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "declare_address_slice_call_reject",
+      "category": "declaration_rejection",
+      "path": "cases/declare_address_slice_call_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot assign value 's()[0]' of type 'S' to '^S' in a variable declaration",
+      "diagnostic_position": {
+        "offset": 90,
+        "line": 5,
+        "column": 9
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "declare_address_slice_parameter_reject",
+      "category": "declaration_rejection",
+      "path": "cases/declare_address_slice_parameter_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot assign value 'a[0]' of type 'S' to '^S' in a variable declaration",
+      "diagnostic_position": {
+        "offset": 61,
+        "line": 3,
+        "column": 29
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "declare_address_string_index_reject",
+      "category": "declaration_rejection",
+      "path": "cases/declare_address_string_index_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot assign value 's[0]' of type 'u8' to '^u8' in a variable declaration",
+      "diagnostic_position": {
+        "offset": 49,
+        "line": 4,
+        "column": 10
+      },
+      "diagnostic_severity": "error"
     }
   ]
 }
