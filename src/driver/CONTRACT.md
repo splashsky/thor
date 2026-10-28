@@ -1211,3 +1211,10 @@ the literal retains its own diagnostic span and the outer expression its spellin
 Generic procedure-group inference trials run on independent artifact forks.
 The driver restores its original artifact after each trial and destroys the fork;
 trial-created handles never escape. Fork failures report as internal failures.
+
+Generic group inference trials copy the driver’s mutable checking state, including
+its semantic artifact, parser workspace, diagnostic buffers, caches, declaration
+and generic records, and enclosing walker data. Source text and tokens remain
+borrowed read-only. Trial changes and handles are discarded with the trial arena;
+resource failures propagate as internal failures. The original state remains the
+owner of the final check and its published diagnostics.

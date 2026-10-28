@@ -90,3 +90,7 @@ The driver still needs to use these goals during isolated literal trials.
 
 An untyped false argument rejected by an integer parameter now retains the
 reference zero-value suggestion, including in selected overload diagnostics.
+
+Generic group inference now runs with an independent driver state as well as
+an artifact fork. Literal candidate checking still needs to use this state and
+replay the selected candidate, including generic literal inference.

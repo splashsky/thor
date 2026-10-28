@@ -738,20 +738,21 @@ trial_generic_member :: proc(state: ^Check_State, node: syntax.Node, text: strin
 	if positionals < required && len(call_arguments) - positionals == 0 {
 		return .Blocked
 	}
-	fork, fork_error := semantic.fork_artifact(state.artifact, state.allocator)
-	if fork_error != .None {
-		state.error = .Artifact_Failure
+	arena: mem.Dynamic_Arena
+	mem.dynamic_arena_init(&arena, state.allocator, state.allocator)
+	defer mem.dynamic_arena_destroy(&arena)
+	allocator := mem.dynamic_arena_allocator(&arena)
+	copy: Check_State
+	if !clone_trial_state(state, &copy, allocator) {
+		state.error = .Capacity
 		return .Blocked
 	}
-	original := state.artifact
-	state.artifact = fork
-	defer {
-		state.artifact = original
-		semantic.destroy_artifact(&fork)
+	defer destroy_trial_state(&copy)
+	trial, trial_ok := trial_generic_inference(&copy, node, text, record, call_arguments, allocator)
+	if copy.error != .None {
+		state.error = copy.error
+		return .Blocked
 	}
-	saved_error := state.error
-	trial, trial_ok := trial_generic_inference(state, node, text, record, call_arguments, scratch)
-	state.error = saved_error
 	if !trial_ok {
 		return .Blocked
 	}
@@ -817,10 +818,15 @@ trial_generic_inference :: proc(state: ^Check_State, node: syntax.Node, text: st
 	}
 	inferred := make([]semantic.Type_ID, len(record.vars), scratch)
 	if len(record.vars) > 0 && inferred == nil {
+		state.error = .Capacity
 		return .Blocked, false
 	}
 	_, trial_diagnostics, trial_error := semantic.check_poly_call(state.artifact, text, mat_params, record.vars, mat_result, nil, call_arguments, node.span, state.description, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:], inferred)
-	if trial_error != .None || pre_diagnostics > 0 || check_error_reported(state, trial_diagnostics) {
+	if trial_error != .None {
+		state.error = .Capacity if trial_error == .Exhausted || trial_error == .Allocation_Failed else .Artifact_Failure
+		return .Blocked, false
+	}
+	if pre_diagnostics > 0 || check_error_reported(state, trial_diagnostics) {
 		return .Failed, true
 	}
 	return .Clean, true
