@@ -27000,6 +27000,925 @@
       "flags": [
         "-json-errors"
       ]
+    },
+    {
+      "id": "rawptr_zero",
+      "category": "type_acceptance",
+      "path": "cases/rawptr_zero",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "rawptr_nil",
+      "category": "type_acceptance",
+      "path": "cases/rawptr_nil",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "rawptr_nil_compare",
+      "category": "type_acceptance",
+      "path": "cases/rawptr_nil_compare",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "rawptr_pointer_to_raw",
+      "category": "type_acceptance",
+      "path": "cases/rawptr_pointer_to_raw",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "rawptr_raw_to_pointer",
+      "category": "type_rejection",
+      "path": "cases/rawptr_raw_to_pointer",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot assign value 'p' of type 'rawptr' to '^int' in a variable declaration",
+      "diagnostic_position": {
+        "offset": 50,
+        "line": 4,
+        "column": 11
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "rawptr_pointer_cast_raw",
+      "category": "type_acceptance",
+      "path": "cases/rawptr_pointer_cast_raw",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "rawptr_raw_cast_pointer",
+      "category": "type_acceptance",
+      "path": "cases/rawptr_raw_cast_pointer",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "rawptr_raw_to_uintptr",
+      "category": "type_acceptance",
+      "path": "cases/rawptr_raw_to_uintptr",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "rawptr_uintptr_to_raw",
+      "category": "type_acceptance",
+      "path": "cases/rawptr_uintptr_to_raw",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "rawptr_int_to_raw",
+      "category": "type_rejection",
+      "path": "cases/rawptr_int_to_raw",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot cast 'int(1)' as 'rawptr' from 'int'",
+      "diagnostic_position": {
+        "offset": 47,
+        "line": 3,
+        "column": 18
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "rawptr_raw_to_int",
+      "category": "type_rejection",
+      "path": "cases/rawptr_raw_to_int",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot cast 'p' as 'int' from 'rawptr'",
+      "diagnostic_position": {
+        "offset": 54,
+        "line": 4,
+        "column": 15
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "rawptr_deref",
+      "category": "type_rejection",
+      "path": "cases/rawptr_deref",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot dereference 'p' of type 'rawptr'",
+      "diagnostic_position": {
+        "offset": 44,
+        "line": 4,
+        "column": 5
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "rawptr_index",
+      "category": "type_rejection",
+      "path": "cases/rawptr_index",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot index 'p' of type 'rawptr'",
+      "diagnostic_position": {
+        "offset": 44,
+        "line": 4,
+        "column": 5
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "rawptr_slice",
+      "category": "type_rejection",
+      "path": "cases/rawptr_slice",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot slice 'p' of type 'rawptr'",
+      "diagnostic_position": {
+        "offset": 44,
+        "line": 4,
+        "column": 5
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "rawptr_add",
+      "category": "type_rejection",
+      "path": "cases/rawptr_add",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert '1' to 'rawptr' from 'untyped integer', got 1",
+      "diagnostic_position": {
+        "offset": 48,
+        "line": 4,
+        "column": 9
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "rawptr_equal",
+      "category": "type_acceptance",
+      "path": "cases/rawptr_equal",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "rawptr_ordered",
+      "category": "type_acceptance",
+      "path": "cases/rawptr_ordered",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "rawptr_bitwise",
+      "category": "type_rejection",
+      "path": "cases/rawptr_bitwise",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Operator '&' is only allowed with integers, booleans, or bit sets",
+      "diagnostic_position": {
+        "offset": 49,
+        "line": 4,
+        "column": 7
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "rawptr_size",
+      "category": "type_acceptance",
+      "path": "cases/rawptr_size",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "rawptr_align",
+      "category": "type_acceptance",
+      "path": "cases/rawptr_align",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "rawptr_to_any",
+      "category": "type_acceptance",
+      "path": "cases/rawptr_to_any",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "rawptr_distinct",
+      "category": "type_acceptance",
+      "path": "cases/rawptr_distinct",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "rawptr_type_alias",
+      "category": "type_acceptance",
+      "path": "cases/rawptr_type_alias",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "rawptr_call_arg",
+      "category": "type_acceptance",
+      "path": "cases/rawptr_call_arg",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "rawptr_return_ptr",
+      "category": "type_acceptance",
+      "path": "cases/rawptr_return_ptr",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "rawptr_transmute",
+      "category": "type_acceptance",
+      "path": "cases/rawptr_transmute",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "rawptr_constant",
+      "category": "type_rejection",
+      "path": "cases/rawptr_constant",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'rawptr(nil)' is not a compile-time known constant",
+      "diagnostic_position": {
+        "offset": 35,
+        "line": 3,
+        "column": 6
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "rawptr_compare_typed",
+      "category": "type_acceptance",
+      "path": "cases/rawptr_compare_typed",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "rawptr_compare_cstring",
+      "category": "type_rejection",
+      "path": "cases/rawptr_compare_cstring",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot compare expression. Mismatched types 'rawptr' and 'cstring'.",
+      "diagnostic_position": {
+        "offset": 55,
+        "line": 5,
+        "column": 5
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "rawptr_cast_cstring",
+      "category": "type_acceptance",
+      "path": "cases/rawptr_cast_cstring",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "rawptr_distinct_pointer_source",
+      "category": "type_acceptance",
+      "path": "cases/rawptr_distinct_pointer_source",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "rawptr_distinct_raw_goal",
+      "category": "type_rejection",
+      "path": "cases/rawptr_distinct_raw_goal",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot assign value 'p' of type 'rawptr' to 'R' in a variable declaration",
+      "diagnostic_position": {
+        "offset": 64,
+        "line": 5,
+        "column": 5
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "rawptr_cstring_to_raw",
+      "category": "type_acceptance",
+      "path": "cases/rawptr_cstring_to_raw",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "rawptr_raw_to_multiptr",
+      "category": "type_acceptance",
+      "path": "cases/rawptr_raw_to_multiptr",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "rawptr_nil_to_int",
+      "category": "type_rejection",
+      "path": "cases/rawptr_nil_to_int",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot cast 'nil' as 'int' from 'untyped nil'",
+      "diagnostic_position": {
+        "offset": 39,
+        "line": 3,
+        "column": 10
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "rawptr_nil_to_union",
+      "category": "type_acceptance",
+      "path": "cases/rawptr_nil_to_union",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "rawptr_raw_literal_value",
+      "category": "type_rejection",
+      "path": "cases/rawptr_raw_literal_value",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Illegal compound literal, rawptr cannot be used as a compound literal with fields",
+      "diagnostic_position": {
+        "offset": 35,
+        "line": 3,
+        "column": 6
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "rawptr_raw_to_pointer_order",
+      "category": "type_acceptance",
+      "path": "cases/rawptr_raw_to_pointer_order",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "rawptr_pointer_to_raw_order",
+      "category": "type_acceptance",
+      "path": "cases/rawptr_pointer_to_raw_order",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "rawptr_raw_to_uint",
+      "category": "type_rejection",
+      "path": "cases/rawptr_raw_to_uint",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot cast 'p' as 'uint' from 'rawptr'",
+      "diagnostic_position": {
+        "offset": 54,
+        "line": 4,
+        "column": 16
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "rawptr_uint_to_raw",
+      "category": "type_rejection",
+      "path": "cases/rawptr_uint_to_raw",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot cast 'uint(1)' as 'rawptr' from 'uint'",
+      "diagnostic_position": {
+        "offset": 47,
+        "line": 3,
+        "column": 18
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "rawptr_distinct_source_raw",
+      "category": "type_acceptance",
+      "path": "cases/rawptr_distinct_source_raw",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "rawptr_distinct_compare_raw",
+      "category": "type_acceptance",
+      "path": "cases/rawptr_distinct_compare_raw",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "rawptr_distinct_ptr_cast_raw",
+      "category": "type_acceptance",
+      "path": "cases/rawptr_distinct_ptr_cast_raw",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "rawptr_procedure_cast_to_raw",
+      "category": "type_acceptance",
+      "path": "cases/rawptr_procedure_cast_to_raw",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "rawptr_procedure_cast_from_raw",
+      "category": "type_acceptance",
+      "path": "cases/rawptr_procedure_cast_from_raw",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "rawptr_procedure_assignment_reject",
+      "category": "type_rejection",
+      "path": "cases/rawptr_procedure_assignment_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot assign value 'r' of type 'rawptr' to 'proc()' in assignment",
+      "diagnostic_position": {
+        "offset": 52,
+        "line": 5,
+        "column": 5
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "rawptr_untyped_integer_raw",
+      "category": "type_rejection",
+      "path": "cases/rawptr_untyped_integer_raw",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot cast '42' as 'rawptr' from 'untyped integer'",
+      "diagnostic_position": {
+        "offset": 47,
+        "line": 3,
+        "column": 18
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "rawptr_untyped_integer_pointer",
+      "category": "type_rejection",
+      "path": "cases/rawptr_untyped_integer_pointer",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot cast '42' as '^int' from 'untyped integer'",
+      "diagnostic_position": {
+        "offset": 45,
+        "line": 3,
+        "column": 16
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "rawptr_untyped_integer_multipointer",
+      "category": "type_rejection",
+      "path": "cases/rawptr_untyped_integer_multipointer",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot cast '42' as '[^]int' from 'untyped integer'",
+      "diagnostic_position": {
+        "offset": 47,
+        "line": 3,
+        "column": 18
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "rawptr_typed_integer_multipointer",
+      "category": "type_rejection",
+      "path": "cases/rawptr_typed_integer_multipointer",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot cast 'int(1)' as '[^]int' from 'int'",
+      "diagnostic_position": {
+        "offset": 47,
+        "line": 3,
+        "column": 18
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "rawptr_bool_to_raw",
+      "category": "type_rejection",
+      "path": "cases/rawptr_bool_to_raw",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot cast 'true' as 'rawptr' from 'untyped bool'",
+      "diagnostic_position": {
+        "offset": 47,
+        "line": 3,
+        "column": 18
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "rawptr_float_to_raw",
+      "category": "type_rejection",
+      "path": "cases/rawptr_float_to_raw",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot cast '1.5' as 'rawptr' from 'untyped float'",
+      "diagnostic_position": {
+        "offset": 47,
+        "line": 3,
+        "column": 18
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "rawptr_multi_to_pointer",
+      "category": "type_acceptance",
+      "path": "cases/rawptr_multi_to_pointer",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "rawptr_distinct_raw_vs_pointer",
+      "category": "type_rejection",
+      "path": "cases/rawptr_distinct_raw_vs_pointer",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot compare expression. Mismatched types 'R' and '^int'.",
+      "diagnostic_position": {
+        "offset": 66,
+        "line": 6,
+        "column": 5
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "rawptr_distinct_raw_vs_multi",
+      "category": "type_rejection",
+      "path": "cases/rawptr_distinct_raw_vs_multi",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot compare expression. Mismatched types 'R' and '[^]int'.",
+      "diagnostic_position": {
+        "offset": 68,
+        "line": 6,
+        "column": 5
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "rawptr_distinct_raw_pointer_cast",
+      "category": "type_acceptance",
+      "path": "cases/rawptr_distinct_raw_pointer_cast",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "rawptr_distinct_raw_cstring_cast",
+      "category": "type_acceptance",
+      "path": "cases/rawptr_distinct_raw_cstring_cast",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "rawptr_raw_procedure_compare",
+      "category": "type_rejection",
+      "path": "cases/rawptr_raw_procedure_compare",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot compare expression. Mismatched types 'rawptr' and 'proc()'.",
+      "diagnostic_position": {
+        "offset": 52,
+        "line": 5,
+        "column": 5
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "rawptr_map_key",
+      "category": "type_acceptance",
+      "path": "cases/rawptr_map_key",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "rawptr_array",
+      "category": "type_acceptance",
+      "path": "cases/rawptr_array",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "rawptr_struct",
+      "category": "type_acceptance",
+      "path": "cases/rawptr_struct",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "rawptr_slice_container",
+      "category": "type_acceptance",
+      "path": "cases/rawptr_slice_container",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "rawptr_procedure_argument",
+      "category": "type_acceptance",
+      "path": "cases/rawptr_procedure_argument",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "rawptr_union",
+      "category": "type_acceptance",
+      "path": "cases/rawptr_union",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "rawptr_array_layout",
+      "category": "type_acceptance",
+      "path": "cases/rawptr_array_layout",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "rawptr_field_offset",
+      "category": "type_acceptance",
+      "path": "cases/rawptr_field_offset",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "rawptr_polymorphic",
+      "category": "type_acceptance",
+      "path": "cases/rawptr_polymorphic",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "rawptr_distinct_raw_integer",
+      "category": "type_rejection",
+      "path": "cases/rawptr_distinct_raw_integer",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot cast 'int(1)' as 'R' from 'int'",
+      "diagnostic_position": {
+        "offset": 63,
+        "line": 4,
+        "column": 13
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "rawptr_distinct_raw_bool",
+      "category": "type_rejection",
+      "path": "cases/rawptr_distinct_raw_bool",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot cast 'true' as 'R' from 'untyped bool'",
+      "diagnostic_position": {
+        "offset": 63,
+        "line": 4,
+        "column": 13
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "rawptr_distinct_multi_raw",
+      "category": "type_acceptance",
+      "path": "cases/rawptr_distinct_multi_raw",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "rawptr_distinct_multi_pointer",
+      "category": "type_acceptance",
+      "path": "cases/rawptr_distinct_multi_pointer",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "rawptr_distinct_raw_cstring",
+      "category": "type_acceptance",
+      "path": "cases/rawptr_distinct_raw_cstring",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
     }
   ]
 }

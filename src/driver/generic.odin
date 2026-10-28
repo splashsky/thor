@@ -3398,6 +3398,16 @@ check_conversion_call :: proc(state: ^Check_State, node: syntax.Node, id: syntax
 			}
 		}
 	}
+	if value.is_nil {
+		result, found, cast_error := semantic.check_cast_nil(state.artifact, goal, target_node.span, state.description, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if !check_reported(state, found, cast_error) {
+			return {ok = false}
+		}
+		if named || check_error_reported(state, found) {
+			return Check_Value{spelling = call_text, poisoned = true, ok = true}
+		}
+		return Check_Value{operand = result, spelling = call_text, ok = true}
+	}
 	result, found, cast_error := semantic.check_cast(state.artifact, goal, value.operand, spelling, target_node.span, state.description, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
 	if !check_reported(state, found, cast_error) {
 		return {ok = false}

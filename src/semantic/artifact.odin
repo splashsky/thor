@@ -296,7 +296,7 @@ artifact_type :: proc(artifact: Artifact, kind: Type_Kind) -> (Type_ID, Error) {
 	if data_error != .None {
 		return 0, data_error
 	}
-	if kind != .Void && kind != .Boolean && kind != .String && kind != .Any && kind != .CString && kind != .Typeid {
+	if kind != .Void && kind != .Boolean && kind != .String && kind != .Any && kind != .CString && kind != .Raw_Pointer && kind != .Typeid {
 		return 0, .Invalid_Kind
 	}
 	return append_type(data, Type_Info{kind = kind})

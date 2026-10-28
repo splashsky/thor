@@ -738,3 +738,16 @@ statements after a diverging builtin call (`panic` or
 Allowed dependencies are defined in `config/architecture.json`. Public additions
 must update this contract, declare allocation and lifetime rules, and include
 focused producer/consumer tests. Internal declarations are package-private.
+
+`Raw_Pointer` is a plain artifact-scoped type identity. Construction and
+publication use the same ownership, allocation, invalid-ID, and lifetime
+rules as other plain types. Its size and alignment use the injected
+pointer extent. It accepts `nil` and implicit conversion from typed
+pointers (including distinct pointer bindings), while assignment in the
+opposite direction requires a cast. Pointer and multipointer casts,
+`uintptr` casts, nil conversion, and comparisons use the explicit target
+and caller diagnostic buffers. Raw-pointer dereference, indexing, slicing,
+and bitwise operations retain their operand-specific diagnostics. Cast
+notes borrow scratch for the caller-defined diagnostic lifetime; failures
+propagate through existing error results. No type or conversion operation
+performs I/O or establishes liveness roots.

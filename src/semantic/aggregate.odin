@@ -1466,7 +1466,7 @@ extent_rec :: proc "contextless" (data: ^Artifact_Data, id: Type_ID, prims: Prim
 	}
 	info := data.types[int(id) - 1]
 	switch info.kind {
-	case .Boolean, .Integer, .Float, .Pointer, .Multi_Pointer:
+	case .Boolean, .Integer, .Float, .Pointer, .Multi_Pointer, .Raw_Pointer:
 		return primitive_extent(info, prims, description)
 	case .Alias, .Distinct:
 		return extent_rec(data, info.elem_a, prims, description, depth)
@@ -1566,7 +1566,7 @@ primitive_extent :: proc "contextless" (info: Type_Info, prims: Primitive_Extent
 		case 64:
 			extent = prims.float_64
 		}
-	case .Pointer, .Multi_Pointer:
+	case .Pointer, .Multi_Pointer, .Raw_Pointer:
 		extent = prims.pointer_sized
 	case .Void, .Alias, .Distinct, .Poly, .Slice, .Array, .Map, .Struct, .Union, .Enum, .Bit_Set, .String, .Proc, .Any, .CString, .Typeid, .Invalid:
 		return 0, 0, .Invalid_Kind
@@ -2044,7 +2044,7 @@ check_composite_scalar :: proc(artifact: Artifact, goal: Type_ID, head_spelling:
 		return false, 0, nested_error
 	}
 	#partial switch nested_info.kind {
-	case .Integer, .Float, .Boolean, .String, .Enum, .CString, .Typeid, .Pointer:
+	case .Integer, .Float, .Boolean, .String, .Enum, .CString, .Typeid, .Pointer, .Raw_Pointer:
 	case:
 		return false, 0, .None
 	}
@@ -2081,6 +2081,8 @@ check_composite_scalar :: proc(artifact: Artifact, goal: Type_ID, head_spelling:
 		name = "bool"
 	case .String:
 		name = "string"
+	case .Raw_Pointer:
+		name = "rawptr"
 	case .CString:
 		name = "cstring"
 	case .Typeid:

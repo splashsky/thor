@@ -136,8 +136,16 @@ check_cast :: proc(artifact: Artifact, goal: Type_ID, value: Operand, spelling: 
 		return cast_to_integer(artifact, goal, base.signed, base.bits, side, target_name, shown, Cast_Note_Rule{mode = .Enum, signed = base.signed, bits = base.bits}, span, description, scratch, &state)
 	case .Distinct:
 		return cast_distinct(artifact, goal, canonical, side, target_name, shown, span, description, scratch, &state)
-	case .Pointer:
-		return cast_to_pointer(artifact, goal, side, "the operand type", shown, Cast_Note_Rule{}, span, scratch, &state)
+	case .Pointer, .Multi_Pointer, .Raw_Pointer:
+		return cast_to_pointer(artifact, goal, side, target_name, shown, Cast_Note_Rule{}, span, scratch, &state)
+	case .Proc:
+		if side.type != 0 {
+			if kind, kind_ok := canonical_type_kind(artifact, side.type); kind_ok && kind == .Raw_Pointer {
+				return Operand{type = goal}, drained(&state)
+			}
+		}
+		emit_cast_failed(&state, span, side, shown, target_name, Cast_Note_Rule{mode = .Other}, artifact, scratch)
+		return {}, drained(&state)
 	case .CString:
 		return cast_to_cstring(artifact, goal, side, target_name, shown, span, scratch, &state)
 	// `any` goals take every value without folding: the runtime
@@ -145,10 +153,7 @@ check_cast :: proc(artifact: Artifact, goal: Type_ID, value: Operand, spelling: 
 	// alone.
 	case .Any:
 		return Operand{type = goal}, drained(&state)
-	// Multi-pointer casts fail closed: no bit rule models them,
-	// so they report like every other unsupported cast goal, with
-	// the cannot note naming the canonical value.
-	case .Void, .Alias, .Poly, .Multi_Pointer, .Slice, .Array, .Map, .Struct, .Union, .Bit_Set, .Proc, .Typeid, .Invalid:
+	case .Void, .Alias, .Poly, .Slice, .Array, .Map, .Struct, .Union, .Bit_Set, .Typeid, .Invalid:
 		emit_cast_failed(&state, span, side, shown, target_name, Cast_Note_Rule{mode = .Other}, artifact, scratch)
 		return {}, drained(&state)
 	}
@@ -196,9 +201,9 @@ cast_distinct :: proc(artifact: Artifact, goal, canonical: Type_ID, side: Side, 
 			return {}, state.diagnostics, enum_error
 		}
 		return cast_to_integer(artifact, goal, enum_base.signed, enum_base.bits, side, target_name, shown, Cast_Note_Rule{mode = .Enum, signed = enum_base.signed, bits = enum_base.bits}, span, description, scratch, state)
-	case .Pointer:
-		return cast_to_pointer(artifact, goal, side, "the operand type", shown, Cast_Note_Rule{}, span, scratch, state)
-	case .Void, .Alias, .Distinct, .Poly, .Multi_Pointer, .Slice, .Array, .Map, .Struct, .Union, .Bit_Set, .Proc, .Any, .CString, .Typeid, .Invalid:
+	case .Pointer, .Multi_Pointer, .Raw_Pointer:
+		return cast_to_pointer(artifact, goal, side, target_name, shown, Cast_Note_Rule{}, span, scratch, state)
+	case .Void, .Alias, .Distinct, .Poly, .Slice, .Array, .Map, .Struct, .Union, .Bit_Set, .Proc, .Any, .CString, .Typeid, .Invalid:
 		emit_cast_failed(state, span, side, shown, target_name, Cast_Note_Rule{mode = .Other}, artifact, scratch)
 		return {}, drained(state)
 	}
@@ -280,7 +285,7 @@ cast_to_integer :: proc(artifact: Artifact, goal: Type_ID, signed: bool, bits: u
 		if source_info_error != .None {
 			return {}, state.diagnostics, source_info_error
 		}
-		if source_info.kind == .Pointer {
+		if source_info.kind == .Pointer || source_info.kind == .Raw_Pointer {
 			if !signed && bits == UINTPTR_BITS {
 				return Operand{type = goal}, drained(state)
 			}
@@ -592,6 +597,11 @@ cast_to_string :: proc(artifact: Artifact, goal: Type_ID, side: Side, target_nam
 // keeps the established failure shape.
 @(private="package", require_results)
 cast_to_cstring :: proc(artifact: Artifact, goal: Type_ID, side: Side, target_name, shown: string, span: source.Span, scratch: mem.Allocator, state: ^name_check_state) -> (Operand, int, Error) {
+	if side.type != 0 {
+		if kind, kind_ok := canonical_type_kind(artifact, side.type); kind_ok && kind == .Raw_Pointer {
+			return Operand{type = goal}, drained(state)
+		}
+	}
 	if side.class == .Untyped_String {
 		if !side.has_text {
 			return Operand{type = goal}, drained(state)
@@ -645,6 +655,11 @@ check_cast_nil :: proc(artifact: Artifact, goal: Type_ID, span: source.Span, des
 // every other source keeps the head-only shape.
 @(private="package", require_results)
 cast_to_pointer :: proc(artifact: Artifact, goal: Type_ID, side: Side, target_name, shown: string, rule: Cast_Note_Rule, span: source.Span, scratch: mem.Allocator, state: ^name_check_state) -> (Operand, int, Error) {
+	_ = rule
+	goal_base, goal_ok := unwrap_distinct(artifact, goal)
+	if !goal_ok { return {}, state.diagnostics, .Invalid_Type }
+	goal_info, goal_error := type_info(artifact, goal_base)
+	if goal_error != .None { return {}, state.diagnostics, goal_error }
 	if side.type != 0 {
 		canonical, canonical_error := type_identity(artifact, side.type)
 		if canonical_error != .None {
@@ -654,22 +669,38 @@ cast_to_pointer :: proc(artifact: Artifact, goal: Type_ID, side: Side, target_na
 		if info_error != .None {
 			return {}, state.diagnostics, info_error
 		}
-		if info.kind == .Pointer {
+		if info.kind == .Distinct {
+			base, base_ok := unwrap_distinct(artifact, canonical)
+			if base_ok {
+				base_info, base_error := type_info(artifact, base)
+				if base_error == .None && (base_info.kind == .Pointer || base_info.kind == .Multi_Pointer || base_info.kind == .Raw_Pointer) {
+					return Operand{type = goal}, drained(state)
+				}
+			}
+		}
+		if info.kind == .Pointer || info.kind == .Multi_Pointer || info.kind == .Raw_Pointer {
+			return Operand{type = goal}, drained(state)
+		}
+		if (info.kind == .CString || info.kind == .Proc) && goal_info.kind == .Raw_Pointer {
 			return Operand{type = goal}, drained(state)
 		}
 		if info.kind == .Integer && !info.signed && info.bits == UINTPTR_BITS {
 			return Operand{type = goal}, drained(state)
 		}
 		before := state.diagnostics
-		emit_cast_failed(state, span, side, shown, target_name, rule, artifact, scratch)
-		if info.kind == .Integer && state.diagnostics > before {
+		emit_cast_failed(state, span, side, shown, target_name, Cast_Note_Rule{mode = .Other}, artifact, scratch)
+		if info.kind == .Integer && goal_info.kind != .Multi_Pointer && state.diagnostics > before {
 			if !append_cast_uintptr_guidance(state, true, scratch) {
 				state.exhausted = true
 			}
 		}
 		return {}, drained(state)
 	}
-	emit_cast_failed(state, span, side, shown, target_name, rule, artifact, scratch)
+	before := state.diagnostics
+	emit_cast_failed(state, span, side, shown, target_name, Cast_Note_Rule{mode = .Other}, artifact, scratch)
+	if side.class == .Untyped_Int && goal_info.kind != .Multi_Pointer && state.diagnostics > before {
+		if !append_cast_uintptr_guidance(state, true, scratch) { state.exhausted = true }
+	}
 	return {}, drained(state)
 }
 
@@ -691,10 +722,13 @@ append_cast_uintptr_guidance :: proc(state: ^name_check_state, to_pointer: bool,
 	copy(state.text[at:], line)
 	at += len(line)
 	state.text_used = at
-	notes, notes_ok := own_note(string(state.text[at - need:at]), scratch)
-	if !notes_ok {
+	previous := state.messages[state.diagnostics - 1].notes
+	notes := make([]string, len(previous) + 1, scratch)
+	if notes == nil {
 		return false
 	}
+	copy(notes, previous)
+	notes[len(previous)] = string(state.text[at - need:at])
 	state.messages[state.diagnostics - 1].notes = notes
 	return true
 }
@@ -722,7 +756,7 @@ transmute_size :: proc(artifact: Artifact, id: Type_ID, prims: Primitive_Extents
 			return 0, .Overflow
 		}
 		return 2 * prims.pointer_sized.size, .None
-	case .Map, .CString, .Typeid:
+	case .Map, .CString, .Typeid, .Raw_Pointer:
 		if prims.pointer_sized.size == 0 {
 			return 0, .Invalid_Type
 		}
@@ -783,6 +817,8 @@ target_spelling :: proc(artifact: Artifact, goal: Type_ID, description: target.D
 		return "string"
 	case .Any:
 		return "any"
+	case .Raw_Pointer:
+		return "rawptr"
 	case .CString:
 		return "cstring"
 	case .Typeid:
@@ -1666,6 +1702,20 @@ cast_complement_text :: proc(magnitude: string, bits: u16, out: []u8) -> (string
 @(private="package")
 emit_cast_failed :: proc(state: ^name_check_state, span: source.Span, side: Side, shown, target_name: string, rule: Cast_Note_Rule, artifact: Artifact, scratch: mem.Allocator) {
 	source := domain_name(side)
+	if side.type != 0 {
+		canonical, canonical_error := type_identity(artifact, side.type)
+		if canonical_error == .None {
+			info, info_error := type_info(artifact, canonical)
+			if info_error == .None && info.kind == .Integer && info.bits == 0 {
+				source = "int" if info.signed else "uint"
+			}
+		}
+	}
+	if side.type != 0 {
+		if kind, kind_ok := canonical_type_kind(artifact, side.type); kind_ok && kind == .Raw_Pointer {
+			source = "rawptr"
+		}
+	}
 	if side.type != 0 {
 		if nominal, nominal_ok := render_member_nominal(artifact, side.type, scratch); nominal_ok {
 			source = nominal

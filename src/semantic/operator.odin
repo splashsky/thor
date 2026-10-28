@@ -257,7 +257,7 @@ classify :: proc(artifact: Artifact, operand: Operand, description: target.Descr
 		side.class = .String
 	case .Bit_Set:
 		side.class = .Bit_Set
-	case .Void, .Alias, .Distinct, .Poly, .Pointer, .Multi_Pointer, .Slice, .Array, .Map, .Struct, .Union, .Proc, .Any, .CString, .Typeid, .Invalid:
+	case .Void, .Alias, .Distinct, .Poly, .Pointer, .Multi_Pointer, .Slice, .Array, .Map, .Struct, .Union, .Proc, .Any, .CString, .Typeid, .Invalid, .Raw_Pointer:
 		side.class = .Other
 	}
 	if operand.constant != 0 {
@@ -581,7 +581,7 @@ unify_other :: proc(artifact: Artifact, op: Binary_Op, mismatch: Mismatch_Style,
 		// for equality, order, and arithmetic alike. Fractional
 		// rationals fold through the truncation renderer (`got
 		// 3.0/2`), matching the numeric conversion pair form.
-		if kind, kind_ok := canonical_type_kind(artifact, typed.type); kind_ok && kind == .Any {
+		if kind, kind_ok := canonical_type_kind(artifact, typed.type); kind_ok && (kind == .Any || kind == .Raw_Pointer) {
 			folded := untyped.text
 			if untyped.class == .Untyped_Float {
 				rendered, render_error := render_cast_truncation(untyped.text, scratch)
@@ -822,7 +822,7 @@ assign_source_name :: proc(artifact: Artifact, side: Side, description: target.D
 			}
 			if info_error == .None {
 				#partial switch info.kind {
-				case .Struct, .Enum, .Map, .Slice, .Distinct, .Union, .Any, .CString, .Typeid:
+				case .Struct, .Enum, .Map, .Slice, .Distinct, .Union, .Any, .CString, .Typeid, .Raw_Pointer:
 					if rendered, rendered_ok := render_member_type(artifact, canonical, description, scratch); rendered_ok {
 						return rendered
 					}
@@ -892,7 +892,7 @@ render_array_element :: proc(artifact: Artifact, id: Type_ID, scratch: mem.Alloc
 		return name, true
 	case .Boolean, .Integer, .Float, .String:
 		return proc_source_element(artifact, canonical)
-	case .Invalid, .Void, .Alias, .Distinct, .Pointer, .Multi_Pointer, .Slice, .Map, .Struct, .Union, .Enum, .Bit_Set, .Proc, .Any, .CString, .Typeid:
+	case .Invalid, .Void, .Alias, .Distinct, .Pointer, .Multi_Pointer, .Slice, .Map, .Struct, .Union, .Enum, .Bit_Set, .Proc, .Any, .CString, .Typeid, .Raw_Pointer:
 		return "", false
 	}
 	return "", false
@@ -1385,6 +1385,8 @@ render_member_depth :: proc(artifact: Artifact, id: Type_ID, description: target
 		return "string", true
 	case .Any:
 		return "any", true
+	case .Raw_Pointer:
+		return "rawptr", true
 	case .CString:
 		return "cstring", true
 	case .Typeid:
@@ -1624,7 +1626,7 @@ proc_source_element :: proc(artifact: Artifact, id: Type_ID) -> (string, bool) {
 		return "", false
 	case .String:
 		return "string", true
-	case .Invalid, .Void, .Alias, .Distinct, .Pointer, .Multi_Pointer, .Slice, .Array, .Map, .Struct, .Union, .Enum, .Bit_Set, .Proc, .Poly, .Any, .CString, .Typeid:
+	case .Invalid, .Void, .Alias, .Distinct, .Pointer, .Multi_Pointer, .Slice, .Array, .Map, .Struct, .Union, .Enum, .Bit_Set, .Proc, .Poly, .Any, .CString, .Typeid, .Raw_Pointer:
 		return "", false
 	}
 	return "", false
@@ -2986,7 +2988,7 @@ compare_nil_accepts :: proc(artifact: Artifact, canonical: Type_ID) -> bool {
 		return false
 	}
 	#partial switch info.kind {
-	case .Pointer, .Multi_Pointer, .Proc, .Map, .Slice, .Enum, .Bit_Set, .Union, .Any, .CString, .Typeid:
+	case .Pointer, .Multi_Pointer, .Proc, .Map, .Slice, .Enum, .Bit_Set, .Union, .Any, .CString, .Typeid, .Raw_Pointer:
 		return true
 	}
 	return false
@@ -3330,7 +3332,7 @@ check_same_aggregate :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, 
 	case .Slice, .Map:
 		emit_incomparable(state, whole_span, assign_source_name(artifact, lhs, description, scratch), op)
 		return true, {}, .None
-	case .Pointer, .Multi_Pointer:
+	case .Pointer, .Multi_Pointer, .Raw_Pointer:
 		if ordered {
 			return true, Operand{type = bool_type}, .None
 		}
@@ -3438,6 +3440,19 @@ check_comparison :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, bool
 			return Operand{type = bool_type}, drained(state)
 		}
 		return record_bool(artifact, bool_type, compare_strings_hold(op, lhs.text, rhs.text), state)
+	}
+	if lhs.type != 0 && rhs.type != 0 {
+		left_kind, left_ok := canonical_type_kind(artifact, lhs.type)
+		right_kind, right_ok := canonical_type_kind(artifact, rhs.type)
+		left_canonical, left_error := type_identity(artifact, lhs.type)
+		right_canonical, right_error := type_identity(artifact, rhs.type)
+		if left_ok && right_ok && left_error == .None && right_error == .None {
+			left_info, left_info_error := type_info(artifact, left_canonical)
+			right_info, right_info_error := type_info(artifact, right_canonical)
+			if left_info_error == .None && right_info_error == .None && ((left_info.kind == .Raw_Pointer && (right_kind == .Pointer || right_kind == .Multi_Pointer || right_kind == .Raw_Pointer)) || (right_info.kind == .Raw_Pointer && (left_kind == .Pointer || left_kind == .Multi_Pointer || left_kind == .Raw_Pointer))) {
+				return Operand{type = bool_type}, drained(state)
+			}
+		}
 	}
 	if done, found, same_error := check_same_aggregate(artifact, op, lhs, rhs, bool_type, whole_span, description, scratch, state); done {
 		if same_error != .None {

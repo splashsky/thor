@@ -339,6 +339,9 @@ assign_goal_spelling :: proc(artifact: Artifact, goal: Type_ID, spelling: string
 	if rendered, rendered_ok := render_member_type(artifact, goal, description, scratch); rendered_ok {
 		return rendered
 	}
+	if rendered, rendered_ok := render_deref_type(artifact, goal, description, scratch); rendered_ok {
+		return rendered
+	}
 	return target_spelling(artifact, goal, description)
 }
 
@@ -688,7 +691,7 @@ compound_domain_ok :: proc "contextless" (kind: Type_Kind, op: Assign_Op) -> boo
 		return op == .Add
 	case .Boolean, .Bit_Set:
 		return op == .Bit_And || op == .Bit_Or
-	case .Invalid, .Void, .Alias, .Distinct, .Poly, .Pointer, .Multi_Pointer, .Slice, .Array, .Map, .Struct, .Union, .Enum, .Proc, .Any, .CString, .Typeid:
+	case .Invalid, .Void, .Alias, .Distinct, .Poly, .Pointer, .Multi_Pointer, .Slice, .Array, .Map, .Struct, .Union, .Enum, .Proc, .Any, .CString, .Typeid, .Raw_Pointer:
 		return false
 	}
 	return false

@@ -142,7 +142,7 @@ collect_poly_refs :: proc(artifact: Artifact, id: Type_ID, depth: int, refs: ^[d
 			return .Dangling_Reference
 		}
 		return collect_poly_refs(artifact, info.elem_b, depth + 1, refs)
-	case .Invalid, .Void, .Boolean, .Integer, .Float, .String, .Struct, .Union, .Enum, .Bit_Set, .Proc, .Any, .CString, .Typeid:
+	case .Invalid, .Void, .Boolean, .Integer, .Float, .String, .Struct, .Union, .Enum, .Bit_Set, .Proc, .Any, .CString, .Typeid, .Raw_Pointer:
 		return .None
 	}
 	return .None
@@ -224,7 +224,7 @@ substitute_poly :: proc(artifact: Artifact, id: Type_ID, vars, types: []Type_ID,
 			return 0, value_error
 		}
 		return artifact_map(artifact, key, value)
-	case .Invalid, .Void, .Boolean, .Integer, .Float, .String, .Struct, .Union, .Enum, .Bit_Set, .Proc, .Any, .CString, .Typeid:
+	case .Invalid, .Void, .Boolean, .Integer, .Float, .String, .Struct, .Union, .Enum, .Bit_Set, .Proc, .Any, .CString, .Typeid, .Raw_Pointer:
 		return id, .None
 	}
 	return id, .None
@@ -326,7 +326,7 @@ match_poly_spec :: proc(artifact: Artifact, spec: Type_ID, spelling: string, sid
 			return false, .None
 		}
 		return match_poly_element(artifact, spec_info.elem_b, Side{type = arg_info.elem_b}, vars, types, spelling, span, description, state)
-	case .Invalid, .Void, .Boolean, .Integer, .Float, .Alias, .Distinct, .Poly, .String, .Struct, .Union, .Enum, .Bit_Set, .Proc, .Any, .CString, .Typeid:
+	case .Invalid, .Void, .Boolean, .Integer, .Float, .Alias, .Distinct, .Poly, .String, .Struct, .Union, .Enum, .Bit_Set, .Proc, .Any, .CString, .Typeid, .Raw_Pointer:
 		return true, .None
 	}
 	return true, .None
@@ -375,7 +375,7 @@ pattern_has_poly_var :: proc(artifact: Artifact, id: Type_ID, depth: int) -> boo
 		return pattern_has_poly_var(artifact, info.elem_a, depth + 1)
 	case .Map:
 		return pattern_has_poly_var(artifact, info.elem_a, depth + 1) || pattern_has_poly_var(artifact, info.elem_b, depth + 1)
-	case .Invalid, .Void, .Boolean, .Integer, .Float, .String, .Struct, .Union, .Enum, .Bit_Set, .Proc, .Any, .CString, .Typeid:
+	case .Invalid, .Void, .Boolean, .Integer, .Float, .String, .Struct, .Union, .Enum, .Bit_Set, .Proc, .Any, .CString, .Typeid, .Raw_Pointer:
 		return false
 	}
 	return false
@@ -451,7 +451,7 @@ infer_poly_pattern :: proc(artifact: Artifact, pattern: Type_ID, side: Side, var
 		}
 		value_side := Side{type = arg_info.elem_b}
 		return infer_poly_pattern(artifact, pattern_info.elem_b, value_side, vars, types, depth + 1, false)
-	case .Invalid, .Void, .Boolean, .Integer, .Float, .Alias, .Distinct, .Poly, .String, .Struct, .Union, .Enum, .Bit_Set, .Proc, .Any, .CString, .Typeid:
+	case .Invalid, .Void, .Boolean, .Integer, .Float, .Alias, .Distinct, .Poly, .String, .Struct, .Union, .Enum, .Bit_Set, .Proc, .Any, .CString, .Typeid, .Raw_Pointer:
 		return false, .None
 	}
 	return false, .None

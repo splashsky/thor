@@ -28,13 +28,15 @@ Observed reference behavior:
   to `cstring` are accepted. The tested `rawptr(nil)` constant is not
   compile-time known. Comparing with `cstring` reports a type mismatch.
 
-The candidate used for the audit lacks raw-pointer resolution, so these
-probes expose genuine frontend gaps rather than a completed feature.
-Implement the type as an owned semantic identity with explicit target
-pointer layout; integrate directional assignment and comparison, casts,
-nilability, structural/nominal rendering, specialization, aggregate and
-procedure usage, and diagnostic ownership. Verify pointer families,
-constant and calling-convention behavior, other targets and flags, and
-all consumers before authorizing a typed IR handoff. Required checking,
-address escapes, and default liveness remain explicit; a type spelling
-alone supplies no effect or retention policy.
+The audit candidate lacked raw-pointer resolution. The semantic type,
+target pointer extent, directional conversion, pointer-family and
+procedure casts, nilability, rendering and comparison are now wired into
+the driver and semantic checker. Original corpus regressions cover the
+measured probes and additional pointer, conversion and error shapes;
+component tests verify identity and explicit 32/64-bit extents.
+
+Other compiler versions, targets, calling conventions, libraries, and
+full runtime behavior remain separate coverage obligations. Required
+checking, address escapes, and default liveness remain explicit before
+the typed IR handoff; a type spelling alone supplies no effect or
+retention policy.

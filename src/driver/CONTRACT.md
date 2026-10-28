@@ -1021,3 +1021,9 @@ notes only and never establishes conversion, effects, or retention.
 
 A unary operator applied to a multi-result call reports the operator
 violation at a zero-width UTF-8 byte span at the operator start.
+
+The built-in `rawptr` name resolves to the semantic raw-pointer identity.
+Conversion calls route `nil` through union conversion or the semantic
+nil-cast entry, preserving source locations, errors, and non-constant
+values. Resolution retains no borrowed syntax or source storage and
+uses the existing caller-owned artifact and scratch lifetimes.

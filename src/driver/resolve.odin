@@ -298,6 +298,8 @@ resolve_builtin :: proc(resolver: ^Resolver, name: string) -> (semantic.Type_ID,
 		return resolve_builtin_plain(resolver, .Any)
 	case "cstring":
 		return resolve_builtin_plain(resolver, .CString)
+	case "rawptr":
+		return resolve_builtin_plain(resolver, .Raw_Pointer)
 	case "typeid":
 		return resolve_builtin_plain(resolver, .Typeid)
 	case "uintptr":

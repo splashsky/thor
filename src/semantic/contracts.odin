@@ -92,6 +92,8 @@ Type_Kind :: enum {
 	// concatenation shape. It classifies as `.Other`, never as
 	// a string side, so concat folding stays string-only.
 	CString,
+	// Unparameterized pointer with target-defined pointer representation.
+	Raw_Pointer,
 	// `typeid` names a type identity value: same-spelling
 	// equality concludes cleanly, distinct spellings mismatch.
 	Typeid,

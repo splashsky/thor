@@ -772,6 +772,15 @@ convert_argument :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Type_ID
 	if pinfo.kind == .Array && pinfo.elem_a != 0 {
 		return convert_splat_argument(artifact, data, canonical, pinfo.elem_a, argument, description, scratch)
 	}
+	if pinfo.kind == .Raw_Pointer && argument.type != 0 {
+		base, base_ok := unwrap_distinct(artifact, argument.type)
+		if !base_ok { return {}, .Invalid_Type }
+		argument_info, argument_error := type_info(artifact, base)
+		if argument_error != .None { return {}, argument_error }
+		if argument_info.kind == .Pointer || argument_info.kind == .Multi_Pointer || argument_info.kind == .Raw_Pointer {
+			return Conversion{kind = .Fits}, .None
+		}
+	}
 	if argument.type != 0 {
 		equal, equal_error := types_equal(artifact, argument.type, canonical)
 		if equal_error != .None {
@@ -931,7 +940,7 @@ goal_is_nilable :: proc(artifact: Artifact, canonical: Type_ID) -> bool {
 		return false
 	}
 	#partial switch info.kind {
-	case .Pointer, .Multi_Pointer, .Proc, .Map, .Slice, .Enum, .Any, .CString, .Typeid:
+	case .Pointer, .Multi_Pointer, .Proc, .Map, .Slice, .Enum, .Any, .CString, .Typeid, .Raw_Pointer:
 		return true
 	}
 	return false
