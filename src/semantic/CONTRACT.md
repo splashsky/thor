@@ -1013,3 +1013,14 @@ their findings and values. Group diagnostics render the written literal as
 untyped. Missing outcome entries return Invalid_Value without a finding.
 Borrowed slices and strings live only for the call, which uses caller scratch
 and retains no input storage. The operation is deterministic and performs no I/O.
+
+`proc_argument_goals` maps already-expanded arguments to procedure parameter
+types in input order. Positional arguments consume successive slots; named
+arguments use nonblank parameter names, including repeated names. Extra slots,
+unknown names, and the blank name produce zero. Binding errors and defaults
+remain the call checker's responsibility. The output must have at least one
+slot per argument; extra output slots are untouched. Invalid handles, a
+non-procedure type, untyped parameters, or insufficient output capacity return
+an error without changing output. The function borrows the artifact, argument
+names, and output for the call, retains nothing, allocates nothing, performs no
+I/O, and is deterministic. IDs in the output belong to the supplied artifact.

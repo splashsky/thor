@@ -83,3 +83,7 @@ score for literal and ordinary arguments is insufficient.
 The semantic group matcher now accepts per-candidate literal outcomes and
 ranks them separately from ordinary conversion failures and scores. Driver
 trial isolation and selected-candidate rechecking remain to be connected.
+
+The semantic stage now maps expanded positional and named arguments to each
+concrete procedure candidate’s parameter goals without evaluating them.
+The driver still needs to use these goals during isolated literal trials.
