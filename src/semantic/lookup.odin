@@ -613,6 +613,32 @@ artifact_param_default :: proc(artifact: Artifact, symbol: Symbol_ID, value: Con
 	return .None
 }
 
+// Records a typed nil default separately from a failed-default tombstone.
+@(require_results)
+artifact_param_default_nil :: proc(artifact: Artifact, symbol: Symbol_ID, text: string) -> Error {
+	data, data_error := artifact_writable(artifact)
+	if data_error != .None { return data_error }
+	if symbol == 0 || u64(symbol) > u64(len(data.symbols)) { return .Invalid_Symbol }
+	entry := data.symbols[int(symbol) - 1]
+	if entry.kind != .Variable { return .Invalid_Symbol }
+	if entry.type == 0 || !goal_is_nilable(artifact, entry.type) { return .Invalid_Type }
+	if error := artifact_param_default(artifact, symbol, 0, text); error != .None { return error }
+	data.defaults[len(data.defaults) - 1].is_nil = true
+	return .None
+}
+
+// Queries the first recorded parameter default without exposing its storage.
+@(require_results)
+parameter_default_value :: proc(artifact: Artifact, symbol: Symbol_ID) -> (value: Constant_ID, is_nil, found: bool, error: Error) {
+	data, data_error := artifact_data(artifact)
+	if data_error != .None { return 0, false, false, data_error }
+	if symbol == 0 || u64(symbol) > u64(len(data.symbols)) { return 0, false, false, .Invalid_Symbol }
+	for item in data.defaults {
+		if item.symbol == symbol { return item.value, item.is_nil, true, .None }
+	}
+	return 0, false, false, .None
+}
+
 // Adds one member to a procedure group for overload resolution.
 // Members reference procedures or nested groups; duplicate signatures
 // are a declaration error reported elsewhere.
@@ -668,6 +694,7 @@ validate_usings :: proc "contextless" (data: ^Artifact_Data) -> Error {
 		if given.value != 0 && u64(given.value) > u64(len(data.constants)) {
 			return .Dangling_Reference
 		}
+		if given.is_nil && (given.value != 0 || data.symbols[int(given.symbol) - 1].kind != .Variable || data.symbols[int(given.symbol) - 1].type == 0) { return .Dangling_Reference }
 	}
 	for member in data.group_members {
 		if member.group == 0 || u64(member.group) > u64(len(data.symbols)) {

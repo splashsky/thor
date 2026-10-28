@@ -1028,3 +1028,13 @@ Conversion calls route `nil` through union conversion or the semantic
 nil-cast entry, preserving source locations, errors, and non-constant
 values. Resolution retains no borrowed syntax or source storage and
 uses the existing caller-owned artifact and scratch lifetimes.
+
+Procedure parameter resolution preserves a leading `#no_alias` policy on
+eligible parameter symbols, while later prefixes on shared names do not
+change the shared declaration's policy. The driver composes semantic
+pointer-like checks for explicit and inferred parameter types, including
+procedure type expressions and generic declarations, before using the
+signature. Non-pointer outer syntax can report independently of unresolved
+inner names. Explicit casts of nil retain the nil operand's location for a
+default mismatch and record a typed nil default separately from a failed
+inference; a type-conversion call is checked independently for constantness.

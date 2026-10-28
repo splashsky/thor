@@ -594,21 +594,9 @@ resolve_proc_param :: proc(resolver: ^Resolver, id: syntax.Node_ID, out_param: ^
 		}
 		#partial switch child.kind {
 		case .Parameter_Prefix_List:
-			prefix_kids: [8]syntax.Node_ID
-			prefix_count := 0
-			for prefix_node, j in resolver.nodes {
-				if prefix_node.parent != kids[i] {
-					continue
-				}
-				if prefix_count >= len(prefix_kids) {
-					return false
-				}
-				prefix_kids[prefix_count] = syntax.Node_ID(j + 1)
-				prefix_count += 1
-			}
-			if prefix_count != 0 {
-				return false
-			}
+			present, prefix_ok := signature_no_alias_prefixes(resolver.nodes, resolver.text, kids[i])
+			if !prefix_ok { return false }
+			out_param.no_alias = present
 		case .Name_List:
 			name_kids: [34]syntax.Node_ID
 			name_count := 0
@@ -627,9 +615,15 @@ resolve_proc_param :: proc(resolver: ^Resolver, id: syntax.Node_ID, out_param: ^
 			}
 			for j in 0..<name_count {
 				name_node, name_ok := resolve_at(resolver.nodes, name_kids[j])
-				if !name_ok || name_node.kind != .Name {
-					return false
+				if !name_ok { return false }
+				if name_node.kind == .Prefixed_Name {
+					parts: [4]syntax.Node_ID
+					if check_children(resolver.nodes, name_kids[j], parts[:]) != 2 { return false }
+					_, prefix_ok := signature_no_alias_prefixes(resolver.nodes, resolver.text, parts[0])
+					if !prefix_ok { return false }
+					name_node, name_ok = resolve_at(resolver.nodes, parts[1])
 				}
+				if !name_ok || name_node.kind != .Name { return false }
 				text, text_ok := resolve_text(resolver, name_node)
 				if !text_ok {
 					return false
@@ -763,7 +757,10 @@ resolve_proc_signature :: proc(resolver: ^Resolver, id: syntax.Node_ID, info: ^S
 			return false
 		}
 		if info.params[i].name_count == 0 {
-			return false
+			parameter_type, type_ok := resolve_at(resolver.nodes, info.params[i].types)
+			if !type_ok { return false }
+			info.params[i].names[0] = Sig_Name{text = "", span = parameter_type.span}
+			info.params[i].name_count = 1
 		}
 	}
 	info.param_count = param_count
@@ -856,6 +853,13 @@ resolve_proc_type :: proc(resolver: ^Resolver, id: syntax.Node_ID, depth: int) -
 			if symbol_error != .None || made == 0 {
 				resolver.error = .Artifact_Failure
 				return 0, 0
+			}
+			if info.params[i].no_alias {
+				valid, valid_error := semantic.is_no_alias_parameter_type(resolver.artifact, patterns[i])
+				if valid_error != .None { resolver.error = .Artifact_Failure; return 0, 0 }
+				if valid {
+					if mark_error := semantic.artifact_mark_parameter_no_alias(resolver.artifact, made); mark_error != .None { resolver.error = .Artifact_Failure; return 0, 0 }
+				}
 			}
 		}
 	}

@@ -180,6 +180,33 @@ check_proc_result_name :: proc(info: ^Sig_Info, index: int, out: []u8) -> (strin
 	}
 }
 
+// Finds the operand of an explicit cast of nil, retaining parenthesized
+// operand spelling while ignoring parentheses around the whole cast.
+@(private="package", require_results)
+parameter_typed_nil_source :: proc(state: ^Check_State, nodes: []syntax.Node, root: syntax.Node_ID) -> (source.Span, string, bool) {
+	current := root
+	for _ in 0..<64 {
+		node, node_ok := check_at(nodes, current)
+		if !node_ok { return {}, "", false }
+		kids: [4]syntax.Node_ID
+		count := check_children(nodes, current, kids[:])
+		if node.kind == .Cast_Expression && count == 3 {
+			operand, operand_ok := check_at(nodes, kids[2])
+			if !operand_ok { return {}, "", false }
+			spelling, spelling_ok := check_node_text(state, operand)
+			return operand.span, spelling, spelling_ok
+		}
+		if node.kind != .Parenthesized_Expression || count < 1 { return {}, "", false }
+		current = 0
+		for i in 0..<count {
+			part, ok := check_at(nodes, kids[i])
+			if ok && part.kind != .Operator { current = kids[i]; break }
+		}
+		if current == 0 { return {}, "", false }
+	}
+	return {}, "", false
+}
+
 // Records one parameter declaration's default when it evaluates to
 // a compile-time constant in the parameter scope, so earlier
 // parameters and file constants resolve while calls fill omitted
@@ -229,7 +256,9 @@ check_proc_param_default :: proc(state: ^Check_State, nodes: []syntax.Node, para
 		}
 		return
 	}
-	if !value.ok || value.deferred || value.poisoned || value.operand.constant == 0 {
+	_, _, typed_nil := parameter_typed_nil_source(state, nodes, params[index].default)
+	typed_nil = typed_nil && value.operand.known_nil
+	if !value.ok || value.deferred || value.poisoned || (value.operand.constant == 0 && !typed_nil) {
 		return
 	}
 	default_text := ""
@@ -239,7 +268,13 @@ check_proc_param_default :: proc(state: ^Check_State, nodes: []syntax.Node, para
 		}
 	}
 	for symbol in symbols {
-		if default_error := semantic.artifact_param_default(state.artifact, symbol, value.operand.constant, default_text); default_error == .Exhausted {
+		default_error: semantic.Error
+		if typed_nil {
+			default_error = semantic.artifact_param_default_nil(state.artifact, symbol, default_text)
+		} else {
+			default_error = semantic.artifact_param_default(state.artifact, symbol, value.operand.constant, default_text)
+		}
+		if default_error == .Exhausted {
 			state.error = .Capacity
 			return
 		} else if default_error != .None {
@@ -361,18 +396,28 @@ check_proc_default_value :: proc(state: ^Check_State, nodes: []syntax.Node, para
 			}
 		}
 	}
+	default_span := default_node.span
+	default_spelling := default_text
+	nil_span, nil_spelling, typed_nil := parameter_typed_nil_source(state, nodes, default)
+	typed_nil = typed_nil && value.operand.known_nil
+	if typed_nil {
+		default_span = nil_span
+		default_spelling = nil_spelling
+	}
+	default_operand := value.operand
+	if !typed_nil { default_operand.known_nil = false }
 	binding := semantic.Signature_Binding{
 		name = name,
 		type = pattern,
 		type_spelling = type_spelling,
 		has_default = true,
-		default = value.operand,
+		default = default_operand,
 		default_nil = value.is_nil || (value.operand.type == 0 && value.operand.constant == 0),
-		default_span = default_node.span,
+		default_span = default_span,
 		default_name = bare_name,
 		default_bare = is_bare,
 		default_bare_param = names_param,
-		default_spelling = default_text,
+		default_spelling = default_spelling,
 		default_folded = value.folded,
 	}
 	types: [1]semantic.Type_ID
@@ -386,7 +431,7 @@ check_proc_default_value :: proc(state: ^Check_State, nodes: []syntax.Node, para
 	// every other reported failure tombstones so the finding
 	// stays single at the declaration.
 	nil_case := value.is_nil || (value.operand.type == 0 && value.operand.constant == 0)
-	if names_param || (!is_bare && !nil_case && value.operand.constant == 0) {
+	if names_param || (!is_bare && !nil_case && !typed_nil && value.operand.constant == 0) {
 		return value, .Drop
 	}
 	if found > 0 {
@@ -441,15 +486,35 @@ check_proc_type :: proc(state: ^Check_State, self: string, scope: semantic.Scope
 	}
 	patterns: [32]semantic.Type_ID
 	spellings: [32]string
+	no_alias_valid: [32]bool
 	for i in 0..<info.param_count {
 		if info.params[i].types == 0 {
-			return 0, false
+			if !info.params[i].no_alias || info.params[i].default == 0 { return 0, false }
+			value := check_eval(state, info.params[i].default, scratch)
+			if state.error != .None || !value.ok || value.poisoned || value.deferred { return 0, false }
+			if value.is_nil || (value.operand.type == 0 && value.operand.constant == 0) {
+				span, span_ok := signature_parameter_span(state, info.params[i], nodes)
+				default_node, default_ok := check_at(nodes, info.params[i].default)
+				if !span_ok || !default_ok { return 0, false }
+				span.end = default_node.span.end
+				found, err := semantic.check_parameter_nil_inference(span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+				_ = check_reported(state, found, err)
+				return 0, false
+			}
+			inferred, infer_error := semantic.infer_parameter_default_type(state.artifact, value.operand, state.description)
+			if infer_error != .None { state.error = .Artifact_Failure; return 0, false }
+			patterns[i] = inferred
+			no_alias_valid[i] = check_no_alias_type(state, info.params[i], nodes, inferred)
+			if state.error != .None { return 0, false }
+			continue
 		}
 		check_type_conventions(state, nodes, info.params[i].types)
 		resolved, resolve_error := resolve_type(state.artifact, scope, state.snapshot, nodes, info.params[i].types, state.description, scratch)
 		if resolve_error == .None && resolved.spec == 0 && resolved.pattern != 0 {
 			patterns[i] = resolved.pattern
 			spellings[i] = check_alias_goal(state, scope, nodes, info.params[i].types, resolved.pattern, resolved.spelling, scratch)
+			no_alias_valid[i] = check_no_alias_type(state, info.params[i], nodes, resolved.pattern)
+			if state.error != .None { return 0, false }
 			continue
 		}
 		if resolve_error == .Undeclared_Name && check_defer_name(state, self, resolved.missing_name) {
@@ -491,6 +556,12 @@ check_proc_type :: proc(state: ^Check_State, self: string, scope: semantic.Scope
 			}
 			if symbol_error != .None || id == 0 {
 				return 0, false
+			}
+			if info.params[i].no_alias && no_alias_valid[i] {
+				if mark_error := semantic.artifact_mark_parameter_no_alias(state.artifact, id); mark_error != .None {
+					state.error = .Artifact_Failure
+					return 0, false
+				}
 			}
 			if patterns[i] == 0 {
 				if !check_mark_stubbed(state, id) {
@@ -787,6 +858,30 @@ check_type_conventions_depth :: proc(state: ^Check_State, nodes: []syntax.Node, 
 		}
 		check_report_bad_convention(state, node.span, written)
 		return false
+	}
+	if node.kind == .Parameter_Declaration {
+		parent, parent_ok := check_at(nodes, node.parent)
+		if parent_ok && parent.kind == .Parameter_List {
+			parameter: Sig_Param
+			if generic_read_param(state, nodes, id, &parameter) && parameter.no_alias && parameter.types != 0 {
+				type_node, type_ok := check_at(nodes, parameter.types)
+				nonpointer := false
+				if type_ok {
+					#partial switch type_node.kind {
+					case .Slice_Type, .Array_Type, .Dynamic_Array_Type, .Fixed_Dynamic_Array_Type, .Map_Type, .Matrix_Type, .Struct_Type, .Union_Type, .Enum_Type:
+						nonpointer = true
+					}
+				}
+				if nonpointer {
+					check_no_alias_nonpointer(state, parameter, nodes)
+				} else if !resolve_has_poly(nodes, parameter.types, 0) {
+					resolved, resolve_error := resolve_type(state.artifact, state.scope, state.snapshot, nodes, parameter.types, state.description, state.allocator)
+					if resolve_error == .None && resolved.pattern != 0 && resolved.spec == 0 {
+						_ = check_no_alias_type(state, parameter, nodes, resolved.pattern)
+					} else if resolve_error == .Artifact_Failure { state.error = .Artifact_Failure; return false }
+				}
+			}
+		}
 	}
 	kids: [64]syntax.Node_ID
 	count := check_children(nodes, id, kids[:])

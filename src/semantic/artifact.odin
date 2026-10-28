@@ -41,6 +41,7 @@ Symbol :: struct {
 	// renderers prefer definitions while keeping first-match
 	// behavior when every candidate is an alias.
 	alias:    bool,
+	no_alias: bool,
 }
 
 Type_Info :: struct {
@@ -229,8 +230,22 @@ artifact_symbol :: proc(artifact: Artifact, name: string, scope: Scope_ID, kind:
 	}
 	off := u32(len(data.pool))
 	append(&data.pool, name)
-	append(&data.symbols, Symbol{off, u32(len(name)), scope, kind, type, private, span, false})
+	append(&data.symbols, Symbol{name_off = off, name_len = u32(len(name)), scope = scope, kind = kind, type = type, private = private, span = span})
 	return Symbol_ID(len(data.symbols)), .None
+}
+
+// Records the no-alias policy on one parameter symbol before publication.
+@(require_results)
+artifact_mark_parameter_no_alias :: proc(artifact: Artifact, symbol: Symbol_ID) -> Error {
+	data, data_error := artifact_writable(artifact)
+	if data_error != .None { return data_error }
+	if symbol == 0 || u64(symbol) > u64(len(data.symbols)) { return .Invalid_Symbol }
+	entry := &data.symbols[int(symbol) - 1]
+	if entry.kind != .Variable { return .Invalid_Kind }
+	valid, valid_error := is_no_alias_parameter_type(artifact, entry.type)
+	if valid_error != .None || !valid { return .Invalid_Type }
+	entry.no_alias = true
+	return .None
 }
 
 // Assigns a symbol's type after checking inferred it. Both the symbol
@@ -248,6 +263,13 @@ artifact_assign_symbol_type :: proc(artifact: Artifact, symbol: Symbol_ID, type:
 	}
 	if type == 0 || u64(type) > u64(len(data.types)) {
 		return .Invalid_Type
+	}
+	if data.symbols[int(symbol) - 1].no_alias {
+		valid, valid_error := is_no_alias_parameter_type(artifact, type)
+		if valid_error != .None || !valid { return .Invalid_Type }
+	}
+	for default in data.defaults {
+		if default.symbol == symbol && default.is_nil && !goal_is_nilable(artifact, type) { return .Invalid_Type }
 	}
 	data.symbols[int(symbol) - 1].type = type
 	return .None
@@ -268,6 +290,12 @@ artifact_assign_symbol_kind :: proc(artifact: Artifact, symbol: Symbol_ID, kind:
 	}
 	if kind <= .Invalid || kind > .Import_Name {
 		return .Invalid_Kind
+	}
+	if kind != .Variable {
+		if data.symbols[int(symbol) - 1].no_alias { return .Invalid_Kind }
+		for default in data.defaults {
+			if default.symbol == symbol && default.is_nil { return .Invalid_Kind }
+		}
 	}
 	data.symbols[int(symbol) - 1].kind = kind
 	return .None

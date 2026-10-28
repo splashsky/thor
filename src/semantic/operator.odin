@@ -26,6 +26,7 @@ Operand :: struct {
 	type:     Type_ID,
 	constant: Constant_ID,
 	boolean_result: bool,
+	known_nil: bool,
 }
 
 Binary_Op :: enum {

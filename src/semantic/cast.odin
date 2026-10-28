@@ -633,7 +633,7 @@ check_cast_nil :: proc(artifact: Artifact, goal: Type_ID, span: source.Span, des
 		return {}, state.diagnostics, canonical_error
 	}
 	if goal_is_nilable(artifact, canonical) {
-		return Operand{type = goal}, drained(&state)
+		return Operand{type = goal, known_nil = true}, drained(&state)
 	}
 	target_name := cast_goal_spelling(artifact, goal, description, scratch)
 	shown, shown_ok := quote_cast_spelling("nil", scratch)

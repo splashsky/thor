@@ -44,6 +44,7 @@ Symbol_Default :: struct {
 	value:    Constant_ID,
 	text_off: u32,
 	text_len: u32,
+	is_nil: bool,
 }
 
 // One member of a procedure group for overload resolution. Members

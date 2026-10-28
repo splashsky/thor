@@ -1284,11 +1284,76 @@ Sig_Param :: struct {
 	name_count: int,
 	types:      syntax.Node_ID,
 	default:    syntax.Node_ID,
+	no_alias:   bool,
 }
 
 // Maximum binding names expanded from one shared declaration.
 // More names fail the generic path without findings.
 GENERIC_PARAM_NAMES :: 16
+
+// Reads the prefix list only when every entry is the no-alias policy.
+@(private="package", require_results)
+signature_no_alias_prefixes :: proc(nodes: []syntax.Node, source_text: string, id: syntax.Node_ID) -> (present, ok: bool) {
+	entries: [8]syntax.Node_ID
+	count := check_children(nodes, id, entries[:])
+	if count < 0 { return false, false }
+	for i in 0..<count {
+		kids: [4]syntax.Node_ID
+		if check_children(nodes, entries[i], kids[:]) != 2 { return false, false }
+		name, name_ok := check_at(nodes, kids[1])
+		if !name_ok { return false, false }
+		if name.span.end > u64(len(source_text)) || name.span.start > name.span.end { return false, false }
+		if source_text[name.span.start:name.span.end] != "no_alias" { return false, false }
+		present = true
+	}
+	return present, true
+}
+
+// A parameter diagnostic starts at its first binding, covering one UTF-8
+// scalar; unnamed parameters start at their type expression.
+@(private="package", require_results)
+signature_parameter_span :: proc(state: ^Check_State, param: Sig_Param, nodes: []syntax.Node) -> (source.Span, bool) {
+	span: source.Span
+	if param.name_count > 0 { span = param.names[0].span } else {
+		node, ok := check_at(nodes, param.types)
+		if !ok { return {}, false }
+		span = node.span
+	}
+	if span.start >= u64(len(state.text)) { return {}, false }
+	first := state.text[span.start]
+	width: u64 = 1
+	if first & 0xe0 == 0xc0 { width = 2 } else if first & 0xf0 == 0xe0 { width = 3 } else if first & 0xf8 == 0xf0 { width = 4 }
+	span.end = min(span.start + width, span.end)
+	return span, true
+}
+
+@(private="package", require_results)
+no_alias_already_reported :: proc(state: ^Check_State, span: source.Span) -> bool {
+	for i in 0..<state.msg_used {
+		message := state.messages[i]
+		if message.code == "SEM017" && message.primary == span && message.message == "'#no_alias' can only be applied to pointer-like type parameters" { return true }
+	}
+	return false
+}
+
+@(private="package")
+check_no_alias_nonpointer :: proc(state: ^Check_State, param: Sig_Param, nodes: []syntax.Node) {
+	span, ok := signature_parameter_span(state, param, nodes)
+	if !ok || no_alias_already_reported(state, span) { return }
+	found, err := semantic.check_no_alias_nonpointer(span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	_ = check_reported(state, found, err)
+}
+
+@(private="package", require_results)
+check_no_alias_type :: proc(state: ^Check_State, param: Sig_Param, nodes: []syntax.Node, typ: semantic.Type_ID) -> bool {
+	if !param.no_alias { return true }
+	span, span_ok := signature_parameter_span(state, param, nodes)
+	if !span_ok { return false }
+	if no_alias_already_reported(state, span) { return false }
+	found, err := semantic.check_no_alias_parameter(state.artifact, typ, span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	if !check_reported(state, found, err) { return false }
+	return found == 0
+}
 
 // Reads one parameter or result declaration's names, type, and
 // default nodes. Operators must read `:` or `: =` in order; bare
@@ -1316,11 +1381,9 @@ generic_read_param :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax
 		}
 		#partial switch child.kind {
 		case .Parameter_Prefix_List:
-			prefix_kids: [8]syntax.Node_ID
-			prefix_count := check_children(nodes, kids[i], prefix_kids[:])
-			if prefix_count < 0 || prefix_count > 0 {
-				return false
-			}
+			present, prefix_ok := signature_no_alias_prefixes(nodes, state.text, kids[i])
+			if !prefix_ok { return false }
+			out_param.no_alias = present
 		case .Name_List:
 			name_kids: [34]syntax.Node_ID
 			name_count := check_children(nodes, kids[i], name_kids[:])
@@ -1331,6 +1394,14 @@ generic_read_param :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax
 				name_node, name_ok := check_at(nodes, name_kids[j])
 				if !name_ok {
 					return false
+				}
+				if name_node.kind == .Prefixed_Name {
+					parts: [4]syntax.Node_ID
+					if check_children(nodes, name_kids[j], parts[:]) != 2 { return false }
+					_, prefix_ok := signature_no_alias_prefixes(nodes, state.text, parts[0])
+					if !prefix_ok { return false }
+					name_node, name_ok = check_at(nodes, parts[1])
+					if !name_ok { return false }
 				}
 				if name_node.kind == .Name {
 					text, text_ok := check_node_text(state, name_node)
@@ -1472,7 +1543,10 @@ generic_read_signature :: proc(state: ^Check_State, nodes: []syntax.Node, proc_t
 			return false
 		}
 		if info.params[i].name_count == 0 {
-			return false
+			parameter_type, type_ok := check_at(nodes, info.params[i].types)
+			if !type_ok { return false }
+			info.params[i].names[0] = Sig_Name{text = "", span = parameter_type.span}
+			info.params[i].name_count = 1
 		}
 	}
 	info.param_count = param_count
@@ -1963,6 +2037,7 @@ generic_declare :: proc(state: ^Check_State, index: int, root: syntax.Node_ID, s
 	}
 	patterns: [32]Resolve_Result
 	length_specs: [32]Length_Spec
+	invalid_no_alias := false
 	for i in 0..<info.param_count {
 		if info.params[i].types == 0 && info.params[i].default == 0 {
 			return true, .Skipped
@@ -2026,8 +2101,13 @@ generic_declare :: proc(state: ^Check_State, index: int, root: syntax.Node_ID, s
 				return true, .Skipped
 			}
 			patterns[i] = resolved
+			if info.params[i].no_alias && !check_no_alias_type(state, info.params[i], nodes, resolved.pattern) {
+				if state.error != .None { return true, .Skipped }
+				invalid_no_alias = true
+			}
 		}
 	}
+	if invalid_no_alias { return true, .Checked }
 	result_resolved: Resolve_Result
 	result_spec: Length_Spec
 	result_is_length := false
@@ -2159,10 +2239,16 @@ generic_declare :: proc(state: ^Check_State, index: int, root: syntax.Node_ID, s
 		}
 		bases[i] = slot
 		for j in 0..<info.params[i].name_count {
-			_, symbol_error := semantic.artifact_symbol(state.artifact, info.params[i].names[j].text, params_scope, .Variable, pattern, false, info.params[i].names[j].span)
+			parameter_symbol, symbol_error := semantic.artifact_symbol(state.artifact, info.params[i].names[j].text, params_scope, .Variable, pattern, false, info.params[i].names[j].span)
 			if symbol_error != .None {
 				state.error = .Artifact_Failure
 				return true, .Skipped
+			}
+			if info.params[i].no_alias {
+				if mark_error := semantic.artifact_mark_parameter_no_alias(state.artifact, parameter_symbol); mark_error != .None {
+					state.error = .Artifact_Failure
+					return true, .Skipped
+				}
 			}
 			default_span := source.Span{}
 			default_spelling := ""

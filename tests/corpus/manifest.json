@@ -29916,6 +29916,547 @@
         "column": 21
       },
       "diagnostic_severity": "error"
+    },
+    {
+      "id": "no_alias_type_pointer",
+      "category": "parameter_acceptance",
+      "path": "cases/no_alias_type_pointer",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "no_alias_type_multi",
+      "category": "parameter_acceptance",
+      "path": "cases/no_alias_type_multi",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "no_alias_type_raw",
+      "category": "parameter_acceptance",
+      "path": "cases/no_alias_type_raw",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "no_alias_type_cstring",
+      "category": "parameter_acceptance",
+      "path": "cases/no_alias_type_cstring",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "no_alias_type_proc",
+      "category": "parameter_acceptance",
+      "path": "cases/no_alias_type_proc",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "no_alias_type_string",
+      "category": "parameter_rejection",
+      "path": "cases/no_alias_type_string",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#no_alias' can only be applied to pointer-like type parameters",
+      "diagnostic_position": {
+        "offset": 109,
+        "line": 6,
+        "column": 21
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "no_alias_type_slice",
+      "category": "parameter_rejection",
+      "path": "cases/no_alias_type_slice",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#no_alias' can only be applied to pointer-like type parameters",
+      "diagnostic_position": {
+        "offset": 109,
+        "line": 6,
+        "column": 21
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "no_alias_type_dynamic",
+      "category": "parameter_rejection",
+      "path": "cases/no_alias_type_dynamic",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#no_alias' can only be applied to pointer-like type parameters",
+      "diagnostic_position": {
+        "offset": 109,
+        "line": 6,
+        "column": 21
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "no_alias_type_map",
+      "category": "parameter_rejection",
+      "path": "cases/no_alias_type_map",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#no_alias' can only be applied to pointer-like type parameters",
+      "diagnostic_position": {
+        "offset": 109,
+        "line": 6,
+        "column": 21
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "no_alias_type_int",
+      "category": "parameter_rejection",
+      "path": "cases/no_alias_type_int",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#no_alias' can only be applied to pointer-like type parameters",
+      "diagnostic_position": {
+        "offset": 109,
+        "line": 6,
+        "column": 21
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "no_alias_type_uintptr",
+      "category": "parameter_rejection",
+      "path": "cases/no_alias_type_uintptr",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#no_alias' can only be applied to pointer-like type parameters",
+      "diagnostic_position": {
+        "offset": 109,
+        "line": 6,
+        "column": 21
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "no_alias_type_bool",
+      "category": "parameter_rejection",
+      "path": "cases/no_alias_type_bool",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#no_alias' can only be applied to pointer-like type parameters",
+      "diagnostic_position": {
+        "offset": 109,
+        "line": 6,
+        "column": 21
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "no_alias_type_typeid",
+      "category": "parameter_rejection",
+      "path": "cases/no_alias_type_typeid",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#no_alias' can only be applied to pointer-like type parameters",
+      "diagnostic_position": {
+        "offset": 109,
+        "line": 6,
+        "column": 21
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "no_alias_type_any",
+      "category": "parameter_rejection",
+      "path": "cases/no_alias_type_any",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#no_alias' can only be applied to pointer-like type parameters",
+      "diagnostic_position": {
+        "offset": 109,
+        "line": 6,
+        "column": 21
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "no_alias_type_array",
+      "category": "parameter_rejection",
+      "path": "cases/no_alias_type_array",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#no_alias' can only be applied to pointer-like type parameters",
+      "diagnostic_position": {
+        "offset": 109,
+        "line": 6,
+        "column": 21
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "no_alias_type_distinct_raw",
+      "category": "parameter_acceptance",
+      "path": "cases/no_alias_type_distinct_raw",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "no_alias_type_distinct_pointer",
+      "category": "parameter_acceptance",
+      "path": "cases/no_alias_type_distinct_pointer",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "no_alias_type_union",
+      "category": "parameter_rejection",
+      "path": "cases/no_alias_type_union",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#no_alias' can only be applied to pointer-like type parameters",
+      "diagnostic_position": {
+        "offset": 109,
+        "line": 6,
+        "column": 21
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "no_alias_type_poly",
+      "category": "parameter_rejection",
+      "path": "cases/no_alias_type_poly",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#no_alias' can only be applied to pointer-like type parameters",
+      "diagnostic_position": {
+        "offset": 109,
+        "line": 6,
+        "column": 21
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "no_alias_type_poly_pointer",
+      "category": "parameter_acceptance",
+      "path": "cases/no_alias_type_poly_pointer",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "no_alias_type_alias_pointer",
+      "category": "parameter_acceptance",
+      "path": "cases/no_alias_type_alias_pointer",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "no_alias_valid_call",
+      "category": "parameter_acceptance",
+      "path": "cases/no_alias_valid_call",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "no_alias_generic_call",
+      "category": "parameter_acceptance",
+      "path": "cases/no_alias_generic_call",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "no_alias_bad_generic_both",
+      "category": "parameter_rejection",
+      "path": "cases/no_alias_bad_generic_both",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#no_alias' can only be applied to pointer-like type parameters",
+      "diagnostic_position": {
+        "offset": 33,
+        "line": 2,
+        "column": 21
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "no_alias_bad_type",
+      "category": "parameter_rejection",
+      "path": "cases/no_alias_bad_type",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#no_alias' can only be applied to pointer-like type parameters",
+      "diagnostic_position": {
+        "offset": 33,
+        "line": 2,
+        "column": 21
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "no_alias_bad_unnamed_type",
+      "category": "parameter_rejection",
+      "path": "cases/no_alias_bad_unnamed_type",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#no_alias' can only be applied to pointer-like type parameters",
+      "diagnostic_position": {
+        "offset": 33,
+        "line": 2,
+        "column": 21
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "no_alias_nested_type",
+      "category": "parameter_rejection",
+      "path": "cases/no_alias_nested_type",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#no_alias' can only be applied to pointer-like type parameters",
+      "diagnostic_position": {
+        "offset": 45,
+        "line": 2,
+        "column": 33
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "no_alias_shared_later",
+      "category": "parameter_acceptance",
+      "path": "cases/no_alias_shared_later",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "no_alias_default_int",
+      "category": "parameter_rejection",
+      "path": "cases/no_alias_default_int",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#no_alias' can only be applied to pointer-like type parameters",
+      "diagnostic_position": {
+        "offset": 33,
+        "line": 2,
+        "column": 21
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "no_alias_default_ptr",
+      "category": "parameter_acceptance",
+      "path": "cases/no_alias_default_ptr",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "no_alias_default_nil",
+      "category": "parameter_rejection",
+      "path": "cases/no_alias_default_nil",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot determine parameter type from a nil",
+      "diagnostic_position": {
+        "offset": 33,
+        "line": 2,
+        "column": 21
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "no_alias_default_explicit",
+      "category": "parameter_acceptance",
+      "path": "cases/no_alias_default_explicit",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "no_alias_default_nonconstant",
+      "category": "parameter_rejection",
+      "path": "cases/no_alias_default_nonconstant",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Default parameter must be a constant, got cstring(nil)",
+      "diagnostic_position": {
+        "offset": 38,
+        "line": 2,
+        "column": 26
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "no_alias_unicode",
+      "category": "parameter_rejection",
+      "path": "cases/no_alias_unicode",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#no_alias' can only be applied to pointer-like type parameters",
+      "diagnostic_position": {
+        "offset": 33,
+        "line": 2,
+        "column": 21
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "no_alias_body_errors",
+      "category": "parameter_rejection",
+      "path": "cases/no_alias_body_errors",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#no_alias' can only be applied to pointer-like type parameters",
+      "diagnostic_position": {
+        "offset": 33,
+        "line": 2,
+        "column": 21
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "no_alias_unnamed_valid",
+      "category": "parameter_acceptance",
+      "path": "cases/no_alias_unnamed_valid",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "no_alias_unknown",
+      "category": "parameter_rejection",
+      "path": "cases/no_alias_unknown",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Undeclared name: Unknown",
+      "diagnostic_position": {
+        "offset": 37,
+        "line": 2,
+        "column": 25
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "no_alias_nil_mismatch",
+      "category": "parameter_rejection",
+      "path": "cases/no_alias_nil_mismatch",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot assign value 'nil' of type '^f32' to '^int' in parameter value",
+      "diagnostic_position": {
+        "offset": 43,
+        "line": 2,
+        "column": 31
+      },
+      "diagnostic_severity": "error"
     }
   ]
 }

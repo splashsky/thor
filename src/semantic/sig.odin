@@ -92,7 +92,7 @@ check_signature_binding :: proc(artifact: Artifact, binding: Signature_Binding, 
 		goal = inferred
 	}
 	type_out[0] = goal
-	if !binding.default_bare && !binding.default_nil && side.constant == 0 {
+	if !binding.default_bare && !binding.default_nil && !binding.default.known_nil && side.constant == 0 {
 		emit_default_const(state, binding.default_span, binding.default_spelling)
 		return .None
 	}
@@ -243,13 +243,47 @@ emit_default_numeric :: proc(state: ^name_check_state, span: source.Span, spelli
 @(require_results)
 check_no_alias_parameter :: proc(artifact: Artifact, parameter: Type_ID, span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
 	state := name_check_state{messages = messages, labels = labels, text = text}
+	valid, type_error := is_no_alias_parameter_type(artifact, parameter)
+	if type_error != .None { return 0, type_error }
+	if valid { return 0, .None }
+	return report_no_alias_nonpointer(&state, span)
+}
+
+// Reports a parameter whose syntax establishes a non-pointer type, even
+// when an inner type has not resolved yet.
+@(require_results)
+check_no_alias_nonpointer :: proc(span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	return report_no_alias_nonpointer(&state, span)
+}
+
+@(private="package", require_results)
+report_no_alias_nonpointer :: proc(state: ^name_check_state, span: source.Span) -> (int, Error) {
+	append_message(state, diagnostic.Message{"SEM017", .Error, span, "'#no_alias' can only be applied to pointer-like type parameters", nil, nil, "Use a pointer-like parameter type or remove the prefix."})
+	return drained(state)
+}
+
+// Answers whether a resolved type is eligible for a no-alias parameter.
+@(require_results)
+is_no_alias_parameter_type :: proc(artifact: Artifact, parameter: Type_ID) -> (bool, Error) {
 	base, base_ok := unwrap_distinct(artifact, parameter)
-	if !base_ok { return 0, .Invalid_Type }
+	if !base_ok { return false, .Invalid_Type }
 	info, info_error := type_info(artifact, base)
-	if info_error != .None { return 0, info_error }
-	if info.kind == .Pointer || info.kind == .Multi_Pointer || info.kind == .Raw_Pointer || info.kind == .CString || info.kind == .Proc {
-		return 0, .None
-	}
-	append_message(&state, diagnostic.Message{"SEM017", .Error, span, "'#no_alias' can only be applied to pointer-like type parameters", nil, nil, "Use a pointer-like parameter type or remove the prefix."})
+	if info_error != .None { return false, info_error }
+	return info.kind == .Pointer || info.kind == .Multi_Pointer || info.kind == .Raw_Pointer || info.kind == .CString || info.kind == .Proc, .None
+}
+
+// Infers the default type of a non-nil parameter value.
+@(require_results)
+infer_parameter_default_type :: proc(artifact: Artifact, value: Operand, description: target.Description) -> (Type_ID, Error) {
+	side, side_error := classify(artifact, value, description)
+	if side_error != .None { return 0, side_error }
+	return infer_default_type(artifact, side)
+}
+
+@(require_results)
+check_parameter_nil_inference :: proc(span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	append_message(&state, diagnostic.Message{"SEM017", .Error, span, "Cannot determine parameter type from a nil", nil, nil, "Give the parameter an explicit type."})
 	return drained(&state)
 }

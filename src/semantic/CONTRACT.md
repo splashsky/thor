@@ -778,3 +778,33 @@ procedure types. Other valid types, including unresolved type variables,
 produce one SEM017 error at the caller-supplied parameter-token span. Invalid
 handles fail without a source diagnostic; exhausted diagnostic buffers report
 the ordinary capacity error. No storage is retained or allocated.
+
+`artifact_mark_parameter_no_alias` records the no-alias policy on an existing
+variable symbol belonging to a procedure's parameter scope. The caller checks
+that the parameter type satisfies `check_no_alias_parameter` before recording
+it. The flag is returned by `symbol_info`, remains artifact-owned and immutable
+after publication, and does not alter procedure overload shape or ordinary
+assignment compatibility. The call retains no borrowed input and allocates
+nothing; invalid symbols, non-variable symbols, and sealed artifacts return the
+usual artifact errors without changing storage.
+
+`is_no_alias_parameter_type` answers the same eligibility rule without
+emitting diagnostics. `check_no_alias_nonpointer` emits the same finding when
+the caller has established from the outer type syntax that the type cannot be
+pointer-like, even if inner names have not resolved. Both borrow inputs only
+for the call, allocate nothing, and use ordinary artifact or diagnostic errors.
+`infer_parameter_default_type` infers a non-nil operand's type using the usual
+untyped defaults and can append the inferred builtin type to the writable
+artifact. `check_parameter_nil_inference` reports an untyped nil default at its
+caller-supplied declaration span.
+
+`Operand.known_nil` identifies a typed nil result without asserting it is a
+compile-time constant. `artifact_param_default_nil` records an explicit typed
+nil default for an existing nilable variable parameter, retaining its spelling
+in the artifact. It rejects invalid symbols or non-nilable types and preserves
+the recorded prefix on allocation failure. `parameter_default_value` borrows
+the artifact for the call and returns a constant ID, a typed-nil flag, and a
+presence flag; an existing failed-default tombstone has zero ID and false
+nil flag, distinct from a typed nil default. Both values remain artifact-scoped
+and no internal storage is exposed. Reassignment cannot invalidate either a
+recorded nil default or a no-alias parameter policy.
