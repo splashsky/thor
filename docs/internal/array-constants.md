@@ -30,3 +30,6 @@ number of elements. Tests cover wide literals and invalid trailing elements.
 Invalid array element conversions now preserve the whole-literal constant
 diagnostic for file and local declarations; insufficient positional elements
 and invalid designator keys retain their separate diagnostic behavior.
+
+Reported array-structure failures now avoid redundant local constant
+declaration errors and propagate through nested positional and keyed arrays.

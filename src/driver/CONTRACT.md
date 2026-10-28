@@ -1169,3 +1169,9 @@ declarations can report the independent whole-literal constant finding. Too
 few positional elements retain the structural failure instead. Invalid keyed
 values do not suppress checking later entries; invalid keys keep their own
 findings. The checker borrows syntax and scratch for the call.
+
+An array literal with a reported structural failure retains that state through
+nested literals and declaration value expansion. Local constant declarations
+do not add a redundant invalid-declaration finding for that value; separately
+nonconstant elements still require their own whole-literal finding. State is
+passed by value and borrows no storage.

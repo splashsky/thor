@@ -44,6 +44,8 @@ Declare_Value :: struct {
 	// resolve, so a constant follow-on would double-report the
 	// same failure.
 	only_undeclared: bool,
+	// A structural value error has already been reported.
+	structural_failure: bool,
 	// The value is the `nil` literal, which carries no operand: it
 	// converts toward nilable goals and reports otherwise.
 	is_nil: bool,
@@ -141,7 +143,7 @@ check_declare :: proc(artifact: Artifact, names: []Declare_Name, declared: Type_
 			note_sibling_failure(&siblings, values[i].span, i)
 			// Undeclared-only failures already concluded at the use;
 			// anything else keeps the invalid-declaration shape.
-			if is_const && !values[i].only_undeclared {
+			if is_const && !values[i].only_undeclared && !values[i].structural_failure {
 				emit_invalid_decl(&state, values[i].span, values[i].spelling)
 			}
 			types_out[i] = declared

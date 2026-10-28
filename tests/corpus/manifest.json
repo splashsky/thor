@@ -35753,6 +35753,171 @@
         "-json-errors"
       ],
       "diagnostic_contains": "Undeclared name"
+    },
+    {
+      "id": "local_array_few",
+      "category": "constant_checking",
+      "path": "cases/local_array_few",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected 3 values"
+    },
+    {
+      "id": "local_array_few_bad",
+      "category": "constant_checking",
+      "path": "cases/local_array_few_bad",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected 3 values"
+    },
+    {
+      "id": "local_array_extra",
+      "category": "constant_checking",
+      "path": "cases/local_array_extra",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "out of bounds"
+    },
+    {
+      "id": "local_array_duplicate",
+      "category": "constant_checking",
+      "path": "cases/local_array_duplicate",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Duplicate field"
+    },
+    {
+      "id": "local_array_key_oob",
+      "category": "constant_checking",
+      "path": "cases/local_array_key_oob",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "out of bounds"
+    },
+    {
+      "id": "local_array_key_name",
+      "category": "constant_checking",
+      "path": "cases/local_array_key_name",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Undeclared name"
+    },
+    {
+      "id": "local_array_mixture",
+      "category": "constant_checking",
+      "path": "cases/local_array_mixture",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Mixture"
+    },
+    {
+      "id": "local_array_nested_few",
+      "category": "constant_checking",
+      "path": "cases/local_array_nested_few",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected 3 values"
+    },
+    {
+      "id": "local_array_nested_keyed_few",
+      "category": "constant_checking",
+      "path": "cases/local_array_nested_keyed_few",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected 3 values"
+    },
+    {
+      "id": "local_array_nested_mixed",
+      "category": "constant_checking",
+      "path": "cases/local_array_nested_mixed",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected 3 values"
+    },
+    {
+      "id": "local_array_nested_keyed_mixed",
+      "category": "constant_checking",
+      "path": "cases/local_array_nested_keyed_mixed",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected 3 values"
+    },
+    {
+      "id": "local_array_parenthesized_few",
+      "category": "constant_checking",
+      "path": "cases/local_array_parenthesized_few",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected 3 values"
+    },
+    {
+      "id": "file_array_nested_few",
+      "category": "constant_checking",
+      "path": "cases/file_array_nested_few",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected 3 values"
+    },
+    {
+      "id": "file_array_nested_keyed_few",
+      "category": "constant_checking",
+      "path": "cases/file_array_nested_keyed_few",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected 3 values"
+    },
+    {
+      "id": "file_array_nested_mixed",
+      "category": "constant_checking",
+      "path": "cases/file_array_nested_mixed",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected 3 values"
     }
   ]
 }

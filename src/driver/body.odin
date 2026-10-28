@@ -3042,7 +3042,7 @@ body_check_local :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax
 		declare_names[i] = semantic.Declare_Name{name = name_text, span = name_node.span}
 	}
 	for i := 0; i < total; i += 1 {
-		declare_values[i] = semantic.Declare_Value{span = entry_spans[i], value = entries[i].operand, spelling = entries[i].spelling, folded = entries[i].folded, name = entries[i].name, poisoned = entries[i].poisoned, is_nil = entries[i].is_nil, invalid_text = declare_invalid_text(is_const, entries[i]), only_undeclared = entry_undeclared[i], addressable = entries[i].addressable}
+		declare_values[i] = semantic.Declare_Value{span = entry_spans[i], value = entries[i].operand, spelling = entries[i].spelling, folded = entries[i].folded, name = entries[i].name, poisoned = entries[i].poisoned, is_nil = entries[i].is_nil, invalid_text = declare_invalid_text(is_const, entries[i]), only_undeclared = entry_undeclared[i], structural_failure = entries[i].structural_failure, addressable = entries[i].addressable}
 	}
 	// Count mismatches locate a point at the first name, not
 	// the whole declaration: the statement span only feeds the

@@ -122,6 +122,7 @@ Check_Value :: struct {
 	folded:    string,
 	name:      string,
 	poisoned:  bool,
+	structural_failure: bool,
 	deferred:  bool,
 	is_nil:    bool,
 	ok:        bool,
@@ -1208,6 +1209,7 @@ Expanded_Entry :: struct {
 	folded:   string,
 	name:     string,
 	poisoned: bool,
+	structural_failure: bool,
 	is_nil:   bool,
 	// Invalid-type rendering carried toward declarations,
 	// assignments, and call arguments. Empty for valid values.
@@ -1268,7 +1270,7 @@ check_expand_value :: proc(state: ^Check_State, value: Check_Value, span: source
 		if len(out) < 1 {
 			return 0, false
 		}
-		out[0] = Expanded_Entry{operand = value.operand, spelling = value.spelling, folded = live, name = value.name, poisoned = value.poisoned, is_nil = value.is_nil, invalid_text = value.invalid_text, is_type = value.is_type}
+		out[0] = Expanded_Entry{operand = value.operand, spelling = value.spelling, folded = live, name = value.name, poisoned = value.poisoned, structural_failure = value.structural_failure, is_nil = value.is_nil, invalid_text = value.invalid_text, is_type = value.is_type}
 		return 1, true
 	}
 	count, count_ok := check_call_result_count(state, value.call_proc)
@@ -1288,7 +1290,7 @@ check_expand_value :: proc(state: ^Check_State, value: Check_Value, span: source
 			out[0] = Expanded_Entry{spelling = value.spelling, poisoned = true}
 			return 1, true
 		}
-		out[0] = Expanded_Entry{operand = value.operand, spelling = value.spelling, folded = live, name = value.name, poisoned = value.poisoned, is_nil = value.is_nil}
+		out[0] = Expanded_Entry{operand = value.operand, spelling = value.spelling, folded = live, name = value.name, poisoned = value.poisoned, structural_failure = value.structural_failure, is_nil = value.is_nil}
 		return 1, true
 	}
 	if len(out) < count {

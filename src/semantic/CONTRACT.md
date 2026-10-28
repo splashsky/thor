@@ -949,3 +949,8 @@ not allocate or retain storage.
 Array constant construction, lookup, and publication follow distinct and
 alias chains without a fixed nesting limit; type references are acyclic by
 construction. The existing artifact ownership and error rules apply.
+
+`Declare_Value.structural_failure` means an invalid value already reported its
+structural error. When it is also poisoned, constant declaration checking
+suppresses the redundant invalid-declaration finding. The field has no effect
+on clean values, conversion checking, or ownership.
