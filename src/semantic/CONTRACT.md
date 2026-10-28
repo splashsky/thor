@@ -1024,3 +1024,7 @@ non-procedure type, untyped parameters, or insufficient output capacity return
 an error without changing output. The function borrows the artifact, argument
 names, and output for the call, retains nothing, allocates nothing, performs no
 I/O, and is deterministic. IDs in the output belong to the supplied artifact.
+
+Untyped false passed to an integer parameter carries the reference composite
+zero-value suggestion; true and enum goals retain their ordinary diagnostics.
+Distinct parameter goals render their nominal names in call diagnostics.

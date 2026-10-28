@@ -1050,7 +1050,7 @@ call_goal_spelling :: proc(spelling: string, artifact: Artifact, goal: Type_ID, 
 		return target_spelling(artifact, goal, description)
 	}
 	#partial switch info.kind {
-	case .Pointer, .Multi_Pointer, .Slice, .Array, .Map, .Struct, .Union, .Enum:
+	case .Pointer, .Multi_Pointer, .Slice, .Array, .Map, .Struct, .Union, .Enum, .Distinct:
 		rendered, rendered_ok := render_member_type(artifact, canonical, description, scratch)
 		if rendered_ok {
 			return rendered
@@ -1390,6 +1390,14 @@ check_call_argument :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Type
 		emit_convert_arg(state, span, spelling, rendered, conversion.source, fold_or_spelling(folded, spelling))
 		return 0, .Fails
 	case .Close:
+		if argument.class == .Untyped_Bool && argument.text == "false" && is_integer_goal(artifact, goal) {
+			message, message_ok := compose_convert(state, spelling, rendered, conversion.source)
+			if !message_ok { state.exhausted = true; return 0, .Fails }
+			message, message_ok = compose_message(state, message, " - Did you want '{}'?", "")
+			if !message_ok { state.exhausted = true; return 0, .Fails }
+			append_message(state, diagnostic.Message{"SEM015", .Error, span, message, nil, nil, "Convert the argument to the parameter type explicitly."})
+			return 0, .Close
+		}
 		close_notes, close_notes_ok := compose_enum_suggest_notes(state, artifact, goal, argument.class == .Untyped_String, scratch)
 		if !close_notes_ok {
 			state.exhausted = true

@@ -87,3 +87,6 @@ trial isolation and selected-candidate rechecking remain to be connected.
 The semantic stage now maps expanded positional and named arguments to each
 concrete procedure candidate’s parameter goals without evaluating them.
 The driver still needs to use these goals during isolated literal trials.
+
+An untyped false argument rejected by an integer parameter now retains the
+reference zero-value suggestion, including in selected overload diagnostics.
