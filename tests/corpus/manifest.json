@@ -37367,6 +37367,39 @@
         "-json-errors"
       ],
       "diagnostic_contains": "Cannot convert untyped value"
+    },
+    {
+      "id": "group_nil_bullet_positional",
+      "category": "call_checking",
+      "path": "cases/group_nil_bullet_positional",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "procedure group"
+    },
+    {
+      "id": "group_nil_bullet_named",
+      "category": "call_checking",
+      "path": "cases/group_nil_bullet_named",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "procedure group"
+    },
+    {
+      "id": "group_nil_bullet_unknown",
+      "category": "call_checking",
+      "path": "cases/group_nil_bullet_unknown",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "procedure group"
     }
   ]
 }

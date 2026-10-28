@@ -2062,7 +2062,9 @@ group_param_tryable :: proc(artifact: Artifact, param: Type_ID) -> bool {
 @(private="package", require_results)
 compose_arg_bullet :: proc(state: ^name_check_state, artifact: Artifact, arg: Call_Argument, description: target.Description, scratch: mem.Allocator) -> (string, bool) {
 	type_text := ""
-	if arg.is_composite {
+	if arg.is_nil {
+		type_text = "untyped nil"
+	} else if arg.is_composite {
 		text_ok: bool
 		type_text, text_ok = compose_message(state, arg.spelling, " (untyped)", "")
 		if !text_ok { return "", false }

@@ -1039,3 +1039,6 @@ even when the caller buffer is shorter. Non-structs return `is_struct=false`.
 It borrows the artifact and output for the call, allocates and retains nothing,
 and reports invalid type references. Returned names follow the artifact’s
 existing borrowed-name lifetime. It is deterministic and performs no I/O.
+
+Procedure-group argument notes render nil literals as `untyped nil`, including
+named arguments, while preserving their source order.
