@@ -39,3 +39,7 @@ types; nil pointer, slice, map, enum, bit-set and procedure elements can be
 retained in array constants. Ordinary and `#no_nil` union policies now reach nil element checking.
 Other union tags, bare nested literals and several other composite nil
 contexts need further checking.
+
+Bare nested array and slice elements now check against their element goals,
+including keyed entries and distinct array types. Other bare-literal contexts
+remain separate work.

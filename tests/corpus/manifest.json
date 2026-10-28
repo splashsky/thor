@@ -36361,6 +36361,132 @@
         "-json-errors"
       ],
       "diagnostic_contains": "Cannot convert untyped value"
+    },
+    {
+      "id": "bare_nested_array_constant",
+      "category": "constant_checking",
+      "path": "cases/bare_nested_array_constant",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "bare_nested_array_wrong",
+      "category": "constant_checking",
+      "path": "cases/bare_nested_array_wrong",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value"
+    },
+    {
+      "id": "bare_nested_array_nil",
+      "category": "constant_checking",
+      "path": "cases/bare_nested_array_nil",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value"
+    },
+    {
+      "id": "bare_nested_array_few",
+      "category": "constant_checking",
+      "path": "cases/bare_nested_array_few",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected 3 values"
+    },
+    {
+      "id": "bare_nested_array_keyed",
+      "category": "constant_checking",
+      "path": "cases/bare_nested_array_keyed",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "bare_nested_array_distinct",
+      "category": "constant_checking",
+      "path": "cases/bare_nested_array_distinct",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "bare_nested_array_nil_pointer",
+      "category": "constant_checking",
+      "path": "cases/bare_nested_array_nil_pointer",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "bare_nested_array_keyed_wrong",
+      "category": "constant_checking",
+      "path": "cases/bare_nested_array_keyed_wrong",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value"
+    },
+    {
+      "id": "bare_nested_array_bounds",
+      "category": "constant_checking",
+      "path": "cases/bare_nested_array_bounds",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "out of bounds"
+    },
+    {
+      "id": "bare_nested_slice_clean",
+      "category": "constant_checking",
+      "path": "cases/bare_nested_slice_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "bare_nested_slice_bad",
+      "category": "constant_checking",
+      "path": "cases/bare_nested_slice_bad",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value"
+    },
+    {
+      "id": "bare_nested_deep",
+      "category": "constant_checking",
+      "path": "cases/bare_nested_deep",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
     }
   ]
 }

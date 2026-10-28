@@ -1198,6 +1198,34 @@ check_bit_set_range_entry :: proc(state: ^Check_State, nodes: []syntax.Node, id:
 	return true
 }
 
+// Checks a bare array element against its supplied element type.
+@(private="package")
+check_array_element_goal :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax.Node_ID, goal: semantic.Type_ID, scratch: mem.Allocator) -> Check_Value {
+	node, node_ok := check_at(nodes, id)
+	if node_ok && node.kind == .Composite_Expression && goal != 0 {
+		children: [2]syntax.Node_ID
+		if check_children(nodes, id, children[:]) == 1 {
+			list, list_ok := check_at(nodes, children[0])
+			if list_ok && list.kind == .Element_List {
+				current, err := semantic.type_identity(state.artifact, goal)
+				if err != .None { state.error = .Artifact_Failure; return {ok = false} }
+				for {
+					info, info_error := semantic.type_info(state.artifact, current)
+					if info_error != .None { state.error = .Artifact_Failure; return {ok = false} }
+					if info.kind == .Array || info.kind == .Slice {
+						return check_array_composite(state, node, nodes, [2]syntax.Node_ID{0, children[0]}, goal, info.elem_a, info.count, info.kind == .Array, scratch)
+					}
+					if info.kind != .Distinct { break }
+					current, err = semantic.type_identity(state.artifact, info.elem_a)
+					if err != .None { state.error = .Artifact_Failure; return {ok = false} }
+				}
+			}
+		}
+	}
+	return check_eval(state, id, scratch)
+}
+
+
 // Checks one array or slice literal: positional entries convert
 // toward the element type with per-entry bounds past a fixed
 // count, short counts report at the whole literal, and keyed
@@ -1278,7 +1306,7 @@ check_array_composite :: proc(state: ^Check_State, node: syntax.Node, nodes: []s
 				continue
 			}
 		}
-		value := check_eval(state, elements[i], scratch)
+		value := check_array_element_goal(state, nodes, elements[i], elem, scratch)
 		if !value.ok {
 			return {ok = false}
 		}
@@ -1685,7 +1713,7 @@ composite_check_keyed :: proc(state: ^Check_State, failed: ^bool, nodes: []synta
 // poisoned values propagate without invoking the checker.
 @(private="package")
 composite_check_value :: proc(state: ^Check_State, failed: ^bool, nodes: []syntax.Node, goal: semantic.Type_ID, id: syntax.Node_ID, place, goal_spelling: string, scratch: mem.Allocator, out_value: ^semantic.Operand = nil, invalid_element: ^bool = nil, structural_failure: ^bool = nil) -> Composite_Step {
-	value := check_eval(state, id, scratch)
+	value := check_array_element_goal(state, nodes, id, goal, scratch)
 	if !value.ok {
 		return .Halt
 	}

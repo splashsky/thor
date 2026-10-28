@@ -1185,3 +1185,8 @@ Union type resolution records the default tagged nil policy or the written
 `#no_nil` policy in the semantic artifact after resolving variants. The
 resolver borrows syntax and scratch for the call; the artifact owns the
 resulting policy. Other aggregate tags continue through their own checks.
+
+Bare array and slice literals used as composite elements are checked against
+their explicit element goal, including distinct and alias wrappers. Nested
+values and diagnostics follow the same rules as headed literals. Syntax and
+scratch are borrowed only for the call; results belong to the semantic artifact.
