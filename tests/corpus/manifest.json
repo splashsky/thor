@@ -37173,6 +37173,50 @@
         "-json-errors"
       ],
       "diagnostic_contains": "Cannot convert untyped value"
+    },
+    {
+      "id": "call_bool_not_false_hint",
+      "category": "call_checking",
+      "path": "cases/call_bool_not_false_hint",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value"
+    },
+    {
+      "id": "call_bool_not_true_no_hint",
+      "category": "call_checking",
+      "path": "cases/call_bool_not_true_no_hint",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value"
+    },
+    {
+      "id": "call_bool_compare_false_hint",
+      "category": "call_checking",
+      "path": "cases/call_bool_compare_false_hint",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value"
+    },
+    {
+      "id": "call_bool_compare_true_no_hint",
+      "category": "call_checking",
+      "path": "cases/call_bool_compare_true_no_hint",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value"
     }
   ]
 }

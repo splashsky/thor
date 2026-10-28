@@ -1028,3 +1028,6 @@ I/O, and is deterministic. IDs in the output belong to the supplied artifact.
 Untyped false passed to an integer parameter carries the reference composite
 zero-value suggestion; true and enum goals retain their ordinary diagnostics.
 Distinct parameter goals render their nominal names in call diagnostics.
+
+Computed boolean conversion diagnostics suggest a zero literal only when
+the constant result is false and the destination is an integer type.

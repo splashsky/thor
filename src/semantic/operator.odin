@@ -2833,7 +2833,7 @@ emit_boolean_result_conversion :: proc(state: ^name_check_state, span: source.Sp
 		message, ok = compose_got_convert(state, spelling, goal, "untyped bool", side.text)
 	} else {
 		message, ok = compose_convert(state, spelling, goal, "untyped bool")
-		if ok && side.has_text && integer_goal {
+		if ok && side.has_text && side.text == "false" && integer_goal {
 			message, ok = compose_message(state, message, " - Did you want '{}'?", "")
 		}
 	}
