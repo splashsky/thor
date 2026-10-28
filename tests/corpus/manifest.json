@@ -25837,6 +25837,74 @@
         "column": 7
       },
       "diagnostic_severity": "error"
+    },
+    {
+      "id": "bitwise_float_pair_and",
+      "category": "operator_rejection",
+      "path": "cases/bitwise_float_pair_and",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Operator '&' is only allowed with integers, booleans, or bit sets",
+      "diagnostic_position": {
+        "offset": 48,
+        "line": 4,
+        "column": 8
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "bitwise_float_pair_or",
+      "category": "operator_rejection",
+      "path": "cases/bitwise_float_pair_or",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Operator '|' is only allowed with integers, booleans, or bit sets",
+      "diagnostic_position": {
+        "offset": 48,
+        "line": 4,
+        "column": 8
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "bitwise_float_pair_xor",
+      "category": "operator_rejection",
+      "path": "cases/bitwise_float_pair_xor",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Operator '~' is only allowed with integers, booleans, or bit sets",
+      "diagnostic_position": {
+        "offset": 48,
+        "line": 4,
+        "column": 8
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "bitwise_float_pair_and_not",
+      "category": "operator_rejection",
+      "path": "cases/bitwise_float_pair_and_not",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Operator '&~' is only allowed with integers and bit sets",
+      "diagnostic_position": {
+        "offset": 48,
+        "line": 4,
+        "column": 8
+      },
+      "diagnostic_severity": "error"
     }
   ]
 }

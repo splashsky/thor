@@ -2475,6 +2475,18 @@ check_bitwise :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, span, l
 			return Operand{type = lhs.type}, drained(state)
 		}
 	}
+	if lhs.class == .Float && rhs.class == .Float {
+		equal, equal_error := types_equal(artifact, lhs.type, rhs.type)
+		if equal_error == .None && equal {
+			point := source.Span{span.file, span.start, span.start}
+			if op == .And_Not {
+				append_message(state, diagnostic.Message{"SEM010", .Error, point, "Operator '&~' is only allowed with integers and bit sets", nil, nil, "Use an integer or bit-set operand."})
+			} else {
+				emit_integers_bools_bitsets(state, point, op_text(op))
+			}
+			return {}, drained(state)
+		}
+	}
 	if !is_bitwise_side(lhs) || !is_bitwise_side(rhs) {
 		emit_undefined(state, span, op)
 		return {}, drained(state)
