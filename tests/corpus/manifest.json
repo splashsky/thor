@@ -32852,6 +32852,50 @@
         "-json-errors"
       ],
       "diagnostic_contains": "Invalid negative array count"
+    },
+    {
+      "id": "any_int_negative_alias",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_negative_alias",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#no_alias' can only"
+    },
+    {
+      "id": "any_int_negative_capture",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_negative_capture",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#no_capture' can only"
+    },
+    {
+      "id": "any_int_negative_byptr",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_negative_byptr",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#by_ptr' can only"
+    },
+    {
+      "id": "any_int_negative_multiple",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_negative_multiple",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Invalid negative array count"
     }
   ]
 }
