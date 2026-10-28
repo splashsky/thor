@@ -34189,6 +34189,193 @@
       "flags": [
         "-json-errors"
       ]
+    },
+    {
+      "id": "map_unresolved_alias_both",
+      "category": "type_checking",
+      "path": "cases/map_unresolved_alias_both",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Invalid type of a key for a map"
+    },
+    {
+      "id": "map_unresolved_alias_key",
+      "category": "type_checking",
+      "path": "cases/map_unresolved_alias_key",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Invalid type of a key for a map"
+    },
+    {
+      "id": "map_unresolved_alias_value",
+      "category": "type_checking",
+      "path": "cases/map_unresolved_alias_value",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Undeclared name: Missing"
+    },
+    {
+      "id": "map_unresolved_variable",
+      "category": "type_checking",
+      "path": "cases/map_unresolved_variable",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Invalid type of a key for a map"
+    },
+    {
+      "id": "map_unresolved_parameter",
+      "category": "type_checking",
+      "path": "cases/map_unresolved_parameter",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Invalid type of a key for a map"
+    },
+    {
+      "id": "map_unresolved_local",
+      "category": "type_checking",
+      "path": "cases/map_unresolved_local",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Invalid type of a key for a map"
+    },
+    {
+      "id": "map_unresolved_pointer",
+      "category": "type_checking",
+      "path": "cases/map_unresolved_pointer",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Undeclared name: Unknown"
+    },
+    {
+      "id": "map_unresolved_array",
+      "category": "type_checking",
+      "path": "cases/map_unresolved_array",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Undeclared name: Unknown"
+    },
+    {
+      "id": "map_unresolved_slice",
+      "category": "type_checking",
+      "path": "cases/map_unresolved_slice",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Invalid type of a key for a map"
+    },
+    {
+      "id": "map_unresolved_repeated",
+      "category": "type_checking",
+      "path": "cases/map_unresolved_repeated",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Invalid type of a key for a map"
+    },
+    {
+      "id": "map_unresolved_value_name",
+      "category": "type_checking",
+      "path": "cases/map_unresolved_value_name",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "used as a type when not a type"
+    },
+    {
+      "id": "map_unresolved_context_file",
+      "category": "type_checking",
+      "path": "cases/map_unresolved_context_file",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "only allowed within procedures"
+    },
+    {
+      "id": "map_unresolved_context_proc",
+      "category": "type_checking",
+      "path": "cases/map_unresolved_context_proc",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'context' is not a type"
+    },
+    {
+      "id": "map_unresolved_context_c",
+      "category": "type_checking",
+      "path": "cases/map_unresolved_context_c",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "has not been defined within this scope"
+    },
+    {
+      "id": "map_unresolved_context_body",
+      "category": "type_checking",
+      "path": "cases/map_unresolved_context_body",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'context' is not a type"
+    },
+    {
+      "id": "map_unresolved_forward_valid",
+      "category": "type_checking",
+      "path": "cases/map_unresolved_forward_valid",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Invalid type of a key for a map"
+    },
+    {
+      "id": "map_unresolved_forward_invalid",
+      "category": "type_checking",
+      "path": "cases/map_unresolved_forward_invalid",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Invalid type of a key for a map"
     }
   ]
 }

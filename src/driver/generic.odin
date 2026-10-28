@@ -1886,6 +1886,7 @@ recovery_report_missing :: proc(state: ^Check_State, nodes: []syntax.Node, proc_
 				width = node.span.end - node.span.start
 			}
 		}
+		if owner == 0 { return check_report_context(state, resolved.missing_span, true) }
 		message := signature_context_type_message(state, nodes, owner)
 		for i in 0..<state.msg_used { if state.messages[i].code == "SEM025" && state.messages[i].primary == resolved.missing_span { return true } }
 		return check_report(state, resolved.missing_span, "SEM025", message)

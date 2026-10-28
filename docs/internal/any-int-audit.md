@@ -65,3 +65,8 @@ on type-rendering work outside the committed frontend.
 Resolved map keys are also checked by the type traversal, including nested
 maps, fields, local declarations, signatures, and forward aliases. Unresolved
 map keys outside `#any_int` recovery and generic key instantiation remain open.
+
+Ordinary, non-nested map types now report unresolved key and value names in
+aliases, variables, parameters, and locals, including implicit context and
+value names. Nested unresolved maps, `#any_int` nested map ordering, and a
+forward-invalid key paired with an unresolved value still require checking.

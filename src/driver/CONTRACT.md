@@ -1122,3 +1122,10 @@ at the whole map span and deduplicates repeated visits. Resolution borrows
 syntax and artifact values for the call; temporary rendering is caller-owned
 and released after the finding is copied. Forward type dependencies are
 retried before a type alias is settled.
+
+For an unresolved map without another map in its type subtree or enclosing
+map, the ordinary type walk independently recovers key and value findings.
+It retains source spans, renders recoverable invalid key shapes, avoids
+reporting a pending declaration as undeclared, and releases its temporary
+rendering and name list after the diagnostic buffers have copied the text.
+`#any_int` parameter recovery retains its separate policy and ordering.

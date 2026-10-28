@@ -877,6 +877,87 @@ check_resolved_map_key :: proc(state: ^Check_State, nodes: []syntax.Node, id: sy
 	_ = recovery_report_map_key(state, spelling, node.span)
 }
 
+// Detects map nesting and an enclosing parameter prefix using syntax handles.
+@(private="package")
+check_map_recovery_independent :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax.Node_ID) -> bool {
+	node, ok := check_at(nodes, id)
+	if !ok { return false }
+	parent := node.parent
+	for parent != 0 {
+		owner, owner_ok := check_at(nodes, parent)
+		if !owner_ok { return false }
+		if owner.kind == .Map_Type { return false }
+		if owner.kind == .Parameter_Declaration {
+			param: Sig_Param
+			if generic_read_param(state, nodes, parent, &param) && param.any_int { return false }
+		}
+		parent = owner.parent
+	}
+	for candidate, index in nodes {
+		if candidate.kind != .Map_Type || syntax.Node_ID(index + 1) == id { continue }
+		parent = candidate.parent
+		for parent != 0 {
+			if parent == id { return false }
+			owner, owner_ok := check_at(nodes, parent)
+			if !owner_ok { return false }
+			parent = owner.parent
+		}
+	}
+	return true
+}
+
+// Reports unresolved names in one map component, retaining the structural
+// spelling needed for key validation. Pending declarations wait for retry.
+@(private="package")
+check_unresolved_map_part :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax.Node_ID, map_span: source.Span, key: bool) {
+	arena: mem.Dynamic_Arena
+	mem.dynamic_arena_init(&arena, state.allocator, state.allocator)
+	defer mem.dynamic_arena_destroy(&arena)
+	scratch := mem.dynamic_arena_allocator(&arena)
+	resolved, err := resolve_type(state.artifact, state.scope, state.snapshot, nodes, id, state.description, scratch)
+	if err == .Artifact_Failure { state.error = .Artifact_Failure; return }
+	if err != .Undeclared_Name || check_defer_name(state, "", resolved.missing_name) { return }
+	extra := make([dynamic]Resolve_Result, 0, 4, scratch)
+	if extra == nil { state.error = .Capacity; return }
+	defer delete(extra)
+	out: [2048]u8
+	used := 0
+	if !recovery_type_append(state, nodes, id, resolved.missing_span, out[:], &used, scratch, &extra, true, 0) {
+		if used < 0 { state.error = .Capacity }
+		return
+	}
+	if key {
+		valid, known := recovery_map_key(state, nodes, id, scratch, false, 0)
+		if state.error != .None { return }
+		if known && !valid && !recovery_report_map_key(state, string(out[:used]), map_span) { return }
+	}
+	if !recovery_report_missing(state, nodes, 0, resolved) { return }
+	for missing in extra {
+		if !recovery_report_missing(state, nodes, 0, missing) { return }
+	}
+}
+
+// Checks each unresolved component separately so neither key nor value
+// suppresses the other's finding.
+@(private="package")
+check_unresolved_map :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax.Node_ID, node: syntax.Node) {
+	kids: [8]syntax.Node_ID
+	count := check_children(nodes, id, kids[:])
+	if count < 0 { return }
+	parameters, element: syntax.Node_ID
+	for i in 0..<count {
+		child, ok := check_at(nodes, kids[i])
+		if !ok { return }
+		if child.kind == .Operator { continue }
+		if child.kind == .Type_Parameters { parameters = kids[i] } else { element = kids[i] }
+	}
+	key: [2]syntax.Node_ID
+	if parameters == 0 || element == 0 || check_children(nodes, parameters, key[:]) != 1 { return }
+	check_unresolved_map_part(state, nodes, key[0], node.span, true)
+	if state.error != .None { return }
+	check_unresolved_map_part(state, nodes, element, node.span, false)
+}
+
 // Validates every calling convention in one type subtree against
 // the reference vocabulary, reporting each unknown spelling at
 // its own token. Values already validate through procedure-type
@@ -965,6 +1046,7 @@ check_type_conventions_depth :: proc(state: ^Check_State, nodes: []syntax.Node, 
 	}
 	if node.kind == .Map_Type {
 		check_resolved_map_key(state, nodes, id, node)
+		if check_map_recovery_independent(state, nodes, id) { check_unresolved_map(state, nodes, id, node) }
 	}
 	kids: [64]syntax.Node_ID
 	count := check_children(nodes, id, kids[:])
