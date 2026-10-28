@@ -287,3 +287,27 @@ check_parameter_nil_inference :: proc(span: source.Span, messages: []diagnostic.
 	append_message(&state, diagnostic.Message{"SEM017", .Error, span, "Cannot determine parameter type from a nil", nil, nil, "Give the parameter an explicit type."})
 	return drained(&state)
 }
+
+// Checks one resolved parameter carrying #by_ptr. A bare type variable
+// remains eligible until its inferred type is checked at instantiation.
+@(require_results)
+check_by_ptr_parameter :: proc(artifact: Artifact, parameter: Type_ID, span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	pointer_like, type_error := is_no_alias_parameter_type(artifact, parameter)
+	if type_error != .None { return 0, type_error }
+	if !pointer_like { return 0, .None }
+	return report_by_ptr_pointer(&state, span)
+}
+
+// Reports an outer pointer-like type even when its element is unresolved.
+@(require_results)
+check_by_ptr_pointer :: proc(span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	return report_by_ptr_pointer(&state, span)
+}
+
+@(private="package", require_results)
+report_by_ptr_pointer :: proc(state: ^name_check_state, span: source.Span) -> (int, Error) {
+	append_message(state, diagnostic.Message{"SEM017", .Error, span, "'#by_ptr' can only be applied to non-pointer-like parameters", nil, nil, "Use a non-pointer parameter type or remove the prefix."})
+	return drained(state)
+}

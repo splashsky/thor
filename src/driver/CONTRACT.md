@@ -1038,3 +1038,10 @@ signature. Non-pointer outer syntax can report independently of unresolved
 inner names. Explicit casts of nil retain the nil operand's location for a
 default mismatch and record a typed nil default separately from a failed
 inference; a type-conversion call is checked independently for constantness.
+
+Procedure parameter resolution also retains leading `#by_ptr` policy on
+non-pointer-like parameters, independently of `#no_alias`. An unconstrained
+polymorphic parameter is checked again against its inferred type when a generic
+body is instantiated. Pointer-like outer syntax reports even if its element
+name is unresolved. Source-order diagnostics remain separate from body checks;
+later prefixes on shared names do not alter the shared declaration policy.

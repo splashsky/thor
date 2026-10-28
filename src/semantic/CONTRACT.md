@@ -808,3 +808,16 @@ presence flag; an existing failed-default tombstone has zero ID and false
 nil flag, distinct from a typed nil default. Both values remain artifact-scoped
 and no internal storage is exposed. Reassignment cannot invalidate either a
 recorded nil default or a no-alias parameter policy.
+
+`check_by_ptr_parameter` borrows an artifact-owned parameter type and caller
+message buffers. It rejects pointer-like types with SEM017 and accepts other
+resolved types, including type variables pending specialization. The companion
+`check_by_ptr_pointer` reports the same finding when outer pointer-like syntax
+establishes it before its element resolves. Neither retains input or allocates;
+invalid handles and exhausted buffers return ordinary semantic errors.
+`artifact_mark_parameter_by_ptr` records the policy on a variable parameter
+whose resolved type is not pointer-like. `symbol_info` returns the flag; it is
+artifact-owned, survives publication, and may not be invalidated by changing
+the symbol's type or kind. Calls use ordinary artifact lifetime and failure
+rules. Generic consumers must check the substituted type again at each
+specialization before using the policy.

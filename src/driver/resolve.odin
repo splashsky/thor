@@ -594,9 +594,10 @@ resolve_proc_param :: proc(resolver: ^Resolver, id: syntax.Node_ID, out_param: ^
 		}
 		#partial switch child.kind {
 		case .Parameter_Prefix_List:
-			present, prefix_ok := signature_no_alias_prefixes(resolver.nodes, resolver.text, kids[i])
+			prefixes, prefix_ok := signature_parameter_prefixes(resolver.nodes, resolver.text, kids[i])
 			if !prefix_ok { return false }
-			out_param.no_alias = present
+			out_param.no_alias = prefixes.no_alias
+			out_param.by_ptr = prefixes.by_ptr
 		case .Name_List:
 			name_kids: [34]syntax.Node_ID
 			name_count := 0
@@ -619,7 +620,7 @@ resolve_proc_param :: proc(resolver: ^Resolver, id: syntax.Node_ID, out_param: ^
 				if name_node.kind == .Prefixed_Name {
 					parts: [4]syntax.Node_ID
 					if check_children(resolver.nodes, name_kids[j], parts[:]) != 2 { return false }
-					_, prefix_ok := signature_no_alias_prefixes(resolver.nodes, resolver.text, parts[0])
+					_, prefix_ok := signature_parameter_prefixes(resolver.nodes, resolver.text, parts[0])
 					if !prefix_ok { return false }
 					name_node, name_ok = resolve_at(resolver.nodes, parts[1])
 				}
@@ -853,6 +854,13 @@ resolve_proc_type :: proc(resolver: ^Resolver, id: syntax.Node_ID, depth: int) -
 			if symbol_error != .None || made == 0 {
 				resolver.error = .Artifact_Failure
 				return 0, 0
+			}
+			if info.params[i].by_ptr {
+				pointer_like, type_error := semantic.is_no_alias_parameter_type(resolver.artifact, patterns[i])
+				if type_error != .None { resolver.error = .Artifact_Failure; return 0, 0 }
+				if !pointer_like {
+					if mark_error := semantic.artifact_mark_parameter_by_ptr(resolver.artifact, made); mark_error != .None { resolver.error = .Artifact_Failure; return 0, 0 }
+				}
 			}
 			if info.params[i].no_alias {
 				valid, valid_error := semantic.is_no_alias_parameter_type(resolver.artifact, patterns[i])

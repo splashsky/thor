@@ -30457,6 +30457,652 @@
         "column": 31
       },
       "diagnostic_severity": "error"
+    },
+    {
+      "id": "by_ptr_type_pointer",
+      "category": "parameter_rejection",
+      "path": "cases/by_ptr_type_pointer",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#by_ptr' can only be applied to non-pointer-like parameters",
+      "diagnostic_position": {
+        "offset": 107,
+        "line": 6,
+        "column": 19
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "by_ptr_type_multi",
+      "category": "parameter_rejection",
+      "path": "cases/by_ptr_type_multi",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#by_ptr' can only be applied to non-pointer-like parameters",
+      "diagnostic_position": {
+        "offset": 107,
+        "line": 6,
+        "column": 19
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "by_ptr_type_raw",
+      "category": "parameter_rejection",
+      "path": "cases/by_ptr_type_raw",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#by_ptr' can only be applied to non-pointer-like parameters",
+      "diagnostic_position": {
+        "offset": 107,
+        "line": 6,
+        "column": 19
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "by_ptr_type_cstring",
+      "category": "parameter_rejection",
+      "path": "cases/by_ptr_type_cstring",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#by_ptr' can only be applied to non-pointer-like parameters",
+      "diagnostic_position": {
+        "offset": 107,
+        "line": 6,
+        "column": 19
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "by_ptr_type_proc",
+      "category": "parameter_rejection",
+      "path": "cases/by_ptr_type_proc",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#by_ptr' can only be applied to non-pointer-like parameters",
+      "diagnostic_position": {
+        "offset": 107,
+        "line": 6,
+        "column": 19
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "by_ptr_type_string",
+      "category": "parameter_acceptance",
+      "path": "cases/by_ptr_type_string",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "by_ptr_type_slice",
+      "category": "parameter_acceptance",
+      "path": "cases/by_ptr_type_slice",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "by_ptr_type_dynamic",
+      "category": "parameter_acceptance",
+      "path": "cases/by_ptr_type_dynamic",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "by_ptr_type_map",
+      "category": "parameter_acceptance",
+      "path": "cases/by_ptr_type_map",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "by_ptr_type_int",
+      "category": "parameter_acceptance",
+      "path": "cases/by_ptr_type_int",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "by_ptr_type_uintptr",
+      "category": "parameter_acceptance",
+      "path": "cases/by_ptr_type_uintptr",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "by_ptr_type_bool",
+      "category": "parameter_acceptance",
+      "path": "cases/by_ptr_type_bool",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "by_ptr_type_typeid",
+      "category": "parameter_acceptance",
+      "path": "cases/by_ptr_type_typeid",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "by_ptr_type_any",
+      "category": "parameter_acceptance",
+      "path": "cases/by_ptr_type_any",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "by_ptr_type_array",
+      "category": "parameter_acceptance",
+      "path": "cases/by_ptr_type_array",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "by_ptr_type_distinct_raw",
+      "category": "parameter_rejection",
+      "path": "cases/by_ptr_type_distinct_raw",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#by_ptr' can only be applied to non-pointer-like parameters",
+      "diagnostic_position": {
+        "offset": 107,
+        "line": 6,
+        "column": 19
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "by_ptr_type_distinct_pointer",
+      "category": "parameter_rejection",
+      "path": "cases/by_ptr_type_distinct_pointer",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#by_ptr' can only be applied to non-pointer-like parameters",
+      "diagnostic_position": {
+        "offset": 107,
+        "line": 6,
+        "column": 19
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "by_ptr_type_union",
+      "category": "parameter_acceptance",
+      "path": "cases/by_ptr_type_union",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "by_ptr_type_poly",
+      "category": "parameter_acceptance",
+      "path": "cases/by_ptr_type_poly",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "by_ptr_type_poly_pointer",
+      "category": "parameter_rejection",
+      "path": "cases/by_ptr_type_poly_pointer",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#by_ptr' can only be applied to non-pointer-like parameters",
+      "diagnostic_position": {
+        "offset": 107,
+        "line": 6,
+        "column": 19
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "by_ptr_type_alias_pointer",
+      "category": "parameter_rejection",
+      "path": "cases/by_ptr_type_alias_pointer",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#by_ptr' can only be applied to non-pointer-like parameters",
+      "diagnostic_position": {
+        "offset": 107,
+        "line": 6,
+        "column": 19
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "by_ptr_valid_body_error",
+      "category": "parameter_rejection",
+      "path": "cases/by_ptr_valid_body_error",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Undeclared name: missing",
+      "diagnostic_position": {
+        "offset": 40,
+        "line": 2,
+        "column": 28
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "by_ptr_invalid_body_error",
+      "category": "parameter_rejection",
+      "path": "cases/by_ptr_invalid_body_error",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#by_ptr' can only be applied to non-pointer-like parameters",
+      "diagnostic_position": {
+        "offset": 31,
+        "line": 2,
+        "column": 19
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "by_ptr_both_int",
+      "category": "parameter_rejection",
+      "path": "cases/by_ptr_both_int",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#no_alias' can only be applied to pointer-like type parameters",
+      "diagnostic_position": {
+        "offset": 41,
+        "line": 2,
+        "column": 29
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "by_ptr_both_ptr",
+      "category": "parameter_rejection",
+      "path": "cases/by_ptr_both_ptr",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#by_ptr' can only be applied to non-pointer-like parameters",
+      "diagnostic_position": {
+        "offset": 41,
+        "line": 2,
+        "column": 29
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "by_ptr_both_reverse",
+      "category": "parameter_rejection",
+      "path": "cases/by_ptr_both_reverse",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#no_alias' can only be applied to pointer-like type parameters",
+      "diagnostic_position": {
+        "offset": 41,
+        "line": 2,
+        "column": 29
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "by_ptr_two_invalid",
+      "category": "parameter_rejection",
+      "path": "cases/by_ptr_two_invalid",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#by_ptr' can only be applied to non-pointer-like parameters",
+      "diagnostic_position": {
+        "offset": 31,
+        "line": 2,
+        "column": 19
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "by_ptr_shared_later",
+      "category": "parameter_acceptance",
+      "path": "cases/by_ptr_shared_later",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "by_ptr_shared_first",
+      "category": "parameter_rejection",
+      "path": "cases/by_ptr_shared_first",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#by_ptr' can only be applied to non-pointer-like parameters",
+      "diagnostic_position": {
+        "offset": 31,
+        "line": 2,
+        "column": 19
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "by_ptr_unnamed_type",
+      "category": "parameter_rejection",
+      "path": "cases/by_ptr_unnamed_type",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#by_ptr' can only be applied to non-pointer-like parameters",
+      "diagnostic_position": {
+        "offset": 31,
+        "line": 2,
+        "column": 19
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "by_ptr_generic_decl",
+      "category": "parameter_acceptance",
+      "path": "cases/by_ptr_generic_decl",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "by_ptr_generic_call_ptr",
+      "category": "parameter_rejection",
+      "path": "cases/by_ptr_generic_call_ptr",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#by_ptr' can only be applied to non-pointer-like parameters",
+      "diagnostic_position": {
+        "offset": 31,
+        "line": 2,
+        "column": 19
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "by_ptr_generic_call_body",
+      "category": "parameter_rejection",
+      "path": "cases/by_ptr_generic_call_body",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#by_ptr' can only be applied to non-pointer-like parameters",
+      "diagnostic_position": {
+        "offset": 31,
+        "line": 2,
+        "column": 19
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "by_ptr_generic_call_int",
+      "category": "parameter_acceptance",
+      "path": "cases/by_ptr_generic_call_int",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "by_ptr_generic_repeated",
+      "category": "parameter_rejection",
+      "path": "cases/by_ptr_generic_repeated",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#by_ptr' can only be applied to non-pointer-like parameters",
+      "diagnostic_position": {
+        "offset": 31,
+        "line": 2,
+        "column": 19
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "by_ptr_default_int",
+      "category": "parameter_acceptance",
+      "path": "cases/by_ptr_default_int",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "by_ptr_default_ptr",
+      "category": "parameter_rejection",
+      "path": "cases/by_ptr_default_ptr",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#by_ptr' can only be applied to non-pointer-like parameters",
+      "diagnostic_position": {
+        "offset": 31,
+        "line": 2,
+        "column": 19
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "by_ptr_default_nil",
+      "category": "parameter_rejection",
+      "path": "cases/by_ptr_default_nil",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot determine parameter type from a nil",
+      "diagnostic_position": {
+        "offset": 31,
+        "line": 2,
+        "column": 19
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "by_ptr_unknown_pointer",
+      "category": "parameter_rejection",
+      "path": "cases/by_ptr_unknown_pointer",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#by_ptr' can only be applied to non-pointer-like parameters",
+      "diagnostic_position": {
+        "offset": 31,
+        "line": 2,
+        "column": 19
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "by_ptr_valid_call",
+      "category": "parameter_acceptance",
+      "path": "cases/by_ptr_valid_call",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "by_ptr_unicode",
+      "category": "parameter_rejection",
+      "path": "cases/by_ptr_unicode",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#by_ptr' can only be applied to non-pointer-like parameters",
+      "diagnostic_position": {
+        "offset": 31,
+        "line": 2,
+        "column": 19
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "by_ptr_type_nested",
+      "category": "parameter_rejection",
+      "path": "cases/by_ptr_type_nested",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#by_ptr' can only be applied to non-pointer-like parameters",
+      "diagnostic_position": {
+        "offset": 43,
+        "line": 2,
+        "column": 31
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "by_ptr_local",
+      "category": "parameter_rejection",
+      "path": "cases/by_ptr_local",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#by_ptr' can only be applied to non-pointer-like parameters",
+      "diagnostic_position": {
+        "offset": 47,
+        "line": 2,
+        "column": 35
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "by_ptr_generic_valid_then_invalid",
+      "category": "parameter_rejection",
+      "path": "cases/by_ptr_generic_valid_then_invalid",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#by_ptr' can only be applied to non-pointer-like parameters",
+      "diagnostic_position": {
+        "offset": 31,
+        "line": 2,
+        "column": 19
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "by_ptr_generic_invalid_then_valid",
+      "category": "parameter_rejection",
+      "path": "cases/by_ptr_generic_invalid_then_valid",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#by_ptr' can only be applied to non-pointer-like parameters",
+      "diagnostic_position": {
+        "offset": 31,
+        "line": 2,
+        "column": 19
+      },
+      "diagnostic_severity": "error"
     }
   ]
 }
