@@ -2487,6 +2487,11 @@ check_bitwise :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, span, l
 			return {}, drained(state)
 		}
 	}
+	if (lhs.class == .Float && (rhs.class == .Float || rhs.class == .Integer)) || (rhs.class == .Float && lhs.class == .Integer) {
+		point := source.Span{span.file, span.start, span.start}
+		emit_binary_mismatch(state, point, op, lhs_spelling, rhs_spelling, assign_source_name(artifact, lhs, description, scratch), assign_source_name(artifact, rhs, description, scratch))
+		return {}, drained(state)
+	}
 	if !is_bitwise_side(lhs) || !is_bitwise_side(rhs) {
 		emit_undefined(state, span, op)
 		return {}, drained(state)

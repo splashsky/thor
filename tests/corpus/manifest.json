@@ -25905,6 +25905,74 @@
         "column": 8
       },
       "diagnostic_severity": "error"
+    },
+    {
+      "id": "bitwise_mixed_float_float",
+      "category": "operator_rejection",
+      "path": "cases/bitwise_mixed_float_float",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Mismatched types in binary expression 'a & b' : 'f32' vs 'f64'",
+      "diagnostic_position": {
+        "offset": 53,
+        "line": 5,
+        "column": 8
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "bitwise_mixed_float_int",
+      "category": "operator_rejection",
+      "path": "cases/bitwise_mixed_float_int",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Mismatched types in binary expression 'a | b' : 'f32' vs 'int'",
+      "diagnostic_position": {
+        "offset": 53,
+        "line": 5,
+        "column": 8
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "bitwise_mixed_int_float",
+      "category": "operator_rejection",
+      "path": "cases/bitwise_mixed_int_float",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Mismatched types in binary expression 'a ~ b' : 'int' vs 'f64'",
+      "diagnostic_position": {
+        "offset": 53,
+        "line": 5,
+        "column": 8
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "bitwise_mixed_float_int_and_not",
+      "category": "operator_rejection",
+      "path": "cases/bitwise_mixed_float_int_and_not",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Mismatched types in binary expression 'a &~ b' : 'f64' vs 'int'",
+      "diagnostic_position": {
+        "offset": 53,
+        "line": 5,
+        "column": 8
+      },
+      "diagnostic_severity": "error"
     }
   ]
 }

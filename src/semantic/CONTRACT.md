@@ -190,6 +190,8 @@ untyped values convert toward that structural goal while typed
 outsiders mismatch, and every other valid typed pairing
 with an aggregate side mismatches in the caller's style; bitwise
 operators reject same-typed scalar float pairs with the integer/boolean/bit-set domain diagnostic (`&~` excludes booleans);
+different typed float or integer operands, with at least one float, report
+the binary type mismatch at the operator point;
 operators convert exactly one string side
 like arithmetic and reject string-against-string with the
 integers-booleans-bit-sets shape. Numeric overflow toward a typed
