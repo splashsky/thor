@@ -1067,8 +1067,9 @@ precedence; repeated walks do not duplicate either finding.
 For unresolved pointer, multi-pointer, slice, dynamic-array, decimal-bound
 array, and map shapes, the driver renders the resolved structure around the
 missing element for `#any_int` diagnostics, preserving earlier prefix
-findings and the underlying name diagnostic. Rendering uses bounded
-caller-local scratch and does not retain the diagnostic spelling.
+findings and the underlying name diagnostic. Rendering uses allocator-backed
+caller-local scratch and a bounded spelling buffer; it does not retain the
+diagnostic spelling.
 
 Unresolved array element recovery also evaluates already-bound integer
 constants and pure integer expressions through the ordinary expression
@@ -1086,3 +1087,8 @@ constants and rune constants as counts. Checked non-integer constants report
 the constant-integer requirement; checked non-constant values include their
 expression spelling, while undeclared names retain their own finding. Invalid
 counts render as zero.
+
+Pure fractional constant expressions in unresolved array bounds use the
+ordinary constant evaluator with allocator-backed scratch. Whole results
+become counts; fractional results report the constant-integer requirement.
+The scratch owner releases all allocations after diagnostic composition.

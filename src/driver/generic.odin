@@ -1530,7 +1530,7 @@ recovery_find_missing :: proc(state: ^Check_State, nodes: []syntax.Node, id: syn
 // Recovery evaluates syntax without calls or directives and preserves
 // the ordinary deferred checking of forward bindings.
 @(private="package", require_results)
-recovery_count_is_pure :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax.Node_ID, depth: int, inside_operation := false) -> bool {
+recovery_count_is_pure :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax.Node_ID, depth: int) -> bool {
 	if depth > 32 { return false }
 	node, ok := check_at(nodes, id)
 	if !ok { return false }
@@ -1538,22 +1538,13 @@ recovery_count_is_pure :: proc(state: ^Check_State, nodes: []syntax.Node, id: sy
 	case .Literal_Expression:
 		if int(node.tokens.start) >= len(state.tokens) { return false }
 		#partial switch state.tokens[int(node.tokens.start)].kind {
-		case .Float: return !inside_operation
-		case .Integer, .String, .Raw_String, .Multiline_String, .Multiline_Raw_String, .Rune: return true
+		case .Integer, .Float, .String, .Raw_String, .Multiline_String, .Multiline_Raw_String, .Rune: return true
 		case: return false
 		}
 	case .Identifier_Expression:
 		name, name_ok := check_node_text(state, node)
 		if !name_ok { return false }
 		if name == "context" { return false }
-		if inside_operation {
-			symbol, lookup_error := semantic.lookup_name(state.artifact, state.scope, name)
-			if lookup_error == .None && symbol != 0 {
-				if value, found := state.const_values[symbol]; found && value.constant != 0 {
-					if info, err := semantic.constant_info(state.artifact, value.constant); err == .None && info.kind == .Rational { return false }
-				}
-			}
-		}
 		return true
 	case .Binary_Expression, .Unary_Expression, .Parenthesized_Expression:
 		kids: [8]syntax.Node_ID
@@ -1564,7 +1555,7 @@ recovery_count_is_pure :: proc(state: ^Check_State, nodes: []syntax.Node, id: sy
 			part, part_ok := check_at(nodes, kids[i])
 			if !part_ok { return false }
 			if part.kind == .Operator { continue }
-			if !recovery_count_is_pure(state, nodes, kids[i], depth + 1, inside_operation || node.kind != .Parenthesized_Expression) { return false }
+			if !recovery_count_is_pure(state, nodes, kids[i], depth + 1) { return false }
 			operands += 1
 		}
 		return operands > 0
@@ -1738,10 +1729,10 @@ check_any_int_invalid :: proc(state: ^Check_State, param: Sig_Param, nodes: []sy
 check_any_int_unresolved :: proc(state: ^Check_State, param: Sig_Param, nodes: []syntax.Node, proc_type: syntax.Node_ID, resolved: Resolve_Result) -> bool {
 	out: [2048]u8
 	used := 0
-	scratch_buf: [16384]u8
-	arena: mem.Arena
-	mem.arena_init(&arena, scratch_buf[:])
-	scratch := mem.arena_allocator(&arena)
+	arena: mem.Dynamic_Arena
+	mem.dynamic_arena_init(&arena, state.allocator, state.allocator)
+	defer mem.dynamic_arena_destroy(&arena)
+	scratch := mem.dynamic_arena_allocator(&arena)
 	if !recovery_type_append(state, nodes, param.types, resolved.missing_span, out[:], &used, scratch, 0) {
 		if used < 0 { state.error = .Capacity; return false }
 		return true

@@ -33061,6 +33061,171 @@
         "-json-errors"
       ],
       "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_fraction_add_integral",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_fraction_add_integral",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_fraction_add_fractional",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_fraction_add_fractional",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_fraction_sub_integral",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_fraction_sub_integral",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_fraction_mul_integral",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_fraction_mul_integral",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_fraction_mul_fractional",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_fraction_mul_fractional",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_fraction_div_integral",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_fraction_div_integral",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_fraction_div_fractional",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_fraction_div_fractional",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_fraction_negative",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_fraction_negative",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_fraction_large",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_fraction_large",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_fraction_parens",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_fraction_parens",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_fraction_div_zero",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_fraction_div_zero",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_fraction_named",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_fraction_named",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_fraction_many_terms",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_fraction_many_terms",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_fraction_large_digits",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_fraction_large_digits",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_fraction_repeat",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_fraction_repeat",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
     }
   ]
 }
