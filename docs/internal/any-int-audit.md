@@ -50,4 +50,6 @@ comparisons.
 
 Procedure types with one unresolved member render nested parameter and result
 shapes, shared names, and normalized calling conventions. Defaults, generic
-inner signatures, and multiple unresolved members remain open.
+inner signatures, and multiple unresolved names within non-procedure
+composites remain open. Multiple missing procedure members now retain their
+individual name findings, including nested pointers, slices, and arrays.

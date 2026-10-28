@@ -1643,7 +1643,7 @@ recovery_count :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax.Nod
 // Builds the reference type spelling around one unresolved type name.
 // Other parts must resolve independently; unrenderable shapes fail closed.
 @(private="package", require_results)
-recovery_type_append :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax.Node_ID, missing: source.Span, out: []u8, used: ^int, scratch: mem.Allocator, depth: int) -> bool {
+recovery_type_append :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax.Node_ID, missing: source.Span, out: []u8, used: ^int, scratch: mem.Allocator, extra: ^[dynamic]Resolve_Result, allow_more: bool, depth: int) -> bool {
 	if depth > 32 { return false }
 	node, ok := check_at(nodes, id)
 	if !ok { return false }
@@ -1651,10 +1651,21 @@ recovery_type_append :: proc(state: ^Check_State, nodes: []syntax.Node, id: synt
 		return recovery_append(out, used, "invalid type")
 	}
 	if node.kind == .Procedure_Type && missing.start >= node.span.start && missing.end <= node.span.end {
-		return recovery_proc_append(state, nodes, id, missing, out, used, scratch, depth + 1)
+		return recovery_proc_append(state, nodes, id, missing, out, used, scratch, extra, depth + 1)
 	}
 	if missing.start < node.span.start || missing.end > node.span.end {
 		resolved, err := resolve_type(state.artifact, state.scope, state.snapshot, nodes, id, state.description, scratch)
+		if err == .Undeclared_Name && allow_more {
+			eligible := false
+			#partial switch node.kind {
+			case .Identifier_Expression, .Pointer_Type, .Multi_Pointer_Type, .Slice_Type, .Array_Type, .Parenthesized_Expression, .Procedure_Type: eligible = true
+			}
+			if !eligible || check_defer_name(state, "", resolved.missing_name) { return false }
+			known := false
+			for prior in extra^ { if prior.missing_span == resolved.missing_span { known = true; break } }
+			if !known && append(extra, resolved) != 1 { state.error = .Capacity; return false }
+			return recovery_type_append(state, nodes, id, resolved.missing_span, out, used, scratch, extra, allow_more, depth + 1)
+		}
 		if err != .None || resolved.pattern == 0 || resolved.spec != 0 { return false }
 		text, text_ok := semantic.render_deref_type(state.artifact, resolved.pattern, state.description, scratch)
 		return text_ok && recovery_append(out, used, text)
@@ -1674,7 +1685,7 @@ recovery_type_append :: proc(state: ^Check_State, nodes: []syntax.Node, id: synt
 	if element == 0 { return false }
 	#partial switch node.kind {
 	case .Parenthesized_Expression, .Type_Region:
-		return recovery_type_append(state, nodes, element, missing, out, used, scratch, depth + 1)
+		return recovery_type_append(state, nodes, element, missing, out, used, scratch, extra, allow_more, depth + 1)
 	case .Pointer_Type:
 		if !recovery_append(out, used, "^") { return false }
 	case .Multi_Pointer_Type:
@@ -1700,16 +1711,16 @@ recovery_type_append :: proc(state: ^Check_State, nodes: []syntax.Node, id: synt
 	case .Map_Type:
 		key: [2]syntax.Node_ID
 		if parameters == 0 || check_children(nodes, parameters, key[:]) != 1 { return false }
-		if !recovery_append(out, used, "map[") || !recovery_type_append(state, nodes, key[0], missing, out, used, scratch, depth + 1) || !recovery_append(out, used, "]") { return false }
+		if !recovery_append(out, used, "map[") || !recovery_type_append(state, nodes, key[0], missing, out, used, scratch, extra, false, depth + 1) || !recovery_append(out, used, "]") { return false }
 	case:
 		return false
 	}
-	return recovery_type_append(state, nodes, element, missing, out, used, scratch, depth + 1)
+	return recovery_type_append(state, nodes, element, missing, out, used, scratch, extra, allow_more && node.kind != .Map_Type, depth + 1)
 }
 
 // Renders a procedure type with one unresolved signature member.
 @(private="package", require_results)
-recovery_proc_append :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax.Node_ID, missing: source.Span, out: []u8, used: ^int, scratch: mem.Allocator, depth: int) -> bool {
+recovery_proc_append :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax.Node_ID, missing: source.Span, out: []u8, used: ^int, scratch: mem.Allocator, extra: ^[dynamic]Resolve_Result, depth: int) -> bool {
 	if depth > 32 { return false }
 	info := new(Sig_Info, scratch)
 	if info == nil { state.error = .Capacity; return false }
@@ -1736,7 +1747,7 @@ recovery_proc_append :: proc(state: ^Check_State, nodes: []syntax.Node, id: synt
 		if param.types == 0 { return false }
 		for _ in 0..<param.name_count {
 			if members > 0 && !recovery_append(out, used, ", ") { return false }
-			if !recovery_type_append(state, nodes, param.types, missing, out, used, scratch, depth + 1) { return false }
+			if !recovery_type_append(state, nodes, param.types, missing, out, used, scratch, extra, true, depth + 1) { return false }
 			members += 1
 		}
 	}
@@ -1752,7 +1763,7 @@ recovery_proc_append :: proc(state: ^Check_State, nodes: []syntax.Node, id: synt
 		if result.types == 0 { return false }
 		for _ in 0..<max(result.name_count, 1) {
 			if at > 0 && !recovery_append(out, used, ", ") { return false }
-			if !recovery_type_append(state, nodes, result.types, missing, out, used, scratch, depth + 1) { return false }
+			if !recovery_type_append(state, nodes, result.types, missing, out, used, scratch, extra, true, depth + 1) { return false }
 			at += 1
 		}
 	}
@@ -1789,14 +1800,36 @@ check_any_int_unresolved :: proc(state: ^Check_State, param: Sig_Param, nodes: [
 	mem.dynamic_arena_init(&arena, state.allocator, state.allocator)
 	defer mem.dynamic_arena_destroy(&arena)
 	scratch := mem.dynamic_arena_allocator(&arena)
-	if !recovery_type_append(state, nodes, param.types, resolved.missing_span, out[:], &used, scratch, 0) {
-		if used < 0 { state.error = .Capacity; return false }
-		return true
+	extra := make([dynamic]Resolve_Result, 0, 4, scratch)
+	if extra == nil { state.error = .Capacity; return false }
+	defer delete(extra)
+	if !recovery_type_append(state, nodes, param.types, resolved.missing_span, out[:], &used, scratch, &extra, false, 0) {
+		if used < 0 { state.error = .Capacity }
+		return state.error == .None
 	}
 	if param.no_capture && signature_bare_type_name(nodes, param.types) != 0 { check_no_capture_shape(state, param, nodes, false) }
 	check_any_int_invalid(state, param, nodes, string(out[:used]))
+	if !recovery_report_missing(state, nodes, proc_type, resolved) { return false }
+	for additional in extra {
+		if !recovery_report_missing(state, nodes, proc_type, additional) { return false }
+	}
+	return true
+}
+
+// Reports one unresolved signature member once at its original span.
+@(private="package", require_results)
+recovery_report_missing :: proc(state: ^Check_State, nodes: []syntax.Node, proc_type: syntax.Node_ID, resolved: Resolve_Result) -> bool {
 	if resolved.missing_name == "context" {
-		message := signature_context_type_message(state, nodes, proc_type)
+		owner := proc_type
+		width := max(u64)
+		for node, index in nodes {
+			if node.kind != .Procedure_Type || node.span.file != resolved.missing_span.file || node.span.start > resolved.missing_span.start || node.span.end < resolved.missing_span.end { continue }
+			if node.span.end - node.span.start < width {
+				owner = syntax.Node_ID(index + 1)
+				width = node.span.end - node.span.start
+			}
+		}
+		message := signature_context_type_message(state, nodes, owner)
 		for i in 0..<state.msg_used { if state.messages[i].code == "SEM025" && state.messages[i].primary == resolved.missing_span { return true } }
 		return check_report(state, resolved.missing_span, "SEM025", message)
 	}

@@ -1099,3 +1099,12 @@ normalizing calling conventions. The unresolved member keeps its original
 name diagnostic and repeated signature walks do not duplicate it. Recovery
 borrows syntax and artifact values for the call, allocates its signature
 workspace from caller-local scratch, and retains no borrowed storage.
+
+For procedure types with multiple unresolved members, recovery retains each
+member span and reports each distinct name once after rendering the signature.
+The temporary list and signature workspace are owned by caller-local scratch;
+allocation failures propagate as capacity errors.
+
+A recovered implicit `context` type use follows the innermost enclosing
+procedure convention. Repeated context findings at the same span retain the
+first context finding, so separate signature walks do not duplicate it.

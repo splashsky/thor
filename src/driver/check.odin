@@ -2994,6 +2994,10 @@ check_report :: proc(state: ^Check_State, span: source.Span, code, message: stri
 // on tool failure.
 @(private="package")
 check_report_context :: proc(state: ^Check_State, span: source.Span, for_type: bool) -> bool {
+	for i in 0..<state.msg_used {
+		message := state.messages[i]
+		if message.code == "SEM025" && message.primary == span && (message.message == "'context' is only allowed within procedures" || message.message == "'context' has not been defined within this scope" || message.message == "'context' is not a type") { return true }
+	}
 	if state.proc_depth == 0 {
 		return check_report(state, span, "SEM025", "'context' is only allowed within procedures")
 	}

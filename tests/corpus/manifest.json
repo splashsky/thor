@@ -33523,6 +33523,270 @@
         "-json-errors"
       ],
       "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_multi_proc_params",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_multi_proc_params",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_multi_proc_results",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_multi_proc_results",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_multi_proc_both",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_multi_proc_both",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_multi_proc_mixed",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_multi_proc_mixed",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_multi_proc_shared",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_multi_proc_shared",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_multi_proc_results_shared",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_multi_proc_results_shared",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_multi_proc_repeat",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_multi_proc_repeat",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_multi_proc_known_value",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_multi_proc_known_value",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_multi_proc_outer_type",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_multi_proc_outer_type",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_multi_proc_outer_generic",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_multi_proc_outer_generic",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_multi_proc_pointer",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_multi_proc_pointer",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_multi_proc_slice",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_multi_proc_slice",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_multi_proc_array",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_multi_proc_array",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_multi_proc_nested",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_multi_proc_nested",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_multi_proc_nested_first",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_multi_proc_nested_first",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_multi_proc_result_pointer",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_multi_proc_result_pointer",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_multi_proc_result_slice",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_multi_proc_result_slice",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_multi_proc_nested_shared",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_multi_proc_nested_shared",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_multi_proc_context",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_multi_proc_context",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_multi_proc_context_c",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_multi_proc_context_c",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_multi_proc_context_outer_c",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_multi_proc_context_outer_c",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_multi_proc_context_first",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_multi_proc_context_first",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_multi_proc_context_first_default",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_multi_proc_context_first_default",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_multi_proc_context_first_outer_c",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_multi_proc_context_first_outer_c",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
     }
   ]
 }
