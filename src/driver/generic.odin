@@ -1527,26 +1527,34 @@ recovery_find_missing :: proc(state: ^Check_State, nodes: []syntax.Node, id: syn
 	return {}, false
 }
 
-// A recovery count may evaluate only syntax with no calls or directives.
-// Names must already hold constants, so forward bindings retain normal timing.
+// Recovery evaluates syntax without calls or directives and preserves
+// the ordinary deferred checking of forward bindings.
 @(private="package", require_results)
-recovery_count_is_pure :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax.Node_ID, depth: int) -> bool {
+recovery_count_is_pure :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax.Node_ID, depth: int, inside_operation := false) -> bool {
 	if depth > 32 { return false }
 	node, ok := check_at(nodes, id)
 	if !ok { return false }
 	#partial switch node.kind {
 	case .Literal_Expression:
 		if int(node.tokens.start) >= len(state.tokens) { return false }
-		return state.tokens[int(node.tokens.start)].kind == .Integer
+		#partial switch state.tokens[int(node.tokens.start)].kind {
+		case .Float: return !inside_operation
+		case .Integer, .String, .Raw_String, .Multiline_String, .Multiline_Raw_String, .Rune: return true
+		case: return false
+		}
 	case .Identifier_Expression:
 		name, name_ok := check_node_text(state, node)
 		if !name_ok { return false }
-		symbol, lookup_error := semantic.lookup_name(state.artifact, state.scope, name)
-		if lookup_error != .None || symbol == 0 { return false }
-		value, found := state.const_values[symbol]
-		if !found || value.constant == 0 { return false }
-		info, info_error := semantic.constant_info(state.artifact, value.constant)
-		return info_error == .None && info.kind == .Integer
+		if name == "context" { return false }
+		if inside_operation {
+			symbol, lookup_error := semantic.lookup_name(state.artifact, state.scope, name)
+			if lookup_error == .None && symbol != 0 {
+				if value, found := state.const_values[symbol]; found && value.constant != 0 {
+					if info, err := semantic.constant_info(state.artifact, value.constant); err == .None && info.kind == .Rational { return false }
+				}
+			}
+		}
+		return true
 	case .Binary_Expression, .Unary_Expression, .Parenthesized_Expression:
 		kids: [8]syntax.Node_ID
 		count := check_children(nodes, id, kids[:])
@@ -1556,7 +1564,7 @@ recovery_count_is_pure :: proc(state: ^Check_State, nodes: []syntax.Node, id: sy
 			part, part_ok := check_at(nodes, kids[i])
 			if !part_ok { return false }
 			if part.kind == .Operator { continue }
-			if !recovery_count_is_pure(state, nodes, kids[i], depth + 1) { return false }
+			if !recovery_count_is_pure(state, nodes, kids[i], depth + 1, inside_operation || node.kind != .Parenthesized_Expression) { return false }
 			operands += 1
 		}
 		return operands > 0
@@ -1590,7 +1598,7 @@ recovery_divisor_span :: proc(state: ^Check_State, nodes: []syntax.Node, id: syn
 	return {}, "", false
 }
 
-// Resolves an already-pure constant count using the ordinary expression checker.
+// Resolves a pure count using the ordinary expression checker.
 @(private="package", require_results)
 recovery_count :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax.Node_ID, scratch: mem.Allocator) -> (u64, bool) {
 	if !recovery_count_is_pure(state, nodes, id, 0) { return 0, false }
@@ -1614,13 +1622,26 @@ recovery_count :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax.Nod
 		}
 		if erred { return 0, true }
 	}
-	if !value.ok || value.poisoned || value.deferred || value.operand.constant == 0 { return 0, false }
-	info, err := semantic.constant_info(state.artifact, value.operand.constant)
-	if err != .None || info.kind != .Integer { return 0, false }
-	text, text_error := semantic.constant_text(state.artifact, value.operand.constant)
-	if text_error != .None { state.error = .Artifact_Failure; return 0, false }
+	if !value.ok || value.poisoned || value.deferred { return 0, false }
 	bound, bound_ok := check_at(nodes, id)
 	if !bound_ok { return 0, false }
+	text := ""
+	got := ""
+	if value.operand.constant == 0 {
+		got = value.spelling
+	} else {
+		info, err := semantic.constant_info(state.artifact, value.operand.constant)
+		if err != .None { state.error = .Artifact_Failure; return 0, false }
+		if info.kind == .Integer || info.kind == .Rational {
+			text = check_folded(state, value.operand.constant)
+			if !semantic.const_is_integer(text) { text = "" }
+		}
+	}
+	if len(text) == 0 {
+		found, err := semantic.check_recovery_array_non_integer(got, bound.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if !check_reported(state, found, err) { return 0, false }
+		return 0, true
+	}
 	count, found, count_error := semantic.check_recovery_array_count(text, bound.span, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
 	if count_error == .Exhausted { state.error = .Capacity; return 0, false }
 	if count_error != .None && count_error != .Negative_Count && count_error != .Overflow { state.error = .Artifact_Failure; return 0, false }

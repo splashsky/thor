@@ -1072,11 +1072,17 @@ caller-local scratch and does not retain the diagnostic spelling.
 
 Unresolved array element recovery also evaluates already-bound integer
 constants and pure integer expressions through the ordinary expression
-checker. It does not evaluate calls or unresolved bindings during diagnostic
-rendering. Division and remainder by zero report at the divisor while the
+checker. It does not evaluate calls during diagnostic rendering; pending bindings
+retain their existing deferred checking. Division and remainder by zero report at the divisor while the
 invalid array shape retains a zero count. Existing target and scratch
 lifetimes apply.
 
 Unresolved array recovery validates evaluated integer counts against the
 semantic array count policy. Negative and oversized counts report at their
 expression span and render zero in the enclosing invalid type.
+
+Unresolved array recovery accepts literal and named integral floating
+constants and rune constants as counts. Checked non-integer constants report
+the constant-integer requirement; checked non-constant values include their
+expression spelling, while undeclared names retain their own finding. Invalid
+counts render as zero.

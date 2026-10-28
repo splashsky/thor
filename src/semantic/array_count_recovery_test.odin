@@ -31,3 +31,21 @@ recovery_array_counts_preserve_bounds_and_findings :: proc(t: ^testing.T) {
 	_, _, exhausted := check_recovery_array_count("-1", span, context.allocator, messages[:0], labels[:], text[:])
 	testing.expect_value(t, exhausted, Error.Exhausted)
 }
+
+@(test)
+recovery_array_non_integer_names_runtime_values :: proc(t: ^testing.T) {
+	messages: [2]diagnostic.Message
+	labels: [2]diagnostic.Label
+	text: [256]u8
+	span := source.Span{1, 2, 3}
+	count, err := check_recovery_array_non_integer("", span, messages[:], labels[:], text[:])
+	testing.expect_value(t, err, Error.None)
+	testing.expect_value(t, count, 1)
+	testing.expect_value(t, messages[0].message, "Array count must be a constant integer")
+	count, err = check_recovery_array_non_integer("n + 1", span, messages[:], labels[:], text[:])
+	testing.expect_value(t, err, Error.None)
+	testing.expect_value(t, count, 1)
+	testing.expect_value(t, messages[0].message, "Array count must be a constant integer, got n + 1")
+	_, exhausted := check_recovery_array_non_integer("n", span, messages[:0], labels[:], text[:])
+	testing.expect_value(t, exhausted, Error.Exhausted)
+}

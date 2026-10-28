@@ -35,3 +35,17 @@ recovery_array_count_error :: proc(state: ^name_check_state, span: source.Span, 
 	if state.exhausted { return 0, state.diagnostics, .Exhausted }
 	return 0, state.diagnostics, error
 }
+
+// Reports a non-integer or non-constant array count. Empty got describes
+// a constant of the wrong kind; non-empty got names a runtime expression.
+@(require_results)
+check_recovery_array_non_integer :: proc(got: string, span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text_pool: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text_pool}
+	head := "Array count must be a constant integer"
+	middle := ""
+	if len(got) > 0 { middle = ", got " }
+	message, ok := compose_message(&state, head, middle, got)
+	if !ok { return 0, .Exhausted }
+	append_message(&state, diagnostic.Message{"SEM008", .Error, span, message, nil, nil, "Use a constant integer array count."})
+	return drained(&state)
+}

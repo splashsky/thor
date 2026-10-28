@@ -887,3 +887,8 @@ zero with a SEM008 finding and `Negative_Count` or `Overflow`; malformed
 text returns `Invalid_Value` without a finding. Scratch allocation failures
 and exhausted buffers return their ordinary errors. It is deterministic and
 performs no I/O.
+
+`check_recovery_array_non_integer` reports a non-integer array count at
+the supplied span, appending a caller-supplied expression spelling when
+nonempty. It borrows the spelling and diagnostic buffers for the call,
+retains and allocates nothing, and returns ordinary buffer errors.

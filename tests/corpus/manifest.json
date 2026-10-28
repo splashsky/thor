@@ -32896,6 +32896,171 @@
         "-json-errors"
       ],
       "diagnostic_contains": "Invalid negative array count"
+    },
+    {
+      "id": "any_int_bound_float_whole",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_bound_float_whole",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_bound_float_fraction",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_bound_float_fraction",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_bound_string",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_bound_string",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_bound_bool",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_bound_bool",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_bound_nil",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_bound_nil",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_bound_unknown",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_bound_unknown",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_bound_variable",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_bound_variable",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_bound_float_const",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_bound_float_const",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_bound_fraction_const",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_bound_fraction_const",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_bound_bool_const",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_bound_bool_const",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_bound_mixed_error",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_bound_mixed_error",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_bound_variable_expr",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_bound_variable_expr",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_bound_string_add",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_bound_string_add",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_bound_bool_and",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_bound_bool_and",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_bound_rune",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_bound_rune",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
     }
   ]
 }
