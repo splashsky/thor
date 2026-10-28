@@ -2431,6 +2431,23 @@ check_shift_range :: proc(side: Side, count_span: source.Span, spelling: string,
 // against their width.
 @(private="package", require_results)
 check_bitwise :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, span, lhs_span, rhs_span: source.Span, lhs_spelling, rhs_spelling: string, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (Operand, int, Error) {
+	// Typed operands establish identity before operator-domain checks.
+	if lhs.type != 0 && rhs.type != 0 {
+		point := source.Span{span.file, span.start, span.start}
+		equal, equal_error := types_equal(artifact, lhs.type, rhs.type)
+		if equal_error != .None || !equal {
+			emit_binary_mismatch(state, point, op, lhs_spelling, rhs_spelling, assign_source_name(artifact, lhs, description, scratch), assign_source_name(artifact, rhs, description, scratch))
+			return {}, drained(state)
+		}
+		if lhs.class == .Other || lhs.class == .Float || lhs.class == .String || (lhs.class == .Bool && op == .And_Not) {
+			if op == .And_Not {
+				append_message(state, diagnostic.Message{"SEM010", .Error, point, "Operator '&~' is only allowed with integers and bit sets", nil, nil, "Use an integer or bit-set operand."})
+			} else {
+				emit_integers_bools_bitsets(state, point, op_text(op))
+			}
+			return {}, drained(state)
+		}
+	}
 	if is_bool_side(lhs) || is_bool_side(rhs) {
 		return check_bitwise_bool(artifact, op, lhs, rhs, span, lhs_span, rhs_span, lhs_spelling, rhs_spelling, description, scratch, state)
 	}
@@ -2474,23 +2491,6 @@ check_bitwise :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, span, l
 		if equal_error == .None && equal {
 			return Operand{type = lhs.type}, drained(state)
 		}
-	}
-	if lhs.class == .Float && rhs.class == .Float {
-		equal, equal_error := types_equal(artifact, lhs.type, rhs.type)
-		if equal_error == .None && equal {
-			point := source.Span{span.file, span.start, span.start}
-			if op == .And_Not {
-				append_message(state, diagnostic.Message{"SEM010", .Error, point, "Operator '&~' is only allowed with integers and bit sets", nil, nil, "Use an integer or bit-set operand."})
-			} else {
-				emit_integers_bools_bitsets(state, point, op_text(op))
-			}
-			return {}, drained(state)
-		}
-	}
-	if (lhs.class == .Float && (rhs.class == .Float || rhs.class == .Integer)) || (rhs.class == .Float && lhs.class == .Integer) {
-		point := source.Span{span.file, span.start, span.start}
-		emit_binary_mismatch(state, point, op, lhs_spelling, rhs_spelling, assign_source_name(artifact, lhs, description, scratch), assign_source_name(artifact, rhs, description, scratch))
-		return {}, drained(state)
 	}
 	if !is_bitwise_side(lhs) || !is_bitwise_side(rhs) {
 		emit_undefined(state, span, op)

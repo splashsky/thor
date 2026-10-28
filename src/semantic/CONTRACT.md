@@ -189,9 +189,11 @@ structurally (`bit_set[E]`) even through aliases per the reference;
 untyped values convert toward that structural goal while typed
 outsiders mismatch, and every other valid typed pairing
 with an aggregate side mismatches in the caller's style; bitwise
-operators reject same-typed scalar float pairs with the integer/boolean/bit-set domain diagnostic (`&~` excludes booleans);
-different typed float or integer operands, with at least one float, report
-the binary type mismatch at the operator point;
+typed bitwise operands first require identical types. Equal scalar
+float, string, aggregate, pointer, slice, and map types report the
+operator-domain diagnostic at a point at the operator, as do boolean
+operands for `&~`; mismatched types report both domains at that point.
+Equal integer, enum, and bit-set types remain valid.
 operators convert exactly one string side
 like arithmetic and reject string-against-string with the
 integers-booleans-bit-sets shape. Numeric overflow toward a typed

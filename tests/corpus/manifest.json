@@ -25973,6 +25973,264 @@
         "column": 8
       },
       "diagnostic_severity": "error"
+    },
+    {
+      "id": "bitwise_typed_st_st",
+      "category": "operator_rejection",
+      "path": "cases/bitwise_typed_st_st",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Operator '&' is only allowed with integers, booleans, or bit sets",
+      "diagnostic_position": {
+        "offset": 114,
+        "line": 9,
+        "column": 7
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "bitwise_typed_st_st2",
+      "category": "operator_rejection",
+      "path": "cases/bitwise_typed_st_st2",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Mismatched types in binary expression 'a & b' : 'S' vs 'T'",
+      "diagnostic_position": {
+        "offset": 114,
+        "line": 9,
+        "column": 7
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "bitwise_typed_st_int",
+      "category": "operator_rejection",
+      "path": "cases/bitwise_typed_st_int",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Mismatched types in binary expression 'a & b' : 'S' vs 'int'",
+      "diagnostic_position": {
+        "offset": 116,
+        "line": 9,
+        "column": 7
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "bitwise_typed_int_st",
+      "category": "operator_rejection",
+      "path": "cases/bitwise_typed_int_st",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Mismatched types in binary expression 'a & b' : 'int' vs 'S'",
+      "diagnostic_position": {
+        "offset": 116,
+        "line": 9,
+        "column": 7
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "bitwise_typed_ptr_ptr",
+      "category": "operator_rejection",
+      "path": "cases/bitwise_typed_ptr_ptr",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Operator '&' is only allowed with integers, booleans, or bit sets",
+      "diagnostic_position": {
+        "offset": 120,
+        "line": 9,
+        "column": 7
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "bitwise_typed_ptr_int",
+      "category": "operator_rejection",
+      "path": "cases/bitwise_typed_ptr_int",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Mismatched types in binary expression 'a & b' : '^int' vs 'int'",
+      "diagnostic_position": {
+        "offset": 119,
+        "line": 9,
+        "column": 7
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "bitwise_typed_sl_sl",
+      "category": "operator_rejection",
+      "path": "cases/bitwise_typed_sl_sl",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Operator '&' is only allowed with integers, booleans, or bit sets",
+      "diagnostic_position": {
+        "offset": 122,
+        "line": 9,
+        "column": 7
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "bitwise_typed_map_map",
+      "category": "operator_rejection",
+      "path": "cases/bitwise_typed_map_map",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Operator '&' is only allowed with integers, booleans, or bit sets",
+      "diagnostic_position": {
+        "offset": 134,
+        "line": 9,
+        "column": 7
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "bitwise_typed_enum_enum",
+      "category": "operator_acceptance",
+      "path": "cases/bitwise_typed_enum_enum",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "bitwise_typed_enum_int",
+      "category": "operator_rejection",
+      "path": "cases/bitwise_typed_enum_int",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Mismatched types in binary expression 'a & b' : 'E' vs 'int'",
+      "diagnostic_position": {
+        "offset": 116,
+        "line": 9,
+        "column": 7
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "bitwise_typed_enum_enum2",
+      "category": "operator_rejection",
+      "path": "cases/bitwise_typed_enum_enum2",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Mismatched types in binary expression 'a & b' : 'E' vs 'F'",
+      "diagnostic_position": {
+        "offset": 114,
+        "line": 9,
+        "column": 7
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "bitwise_typed_set_int",
+      "category": "operator_rejection",
+      "path": "cases/bitwise_typed_set_int",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Mismatched types in binary expression 'a & b' : 'bit_set[0..=3]' vs 'int'",
+      "diagnostic_position": {
+        "offset": 75,
+        "line": 6,
+        "column": 7
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "bitwise_typed_bb_andnot",
+      "category": "operator_rejection",
+      "path": "cases/bitwise_typed_bb_andnot",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Operator '&~' is only allowed with integers and bit sets",
+      "diagnostic_position": {
+        "offset": 61,
+        "line": 5,
+        "column": 7
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "bitwise_typed_set_set",
+      "category": "operator_acceptance",
+      "path": "cases/bitwise_typed_set_set",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "bitwise_typed_ptr_ptr_andnot",
+      "category": "operator_rejection",
+      "path": "cases/bitwise_typed_ptr_ptr_andnot",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Operator '&~' is only allowed with integers and bit sets",
+      "diagnostic_position": {
+        "offset": 61,
+        "line": 5,
+        "column": 7
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "bitwise_typed_string_string",
+      "category": "operator_rejection",
+      "path": "cases/bitwise_typed_string_string",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Operator '&' is only allowed with integers, booleans, or bit sets",
+      "diagnostic_position": {
+        "offset": 63,
+        "line": 5,
+        "column": 7
+      },
+      "diagnostic_severity": "error"
     }
   ]
 }
