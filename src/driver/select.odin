@@ -1213,6 +1213,7 @@ check_array_composite :: proc(state: ^Check_State, node: syntax.Node, nodes: []s
 	}
 	if check_children(nodes, kids[1], elements) != element_count { return {ok = false} }
 	failed := false
+	invalid_element := false
 	constant_count := 0
 	all_constant := fixed && (element_count > 0 || count == 0)
 	positional_count := 0
@@ -1245,7 +1246,7 @@ check_array_composite :: proc(state: ^Check_State, node: syntax.Node, nodes: []s
 		if keyed {
 			keyed_value: semantic.Operand
 			keyed_index: u64
-			switch composite_check_array_keyed(state, &failed, nodes, elements[i], entry, elem, count, fixed, seen[:], &seen_count, scratch, &keyed_index, &keyed_value) {
+			switch composite_check_array_keyed(state, &failed, nodes, elements[i], entry, elem, count, fixed, seen[:], &seen_count, scratch, &keyed_index, &keyed_value, &invalid_element) {
 			case .Continue:
 				if all_constant {
 					constant, ok := composite_array_constant(state, elem, keyed_value, entry.span, scratch)
@@ -1261,7 +1262,10 @@ check_array_composite :: proc(state: ^Check_State, node: syntax.Node, nodes: []s
 			case .Deferred:
 				return {deferred = true, ok = true}
 			case .Poisoned:
-				return {ok = false}
+				failed = true
+				invalid_element = true
+				all_constant = false
+				continue
 			}
 		}
 		value := check_eval(state, elements[i], scratch)
@@ -1347,9 +1351,11 @@ check_array_composite :: proc(state: ^Check_State, node: syntax.Node, nodes: []s
 				folded = ""
 			}
 			if !skip {
-				if !composite_check_operand(state, &failed, elem, operand, entry_node.span, entry_text, folded, " in an array literal", scratch) {
+				entry_failed := false
+				if !composite_check_operand(state, &entry_failed, elem, operand, entry_node.span, entry_text, folded, " in an array literal", scratch) {
 					return {ok = false}
 				}
+				if entry_failed { failed = true; invalid_element = true }
 			}
 			if all_constant {
 				constant, ok := composite_array_constant(state, elem, operand, entry_node.span, scratch)
@@ -1362,7 +1368,8 @@ check_array_composite :: proc(state: ^Check_State, node: syntax.Node, nodes: []s
 			positional_count += 1
 		}
 	}
-	if !mode_keyed && fixed && positional_count > 0 && u64(positional_count) < count {
+	too_few := !mode_keyed && fixed && positional_count > 0 && u64(positional_count) < count
+	if too_few {
 		few_found, few_error := semantic.check_array_few(count, positional_count, node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
 		if !composite_drain(state, &failed, few_found, few_error) {
 			return {ok = false}
@@ -1373,6 +1380,7 @@ check_array_composite :: proc(state: ^Check_State, node: syntax.Node, nodes: []s
 		return {ok = false}
 	}
 	if failed {
+		if invalid_element && !too_few { return Check_Value{operand = {type = type_id}, spelling = text, ok = true} }
 		return Check_Value{spelling = text, poisoned = true, ok = true}
 	}
 	if all_constant {
@@ -1430,7 +1438,7 @@ composite_parse_designator_index :: proc(text: string) -> (index: Designator_Ind
 // type. Unknown shapes stop the composite silently; deferred and
 // poisoned keys propagate without invoking the checker.
 @(private="package")
-composite_check_array_keyed :: proc(state: ^Check_State, failed: ^bool, nodes: []syntax.Node, id: syntax.Node_ID, entry: syntax.Node, elem: semantic.Type_ID, count: u64, fixed: bool, seen: []Designator_Index, seen_count: ^int, scratch: mem.Allocator, out_index: ^u64, out_value: ^semantic.Operand) -> Composite_Step {
+composite_check_array_keyed :: proc(state: ^Check_State, failed: ^bool, nodes: []syntax.Node, id: syntax.Node_ID, entry: syntax.Node, elem: semantic.Type_ID, count: u64, fixed: bool, seen: []Designator_Index, seen_count: ^int, scratch: mem.Allocator, out_index: ^u64, out_value: ^semantic.Operand, invalid_element: ^bool) -> Composite_Step {
 	parts: [3]syntax.Node_ID
 	if check_children(nodes, id, parts[:]) != 3 {
 		return .Halt
@@ -1453,6 +1461,7 @@ composite_check_array_keyed :: proc(state: ^Check_State, failed: ^bool, nodes: [
 	if key.poisoned && key.call_proc == 0 {
 		// A poisoned key already reported at its own site:
 		// later entries still check, matching the reference.
+		failed^ = true
 		return .Continue
 	}
 	key_node, key_at_ok := check_at(nodes, parts[0])
@@ -1466,6 +1475,7 @@ composite_check_array_keyed :: proc(state: ^Check_State, failed: ^bool, nodes: [
 		return .Continue
 	}
 	if key.poisoned {
+		failed^ = true
 		return .Continue
 	}
 	if key.operand.constant == 0 {
@@ -1523,7 +1533,7 @@ composite_check_array_keyed :: proc(state: ^Check_State, failed: ^bool, nodes: [
 		seen_count^ += 1
 	}
 	out_index^ = index.magnitude
-	return composite_check_value(state, failed, nodes, elem, parts[2], " in an array literal", "", scratch, out_value)
+	return composite_check_value(state, failed, nodes, elem, parts[2], " in an array literal", "", scratch, out_value, invalid_element)
 }
 
 // Checks one map literal: keyed entries convert keys and values
@@ -1655,7 +1665,7 @@ composite_check_keyed :: proc(state: ^Check_State, failed: ^bool, nodes: []synta
 // report at the value span without converting; deferred and
 // poisoned values propagate without invoking the checker.
 @(private="package")
-composite_check_value :: proc(state: ^Check_State, failed: ^bool, nodes: []syntax.Node, goal: semantic.Type_ID, id: syntax.Node_ID, place, goal_spelling: string, scratch: mem.Allocator, out_value: ^semantic.Operand = nil) -> Composite_Step {
+composite_check_value :: proc(state: ^Check_State, failed: ^bool, nodes: []syntax.Node, goal: semantic.Type_ID, id: syntax.Node_ID, place, goal_spelling: string, scratch: mem.Allocator, out_value: ^semantic.Operand = nil, invalid_element: ^bool = nil) -> Composite_Step {
 	value := check_eval(state, id, scratch)
 	if !value.ok {
 		return .Halt
@@ -1688,6 +1698,7 @@ composite_check_value :: proc(state: ^Check_State, failed: ^bool, nodes: []synta
 		return .Halt
 	}
 	found, value_error := semantic.check_composite_value(state.artifact, goal, value.operand, target.span, spelling, value.folded, goal_spelling, place, state.description, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	if invalid_element != nil && check_error_reported(state, found) { invalid_element^ = true }
 	if !composite_drain(state, failed, found, value_error) {
 		return .Halt
 	}

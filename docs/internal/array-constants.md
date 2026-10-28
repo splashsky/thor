@@ -26,3 +26,7 @@ Compile-time assertion evaluation for this case remains open.
 Array literals with more than 64 positional or keyed entries are checked;
 constant declarations no longer exhaust a fixed scratch buffer on modest
 number of elements. Tests cover wide literals and invalid trailing elements.
+
+Invalid array element conversions now preserve the whole-literal constant
+diagnostic for file and local declarations; insufficient positional elements
+and invalid designator keys retain their separate diagnostic behavior.

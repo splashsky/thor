@@ -35632,6 +35632,127 @@
         "-json-errors"
       ],
       "diagnostic_contains": "Duplicate"
+    },
+    {
+      "id": "array_const_bad_element",
+      "category": "constant_checking",
+      "path": "cases/array_const_bad_element",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert"
+    },
+    {
+      "id": "array_const_bad_element_local",
+      "category": "constant_checking",
+      "path": "cases/array_const_bad_element_local",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert"
+    },
+    {
+      "id": "array_const_bad_keyed",
+      "category": "constant_checking",
+      "path": "cases/array_const_bad_keyed",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert"
+    },
+    {
+      "id": "array_const_bad_keyed_name",
+      "category": "constant_checking",
+      "path": "cases/array_const_bad_keyed_name",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Undeclared name"
+    },
+    {
+      "id": "array_const_bad_few",
+      "category": "constant_checking",
+      "path": "cases/array_const_bad_few",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert"
+    },
+    {
+      "id": "array_const_bad_extra",
+      "category": "constant_checking",
+      "path": "cases/array_const_bad_extra",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert"
+    },
+    {
+      "id": "array_const_bad_keyed_duplicate",
+      "category": "constant_checking",
+      "path": "cases/array_const_bad_keyed_duplicate",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert"
+    },
+    {
+      "id": "array_const_bad_distinct",
+      "category": "constant_checking",
+      "path": "cases/array_const_bad_distinct",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert"
+    },
+    {
+      "id": "array_const_bad_typed",
+      "category": "constant_checking",
+      "path": "cases/array_const_bad_typed",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert"
+    },
+    {
+      "id": "array_var_bad_element",
+      "category": "constant_checking",
+      "path": "cases/array_var_bad_element",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert"
+    },
+    {
+      "id": "array_const_bad_key_name",
+      "category": "constant_checking",
+      "path": "cases/array_const_bad_key_name",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Undeclared name"
     }
   ]
 }

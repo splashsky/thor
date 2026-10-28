@@ -1163,3 +1163,9 @@ Array and slice literal entries use caller-allocated, declaration-local scratch
 sized to their syntax. The scratch arena grows with the expression and is
 destroyed after the declaration; allocation failure is reported as capacity
 failure. Element checks preserve source order and retain no scratch storage.
+
+Array literal element conversion errors retain the array type so constant
+declarations can report the independent whole-literal constant finding. Too
+few positional elements retain the structural failure instead. Invalid keyed
+values do not suppress checking later entries; invalid keys keep their own
+findings. The checker borrows syntax and scratch for the call.
