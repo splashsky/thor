@@ -37087,6 +37087,26 @@
         "-json-errors"
       ],
       "diagnostic_contains": "Ambiguous procedure group call"
+    },
+    {
+      "id": "group_context_score_boolean",
+      "category": "call_checking",
+      "path": "cases/group_context_score_boolean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "group_context_score_integer",
+      "category": "call_checking",
+      "path": "cases/group_context_score_integer",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
     }
   ]
 }

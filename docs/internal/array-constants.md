@@ -74,3 +74,8 @@ Overload probes with a literal and an ordinary argument show that an ordinary
 argument can determine the winner even when that winner has an invalid literal.
 The selected literal is then checked and reports its own conversion or arity
 finding. Independent invalid arguments still report alongside ambiguity.
+
+Additional overload probes show that a literal fit can outrank a difference
+between two otherwise successful ordinary numeric conversions. This differs
+from cases where one ordinary argument fails conversion, so a single flat
+score for literal and ordinary arguments is insufficient.
