@@ -1650,6 +1650,9 @@ recovery_type_append :: proc(state: ^Check_State, nodes: []syntax.Node, id: synt
 	if node.span == missing && node.kind == .Identifier_Expression {
 		return recovery_append(out, used, "invalid type")
 	}
+	if node.kind == .Procedure_Type && missing.start >= node.span.start && missing.end <= node.span.end {
+		return recovery_proc_append(state, nodes, id, missing, out, used, scratch, depth + 1)
+	}
 	if missing.start < node.span.start || missing.end > node.span.end {
 		resolved, err := resolve_type(state.artifact, state.scope, state.snapshot, nodes, id, state.description, scratch)
 		if err != .None || resolved.pattern == 0 || resolved.spec != 0 { return false }
@@ -1702,6 +1705,59 @@ recovery_type_append :: proc(state: ^Check_State, nodes: []syntax.Node, id: synt
 		return false
 	}
 	return recovery_type_append(state, nodes, element, missing, out, used, scratch, depth + 1)
+}
+
+// Renders a procedure type with one unresolved signature member.
+@(private="package", require_results)
+recovery_proc_append :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax.Node_ID, missing: source.Span, out: []u8, used: ^int, scratch: mem.Allocator, depth: int) -> bool {
+	if depth > 32 { return false }
+	info := new(Sig_Info, scratch)
+	if info == nil { state.error = .Capacity; return false }
+	if !generic_read_signature(state, nodes, id, info) { return false }
+	if !recovery_append(out, used, "proc") { return false }
+	kids: [10]syntax.Node_ID
+	count := check_children(nodes, id, kids[:])
+	if count < 0 { return false }
+	for i in 0..<count {
+		child, ok := check_at(nodes, kids[i])
+		if !ok { return false }
+		if child.kind != .Calling_Convention { continue }
+		convention, conv_ok := check_convention_text(state, nodes, kids[i])
+		if !conv_ok { return false }
+		if convention == "" || convention == "odin" { break }
+		if convention == "c" { convention = "cdecl" }
+		if !recovery_append(out, used, " \"") || !recovery_append(out, used, convention) || !recovery_append(out, used, "\" ") { return false }
+		break
+	}
+	if !recovery_append(out, used, "(") { return false }
+	members := 0
+	for i in 0..<info.param_count {
+		param := info.params[i]
+		if param.types == 0 { return false }
+		for _ in 0..<param.name_count {
+			if members > 0 && !recovery_append(out, used, ", ") { return false }
+			if !recovery_type_append(state, nodes, param.types, missing, out, used, scratch, depth + 1) { return false }
+			members += 1
+		}
+	}
+	if !recovery_append(out, used, ")") { return false }
+	results := 0
+	for i in 0..<info.result_count { results += max(info.results[i].name_count, 1) }
+	if results == 0 { return true }
+	if !recovery_append(out, used, " -> ") { return false }
+	if results > 1 && !recovery_append(out, used, "(") { return false }
+	at := 0
+	for i in 0..<info.result_count {
+		result := info.results[i]
+		if result.types == 0 { return false }
+		for _ in 0..<max(result.name_count, 1) {
+			if at > 0 && !recovery_append(out, used, ", ") { return false }
+			if !recovery_type_append(state, nodes, result.types, missing, out, used, scratch, depth + 1) { return false }
+			at += 1
+		}
+	}
+	if results > 1 && !recovery_append(out, used, ")") { return false }
+	return true
 }
 
 @(private="package", require_results)

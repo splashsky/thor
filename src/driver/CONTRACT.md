@@ -1092,3 +1092,10 @@ Pure fractional constant expressions in unresolved array bounds use the
 ordinary constant evaluator with allocator-backed scratch. Whole results
 become counts; fractional results report the constant-integer requirement.
 The scratch owner releases all allocations after diagnostic composition.
+
+Unresolved procedure types in an `#any_int` parameter render their
+parameter and result types in signature order, expanding shared names and
+normalizing calling conventions. The unresolved member keeps its original
+name diagnostic and repeated signature walks do not duplicate it. Recovery
+borrows syntax and artifact values for the call, allocates its signature
+workspace from caller-local scratch, and retains no borrowed storage.

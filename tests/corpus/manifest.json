@@ -33226,6 +33226,303 @@
         "-json-errors"
       ],
       "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_nested_proc_parameter",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_nested_proc_parameter",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_nested_proc_result",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_nested_proc_result",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_nested_proc_names",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_nested_proc_names",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_nested_proc_shared",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_nested_proc_shared",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_nested_proc_results",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_nested_proc_results",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_nested_proc_named_results",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_nested_proc_named_results",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_nested_proc_shared_results",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_nested_proc_shared_results",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_nested_proc_pointer",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_nested_proc_pointer",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_nested_proc_slice_result",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_nested_proc_slice_result",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_nested_proc_c",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_nested_proc_c",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_nested_proc_cdecl",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_nested_proc_cdecl",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_nested_proc_contextless",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_nested_proc_contextless",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_nested_proc_odin",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_nested_proc_odin",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_nested_proc_wrapper",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_nested_proc_wrapper",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_nested_proc_any_int",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_nested_proc_any_int",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_nested_proc_alias",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_nested_proc_alias",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_nested_proc_byptr",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_nested_proc_byptr",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_nested_proc_outer_type",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_nested_proc_outer_type",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_nested_proc_outer_generic",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_nested_proc_outer_generic",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_nested_proc_nested_proc",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_nested_proc_nested_proc",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_nested_proc_deep_result",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_nested_proc_deep_result",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_nested_proc_alias_outer",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_nested_proc_alias_outer",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_nested_proc_byptr_outer",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_nested_proc_byptr_outer",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#by_ptr' can only"
+    },
+    {
+      "id": "any_int_nested_proc_capture_outer",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_nested_proc_capture_outer",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#no_capture' is currently"
+    },
+    {
+      "id": "any_int_nested_proc_escaped_conv",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_nested_proc_escaped_conv",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_nested_proc_alias_sibling",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_nested_proc_alias_sibling",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_nested_proc_result_wrapper",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_nested_proc_result_wrapper",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
     }
   ]
 }

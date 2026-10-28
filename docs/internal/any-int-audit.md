@@ -47,3 +47,7 @@ precedence. Anonymous procedure and bit-set types render structurally.
 Fractional arithmetic now uses allocator-backed recovery scratch; whole and
 fractional results, large operands, and zero division have focused corpus
 comparisons.
+
+Procedure types with one unresolved member render nested parameter and result
+shapes, shared names, and normalized calling conventions. Defaults, generic
+inner signatures, and multiple unresolved members remain open.
