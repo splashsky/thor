@@ -17,6 +17,9 @@ any_int_call_policy_accepts_typed_integers_and_prefers_exact :: proc(t: ^testing
 	parameter, _ := artifact_symbol(artifact, "x", params, .Variable, integer, false, {})
 	testing.expect_value(t, artifact_mark_parameter_any_int(artifact, parameter), Error.None)
 	wide, _ := artifact_proc(artifact, params, results, "odin")
+	rendered, rendered_ok := render_group_signature(artifact, wide, call_description(), context.allocator)
+	testing.expect(t, rendered_ok, "the candidate signature renders")
+	testing.expect_value(t, rendered, "proc(#any_int x: int)")
 	exact := call_proc(t, artifact, {"x"}, {u8_type}, {}, 0)
 	for typ in ([?]Type_ID{integer, u8_type, enum_type}) {
 		args := [?]Call_Argument{{value = Operand{type = typ}, spelling = "x"}}

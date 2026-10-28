@@ -1232,6 +1232,7 @@ render_group_signature :: proc(artifact: Artifact, proc_type: Type_ID, descripti
 		}
 		param_names[i] = name
 		param_texts[i] = spelling
+		if symbol.any_int { need += len("#any_int ") }
 		need += len(spelling) + 2
 		if len(name) > 0 {
 			need += len(name) + 2
@@ -1280,6 +1281,7 @@ render_group_signature :: proc(artifact: Artifact, proc_type: Type_ID, descripti
 		if i > 0 {
 			at += copy(out[at:], ", ")
 		}
+		if data.symbols[int(param_ids[i]) - 1].any_int { at += copy(out[at:], "#any_int ") }
 		if len(param_names[i]) > 0 {
 			at += copy(out[at:], param_names[i])
 			at += copy(out[at:], ": ")

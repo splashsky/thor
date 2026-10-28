@@ -32182,6 +32182,28 @@
         "-json-errors"
       ],
       "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_overload_ambiguous",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_overload_ambiguous",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Ambiguous procedure group call"
+    },
+    {
+      "id": "any_int_overload_prefix_order",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_overload_prefix_order",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Ambiguous procedure group call"
     }
   ]
 }

@@ -859,3 +859,6 @@ inference; callers supply it for each declared parameter.
 
 `render_member_type` renders polymorphic variables with their `$` prefix,
 including when nested in a composite type.
+
+`render_group_signature` includes the `#any_int` policy on each annotated
+parameter when rendering overload candidates.
