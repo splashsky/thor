@@ -782,7 +782,8 @@ Reachability and dead-code elimination are default, first-class compiler capabil
 Resolution translates syntax trees into semantic type Handles without
 invoking type checking. `resolve_type` matches reference operand spellings
 for builtin, integer, and float widths, with `u128`, `i128`, and sized
-floating-point forms supported, plus the plain `any`, `cstring`, and
+floating-point forms supported, the sized boolean names `b8`, `b16`, `b32`,
+and `b64` resolving to their matching semantic widths, plus the plain `any`, `cstring`, and
 `typeid` builtins answering their semantic kinds with no storage. Poly bindings mint one fresh `Poly` per
 `$` name per scope via `artifact_poly` and reuse it on later lookups, so
 plain `T` and `$T` never collide and separately named variables stay

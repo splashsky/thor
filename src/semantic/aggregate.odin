@@ -1539,7 +1539,14 @@ primitive_extent :: proc "contextless" (info: Type_Info, prims: Primitive_Extent
 	extent := Extent{}
 	switch info.kind {
 	case .Boolean:
-		extent = prims.boolean
+		switch info.bits {
+		case 0: extent = prims.boolean
+		case 8: extent = prims.int_8
+		case 16: extent = prims.int_16
+		case 32: extent = prims.int_32
+		case 64: extent = prims.int_64
+		case: return 0, 0, .Invalid_Kind
+		}
 	case .Integer:
 		width, width_error := integer_bit_count(info, description)
 		if width_error != .None {
@@ -2078,7 +2085,7 @@ check_composite_scalar :: proc(artifact: Artifact, goal: Type_ID, head_spelling:
 			name = "f64"
 		}
 	case .Boolean:
-		name = "bool"
+		name = boolean_name(nested_info.bits)
 	case .String:
 		name = "string"
 	case .Raw_Pointer:

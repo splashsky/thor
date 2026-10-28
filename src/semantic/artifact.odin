@@ -302,6 +302,19 @@ artifact_type :: proc(artifact: Artifact, kind: Type_Kind) -> (Type_ID, Error) {
 	return append_type(data, Type_Info{kind = kind})
 }
 
+// Creates a sized boolean; widths are measured in bits.
+@(require_results)
+artifact_boolean :: proc(artifact: Artifact, bits: u16) -> (Type_ID, Error) {
+	data, data_error := artifact_writable(artifact)
+	if data_error != .None {
+		return 0, data_error
+	}
+	if bits != 8 && bits != 16 && bits != 32 && bits != 64 {
+		return 0, .Invalid_Kind
+	}
+	return append_type(data, Type_Info{kind = .Boolean, bits = bits})
+}
+
 @(private="package", require_results)
 append_type :: proc(data: ^Artifact_Data, info: Type_Info) -> (Type_ID, Error) {
 	if u64(len(data.types)) >= u64(max(u32)) {

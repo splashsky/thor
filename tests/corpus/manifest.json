@@ -27919,6 +27919,709 @@
       "flags": [
         "-json-errors"
       ]
+    },
+    {
+      "id": "sized_boolean_b8_constant",
+      "category": "type_acceptance",
+      "path": "cases/sized_boolean_b8_constant",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "sized_boolean_b8_condition",
+      "category": "type_acceptance",
+      "path": "cases/sized_boolean_b8_condition",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "sized_boolean_b8_bitwise",
+      "category": "type_acceptance",
+      "path": "cases/sized_boolean_b8_bitwise",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "sized_boolean_b8_logical",
+      "category": "type_acceptance",
+      "path": "cases/sized_boolean_b8_logical",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "sized_boolean_b8_cast",
+      "category": "type_acceptance",
+      "path": "cases/sized_boolean_b8_cast",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "sized_boolean_b8_comparison_result",
+      "category": "type_acceptance",
+      "path": "cases/sized_boolean_b8_comparison_result",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "sized_boolean_b8_not_result",
+      "category": "type_acceptance",
+      "path": "cases/sized_boolean_b8_not_result",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "sized_boolean_b8_layout",
+      "category": "type_acceptance",
+      "path": "cases/sized_boolean_b8_layout",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "sized_boolean_b8_from_bool",
+      "category": "type_rejection",
+      "path": "cases/sized_boolean_b8_from_bool",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot assign value 'a' of type 'bool' to 'b8' in a variable declaration",
+      "diagnostic_position": {
+        "offset": 47,
+        "line": 2,
+        "column": 35
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "sized_boolean_b8_to_bool",
+      "category": "type_rejection",
+      "path": "cases/sized_boolean_b8_to_bool",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot assign value 'a' of type 'b8' to 'bool' in a variable declaration",
+      "diagnostic_position": {
+        "offset": 47,
+        "line": 2,
+        "column": 35
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "sized_boolean_b8_compare_bool",
+      "category": "type_rejection",
+      "path": "cases/sized_boolean_b8_compare_bool",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot compare expression. Mismatched types 'b8' and 'bool'.",
+      "diagnostic_position": {
+        "offset": 50,
+        "line": 2,
+        "column": 38
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "sized_boolean_b8_ordered_bool",
+      "category": "type_rejection",
+      "path": "cases/sized_boolean_b8_ordered_bool",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot compare expression. Mismatched types 'b8' and 'bool'.",
+      "diagnostic_position": {
+        "offset": 50,
+        "line": 2,
+        "column": 38
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "sized_boolean_b16_constant",
+      "category": "type_acceptance",
+      "path": "cases/sized_boolean_b16_constant",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "sized_boolean_b16_condition",
+      "category": "type_acceptance",
+      "path": "cases/sized_boolean_b16_condition",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "sized_boolean_b16_bitwise",
+      "category": "type_acceptance",
+      "path": "cases/sized_boolean_b16_bitwise",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "sized_boolean_b16_logical",
+      "category": "type_acceptance",
+      "path": "cases/sized_boolean_b16_logical",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "sized_boolean_b16_cast",
+      "category": "type_acceptance",
+      "path": "cases/sized_boolean_b16_cast",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "sized_boolean_b16_comparison_result",
+      "category": "type_acceptance",
+      "path": "cases/sized_boolean_b16_comparison_result",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "sized_boolean_b16_not_result",
+      "category": "type_acceptance",
+      "path": "cases/sized_boolean_b16_not_result",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "sized_boolean_b16_layout",
+      "category": "type_acceptance",
+      "path": "cases/sized_boolean_b16_layout",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "sized_boolean_b16_from_bool",
+      "category": "type_rejection",
+      "path": "cases/sized_boolean_b16_from_bool",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot assign value 'a' of type 'bool' to 'b16' in a variable declaration",
+      "diagnostic_position": {
+        "offset": 48,
+        "line": 2,
+        "column": 36
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "sized_boolean_b16_to_bool",
+      "category": "type_rejection",
+      "path": "cases/sized_boolean_b16_to_bool",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot assign value 'a' of type 'b16' to 'bool' in a variable declaration",
+      "diagnostic_position": {
+        "offset": 48,
+        "line": 2,
+        "column": 36
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "sized_boolean_b16_compare_bool",
+      "category": "type_rejection",
+      "path": "cases/sized_boolean_b16_compare_bool",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot compare expression. Mismatched types 'b16' and 'bool'.",
+      "diagnostic_position": {
+        "offset": 51,
+        "line": 2,
+        "column": 39
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "sized_boolean_b16_ordered_bool",
+      "category": "type_rejection",
+      "path": "cases/sized_boolean_b16_ordered_bool",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot compare expression. Mismatched types 'b16' and 'bool'.",
+      "diagnostic_position": {
+        "offset": 51,
+        "line": 2,
+        "column": 39
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "sized_boolean_b32_constant",
+      "category": "type_acceptance",
+      "path": "cases/sized_boolean_b32_constant",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "sized_boolean_b32_condition",
+      "category": "type_acceptance",
+      "path": "cases/sized_boolean_b32_condition",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "sized_boolean_b32_bitwise",
+      "category": "type_acceptance",
+      "path": "cases/sized_boolean_b32_bitwise",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "sized_boolean_b32_logical",
+      "category": "type_acceptance",
+      "path": "cases/sized_boolean_b32_logical",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "sized_boolean_b32_cast",
+      "category": "type_acceptance",
+      "path": "cases/sized_boolean_b32_cast",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "sized_boolean_b32_comparison_result",
+      "category": "type_acceptance",
+      "path": "cases/sized_boolean_b32_comparison_result",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "sized_boolean_b32_not_result",
+      "category": "type_acceptance",
+      "path": "cases/sized_boolean_b32_not_result",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "sized_boolean_b32_layout",
+      "category": "type_acceptance",
+      "path": "cases/sized_boolean_b32_layout",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "sized_boolean_b32_from_bool",
+      "category": "type_rejection",
+      "path": "cases/sized_boolean_b32_from_bool",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot assign value 'a' of type 'bool' to 'b32' in a variable declaration",
+      "diagnostic_position": {
+        "offset": 48,
+        "line": 2,
+        "column": 36
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "sized_boolean_b32_to_bool",
+      "category": "type_rejection",
+      "path": "cases/sized_boolean_b32_to_bool",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot assign value 'a' of type 'b32' to 'bool' in a variable declaration",
+      "diagnostic_position": {
+        "offset": 48,
+        "line": 2,
+        "column": 36
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "sized_boolean_b32_compare_bool",
+      "category": "type_rejection",
+      "path": "cases/sized_boolean_b32_compare_bool",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot compare expression. Mismatched types 'b32' and 'bool'.",
+      "diagnostic_position": {
+        "offset": 51,
+        "line": 2,
+        "column": 39
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "sized_boolean_b32_ordered_bool",
+      "category": "type_rejection",
+      "path": "cases/sized_boolean_b32_ordered_bool",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot compare expression. Mismatched types 'b32' and 'bool'.",
+      "diagnostic_position": {
+        "offset": 51,
+        "line": 2,
+        "column": 39
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "sized_boolean_b64_constant",
+      "category": "type_acceptance",
+      "path": "cases/sized_boolean_b64_constant",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "sized_boolean_b64_condition",
+      "category": "type_acceptance",
+      "path": "cases/sized_boolean_b64_condition",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "sized_boolean_b64_bitwise",
+      "category": "type_acceptance",
+      "path": "cases/sized_boolean_b64_bitwise",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "sized_boolean_b64_logical",
+      "category": "type_acceptance",
+      "path": "cases/sized_boolean_b64_logical",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "sized_boolean_b64_cast",
+      "category": "type_acceptance",
+      "path": "cases/sized_boolean_b64_cast",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "sized_boolean_b64_comparison_result",
+      "category": "type_acceptance",
+      "path": "cases/sized_boolean_b64_comparison_result",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "sized_boolean_b64_not_result",
+      "category": "type_acceptance",
+      "path": "cases/sized_boolean_b64_not_result",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "sized_boolean_b64_layout",
+      "category": "type_acceptance",
+      "path": "cases/sized_boolean_b64_layout",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "sized_boolean_b64_from_bool",
+      "category": "type_rejection",
+      "path": "cases/sized_boolean_b64_from_bool",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot assign value 'a' of type 'bool' to 'b64' in a variable declaration",
+      "diagnostic_position": {
+        "offset": 48,
+        "line": 2,
+        "column": 36
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "sized_boolean_b64_to_bool",
+      "category": "type_rejection",
+      "path": "cases/sized_boolean_b64_to_bool",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot assign value 'a' of type 'b64' to 'bool' in a variable declaration",
+      "diagnostic_position": {
+        "offset": 48,
+        "line": 2,
+        "column": 36
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "sized_boolean_b64_compare_bool",
+      "category": "type_rejection",
+      "path": "cases/sized_boolean_b64_compare_bool",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot compare expression. Mismatched types 'b64' and 'bool'.",
+      "diagnostic_position": {
+        "offset": 51,
+        "line": 2,
+        "column": 39
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "sized_boolean_b64_ordered_bool",
+      "category": "type_rejection",
+      "path": "cases/sized_boolean_b64_ordered_bool",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot compare expression. Mismatched types 'b64' and 'bool'.",
+      "diagnostic_position": {
+        "offset": 51,
+        "line": 2,
+        "column": 39
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "sized_boolean_cross_width_assign",
+      "category": "type_rejection",
+      "path": "cases/sized_boolean_cross_width_assign",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot assign value 'a' of type 'b8' to 'b16' in a variable declaration",
+      "diagnostic_position": {
+        "offset": 46,
+        "line": 2,
+        "column": 34
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "sized_boolean_cross_width_compare",
+      "category": "type_rejection",
+      "path": "cases/sized_boolean_cross_width_compare",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot compare expression. Mismatched types 'b8' and 'b16'.",
+      "diagnostic_position": {
+        "offset": 49,
+        "line": 2,
+        "column": 37
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "sized_boolean_cross_width_bitwise",
+      "category": "type_rejection",
+      "path": "cases/sized_boolean_cross_width_bitwise",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Mismatched types in binary expression 'a & b' : 'b8' vs 'b16'",
+      "diagnostic_position": {
+        "offset": 51,
+        "line": 2,
+        "column": 39
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "sized_boolean_mixed_logical",
+      "category": "type_acceptance",
+      "path": "cases/sized_boolean_mixed_logical",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "sized_boolean_result_bitwise",
+      "category": "type_acceptance",
+      "path": "cases/sized_boolean_result_bitwise",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "sized_boolean_result_distinct",
+      "category": "type_acceptance",
+      "path": "cases/sized_boolean_result_distinct",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "sized_boolean_result_argument",
+      "category": "type_acceptance",
+      "path": "cases/sized_boolean_result_argument",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "sized_boolean_flexible_logical",
+      "category": "type_acceptance",
+      "path": "cases/sized_boolean_flexible_logical",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "sized_boolean_flexible_bitwise",
+      "category": "type_acceptance",
+      "path": "cases/sized_boolean_flexible_bitwise",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
     }
   ]
 }

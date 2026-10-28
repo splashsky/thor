@@ -812,7 +812,7 @@ target_spelling :: proc(artifact: Artifact, goal: Type_ID, description: target.D
 		}
 		return "the operand type"
 	case .Boolean:
-		return "bool"
+		return boolean_name(info.bits)
 	case .String:
 		return "string"
 	case .Any:

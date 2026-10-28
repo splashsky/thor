@@ -292,6 +292,16 @@ resolve_builtin :: proc(resolver: ^Resolver, name: string) -> (semantic.Type_ID,
 		return resolve_builtin_float(resolver, 64)
 	case "bool":
 		return resolve_builtin_plain(resolver, .Boolean)
+	case "b8", "b16", "b32", "b64":
+		bits: u16
+		switch name {
+		case "b8": bits = 8
+		case "b16": bits = 16
+		case "b32": bits = 32
+		case "b64": bits = 64
+		}
+		id, error := semantic.artifact_boolean(resolver.artifact, bits)
+		return id, error == .None && id != 0
 	case "string":
 		return resolve_builtin_plain(resolver, .String)
 	case "any":

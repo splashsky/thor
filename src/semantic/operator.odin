@@ -20,10 +20,12 @@ import "core:mem"
 
 // One operator operand: a canonical type with an optional constant.
 // Type 0 marks an untyped constant, which always carries a constant;
-// typed operands may or may not be constant.
+// typed operands may or may not be constant. Boolean results can acquire
+// any boolean type at a conversion site, including when non-constant.
 Operand :: struct {
 	type:     Type_ID,
 	constant: Constant_ID,
+	boolean_result: bool,
 }
 
 Binary_Op :: enum {
@@ -87,6 +89,7 @@ Value_Class :: enum {
 // contribute canonical text; float-bits contribute payload and width.
 Side :: struct {
 	class:     Value_Class,
+	boolean_result: bool,
 	type:      Type_ID,
 	constant:  Constant_ID,
 	signed:    bool,
@@ -140,7 +143,9 @@ check_binary_wide :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Operand, 
 	case .And, .Or:
 		return check_logical(artifact, op, left, right, bool_type, span, lhs_span, rhs_span, lhs_spelling, rhs_spelling, description, scratch, &state)
 	case .Eq, .Ne, .Lt, .Le, .Gt, .Ge:
-		return check_comparison(artifact, op, left, right, bool_type, span, whole_span, lhs_span, rhs_span, lhs_spelling, rhs_spelling, description, scratch, &state)
+		compared, count, err := check_comparison(artifact, op, left, right, bool_type, span, whole_span, lhs_span, rhs_span, lhs_spelling, rhs_spelling, description, scratch, &state)
+		if err == .None && count == 0 { compared.boolean_result = true }
+		return compared, count, err
 	case .Invalid:
 		return {}, state.diagnostics, .Invalid_Kind
 	}
@@ -164,7 +169,9 @@ check_unary :: proc(artifact: Artifact, op: Unary_Op, operand: Operand, span: so
 	case .Neg:
 		return check_unary_neg(artifact, side, span, operand_spelling, description, scratch, &state)
 	case .Not:
-		return check_unary_not(artifact, side, span, operand_spelling, scratch, &state)
+		negated, count, err := check_unary_not(artifact, side, span, operand_spelling, scratch, &state)
+		if err == .None && count == 0 { negated.boolean_result = true }
+		return negated, count, err
 	case .Complement:
 		return check_unary_complement(artifact, side, span, description, scratch, &state)
 	case .Invalid:
@@ -226,7 +233,7 @@ classify :: proc(artifact: Artifact, operand: Operand, description: target.Descr
 	if info_error != .None {
 		return {}, info_error
 	}
-	side := Side{type = canonical, constant = operand.constant}
+	side := Side{type = canonical, constant = operand.constant, boolean_result = operand.boolean_result}
 	switch info.kind {
 	case .Integer:
 		width, width_error := integer_width(info, description)
@@ -241,6 +248,7 @@ classify :: proc(artifact: Artifact, operand: Operand, description: target.Descr
 		side.bits = info.bits
 	case .Boolean:
 		side.class = .Bool
+		side.bits = info.bits
 	case .Enum:
 		base, base_error := enum_base_info(artifact, info)
 		if base_error != .None {
@@ -765,7 +773,7 @@ domain_name :: proc "contextless" (side: Side) -> string {
 		}
 		return "the operand type"
 	case .Bool:
-		return "bool"
+		return boolean_name(side.bits)
 	case .String:
 		return "string"
 	case .Enum, .Bit_Set, .Other, .Invalid:
@@ -786,11 +794,25 @@ domain_name :: proc "contextless" (side: Side) -> string {
 // pointer renderings are scratch-owned and live as long as the
 // caller's diagnostics.
 @(private="package", require_results)
+boolean_name :: proc "contextless" (bits: u16) -> string {
+	switch bits {
+	case 8: return "b8"
+	case 16: return "b16"
+	case 32: return "b32"
+	case 64: return "b64"
+	case: return "bool"
+	}
+}
+
+@(private="package", require_results)
 assign_source_name :: proc(artifact: Artifact, side: Side, description: target.Description, scratch: mem.Allocator) -> string {
 	if side.type != 0 {
 		canonical, canonical_error := type_identity(artifact, side.type)
 		if canonical_error == .None {
 			info, info_error := type_info(artifact, canonical)
+			if info_error == .None && info.kind == .Boolean {
+				return boolean_name(info.bits)
+			}
 			if info_error == .None && info.kind == .Integer && (info.bits == 0 || info.bits == UINTPTR_BITS) {
 				return integer_name(info.signed, info.bits)
 			}
@@ -1380,7 +1402,7 @@ render_member_depth :: proc(artifact: Artifact, id: Type_ID, description: target
 		}
 		return "", false
 	case .Boolean:
-		return "bool", true
+		return boolean_name(info.bits), true
 	case .String:
 		return "string", true
 	case .Any:
@@ -1611,7 +1633,7 @@ proc_source_element :: proc(artifact: Artifact, id: Type_ID) -> (string, bool) {
 	}
 	switch info.kind {
 	case .Boolean:
-		return "bool", true
+		return boolean_name(info.bits), true
 	case .Integer:
 		return integer_name(info.signed, info.bits), true
 	case .Float:
@@ -2458,7 +2480,7 @@ check_bitwise :: proc(artifact: Artifact, op: Binary_Op, left_input, right_input
 		side^ = classified
 	}
 	// Typed operands establish identity before operator-domain checks.
-	if lhs.type != 0 && rhs.type != 0 {
+	if lhs.type != 0 && rhs.type != 0 && !lhs.boolean_result && !rhs.boolean_result {
 		point := source.Span{span.file, span.start, span.start}
 		equal, equal_error := types_equal(artifact, lhs.type, rhs.type)
 		if equal_error != .None || !equal {
@@ -2649,11 +2671,13 @@ check_bitwise_bool :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, sp
 		return {}, drained(state)
 	}
 	bool_type := lhs.type
-	if lhs.type == 0 {
+	if lhs.type == 0 || lhs.boolean_result {
 		bool_type = rhs.type
 	}
+	flexible := (lhs.type == 0 || lhs.boolean_result) && (rhs.type == 0 || rhs.boolean_result)
 	if !lhs.has_text || !rhs.has_text {
-		return Operand{type = bool_type}, drained(state)
+		if bool_type == 0 { bool_type = lhs.type }
+		return Operand{type = bool_type, boolean_result = flexible}, drained(state)
 	}
 	a := lhs.text == "true"
 	b := rhs.text == "true"
@@ -2857,8 +2881,14 @@ check_logical :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, bool_ty
 		emit_boolean_with(state, span, op_text(op))
 		return {}, drained(state)
 	}
+	result_type := lhs.type
+	if result_type == 0 || lhs.boolean_result {
+		result_type = rhs.type
+	}
+	if result_type == 0 { result_type = bool_type }
+	flexible := (lhs.type == 0 || lhs.boolean_result) && (rhs.type == 0 || rhs.boolean_result)
 	if !lhs.has_text || !rhs.has_text {
-		return Operand{type = bool_type}, drained(state)
+		return Operand{type = result_type, boolean_result = flexible}, drained(state)
 	}
 	held := false
 	if op == .And {
@@ -2866,7 +2896,9 @@ check_logical :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, bool_ty
 	} else {
 		held = lhs.text == "true" || rhs.text == "true"
 	}
-	return record_bool(artifact, bool_type, held, state)
+	result, count, err := record_bool(artifact, result_type, held, state)
+	result.boolean_result = flexible
+	return result, count, err
 }
 
 @(private="package", require_results)
@@ -3403,22 +3435,24 @@ check_comparison :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, bool
 			emit_mismatch(state, span)
 			return {}, drained(state)
 		}
+		if lhs.type != 0 && rhs.type != 0 && !lhs.boolean_result && !rhs.boolean_result {
+			equal, equal_error := types_equal(artifact, lhs.type, rhs.type)
+			if equal_error != .None {
+				return {}, state.diagnostics, equal_error
+			}
+			if !equal {
+				emit_compare_mismatch(state, whole_span, assign_source_name(artifact, lhs, description, scratch), assign_source_name(artifact, rhs, description, scratch))
+				return {}, drained(state)
+			}
+		}
 		if ordered {
 			// Both sides boolean but ordered: the reference names
 			// the operator with both domains. Untyped pairs keep
 			// untyped names; any typed side lends its declared
-			// name to both, unless two typed sides disagree,
-			// which keeps the legacy mismatch.
+			// name to both; incompatible fixed types were rejected above.
 			if lhs.type == 0 && rhs.type == 0 {
 				emit_compare_unordered(state, whole_span, op, untyped_name(lhs), untyped_name(rhs))
 				return {}, drained(state)
-			}
-			if lhs.type != 0 && rhs.type != 0 {
-				equal, equal_error := types_equal(artifact, lhs.type, rhs.type)
-				if equal_error != .None || !equal {
-					emit_mismatch(state, span)
-					return {}, drained(state)
-				}
 			}
 			typed := lhs
 			if lhs.type == 0 {

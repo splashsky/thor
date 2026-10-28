@@ -76,6 +76,15 @@ reports whether a pattern mentions a variable at any depth
 polymorphic values untyped in generic body walks. `substitute_poly`
 rebuilds patterns around inferred types for the driver's per-call
 slots, keeping unlisted and uninferred variables identical.
+`artifact_boolean` appends an artifact-owned Boolean type for a width of
+8, 16, 32, or 64 bits; other widths return `Invalid_Kind` and append nothing.
+It borrows the writable artifact for the call, returns an artifact-scoped ID,
+and can fail with the ordinary allocation and artifact errors. Plain `bool`
+uses width zero and has a distinct identity from each sized boolean. Sized
+booleans compare structurally by width and use the corresponding injected
+integer extent for target layout. Untyped boolean constants can acquire a
+sized boolean type; typed boolean identities remain distinct.
+
 Plain `Any`, `CString`, and `Typeid` kinds mint beside the other
 builtins with no storage: `any` holds any value with its runtime
 tag and is never simply comparable, `cstring` is a read-only
@@ -169,6 +178,12 @@ naming the head spelling for enumerations; every other goal
 answers unhandled.
 
 Operators check over classified operand sides borrowed for the call:
+`Operand.boolean_result` marks a comparison or logical-negation result
+that can be assigned to any boolean width; its `type` carries the default
+boolean identity, and its optional constant remains artifact-owned. Logical
+conjunction and disjunction use the first typed operand, or the second when
+the first has no fixed boolean type.
+
 `check_binary` and `check_unary` take artifact-owned constants and types
 plus caller-owned diagnostic buffers, retain nothing, and return folded
 constants only when both sides are constant. Typed operands never

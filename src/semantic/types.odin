@@ -389,8 +389,10 @@ shape_equal :: proc "contextless" (data: ^Artifact_Data, a, b: Type_ID) -> bool 
 		return false
 	}
 	switch a_info.kind {
-	case .Invalid, .Void, .Boolean, .String, .Any, .CString, .Typeid, .Raw_Pointer:
+	case .Invalid, .Void, .String, .Any, .CString, .Typeid, .Raw_Pointer:
 		return true
+	case .Boolean:
+		return a_info.bits == b_info.bits
 	case .Integer:
 		return a_info.bits == b_info.bits && a_info.signed == b_info.signed
 	case .Float:
@@ -481,8 +483,10 @@ equal_infos :: proc "contextless" (data: ^Artifact_Data, a_id, b_id: Type_ID, a,
 		return false
 	}
 	switch a.kind {
-	case .Void, .Boolean, .String, .Any, .CString, .Typeid, .Raw_Pointer:
+	case .Void, .String, .Any, .CString, .Typeid, .Raw_Pointer:
 		return true
+	case .Boolean:
+		return a.bits == b.bits
 	case .Integer:
 		return a.bits == b.bits && a.signed == b.signed
 	case .Float:
@@ -567,7 +571,14 @@ validate_types :: proc "contextless" (data: ^Artifact_Data) -> Error {
 			}
 		}
 		switch info.kind {
-		case .Void, .Boolean, .String, .Any, .CString, .Typeid, .Raw_Pointer:
+		case .Boolean:
+			if info.elem_a != 0 || info.elem_b != 0 || info.count != 0 {
+				return .Dangling_Reference
+			}
+			if info.bits != 0 && info.bits != 8 && info.bits != 16 && info.bits != 32 && info.bits != 64 {
+				return .Invalid_Kind
+			}
+		case .Void, .String, .Any, .CString, .Typeid, .Raw_Pointer:
 			if info.elem_a != 0 || info.elem_b != 0 || info.bits != 0 || info.count != 0 {
 				return .Dangling_Reference
 			}

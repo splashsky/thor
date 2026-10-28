@@ -1155,7 +1155,7 @@ key_domain_name :: proc(artifact: Artifact, info: Type_Info, description: target
 		}
 		return "the operand type"
 	case .Boolean:
-		return "bool"
+		return boolean_name(info.bits)
 	case .String:
 		return "string"
 	case .Any:

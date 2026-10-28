@@ -759,7 +759,7 @@ convert_argument :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Type_ID
 	if pinfo.kind == .Any && !strict_any {
 		return Conversion{kind = .Fits}, .None
 	}
-	if pinfo.kind == .Distinct && argument.type == 0 {
+	if pinfo.kind == .Distinct && (argument.type == 0 || argument.boolean_result) {
 		base, base_ok := unwrap_distinct(artifact, canonical)
 		if !base_ok {
 			return {}, .Invalid_Type
@@ -780,6 +780,9 @@ convert_argument :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Type_ID
 		if argument_info.kind == .Pointer || argument_info.kind == .Multi_Pointer || argument_info.kind == .Raw_Pointer {
 			return Conversion{kind = .Fits}, .None
 		}
+	}
+	if argument.boolean_result && pinfo.kind == .Boolean {
+		return Conversion{kind = .Fits}, .None
 	}
 	if argument.type != 0 {
 		equal, equal_error := types_equal(artifact, argument.type, canonical)
