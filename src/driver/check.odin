@@ -226,6 +226,7 @@ Check_State :: struct {
 	decls:       []Check_Decl,
 	symbols:     []semantic.Symbol_ID,
 	done:        []bool,
+	map_key_settling: bool,
 	generics:    []Generic_Sig,
 	groups:      []Group_Sig,
 	// Effective `#bounds_check` policy for index, slice, and
@@ -3683,6 +3684,7 @@ check_type_alias :: proc(state: ^Check_State, index: int, root: syntax.Node_ID, 
 			return false, .Checked
 		}
 	}
+	if check_pending_map_key(state, state.scope, state.active, root, state.decls[index].name, scratch, 0) { return true, .Deferred }
 	check_type_conventions(state, state.active, root)
 	resolved, resolve_error := resolve_type(state.artifact, state.scope, state.snapshot, state.active, root, state.description, scratch)
 	if resolve_error == .Undeclared_Name && check_defer_name(state, state.decls[index].name, resolved.missing_name) {
@@ -3837,6 +3839,7 @@ check_one :: proc(state: ^Check_State, index: int) -> Check_Step {
 			state.error = .Artifact_Failure
 			return .Skipped
 		}
+		if check_pending_map_key(state, state.scope, state.nodes[:parsed.node_count], parsed.type_node, decl.name, decl_scratch, 0) { return .Deferred }
 		check_type_conventions(state, state.nodes[:parsed.node_count], parsed.type_node)
 		resolved, resolve_error := resolve_type(state.artifact, state.scope, state.snapshot, state.nodes[:parsed.node_count], parsed.type_node, state.description, decl_scratch)
 		if resolve_error == .Undeclared_Name {
@@ -4124,6 +4127,8 @@ check_drive_range :: proc(state: ^Check_State, result: ^Check_Result, lo, hi: in
 			remaining += 1
 		}
 	}
+	settling := false
+	defer state.map_key_settling = false
 	for remaining > 0 {
 		progress := false
 		for i in lo..<hi {
@@ -4156,6 +4161,11 @@ check_drive_range :: proc(state: ^Check_State, result: ^Check_Result, lo, hi: in
 			return true
 		}
 		if !progress {
+			if final && !settling {
+				settling = true
+				state.map_key_settling = true
+				continue
+			}
 			if final {
 				for i in lo..<hi {
 					if !state.done[i] {
@@ -4165,6 +4175,10 @@ check_drive_range :: proc(state: ^Check_State, result: ^Check_Result, lo, hi: in
 				}
 			}
 			break
+		}
+		if settling {
+			settling = false
+			state.map_key_settling = false
 		}
 	}
 	return false

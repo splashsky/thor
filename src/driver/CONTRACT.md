@@ -1129,3 +1129,10 @@ It retains source spans, renders recoverable invalid key shapes, avoids
 reporting a pending declaration as undeclared, and releases its temporary
 rendering and name list after the diagnostic buffers have copied the text.
 `#any_int` parameter recovery retains its separate policy and ordering.
+
+Type checking retains unresolved forward map-key dependencies even when the
+map value also fails to resolve. File declarations and procedure signatures
+retry through the declaration fixpoint; body annotations and local aliases
+defer their containing body. A final settling pass permits remaining source
+findings when no declaration advances. The walk borrows syntax and artifact
+values and uses caller-local scratch; it retains no type-node storage.

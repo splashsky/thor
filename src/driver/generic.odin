@@ -2480,6 +2480,7 @@ generic_declare :: proc(state: ^Check_State, index: int, root: syntax.Node_ID, s
 	// variables skip the rest of generic checking: the walk needs
 	// no resolution and matches the reference's declaration-site
 	// finding.
+	if check_pending_map_key(state, state.scope, nodes, proc_type, state.decls[index].name, scratch, 0) { return true, .Deferred }
 	check_type_conventions(state, nodes, proc_type)
 	if proc_type == 0 || body == 0 {
 		return true, .Skipped

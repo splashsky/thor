@@ -68,5 +68,7 @@ map keys outside `#any_int` recovery and generic key instantiation remain open.
 
 Ordinary, non-nested map types now report unresolved key and value names in
 aliases, variables, parameters, and locals, including implicit context and
-value names. Nested unresolved maps, `#any_int` nested map ordering, and a
-forward-invalid key paired with an unresolved value still require checking.
+value names. Nested unresolved maps and `#any_int` nested map ordering still require
+checking. Forward map keys now retry even when the map value is unresolved,
+including local and signature types. A key whose own declaration fails and
+result checking after an invalid result type retain separate diagnostic gaps.

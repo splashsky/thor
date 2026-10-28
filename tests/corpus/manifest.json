@@ -34376,6 +34376,136 @@
         "-json-errors"
       ],
       "diagnostic_contains": "Invalid type of a key for a map"
+    },
+    {
+      "id": "map_forward_both_invalid_alias",
+      "category": "type_checking",
+      "path": "cases/map_forward_both_invalid_alias",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Undeclared name: Missing"
+    },
+    {
+      "id": "map_forward_valid_key_alias",
+      "category": "type_checking",
+      "path": "cases/map_forward_valid_key_alias",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Undeclared name: Missing"
+    },
+    {
+      "id": "map_forward_both_invalid_variable",
+      "category": "type_checking",
+      "path": "cases/map_forward_both_invalid_variable",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Undeclared name: Missing"
+    },
+    {
+      "id": "map_forward_both_invalid_parameter",
+      "category": "type_checking",
+      "path": "cases/map_forward_both_invalid_parameter",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Undeclared name: Missing"
+    },
+    {
+      "id": "map_forward_both_invalid_local",
+      "category": "type_checking",
+      "path": "cases/map_forward_both_invalid_local",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Undeclared name: Missing"
+    },
+    {
+      "id": "map_forward_both_invalid_local_alias",
+      "category": "type_checking",
+      "path": "cases/map_forward_both_invalid_local_alias",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Undeclared name: Missing"
+    },
+    {
+      "id": "map_forward_pointer_key",
+      "category": "type_checking",
+      "path": "cases/map_forward_pointer_key",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Undeclared name: Missing"
+    },
+    {
+      "id": "map_forward_array_key",
+      "category": "type_checking",
+      "path": "cases/map_forward_array_key",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Undeclared name: Missing"
+    },
+    {
+      "id": "map_forward_value_key",
+      "category": "type_checking",
+      "path": "cases/map_forward_value_key",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Undeclared name: Missing"
+    },
+    {
+      "id": "map_forward_any_int",
+      "category": "type_checking",
+      "path": "cases/map_forward_any_int",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Undeclared name: Missing"
+    },
+    {
+      "id": "map_forward_clean_alias",
+      "category": "type_checking",
+      "path": "cases/map_forward_clean_alias",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "map_forward_clean_parameter",
+      "category": "type_checking",
+      "path": "cases/map_forward_clean_parameter",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
     }
   ]
 }

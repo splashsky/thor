@@ -958,6 +958,45 @@ check_unresolved_map :: proc(state: ^Check_State, nodes: []syntax.Node, id: synt
 	check_unresolved_map_part(state, nodes, element, node.span, false)
 }
 
+// Finds a map key whose declared type has not been assigned yet. A map
+// resolves its value first, so that dependency may otherwise be hidden.
+@(private="package")
+check_pending_map_key :: proc(state: ^Check_State, scope: semantic.Scope_ID, nodes: []syntax.Node, id: syntax.Node_ID, self: string, scratch: mem.Allocator, depth: int) -> bool {
+	if state.map_key_settling || depth > 64 { return false }
+	node, ok := check_at(nodes, id)
+	if !ok { return false }
+	kids: [64]syntax.Node_ID
+	count := check_children(nodes, id, kids[:])
+	if count < 0 { return false }
+	if node.kind == .Map_Type {
+		for i in 0..<count {
+			child, child_ok := check_at(nodes, kids[i])
+			if !child_ok || child.kind != .Type_Parameters { continue }
+			key: [2]syntax.Node_ID
+			if check_children(nodes, kids[i], key[:]) != 1 { break }
+			resolved, err := resolve_type(state.artifact, scope, state.snapshot, nodes, key[0], state.description, scratch)
+			if err == .Artifact_Failure { state.error = .Artifact_Failure; return false }
+			if err == .Undeclared_Name && resolved.missing_name != self {
+				symbol, lookup_error := semantic.lookup_name(state.artifact, scope, resolved.missing_name)
+				if lookup_error == .None && symbol != 0 {
+					type, type_error := semantic.symbol_type(state.artifact, symbol)
+					if type_error == .None && type == 0 {
+						for symbol_id, index in state.symbols {
+							if symbol_id == symbol && !state.done[index] { return true }
+						}
+				}
+				}
+			}
+			break
+		}
+	}
+	for i in 0..<count {
+		if check_pending_map_key(state, scope, nodes, kids[i], self, scratch, depth + 1) { return true }
+		if state.error != .None { return false }
+	}
+	return false
+}
+
 // Validates every calling convention in one type subtree against
 // the reference vocabulary, reporting each unknown spelling at
 // its own token. Values already validate through procedure-type
@@ -1552,6 +1591,10 @@ body_resolve_type :: proc(walker: ^Body_Walker, nodes: []syntax.Node, id: syntax
 	// Calling conventions validate against the reference vocabulary
 	// before resolution so poisoned types still report at their own
 	// token; resolution then proceeds normally.
+	if check_pending_map_key(state, walker.scope, nodes, id, self, walker.scratch, 0) {
+		walker.deferred = true
+		return 0, false, false
+	}
 	check_type_conventions(state, nodes, id)
 	resolved, resolve_error := resolve_type(state.artifact, walker.scope, state.snapshot, nodes, id, walker.state.description, walker.scratch)
 	if resolve_error == .None && resolved.spec == 0 && resolved.pattern != 0 {
@@ -3127,6 +3170,10 @@ body_local_type :: proc(walker: ^Body_Walker, active: []syntax.Node, type_node: 
 	if resolve_has_poly(active, type_node, 0) {
 		return 0, ""
 	}
+	if check_pending_map_key(state, walker.scope, active, type_node, self_name, walker.scratch, 0) {
+		walker.deferred = true
+		return 0, ""
+	}
 	check_type_conventions(state, active, type_node)
 	resolved, resolve_error := resolve_type(state.artifact, walker.scope, state.snapshot, active, type_node, walker.state.description, walker.scratch)
 	if resolve_error == .None && resolved.spec == 0 && resolved.pattern != 0 {
@@ -3164,6 +3211,10 @@ body_local_type :: proc(walker: ^Body_Walker, active: []syntax.Node, type_node: 
 body_try_type_alias :: proc(walker: ^Body_Walker, active: []syntax.Node, name_kids: []syntax.Node_ID, value: syntax.Node_ID) -> bool {
 	state := walker.state
 	if resolve_has_poly(active, value, 0) {
+		return false
+	}
+	if check_pending_map_key(state, walker.scope, active, value, "", walker.scratch, 0) {
+		walker.deferred = true
 		return false
 	}
 	check_type_conventions(state, active, value)
