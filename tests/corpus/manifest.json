@@ -36180,6 +36180,187 @@
       "flags": [
         "-json-errors"
       ]
+    },
+    {
+      "id": "union_nil_array_constant",
+      "category": "constant_checking",
+      "path": "cases/union_nil_array_constant",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "union_nil_array_variable",
+      "category": "constant_checking",
+      "path": "cases/union_nil_array_variable",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "union_nil_anon_array",
+      "category": "constant_checking",
+      "path": "cases/union_nil_anon_array",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "union_nil_distinct_array",
+      "category": "constant_checking",
+      "path": "cases/union_nil_distinct_array",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "union_no_nil_array",
+      "category": "constant_checking",
+      "path": "cases/union_no_nil_array",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value"
+    },
+    {
+      "id": "union_no_nil_array_const",
+      "category": "constant_checking",
+      "path": "cases/union_no_nil_array_const",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "not a compile-time known constant"
+    },
+    {
+      "id": "union_no_nil_variable",
+      "category": "constant_checking",
+      "path": "cases/union_no_nil_variable",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value"
+    },
+    {
+      "id": "union_no_nil_compare",
+      "category": "constant_checking",
+      "path": "cases/union_no_nil_compare",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value"
+    },
+    {
+      "id": "union_no_nil_compare_left",
+      "category": "constant_checking",
+      "path": "cases/union_no_nil_compare_left",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value"
+    },
+    {
+      "id": "union_no_nil_call",
+      "category": "constant_checking",
+      "path": "cases/union_no_nil_call",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value"
+    },
+    {
+      "id": "union_nil_cast",
+      "category": "constant_checking",
+      "path": "cases/union_nil_cast",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "union_no_nil_cast",
+      "category": "constant_checking",
+      "path": "cases/union_no_nil_cast",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value"
+    },
+    {
+      "id": "union_no_nil_distinct_cast",
+      "category": "constant_checking",
+      "path": "cases/union_no_nil_distinct_cast",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value"
+    },
+    {
+      "id": "union_no_nil_distinct_array",
+      "category": "constant_checking",
+      "path": "cases/union_no_nil_distinct_array",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value"
+    },
+    {
+      "id": "union_nil_call_pointer",
+      "category": "constant_checking",
+      "path": "cases/union_nil_call_pointer",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "union_nil_call_integer",
+      "category": "constant_checking",
+      "path": "cases/union_nil_call_integer",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value"
+    },
+    {
+      "id": "union_nil_call_named_integer",
+      "category": "constant_checking",
+      "path": "cases/union_nil_call_named_integer",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value"
     }
   ]
 }

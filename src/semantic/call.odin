@@ -39,6 +39,8 @@ Call_Argument :: struct {
 	// value: these skip conversion and report the assign-a-type
 	// shape. Empty for valid arguments.
 	invalid_text: string,
+	// A nil literal has no operand and converts using the nil rules.
+	is_nil: bool,
 }
 
 // Calls a procedure type with positional and named arguments. Missing
@@ -646,9 +648,13 @@ match_call_arguments :: proc(artifact: Artifact, info: Type_Info, name: string, 
 			note_sibling_failure(&siblings, args[bound[i]].span, bound[i])
 			continue
 		}
-		argument, argument_error := classify(artifact, args[bound[i]].value, description)
-		if argument_error != .None {
-			return Match_Result{blocked = 1}
+		argument: Side
+		if args[bound[i]].is_nil {
+			argument = Side{class = .Untyped_Nil, text = args[bound[i]].spelling, has_text = len(args[bound[i]].spelling) > 0}
+		} else {
+			classified, argument_error := classify(artifact, args[bound[i]].value, description)
+			if argument_error != .None { return Match_Result{blocked = 1} }
+			argument = classified
 		}
 		goal_spelling := ""
 		if i < len(param_spellings) {
@@ -950,8 +956,13 @@ goal_is_nilable :: proc(artifact: Artifact, canonical: Type_ID) -> bool {
 		return false
 	}
 	#partial switch info.kind {
-	case .Pointer, .Multi_Pointer, .Proc, .Map, .Slice, .Enum, .Any, .CString, .Typeid, .Raw_Pointer:
+	case .Pointer, .Multi_Pointer, .Proc, .Map, .Slice, .Enum, .Bit_Set, .Any, .CString, .Typeid, .Raw_Pointer:
 		return true
+	case .Union:
+		data, data_error := artifact_data(artifact)
+		if data_error != .None { return false }
+		policy, found := find_policy(data, unwrapped)
+		return !found || policy.nil_policy != .No_Nil
 	}
 	return false
 }
@@ -1144,7 +1155,8 @@ convert_union_argument :: proc(artifact: Artifact, data: ^Artifact_Data, canonic
 		return Conversion{kind = .Assign}, .None
 	}
 	if argument.class == .Untyped_Nil {
-		return Conversion{kind = .Fits}, .None
+		if goal_is_nilable(artifact, canonical) { return Conversion{kind = .Fits}, .None }
+		return Conversion{kind = .Close, value = argument.text, source = "untyped nil"}, .None
 	}
 	closes := make([dynamic]int, 0, len(variants), scratch)
 	fits := make([dynamic]int, 0, len(variants), scratch)
@@ -1308,6 +1320,9 @@ check_call_argument :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Type
 		if integer_argument { return 1, .Fits }
 	}
 	rendered := call_goal_spelling(goal_spelling, artifact, goal, description, scratch)
+	if argument.class == .Untyped_Nil && conversion.kind == .Close {
+		rendered = assign_goal_spelling(artifact, goal, goal_spelling, description, scratch)
+	}
 	if argument.boolean_result && (conversion.kind == .Convert || conversion.kind == .Close) && conversion.list_variants == nil {
 		emit_boolean_result_conversion(state, span, spelling, rendered, argument, is_integer_goal(artifact, goal), "SEM015", "Convert the argument to the parameter type explicitly.")
 		if conversion.kind == .Close { return 0, .Close }

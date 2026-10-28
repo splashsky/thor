@@ -635,6 +635,14 @@ check_cast_nil :: proc(artifact: Artifact, goal: Type_ID, span: source.Span, des
 	if goal_is_nilable(artifact, canonical) {
 		return Operand{type = goal, known_nil = true}, drained(&state)
 	}
+	base, base_ok := unwrap_distinct(artifact, canonical)
+	if info, info_error := type_info(artifact, base); base_ok && info_error == .None && info.kind == .Union {
+		target_name := assign_goal_spelling(artifact, goal, "", description, scratch)
+		message, ok := compose_convert(&state, "nil", target_name, "untyped nil")
+		if !ok { state.exhausted = true; return {}, drained(&state) }
+		append_message(&state, diagnostic.Message{"SEM013", .Error, span, message, nil, nil, "Convert the value to a compatible type."})
+		return {}, drained(&state)
+	}
 	target_name := cast_goal_spelling(artifact, goal, description, scratch)
 	shown, shown_ok := quote_cast_spelling("nil", scratch)
 	if !shown_ok {

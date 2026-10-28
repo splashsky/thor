@@ -3335,7 +3335,7 @@ check_expand_call_args :: proc(state: ^Check_State, nodes: []syntax.Node, argume
 	at := 0
 	for i in 0..<len(arguments) {
 		if len(names[i]) != 0 {
-			expanded_list[at] = semantic.Call_Argument{name = names[i], value = values[i].operand, spelling = spellings[i], span = target_spans[i], folded = folded[i], arg_span = arg_spans[i], poisoned = !values[i].ok || values[i].poisoned || values[i].gated, addressable = check_arg_addressable(state, nodes, targets[i], values[i]), invalid_text = call_invalid_text(spellings[i], values[i].invalid_text, values[i].is_type)}
+			expanded_list[at] = semantic.Call_Argument{name = names[i], value = values[i].operand, spelling = spellings[i], span = target_spans[i], folded = folded[i], arg_span = arg_spans[i], poisoned = !values[i].ok || values[i].poisoned || values[i].gated, addressable = check_arg_addressable(state, nodes, targets[i], values[i]), invalid_text = call_invalid_text(spellings[i], values[i].invalid_text, values[i].is_type), is_nil = values[i].is_nil}
 			at += 1
 			continue
 		}
@@ -3369,7 +3369,7 @@ check_expand_call_args :: proc(state: ^Check_State, nodes: []syntax.Node, argume
 			if filled == 1 {
 				entry_spelling = spellings[i]
 			}
-			expanded_list[at] = semantic.Call_Argument{value = entries[j].operand, spelling = entry_spelling, folded = entries[j].folded, span = target_spans[i], arg_span = target_spans[i], poisoned = entries[j].poisoned, addressable = addressable, invalid_text = call_invalid_text(entry_spelling, entries[j].invalid_text, entries[j].is_type)}
+			expanded_list[at] = semantic.Call_Argument{value = entries[j].operand, spelling = entry_spelling, folded = entries[j].folded, span = target_spans[i], arg_span = target_spans[i], poisoned = entries[j].poisoned, addressable = addressable, invalid_text = call_invalid_text(entry_spelling, entries[j].invalid_text, entries[j].is_type), is_nil = entries[j].is_nil}
 			at += 1
 		}
 	}

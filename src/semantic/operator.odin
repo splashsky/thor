@@ -3063,7 +3063,13 @@ check_nil_compare :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, boo
 	} else if nilable {
 		return Operand{type = bool_type}, drained(state)
 	}
-	emit_convert(state, nil_span, nil_spelling, assign_source_name(artifact, other, description, scratch), untyped_name(nil_side))
+	goal_name := assign_source_name(artifact, other, description, scratch)
+	if other.type != 0 {
+		if kind, ok := canonical_type_kind(artifact, other.type); ok && kind == .Union {
+			goal_name = assign_goal_spelling(artifact, other.type, "", description, scratch)
+		}
+	}
+	emit_convert(state, nil_span, nil_spelling, goal_name, untyped_name(nil_side))
 	return {}, drained(state)
 }
 
@@ -3084,8 +3090,10 @@ compare_nil_accepts :: proc(artifact: Artifact, canonical: Type_ID) -> bool {
 		return false
 	}
 	#partial switch info.kind {
-	case .Pointer, .Multi_Pointer, .Proc, .Map, .Slice, .Enum, .Bit_Set, .Union, .Any, .CString, .Typeid, .Raw_Pointer:
+	case .Pointer, .Multi_Pointer, .Proc, .Map, .Slice, .Enum, .Bit_Set, .Any, .CString, .Typeid, .Raw_Pointer:
 		return true
+	case .Union:
+		return goal_is_nilable(artifact, unwrapped)
 	}
 	return false
 }

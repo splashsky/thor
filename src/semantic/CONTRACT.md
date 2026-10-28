@@ -972,3 +972,14 @@ new typed nil constant, while other goals return found=false. The call uses
 caller scratch and the writable artifact, retains no borrowed storage,
 returns allocation and type errors, and performs no I/O. Standalone constant
 declarations of nil procedure values report at the declared name.
+
+Union nil conversion, equality, casts, and composite elements consult the
+attached policy: tagged unions accept nil and no-nil unions reject it. A
+union without an attached policy retains the default tagged behavior for
+ordinary conversion and comparison; composite nil checking requires a policy.
+These checks borrow operands and diagnostic buffers for the call.
+
+`Call_Argument.is_nil` marks a nil literal without an operand. Call matching
+checks it against the parameter type using the normal nil conversion rules;
+its spelling and span are borrowed for the call and retained only through the
+caller diagnostic buffers.

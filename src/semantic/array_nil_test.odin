@@ -28,3 +28,29 @@ array_nil_elements_validate_and_survive_publication :: proc(t: ^testing.T) {
 	testing.expect_value(t, diagnostics.messages[0].message, "Cannot convert untyped value 'nil' to 'int' from 'untyped nil'")
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
 }
+
+@(test)
+union_nil_elements_obey_attached_policy :: proc(t: ^testing.T) {
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	fields := aggregate_member_scope(t, artifact)
+	allowed, _ := artifact_union(artifact, fields)
+	forbidden, _ := artifact_union(artifact, fields)
+	diagnostics: declare_case
+	found, err := attach_aggregate_policy(artifact, allowed, {}, {}, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, err, Error.None)
+	testing.expect_value(t, found, 0)
+	found, err = attach_aggregate_policy(artifact, forbidden, {no_nil = true}, {}, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, err, Error.None)
+	testing.expect_value(t, found, 0)
+	value: Operand
+	value, found, err = check_composite_nil(artifact, allowed, {}, "nil", "", declare_description(), context.allocator, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, err, Error.None)
+	testing.expect_value(t, found, 0)
+	testing.expect(t, value.constant != 0, "nilable union element is constant")
+	_, found, err = check_composite_nil(artifact, forbidden, {}, "nil", "U", declare_description(), context.allocator, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, err, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].message, "Cannot convert untyped value 'nil' to 'U' from 'untyped nil'")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}

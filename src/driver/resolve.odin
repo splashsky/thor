@@ -3,6 +3,7 @@ package driver
 import "core:mem"
 import "../source"
 import "../syntax"
+import "../diagnostic"
 import "../semantic"
 import "../target"
 
@@ -1242,8 +1243,7 @@ resolve_struct_type :: proc(resolver: ^Resolver, id: syntax.Node_ID, depth: int)
 // Resolves a `union {...}` literal to an aggregate type over one
 // member scope holding a blank variable symbol per variant type.
 // Variant types resolve recursively, so nested aggregates work.
-// Parameterized, where-claused, and tagged unions fail the shape
-// without findings, like the struct path.
+// The default and no-nil header policies are stored with the type.
 @(private="package", require_results)
 resolve_union_type :: proc(resolver: ^Resolver, id: syntax.Node_ID, depth: int) -> (pattern, spec: semantic.Type_ID) {
 	if resolve_has_poly(resolver.nodes, id, 0) {
@@ -1254,6 +1254,7 @@ resolve_union_type :: proc(resolver: ^Resolver, id: syntax.Node_ID, depth: int) 
 		return resolve_fail(resolver)
 	}
 	list: syntax.Node_ID
+	tags := semantic.Aggregate_Tags{}
 	for i := 0; i < count; i += 1 {
 		child, child_ok := resolve_at(resolver.nodes, children[i])
 		if !child_ok {
@@ -1261,6 +1262,20 @@ resolve_union_type :: proc(resolver: ^Resolver, id: syntax.Node_ID, depth: int) 
 		}
 		#partial switch child.kind {
 		case .Operator:
+		case .Aggregate_Tag_List:
+			tag_nodes, tag_count, tag_ok := resolve_children(resolver.nodes, children[i])
+			if !tag_ok { return resolve_fail(resolver) }
+			for j := 0; j < tag_count; j += 1 {
+				tag, got_tag := resolve_at(resolver.nodes, tag_nodes[j])
+				if !got_tag || tag.kind != .Aggregate_Tag { return resolve_fail(resolver) }
+				parts, part_count, parts_ok := resolve_children(resolver.nodes, tag_nodes[j])
+				if !parts_ok || part_count != 2 { return resolve_fail(resolver) }
+				name, got_name := resolve_at(resolver.nodes, parts[1])
+				if !got_name || name.kind != .Name { return resolve_fail(resolver) }
+				spelling, got_text := resolve_text(resolver, name)
+				if !got_text || spelling != "no_nil" { return resolve_fail(resolver) }
+				tags.no_nil = true
+			}
 		case .Field_List:
 			if list != 0 {
 				return resolve_fail(resolver)
@@ -1302,6 +1317,14 @@ resolve_union_type :: proc(resolver: ^Resolver, id: syntax.Node_ID, depth: int) 
 	}
 	made, made_error := semantic.artifact_union(resolver.artifact, members)
 	if made_error != .None || made == 0 {
+		resolver.error = .Artifact_Failure
+		return 0, 0
+	}
+	messages: [8]diagnostic.Message
+	labels: [8]diagnostic.Label
+	text: [1024]u8
+	found, policy_error := semantic.attach_aggregate_policy(resolver.artifact, made, tags, {}, messages[:], labels[:], text[:])
+	if policy_error != .None || found != 0 {
 		resolver.error = .Artifact_Failure
 		return 0, 0
 	}

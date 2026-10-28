@@ -1180,3 +1180,8 @@ Array and slice literal nil entries are checked against their element types.
 Constant-capable nil elements use artifact-owned typed constants, so indexing
 and nested constants retain their values; other nilable goals remain
 nonconstant. The checker borrows syntax and scratch for the call.
+
+Union type resolution records the default tagged nil policy or the written
+`#no_nil` policy in the semantic artifact after resolving variants. The
+resolver borrows syntax and scratch for the call; the artifact owns the
+resulting policy. Other aggregate tags continue through their own checks.
