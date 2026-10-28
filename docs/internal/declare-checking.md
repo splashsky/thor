@@ -140,3 +140,10 @@ compound operators report the blank-use shape at the target
 (`'_' cannot be used as a value.`). Invalid-type values stay
 silent (they already reported through evaluation). Three
 assignment tests pin clean discard, nil, and compound shapes.
+
+## Address-taking suggestions
+
+Typed pointer conversion failures use driver-verified hint eligibility,
+including file declarations and plain assignments. See
+[declaration address hints](declaration-address-hints.md) for measured
+eligibility/suppression rules and the 16 corpus regressions.

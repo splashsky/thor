@@ -22,6 +22,9 @@ package directory to its single source file, because the candidate CLI
 currently takes a file. It forwards checking and version requests to the
 candidate and never invokes the reference. Comparison report:
 `artifacts/corpus/20261028T122626Z-aaec9cbb/report.json`.
+The isolated staged tree also passes `python tools/check.py` and all
+16 differential cases, independently of pre-existing workspace edits:
+`artifacts/corpus/20261028T123133Z-51861e98/report.json`.
 The measured reference version is `dev-2026-10-nightly:84bc3fc`, SHA-256
 `19e23dbe5153cbb317e3efdac1a43951a524e775ac9054dcb937fec48b8f2d5b`.
 Raw probe inputs and process streams remain under the ignored
@@ -34,3 +37,7 @@ This closes the declaration address-suggestion gap recorded in the
 frontend inventory. Declaration arity/evaluation auditing, other call
 and conversion diagnostics, reachability, typed IR, and the remaining
 frontend checklist remain open.
+
+The full reference corpus passes 1958/1958 cases in
+`artifacts/corpus/20261028T123020Z-bf206c49/report.json`.
+This is corpus coverage evidence, not proof of full frontend compatibility.

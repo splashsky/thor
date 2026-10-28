@@ -109,6 +109,10 @@ differential; open deltas are tracked in their topic note.
 - [ ] Check declaration and assignment arity, multi-valued expressions, constants,
   mutable storage, zero initialization, compound assignments, and evaluation order.
   Separate required declaration checking from initializer execution/retention.
+  - Address-taking suggestions now match the measured declaration and
+    plain-assignment cases, with 16 corpus regressions and explicit driver
+    eligibility. See [declaration address hints](declaration-address-hints.md).
+    The remaining declaration/assignment audit stays open.
 - [ ] Resolve calls and procedure groups: overload choice/ambiguity, named and
   positional arguments, defaults, spread/variadic arguments, conversions,
   procedure values, result-use requirements, calling conventions, and call policy.
