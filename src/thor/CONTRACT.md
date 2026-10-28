@@ -30,7 +30,8 @@ reuses `diagnostic` message data.
   `version` mode it carries exactly the version line.
 - `--json-errors` (also `-json-errors`) selects the reference
   `-json-errors` stream shape: severity words, byte offsets
-  with located lines and columns, primary messages, `\tat`
+  with scalar-based start columns and byte-length end columns for
+  single-line spans, primary messages, `\tat`
   label locations, and verbatim notes. Help text is omitted:
   no probed reference stream carries it. Clean runs emit
   zero bytes. Shape parity is structural; message wording

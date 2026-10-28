@@ -29899,6 +29899,23 @@
         "column": 9
       },
       "diagnostic_severity": "error"
+    },
+    {
+      "id": "unicode_diagnostic_span",
+      "category": "diagnostic_rejection",
+      "path": "cases/unicode_diagnostic_span",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Undeclared name: 未知",
+      "diagnostic_position": {
+        "offset": 33,
+        "line": 2,
+        "column": 21
+      },
+      "diagnostic_severity": "error"
     }
   ]
 }
