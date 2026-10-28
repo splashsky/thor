@@ -1063,3 +1063,9 @@ same parameter. The normal type resolver and diagnostic lifetimes apply.
 An unresolved direct parameter type name with `#any_int` reports the invalid
 type finding and the name finding at their respective spans, with no-capture
 precedence; repeated walks do not duplicate either finding.
+
+For unresolved pointer, multi-pointer, slice, dynamic-array, decimal-bound
+array, and map shapes, the driver renders the resolved structure around the
+missing element for `#any_int` diagnostics, preserving earlier prefix
+findings and the underlying name diagnostic. Rendering uses bounded
+caller-local scratch and does not retain the diagnostic spelling.

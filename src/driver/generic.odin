@@ -1497,17 +1497,150 @@ signature_context_type_message :: proc(state: ^Check_State, nodes: []syntax.Node
 	return "'context' is not a type"
 }
 
+// Finds an unresolved element behind composite constructors that the ordinary
+// resolver cannot construct, without treating a merely unsupported type as bad.
+@(private="package", require_results)
+recovery_find_missing :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax.Node_ID, depth: int) -> (Resolve_Result, bool) {
+	if depth > 32 { return {}, false }
+	node, ok := check_at(nodes, id)
+	if !ok { return {}, false }
+	#partial switch node.kind {
+	case .Pointer_Type, .Multi_Pointer_Type, .Slice_Type, .Array_Type, .Dynamic_Array_Type, .Parenthesized_Expression, .Type_Region:
+	case: return {}, false
+	}
+	kids: [8]syntax.Node_ID
+	count := check_children(nodes, id, kids[:])
+	if count < 0 { return {}, false }
+	element: syntax.Node_ID
+	for i in 0..<count {
+		child, child_ok := check_at(nodes, kids[i])
+		if !child_ok { return {}, false }
+		if child.kind == .Operator || child.kind == .Type_Parameters { continue }
+		if element != 0 { return {}, false }
+		element = kids[i]
+	}
+	if element == 0 { return {}, false }
+	resolved, err := resolve_type(state.artifact, state.scope, state.snapshot, nodes, element, state.description, state.allocator)
+	if err == .Undeclared_Name { return resolved, true }
+	if err == .Unsupported_Shape { return recovery_find_missing(state, nodes, element, depth + 1) }
+	if err == .Artifact_Failure { state.error = .Artifact_Failure }
+	return {}, false
+}
+
+// Builds the reference type spelling around one unresolved type name.
+// Other parts must resolve independently; unrenderable shapes fail closed.
+@(private="package", require_results)
+recovery_type_append :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax.Node_ID, missing: source.Span, out: []u8, used: ^int, scratch: mem.Allocator, depth: int) -> bool {
+	if depth > 32 { return false }
+	node, ok := check_at(nodes, id)
+	if !ok { return false }
+	if node.span == missing && node.kind == .Identifier_Expression {
+		return recovery_append(out, used, "invalid type")
+	}
+	if missing.start < node.span.start || missing.end > node.span.end {
+		resolved, err := resolve_type(state.artifact, state.scope, state.snapshot, nodes, id, state.description, scratch)
+		if err != .None || resolved.pattern == 0 || resolved.spec != 0 { return false }
+		text, text_ok := semantic.render_deref_type(state.artifact, resolved.pattern, state.description, scratch)
+		return text_ok && recovery_append(out, used, text)
+	}
+	kids: [8]syntax.Node_ID
+	count := check_children(nodes, id, kids[:])
+	if count < 0 { return false }
+	element, parameters: syntax.Node_ID
+	for i in 0..<count {
+		child, child_ok := check_at(nodes, kids[i])
+		if !child_ok { return false }
+		if child.kind == .Operator { continue }
+		if child.kind == .Type_Parameters { parameters = kids[i]; continue }
+		if element != 0 { return false }
+		element = kids[i]
+	}
+	if element == 0 { return false }
+	#partial switch node.kind {
+	case .Parenthesized_Expression, .Type_Region:
+		return recovery_type_append(state, nodes, element, missing, out, used, scratch, depth + 1)
+	case .Pointer_Type:
+		if !recovery_append(out, used, "^") { return false }
+	case .Multi_Pointer_Type:
+		if !recovery_append(out, used, "[^]") { return false }
+	case .Slice_Type:
+		if !recovery_append(out, used, "[]") { return false }
+	case .Dynamic_Array_Type:
+		if !recovery_append(out, used, "[dynamic]") { return false }
+	case .Array_Type:
+		bounds: [2]syntax.Node_ID
+		if parameters == 0 || check_children(nodes, parameters, bounds[:]) != 1 { return false }
+		bound, bound_ok := check_at(nodes, bounds[0])
+		if !bound_ok { return false }
+		written, written_ok := check_node_text(state, bound)
+		if !written_ok { return false }
+		amount, amount_ok := resolve_count(written)
+		if !amount_ok { return false }
+		digits: [20]u8
+		at := len(digits)
+		for {
+			at -= 1
+			digits[at] = u8(amount % 10) + '0'
+			amount /= 10
+			if amount == 0 { break }
+		}
+		if !recovery_append(out, used, "[") || !recovery_append(out, used, string(digits[at:])) || !recovery_append(out, used, "]") { return false }
+	case .Map_Type:
+		key: [2]syntax.Node_ID
+		if parameters == 0 || check_children(nodes, parameters, key[:]) != 1 { return false }
+		if !recovery_append(out, used, "map[") || !recovery_type_append(state, nodes, key[0], missing, out, used, scratch, depth + 1) || !recovery_append(out, used, "]") { return false }
+	case:
+		return false
+	}
+	return recovery_type_append(state, nodes, element, missing, out, used, scratch, depth + 1)
+}
+
+@(private="package", require_results)
+recovery_append :: proc(out: []u8, used: ^int, text: string) -> bool {
+	if len(text) > len(out) - used^ { used^ = -1; return false }
+	used^ += copy(out[used^:], text)
+	return true
+}
+
 // Reports an unresolved parameter type without inventing a semantic type.
 @(private="package")
-check_any_int_invalid :: proc(state: ^Check_State, param: Sig_Param, nodes: []syntax.Node) {
+check_any_int_invalid :: proc(state: ^Check_State, param: Sig_Param, nodes: []syntax.Node, spelling := "invalid type") {
 	span, ok := signature_parameter_span(state, param, nodes)
 	if !ok || by_ptr_already_reported(state, span) || no_alias_already_reported(state, span) || no_capture_already_reported(state, span) { return }
 	for i in 0..<state.msg_used {
 		message := state.messages[i]
-		if message.code == "SEM017" && message.primary == span && message.message == "A parameter with '#any_int' must be an integer, got invalid type" { return }
+		if message.code == "SEM017" && message.primary == span && len(message.message) >= 52 && message.message[:52] == "A parameter with '#any_int' must be an integer, got " { return }
 	}
-	found, err := semantic.check_any_int_invalid(span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	found, err := semantic.check_any_int_invalid_shape(spelling, span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
 	_ = check_reported(state, found, err)
+}
+
+// Reports the policy and name failures for one renderable unresolved type.
+@(private="package", require_results)
+check_any_int_unresolved :: proc(state: ^Check_State, param: Sig_Param, nodes: []syntax.Node, proc_type: syntax.Node_ID, resolved: Resolve_Result) -> bool {
+	out: [2048]u8
+	used := 0
+	scratch_buf: [16384]u8
+	arena: mem.Arena
+	mem.arena_init(&arena, scratch_buf[:])
+	scratch := mem.arena_allocator(&arena)
+	if !recovery_type_append(state, nodes, param.types, resolved.missing_span, out[:], &used, scratch, 0) {
+		if used < 0 { state.error = .Capacity; return false }
+		return true
+	}
+	if param.no_capture && signature_bare_type_name(nodes, param.types) != 0 { check_no_capture_shape(state, param, nodes, false) }
+	check_any_int_invalid(state, param, nodes, string(out[:used]))
+	if resolved.missing_name == "context" {
+		message := signature_context_type_message(state, nodes, proc_type)
+		for i in 0..<state.msg_used { if state.messages[i].code == "SEM025" && state.messages[i].primary == resolved.missing_span { return true } }
+		return check_report(state, resolved.missing_span, "SEM025", message)
+	}
+	symbol, lookup_error := semantic.lookup_name(state.artifact, state.scope, resolved.missing_name)
+	if lookup_error != .None && lookup_error != .Unresolved { state.error = .Artifact_Failure; return false }
+	if symbol == 0 { return check_proc_report_undeclared(state, state.scope, resolved.missing_name, resolved.missing_span) }
+	for i in 0..<state.msg_used { if state.messages[i].code == "SEM025" && state.messages[i].primary == resolved.missing_span { return true } }
+	found, err := semantic.check_parameter_value_type(resolved.missing_name, resolved.missing_span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	return check_reported(state, found, err)
 }
 
 // Reads one parameter or result declaration's names, type, and

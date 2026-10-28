@@ -386,8 +386,16 @@ check_any_int_parameter :: proc(artifact: Artifact, parameter, specialization: T
 // Reports a parameter whose type name could not be resolved.
 @(require_results)
 check_any_int_invalid :: proc(span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	return check_any_int_invalid_shape("invalid type", span, messages, labels, text)
+}
+
+// Reports a parameter with a caller-rendered unresolved type shape.
+@(require_results)
+check_any_int_invalid_shape :: proc(spelling: string, span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
 	state := name_check_state{messages = messages, labels = labels, text = text}
-	append_message(&state, diagnostic.Message{"SEM017", .Error, span, "A parameter with '#any_int' must be an integer, got invalid type", nil, nil, "Use an integer parameter type or remove the prefix."})
+	message, ok := compose_message(&state, "A parameter with '#any_int' must be an integer, got ", spelling, "")
+	if !ok { return 0, .Exhausted }
+	append_message(&state, diagnostic.Message{"SEM017", .Error, span, message, nil, nil, "Use an integer parameter type or remove the prefix."})
 	return drained(&state)
 }
 

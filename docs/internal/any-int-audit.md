@@ -33,10 +33,10 @@ permits a `u8` argument; assigning an annotated procedure to an ordinary
 procedure type rejects the same argument. This must be carried by parameter
 symbols in procedure types, not by the initializer's declaration.
 
-Additional differential probes found remaining declaration diagnostics:
-`#any_int x: []Missing` omits the reference's `got []invalid type` finding.
-Parenthesized and direct unknown names, value names, and implicit context
-names now report both findings with their original positions and prefix
-precedence. Anonymous
-procedure and bit-set types render structurally. Local probes retain the
-reference and candidate inputs under `build/prefix-probe/`.
+Unresolved names inside pointers, slices, decimal-bound arrays, dynamic
+arrays, and maps with resolvable keys retain their structural diagnostic
+spellings and underlying name findings. Other unresolved composite forms,
+array bound expressions, and multiple missing names in one composite remain
+open. Parenthesized and direct unknown names, value names, and implicit
+context names report both findings with their original positions and prefix
+precedence. Anonymous procedure and bit-set types render structurally.

@@ -79,6 +79,10 @@ any_int_invalid_parameter_reports_source_findings :: proc(t: ^testing.T) {
 	testing.expect_value(t, err, Error.None)
 	testing.expect_value(t, count, 1)
 	testing.expect_value(t, diagnostics.messages[0].message, "'V' used as a type when not a type")
+	count, err = check_any_int_invalid_shape("[]invalid type", {}, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, err, Error.None)
+	testing.expect_value(t, count, 1)
+	testing.expect_value(t, diagnostics.messages[0].message, "A parameter with '#any_int' must be an integer, got []invalid type")
 	_, exhausted := check_any_int_invalid({}, diagnostics.messages[:0], diagnostics.labels[:], diagnostics.text[:])
 	testing.expect_value(t, exhausted, Error.Exhausted)
 }

@@ -873,3 +873,8 @@ retains and allocates nothing, and reports ordinary buffer exhaustion.
 `check_parameter_value_type` reports a value used as a parameter type at
 the caller-supplied span. It borrows the name and diagnostic buffers for the
 call, retains and allocates nothing, and reports ordinary buffer exhaustion.
+
+`check_any_int_invalid_shape` reports the `#any_int` finding using a
+caller-rendered unresolved type spelling, copied into the diagnostic text
+buffer. It borrows its inputs for the call, retains and allocates nothing,
+and reports ordinary buffer exhaustion.

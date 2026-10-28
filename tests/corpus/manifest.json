@@ -32445,6 +32445,171 @@
         "-json-errors"
       ],
       "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_missing_slice",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_missing_slice",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_missing_pointer",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_missing_pointer",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_missing_array",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_missing_array",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_missing_multi",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_missing_multi",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_missing_dynamic",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_missing_dynamic",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_missing_nested",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_missing_nested",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_missing_nested_array",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_missing_nested_array",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_missing_map",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_missing_map",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_missing_map_alias",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_missing_map_alias",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_missing_slice_type",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_missing_slice_type",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_missing_slice_generic",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_missing_slice_generic",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_missing_slice_capture",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_missing_slice_capture",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#no_capture' can only"
+    },
+    {
+      "id": "any_int_missing_pointer_byptr",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_missing_pointer_byptr",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#by_ptr' can only"
+    },
+    {
+      "id": "any_int_missing_slice_noalias",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_missing_slice_noalias",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#no_alias' can only"
+    },
+    {
+      "id": "any_int_missing_pointer_noalias",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_missing_pointer_noalias",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
     }
   ]
 }
