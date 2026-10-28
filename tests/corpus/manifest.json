@@ -26231,6 +26231,775 @@
         "column": 7
       },
       "diagnostic_severity": "error"
+    },
+    {
+      "id": "bitwise_untyped_tf_uf",
+      "category": "operator_rejection",
+      "path": "cases/bitwise_untyped_tf_uf",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Operator '&' is only allowed with integers, booleans, or bit sets",
+      "diagnostic_position": {
+        "offset": 112,
+        "line": 8,
+        "column": 7
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "bitwise_untyped_uf_tf",
+      "category": "operator_rejection",
+      "path": "cases/bitwise_untyped_uf_tf",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Operator '&' is only allowed with integers, booleans, or bit sets",
+      "diagnostic_position": {
+        "offset": 114,
+        "line": 8,
+        "column": 9
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "bitwise_untyped_tf_ui",
+      "category": "operator_rejection",
+      "path": "cases/bitwise_untyped_tf_ui",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Operator '&' is only allowed with integers, booleans, or bit sets",
+      "diagnostic_position": {
+        "offset": 112,
+        "line": 8,
+        "column": 7
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "bitwise_untyped_ti_uf",
+      "category": "operator_rejection",
+      "path": "cases/bitwise_untyped_ti_uf",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'1.5' truncated to 'int', got 3.0/2",
+      "diagnostic_position": {
+        "offset": 114,
+        "line": 8,
+        "column": 9
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "bitwise_untyped_uf_ti",
+      "category": "operator_rejection",
+      "path": "cases/bitwise_untyped_uf_ti",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'1.5' truncated to 'int', got 3.0/2",
+      "diagnostic_position": {
+        "offset": 110,
+        "line": 8,
+        "column": 5
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "bitwise_untyped_uf_uf",
+      "category": "operator_rejection",
+      "path": "cases/bitwise_untyped_uf_uf",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Operator '&' is only allowed with integers, booleans, or bit sets",
+      "diagnostic_position": {
+        "offset": 109,
+        "line": 8,
+        "column": 9
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "bitwise_untyped_uf_ui",
+      "category": "operator_rejection",
+      "path": "cases/bitwise_untyped_uf_ui",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Operator '&' is only allowed with integers, booleans, or bit sets",
+      "diagnostic_position": {
+        "offset": 109,
+        "line": 8,
+        "column": 9
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "bitwise_untyped_ui_uf",
+      "category": "operator_rejection",
+      "path": "cases/bitwise_untyped_ui_uf",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Operator '&' is only allowed with integers, booleans, or bit sets",
+      "diagnostic_position": {
+        "offset": 107,
+        "line": 8,
+        "column": 7
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "bitwise_untyped_set_uf",
+      "category": "operator_rejection",
+      "path": "cases/bitwise_untyped_set_uf",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value '1.5' to 'bit_set[0..=3]' from 'untyped float'",
+      "diagnostic_position": {
+        "offset": 71,
+        "line": 5,
+        "column": 9
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "bitwise_untyped_int_floatwhole",
+      "category": "operator_acceptance",
+      "path": "cases/bitwise_untyped_int_floatwhole",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "bitwise_untyped_unt_float_andnot",
+      "category": "operator_rejection",
+      "path": "cases/bitwise_untyped_unt_float_andnot",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Operator '&~' is only allowed with integers and bit sets",
+      "diagnostic_position": {
+        "offset": 55,
+        "line": 5,
+        "column": 9
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "bitwise_untyped_bool_lit",
+      "category": "operator_rejection",
+      "path": "cases/bitwise_untyped_bool_lit",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Operator '&~' is only allowed with integers and bit sets",
+      "diagnostic_position": {
+        "offset": 40,
+        "line": 4,
+        "column": 10
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "bitwise_untyped_bool_var",
+      "category": "operator_rejection",
+      "path": "cases/bitwise_untyped_bool_var",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Operator '&~' is only allowed with integers and bit sets",
+      "diagnostic_position": {
+        "offset": 43,
+        "line": 4,
+        "column": 7
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "bitwise_untyped_int_fraction",
+      "category": "operator_rejection",
+      "path": "cases/bitwise_untyped_int_fraction",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'1.5' truncated to 'i32', got 3.0/2",
+      "diagnostic_position": {
+        "offset": 44,
+        "line": 4,
+        "column": 9
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "bitwise_untyped_float_huge",
+      "category": "operator_rejection",
+      "path": "cases/bitwise_untyped_float_huge",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert numeric value '1000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000' from '1e300' to 'f32' from 'untyped integer'",
+      "diagnostic_position": {
+        "offset": 44,
+        "line": 4,
+        "column": 9
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "bitwise_untyped_set_int",
+      "category": "operator_rejection",
+      "path": "cases/bitwise_untyped_set_int",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value '1' to 'bit_set[0..=3]' from 'untyped integer'",
+      "diagnostic_position": {
+        "offset": 55,
+        "line": 4,
+        "column": 9
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "bitwise_untyped_set_bool",
+      "category": "operator_rejection",
+      "path": "cases/bitwise_untyped_set_bool",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value 'true' to 'bit_set[0..=3]' from 'untyped bool'",
+      "diagnostic_position": {
+        "offset": 55,
+        "line": 4,
+        "column": 9
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "bitwise_untyped_bool_set",
+      "category": "operator_rejection",
+      "path": "cases/bitwise_untyped_bool_set",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value 'true' to 'bit_set[0..=3]' from 'untyped bool'",
+      "diagnostic_position": {
+        "offset": 51,
+        "line": 4,
+        "column": 5
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "bitwise_untyped_str_andnot",
+      "category": "operator_rejection",
+      "path": "cases/bitwise_untyped_str_andnot",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Operator '&~' is only allowed with integers and bit sets",
+      "diagnostic_position": {
+        "offset": 47,
+        "line": 4,
+        "column": 7
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "bitwise_untyped_int_uf_negative",
+      "category": "operator_acceptance",
+      "path": "cases/bitwise_untyped_int_uf_negative",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "bitwise_untyped_typed_const_float",
+      "category": "operator_acceptance",
+      "path": "cases/bitwise_untyped_typed_const_float",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "bitwise_untyped_typed_const_float_rev",
+      "category": "operator_acceptance",
+      "path": "cases/bitwise_untyped_typed_const_float_rev",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "bitwise_untyped_int_overflow",
+      "category": "operator_rejection",
+      "path": "cases/bitwise_untyped_int_overflow",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'300.0' truncated to 'u8', got 300",
+      "diagnostic_position": {
+        "offset": 43,
+        "line": 4,
+        "column": 9
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "bitwise_untyped_bool_float",
+      "category": "operator_rejection",
+      "path": "cases/bitwise_untyped_bool_float",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert '1.5' to 'bool' from 'untyped float', got 3.0/2",
+      "diagnostic_position": {
+        "offset": 61,
+        "line": 5,
+        "column": 9
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "bitwise_untyped_float_bool",
+      "category": "operator_rejection",
+      "path": "cases/bitwise_untyped_float_bool",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert '1.5' to 'bool' from 'untyped float', got 3.0/2",
+      "diagnostic_position": {
+        "offset": 57,
+        "line": 5,
+        "column": 5
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "bitwise_untyped_string_float",
+      "category": "operator_rejection",
+      "path": "cases/bitwise_untyped_string_float",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert '1.5' to 'string' from 'untyped float', got 3.0/2",
+      "diagnostic_position": {
+        "offset": 63,
+        "line": 5,
+        "column": 9
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "bitwise_untyped_float_string",
+      "category": "operator_rejection",
+      "path": "cases/bitwise_untyped_float_string",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert '1.5' to 'string' from 'untyped float', got 3.0/2",
+      "diagnostic_position": {
+        "offset": 59,
+        "line": 5,
+        "column": 5
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "bitwise_untyped_enum_string",
+      "category": "operator_rejection",
+      "path": "cases/bitwise_untyped_enum_string",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value '\"x\"' to 'E' from 'untyped string'",
+      "diagnostic_position": {
+        "offset": 58,
+        "line": 5,
+        "column": 9
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "bitwise_untyped_string_enum",
+      "category": "operator_rejection",
+      "path": "cases/bitwise_untyped_string_enum",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value '\"x\"' to 'E' from 'untyped string'",
+      "diagnostic_position": {
+        "offset": 54,
+        "line": 5,
+        "column": 5
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "bitwise_untyped_set_string",
+      "category": "operator_rejection",
+      "path": "cases/bitwise_untyped_set_string",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value '\"x\"' to 'bit_set[0..=3]' from 'untyped string'",
+      "diagnostic_position": {
+        "offset": 71,
+        "line": 5,
+        "column": 9
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "bitwise_untyped_string_set",
+      "category": "operator_rejection",
+      "path": "cases/bitwise_untyped_string_set",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value '\"x\"' to 'bit_set[0..=3]' from 'untyped string'",
+      "diagnostic_position": {
+        "offset": 67,
+        "line": 5,
+        "column": 5
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "bitwise_untyped_nil_nil",
+      "category": "operator_rejection",
+      "path": "cases/bitwise_untyped_nil_nil",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Operator '&' is only allowed with integers, booleans, or bit sets",
+      "diagnostic_position": {
+        "offset": 55,
+        "line": 5,
+        "column": 9
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "bitwise_untyped_nil_nil_andnot",
+      "category": "operator_rejection",
+      "path": "cases/bitwise_untyped_nil_nil_andnot",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Operator '&~' is only allowed with integers and bit sets",
+      "diagnostic_position": {
+        "offset": 55,
+        "line": 5,
+        "column": 9
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "bitwise_untyped_fold_constant",
+      "category": "operator_acceptance",
+      "path": "cases/bitwise_untyped_fold_constant",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "bitwise_nominal_distinct_int",
+      "category": "operator_acceptance",
+      "path": "cases/bitwise_nominal_distinct_int",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "bitwise_nominal_distinct_float",
+      "category": "operator_rejection",
+      "path": "cases/bitwise_nominal_distinct_float",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Operator '&' is only allowed with integers, booleans, or bit sets",
+      "diagnostic_position": {
+        "offset": 60,
+        "line": 5,
+        "column": 7
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "bitwise_nominal_distinct_bool",
+      "category": "operator_acceptance",
+      "path": "cases/bitwise_nominal_distinct_bool",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "bitwise_nominal_distinct_str",
+      "category": "operator_rejection",
+      "path": "cases/bitwise_nominal_distinct_str",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Operator '&' is only allowed with integers, booleans, or bit sets",
+      "diagnostic_position": {
+        "offset": 63,
+        "line": 5,
+        "column": 7
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "bitwise_nominal_distinct_int_base",
+      "category": "operator_rejection",
+      "path": "cases/bitwise_nominal_distinct_int_base",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Mismatched types in binary expression 'a & b' : 'A' vs 'int'",
+      "diagnostic_position": {
+        "offset": 64,
+        "line": 6,
+        "column": 7
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "bitwise_nominal_enum_literal",
+      "category": "operator_acceptance",
+      "path": "cases/bitwise_nominal_enum_literal",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "bitwise_nominal_distinct_float_literal",
+      "category": "operator_rejection",
+      "path": "cases/bitwise_nominal_distinct_float_literal",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Operator '&' is only allowed with integers, booleans, or bit sets",
+      "diagnostic_position": {
+        "offset": 58,
+        "line": 5,
+        "column": 7
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "bitwise_nominal_cstring_same",
+      "category": "operator_rejection",
+      "path": "cases/bitwise_nominal_cstring_same",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Operator '&' is only allowed with integers, booleans, or bit sets",
+      "diagnostic_position": {
+        "offset": 49,
+        "line": 5,
+        "column": 7
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "bitwise_nominal_union_same",
+      "category": "operator_rejection",
+      "path": "cases/bitwise_nominal_union_same",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Operator '&' is only allowed with integers, booleans, or bit sets",
+      "diagnostic_position": {
+        "offset": 65,
+        "line": 5,
+        "column": 7
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "bitwise_nominal_int_untyped",
+      "category": "operator_acceptance",
+      "path": "cases/bitwise_nominal_int_untyped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "bitwise_nominal_bool_untyped",
+      "category": "operator_acceptance",
+      "path": "cases/bitwise_nominal_bool_untyped",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "bitwise_nominal_bool_andnot",
+      "category": "operator_rejection",
+      "path": "cases/bitwise_nominal_bool_andnot",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Operator '&~' is only allowed with integers and bit sets",
+      "diagnostic_position": {
+        "offset": 59,
+        "line": 5,
+        "column": 7
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "bitwise_nominal_set_untyped",
+      "category": "operator_rejection",
+      "path": "cases/bitwise_nominal_set_untyped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value '1' to 'A' from 'untyped integer'",
+      "diagnostic_position": {
+        "offset": 71,
+        "line": 5,
+        "column": 9
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "bitwise_nominal_enum_same",
+      "category": "operator_acceptance",
+      "path": "cases/bitwise_nominal_enum_same",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "bitwise_nominal_int_result",
+      "category": "operator_acceptance",
+      "path": "cases/bitwise_nominal_int_result",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "bitwise_nominal_distinct_fold",
+      "category": "operator_acceptance",
+      "path": "cases/bitwise_nominal_distinct_fold",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "bitwise_nominal_negative_fold",
+      "category": "operator_acceptance",
+      "path": "cases/bitwise_nominal_negative_fold",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
     }
   ]
 }

@@ -2430,7 +2430,31 @@ check_shift_range :: proc(side: Side, count_span: source.Span, spelling: string,
 // infinite two's-complement semantics; typed results range-check
 // against their width.
 @(private="package", require_results)
-check_bitwise :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, span, lhs_span, rhs_span: source.Span, lhs_spelling, rhs_spelling: string, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (Operand, int, Error) {
+check_bitwise :: proc(artifact: Artifact, op: Binary_Op, left_input, right_input: Side, span, lhs_span, rhs_span: source.Span, lhs_spelling, rhs_spelling: string, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (Operand, int, Error) {
+	lhs, rhs := left_input, right_input
+	// Distinct scalar types keep their identity while using their base domain.
+	for side in ([?]^Side{&lhs, &rhs}) {
+		if side.type == 0 {
+			continue
+		}
+		info, info_error := type_info(artifact, side.type)
+		if info_error != .None {
+			return {}, state.diagnostics, info_error
+		}
+		if info.kind != .Distinct {
+			continue
+		}
+		base, base_ok := unwrap_distinct(artifact, side.type)
+		if !base_ok {
+			return {}, state.diagnostics, .Invalid_Kind
+		}
+		classified, classify_error := classify(artifact, Operand{type = base, constant = side.constant}, description)
+		if classify_error != .None {
+			return {}, state.diagnostics, classify_error
+		}
+		classified.type = side.type
+		side^ = classified
+	}
 	// Typed operands establish identity before operator-domain checks.
 	if lhs.type != 0 && rhs.type != 0 {
 		point := source.Span{span.file, span.start, span.start}
@@ -2440,13 +2464,61 @@ check_bitwise :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, span, l
 			return {}, drained(state)
 		}
 		if lhs.class == .Other || lhs.class == .Float || lhs.class == .String || (lhs.class == .Bool && op == .And_Not) {
-			if op == .And_Not {
-				append_message(state, diagnostic.Message{"SEM010", .Error, point, "Operator '&~' is only allowed with integers and bit sets", nil, nil, "Use an integer or bit-set operand."})
-			} else {
-				emit_integers_bools_bitsets(state, point, op_text(op))
-			}
+			emit_bitwise_domain(state, point, op)
 			return {}, drained(state)
 		}
+	}
+	// Untyped strings convert directly toward enum and bit-set goals.
+	if (lhs.class == .Untyped_String && (rhs.class == .Enum || rhs.class == .Bit_Set)) || (rhs.class == .Untyped_String && (lhs.class == .Enum || lhs.class == .Bit_Set)) {
+		goal, bad := lhs, rhs
+		bad_spelling, bad_span := rhs_spelling, rhs_span
+		if lhs.class == .Untyped_String {
+			goal, bad = rhs, lhs
+			bad_spelling, bad_span = lhs_spelling, lhs_span
+		}
+		shown, shown_ok := binary_shown(bad_spelling, bad, scratch)
+		if !shown_ok {
+			state.exhausted = true
+			return {}, drained(state)
+		}
+		head, head_ok := compose_convert(state, shown, assign_source_name(artifact, goal, description, scratch), untyped_name(bad))
+		if !head_ok {
+			state.exhausted = true
+			return {}, drained(state)
+		}
+		notes: []string
+		if goal.class == .Enum {
+			notes_ok: bool
+			notes, notes_ok = compose_enum_suggest_notes(state, artifact, goal.type, true, scratch)
+			if !notes_ok {
+				state.exhausted = true
+				return {}, drained(state)
+			}
+		}
+		append_message(state, diagnostic.Message{"SEM009", .Error, bad_span, head, nil, notes, "Convert the value to the operand type explicitly."})
+		return {}, drained(state)
+	}
+	// Rational constants use the reference's fractional display in conversion findings.
+	if (lhs.class == .Untyped_Float && (rhs.class == .Bool || rhs.class == .String)) || (rhs.class == .Untyped_Float && (lhs.class == .Bool || lhs.class == .String)) {
+		goal, bad := lhs, rhs
+		bad_spelling, bad_span := rhs_spelling, rhs_span
+		if lhs.class == .Untyped_Float {
+			goal, bad = rhs, lhs
+			bad_spelling, bad_span = lhs_spelling, lhs_span
+		}
+		shown, shown_ok := binary_shown(bad_spelling, bad, scratch)
+		folded, fold_error := render_cast_truncation(bad.text, scratch)
+		if !shown_ok || fold_error != .None {
+			state.exhausted = true
+			return {}, drained(state)
+		}
+		emit_binary_convert(state, bad_span, shown, assign_source_name(artifact, goal, description, scratch), untyped_name(bad), folded)
+		return {}, drained(state)
+	}
+	if op == .And_Not && is_bool_side(lhs) && is_bool_side(rhs) {
+		point := source.Span{span.file, span.start, span.start}
+		emit_bitwise_domain(state, point, op)
+		return {}, drained(state)
 	}
 	if is_bool_side(lhs) || is_bool_side(rhs) {
 		return check_bitwise_bool(artifact, op, lhs, rhs, span, lhs_span, rhs_span, lhs_spelling, rhs_spelling, description, scratch, state)
@@ -2456,7 +2528,8 @@ check_bitwise :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, span, l
 	// or the right side when both are untyped. String sides never
 	// unify, so the domain answers nothing on this path.
 	if is_string_side(lhs) && is_string_side(rhs) {
-		emit_integers_bools_bitsets(state, span, op_text(op))
+		point := source.Span{span.file, span.start, span.start}
+		emit_bitwise_domain(state, point, op)
 		return {}, drained(state)
 	}
 	if is_string_side(lhs) || is_string_side(rhs) {
@@ -2492,6 +2565,51 @@ check_bitwise :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, span, l
 			return Operand{type = lhs.type}, drained(state)
 		}
 	}
+	if lhs.class == .Bit_Set || rhs.class == .Bit_Set {
+		point := source.Span{span.file, span.start, span.start}
+		_, _ = unify_bit_set(artifact, op, .Binary, lhs, rhs, point, point, lhs_span, rhs_span, lhs_spelling, rhs_spelling, description, scratch, state)
+		return {}, drained(state)
+	}
+	if (lhs.class == .Float || lhs.class == .Untyped_Float || rhs.class == .Float || rhs.class == .Untyped_Float) && (lhs.class == .Float || lhs.class == .Untyped_Float || lhs.class == .Integer || lhs.class == .Untyped_Int) && (rhs.class == .Float || rhs.class == .Untyped_Float || rhs.class == .Integer || rhs.class == .Untyped_Int) {
+		point := source.Span{span.file, span.start, span.start}
+		domain, unified := unify_numeric(artifact, op, .Binary, lhs, rhs, point, point, lhs_span, rhs_span, lhs_spelling, rhs_spelling, description, scratch, state)
+		if !unified {
+			return {}, drained(state)
+		}
+		if domain.float {
+			emit_bitwise_domain(state, point, op)
+			return {}, drained(state)
+		}
+		left, right := lhs, rhs
+		left_text := make([]u8, len(lhs.text) + 1, scratch)
+		right_text := make([]u8, len(rhs.text) + 1, scratch)
+		if left_text == nil || right_text == nil {
+			if left_text != nil {
+				delete(left_text, scratch)
+			}
+			if right_text != nil {
+				delete(right_text, scratch)
+			}
+			return {}, state.diagnostics, .Allocation_Failed
+		}
+		defer delete(left_text, scratch)
+		defer delete(right_text, scratch)
+		if left.class == .Untyped_Float {
+			whole, whole_error := const_whole_text(left.text, left_text, scratch)
+			if whole_error != .None {
+				return {}, state.diagnostics, whole_error
+			}
+			left.text = whole
+		}
+		if right.class == .Untyped_Float {
+			whole, whole_error := const_whole_text(right.text, right_text, scratch)
+			if whole_error != .None {
+				return {}, state.diagnostics, whole_error
+			}
+			right.text = whole
+		}
+		return fold_bitwise(artifact, op, left, right, domain.type, domain.signed, domain.bits, point, description, scratch, state)
+	}
 	if !is_bitwise_side(lhs) || !is_bitwise_side(rhs) {
 		emit_undefined(state, span, op)
 		return {}, drained(state)
@@ -2507,13 +2625,21 @@ check_bitwise :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, span, l
 	return fold_bitwise(artifact, op, lhs, rhs, domain.type, domain.signed, domain.bits, span, description, scratch, state)
 }
 
+@(private="package")
+emit_bitwise_domain :: proc(state: ^name_check_state, point: source.Span, op: Binary_Op) {
+	if op == .And_Not {
+		append_message(state, diagnostic.Message{"SEM010", .Error, point, "Operator '&~' is only allowed with integers and bit sets", nil, nil, "Use an integer or bit-set operand."})
+	} else {
+		emit_integers_bools_bitsets(state, point, op_text(op))
+	}
+}
+
 @(private="package", require_results)
 is_bitwise_side :: proc(side: Side) -> bool {
 	return side.class == .Untyped_Int || side.class == .Integer
 }
 
-// Boolean bitwise as logic: & is and, | is or, ~ (xor) is inequality,
-// and &~ masks with negation.
+// Boolean bitwise operations: & is and, | is or, and ~ is inequality.
 @(private="package", require_results)
 check_bitwise_bool :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, span, lhs_span, rhs_span: source.Span, lhs_spelling, rhs_spelling: string, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (Operand, int, Error) {
 	if !is_bool_side(lhs) || !is_bool_side(rhs) {
@@ -2981,6 +3107,10 @@ check_nil_binary :: proc(artifact: Artifact, op: Binary_Op, live: Operand, live_
 			}
 			emit_convert(&state, nil_span, shown, untyped_name(count_goal), untyped_name(nil_side))
 			return state.diagnostics, .None
+		}
+		if op == .Bit_And || op == .Bit_Or || op == .Bit_Xor || op == .And_Not {
+			emit_bitwise_domain(&state, point, op)
+			return drained(&state)
 		}
 		emit_numeric_only(&state, point, op)
 		return state.diagnostics, .None

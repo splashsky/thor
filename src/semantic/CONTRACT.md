@@ -193,7 +193,14 @@ typed bitwise operands first require identical types. Equal scalar
 float, string, aggregate, pointer, slice, and map types report the
 operator-domain diagnostic at a point at the operator, as do boolean
 operands for `&~`; mismatched types report both domains at that point.
-Equal integer, enum, and bit-set types remain valid.
+Equal integer, enum, and bit-set types remain valid. Distinct scalar
+types check against their underlying domains while retaining nominal
+identity and result types.
+Untyped numeric sides unify before checking the operator: fractional
+conversion to an integer reports truncation, representable whole values
+convert and fold, and float domains report the domain error. Untyped
+strings toward enums carry member suggestions; bit sets keep the plain
+conversion finding. Two nil operands report the bitwise domain error.
 operators convert exactly one string side
 like arithmetic and reject string-against-string with the
 integers-booleans-bit-sets shape. Numeric overflow toward a typed

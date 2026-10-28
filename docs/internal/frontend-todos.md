@@ -88,6 +88,14 @@ vocabulary only when ownership, consumers, and failure behavior can be tested.
 
 ## 4. Complete language checking and compile-time evaluation
 
+- [x] Audit binary bitwise operand checking for the currently resolved
+  scalar domains on the configured reference. Typed identity, untyped
+  conversion, nominal types, constant folding, and diagnostics have
+  focused regressions and a retained cross-domain audit. See
+  [binary bitwise audit](binary-bitwise-audit.md). `rawptr` and `b32`
+  remain with builtin type resolution; target and library coverage remain
+  separate integration work.
+
 Completed language-checking slices (full history in git; details live in the
 per-topic notes, not here): operators/strings (`operator-checking.md`,
 `SEM009`/`SEM010`), selection/slice/swizzle (`select-checking.md`,
