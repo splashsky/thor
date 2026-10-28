@@ -25718,6 +25718,57 @@
         "column": 10
       },
       "diagnostic_severity": "error"
+    },
+    {
+      "id": "pointer_strip_decl",
+      "category": "declaration_rejection",
+      "path": "cases/pointer_strip_decl",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot assign value '&x' of type '^int' to 'int' in a variable declaration",
+      "diagnostic_position": {
+        "offset": 48,
+        "line": 4,
+        "column": 11
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "pointer_strip_assign",
+      "category": "declaration_rejection",
+      "path": "cases/pointer_strip_assign",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot assign value '&x' of type '^int' to 'int' in assignment",
+      "diagnostic_position": {
+        "offset": 51,
+        "line": 5,
+        "column": 6
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "pointer_strip_other",
+      "category": "declaration_rejection",
+      "path": "cases/pointer_strip_other",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot assign value '&x' of type '^int' to 'bool' in a variable declaration",
+      "diagnostic_position": {
+        "offset": 49,
+        "line": 4,
+        "column": 12
+      },
+      "diagnostic_severity": "error"
     }
   ]
 }

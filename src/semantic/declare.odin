@@ -431,6 +431,9 @@ convert_declare_value :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Ty
 	case .Assign:
 		note, note_ok := pointer_hint_note(artifact, goal, side, value.spelling, value.addressable, state)
 		if note_ok && len(note) == 0 {
+			note, note_ok = pointer_strip_note(artifact, goal, side, value.spelling, state)
+		}
+		if note_ok && len(note) == 0 {
 			note, note_ok = assign_cast_note(artifact, goal, side.type, state, spelling)
 		}
 		if !note_ok {

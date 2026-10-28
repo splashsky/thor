@@ -590,7 +590,9 @@ count mismatches located at the first target name.
 Values also carry a driver-verified `addressable` flag, default false.
 A typed non-constant value missing a pointer goal whose element equals
 its type receives the `&<spelling>` suggestion when that flag holds,
-before any cast note. This flag changes diagnostics only: conversion
+before any cast note. A pointer value assigned to its element type
+suggests removing a leading `&` or appending `^` to its spelling.
+This flag changes diagnostics only: conversion
 still fails. The checker borrows the flag and spelling for the call,
 allocates escaping notes on scratch, and reports text/note exhaustion
 through the existing error path. Declaration checking borrows
