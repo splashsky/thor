@@ -1527,6 +1527,101 @@ recovery_find_missing :: proc(state: ^Check_State, nodes: []syntax.Node, id: syn
 	return {}, false
 }
 
+// A recovery count may evaluate only syntax with no calls or directives.
+// Names must already hold constants, so forward bindings retain normal timing.
+@(private="package", require_results)
+recovery_count_is_pure :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax.Node_ID, depth: int) -> bool {
+	if depth > 32 { return false }
+	node, ok := check_at(nodes, id)
+	if !ok { return false }
+	#partial switch node.kind {
+	case .Literal_Expression:
+		if int(node.tokens.start) >= len(state.tokens) { return false }
+		return state.tokens[int(node.tokens.start)].kind == .Integer
+	case .Identifier_Expression:
+		name, name_ok := check_node_text(state, node)
+		if !name_ok { return false }
+		symbol, lookup_error := semantic.lookup_name(state.artifact, state.scope, name)
+		if lookup_error != .None || symbol == 0 { return false }
+		value, found := state.const_values[symbol]
+		if !found || value.constant == 0 { return false }
+		info, info_error := semantic.constant_info(state.artifact, value.constant)
+		return info_error == .None && info.kind == .Integer
+	case .Binary_Expression, .Unary_Expression, .Parenthesized_Expression:
+		kids: [8]syntax.Node_ID
+		count := check_children(nodes, id, kids[:])
+		if count <= 0 { return false }
+		operands := 0
+		for i in 0..<count {
+			part, part_ok := check_at(nodes, kids[i])
+			if !part_ok { return false }
+			if part.kind == .Operator { continue }
+			if !recovery_count_is_pure(state, nodes, kids[i], depth + 1) { return false }
+			operands += 1
+		}
+		return operands > 0
+	case: return false
+	}
+}
+
+// Array-count division errors point at the divisor in the reference.
+@(private="package", require_results)
+recovery_divisor_span :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax.Node_ID, operator_span: source.Span, depth: int) -> (source.Span, string, bool) {
+	if depth > 32 { return {}, "", false }
+	node, ok := check_at(nodes, id)
+	if !ok || operator_span.start < node.span.start || operator_span.end > node.span.end { return {}, "", false }
+	kids: [8]syntax.Node_ID
+	count := check_children(nodes, id, kids[:])
+	if count < 0 { return {}, "", false }
+	if node.kind == .Binary_Expression {
+		for i in 0..<count {
+			part, part_ok := check_at(nodes, kids[i])
+			if part_ok && part.kind == .Operator && part.span == operator_span {
+				operands: [2]syntax.Node_ID
+				if check_operands(state, id, operands[:]) != 2 { return {}, "", false }
+				divisor, divisor_ok := check_at(nodes, operands[1])
+				if divisor_ok { if op, op_ok := check_node_text(state, part); op_ok { return divisor.span, op, true } }
+			}
+		}
+	}
+	for i in 0..<count {
+		if span, op, found := recovery_divisor_span(state, nodes, kids[i], operator_span, depth + 1); found { return span, op, true }
+	}
+	return {}, "", false
+}
+
+// Resolves an already-pure constant count using the ordinary expression checker.
+@(private="package", require_results)
+recovery_count :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax.Node_ID, scratch: mem.Allocator) -> (u64, bool) {
+	if !recovery_count_is_pure(state, nodes, id, 0) { return 0, false }
+	saved := state.active
+	state.active = nodes
+	defer state.active = saved
+	before := state.msg_used
+	value := check_eval(state, id, scratch)
+	if state.error != .None { return 0, false }
+	if state.msg_used != before {
+		erred := false
+		for i in before..<state.msg_used {
+			message := &state.messages[i]
+			if message.severity == .Error { erred = true }
+			if message.message == "Division by zero not allowed" {
+				if span, op, found := recovery_divisor_span(state, nodes, id, message.primary, 0); found {
+					message.primary = span
+					if op == "%" { message.message = "Division by zero through '%' not allowed" }
+				}
+			}
+		}
+		if erred { return 0, true }
+	}
+	if !value.ok || value.poisoned || value.deferred || value.operand.constant == 0 { return 0, false }
+	info, err := semantic.constant_info(state.artifact, value.operand.constant)
+	if err != .None || info.kind != .Integer { return 0, false }
+	text, text_error := semantic.constant_text(state.artifact, value.operand.constant)
+	if text_error != .None { return 0, false }
+	return resolve_count(text)
+}
+
 // Builds the reference type spelling around one unresolved type name.
 // Other parts must resolve independently; unrenderable shapes fail closed.
 @(private="package", require_results)
@@ -1575,6 +1670,7 @@ recovery_type_append :: proc(state: ^Check_State, nodes: []syntax.Node, id: synt
 		written, written_ok := check_node_text(state, bound)
 		if !written_ok { return false }
 		amount, amount_ok := resolve_count(written)
+		if !amount_ok { amount, amount_ok = recovery_count(state, nodes, bounds[0], scratch) }
 		if !amount_ok { return false }
 		digits: [20]u8
 		at := len(digits)

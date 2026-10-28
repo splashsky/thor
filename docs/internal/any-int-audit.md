@@ -35,8 +35,9 @@ symbols in procedure types, not by the initializer's declaration.
 
 Unresolved names inside pointers, slices, decimal-bound arrays, dynamic
 arrays, and maps with resolvable keys retain their structural diagnostic
-spellings and underlying name findings. Other unresolved composite forms,
-array bound expressions, and multiple missing names in one composite remain
-open. Parenthesized and direct unknown names, value names, and implicit
+spellings and underlying name findings. Already-bound integer constant expressions also render their evaluated array
+counts; division and remainder by zero report at the divisor and render a zero
+count. Other unresolved composite forms, forward-dependent or invalid array
+bounds, unsupported operators, and multiple missing names remain open. Parenthesized and direct unknown names, value names, and implicit
 context names report both findings with their original positions and prefix
 precedence. Anonymous procedure and bit-set types render structurally.

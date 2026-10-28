@@ -1069,3 +1069,10 @@ array, and map shapes, the driver renders the resolved structure around the
 missing element for `#any_int` diagnostics, preserving earlier prefix
 findings and the underlying name diagnostic. Rendering uses bounded
 caller-local scratch and does not retain the diagnostic spelling.
+
+Unresolved array element recovery also evaluates already-bound integer
+constants and pure integer expressions through the ordinary expression
+checker. It does not evaluate calls or unresolved bindings during diagnostic
+rendering. Division and remainder by zero report at the divisor while the
+invalid array shape retains a zero count. Existing target and scratch
+lifetimes apply.

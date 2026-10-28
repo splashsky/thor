@@ -32610,6 +32610,138 @@
         "-json-errors"
       ],
       "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_missing_array_hex",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_missing_array_hex",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_missing_array_binary",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_missing_array_binary",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_missing_array_expr",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_missing_array_expr",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_missing_array_constant",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_missing_array_constant",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_missing_array_constant_expr",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_missing_array_constant_expr",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_missing_array_multiply",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_missing_array_multiply",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_missing_array_parens",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_missing_array_parens",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_missing_array_shift",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_missing_array_shift",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_missing_array_generic_expr",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_missing_array_generic_expr",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_missing_array_divzero",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_missing_array_divzero",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Division by zero not allowed"
+    },
+    {
+      "id": "any_int_missing_array_divzero_nested",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_missing_array_divzero_nested",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Division by zero"
+    },
+    {
+      "id": "any_int_missing_array_modzero",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_missing_array_modzero",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Division by zero"
     }
   ]
 }
