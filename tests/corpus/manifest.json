@@ -31103,6 +31103,743 @@
         "column": 19
       },
       "diagnostic_severity": "error"
+    },
+    {
+      "id": "no_capture_type_pointer",
+      "category": "parameter_rejection",
+      "path": "cases/no_capture_type_pointer",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#no_capture' is currently reserved for future use",
+      "diagnostic_position": {
+        "offset": 111,
+        "line": 6,
+        "column": 23
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "no_capture_type_multi",
+      "category": "parameter_rejection",
+      "path": "cases/no_capture_type_multi",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#no_capture' is currently reserved for future use",
+      "diagnostic_position": {
+        "offset": 111,
+        "line": 6,
+        "column": 23
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "no_capture_type_raw",
+      "category": "parameter_rejection",
+      "path": "cases/no_capture_type_raw",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#no_capture' is currently reserved for future use",
+      "diagnostic_position": {
+        "offset": 111,
+        "line": 6,
+        "column": 23
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "no_capture_type_cstring",
+      "category": "parameter_rejection",
+      "path": "cases/no_capture_type_cstring",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#no_capture' is currently reserved for future use",
+      "diagnostic_position": {
+        "offset": 111,
+        "line": 6,
+        "column": 23
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "no_capture_type_proc",
+      "category": "parameter_rejection",
+      "path": "cases/no_capture_type_proc",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#no_capture' is currently reserved for future use",
+      "diagnostic_position": {
+        "offset": 111,
+        "line": 6,
+        "column": 23
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "no_capture_type_string",
+      "category": "parameter_rejection",
+      "path": "cases/no_capture_type_string",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#no_capture' can only be applied to pointer-like types",
+      "diagnostic_position": {
+        "offset": 111,
+        "line": 6,
+        "column": 23
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "no_capture_type_slice",
+      "category": "parameter_rejection",
+      "path": "cases/no_capture_type_slice",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#no_capture' can only be applied to pointer-like types",
+      "diagnostic_position": {
+        "offset": 111,
+        "line": 6,
+        "column": 23
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "no_capture_type_dynamic",
+      "category": "parameter_rejection",
+      "path": "cases/no_capture_type_dynamic",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#no_capture' can only be applied to pointer-like types",
+      "diagnostic_position": {
+        "offset": 111,
+        "line": 6,
+        "column": 23
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "no_capture_type_map",
+      "category": "parameter_rejection",
+      "path": "cases/no_capture_type_map",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#no_capture' can only be applied to pointer-like types",
+      "diagnostic_position": {
+        "offset": 111,
+        "line": 6,
+        "column": 23
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "no_capture_type_int",
+      "category": "parameter_rejection",
+      "path": "cases/no_capture_type_int",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#no_capture' can only be applied to pointer-like types",
+      "diagnostic_position": {
+        "offset": 111,
+        "line": 6,
+        "column": 23
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "no_capture_type_uintptr",
+      "category": "parameter_rejection",
+      "path": "cases/no_capture_type_uintptr",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#no_capture' can only be applied to pointer-like types",
+      "diagnostic_position": {
+        "offset": 111,
+        "line": 6,
+        "column": 23
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "no_capture_type_bool",
+      "category": "parameter_rejection",
+      "path": "cases/no_capture_type_bool",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#no_capture' can only be applied to pointer-like types",
+      "diagnostic_position": {
+        "offset": 111,
+        "line": 6,
+        "column": 23
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "no_capture_type_typeid",
+      "category": "parameter_rejection",
+      "path": "cases/no_capture_type_typeid",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#no_capture' can only be applied to pointer-like types",
+      "diagnostic_position": {
+        "offset": 111,
+        "line": 6,
+        "column": 23
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "no_capture_type_any",
+      "category": "parameter_rejection",
+      "path": "cases/no_capture_type_any",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#no_capture' can only be applied to pointer-like types",
+      "diagnostic_position": {
+        "offset": 111,
+        "line": 6,
+        "column": 23
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "no_capture_type_array",
+      "category": "parameter_rejection",
+      "path": "cases/no_capture_type_array",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#no_capture' can only be applied to pointer-like types",
+      "diagnostic_position": {
+        "offset": 111,
+        "line": 6,
+        "column": 23
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "no_capture_type_distinct_raw",
+      "category": "parameter_rejection",
+      "path": "cases/no_capture_type_distinct_raw",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#no_capture' is currently reserved for future use",
+      "diagnostic_position": {
+        "offset": 111,
+        "line": 6,
+        "column": 23
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "no_capture_type_distinct_pointer",
+      "category": "parameter_rejection",
+      "path": "cases/no_capture_type_distinct_pointer",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#no_capture' is currently reserved for future use",
+      "diagnostic_position": {
+        "offset": 111,
+        "line": 6,
+        "column": 23
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "no_capture_type_union",
+      "category": "parameter_rejection",
+      "path": "cases/no_capture_type_union",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#no_capture' can only be applied to pointer-like types",
+      "diagnostic_position": {
+        "offset": 111,
+        "line": 6,
+        "column": 23
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "no_capture_type_poly",
+      "category": "parameter_acceptance",
+      "path": "cases/no_capture_type_poly",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "no_capture_type_poly_pointer",
+      "category": "parameter_acceptance",
+      "path": "cases/no_capture_type_poly_pointer",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "no_capture_type_alias_pointer",
+      "category": "parameter_rejection",
+      "path": "cases/no_capture_type_alias_pointer",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#no_capture' is currently reserved for future use",
+      "diagnostic_position": {
+        "offset": 111,
+        "line": 6,
+        "column": 23
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "no_capture_call_int",
+      "category": "parameter_rejection",
+      "path": "cases/no_capture_call_int",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#no_capture' can only be applied to pointer-like types",
+      "diagnostic_position": {
+        "offset": 35,
+        "line": 2,
+        "column": 23
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "no_capture_call_ptr",
+      "category": "parameter_rejection",
+      "path": "cases/no_capture_call_ptr",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#no_capture' is currently reserved for future use",
+      "diagnostic_position": {
+        "offset": 35,
+        "line": 2,
+        "column": 23
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "no_capture_call_ptrpattern",
+      "category": "parameter_rejection",
+      "path": "cases/no_capture_call_ptrpattern",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#no_capture' is currently reserved for future use",
+      "diagnostic_position": {
+        "offset": 35,
+        "line": 2,
+        "column": 23
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "no_capture_call_body",
+      "category": "parameter_rejection",
+      "path": "cases/no_capture_call_body",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#no_capture' can only be applied to pointer-like types",
+      "diagnostic_position": {
+        "offset": 35,
+        "line": 2,
+        "column": 23
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "no_capture_mixed_alias_ptr",
+      "category": "parameter_rejection",
+      "path": "cases/no_capture_mixed_alias_ptr",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#no_capture' is currently reserved for future use",
+      "diagnostic_position": {
+        "offset": 45,
+        "line": 2,
+        "column": 33
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "no_capture_mixed_alias_int",
+      "category": "parameter_rejection",
+      "path": "cases/no_capture_mixed_alias_int",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#no_alias' can only be applied to pointer-like type parameters",
+      "diagnostic_position": {
+        "offset": 45,
+        "line": 2,
+        "column": 33
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "no_capture_mixed_byptr_ptr",
+      "category": "parameter_rejection",
+      "path": "cases/no_capture_mixed_byptr_ptr",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#by_ptr' can only be applied to non-pointer-like parameters",
+      "diagnostic_position": {
+        "offset": 43,
+        "line": 2,
+        "column": 31
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "no_capture_mixed_byptr_int",
+      "category": "parameter_rejection",
+      "path": "cases/no_capture_mixed_byptr_int",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#no_capture' can only be applied to pointer-like types",
+      "diagnostic_position": {
+        "offset": 43,
+        "line": 2,
+        "column": 31
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "no_capture_shared_later",
+      "category": "parameter_acceptance",
+      "path": "cases/no_capture_shared_later",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "no_capture_default_int",
+      "category": "parameter_rejection",
+      "path": "cases/no_capture_default_int",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#no_capture' can only be applied to pointer-like types",
+      "diagnostic_position": {
+        "offset": 35,
+        "line": 2,
+        "column": 23
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "no_capture_default_ptr",
+      "category": "parameter_rejection",
+      "path": "cases/no_capture_default_ptr",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#no_capture' is currently reserved for future use",
+      "diagnostic_position": {
+        "offset": 35,
+        "line": 2,
+        "column": 23
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "no_capture_type_only",
+      "category": "parameter_rejection",
+      "path": "cases/no_capture_type_only",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#no_capture' is currently reserved for future use",
+      "diagnostic_position": {
+        "offset": 35,
+        "line": 2,
+        "column": 23
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "no_capture_unknown",
+      "category": "parameter_rejection",
+      "path": "cases/no_capture_unknown",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#no_capture' is currently reserved for future use",
+      "diagnostic_position": {
+        "offset": 35,
+        "line": 2,
+        "column": 23
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "no_capture_multiple",
+      "category": "parameter_rejection",
+      "path": "cases/no_capture_multiple",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#no_capture' is currently reserved for future use",
+      "diagnostic_position": {
+        "offset": 35,
+        "line": 2,
+        "column": 23
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "no_capture_generic_fixed",
+      "category": "parameter_rejection",
+      "path": "cases/no_capture_generic_fixed",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#no_capture' is currently reserved for future use",
+      "diagnostic_position": {
+        "offset": 35,
+        "line": 2,
+        "column": 23
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "no_capture_generic_combined",
+      "category": "parameter_acceptance",
+      "path": "cases/no_capture_generic_combined",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "no_capture_generic_repeated",
+      "category": "parameter_rejection",
+      "path": "cases/no_capture_generic_repeated",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#no_capture' can only be applied to pointer-like types",
+      "diagnostic_position": {
+        "offset": 35,
+        "line": 2,
+        "column": 23
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "no_capture_unicode",
+      "category": "parameter_rejection",
+      "path": "cases/no_capture_unicode",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#no_capture' is currently reserved for future use",
+      "diagnostic_position": {
+        "offset": 35,
+        "line": 2,
+        "column": 23
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "no_capture_local",
+      "category": "parameter_rejection",
+      "path": "cases/no_capture_local",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#no_capture' can only be applied to pointer-like types",
+      "diagnostic_position": {
+        "offset": 49,
+        "line": 2,
+        "column": 37
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "no_capture_body",
+      "category": "parameter_rejection",
+      "path": "cases/no_capture_body",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#no_capture' can only be applied to pointer-like types",
+      "diagnostic_position": {
+        "offset": 35,
+        "line": 2,
+        "column": 23
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "no_capture_mixed_alias_poly_slice",
+      "category": "parameter_rejection",
+      "path": "cases/no_capture_mixed_alias_poly_slice",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#no_alias' can only be applied to pointer-like type parameters",
+      "diagnostic_position": {
+        "offset": 45,
+        "line": 2,
+        "column": 33
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "no_capture_triple_int",
+      "category": "parameter_rejection",
+      "path": "cases/no_capture_triple_int",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#no_alias' can only be applied to pointer-like type parameters",
+      "diagnostic_position": {
+        "offset": 53,
+        "line": 2,
+        "column": 41
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "no_capture_triple_pointer",
+      "category": "parameter_rejection",
+      "path": "cases/no_capture_triple_pointer",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#by_ptr' can only be applied to non-pointer-like parameters",
+      "diagnostic_position": {
+        "offset": 53,
+        "line": 2,
+        "column": 41
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "no_capture_triple_poly",
+      "category": "parameter_rejection",
+      "path": "cases/no_capture_triple_poly",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#no_alias' can only be applied to pointer-like type parameters",
+      "diagnostic_position": {
+        "offset": 53,
+        "line": 2,
+        "column": 41
+      },
+      "diagnostic_severity": "error"
     }
   ]
 }

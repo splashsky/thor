@@ -311,3 +311,37 @@ report_by_ptr_pointer :: proc(state: ^name_check_state, span: source.Span) -> (i
 	append_message(state, diagnostic.Message{"SEM017", .Error, span, "'#by_ptr' can only be applied to non-pointer-like parameters", nil, nil, "Use a non-pointer parameter type or remove the prefix."})
 	return drained(state)
 }
+
+// Checks a no-capture parameter once its type is fully resolved.
+@(require_results)
+check_no_capture_parameter :: proc(artifact: Artifact, parameter: Type_ID, span: source.Span, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	if _, type_error := type_info(artifact, parameter); type_error != .None { return 0, type_error }
+	if semantic_has_poly := pattern_has_poly_var(artifact, parameter, 0); semantic_has_poly { return 0, .None }
+	pointer_like, type_error := is_no_alias_parameter_type(artifact, parameter)
+	if type_error != .None { return 0, type_error }
+	return report_no_capture(&state, span, pointer_like, scratch)
+}
+
+// Reports a resolved outer type shape without needing its inner type.
+@(require_results)
+check_no_capture_shape :: proc(span: source.Span, pointer_like: bool, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	return report_no_capture(&state, span, pointer_like, scratch)
+}
+
+@(private="package", require_results)
+report_no_capture :: proc(state: ^name_check_state, span: source.Span, pointer_like: bool, scratch: mem.Allocator) -> (int, Error) {
+	if state.diagnostics >= len(state.messages) { state.exhausted = true; return drained(state) }
+	message := "'#no_capture' can only be applied to pointer-like types"
+	notes: []string
+	if pointer_like {
+		message = "'#no_capture' is currently reserved for future use"
+	} else {
+		note_ok: bool
+		notes, note_ok = own_note("\t'#no_capture' does not currently do anything useful", scratch)
+		if !note_ok { return state.diagnostics, .Allocation_Failed }
+	}
+	append_message(state, diagnostic.Message{"SEM017", .Error, span, message, nil, notes, "Remove the prefix from this parameter."})
+	return drained(state)
+}

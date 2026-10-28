@@ -488,9 +488,10 @@ check_proc_type :: proc(state: ^Check_State, self: string, scope: semantic.Scope
 	spellings: [32]string
 	no_alias_valid: [32]bool
 	by_ptr_valid: [32]bool
+	no_capture_valid: [32]bool
 	for i in 0..<info.param_count {
 		if info.params[i].types == 0 {
-			if (!info.params[i].no_alias && !info.params[i].by_ptr) || info.params[i].default == 0 { return 0, false }
+			if (!info.params[i].no_alias && !info.params[i].by_ptr && !info.params[i].no_capture) || info.params[i].default == 0 { return 0, false }
 			value := check_eval(state, info.params[i].default, scratch)
 			if state.error != .None || !value.ok || value.poisoned || value.deferred { return 0, false }
 			if value.is_nil || (value.operand.type == 0 && value.operand.constant == 0) {
@@ -507,6 +508,7 @@ check_proc_type :: proc(state: ^Check_State, self: string, scope: semantic.Scope
 			patterns[i] = inferred
 			no_alias_valid[i] = check_no_alias_type(state, info.params[i], nodes, inferred)
 			by_ptr_valid[i] = check_by_ptr_type(state, info.params[i], nodes, inferred)
+			no_capture_valid[i] = check_no_capture_type(state, info.params[i], nodes, inferred)
 			if state.error != .None { return 0, false }
 			continue
 		}
@@ -517,6 +519,7 @@ check_proc_type :: proc(state: ^Check_State, self: string, scope: semantic.Scope
 			spellings[i] = check_alias_goal(state, scope, nodes, info.params[i].types, resolved.pattern, resolved.spelling, scratch)
 			no_alias_valid[i] = check_no_alias_type(state, info.params[i], nodes, resolved.pattern)
 			by_ptr_valid[i] = check_by_ptr_type(state, info.params[i], nodes, resolved.pattern)
+			no_capture_valid[i] = check_no_capture_type(state, info.params[i], nodes, resolved.pattern)
 			if state.error != .None { return 0, false }
 			continue
 		}
@@ -559,6 +562,12 @@ check_proc_type :: proc(state: ^Check_State, self: string, scope: semantic.Scope
 			}
 			if symbol_error != .None || id == 0 {
 				return 0, false
+			}
+			if info.params[i].no_capture && no_capture_valid[i] && semantic.pattern_has_poly_var(state.artifact, patterns[i], 0) {
+				if mark_error := semantic.artifact_mark_parameter_no_capture(state.artifact, id); mark_error != .None {
+					state.error = .Artifact_Failure
+					return 0, false
+				}
 			}
 			if info.params[i].by_ptr && by_ptr_valid[i] {
 				if mark_error := semantic.artifact_mark_parameter_by_ptr(state.artifact, id); mark_error != .None {
@@ -872,7 +881,7 @@ check_type_conventions_depth :: proc(state: ^Check_State, nodes: []syntax.Node, 
 		parent, parent_ok := check_at(nodes, node.parent)
 		if parent_ok && parent.kind == .Parameter_List {
 			parameter: Sig_Param
-			if generic_read_param(state, nodes, id, &parameter) && (parameter.no_alias || parameter.by_ptr) && parameter.types != 0 {
+			if generic_read_param(state, nodes, id, &parameter) && (parameter.no_alias || parameter.by_ptr || parameter.no_capture) && parameter.types != 0 {
 				type_node, type_ok := check_at(nodes, parameter.types)
 				nonpointer, pointer := false, false
 				if type_ok {
@@ -883,13 +892,16 @@ check_type_conventions_depth :: proc(state: ^Check_State, nodes: []syntax.Node, 
 						pointer = true
 					}
 				}
+				has_poly := resolve_has_poly(nodes, parameter.types, 0)
 				if parameter.no_alias && nonpointer { check_no_alias_nonpointer(state, parameter, nodes) }
 				if parameter.by_ptr && pointer { check_by_ptr_pointer(state, parameter, nodes) }
-				if !nonpointer && !pointer && !resolve_has_poly(nodes, parameter.types, 0) {
+				if parameter.no_capture && !has_poly && (pointer || nonpointer) { check_no_capture_shape(state, parameter, nodes, pointer) }
+				if !nonpointer && !pointer && !has_poly {
 					resolved, resolve_error := resolve_type(state.artifact, state.scope, state.snapshot, nodes, parameter.types, state.description, state.allocator)
 					if resolve_error == .None && resolved.pattern != 0 && resolved.spec == 0 {
 						_ = check_no_alias_type(state, parameter, nodes, resolved.pattern)
 						_ = check_by_ptr_type(state, parameter, nodes, resolved.pattern)
+						_ = check_no_capture_type(state, parameter, nodes, resolved.pattern)
 					} else if resolve_error == .Artifact_Failure { state.error = .Artifact_Failure; return false }
 				}
 			}
@@ -1508,6 +1520,10 @@ body_declare_generic :: proc(walker: ^Body_Walker, nodes: []syntax.Node, proc_ty
 	for i in 0..<info.param_count {
 		if info.params[i].by_ptr && slot < len(inst.patterns) {
 			_ = check_by_ptr_type(state, info.params[i], nodes, inst.patterns[slot])
+			if state.error != .None { return false }
+		}
+		if info.params[i].no_capture && slot < len(inst.patterns) {
+			_ = check_no_capture_type(state, info.params[i], nodes, inst.patterns[slot])
 			if state.error != .None { return false }
 		}
 		for j in 0..<info.params[i].name_count {

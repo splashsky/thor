@@ -821,3 +821,16 @@ artifact-owned, survives publication, and may not be invalidated by changing
 the symbol's type or kind. Calls use ordinary artifact lifetime and failure
 rules. Generic consumers must check the substituted type again at each
 specialization before using the policy.
+
+`check_no_capture_parameter` borrows a resolved parameter type and diagnostic
+buffers. It defers when the type contains a polymorphic variable; otherwise it
+reports the reference's pointer-like or non-pointer diagnostic at the supplied
+span. `check_no_capture_shape` reports the same resolved outer-type result when
+the caller has established it from syntax. `artifact_mark_parameter_no_capture`
+records the deferred policy only on a variable parameter whose type contains a
+polymorphic variable. `symbol_info` returns the artifact-owned flag, which is
+immutable after publication; type and kind changes cannot invalidate it. The non-pointer diagnostic allocates its one-note slice from the caller's
+scratch allocator; it lives through diagnostic consumption and the caller owns
+its release. The calls retain no input and use ordinary artifact, allocation,
+and buffer errors.
+Generic specialization must check the substituted type before using the policy.

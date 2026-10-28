@@ -1286,6 +1286,7 @@ Sig_Param :: struct {
 	default:    syntax.Node_ID,
 	no_alias:   bool,
 	by_ptr:     bool,
+	no_capture: bool,
 }
 
 // Maximum binding names expanded from one shared declaration.
@@ -1294,7 +1295,7 @@ GENERIC_PARAM_NAMES :: 16
 
 // Reads the supported parameter policies in source order.
 @(private="package")
-Signature_Prefixes :: struct { no_alias, by_ptr: bool }
+Signature_Prefixes :: struct { no_alias, by_ptr, no_capture: bool }
 
 @(private="package", require_results)
 signature_parameter_prefixes :: proc(nodes: []syntax.Node, source_text: string, id: syntax.Node_ID) -> (prefixes: Signature_Prefixes, ok: bool) {
@@ -1309,6 +1310,7 @@ signature_parameter_prefixes :: proc(nodes: []syntax.Node, source_text: string, 
 		switch source_text[name.span.start:name.span.end] {
 		case "no_alias": prefixes.no_alias = true
 		case "by_ptr": prefixes.by_ptr = true
+		case "no_capture": prefixes.no_capture = true
 		case: return {}, false
 		}
 	}
@@ -1388,6 +1390,62 @@ check_by_ptr_type :: proc(state: ^Check_State, param: Sig_Param, nodes: []syntax
 	return found == 0
 }
 
+@(private="package", require_results)
+no_capture_already_reported :: proc(state: ^Check_State, span: source.Span) -> bool {
+	for i in 0..<state.msg_used {
+		message := state.messages[i]
+		if message.code == "SEM017" && message.primary == span && (message.message == "'#no_capture' can only be applied to pointer-like types" || message.message == "'#no_capture' is currently reserved for future use") { return true }
+	}
+	return false
+}
+
+// A non-pointer no-capture policy adds its reference note to an earlier
+// no-alias finding at the same parameter instead of a second finding.
+@(private="package")
+attach_no_capture_note :: proc(state: ^Check_State, span: source.Span) {
+	for i in 0..<state.msg_used {
+		message := &state.messages[i]
+		if message.code != "SEM017" || message.primary != span || message.message != "'#no_alias' can only be applied to pointer-like type parameters" { continue }
+		if len(message.notes) != 0 { return }
+		if state.note_used >= len(state.notes) { state.error = .Capacity; return }
+		note, ok := check_pool_copy(state, "\t'#no_capture' does not currently do anything useful")
+		if !ok { state.error = .Capacity; return }
+		start := state.note_used
+		state.notes[start] = note
+		state.note_used += 1
+		message.notes = state.notes[start:state.note_used]
+		return
+	}
+}
+
+@(private="package")
+check_no_capture_shape :: proc(state: ^Check_State, param: Sig_Param, nodes: []syntax.Node, pointer_like: bool) {
+	span, ok := signature_parameter_span(state, param, nodes)
+	if !ok || no_capture_already_reported(state, span) || by_ptr_already_reported(state, span) { return }
+	if no_alias_already_reported(state, span) {
+		if !pointer_like { attach_no_capture_note(state, span) }
+		return
+	}
+	found, err := semantic.check_no_capture_shape(span, pointer_like, state.allocator, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	defer for i in 0..<found { if state.wire_messages[i].notes != nil { delete(state.wire_messages[i].notes, state.allocator) } }
+	_ = check_reported(state, found, err)
+}
+
+@(private="package", require_results)
+check_no_capture_type :: proc(state: ^Check_State, param: Sig_Param, nodes: []syntax.Node, typ: semantic.Type_ID) -> bool {
+	if !param.no_capture { return true }
+	span, ok := signature_parameter_span(state, param, nodes)
+	if !ok || no_capture_already_reported(state, span) || by_ptr_already_reported(state, span) { return false }
+	if no_alias_already_reported(state, span) {
+		if !semantic.pattern_has_poly_var(state.artifact, typ, 0) { attach_no_capture_note(state, span) }
+		return false
+	}
+	found, err := semantic.check_no_capture_parameter(state.artifact, typ, span, state.allocator, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	defer for i in 0..<found { if state.wire_messages[i].notes != nil { delete(state.wire_messages[i].notes, state.allocator) } }
+	if !check_reported(state, found, err) { return false }
+	return found == 0
+}
+
 // Reads one parameter or result declaration's names, type, and
 // default nodes. Operators must read `:` or `: =` in order; bare
 // `=` never declares. Anything else fails closed for generics.
@@ -1418,6 +1476,7 @@ generic_read_param :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax
 			if !prefix_ok { return false }
 			out_param.no_alias = prefixes.no_alias
 			out_param.by_ptr = prefixes.by_ptr
+			out_param.no_capture = prefixes.no_capture
 		case .Name_List:
 			name_kids: [34]syntax.Node_ID
 			name_count := check_children(nodes, kids[i], name_kids[:])
@@ -2143,6 +2202,10 @@ generic_declare :: proc(state: ^Check_State, index: int, root: syntax.Node_ID, s
 				if state.error != .None { return true, .Skipped }
 				invalid_no_alias = true
 			}
+			if info.params[i].no_capture && !check_no_capture_type(state, info.params[i], nodes, resolved.pattern) {
+				if state.error != .None { return true, .Skipped }
+				invalid_no_alias = true
+			}
 		}
 	}
 	if invalid_no_alias { return true, .Checked }
@@ -2281,6 +2344,12 @@ generic_declare :: proc(state: ^Check_State, index: int, root: syntax.Node_ID, s
 			if symbol_error != .None {
 				state.error = .Artifact_Failure
 				return true, .Skipped
+			}
+			if info.params[i].no_capture {
+				if mark_error := semantic.artifact_mark_parameter_no_capture(state.artifact, parameter_symbol); mark_error != .None {
+					state.error = .Artifact_Failure
+					return true, .Skipped
+				}
 			}
 			if info.params[i].by_ptr {
 				if mark_error := semantic.artifact_mark_parameter_by_ptr(state.artifact, parameter_symbol); mark_error != .None {

@@ -1045,3 +1045,9 @@ polymorphic parameter is checked again against its inferred type when a generic
 body is instantiated. Pointer-like outer syntax reports even if its element
 name is unresolved. Source-order diagnostics remain separate from body checks;
 later prefixes on shared names do not alter the shared declaration policy.
+
+Parameter resolution preserves a deferred `#no_capture` policy when the
+parameter type contains polymorphic variables and checks it at specialization.
+Concrete parameter types report at declaration, with `#no_alias` and `#by_ptr`
+violations taking precedence on the same parameter. Body checking continues
+after the finding and later prefixes on shared names retain their existing role.

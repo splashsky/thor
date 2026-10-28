@@ -43,6 +43,7 @@ Symbol :: struct {
 	alias:    bool,
 	no_alias: bool,
 	by_ptr:   bool,
+	no_capture: bool,
 }
 
 Type_Info :: struct {
@@ -263,6 +264,19 @@ artifact_mark_parameter_by_ptr :: proc(artifact: Artifact, symbol: Symbol_ID) ->
 	return .None
 }
 
+// Records a deferred no-capture policy on a polymorphic parameter.
+@(require_results)
+artifact_mark_parameter_no_capture :: proc(artifact: Artifact, symbol: Symbol_ID) -> Error {
+	data, data_error := artifact_writable(artifact)
+	if data_error != .None { return data_error }
+	if symbol == 0 || u64(symbol) > u64(len(data.symbols)) { return .Invalid_Symbol }
+	entry := &data.symbols[int(symbol) - 1]
+	if entry.kind != .Variable { return .Invalid_Kind }
+	if entry.type == 0 || !pattern_has_poly_var(artifact, entry.type, 0) { return .Invalid_Type }
+	entry.no_capture = true
+	return .None
+}
+
 // Assigns a symbol's type after checking inferred it. Both the symbol
 // and the type must already exist; the artifact must still be writable.
 // Declaration drivers record names before values so forward references
@@ -279,6 +293,7 @@ artifact_assign_symbol_type :: proc(artifact: Artifact, symbol: Symbol_ID, type:
 	if type == 0 || u64(type) > u64(len(data.types)) {
 		return .Invalid_Type
 	}
+	if data.symbols[int(symbol) - 1].no_capture && !pattern_has_poly_var(artifact, type, 0) { return .Invalid_Type }
 	if data.symbols[int(symbol) - 1].by_ptr {
 		pointer_like, type_error := is_no_alias_parameter_type(artifact, type)
 		if type_error != .None || pointer_like { return .Invalid_Type }
@@ -311,7 +326,7 @@ artifact_assign_symbol_kind :: proc(artifact: Artifact, symbol: Symbol_ID, kind:
 		return .Invalid_Kind
 	}
 	if kind != .Variable {
-		if data.symbols[int(symbol) - 1].no_alias || data.symbols[int(symbol) - 1].by_ptr { return .Invalid_Kind }
+		if data.symbols[int(symbol) - 1].no_alias || data.symbols[int(symbol) - 1].by_ptr || data.symbols[int(symbol) - 1].no_capture { return .Invalid_Kind }
 		for default in data.defaults {
 			if default.symbol == symbol && default.is_nil { return .Invalid_Kind }
 		}
