@@ -54,3 +54,14 @@ types, including reordered named arguments. Overload selection for bare literals
 Bare literals at unknown named direct-call parameters now report missing type,
 while other argument expressions still check, call binding findings are suppressed,
 and the declared call result remains available to enclosing expressions.
+
+Parenthesized bare array and slice literals retain their contextual goal in
+declarations, assignments, returns, nested elements, and direct calls.
+
+Procedure-group probes show that each bare literal is trialed against candidate
+parameter goals. A clean fit can select an overload; tied failures can report
+ambiguity, and a sole arity-compatible candidate reports its own literal errors.
+Ambiguity and no-match diagnostics retain the written literal as untyped.
+Other argument expressions still report independent errors. Parentheses preserve
+the literal during this selection. Trial diagnostics and artifact mutations must
+remain isolated until selection; generic candidates also need their own trials.

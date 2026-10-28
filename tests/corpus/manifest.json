@@ -36888,6 +36888,88 @@
         "-json-errors"
       ],
       "diagnostic_contains": "Missing type in compound literal"
+    },
+    {
+      "id": "paren_literal_call",
+      "category": "call_checking",
+      "path": "cases/paren_literal_call",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "paren_literal_call_bad",
+      "category": "call_checking",
+      "path": "cases/paren_literal_call_bad",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value"
+    },
+    {
+      "id": "paren_literal_unknown",
+      "category": "call_checking",
+      "path": "cases/paren_literal_unknown",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Missing type in compound literal"
+    },
+    {
+      "id": "paren_literal_decl",
+      "category": "call_checking",
+      "path": "cases/paren_literal_decl",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "paren_literal_nested",
+      "category": "call_checking",
+      "path": "cases/paren_literal_nested",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "paren_literal_return",
+      "category": "call_checking",
+      "path": "cases/paren_literal_return",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "paren_literal_assign",
+      "category": "call_checking",
+      "path": "cases/paren_literal_assign",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "paren_literal_named",
+      "category": "call_checking",
+      "path": "cases/paren_literal_named",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
     }
   ]
 }

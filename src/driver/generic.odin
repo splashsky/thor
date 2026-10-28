@@ -3277,9 +3277,17 @@ check_expand_call_args :: proc(state: ^Check_State, nodes: []syntax.Node, argume
 		}
 		if goal != 0 && semantic.pattern_has_poly_var(state.artifact, goal, 0) { goal = 0 }
 		value: Check_Value
-		target_shape, shape_ok := check_at(nodes, target)
+		literal_target := target
+		for {
+			part, part_ok := check_at(nodes, literal_target)
+			if !part_ok || part.kind != .Parenthesized_Expression { break }
+			child: [1]syntax.Node_ID
+			if check_operands(state, literal_target, child[:]) != 1 { break }
+			literal_target = child[0]
+		}
+		target_shape, shape_ok := check_at(nodes, literal_target)
 		bare_children: [2]syntax.Node_ID
-		if unknown_name && shape_ok && target_shape.kind == .Composite_Expression && check_children(nodes, target, bare_children[:]) == 1 {
+		if unknown_name && shape_ok && target_shape.kind == .Composite_Expression && check_children(nodes, literal_target, bare_children[:]) == 1 {
 			list, list_ok := check_at(nodes, bare_children[0])
 			if list_ok && list.kind == .Element_List {
 				found, report_error := semantic.check_missing_composite_type(target_shape.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])

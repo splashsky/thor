@@ -1204,3 +1204,6 @@ from a guessed type. Arguments and scratch are borrowed only for the call.
 Bare literals at unknown named direct-call parameters report missing type;
 the remaining argument expressions still check, call binding is suppressed,
 and the declared result shape remains available to enclosing expressions.
+
+Parentheses preserve array and slice literal goals in the enclosing context;
+the literal retains its own diagnostic span and the outer expression its spelling.

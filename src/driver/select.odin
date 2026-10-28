@@ -1201,6 +1201,31 @@ check_bit_set_range_entry :: proc(state: ^Check_State, nodes: []syntax.Node, id:
 // Checks a bare array element against its supplied element type.
 @(private="package")
 check_array_element_goal :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax.Node_ID, goal: semantic.Type_ID, scratch: mem.Allocator) -> Check_Value {
+	// Parentheses preserve a contextual literal's goal and spelling.
+	inner_id := id
+	for {
+		inner_node, inner_ok := check_at(nodes, inner_id)
+		if !inner_ok || inner_node.kind != .Parenthesized_Expression { break }
+		child: [1]syntax.Node_ID
+		if check_operands(state, inner_id, child[:]) != 1 { break }
+		inner_id = child[0]
+	}
+	if inner_id != id {
+		inner_node, inner_ok := check_at(nodes, inner_id)
+		parts: [2]syntax.Node_ID
+		if inner_ok && inner_node.kind == .Composite_Expression && check_children(nodes, inner_id, parts[:]) == 1 {
+			list, list_ok := check_at(nodes, parts[0])
+			if list_ok && list.kind == .Element_List {
+				value := check_array_element_goal(state, nodes, inner_id, goal, scratch)
+				outer, outer_ok := check_at(nodes, id)
+				if !outer_ok { return {ok = false} }
+				spelling, spelling_ok := check_node_text(state, outer)
+				if !spelling_ok { return {ok = false} }
+				value.spelling = spelling
+				return value
+			}
+		}
+	}
 	node, node_ok := check_at(nodes, id)
 	if node_ok && node.kind == .Composite_Expression && goal != 0 {
 		children: [2]syntax.Node_ID
