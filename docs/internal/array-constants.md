@@ -69,3 +69,8 @@ remain isolated until selection; generic candidates also need their own trials.
 Semantic artifact forks now isolate generic procedure-group inference trials,
 including copied constants, metadata, and pooled text. Contextual literal
 candidate evaluation and overload ranking still require integration.
+
+Overload probes with a literal and an ordinary argument show that an ordinary
+argument can determine the winner even when that winner has an invalid literal.
+The selected literal is then checked and reports its own conversion or arity
+finding. Independent invalid arguments still report alongside ambiguity.

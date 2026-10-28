@@ -36970,6 +36970,123 @@
       "flags": [
         "-json-errors"
       ]
+    },
+    {
+      "id": "group_context_array_int",
+      "category": "call_checking",
+      "path": "cases/group_context_array_int",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "group_context_array_bool",
+      "category": "call_checking",
+      "path": "cases/group_context_array_bool",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "group_context_named",
+      "category": "call_checking",
+      "path": "cases/group_context_named",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "group_context_paren",
+      "category": "call_checking",
+      "path": "cases/group_context_paren",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "group_context_ambiguous",
+      "category": "call_checking",
+      "path": "cases/group_context_ambiguous",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Ambiguous procedure group call"
+    },
+    {
+      "id": "group_context_invalid_tie",
+      "category": "call_checking",
+      "path": "cases/group_context_invalid_tie",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Ambiguous procedure group call"
+    },
+    {
+      "id": "group_context_unknown",
+      "category": "call_checking",
+      "path": "cases/group_context_unknown",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "No procedures or ambiguous call"
+    },
+    {
+      "id": "group_context_unique_failure",
+      "category": "call_checking",
+      "path": "cases/group_context_unique_failure",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value"
+    },
+    {
+      "id": "group_context_rank_integer",
+      "category": "call_checking",
+      "path": "cases/group_context_rank_integer",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert '1' to 'bool'"
+    },
+    {
+      "id": "group_context_rank_boolean",
+      "category": "call_checking",
+      "path": "cases/group_context_rank_boolean",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value 'false' to 'int'"
+    },
+    {
+      "id": "group_context_independent_error",
+      "category": "call_checking",
+      "path": "cases/group_context_independent_error",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Ambiguous procedure group call"
     }
   ]
 }
