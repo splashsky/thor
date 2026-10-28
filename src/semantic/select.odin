@@ -472,7 +472,20 @@ index_target :: proc(artifact: Artifact, side: Side) -> (Index_Target, Error) {
 	if canonical_error != .None {
 		return {}, canonical_error
 	}
-	info, info_error := type_info(artifact, canonical)
+	// Distinct arrays use their underlying shape for indexing.
+	unwrapped := canonical
+	for {
+		held, held_error := type_info(artifact, unwrapped)
+		if held_error != .None { return {}, held_error }
+		if held.kind != .Distinct { break }
+		unwrapped, held_error = type_identity(artifact, held.elem_a)
+		if held_error != .None { return {}, held_error }
+	}
+	resolved := canonical
+	unwrapped_info, unwrapped_error := type_info(artifact, unwrapped)
+	if unwrapped_error != .None { return {}, unwrapped_error }
+	if unwrapped_info.kind == .Array { resolved = unwrapped }
+	info, info_error := type_info(artifact, resolved)
 	if info_error != .None {
 		return {}, info_error
 	}

@@ -940,3 +940,8 @@ and remainder reject a constant zero divisor at the value span. Type values
 in compound assignment report the expression/type ambiguity. These checks
 borrow their inputs and diagnostic buffers, retain no values, and use the
 caller-supplied scratch allocator for temporary conversion work.
+
+Indexing a distinct fixed-array value follows distinct and alias bindings to
+the array shape for element types and bounds, while retaining the operand's
+nominal type for other checks. This traversal borrows the artifact and does
+not allocate or retain storage.
