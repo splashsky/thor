@@ -1006,8 +1006,9 @@ A group call may mark a bare compound argument with `is_composite` and its
 written spelling. For every concrete member, `composite_fits` must then have
 one entry per supplied argument; entries for other arguments are ignored.
 The caller checks each literal against that member's bound goal in isolation
-and supplies whether it succeeded. Binding and ordinary conversion failures
-rank first, then contextual success and ordinary conversion score. The selected
+and supplies whether it succeeded. Binding and hard conversion failures rank
+first, followed by contextual success, close conversion failures, and the
+ordinary conversion score. The selected
 member is returned to the caller, which must recheck its literals and publish
 their findings and values. Group diagnostics render the written literal as
 untyped. Missing outcome entries return Invalid_Value without a finding.

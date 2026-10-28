@@ -114,3 +114,31 @@ group_contextual_fit_precedes_successful_numeric_conversion_score :: proc(t: ^te
 	testing.expect_value(t, winner, b)
 	testing.expect_value(t, answer.type, boolean)
 }
+
+@(test)
+group_contextual_fit_precedes_close_boolean_conversion :: proc(t: ^testing.T) {
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	integer, _ := artifact_integer(artifact, true, 0)
+	boolean, _ := artifact_type(artifact, .Boolean)
+	array_int, _ := artifact_array(artifact, integer, 1)
+	array_bool, _ := artifact_array(artifact, boolean, 1)
+	a := call_proc(t, artifact, {"x", "y"}, {array_int, boolean}, {}, 0)
+	b := call_proc(t, artifact, {"x", "y"}, {array_bool, integer}, {}, 0)
+	fits_a := [?]bool{false, false}
+	fits_b := [?]bool{true, false}
+	members := [?]Call_Group_Member{
+		{proc_type = a, name = "a", signature = "proc(x: [1]int, y: bool)", composite_fits = fits_a[:]},
+		{proc_type = b, name = "b", signature = "proc(x: [1]bool, y: int)", composite_fits = fits_b[:]},
+	}
+	false_value := operator_bool_const(t, artifact, 0, false)
+	args := [?]Call_Argument{{is_composite = true, spelling = "{false}"}, {value = {constant = false_value}, spelling = "false"}}
+	messages: [8]diagnostic.Message
+	labels: [8]diagnostic.Label
+	text: [2048]u8
+	_, winner, _, count, err := check_call_group(artifact, "f", members[:], args[:], {}, {}, call_description(), context.allocator, messages[:], labels[:], text[:])
+	testing.expect_value(t, err, Error.None)
+	testing.expect_value(t, count, 1)
+	testing.expect_value(t, winner, b)
+	testing.expect_value(t, messages[0].message, "Cannot convert untyped value 'false' to 'int' from 'untyped bool' - Did you want '{}'?")
+}

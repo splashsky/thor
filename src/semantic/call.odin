@@ -529,18 +529,18 @@ check_call_group :: proc(artifact: Artifact, name: string, members: []Call_Group
 	return {}, members[best].proc_type, -1, drained(&state)
 }
 
-// Orders trial outcomes by ordinary hard and close failures, then
-// contextual literal failures, then the ordinary conversion score.
+// Orders trial outcomes by hard failures, contextual literal failures,
+// close failures, then the ordinary conversion score.
 @(private="package", require_results)
 compare_trials :: proc "contextless" (a, b: Match_Result) -> int {
 	if a.hard != b.hard {
 		return -1 if a.hard < b.hard else 1
 	}
-	if a.close != b.close {
-		return -1 if a.close < b.close else 1
-	}
 	if a.composite_failed != b.composite_failed {
 		return -1 if a.composite_failed < b.composite_failed else 1
+	}
+	if a.close != b.close {
+		return -1 if a.close < b.close else 1
 	}
 	if a.score != b.score {
 		return -1 if a.score < b.score else 1
@@ -554,7 +554,7 @@ compare_trials :: proc "contextless" (a, b: Match_Result) -> int {
 // goals, diagnosed with the legacy shape), and hard failures (every
 // other failed conversion). Clean means no failures of any kind;
 // groups eliminate blocked candidates first, then rank survivors by
-// (hard, close, contextual failures, score).
+// (hard, contextual failures, close, score).
 Match_Result :: struct {
 	composite_failed: int,
 	score:   int,
