@@ -1195,3 +1195,8 @@ Bare array and slice literals in typed declarations, identifier assignments,
 and return positions use the corresponding declared, target, or result type as
 the element-checking goal. Each value is checked with its own goal and retains
 no borrowed syntax or scratch after the call.
+
+For a known concrete procedure, positional and named bare array and slice
+arguments use their matched parameter types as goals. Named lookup stays within
+the procedure parameter scope; unresolved or polymorphic goals are not inferred
+from a guessed type. Arguments and scratch are borrowed only for the call.

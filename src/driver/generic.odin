@@ -981,7 +981,7 @@ check_group_call :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node
 			return {ok = false}
 		}
 	}
-	call_arguments, args_outcome := check_expand_call_args(state, nodes, arguments[:argument_count], scratch)
+	call_arguments, args_outcome := check_expand_call_args(state, nodes, arguments[:argument_count], 0, scratch)
 	defer if call_arguments != nil {
 		delete(call_arguments, state.allocator)
 	}
@@ -3238,10 +3238,17 @@ check_arg_addressable :: proc(state: ^Check_State, nodes: []syntax.Node, id: syn
 // the expanded list on the state allocator for the caller to
 // delete; anything unreadable skips the call silently.
 @(private="package")
-check_expand_call_args :: proc(state: ^Check_State, nodes: []syntax.Node, arguments: []syntax.Node_ID, scratch: mem.Allocator) -> (expanded: []semantic.Call_Argument, outcome: Call_Args_Outcome) {
+check_expand_call_args :: proc(state: ^Check_State, nodes: []syntax.Node, arguments: []syntax.Node_ID, known_proc: semantic.Type_ID, scratch: mem.Allocator) -> (expanded: []semantic.Call_Argument, outcome: Call_Args_Outcome) {
 	if len(arguments) > GENERIC_CALL_ARGS {
 		return nil, .Skipped
 	}
+	param_goals: [GENERIC_CALL_ARGS]semantic.Type_ID
+	param_count := 0
+	if known_proc != 0 {
+		filled, fill_error := semantic.proc_param_types(state.artifact, known_proc, param_goals[:])
+		if fill_error == .None && filled >= 0 && filled <= len(param_goals) { param_count = filled }
+	}
+	positional := 0
 	values: [GENERIC_CALL_ARGS]Check_Value
 	names: [GENERIC_CALL_ARGS]string
 	spellings: [GENERIC_CALL_ARGS]string
@@ -3255,7 +3262,16 @@ check_expand_call_args :: proc(state: ^Check_State, nodes: []syntax.Node, argume
 		if !generic_read_argument(state, nodes, arguments[i], &name, &target) {
 			return nil, .Skipped
 		}
-		value := check_eval(state, target, scratch)
+		goal: semantic.Type_ID
+		if len(name) == 0 {
+			if positional < param_count { goal = param_goals[positional] }
+		} else if known_proc != 0 {
+			parameter_type, found, param_error := semantic.proc_named_param_type(state.artifact, known_proc, name)
+			if param_error == .None && found { goal = parameter_type }
+		}
+		if goal != 0 && semantic.pattern_has_poly_var(state.artifact, goal, 0) { goal = 0 }
+		value := check_array_element_goal(state, nodes, target, goal, scratch)
+		if len(name) == 0 { positional += check_expansion_width(state, value) }
 		if value.deferred {
 			return nil, .Deferred
 		}
@@ -3800,7 +3816,7 @@ check_generic_call :: proc(state: ^Check_State, node: syntax.Node, id: syntax.No
 			return {ok = false}
 		}
 	}
-	call_arguments, args_outcome := check_expand_call_args(state, nodes, arguments[:argument_count], scratch)
+	call_arguments, args_outcome := check_expand_call_args(state, nodes, arguments[:argument_count], 0, scratch)
 	defer if call_arguments != nil {
 		delete(call_arguments, state.allocator)
 	}
@@ -3853,7 +3869,7 @@ check_direct_call :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Nod
 			return {ok = false}
 		}
 	}
-	call_arguments, args_outcome := check_expand_call_args(state, nodes, arguments[:argument_count], scratch)
+	call_arguments, args_outcome := check_expand_call_args(state, nodes, arguments[:argument_count], symbol_type, scratch)
 	defer if call_arguments != nil {
 		delete(call_arguments, state.allocator)
 	}
@@ -4677,7 +4693,7 @@ check_assertion_call :: proc(state: ^Check_State, node: syntax.Node, id: syntax.
 		if !check_report_assertion_arity(state, node.span, name, positionals) {
 			return {ok = false}
 		}
-		expanded, args_outcome := check_expand_call_args(state, nodes, arguments[:argument_count], scratch)
+		expanded, args_outcome := check_expand_call_args(state, nodes, arguments[:argument_count], 0, scratch)
 		defer if expanded != nil {
 			delete(expanded, state.allocator)
 		}
@@ -4690,7 +4706,7 @@ check_assertion_call :: proc(state: ^Check_State, node: syntax.Node, id: syntax.
 		}
 		return Check_Value{spelling = call_text, poisoned = true, ok = true}
 	}
-	expanded, args_outcome := check_expand_call_args(state, nodes, arguments[:argument_count], scratch)
+	expanded, args_outcome := check_expand_call_args(state, nodes, arguments[:argument_count], 0, scratch)
 	defer if expanded != nil {
 		delete(expanded, state.allocator)
 	}

@@ -221,6 +221,25 @@ proc_param_types :: proc(artifact: Artifact, callee: Type_ID, out: []Type_ID) ->
 	return count, .None
 }
 
+// Looks up a named parameter only in the procedure's parameter scope.
+@(require_results)
+proc_named_param_type :: proc(artifact: Artifact, callee: Type_ID, name: string) -> (Type_ID, bool, Error) {
+	canonical, canonical_error := type_identity(artifact, callee)
+	if canonical_error != .None { return 0, false, canonical_error }
+	info, info_error := type_info(artifact, canonical)
+	if info_error != .None { return 0, false, info_error }
+	if info.kind != .Proc { return 0, false, .Invalid_Kind }
+	data, data_error := artifact_data(artifact)
+	if data_error != .None { return 0, false, data_error }
+	if len(name) == 0 || name == "_" { return 0, false, .None }
+	for symbol in data.symbols {
+		if symbol.scope != info.params || member_name(data, symbol) != name { continue }
+		if symbol.type == 0 { return 0, false, .Dangling_Reference }
+		return symbol.type, true, .None
+	}
+	return 0, false, .None
+}
+
 // Fills one procedure type's result types in symbol order for
 // drivers expanding multi-result calls. Overfull buffers and
 // untyped members fail; non-procedure types fail.

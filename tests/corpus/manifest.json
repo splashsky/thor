@@ -36639,6 +36639,156 @@
       "flags": [
         "-json-errors"
       ]
+    },
+    {
+      "id": "bare_call_array_bad",
+      "category": "call_checking",
+      "path": "cases/bare_call_array_bad",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value"
+    },
+    {
+      "id": "bare_call_array_named_bad",
+      "category": "call_checking",
+      "path": "cases/bare_call_array_named_bad",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value"
+    },
+    {
+      "id": "bare_call_array_named_reordered",
+      "category": "call_checking",
+      "path": "cases/bare_call_array_named_reordered",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "bare_call_array_named_reordered_bad",
+      "category": "call_checking",
+      "path": "cases/bare_call_array_named_reordered_bad",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert"
+    },
+    {
+      "id": "bare_call_array_short",
+      "category": "call_checking",
+      "path": "cases/bare_call_array_short",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected 3 values"
+    },
+    {
+      "id": "bare_call_array_slice_bad",
+      "category": "call_checking",
+      "path": "cases/bare_call_array_slice_bad",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value"
+    },
+    {
+      "id": "bare_call_array_duplicate",
+      "category": "call_checking",
+      "path": "cases/bare_call_array_duplicate",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Duplicate parameter"
+    },
+    {
+      "id": "bare_call_array_nested",
+      "category": "call_checking",
+      "path": "cases/bare_call_array_nested",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value"
+    },
+    {
+      "id": "bare_call_array_distinct",
+      "category": "call_checking",
+      "path": "cases/bare_call_array_distinct",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value"
+    },
+    {
+      "id": "bare_call_array_nil",
+      "category": "call_checking",
+      "path": "cases/bare_call_array_nil",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "bare_call_array_good",
+      "category": "call_checking",
+      "path": "cases/bare_call_array_good",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "bare_call_array_after_multi_bad",
+      "category": "call_checking",
+      "path": "cases/bare_call_array_after_multi_bad",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value"
+    },
+    {
+      "id": "bare_call_array_after_multi_good",
+      "category": "call_checking",
+      "path": "cases/bare_call_array_after_multi_good",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "bare_call_array_named_default",
+      "category": "call_checking",
+      "path": "cases/bare_call_array_named_default",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value"
     }
   ]
 }

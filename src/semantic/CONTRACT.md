@@ -983,3 +983,8 @@ These checks borrow operands and diagnostic buffers for the call.
 checks it against the parameter type using the normal nil conversion rules;
 its spelling and span are borrowed for the call and retained only through the
 caller diagnostic buffers.
+
+`proc_named_param_type` looks up a nonblank parameter name only within the
+procedure parameter scope and returns its type and whether it was found. It
+borrows the name, allocates and retains nothing, and reports invalid handles,
+non-procedure types, or dangling parameter types. Results are deterministic.

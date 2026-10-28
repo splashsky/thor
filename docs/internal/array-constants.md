@@ -47,3 +47,7 @@ remain separate work.
 Bare array and slice literals also check in typed file and local declarations,
 identifier assignments, and return positions. Other assignment targets and
 call-argument contexts remain separate work.
+
+Bare array and slice call arguments now use known direct procedure parameter
+types, including reordered named arguments. Overload selection and unknown
+parameter diagnostics for bare literals remain open.
