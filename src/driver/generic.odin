@@ -1706,7 +1706,7 @@ recovery_type_append :: proc(state: ^Check_State, nodes: []syntax.Node, id: synt
 			#partial switch node.kind {
 			case .Identifier_Expression, .Pointer_Type, .Multi_Pointer_Type, .Slice_Type, .Array_Type, .Parenthesized_Expression, .Procedure_Type: eligible = true
 			}
-			if !eligible || check_defer_name(state, "", resolved.missing_name) { return false }
+			if !eligible || (check_defer_name(state, "", resolved.missing_name) && !recovery_failed_symbol(state, resolved.missing_name)) { return false }
 			known := false
 			for prior in extra^ { if prior.missing_span == resolved.missing_span { known = true; break } }
 			if !known && append(extra, resolved) != 1 { state.error = .Capacity; return false }
@@ -1873,6 +1873,19 @@ check_any_int_unresolved :: proc(state: ^Check_State, param: Sig_Param, nodes: [
 	return true
 }
 
+// A declaration that settled without a type has a distinct type-use finding.
+@(private="package")
+recovery_failed_symbol :: proc(state: ^Check_State, name: string) -> bool {
+	symbol, lookup_error := semantic.lookup_name(state.artifact, state.scope, name)
+	if lookup_error != .None || symbol == 0 { return false }
+	type, type_error := semantic.symbol_type(state.artifact, symbol)
+	if type_error != .None || type != 0 { return false }
+	for recorded, index in state.symbols {
+		if recorded == symbol { return state.done[index] }
+	}
+	return false
+}
+
 // Reports one unresolved signature member once at its original span.
 @(private="package", require_results)
 recovery_report_missing :: proc(state: ^Check_State, nodes: []syntax.Node, proc_type: syntax.Node_ID, resolved: Resolve_Result) -> bool {
@@ -1895,6 +1908,16 @@ recovery_report_missing :: proc(state: ^Check_State, nodes: []syntax.Node, proc_
 	if lookup_error != .None && lookup_error != .Unresolved { state.error = .Artifact_Failure; return false }
 	if symbol == 0 { return check_proc_report_undeclared(state, state.scope, resolved.missing_name, resolved.missing_span) }
 	for i in 0..<state.msg_used { if state.messages[i].code == "SEM025" && state.messages[i].primary == resolved.missing_span { return true } }
+	if recovery_failed_symbol(state, resolved.missing_name) {
+		for node in nodes {
+			if node.kind != .Identifier_Expression || node.span != resolved.missing_span { continue }
+			parent, parent_ok := check_at(nodes, node.parent)
+			if parent_ok && parent.kind == .Pointer_Type { return true }
+			break
+		}
+		found, err := semantic.check_failed_type_name(resolved.missing_name, resolved.missing_span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		return check_reported(state, found, err)
+	}
 	found, err := semantic.check_parameter_value_type(resolved.missing_name, resolved.missing_span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
 	return check_reported(state, found, err)
 }

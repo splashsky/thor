@@ -48,3 +48,13 @@ check_invalid_map_key :: proc(spelling: string, span: source.Span, messages: []d
 	append_message(&state, diagnostic.Message{"SEM037", .Error, span, message, nil, nil, "Use a comparable key type."})
 	return drained(&state)
 }
+
+// Reports a type name whose declaration has already failed.
+@(require_results)
+check_failed_type_name :: proc(name: string, span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	message, ok := compose_message(&state, "'", name, "' is not a type")
+	if !ok { return 0, .Exhausted }
+	append_message(&state, diagnostic.Message{"SEM025", .Error, span, message, nil, nil, "Use a type name."})
+	return drained(&state)
+}

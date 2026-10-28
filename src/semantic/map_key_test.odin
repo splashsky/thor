@@ -46,3 +46,18 @@ map_keys_check_recursive_value_components :: proc(t: ^testing.T) {
 	_, exhausted := check_invalid_map_key("any", span, messages[:0], labels[:], text[:])
 	testing.expect_value(t, exhausted, Error.Exhausted)
 }
+
+@(test)
+failed_type_name_reports_span_and_buffer_exhaustion :: proc(t: ^testing.T) {
+	messages: [1]diagnostic.Message
+	labels: [1]diagnostic.Label
+	text: [128]u8
+	span := source.Span{1, 4, 7}
+	found, err := check_failed_type_name("Key", span, messages[:], labels[:], text[:])
+	testing.expect_value(t, err, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, messages[0].message, "'Key' is not a type")
+	testing.expect_value(t, messages[0].primary, span)
+	_, exhausted := check_failed_type_name("Key", span, messages[:0], labels[:], text[:])
+	testing.expect_value(t, exhausted, Error.Exhausted)
+}

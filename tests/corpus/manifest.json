@@ -34506,6 +34506,237 @@
       "flags": [
         "-json-errors"
       ]
+    },
+    {
+      "id": "map_failed_key_alias",
+      "category": "type_checking",
+      "path": "cases/map_failed_key_alias",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'Key' is not a type"
+    },
+    {
+      "id": "map_failed_key_variable",
+      "category": "type_checking",
+      "path": "cases/map_failed_key_variable",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'Key' is not a type"
+    },
+    {
+      "id": "map_failed_key_parameter",
+      "category": "type_checking",
+      "path": "cases/map_failed_key_parameter",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'Key' is not a type"
+    },
+    {
+      "id": "map_failed_key_local",
+      "category": "type_checking",
+      "path": "cases/map_failed_key_local",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'Key' is not a type"
+    },
+    {
+      "id": "map_failed_key_valid_value",
+      "category": "type_checking",
+      "path": "cases/map_failed_key_valid_value",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'Key' is not a type"
+    },
+    {
+      "id": "map_failed_key_pointer",
+      "category": "type_checking",
+      "path": "cases/map_failed_key_pointer",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Undeclared name: Missing"
+    },
+    {
+      "id": "map_failed_key_array",
+      "category": "type_checking",
+      "path": "cases/map_failed_key_array",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'Key' is not a type"
+    },
+    {
+      "id": "map_failed_key_slice",
+      "category": "type_checking",
+      "path": "cases/map_failed_key_slice",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'Key' is not a type"
+    },
+    {
+      "id": "map_failed_key_multi_pointer",
+      "category": "type_checking",
+      "path": "cases/map_failed_key_multi_pointer",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'Key' is not a type"
+    },
+    {
+      "id": "map_failed_key_dynamic",
+      "category": "type_checking",
+      "path": "cases/map_failed_key_dynamic",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'Key' is not a type"
+    },
+    {
+      "id": "map_failed_key_repeated",
+      "category": "type_checking",
+      "path": "cases/map_failed_key_repeated",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'Key' is not a type"
+    },
+    {
+      "id": "map_failed_value",
+      "category": "type_checking",
+      "path": "cases/map_failed_value",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'Key' is not a type"
+    },
+    {
+      "id": "map_failed_value_pointer",
+      "category": "type_checking",
+      "path": "cases/map_failed_value_pointer",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Undeclared name: Missing"
+    },
+    {
+      "id": "map_failed_key_slice_pointer",
+      "category": "type_checking",
+      "path": "cases/map_failed_key_slice_pointer",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Invalid type of a key for a map"
+    },
+    {
+      "id": "map_failed_key_other",
+      "category": "type_checking",
+      "path": "cases/map_failed_key_other",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'Key' is not a type"
+    },
+    {
+      "id": "map_failed_key_value_name",
+      "category": "type_checking",
+      "path": "cases/map_failed_key_value_name",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "used as a type when not a type"
+    },
+    {
+      "id": "map_failed_dynamic_unknown",
+      "category": "type_checking",
+      "path": "cases/map_failed_dynamic_unknown",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Undeclared name: Unknown"
+    },
+    {
+      "id": "map_failed_any_int",
+      "category": "type_checking",
+      "path": "cases/map_failed_any_int",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "map_failed_any_int_pointer",
+      "category": "type_checking",
+      "path": "cases/map_failed_any_int_pointer",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "map_failed_any_int_slice",
+      "category": "type_checking",
+      "path": "cases/map_failed_any_int_slice",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "map_failed_any_int_repeated",
+      "category": "type_checking",
+      "path": "cases/map_failed_any_int_repeated",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
     }
   ]
 }

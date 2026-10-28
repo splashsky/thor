@@ -904,3 +904,8 @@ and performs no I/O.
 the supplied key spelling. It borrows its inputs and diagnostic buffers for
 one call, copies the spelling into the text buffer, retains and allocates
 nothing, and reports ordinary buffer exhaustion.
+
+`check_failed_type_name` reports a type use whose declaration has already
+failed at the caller-supplied span. It borrows the name and diagnostic buffers
+for one call, copies the name into the text buffer, allocates and retains
+nothing, and reports ordinary buffer exhaustion.

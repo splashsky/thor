@@ -1136,3 +1136,8 @@ retry through the declaration fixpoint; body annotations and local aliases
 defer their containing body. A final settling pass permits remaining source
 findings when no declaration advances. The walk borrows syntax and artifact
 values and uses caller-local scratch; it retains no type-node storage.
+
+Map recovery distinguishes a settled declaration with no type from a value
+used as a type. It reports the former at its type-use span, except for the
+immediate target of a pointer, and preserves the declaration's own finding.
+Recovery borrows the artifact and syntax for the call and retains no storage.

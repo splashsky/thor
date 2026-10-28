@@ -916,7 +916,11 @@ check_unresolved_map_part :: proc(state: ^Check_State, nodes: []syntax.Node, id:
 	scratch := mem.dynamic_arena_allocator(&arena)
 	resolved, err := resolve_type(state.artifact, state.scope, state.snapshot, nodes, id, state.description, scratch)
 	if err == .Artifact_Failure { state.error = .Artifact_Failure; return }
-	if err != .Undeclared_Name || check_defer_name(state, "", resolved.missing_name) { return }
+	if err == .Unsupported_Shape {
+		if missing, found := recovery_find_missing(state, nodes, id, 0); found { resolved, err = missing, .Undeclared_Name }
+		if state.error != .None { return }
+	}
+	if err != .Undeclared_Name || (check_defer_name(state, "", resolved.missing_name) && !recovery_failed_symbol(state, resolved.missing_name)) { return }
 	extra := make([dynamic]Resolve_Result, 0, 4, scratch)
 	if extra == nil { state.error = .Capacity; return }
 	defer delete(extra)
@@ -976,6 +980,10 @@ check_pending_map_key :: proc(state: ^Check_State, scope: semantic.Scope_ID, nod
 			if check_children(nodes, kids[i], key[:]) != 1 { break }
 			resolved, err := resolve_type(state.artifact, scope, state.snapshot, nodes, key[0], state.description, scratch)
 			if err == .Artifact_Failure { state.error = .Artifact_Failure; return false }
+			if err == .Unsupported_Shape {
+				if missing, found := recovery_find_missing(state, nodes, key[0], 0); found { resolved, err = missing, .Undeclared_Name }
+				if state.error != .None { return false }
+			}
 			if err == .Undeclared_Name && resolved.missing_name != self {
 				symbol, lookup_error := semantic.lookup_name(state.artifact, scope, resolved.missing_name)
 				if lookup_error == .None && symbol != 0 {
@@ -1076,7 +1084,7 @@ check_type_conventions_depth :: proc(state: ^Check_State, nodes: []syntax.Node, 
 						_ = check_by_ptr_type(state, parameter, nodes, resolved.pattern)
 						_ = check_no_capture_type(state, parameter, nodes, resolved.pattern)
 						_ = check_any_int_type(state, parameter, nodes, resolved.pattern, 0, state.allocator)
-					} else if resolve_error == .Undeclared_Name && parameter.any_int && type_ok && !check_defer_name(state, "", resolved.missing_name) {
+					} else if resolve_error == .Undeclared_Name && parameter.any_int && type_ok && (!check_defer_name(state, "", resolved.missing_name) || recovery_failed_symbol(state, resolved.missing_name)) {
 						if !check_any_int_unresolved(state, parameter, nodes, parent.parent, resolved) { return false }
 					} else if resolve_error == .Artifact_Failure { state.error = .Artifact_Failure; return false }
 				}
