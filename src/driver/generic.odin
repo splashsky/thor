@@ -1640,6 +1640,52 @@ recovery_count :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax.Nod
 	return count, true
 }
 
+// Checks a map key whose type may contain an unresolved element. A bare
+// invalid key is rejected; an invalid element inside an array is retained.
+@(private="package", require_results)
+recovery_map_key :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax.Node_ID, scratch: mem.Allocator, embedded: bool, depth: int) -> (valid, known: bool) {
+	if depth > 32 { return false, false }
+	node, ok := check_at(nodes, id)
+	if !ok { return false, false }
+	resolved, err := resolve_type(state.artifact, state.scope, state.snapshot, nodes, id, state.description, scratch)
+	if err == .None && resolved.pattern != 0 && resolved.spec == 0 {
+		allowed, key_error := semantic.is_map_key_type(state.artifact, resolved.pattern)
+		if key_error == .None { return allowed, true }
+		return false, false
+	}
+	if err == .Artifact_Failure { state.error = .Artifact_Failure; return false, false }
+	#partial switch node.kind {
+	case .Identifier_Expression: return embedded, true
+	case .Pointer_Type, .Multi_Pointer_Type, .Procedure_Type: return true, true
+	case .Slice_Type, .Dynamic_Array_Type, .Map_Type: return false, true
+	case .Array_Type, .Parenthesized_Expression, .Type_Region:
+		kids: [8]syntax.Node_ID
+		count := check_children(nodes, id, kids[:])
+		if count < 0 { return false, false }
+		element: syntax.Node_ID
+		for i in 0..<count {
+			child, child_ok := check_at(nodes, kids[i])
+			if !child_ok { return false, false }
+			if child.kind == .Operator || child.kind == .Type_Parameters { continue }
+			if element != 0 { return false, false }
+			element = kids[i]
+		}
+		if element == 0 { return false, false }
+		return recovery_map_key(state, nodes, element, scratch, embedded || node.kind == .Array_Type, depth + 1)
+	case: return false, false
+	}
+}
+
+// Reports a map-key finding only once across repeated signature walks.
+@(private="package", require_results)
+recovery_report_map_key :: proc(state: ^Check_State, spelling: string, span: source.Span) -> bool {
+	for i in 0..<state.msg_used {
+		if state.messages[i].code == "SEM037" && state.messages[i].primary == span { return true }
+	}
+	found, err := semantic.check_invalid_map_key(spelling, span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	return check_reported(state, found, err)
+}
+
 // Builds the reference type spelling around one unresolved type name.
 // Other parts must resolve independently; unrenderable shapes fail closed.
 @(private="package", require_results)
@@ -1711,11 +1757,22 @@ recovery_type_append :: proc(state: ^Check_State, nodes: []syntax.Node, id: synt
 	case .Map_Type:
 		key: [2]syntax.Node_ID
 		if parameters == 0 || check_children(nodes, parameters, key[:]) != 1 { return false }
-		if !recovery_append(out, used, "map[") || !recovery_type_append(state, nodes, key[0], missing, out, used, scratch, extra, false, depth + 1) || !recovery_append(out, used, "]") { return false }
+		if !recovery_append(out, used, "map[") { return false }
+		key_start := used^
+		if !recovery_type_append(state, nodes, key[0], missing, out, used, scratch, extra, !allow_more, depth + 1) { return false }
+		key_end := used^
+		if !recovery_append(out, used, "]") { return false }
+		if !allow_more {
+			valid, known := recovery_map_key(state, nodes, key[0], scratch, false, 0)
+			if state.error != .None { return false }
+			if known && !valid && !recovery_report_map_key(state, string(out[key_start:key_end]), node.span) { return false }
+		}
 	case:
 		return false
 	}
-	return recovery_type_append(state, nodes, element, missing, out, used, scratch, extra, allow_more && node.kind != .Map_Type, depth + 1)
+	child_allow_more := allow_more
+	if node.kind == .Map_Type { child_allow_more = !allow_more }
+	return recovery_type_append(state, nodes, element, missing, out, used, scratch, extra, child_allow_more, depth + 1)
 }
 
 // Renders a procedure type with one unresolved signature member.

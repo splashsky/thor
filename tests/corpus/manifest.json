@@ -33787,6 +33787,204 @@
         "-json-errors"
       ],
       "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_map_multi_direct",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_map_multi_direct",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_map_missing_key",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_map_missing_key",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_map_missing_value",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_map_missing_value",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_map_multi_pointer",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_map_multi_pointer",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_map_multi_multi_pointer",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_map_multi_multi_pointer",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_map_multi_array",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_map_multi_array",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_map_multi_slice",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_map_multi_slice",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_map_any_key",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_map_any_key",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_map_slice_key",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_map_slice_key",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_map_array_key",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_map_array_key",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_map_array_any_key",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_map_array_any_key",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_map_struct_key",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_map_struct_key",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_map_struct_bad_key",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_map_struct_bad_key",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_map_union_key",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_map_union_key",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_map_union_bad_key",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_map_union_bad_key",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_map_proc_key",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_map_proc_key",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_map_pointer_slice_key",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_map_pointer_slice_key",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_map_value_name",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_map_value_name",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
     }
   ]
 }

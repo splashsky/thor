@@ -53,3 +53,11 @@ shapes, shared names, and normalized calling conventions. Defaults, generic
 inner signatures, and multiple unresolved names within non-procedure
 composites remain open. Multiple missing procedure members now retain their
 individual name findings, including nested pointers, slices, and arrays.
+
+Standalone maps now recover unresolved key and value names together and check
+resolved or structurally recoverable keys before reporting those names. The
+focused corpus covers direct, pointer, array, slice, struct, union, and
+procedure keys. Maps nested in maps or procedure signatures have additional
+reference recovery behavior that remains open, as do unresolved names inside
+composite struct and union keys. Anonymous struct key spelling also depends
+on type-rendering work outside the committed frontend.

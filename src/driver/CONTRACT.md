@@ -1108,3 +1108,10 @@ allocation failures propagate as capacity errors.
 A recovered implicit `context` type use follows the innermost enclosing
 procedure convention. Repeated context findings at the same span retain the
 first context finding, so separate signature walks do not duplicate it.
+
+For an unresolved standalone map in an `#any_int` parameter, recovery renders
+the key and value and retains their distinct name findings in source order.
+It checks a recoverable key's eligibility and reports an invalid key at the
+whole-map span before the name findings. Recovery borrows syntax and artifact
+values for the call and owns temporary spellings and name lists in caller-local
+scratch; allocation failures propagate as capacity errors.

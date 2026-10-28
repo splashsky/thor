@@ -892,3 +892,15 @@ performs no I/O.
 the supplied span, appending a caller-supplied expression spelling when
 nonempty. It borrows the spelling and diagnostic buffers for the call,
 retains and allocates nothing, and returns ordinary buffer errors.
+
+`is_map_key_type` borrows an artifact and a type handle for one call. It
+resolves aliases and checks distinct types, arrays, structs, and
+unions recursively; pointers and procedures terminate the check. It returns
+false for `any`, slices, and maps, and an error for invalid handles or types
+and for nesting beyond the recursion limit. It allocates and retains nothing
+and performs no I/O.
+
+`check_invalid_map_key` appends SEM037 at the supplied whole-map span using
+the supplied key spelling. It borrows its inputs and diagnostic buffers for
+one call, copies the spelling into the text buffer, retains and allocates
+nothing, and reports ordinary buffer exhaustion.
