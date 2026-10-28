@@ -1051,3 +1051,11 @@ parameter type contains polymorphic variables and checks it at specialization.
 Concrete parameter types report at declaration, with `#no_alias` and `#by_ptr`
 violations taking precedence on the same parameter. Body checking continues
 after the finding and later prefixes on shared names retain their existing role.
+
+Parameter resolution validates a leading `#any_int` against integer and enum
+parameter types and records it on the procedure type's parameter symbols.
+Polymorphic parameter patterns report at declaration, including constrained
+patterns. The driver preserves the policy for generic call checking and
+procedure-valued variables; a later prefix on a shared name does not set it.
+Earlier no-alias, by-pointer, and no-capture findings keep precedence on the
+same parameter. The normal type resolver and diagnostic lifetimes apply.

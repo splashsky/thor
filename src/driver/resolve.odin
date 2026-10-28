@@ -599,6 +599,7 @@ resolve_proc_param :: proc(resolver: ^Resolver, id: syntax.Node_ID, out_param: ^
 			out_param.no_alias = prefixes.no_alias
 			out_param.by_ptr = prefixes.by_ptr
 			out_param.no_capture = prefixes.no_capture
+			out_param.any_int = prefixes.any_int
 		case .Name_List:
 			name_kids: [34]syntax.Node_ID
 			name_count := 0
@@ -855,6 +856,13 @@ resolve_proc_type :: proc(resolver: ^Resolver, id: syntax.Node_ID, depth: int) -
 			if symbol_error != .None || made == 0 {
 				resolver.error = .Artifact_Failure
 				return 0, 0
+			}
+			if info.params[i].any_int {
+				valid, valid_error := semantic.is_any_int_parameter_type(resolver.artifact, patterns[i])
+				if valid_error != .None { resolver.error = .Artifact_Failure; return 0, 0 }
+				if valid {
+					if mark_error := semantic.artifact_mark_parameter_any_int(resolver.artifact, made); mark_error != .None { resolver.error = .Artifact_Failure; return 0, 0 }
+				}
 			}
 			if info.params[i].no_capture && semantic.pattern_has_poly_var(resolver.artifact, patterns[i], 0) {
 				if mark_error := semantic.artifact_mark_parameter_no_capture(resolver.artifact, made); mark_error != .None { resolver.error = .Artifact_Failure; return 0, 0 }

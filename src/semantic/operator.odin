@@ -1513,7 +1513,15 @@ render_member_depth :: proc(artifact: Artifact, id: Type_ID, description: target
 		return render_member_nominal(artifact, canonical, scratch)
 	case .Union:
 		return render_member_union(artifact, info, description, scratch, depth)
-	case .Invalid, .Void, .Alias, .Poly, .Bit_Set:
+	case .Poly:
+		name, name_error := poly_name(artifact, canonical)
+		if name_error != .None { return "", false }
+		out := make([]u8, len(name) + 1, scratch)
+		if out == nil { return "", false }
+		out[0] = '$'
+		copy(out[1:], name)
+		return string(out), true
+	case .Invalid, .Void, .Alias, .Bit_Set:
 		return "", false
 	}
 	return "", false

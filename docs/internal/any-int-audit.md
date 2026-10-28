@@ -1,0 +1,34 @@
+# `#any_int` parameter investigation
+
+The configured reference reported `dev-2026-10-nightly:84bc3fc`, binary
+SHA-256 `19e23dbe5153cbb317e3efdac1a43951a524e775ac9054dcb937fec48b8f2d5b`.
+Probes use `odin check <file> -file -no-entry-point`, with a `package probe`
+header. The raw local probe sources are under `build/prefix-probe/`.
+
+Parameter types `int`, `uintptr`, an enum, and a distinct enum are accepted;
+`string`, pointer, array, bit set, `typeid`, and `$T` are rejected at the
+first parameter name with `A parameter with '#any_int' must be an integer,
+got ...`. A later prefix on a shared binding is ignored. Duplicate prefixes
+are a syntax error. A `#by_ptr` violation wins over the integer diagnostic on
+a pointer, and a `#no_alias` violation wins on a string.
+
+For `f :: proc(#any_int x: int) {}`, typed `u8`, distinct integer, and enum
+arguments are accepted. Typed floating arguments fail the usual conversion;
+untyped fractional values produce truncation and out-of-range untyped integers
+produce the ordinary bound diagnostic. A defaulted integer argument may be
+omitted. An enum parameter accepts the prefix, but ordinary conversions still
+apply: arguments of `int`, a different enum, and an untyped integer are all
+rejected. Thus declaration eligibility and call conversion are distinct rules.
+Procedure types differing only in this prefix remain assignable. An exact
+integer overload and an `#any_int` overload can coexist and accept a matching
+integer argument; the exact integer overload wins; two different `#any_int` overloads are ambiguous for a third integer type.
+
+The semantic artifact records the validated policy, including through generic
+call checking and procedure values. The focused corpus checks declarations,
+argument conversion, prefix precedence, diagnostics, and overload selection.
+
+A procedure value retains the policy declared on its static procedure type:
+assigning an ordinary procedure to an `#any_int`-annotated procedure type
+permits a `u8` argument; assigning an annotated procedure to an ordinary
+procedure type rejects the same argument. This must be carried by parameter
+symbols in procedure types, not by the initializer's declaration.

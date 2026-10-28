@@ -842,3 +842,20 @@ nothing. `artifact_mark_parameter_any_int` records that validated policy on a
 variable symbol. The artifact owns the flag, `symbol_info` returns it, and
 publication makes it immutable; changing its type or kind cannot invalidate
 the recorded policy. Both procedures use the ordinary artifact error rules.
+
+For a bound `#any_int` parameter with an integer goal, call matching accepts
+other typed integer and enum arguments, ranking them behind exact matches.
+Untyped values still undergo ordinary representability checks; enum goals
+retain ordinary argument conversion. The policy follows the parameter symbol
+in the called procedure type and applies equally during overload trials.
+
+`check_any_int_parameter` checks one artifact-owned type at the supplied
+source span. It emits SEM017 for a non-integer type, rendering the resolved type and an optional specialization. It borrows the
+artifact, target, diagnostic
+buffers and scratch allocator for the call; diagnostics live in the supplied
+buffers. Invalid types and exhausted buffers return the ordinary errors.
+`Poly_Param.any_int` carries the same argument policy through generic
+inference; callers supply it for each declared parameter.
+
+`render_member_type` renders polymorphic variables with their `$` prefix,
+including when nested in a composite type.

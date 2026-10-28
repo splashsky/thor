@@ -356,3 +356,26 @@ is_any_int_parameter_type :: proc(artifact: Artifact, parameter: Type_ID) -> (bo
 	if info_error != .None { return false, info_error }
 	return info.kind == .Integer || info.kind == .Enum, .None
 }
+
+// Checks one resolved #any_int parameter and reports its rendered type.
+@(require_results)
+check_any_int_parameter :: proc(artifact: Artifact, parameter, specialization: Type_ID, span: source.Span, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	if specialization != 0 {
+		if _, spec_error := type_info(artifact, specialization); spec_error != .None { return 0, spec_error }
+	}
+	valid, type_error := is_any_int_parameter_type(artifact, parameter)
+	if type_error != .None { return 0, type_error }
+	if valid { return 0, .None }
+	spelling := cast_goal_spelling(artifact, parameter, description, scratch)
+	if specialization != 0 {
+		specialized := cast_goal_spelling(artifact, specialization, description, scratch)
+		combined, combined_ok := compose_message(&state, spelling, "/", specialized)
+		if !combined_ok { return 0, .Exhausted }
+		spelling = combined
+	}
+	message, message_ok := compose_message(&state, "A parameter with '#any_int' must be an integer, got ", spelling, "")
+	if !message_ok { return 0, .Exhausted }
+	append_message(&state, diagnostic.Message{"SEM017", .Error, span, message, nil, nil, "Use an integer parameter type or remove the prefix."})
+	return drained(&state)
+}

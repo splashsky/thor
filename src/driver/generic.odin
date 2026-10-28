@@ -1287,6 +1287,7 @@ Sig_Param :: struct {
 	no_alias:   bool,
 	by_ptr:     bool,
 	no_capture: bool,
+	any_int:    bool,
 }
 
 // Maximum binding names expanded from one shared declaration.
@@ -1295,7 +1296,7 @@ GENERIC_PARAM_NAMES :: 16
 
 // Reads the supported parameter policies in source order.
 @(private="package")
-Signature_Prefixes :: struct { no_alias, by_ptr, no_capture: bool }
+Signature_Prefixes :: struct { no_alias, by_ptr, no_capture, any_int: bool }
 
 @(private="package", require_results)
 signature_parameter_prefixes :: proc(nodes: []syntax.Node, source_text: string, id: syntax.Node_ID) -> (prefixes: Signature_Prefixes, ok: bool) {
@@ -1311,6 +1312,7 @@ signature_parameter_prefixes :: proc(nodes: []syntax.Node, source_text: string, 
 		case "no_alias": prefixes.no_alias = true
 		case "by_ptr": prefixes.by_ptr = true
 		case "no_capture": prefixes.no_capture = true
+		case "any_int": prefixes.any_int = true
 		case: return {}, false
 		}
 	}
@@ -1446,6 +1448,20 @@ check_no_capture_type :: proc(state: ^Check_State, param: Sig_Param, nodes: []sy
 	return found == 0
 }
 
+@(private="package", require_results)
+check_any_int_type :: proc(state: ^Check_State, param: Sig_Param, nodes: []syntax.Node, typ, specialization: semantic.Type_ID, scratch: mem.Allocator) -> bool {
+	if !param.any_int { return true }
+	span, ok := signature_parameter_span(state, param, nodes)
+	if !ok || by_ptr_already_reported(state, span) || no_alias_already_reported(state, span) || no_capture_already_reported(state, span) { return false }
+	for i in 0..<state.msg_used {
+		message := state.messages[i]
+		if message.code == "SEM017" && message.primary == span && len(message.message) >= 52 && message.message[:52] == "A parameter with '#any_int' must be an integer, got " { return false }
+	}
+	found, err := semantic.check_any_int_parameter(state.artifact, typ, specialization, span, state.description, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	if !check_reported(state, found, err) { return false }
+	return found == 0
+}
+
 // Reads one parameter or result declaration's names, type, and
 // default nodes. Operators must read `:` or `: =` in order; bare
 // `=` never declares. Anything else fails closed for generics.
@@ -1477,6 +1493,7 @@ generic_read_param :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax
 			out_param.no_alias = prefixes.no_alias
 			out_param.by_ptr = prefixes.by_ptr
 			out_param.no_capture = prefixes.no_capture
+			out_param.any_int = prefixes.any_int
 		case .Name_List:
 			name_kids: [34]syntax.Node_ID
 			name_count := check_children(nodes, kids[i], name_kids[:])
@@ -1953,7 +1970,7 @@ generic_record_length :: proc(state: ^Check_State, sig_scope: semantic.Scope_ID,
 // minted variables. Undeclared names report at their span;
 // specializations and other failures end silently.
 @(private="package")
-generic_resolve_part :: proc(state: ^Check_State, scope: semantic.Scope_ID, nodes: []syntax.Node, root: syntax.Node_ID, minted: ^[dynamic]semantic.Type_ID, scratch: mem.Allocator) -> (resolved: Resolve_Result, outcome: Resolve_Outcome) {
+generic_resolve_part :: proc(state: ^Check_State, scope: semantic.Scope_ID, nodes: []syntax.Node, root: syntax.Node_ID, minted: ^[dynamic]semantic.Type_ID, scratch: mem.Allocator, allow_specialized := false) -> (resolved: Resolve_Result, outcome: Resolve_Outcome) {
 	check_type_conventions(state, nodes, root)
 	pattern, resolve_error := resolve_pattern(state.artifact, scope, state.snapshot, nodes, root, minted, state.description, scratch)
 	if resolve_error == .Undeclared_Name {
@@ -1965,7 +1982,7 @@ generic_resolve_part :: proc(state: ^Check_State, scope: semantic.Scope_ID, node
 	if resolve_error != .None {
 		return {}, .Failed
 	}
-	if pattern.spec != 0 {
+	if pattern.spec != 0 && !allow_specialized {
 		return {}, .Failed
 	}
 	return pattern, .Resolved
@@ -2186,7 +2203,7 @@ generic_declare :: proc(state: ^Check_State, index: int, root: syntax.Node_ID, s
 					continue
 				}
 			}
-			resolved, outcome := generic_resolve_part(state, sig_scope, nodes, info.params[i].types, &minted, scratch)
+			resolved, outcome := generic_resolve_part(state, sig_scope, nodes, info.params[i].types, &minted, scratch, info.params[i].any_int)
 			if outcome == .Reported {
 				return true, .Checked
 			}
@@ -2203,6 +2220,10 @@ generic_declare :: proc(state: ^Check_State, index: int, root: syntax.Node_ID, s
 				invalid_no_alias = true
 			}
 			if info.params[i].no_capture && !check_no_capture_type(state, info.params[i], nodes, resolved.pattern) {
+				if state.error != .None { return true, .Skipped }
+				invalid_no_alias = true
+			}
+			if info.params[i].any_int && !check_any_int_type(state, info.params[i], nodes, resolved.pattern, resolved.spec, scratch) {
 				if state.error != .None { return true, .Skipped }
 				invalid_no_alias = true
 			}
@@ -2345,6 +2366,12 @@ generic_declare :: proc(state: ^Check_State, index: int, root: syntax.Node_ID, s
 				state.error = .Artifact_Failure
 				return true, .Skipped
 			}
+			if info.params[i].any_int {
+				if mark_error := semantic.artifact_mark_parameter_any_int(state.artifact, parameter_symbol); mark_error != .None {
+					state.error = .Artifact_Failure
+					return true, .Skipped
+				}
+			}
 			if info.params[i].no_capture {
 				if mark_error := semantic.artifact_mark_parameter_no_capture(state.artifact, parameter_symbol); mark_error != .None {
 					state.error = .Artifact_Failure
@@ -2379,6 +2406,7 @@ generic_declare :: proc(state: ^Check_State, index: int, root: syntax.Node_ID, s
 			}
 			call_params[slot] = semantic.Poly_Param{
 				name = info.params[i].names[j].text,
+				any_int = info.params[i].any_int,
 				pattern = pattern,
 				spec = patterns[i].spec,
 				spelling = patterns[i].spelling,

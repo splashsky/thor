@@ -40,6 +40,7 @@ Poly_Param :: struct {
 	default_span:     source.Span,
 	default_spelling: string,
 	length_bound:     bool,
+	any_int:          bool,
 }
 
 // One driver-evaluated where condition in source order. The caller
@@ -685,7 +686,7 @@ check_poly_call :: proc(artifact: Artifact, name: string, params: []Poly_Param, 
 		if params[i].length_bound {
 			goal_spelling = params[i].spelling
 		}
-		_, _ = check_call_argument(artifact, data, goal, argument, args[bound[i]].span, args[bound[i]].spelling, args[bound[i]].folded, goal_spelling, args[bound[i]].addressable, description, scratch, &state)
+		_, _ = check_call_argument(artifact, data, goal, argument, args[bound[i]].span, args[bound[i]].spelling, args[bound[i]].folded, goal_spelling, args[bound[i]].addressable, params[i].any_int, description, scratch, &state)
 	}
 	for clause in wheres {
 		switch clause.verdict {

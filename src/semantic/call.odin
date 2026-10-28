@@ -654,7 +654,8 @@ match_call_arguments :: proc(artifact: Artifact, info: Type_Info, name: string, 
 		if i < len(param_spellings) {
 			goal_spelling = param_spellings[i]
 		}
-		points, argument_match := check_call_argument(artifact, data, data.symbols[int(params[i]) - 1].type, argument, args[bound[i]].span, args[bound[i]].spelling, args[bound[i]].folded, goal_spelling, args[bound[i]].addressable, description, scratch, state)
+		parameter := data.symbols[int(params[i]) - 1]
+		points, argument_match := check_call_argument(artifact, data, parameter.type, argument, args[bound[i]].span, args[bound[i]].spelling, args[bound[i]].folded, goal_spelling, args[bound[i]].addressable, parameter.any_int, description, scratch, state)
 		outcome.score += points
 		switch argument_match {
 		case .Fits:
@@ -1293,13 +1294,18 @@ check_union_convert :: proc(artifact: Artifact, goal: Type_ID, goal_spelling: st
 // non-constant addressable argument against a pointer goal naming
 // exactly its type hints at taking the address instead of casting.
 @(private="package", require_results)
-check_call_argument :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Type_ID, argument: Side, span: source.Span, spelling, folded, goal_spelling: string, addressable: bool, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (int, Arg_Match) {
+check_call_argument :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Type_ID, argument: Side, span: source.Span, spelling, folded, goal_spelling: string, addressable, any_int: bool, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (int, Arg_Match) {
 	conversion, conversion_error := convert_argument(artifact, data, goal, argument, description, scratch)
 	if conversion_error != .None {
 		if conversion_error == .Allocation_Failed {
 			state.exhausted = true
 		}
 		return 0, .Fails
+	}
+	if any_int && conversion.kind == .Assign && is_integer_goal(artifact, goal) && argument.type != 0 {
+		integer_argument, type_error := is_any_int_parameter_type(artifact, argument.type)
+		if type_error != .None { return 0, .Fails }
+		if integer_argument { return 1, .Fits }
 	}
 	rendered := call_goal_spelling(goal_spelling, artifact, goal, description, scratch)
 	if argument.boolean_result && (conversion.kind == .Convert || conversion.kind == .Close) && conversion.list_variants == nil {

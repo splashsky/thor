@@ -29909,7 +29909,7 @@
       "flags": [
         "-json-errors"
       ],
-      "diagnostic_contains": "Undeclared name: 未知",
+      "diagnostic_contains": "Undeclared name: \u672a\u77e5",
       "diagnostic_position": {
         "offset": 33,
         "line": 2,
@@ -31840,6 +31840,348 @@
         "column": 41
       },
       "diagnostic_severity": "error"
+    },
+    {
+      "id": "any_int_accept",
+      "category": "parameter_acceptance",
+      "path": "cases/any_int_accept",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "any_int_enum_arg",
+      "category": "parameter_acceptance",
+      "path": "cases/any_int_enum_arg",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "any_int_distinct_arg",
+      "category": "parameter_acceptance",
+      "path": "cases/any_int_distinct_arg",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "any_int_procedure_value",
+      "category": "parameter_acceptance",
+      "path": "cases/any_int_procedure_value",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "any_int_default",
+      "category": "parameter_acceptance",
+      "path": "cases/any_int_default",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "any_int_enum_parameter",
+      "category": "parameter_acceptance",
+      "path": "cases/any_int_enum_parameter",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "any_int_overload_exact",
+      "category": "parameter_acceptance",
+      "path": "cases/any_int_overload_exact",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "any_int_generic_call",
+      "category": "parameter_acceptance",
+      "path": "cases/any_int_generic_call",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "any_int_later_prefix",
+      "category": "parameter_acceptance",
+      "path": "cases/any_int_later_prefix",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "any_int_bad_string",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_bad_string",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must be an integer"
+    },
+    {
+      "id": "any_int_bad_pointer",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_bad_pointer",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must be an integer"
+    },
+    {
+      "id": "any_int_bad_array",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_bad_array",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must be an integer"
+    },
+    {
+      "id": "any_int_bad_poly",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_bad_poly",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must be an integer"
+    },
+    {
+      "id": "any_int_bad_generic_concrete",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_bad_generic_concrete",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must be an integer"
+    },
+    {
+      "id": "any_int_bad_float_arg",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_bad_float_arg",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot assign value"
+    },
+    {
+      "id": "any_int_bad_enum_arg",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_bad_enum_arg",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot assign value"
+    },
+    {
+      "id": "any_int_bad_overflow",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_bad_overflow",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert numeric value"
+    },
+    {
+      "id": "any_int_bad_by_ptr",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_bad_by_ptr",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#by_ptr' can only"
+    },
+    {
+      "id": "any_int_bad_no_alias",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_bad_no_alias",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#no_alias' can only"
+    },
+    {
+      "id": "any_int_combo_capture",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_combo_capture",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#no_capture' can only"
+    },
+    {
+      "id": "any_int_combo_capture_ptr",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_combo_capture_ptr",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#no_capture' is currently"
+    },
+    {
+      "id": "any_int_combo_capture_poly",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_combo_capture_poly",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_bad_poly_array",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_bad_poly_array",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_bad_poly_constraint",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_bad_poly_constraint",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_bad_unnamed",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_bad_unnamed",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_bad_multiple",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_bad_multiple",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_bad_type_unnamed",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_bad_type_unnamed",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_bad_named_arg",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_bad_named_arg",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot assign value"
+    },
+    {
+      "id": "any_int_wide_integer",
+      "category": "parameter_acceptance",
+      "path": "cases/any_int_wide_integer",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "any_int_poly_spacing",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_poly_spacing",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_constraint_spacing",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_constraint_spacing",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
+    },
+    {
+      "id": "any_int_array_spacing",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_array_spacing",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A parameter with '#any_int' must"
     }
   ]
 }
