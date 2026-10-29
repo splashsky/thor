@@ -17,6 +17,9 @@ without adding dependencies between the grammar and literal components.
 When semantic checking reparses a discharged expression, warnings are not
 published again: discharge already owns their publication. Reparse errors or
 insufficient diagnostic capacity fail the check rather than authorizing success.
+Procedure body reparsing likewise continues past discharged warnings, so subsequent
+statements remain checked; parser API failures fail the check rather than silently
+skipping the body.
 
 Basic directive operands preserve hash/name provenance separately from ordinary
 call arguments, nested procedure-body regions, and literal findings. Signature

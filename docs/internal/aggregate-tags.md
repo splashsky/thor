@@ -52,6 +52,10 @@ also completes with nine warnings at the same starting locations, but warning
 text, suggestions, and end columns still differ. The package-directory corpus
 comparison remains blocked by the file-only command path.
 
+Body reparsing follows the same warning rule: a warning in a local type must
+not suppress a later semantic error. `body_warning_undeclared_reject` pins this
+with the reference, and a command test covers nine warnings before the error.
+
 Ten parser tests cover ordered tag/name/argument roles, parameter/constraint/body
 boundaries, aliases/families, warning severity/source position/prior errors,
 focused recovery, local contexts, nested regions, whole-selection handoff, atomic

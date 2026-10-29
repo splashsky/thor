@@ -6,7 +6,6 @@ import "../source"
 import "../syntax"
 import "../semantic"
 import "../parser"
-import "../diagnostic"
 import "../literal"
 
 // Maximum body nodes parsed for statement checking. Larger bodies
@@ -1308,9 +1307,15 @@ check_proc_body_walk :: proc(state: ^Check_State, name: string, scope_parent: se
 	defer if buffer != nil {
 		delete(buffer, state.allocator)
 	}
-	scratch_msgs: [8]diagnostic.Message
-	parsed, parse_error := parser.parse_body(state.snapshot, state.tokens, region.tokens, state.workspace, false, buffer, scratch_msgs[:])
-	if parse_error != .None || parsed.has_errors || parsed.diagnostic_count > 0 {
+	parsed, parse_error := parser.parse_body(state.snapshot, state.tokens, region.tokens, state.workspace, false, buffer, state.messages[state.msg_used:])
+	if parse_error != .None {
+		state.error = .Artifact_Failure
+		if parse_error == .Insufficient_Buffers {
+			state.error = .Capacity
+		}
+		return true, .Skipped
+	}
+	if parsed.has_errors {
 		return true, .Skipped
 	}
 	if parsed.node_count == 0 || parsed.node_count > len(buffer) || parsed.body == 0 {
@@ -7163,6 +7168,4 @@ body_declare_name :: proc(walker: ^Body_Walker, name: string, span: source.Span,
 	}
 	return true
 }
-
-
 

@@ -37475,6 +37475,23 @@
         "-json-errors"
       ],
       "diagnostic_contains": "Assignment count mismatch"
+    },
+    {
+      "id": "body_warning_undeclared_reject",
+      "category": "body_rejection",
+      "path": "cases/body_warning_undeclared_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Undeclared name: missing",
+      "diagnostic_position": {
+        "offset": 66,
+        "line": 4,
+        "column": 6
+      },
+      "diagnostic_severity": "error"
     }
   ]
 }
