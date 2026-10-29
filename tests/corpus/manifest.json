@@ -37494,6 +37494,23 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "compile_assert_message_value_reject",
+      "category": "compile_assertion",
+      "path": "cases/compile_assert_message_value_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value '#assert(true, \"ok\")' to 'int' from 'untyped bool'",
+      "diagnostic_position": {
+        "offset": 39,
+        "line": 2,
+        "column": 27
+      },
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "compile_assert_literal_package_clean",
       "category": "compile_assertion",
       "path": "cases/compile_assert_literal_package_clean",

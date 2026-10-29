@@ -36,10 +36,13 @@ A bare `#assert` in an evaluated value position reports that it must be called,
 with the hash token as the primary span. The checker copies the finding into
 caller-owned diagnostic storage, poisons the value, and latches capacity errors.
 
-A single positional `#assert(true)` or `#assert(false)` evaluated in a named,
+A positional `#assert(true)` or `#assert(false)`, optionally followed by a
+direct printable-ASCII string or raw-string literal, evaluated in a named,
 non-generic zero-parameter, zero-result default-convention procedure body
-returns the untyped boolean constant. A false call reports `SEM038` at its
-whole span with the enclosing procedure's `proc()` note. A direct literal
+returns the untyped boolean constant. The message literal decodes through the
+ordinary literal checker. A false call reports `SEM038` at its whole span with
+the written message in parentheses, when supplied, and the enclosing
+procedure's `proc()` note. A direct literal
 assertion statement after an exit still checks. Nested signature defaults use
 the enclosing body context; inactive `when` branches do not check. The body
 walker borrows the procedure name for the walk, and findings copy into the

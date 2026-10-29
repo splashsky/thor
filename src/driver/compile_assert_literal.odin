@@ -21,21 +21,42 @@ check_compile_assert_literal :: proc(state: ^Check_State, call: syntax.Node, id:
 	if !text_ok || text != "assert" {return {ok = false}}
 	list, list_ok := check_at(nodes, kids[1])
 	if !list_ok || list.kind != .Argument_List {return {ok = false}}
-	args: [1]syntax.Node_ID
-	if check_children(nodes, kids[1], args[:]) != 1 {return {ok = false}}
+	args: [2]syntax.Node_ID
+	arg_count := check_children(nodes, kids[1], args[:])
+	if arg_count != 1 && arg_count != 2 {return {ok = false}}
 	argument, argument_ok := check_at(nodes, args[0])
 	if !argument_ok || argument.kind != .Identifier_Expression {return {ok = false}}
 	condition, condition_ok := check_node_text(state, argument)
 	if !condition_ok || (condition != "true" && condition != "false") {return {ok = false}}
+	message_text := ""
+	if arg_count == 2 {
+		message, message_ok := check_at(nodes, args[1])
+		if !message_ok || message.kind != .Literal_Expression || int(message.tokens.start) >= len(state.tokens) {return {ok = false}}
+		kind := state.tokens[int(message.tokens.start)].kind
+		if kind != .String && kind != .Raw_String {return {ok = false}}
+		message_text, message_ok = check_node_text(state, message)
+		if !message_ok {return {ok = false}}
+		for i in 0..<len(message_text) {
+			if message_text[i] < 0x20 || message_text[i] > 0x7e {return {ok = false}}
+		}
+		checked := check_eval(state, args[1], scratch)
+		if !checked.ok || state.error != .None {return {ok = false}}
+	}
 	value := check_eval(state, args[0], scratch)
 	if !value.ok || state.error != .None {return {ok = false}}
 	call_text, call_ok := check_node_text(state, call)
 	if !call_ok {return {ok = false}}
 	value.spelling = call_text
 	if condition == "false" {
+		message := "Compile time assertion: false"
+		if arg_count == 2 {
+			composed, message_ok := check_pool_compose(state, "Compile time assertion: false (", message_text, ")")
+			if !message_ok {state.error = .Capacity; return {ok = false}}
+			message = composed
+		}
 		note, note_ok := check_pool_compose(state, "\tCalled within '", walker.assertion_name, "' :: proc()")
 		if !note_ok {state.error = .Capacity; return {ok = false}}
-		if !check_report_notes(state, call.span, "SEM038", "Compile time assertion: false", note, "") {return {ok = false}}
+		if !check_report_notes(state, call.span, "SEM038", message, note, "") {return {ok = false}}
 		walker.reported = true
 	}
 	return value

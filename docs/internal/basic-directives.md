@@ -40,6 +40,13 @@ capabilities and owned dependencies instead of hidden compiler context.
 
 ## Evidence and semantic obligations
 
+Literal-boolean assertions now accept a second direct string or raw-string
+literal whose written bytes are printable ASCII, retaining the written form
+in a false-assertion diagnostic. File-mode comparisons matched ten measured
+message spellings, including escapes. A Unicode message exposes a distinct
+reference end-column rule and is not included in this slice. Package checking
+continues to require assertions with a single boolean argument.
+
 Single positional boolean-literal `#assert` calls in named ordinary `proc()`
 bodies evaluate to untyped booleans. False calls report their enclosing name,
 including unused procedures, runtime-false branches, and direct statements
