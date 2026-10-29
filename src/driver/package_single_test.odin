@@ -186,7 +186,7 @@ single_file_package_proof_parameter_prefix :: proc(t: ^testing.T) {
 		{"package main\nf :: proc(#no_alias p: int) {}\nx :: 1\nmain :: proc() {}\n", false},
 		{"package main\nint :: proc(#no_alias p: int) {}\nmain :: proc() {}\n", false},
 		{"package main\nf :: proc(#no_alias int: int) {}\nmain :: proc() {}\n", false},
-		{"package main\nf :: proc(#no_alias arg: int) {}\nmain :: proc() {}\n", false},
+		{"package main\nf :: proc(#no_alias arg: int) {}\nmain :: proc() {}\n", true},
 		{"package main\ncontext :: proc(#no_alias p: int) {}\nmain :: proc() {}\n", false},
 		{"package main\nf :: proc(#no_alias p: $T) {}\nmain :: proc() {}\n", false},
 		{"package main\nf :: proc(#no_alias p: int) {}\nmain :: proc() { #assert(true) }\n", false},
@@ -196,6 +196,23 @@ single_file_package_proof_parameter_prefix :: proc(t: ^testing.T) {
 		c: Package_Case
 		if package_add_file(t, &c, "pkg/main.odin", item.text) {
 			testing.expect(t, single_file_package_proven(c.files[0], ".odin") == item.proven, item.text)
+		}
+		package_destroy_case(&c)
+	}
+}
+
+@(test)
+single_file_package_proof_parameter_prefix_name_limit :: proc(t: ^testing.T) {
+	lengths := [?]int{64, 65}
+	for length in lengths {
+		text: [200]u8
+		at := copy(text[:], "package main\nf :: proc(#no_alias ")
+		for i in 0..<length {text[at + i] = 'x'}
+		at += length
+		at += copy(text[at:], ": int) {}\nmain :: proc() {}\n")
+		c: Package_Case
+		if package_add_file(t, &c, "pkg/main.odin", string(text[:at])) {
+			testing.expect(t, single_file_package_proven(c.files[0], ".odin") == (length == 64))
 		}
 		package_destroy_case(&c)
 	}

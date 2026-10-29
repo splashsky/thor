@@ -546,7 +546,10 @@ Parameter prefix entries retain written order, names/hash origins, and declarati
 association across nested procedure types. 'using' is an entry in that same ordered
 list; structure-field prefixes keep their separate field layout. The driver keeps
 prefix diagnostics, literal defaults, body regions, and semantic obligations
-independent. Source policy controls 'using'; semantic checking establishes pointer/
+independent. A prefix diagnostic on a single explicitly named parameter whose
+name is not polymorphic spans its full name token in source bytes; shared, unnamed, and
+polymorphic parameters retain the first UTF-8 scalar span. Source policy
+controls 'using'; semantic checking establishes pointer/
 capture constraints, constant arguments, conversions/broadcasting, explicit ABI,
 C variadic rules, and required checking timing. Prefix spelling cannot establish
 purity, no-capture, address-escape roots, or DCE removal permission. Decoded defaults
@@ -751,7 +754,7 @@ nothing.
 
 A separate ASCII-only proof accepts exactly two file declarations: an empty
 ordinary `main :: proc() {}` and one single-name constant procedure literal
-with an empty body and one named parameter. The parameter has a one-byte name
+with an empty body and one named parameter. The parameter name is at most 64 bytes
 and exactly one `#no_alias`, `#by_ptr`, `#no_capture`, or `#any_int` prefix;
 its type is one of `int`, `i32`, `bool`, `b32`, `f32`, `string`, `rawptr`,
 `uintptr`, `cstring`, `any`, `^int`, or `[]int`. The procedure name is at most

@@ -179,6 +179,7 @@ single_file_package_checks_local_boolean_assertions :: proc(t: ^testing.T) {
 single_file_package_checks_parameter_prefix :: proc(t: ^testing.T) {
 	cases := [?]struct {text, message: string, exit: int}{
 		{"package main\nf :: proc(#no_alias p: int) {}\nmain :: proc() {}\n", "'#no_alias' can only be applied to pointer-like type parameters", EXIT_FAILURE},
+		{"package main\nf :: proc(#no_alias arg: int) {}\nmain :: proc() {}\n", "'#no_alias' can only be applied to pointer-like type parameters", EXIT_FAILURE},
 		{"package main\nmain :: proc() {}\nf :: proc(#no_alias p: rawptr) {}\n", "", EXIT_CLEAN},
 	}
 	for item in cases {

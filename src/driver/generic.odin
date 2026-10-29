@@ -1332,8 +1332,8 @@ signature_parameter_prefixes :: proc(nodes: []syntax.Node, source_text: string, 
 	return prefixes, true
 }
 
-// A parameter diagnostic starts at its first binding, covering one UTF-8
-// scalar; unnamed parameters start at their type expression.
+// A single named parameter keeps its full name span. Shared and unnamed
+// parameters start at their first binding or type and cover one UTF-8 scalar.
 @(private="package", require_results)
 signature_parameter_span :: proc(state: ^Check_State, param: Sig_Param, nodes: []syntax.Node) -> (source.Span, bool) {
 	span: source.Span
@@ -1343,6 +1343,10 @@ signature_parameter_span :: proc(state: ^Check_State, param: Sig_Param, nodes: [
 		span = node.span
 	}
 	if span.start >= u64(len(state.text)) { return {}, false }
+	if param.name_count == 1 && param.names[0].text != "" && !param.names[0].poly {
+		if span.end > u64(len(state.text)) || span.end <= span.start { return {}, false }
+		return span, true
+	}
 	first := state.text[span.start]
 	width: u64 = 1
 	if first & 0xe0 == 0xc0 { width = 2 } else if first & 0xf0 == 0xe0 { width = 3 } else if first & 0xf8 == 0xf0 { width = 4 }

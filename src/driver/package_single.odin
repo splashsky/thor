@@ -107,7 +107,7 @@ single_file_prefix_signature_proven :: proc(file: Package_File, text: string, en
 		if prefix.start > prefix.end || prefix.end > u64(len(text)) || param.start > param.end || param.end > u64(len(text)) {return false}
 		directive, param_name := text[prefix.start:prefix.end], text[param.start:param.end]
 		if directive != "no_alias" && directive != "by_ptr" && directive != "no_capture" && directive != "any_int" {return false}
-		if single_file_prefix_reserved_name(param_name) || param_name == word || len(param_name) != 1 {return false}
+		if single_file_prefix_reserved_name(param_name) || param_name == word || len(param_name) > 64 {return false}
 		type_at := start + 6
 		wrapped := false
 		if tokens[type_at].kind == .Pointer {
