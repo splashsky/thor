@@ -1199,6 +1199,12 @@ render_group_signature :: proc(artifact: Artifact, proc_type: Type_ID, descripti
 	if info_error != .None || info.kind != .Proc {
 		return "", false
 	}
+	if written, found := proc_signature_text(data, proc_type); found {
+		out := make([]u8, len(written), scratch)
+		if out == nil { return "", false }
+		copy(out, written)
+		return string(out), true
+	}
 	param_ids: [32]Symbol_ID
 	param_count := 0
 	for symbol, i in data.symbols {

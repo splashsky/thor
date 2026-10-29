@@ -29,6 +29,7 @@ fork_artifact :: proc(original: Artifact, allocator: mem.Allocator) -> (Artifact
 	   !fork_table(&copy.policies, source.policies[:]) ||
 	   !fork_table(&copy.defaults, source.defaults[:]) ||
 	   !fork_table(&copy.group_members, source.group_members[:]) ||
+	   !fork_table(&copy.proc_signatures, source.proc_signatures[:]) ||
 	   !fork_table(&copy.pool, source.pool[:]) {
 		return nil, .Allocation_Failed
 	}

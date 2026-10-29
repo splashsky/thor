@@ -95,6 +95,7 @@ Artifact_Data :: struct {
 	policies:    [dynamic]Aggregate_Policy,
 	defaults:    [dynamic]Symbol_Default,
 	group_members: [dynamic]Proc_Group_Member,
+	proc_signatures: [dynamic]Proc_Signature_Text,
 	pool:        [dynamic]u8,
 	published:   bool,
 }
@@ -149,6 +150,9 @@ create_artifact :: proc(allocator: mem.Allocator) -> (Artifact, Error) {
 	array_elements, array_elements_error := make([dynamic]Array_Constant_Element, 0, 8, allocator)
 	if array_elements_error != nil { return nil, .Allocation_Failed }
 	data.array_elements = array_elements
+	proc_signatures, signatures_error := make([dynamic]Proc_Signature_Text, 0, 4, allocator)
+	data.proc_signatures = proc_signatures
+	if signatures_error != nil || cap(proc_signatures) < 4 { return nil, .Allocation_Failed }
 	succeeded = true
 	return artifact, .None
 }
@@ -173,6 +177,7 @@ destroy_artifact :: proc(artifact: ^Artifact) {
 	delete(data.policies)
 	delete(data.defaults)
 	delete(data.group_members)
+	delete(data.proc_signatures)
 	delete(data.pool)
 	free(data, allocator)
 	artifact^ = nil
@@ -795,6 +800,7 @@ validate_artifact :: proc "contextless" (data: ^Artifact_Data) -> Error {
 	   u64(len(data.policies)) > u64(max(u32)) ||
 	   u64(len(data.defaults)) > u64(max(u32)) ||
 	   u64(len(data.group_members)) > u64(max(u32)) ||
+	   u64(len(data.proc_signatures)) > u64(max(u32)) ||
 	   u64(len(data.pool)) > u64(max(u32)) {
 		return .Too_Large
 	}
@@ -821,6 +827,12 @@ validate_artifact :: proc "contextless" (data: ^Artifact_Data) -> Error {
 		if u64(symbol.name_off) + u64(symbol.name_len) > u64(len(data.pool)) {
 			return .Dangling_Reference
 		}
+	}
+	for entry, i in data.proc_signatures {
+		if entry.procedure == 0 || u64(entry.procedure) > u64(len(data.types)) { return .Dangling_Reference }
+		if data.types[int(entry.procedure) - 1].kind != .Proc { return .Invalid_Kind }
+		if entry.text_len == 0 || u64(entry.text_off) + u64(entry.text_len) > u64(len(data.pool)) { return .Dangling_Reference }
+		for prior in data.proc_signatures[:i] { if prior.procedure == entry.procedure { return .Invalid_Value } }
 	}
 	if error := validate_types(data); error != .None {
 		return error

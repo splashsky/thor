@@ -1042,3 +1042,5 @@ existing borrowed-name lifetime. It is deterministic and performs no I/O.
 
 Procedure-group argument notes render nil literals as `untyped nil`, including
 named arguments, while preserving their source order.
+
+`artifact_proc_signature_text` records one caller-rendered, nonempty signature for an existing procedure type in a writable artifact. The artifact copies the supplied bytes; the caller retains ownership of its input and may release it immediately. A procedure may be recorded once. Invalid handles, non-procedure types, empty text, duplicates, capacity limits, and allocation failures return an error without adding a record. Publication validates the procedure and text bounds; forks own independent copies. The text does not affect type identity. When present, `render_group_signature` returns a copy using its scratch allocator; otherwise it renders the semantic signature as before.
