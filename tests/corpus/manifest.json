@@ -37663,6 +37663,60 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "compile_assert_nil_local_false_reject",
+      "category": "compile_assertion",
+      "path": "cases/compile_assert_nil_local_false_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Compile time assertion: nil",
+      "diagnostic_position": {
+        "offset": 44,
+        "line": 2,
+        "column": 32
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "compile_assert_nil_forward_false_reject",
+      "category": "compile_assertion",
+      "path": "cases/compile_assert_nil_forward_false_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Compile time assertion: nil",
+      "diagnostic_position": {
+        "offset": 30,
+        "line": 2,
+        "column": 18
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "compile_assert_nil_local_true_clean",
+      "category": "compile_assertion",
+      "path": "cases/compile_assert_nil_local_true_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "compile_assert_nil_forward_true_clean",
+      "category": "compile_assertion",
+      "path": "cases/compile_assert_nil_forward_true_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
       "id": "compile_assert_forward_local_false_reject",
       "category": "compile_assertion",
       "path": "cases/compile_assert_forward_local_false_reject",

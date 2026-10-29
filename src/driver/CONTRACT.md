@@ -45,7 +45,8 @@ inactive `when` branches do not. Findings use caller-owned pools, with buffer
 and artifact failures propagated by the normal checking path.
 
 In that same body context, a direct non-boolean literal resolved by the
-ordinary operand evaluator, or `nil`, with a printable-ASCII call spelling
+ordinary operand evaluator, or `nil` outside the direct local boolean proof,
+with a printable-ASCII call spelling
 reports `SEM038` at the whole call and poisons its value. Its first operand uses ordinary literal checking;
 when it is invalid as a boolean, a second positional operand is not evaluated.
 Mixed named and positional arguments retain their independent call-form rules.
@@ -78,7 +79,7 @@ Mixed named forms and non-literal message expressions retain their call rules.
 A positional `#assert(name)` in that same body context also checks when
 `name` resolves to the direct body's unique, unannotated, unattributed,
 single-name constant initialized by an unshadowed boolean literal. Its name
-and call spelling must contain only printable ASCII, and the name and optional
+may be `nil`. Its name and call spelling must contain only printable ASCII, and the name and optional
 direct message spelling are each at most 1024 bytes. It returns an untyped
 boolean, and a false value reports the written name and optional message with
 the same call span and procedure note. Forward uses and direct statements
@@ -744,7 +745,7 @@ bytes of spelling, and float conditions contain no exponent marker.
 
 Alternatively, an ASCII-only source with exactly one direct unannotated local
 boolean literal constant and exactly one direct `#assert` of that name, in either
-order, is proven. The name is not `_`, `nil`, `true`, or `false`, is at most
+order, is proven. The name is not `_`, `true`, or `false`, is at most
 1024 bytes, and the call spelling is printable ASCII. This proof allocates
 nothing and returns false for an
 invalid stream, incomplete outline, or any unproven shape; false does not

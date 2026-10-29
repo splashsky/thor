@@ -50,6 +50,9 @@ single_file_package_proof_fails_closed_on_invalid_inputs :: proc(t: ^testing.T) 
 single_file_package_proof_literal_assertions :: proc(t: ^testing.T) {
 	cases := [?]struct {text: string, proven: bool}{
 		{"package main\nmain :: proc() { #assert(B); B :: false }\n", true},
+		{"package main\nmain :: proc() { #assert(nil); nil :: false }\n", true},
+		{"package main\nmain :: proc() { nil :: true; #assert(nil) }\n", true},
+		{"package main\nmain :: proc() { #assert(nil); nil :: 1 }\n", false},
 		{"package main\nmain :: proc() { B :: true; #assert(B) }\n", true},
 		{"package main\nmain :: proc() { #assert(B); B :: true }\n", true},
 		{"package main\nmain :: proc() { #assert(B); C :: false }\n", false},

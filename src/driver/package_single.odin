@@ -155,7 +155,7 @@ single_file_local_boolean_assertion_proven :: proc(file: Package_File, text: str
 			if name.start > name.end || name.end > u64(len(text)) || value.start > value.end || value.end > u64(len(text)) {return false}
 			decl_name = text[name.start:name.end]
 			word := text[value.start:value.end]
-			if decl_name == "_" || decl_name == "true" || decl_name == "false" || decl_name == "nil" || len(decl_name) > 1024 || (word != "true" && word != "false") {return false}
+			if decl_name == "_" || decl_name == "true" || decl_name == "false" || len(decl_name) > 1024 || (word != "true" && word != "false") {return false}
 			declarations += 1
 			at += 4
 		} else if tokens[at].kind == .Hash {

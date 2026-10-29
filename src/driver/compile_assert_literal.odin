@@ -50,7 +50,12 @@ check_compile_assert_literal :: proc(state: ^Check_State, call: syntax.Node, id:
 	if !argument_ok || (argument.kind != .Identifier_Expression && argument.kind != .Literal_Expression) {return {ok = false}}
 	condition, condition_ok := check_node_text(state, argument)
 	if !condition_ok {return {ok = false}}
-	if argument.kind == .Literal_Expression || condition == "nil" {
+	nil_boolean := false
+	if argument.kind == .Identifier_Expression && condition == "nil" {
+		_, nil_boolean = check_assert_local_boolean(state, condition)
+		if state.error != .None {return {ok = false}}
+	}
+	if argument.kind == .Literal_Expression || (condition == "nil" && !nil_boolean) {
 		if arg_count == 2 {
 			second, second_ok := check_at(nodes, args[1])
 			if !second_ok || second.kind == .Named_Argument {return {ok = false}}

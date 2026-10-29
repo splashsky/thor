@@ -72,8 +72,12 @@ reference/baseline/candidate probes, 265 matched after this change versus 218
 before, with no lost matches. `nil` now likewise resolves visible declarations
 before the builtin value in ordinary expressions. Across 152 declaration-order
 and use probes, 104 matched the reference versus 38 before, with no lost matches.
-Shadowed `nil` assertions, cyclic declarations, and mixed named assertion
-arguments remain separate obligations.
+Assertions additionally accept `nil` when it names the direct body's unique,
+unannotated single-name constant initialized by an unshadowed boolean literal;
+the package proof admits the same single-declaration form. A 166-case audit
+matched 89 cases versus 64 before, with no lost matches. Other shadowed `nil`
+assertions, cyclic declarations, and mixed named assertion arguments remain
+separate obligations.
 
 Direct single-name, unannotated local constants initialized by canonical
 decimal integer spellings of at most 18 digits now resolve before earlier body
