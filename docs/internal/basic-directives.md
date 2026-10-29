@@ -40,6 +40,16 @@ capabilities and owned dependencies instead of hidden compiler context.
 
 ## Evidence and semantic obligations
 
+Direct non-boolean literal conditions resolved by the operand evaluator and
+`nil` conditions report the reference's
+constant-boolean diagnostic in named ordinary `proc()` bodies. The first
+condition checks before an optional second positional operand. Thirteen
+file-mode probes matched, including hex, underscored integers, floating-point,
+rune, string, `nil`, and direct statements after a return. Imaginary and
+multiline literal handling remains separate. A forward local
+constant assertion exposed a body-walk deferral gap, so identifier conditions
+retain their own unresolved checking obligation.
+
 Empty `#assert()` and calls with one or two named arguments now report the
 measured reference diagnostics in ordinary `proc()` bodies when the call
 spelling is printable ASCII. Named operands are not evaluated; unused

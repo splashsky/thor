@@ -44,6 +44,15 @@ poison the resulting value. Direct statements after an exit still check;
 inactive `when` branches do not. Findings use caller-owned pools, with buffer
 and artifact failures propagated by the normal checking path.
 
+In that same body context, a direct non-boolean literal resolved by the
+ordinary operand evaluator, or `nil`, with a printable-ASCII call spelling
+reports `SEM038` at the whole call and poisons its value. Its first operand uses ordinary literal checking;
+when it is invalid as a boolean, a second positional operand is not evaluated.
+Mixed named and positional arguments retain their independent call-form rules.
+Direct assertion statements after an exit still check; inactive `when` branches
+do not. Findings use caller-owned pools, with buffer and artifact failures
+propagated by the normal checking path.
+
 A positional `#assert(true)` or `#assert(false)`, optionally followed by a
 direct printable-ASCII string or raw-string literal, evaluated in a named,
 non-generic zero-parameter, zero-result default-convention procedure body

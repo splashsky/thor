@@ -47,9 +47,28 @@ check_compile_assert_literal :: proc(state: ^Check_State, call: syntax.Node, id:
 		return {spelling = call_text, poisoned = true, ok = true}
 	}
 	argument, argument_ok := check_at(nodes, args[0])
-	if !argument_ok || argument.kind != .Identifier_Expression {return {ok = false}}
+	if !argument_ok || (argument.kind != .Identifier_Expression && argument.kind != .Literal_Expression) {return {ok = false}}
 	condition, condition_ok := check_node_text(state, argument)
-	if !condition_ok || (condition != "true" && condition != "false") {return {ok = false}}
+	if !condition_ok {return {ok = false}}
+	if argument.kind == .Literal_Expression || condition == "nil" {
+		if arg_count == 2 {
+			second, second_ok := check_at(nodes, args[1])
+			if !second_ok || second.kind == .Named_Argument {return {ok = false}}
+		}
+		call_text, call_ok := check_node_text(state, call)
+		if !call_ok {return {ok = false}}
+		for i in 0..<len(call_text) {
+			if call_text[i] < 0x20 || call_text[i] > 0x7e {return {ok = false}}
+		}
+		value := check_eval(state, args[0], scratch)
+		if !value.ok || state.error != .None {return {ok = false}}
+		message, message_ok := check_pool_compose(state, "'", condition, "' is not a constant boolean")
+		if !message_ok {state.error = .Capacity; return {ok = false}}
+		if !check_report(state, call.span, "SEM038", message) {return {ok = false}}
+		walker.reported = true
+		return {spelling = call_text, poisoned = true, ok = true}
+	}
+	if condition != "true" && condition != "false" {return {ok = false}}
 	message_text := ""
 	if arg_count == 2 {
 		message, message_ok := check_at(nodes, args[1])
