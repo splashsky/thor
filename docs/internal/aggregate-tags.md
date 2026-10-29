@@ -56,6 +56,11 @@ Body reparsing follows the same warning rule: a warning in a local type must
 not suppress a later semantic error. `body_warning_undeclared_reject` pins this
 with the reference, and a command test covers nine warnings before the error.
 
+For `#field_align(2)`, `PAR091` now uses the reference wording and a
+zero-width name span. `tag_warning_alias` compares byte-exact in single-file
+mode. Unparenthesized `#field_align` still lacks the reference's suggestion;
+`PAR090` also retains its separate wording, span, and suggestion differences.
+
 Ten parser tests cover ordered tag/name/argument roles, parameter/constraint/body
 boundaries, aliases/families, warning severity/source position/prior errors,
 focused recovery, local contexts, nested regions, whole-selection handoff, atomic

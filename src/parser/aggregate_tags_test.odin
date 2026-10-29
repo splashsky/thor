@@ -37,6 +37,20 @@ aggregate_header_tags_retain_order_names_arguments_and_constraint_boundaries :: 
 }
 
 @(test)
+deprecated_field_alignment_warning_uses_reference_message_and_point :: proc(t: ^testing.T) {
+	for text in ([?]string{"struct #field_align(2){x:u8}", "struct #field_align 2{x:u8}"}) {
+		f: Expression_Fixture
+		if make_expression(t, text, &f) {
+			testing.expect_value(t, f.result.diagnostic_count, 1)
+			testing.expect_value(t, f.messages[0].message, "Syntax Warning: #field_align has been deprecated in favour of #min_field_align")
+			testing.expect_value(t, f.messages[0].primary.start, u64(8))
+			testing.expect_value(t, f.messages[0].primary.end, u64(8))
+		}
+		destroy_expression_fixture(&f)
+	}
+}
+
+@(test)
 aggregate_tag_families_remain_syntax_without_layout_or_constant_validation :: proc(t: ^testing.T) {
 	for text in ([?]string{"struct #packed{}", "struct #all_or_none{x:int}", "struct #raw_union{x:int,y:f32}", "struct #simple{x:int}", "struct #min_field_align(2) #max_field_align(4){x:u8}", "union #align(16) #no_nil{int,string}", "union #shared_nil{^int,^string}", "struct #align(3){x:u8}", "struct #packed #align(8){x:u8}", "struct(N:int) #align(N){x:[N]u8}", "struct #align(missing()){x:Unknown}", "[]struct #packed{x:u8}{ {1} }", "struct #align 4+4 #simple{x:u8}", "struct #align +8 #simple{x:u8}", "struct #align cast(int) 8 #simple{x:u8}"}) {
 		f: Expression_Fixture

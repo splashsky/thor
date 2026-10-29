@@ -97,7 +97,8 @@ expression_aggregate_tag_phase :: proc(data: ^Expression_Data, frame: ^Expressio
 			}
 		}
 		if allowed && t.deprecated && !t.duplicate {
-			expression_message(data, "PAR091", "The '#field_align' tag is deprecated.", "Use '#min_field_align' with a parenthesized expression.", at, severity = .Warning)
+			expression_message(data, "PAR091", "Syntax Warning: #field_align has been deprecated in favour of #min_field_align", "Use '#min_field_align' with a parenthesized expression.", at, severity = .Warning)
+			data.messages[data.result.diagnostic_count - 1].primary.end = data.tokens[at].span.start
 		}
 		if allowed && (t.current == .Align || t.current == .Min_Field_Align || t.current == .Max_Field_Align) {
 			frame.phase = .Aggregate_Tag_Value

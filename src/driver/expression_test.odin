@@ -821,7 +821,9 @@ aggregate_tag_warnings_render_separately_from_owned_alignment_literals :: proc(t
 	testing.expect_value(t, parsed, p.result)
 	testing.expect_value(t, messages[0].severity, diagnostic.Severity.Warning)
 	warning_token, _ := syntax.token(p.tree, 2)
-	testing.expect_value(t, messages[0].primary, warning_token.span)
+	warning_span := warning_token.span
+	warning_span.end = warning_span.start
+	testing.expect_value(t, messages[0].primary, warning_span)
 	text: [512]u8
 	snapshots := [?]source.Snapshot{p.snapshot}
 	written, render_error := diagnostic.render_text(messages[0], snapshots[:], text[:])
@@ -846,5 +848,5 @@ aggregate_tag_warnings_render_separately_from_owned_alignment_literals :: proc(t
 	testing.expect_value(t, values[0].digits[0], u8(2))
 	testing.expect_value(t, values[1].digits[0], u8(4))
 	testing.expect_value(t, values[0].base, u8(16))
-	testing.expect_value(t, string(text[:written]), "input(1:9): warning [PAR091]: The '#field_align' tag is deprecated.\n  help: Use '#min_field_align' with a parenthesized expression.\n")
+	testing.expect_value(t, string(text[:written]), "input(1:9): warning [PAR091]: Syntax Warning: #field_align has been deprecated in favour of #min_field_align\n  help: Use '#min_field_align' with a parenthesized expression.\n")
 }

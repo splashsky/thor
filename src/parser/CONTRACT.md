@@ -858,7 +858,8 @@ Recognition is language syntax, independent of configured display identity.
 `PAR088` duplicates (including the minimum-alignment alias), `PAR089` conflicting
 raw-union/all-or-none or no-nil/shared-nil policies, and `PAR092` invalid '#maybe'.
 `PAR090` warns on an unparenthesized expression; `PAR091` warns on deprecated
-'#field_align', with guidance that also covers parentheses. Duplicate tags do
+'#field_align' at a zero-width point at the name, with guidance that also covers
+parentheses. Duplicate tags do
 not need an additional deprecation/parentheses warning at the same tag. Warning
 findings retain severity and do not set or clear `has_errors`.
 
