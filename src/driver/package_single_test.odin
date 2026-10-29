@@ -1,0 +1,47 @@
+package driver
+
+import "core:testing"
+
+@(test)
+single_file_package_proof_rejects_unproven_inputs :: proc(t: ^testing.T) {
+	cases := [?]struct {path, text: string, proven: bool}{
+		{"pkg/main.odin", "package main\nmain :: proc() {}\n", true},
+		{"pkg/other.odin", "package main\nmain :: proc() {}\n", true},
+		{"pkg/other_linux.odin", "package main\nmain :: proc() {}\n", false},
+		{"pkg/.hidden.odin", "package main\nmain :: proc() {}\n", false},
+		{"pkg/main.odin", "#+build ignore\npackage main\nmain :: proc() {}\n", false},
+		{"pkg/main.odin", "package main\nmain :: proc() { #assert(false) }\n", false},
+		{"pkg/main.odin", "package main\nmain :: proc() { #bounds_check {} }\n", false},
+		{"pkg/main.odin", "package main\nS :: bit_set[-3..=3; u8]\nmain :: proc() {}\n", false},
+		{"pkg/main.odin", "package main\nf :: proc(x: $T) {}\nmain :: proc() {}\n", false},
+		{"pkg/main.odin", "package main\nf :: proc(using x: int) {}\nmain :: proc() {}\n", false},
+		{"pkg/main.odin", "package main\nimport \"core:fmt\"\nmain :: proc() {}\n", false},
+		{"pkg/main.odin", "package main\nforeign import l \"system:c\"\nmain :: proc() {}\n", false},
+		{"pkg/main.odin", "package main\nx :: 1\n", false},
+		{"pkg/main.odin", "package main\nmain :: 4\n", false},
+		{"pkg/main.odin", "package main\nmain :: proc(x: int) {}\n", false},
+		{"pkg/main.odin", "package main\nmain :: proc() -> int { return 0 }\n", false},
+	}
+	for item in cases {
+		c: Package_Case
+		if package_add_file(t, &c, item.path, item.text) {
+			testing.expect(t, single_file_package_proven(c.files[0], ".odin") == item.proven, item.text)
+		}
+		package_destroy_case(&c)
+	}
+}
+
+@(test)
+single_file_package_proof_fails_closed_on_invalid_inputs :: proc(t: ^testing.T) {
+	c: Package_Case
+	defer package_destroy_case(&c)
+	if !package_add_file(t, &c, "pkg/main.odin", "package main\nmain :: proc() {}\n") {return}
+	file := c.files[0]
+	testing.expect(t, !single_file_package_proven(file, ""))
+	testing.expect(t, !single_file_package_proven(file, ".other"))
+	file.tokens = nil
+	testing.expect(t, !single_file_package_proven(file, ".odin"))
+	file = c.files[0]
+	file.outline.node_count = len(file.nodes) + 1
+	testing.expect(t, !single_file_package_proven(file, ".odin"))
+}

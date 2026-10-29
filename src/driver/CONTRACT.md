@@ -657,6 +657,18 @@ imports, crosses directories, or allocates, so cleanup is caller buffer
 reuse and I/O failures stay distinguishable from source and configuration
 failures.
 
+`single_file_package_proven` borrows one `Package_File` with an authentic
+parser outline and a configured
+source suffix for the call. It proves only a narrow set of source facts:
+an unqualified filename, no file tags, directives, polymorphic markers,
+bit-set or using keywords, or import/foreign tokens,
+and a direct constant entry declaration with an ordinary zero-argument,
+zero-result procedure body. It allocates nothing and returns false for an
+invalid stream, incomplete outline, or any unproven shape; false does not
+mean that the source is invalid. The caller must separately establish that
+the directory contains exactly one regular source and discharge every grammar,
+literal, semantic, and entry-point obligation before reporting success.
+
 Import search-path resolution maps assembled spellings to directory
 identities with no filesystem access. `resolve_imports` anchors relative
 spellings at the importing package's canonical root and `collection:rest`

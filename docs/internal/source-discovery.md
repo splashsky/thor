@@ -47,6 +47,33 @@ and every other operating-system failure reports `IO`. These stay
 distinguishable from the driver's source and configuration classes, which
 own the mapping to diagnostics.
 
+## Command composition
+
+The command now connects discovery to the existing single-file checker when
+the directory contains exactly one unqualified regular source, with no file
+tags, directives, polymorphic markers, bit sets, using, import or foreign tokens,
+and a direct ordinary `main :: proc() {}`
+entry. Semantic declarations that remain unchecked fail the command closed.
+Multiple files, platform-qualified names, imports, tags, and other entry
+shapes remain package-composition work; they do not authorize success.
+The source suffix is injected as build metadata from the toolchain
+configuration, not inferred from the host or duplicated in the command.
+Explicit `-file` selects the existing single-file path.
+
+On Windows/amd64, reference `dev-2026-10-nightly:84bc3fc` with SHA-256
+`19E23DBE5153CBB317E3EFDAC1A43951A524E775AC9054DCB937FEC48B8F2D5B`
+passes both `package_single_simple_clean` and
+`package_single_conversion_reject`; the distinct candidate matches their
+full package-mode streams. Multi-file cross-references, missing entry points,
+file tags, and imports were independently probed and remain outside this
+proof. A false `#assert` probe showed that skipped-declaration counts alone
+do not prove directive checking. Corpus comparison also exposed false
+acceptances involving polymorphism, bit sets, and using; those source forms
+fail closed here. Existing cases including `basic_directive_assert_false`,
+`generic_constant_dynamic`, `special_set_negative`, and
+`procedure_using_policy` retain the reference rejections. These checks do
+not establish full package compatibility.
+
 ## Open downstream work
 
 Search paths across directories, external import targets, and loading

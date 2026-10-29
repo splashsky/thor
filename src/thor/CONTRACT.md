@@ -11,8 +11,9 @@ reuses `diagnostic` message data.
 - Parse `os.args` into a command (`check` with a source path,
   or bare `version`), plus flags for `check`. Anything else is
   a usage error.
-- Read the source file through the injected `platform`
-  `File_System` only. No other file or process access.
+- Read source through the injected `platform` `File_System` only.
+  Directory discovery uses the driver and its explicitly injected
+  source suffix. No other file or process access.
   The `version` command touches neither.
 - Run the driver front path (snapshot, scan, normalize,
   outline, discharge, declaration checking) over the file bytes.
@@ -36,6 +37,14 @@ reuses `diagnostic` message data.
   no probed reference stream carries it. Clean runs emit
   zero bytes. Shape parity is structural; message wording
   and span conventions converge slice by slice.
+- `-file` selects file input explicitly; it can occur before or after
+  the JSON flag. The file-check path also accepts an explicit file
+  without that flag. Directory input checks one unqualified regular
+  source only when the driver proves its simple entry and absence of
+  file tags, directives, polymorphic markers, bit sets, using, imports,
+  and foreign tokens. A failed proof, missing build
+  suffix, multiple files, or a skipped semantic declaration fails as a
+  tool failure rather than authorizing success.
 
 ## Contract
 
@@ -49,7 +58,13 @@ reuses `diagnostic` message data.
 - Lifetimes and ownership: the caller `main` owns the process
   allocator; `check_text` borrows the file bytes and returns
   an owned `Check_Bundle` (snapshot, findings) valid until
-  `check_free`. Rendered output is caller-owned.
+  `check_free`. Directory discovery borrows caller-owned path and
+  content buffers through checking; rendered output is caller-owned.
+- The optional `check_text` package suffix is borrowed for the call.
+  Empty selects file checking; nonempty requires the directory-source
+  proof and rejects unchecked semantic declarations. Command builds
+  receive the suffix through `THOR_SOURCE_SUFFIX` build metadata;
+  absent metadata cannot authorize directory checking.
 - Failure behavior: an `Insufficient_Buffers` stage result or
   any `Error` other than findings becomes exit 1 with a
   one-line stderr note naming the stage. Findings never mask

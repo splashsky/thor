@@ -13,7 +13,7 @@ main :: proc() {
 
 // Runs one command invocation to an exit code. The version
 // command writes its line to standard output without touching
-// the file system. File input flows through the injected
+// the file system. Input flows through the injected
 // platform file system and every finding flows to stderr;
 // standard output carries nothing else.
 @(private="package", require_results)
@@ -34,12 +34,30 @@ run :: proc(args: []string) -> int {
 		return EXIT_FAILURE
 	}
 	defer delete(buffer, context.allocator)
-	size, read_error := system.read_file(parsed.path, buffer)
-	if read_error != .None {
+	name := parsed.path
+	size := 0
+	package_suffix := ""
+	identities: [8192]u8
+	package_result := Package_Input_Result.Not_Directory
+	if !parsed.file_mode {
+		package_result, name, size = package_source(system, parsed.path, SOURCE_SUFFIX, buffer, identities[:])
+	}
+	if package_result == .Failed {
 		os.write_string(os.stderr, "thor: cannot read input\n")
 		return EXIT_FAILURE
 	}
-	bundle := check_text(parsed.path, string(buffer[:size]), context.allocator)
+	if package_result == .Found {
+		package_suffix = SOURCE_SUFFIX
+	} else {
+		name = parsed.path
+		read_error: platform.File_Error
+		size, read_error = system.read_file(parsed.path, buffer)
+		if read_error != .None {
+			os.write_string(os.stderr, "thor: cannot read input\n")
+			return EXIT_FAILURE
+		}
+	}
+	bundle := check_text(name, string(buffer[:size]), context.allocator, package_suffix)
 	defer check_free(&bundle)
 	if bundle.tool_failure != "" {
 		os.write_string(os.stderr, "thor: check pipeline failed\n")

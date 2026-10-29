@@ -23,9 +23,11 @@ MAX_FILE_BYTES :: 1 << 20
 // as a tool error once the buffer is exhausted.
 MAX_FINDINGS :: 2048
 
+SOURCE_SUFFIX :: #config(THOR_SOURCE_SUFFIX, "")
+
 // Usage line written on argument errors. The version command
 // has no path or flags.
-USAGE :: "usage: thor check <file>\n       thor version\n"
+USAGE :: "usage: thor check <source>\n       thor version\n"
 
 // The version line written by `thor version`: the tool name with
 // a development marker. No release version is claimed, and no
@@ -80,12 +82,14 @@ host_build_words :: proc() -> (operating_system, architecture: string) {
 }
 
 // Parsed command line. `command` is "check" or "version" and
-// `path` names the source file when parsing succeeds. `json_errors`
-// selects the structured error stream over human text.
+// `path` names the source input when parsing succeeds. `json_errors`
+// selects the structured error stream over human text; `file_mode`
+// explicitly selects file input.
 Arguments :: struct {
 	command:     string,
 	path:        string,
 	json_errors: bool,
+	file_mode:   bool,
 }
 
 // How command-line parsing failed.
@@ -98,7 +102,7 @@ Argument_Error :: enum {
 }
 
 // Parses `os.args` including the program name. `thor check
-// <file> [--json-errors]` checks one file while `thor version`
+// <source> [-file] [--json-errors]` checks input while `thor version`
 // writes the version line; anything else explains itself through
 // the returned error. Both `--json-errors` and `-json-errors`
 // spell the flag.
@@ -120,17 +124,23 @@ parse_arguments :: proc(args: []string) -> (parsed: Arguments, error: Argument_E
 	if len(args) < 3 {
 		return {}, .Missing_Path
 	}
-	if len(args) > 4 {
+	if len(args) > 5 {
 		return {}, .Extra_Arguments
 	}
-	json_errors := false
-	if len(args) == 4 {
-		if args[3] != "--json-errors" && args[3] != "-json-errors" {
+	parsed = Arguments{command = "check", path = args[2]}
+	for flag in args[3:] {
+		switch flag {
+		case "--json-errors", "-json-errors":
+			if parsed.json_errors {return {}, .Extra_Arguments}
+			parsed.json_errors = true
+		case "-file":
+			if parsed.file_mode {return {}, .Extra_Arguments}
+			parsed.file_mode = true
+		case:
 			return {}, .Extra_Arguments
 		}
-		json_errors = true
 	}
-	return Arguments{command = "check", path = args[2], json_errors = json_errors}, .None
+	return parsed, .None
 }
 
 // Owned result of checking one source text. `messages` holds
@@ -187,7 +197,7 @@ check_free :: proc(bundle: ^Check_Bundle) {
 // per stage, so every stage's diagnostics survive in order.
 // Stages that cannot run leave `tool_failure` set.
 @(private="package", require_results)
-check_text :: proc(name, text: string, allocator: mem.Allocator) -> Check_Bundle {
+check_text :: proc(name, text: string, allocator: mem.Allocator, package_suffix := "") -> Check_Bundle {
 	bundle := Check_Bundle{allocator = allocator}
 	snapshot, snapshot_error := source.create_snapshot(1, name, text, allocator)
 	if snapshot_error != .None {
@@ -294,6 +304,13 @@ check_text :: proc(name, text: string, allocator: mem.Allocator) -> Check_Bundle
 		bundle.tool_failure = "outline"
 		return bundle
 	}
+	if package_suffix != "" {
+		file := driver.Package_File{name, snapshot, input[:normalized.token_count], raw[:lexical.token_count], nodes[:outlined.node_count], outlined, lexical.has_errors || normalized.has_errors}
+		if !driver.single_file_package_proven(file, package_suffix) {
+			bundle.tool_failure = "package"
+			return bundle
+		}
+	}
 	// The declaration check pass runs after discharge on a retained
 	// outline copy: discharge reuses the node buffer for region
 	// parses, so the outline would not survive in place.
@@ -338,6 +355,10 @@ check_text :: proc(name, text: string, allocator: mem.Allocator) -> Check_Bundle
 		checked := driver.check_unit(snapshot, input[:normalized.token_count], raw[:lexical.token_count], bundle.outline_copy, outlined, workspace, driver.check_description_for_host(host_os, host_arch), allocator, nodes, digits, literals, messages[check_tail:], check_labels, check_notes, check_pool)
 		if checked.error != .None {
 			bundle.tool_failure = "check"
+			return bundle
+		}
+		if package_suffix != "" && checked.skipped != 0 {
+			bundle.tool_failure = "package"
 			return bundle
 		}
 		check_tail += checked.diagnostics

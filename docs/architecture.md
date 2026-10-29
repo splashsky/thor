@@ -82,6 +82,10 @@ per-file decisions; misplaced tags fail at outline time. Request validation
 checks injected identity and target completeness with classified failures
 before any checking. Per-frame grammar context isolates call newline rules and
 subscript range rules; no shared mutable grammar mode crosses nested expressions.
+The command's source suffix comes from build-injected toolchain configuration.
+Directory discovery uses the platform capability and driver-owned source facts;
+the command cannot authorize a package when discovery truncates or required
+semantic checking remains incomplete.
 The type entry point shares this explicit workspace and immutable publication seam.
 Type constructor parameters, cast destinations, and typed assertions retain syntax
 without deciding type identity, constant bounds, conversions, or target layouts.
