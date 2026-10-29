@@ -81,14 +81,26 @@ single_file_assertion_body_proven :: proc(file: Package_File, text: string, star
 	count := 0
 	for at < end - 1 {
 		if tokens[at].kind == .Semicolon {at += 1; continue}
-		if at + 5 > end - 1 || tokens[at].kind != .Hash || tokens[at + 1].kind != .Identifier || tokens[at + 2].kind != .Open_Paren || tokens[at + 3].kind != .Identifier {return false}
+		if at + 4 > end - 1 || tokens[at].kind != .Hash || tokens[at + 1].kind != .Identifier || tokens[at + 2].kind != .Open_Paren {return false}
 		name := tokens[at + 1].span
-		value := tokens[at + 3].span
-		if name.end > u64(len(text)) || value.end > u64(len(text)) || name.start > name.end || value.start > value.end {return false}
-		word := text[value.start:value.end]
-		if text[name.start:name.end] != "assert" || (word != "true" && word != "false") {return false}
-		close := at + 4
-		if tokens[close].kind == .Comma {
+		if name.end > u64(len(text)) || name.start > name.end || text[name.start:name.end] != "assert" {return false}
+		close := at + 3
+		invalid_form := tokens[close].kind == .Close_Paren
+		if !invalid_form {
+			if close + 1 >= end - 1 || tokens[close].kind != .Identifier {return false}
+			value := tokens[close].span
+			close += 1
+			if tokens[close].kind == .Assign {
+				invalid_form = true
+				if close + 2 >= end - 1 || tokens[close + 1].kind != .Identifier {return false}
+				value = tokens[close + 1].span
+				close += 2
+			}
+			if value.end > u64(len(text)) || value.start > value.end {return false}
+			word := text[value.start:value.end]
+			if word != "true" && word != "false" {return false}
+		}
+		if !invalid_form && tokens[close].kind == .Comma {
 			if close + 2 >= end - 1 {return false}
 			message := tokens[close + 1]
 			if (message.kind != .String && message.kind != .Raw_String) || message.span.start > message.span.end || message.span.end > u64(len(text)) {return false}
@@ -98,6 +110,11 @@ single_file_assertion_body_proven :: proc(file: Package_File, text: string, star
 			close += 2
 		}
 		if tokens[close].kind != .Close_Paren {return false}
+		call_start, call_end := tokens[at].span.start, tokens[close].span.end
+		if call_start > call_end || call_end > u64(len(text)) {return false}
+		for i in int(call_start)..<int(call_end) {
+			if text[i] >= 0x7f || text[i] == '\n' || text[i] == '\r' || (invalid_form && text[i] < 0x20) {return false}
+		}
 		count += 1
 		at = close + 1
 		if at < end - 1 && tokens[at].kind != .Semicolon {return false}

@@ -49,6 +49,16 @@ single_file_package_proof_fails_closed_on_invalid_inputs :: proc(t: ^testing.T) 
 @(test)
 single_file_package_proof_literal_assertions :: proc(t: ^testing.T) {
 	cases := [?]struct {text: string, proven: bool}{
+		{"package main\nmain :: proc() { #assert() }\n", true},
+		{"package main\nmain :: proc() { #assert(condition = true) }\n", true},
+		{"package main\nmain :: proc() { #assert(_ = true); #assert(true = false) }\n", true},
+		{"package main\nmain :: proc() { #assert(value = false); #assert() }\n", true},
+		{"package main\nmain :: proc() { #assert(condition = missing) }\n", false},
+		{"package main\nmain :: proc() { #assert(a = true, b = false) }\n", false},
+		{"package main\nmain :: proc() { #assert(/* ☃ */) }\n", false},
+		{"package main\nmain :: proc() { #assert(condition /* ☃ */ = true) }\n", false},
+		{"package main\nmain :: proc() { #assert(false /* ☃ */) }\n", false},
+		{"package main\nmain :: proc() { #assert(\nfalse\n) }\n", false},
 		{"package main\nmain :: proc() { #assert(true) }\n", true},
 		{"package main\nmain :: proc() { #assert(false) }\n", true},
 		{"package main\nmain :: proc() { #assert(true); #assert(false) }\n", true},
@@ -64,7 +74,6 @@ single_file_package_proof_literal_assertions :: proc(t: ^testing.T) {
 		{"package main\nmain :: proc() { #assert(false, 42) }\n", false},
 		{"package main\nmain :: proc() { #assert(false, \"x\" + \"y\") }\n", false},
 		{"package main\nmain :: proc() { #assert(false, (\"x\")) }\n", false},
-		{"package main\nmain :: proc() { #assert(condition = true) }\n", false},
 		{"package main\nmain :: proc() { #assert(..true) }\n", false},
 		{"package main\nmain :: proc() { (#assert(false)) }\n", false},
 		{"package main\nmain :: proc() { #assert(1 < 2) }\n", false},

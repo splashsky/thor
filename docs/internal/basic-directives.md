@@ -47,6 +47,12 @@ procedures, runtime-false branches, and direct statements after a return still
 check. Inactive `when` branches do not. Other arities and mixed forms retain
 their separate checking obligations.
 
+The single-file package proof also admits direct empty calls and single named
+boolean-literal calls, while still excluding unchecked argument forms. It rejects
+non-ASCII or multiline call spans: a reference probe found a different end-column
+for a Unicode comment inside an assertion span. Twenty-five ordered pairs of
+supported assertion forms matched the reference in package mode.
+
 Literal-boolean assertions now accept a second direct string or raw-string
 literal whose written bytes are printable ASCII, retaining the written form
 in a false-assertion diagnostic. File-mode comparisons matched ten measured

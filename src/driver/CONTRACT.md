@@ -691,9 +691,11 @@ keywords, or import/foreign tokens, and a direct constant entry declaration
 with an ordinary zero-argument, zero-result procedure body. Directive-free
 files retain their previous path. When any hash is present, the entry must be
 the only file declaration and every hash must belong to its body, whose only
-statements are direct `#assert(true)` or `#assert(false)` calls, optionally
-with one direct printable-ASCII string or raw-string literal whose spelling
-contains no backslash. It allocates nothing and returns false for an
+statements are direct `#assert()` calls, single named boolean-literal calls,
+or `#assert(true)` / `#assert(false)` calls optionally followed by one direct
+printable-ASCII string or raw-string literal whose spelling contains no
+backslash. Call spans contain no non-ASCII bytes or line breaks; empty and named
+calls additionally contain only printable ASCII. It allocates nothing and returns false for an
 invalid stream, incomplete outline, or any unproven shape; false does not
 mean that the source is invalid. The caller must separately establish that
 the directory contains exactly one regular source and discharge every grammar,
