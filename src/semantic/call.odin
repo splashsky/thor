@@ -1387,7 +1387,7 @@ check_call_argument :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Type
 			emit_numeric_arg(state, span, spelling, folded, rendered, signed, bits, scratch)
 			return 0, .Fails
 		}
-		emit_convert_arg(state, span, spelling, rendered, conversion.source, fold_or_spelling(folded, spelling))
+		emit_convert_arg(state, span, spelling, rendered, conversion.source, fold_or_spelling(folded, spelling), untyped_zero_boolean_goal(artifact, goal, argument))
 		return 0, .Fails
 	case .Close:
 		if argument.class == .Untyped_Bool && argument.text == "false" && is_integer_goal(artifact, goal) {
@@ -1471,8 +1471,8 @@ emit_enum_arg :: proc(state: ^name_check_state, span: source.Span, spelling, goa
 }
 
 @(private="package")
-emit_convert_arg :: proc(state: ^name_check_state, span: source.Span, spelling, goal, source, folded: string) {
-	message, message_ok := compose_got_convert(state, spelling, goal, source, folded)
+emit_convert_arg :: proc(state: ^name_check_state, span: source.Span, spelling, goal, source, folded: string, suggest_false: bool) {
+	message, message_ok := compose_got_convert_with_bool_hint(state, spelling, goal, source, folded, suggest_false)
 	if !message_ok {
 		state.exhausted = true
 		return

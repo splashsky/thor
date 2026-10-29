@@ -411,7 +411,9 @@ arguments must equal the parameter type; untyped constants convert
 with representability enforced and score exact defaults first, then
 same-domain, then cross-domain conversion, while untyped bools toward
 integer goals (aliases resolved, distinct bindings unwrapped) report
-the legacy shape and rank closer than hard failures. `any` goals
+the legacy shape and rank closer than hard failures.
+Untyped numeric zero toward a boolean parameter adds the `false` suggestion
+to the conversion diagnostic without changing argument ranking. `any` goals
 take every value at every conversion site through the shared
 converter, except compound assignment, which keeps strictness:
 untyped values convert strictly, nil and typed outsiders take

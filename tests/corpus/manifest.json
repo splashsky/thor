@@ -37565,6 +37565,57 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "call_zero_bool_reject",
+      "category": "call_checking",
+      "path": "cases/call_zero_bool_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert '0' to 'bool' from 'untyped integer', got 0 - Did you want 'false'?",
+      "diagnostic_position": {
+        "offset": 54,
+        "line": 3,
+        "column": 20
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "call_zero_sized_named_bool_reject",
+      "category": "call_checking",
+      "path": "cases/call_zero_sized_named_bool_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert '0.0' to 'b32' from 'untyped float', got 0 - Did you want 'false'?",
+      "diagnostic_position": {
+        "offset": 57,
+        "line": 3,
+        "column": 24
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "call_zero_distinct_bool_reject",
+      "category": "call_checking",
+      "path": "cases/call_zero_distinct_bool_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert '0' to 'Flag' from 'untyped integer', got 0 - Did you want 'false'?",
+      "diagnostic_position": {
+        "offset": 76,
+        "line": 4,
+        "column": 20
+      },
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "declare_forward_zero_bool_reject",
       "category": "declaration_checking",
       "path": "cases/declare_forward_zero_bool_reject",

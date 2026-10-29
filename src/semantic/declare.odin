@@ -443,7 +443,7 @@ convert_declare_value :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Ty
 			emit_declare_untyped(state, value.span, value.spelling, spelling, conversion.source)
 			return false
 		}
-		suggest_false := (side.class == .Untyped_Int || side.class == .Untyped_Float) && side.has_text && (side.text == "0" || side.text == "0/1") && is_boolean_goal(artifact, goal)
+		suggest_false := untyped_zero_boolean_goal(artifact, goal, side)
 		emit_declare_convert(state, value.span, value.spelling, spelling, conversion.source, declare_folded(value), suggest_false)
 		return false
 	case .Close:
@@ -584,6 +584,11 @@ is_boolean_goal :: proc(artifact: Artifact, goal: Type_ID) -> bool {
 		}
 	}
 	return false
+}
+
+@(private="package", require_results)
+untyped_zero_boolean_goal :: proc(artifact: Artifact, goal: Type_ID, side: Side) -> bool {
+	return (side.class == .Untyped_Int || side.class == .Untyped_Float) && side.has_text && (side.text == "0" || side.text == "0/1") && is_boolean_goal(artifact, goal)
 }
 
 // Whether a conversion goal is an enum, which reports the legacy
@@ -962,15 +967,21 @@ emit_declare_enum :: proc(state: ^name_check_state, span: source.Span, spelling,
 
 @(private="package")
 emit_declare_convert :: proc(state: ^name_check_state, span: source.Span, spelling, goal, source, folded: string, suggest_false: bool) {
-	message, message_ok := compose_got_convert(state, spelling, goal, source, folded)
-	if message_ok && suggest_false {
-		message, message_ok = compose_message(state, message, " - Did you want 'false'?", "")
-	}
+	message, message_ok := compose_got_convert_with_bool_hint(state, spelling, goal, source, folded, suggest_false)
 	if !message_ok {
 		state.exhausted = true
 		return
 	}
 	append_message(state, diagnostic.Message{"SEM016", .Error, span, message, nil, nil, "Convert the value to the target type explicitly."})
+}
+
+@(private="package", require_results)
+compose_got_convert_with_bool_hint :: proc(state: ^name_check_state, spelling, goal, source, folded: string, suggest_false: bool) -> (string, bool) {
+	message, ok := compose_got_convert(state, spelling, goal, source, folded)
+	if ok && suggest_false {
+		message, ok = compose_message(state, message, " - Did you want 'false'?", "")
+	}
+	return message, ok
 }
 
 // Shared across value positions: the `got` shape quotes the source
