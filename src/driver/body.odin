@@ -2558,7 +2558,8 @@ body_classify_local :: proc(state: ^Check_State, active: []syntax.Node, id: synt
 // constant of a retry) keep their symbol; anything else records.
 // Direct unannotated single-name boolean literals also record their
 // value when no visible or written name can shadow the literal, so
-// earlier uses resolve without changing the stub's type.
+// earlier uses resolve without changing the stub's type. Canonical
+// decimal integer literals of at most 18 digits record the same way.
 // Malformed declarations stay for statement checking to skip.
 body_hoist_consts :: proc(walker: ^Body_Walker, active: []syntax.Node, root: syntax.Node_ID) {
 	state := walker.state
@@ -2638,6 +2639,24 @@ body_hoist_consts :: proc(walker: ^Body_Walker, active: []syntax.Node, root: syn
 							if state.error != .None {return}
 						}
 						if state.error != .None {return}
+					} else if value_ok && value.kind == .Literal_Expression && int(value.tokens.start) < len(state.tokens) && state.tokens[int(value.tokens.start)].kind == .Integer {
+						word, word_ok := check_node_text(state, value)
+						decimal := word_ok && len(word) > 0 && len(word) <= 18
+						if decimal && len(word) > 1 && word[0] == '0' {decimal = false}
+						if decimal {
+							for k in 0..<len(word) {
+								if word[k] < '0' || word[k] > '9' {decimal = false; break}
+							}
+						}
+						if decimal {
+							constant, constant_error := semantic.artifact_constant_integer(state.artifact, 0, word)
+							if constant_error != .None || constant == 0 {
+								state.error = .Artifact_Failure
+								return
+							}
+							check_record_const(state, symbol, 0, constant)
+							if state.error != .None {return}
+						}
 					}
 				}
 			}

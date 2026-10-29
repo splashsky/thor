@@ -37494,6 +37494,67 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "local_forward_decimal_convert_reject",
+      "category": "declaration_checking",
+      "path": "cases/local_forward_decimal_convert_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert 'N' to 'bool' from 'untyped integer', got 1",
+      "diagnostic_position": {
+        "offset": 40,
+        "line": 2,
+        "column": 28
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "local_forward_decimal_alias_reject",
+      "category": "declaration_checking",
+      "path": "cases/local_forward_decimal_alias_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert 'C' to 'bool' from 'untyped integer', got 1",
+      "diagnostic_position": {
+        "offset": 56,
+        "line": 2,
+        "column": 44
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "local_forward_decimal_nested_reject",
+      "category": "declaration_checking",
+      "path": "cases/local_forward_decimal_nested_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert 'N' to 'bool' from 'untyped integer', got 1",
+      "diagnostic_position": {
+        "offset": 54,
+        "line": 2,
+        "column": 42
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "local_forward_decimal_clean",
+      "category": "declaration_checking",
+      "path": "cases/local_forward_decimal_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
       "id": "nil_shadow_const_clean",
       "category": "declaration_checking",
       "path": "cases/nil_shadow_const_clean",

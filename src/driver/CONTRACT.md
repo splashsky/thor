@@ -133,6 +133,9 @@ and pre-recording the untyped boolean value of a direct unannotated,
 unattributed, single-name constant initialized by `true` or `false`,
 when no visible binding, pending file selection, or written body name can
 shadow that spelling, so earlier uses and nested procedures resolve that value;
+the same pre-recording applies to direct unannotated, unattributed,
+single-name constants initialized by canonical nonnegative decimal integer
+spellings of at most 18 digits. The artifact owns the exact untyped value,
 its ordinary declaration still checks and establishes its type,
 and walks statements in order: single-name local
 declarations, assignments, bare expressions, defers, returns, and
