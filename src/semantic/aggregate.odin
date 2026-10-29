@@ -1982,7 +1982,7 @@ check_composite_value :: proc(artifact: Artifact, goal: Type_ID, value: Operand,
 			emit_numeric_composite(&state, span, spelling, folded, rendered, signed, bits, scratch)
 			return drained(&state)
 		}
-		emit_convert_composite(&state, span, spelling, rendered, conversion.source, fold_or_spelling(folded, spelling))
+		emit_convert_composite(&state, span, spelling, rendered, conversion.source, fold_or_spelling(folded, spelling), untyped_zero_boolean_goal(artifact, goal, side))
 	case .Close:
 		emit_enum_composite(&state, span, spelling, rendered, conversion.source)
 	case .Assign:
@@ -2528,7 +2528,7 @@ check_any_slot :: proc(artifact: Artifact, slot: int, value: Operand, span: sour
 		emit_assign_composite(&state, span, spelling, assign_source_name(artifact, side, description, scratch), goal, " in an 'any' literal")
 		return drained(&state)
 	}
-	emit_convert_composite(&state, span, spelling, goal, domain_name(side), fold_or_spelling(folded, spelling))
+	emit_convert_composite(&state, span, spelling, goal, domain_name(side), fold_or_spelling(folded, spelling), false)
 	return drained(&state)
 }
 
@@ -2968,8 +2968,8 @@ emit_numeric_composite :: proc(state: ^name_check_state, span: source.Span, spel
 }
 
 @(private="package")
-emit_convert_composite :: proc(state: ^name_check_state, span: source.Span, spelling, goal, source, folded: string) {
-	message, message_ok := compose_got_convert(state, spelling, goal, source, folded)
+emit_convert_composite :: proc(state: ^name_check_state, span: source.Span, spelling, goal, source, folded: string, suggest_false: bool) {
+	message, message_ok := compose_got_convert_with_bool_hint(state, spelling, goal, source, folded, suggest_false)
 	if !message_ok {
 		state.exhausted = true
 		return

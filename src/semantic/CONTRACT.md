@@ -152,7 +152,9 @@ resolutions that cross a pointer instead of offsetting. Construction errors carr
 expression sites when rendering diagnostics. Struct composite
 literals answer ordered fields for entry checking: unknown and
 repeated names, keyed/positional mixture, positional arity, and
-per-value conversion with the shared rules report `SEM027`.
+per-value conversion with the shared rules report `SEM027`. Untyped numeric
+zero toward a boolean field or element adds the `false` suggestion to its
+conversion diagnostic.
 Fixed-array literals check positional values against the element
 type with per-entry bounds (`check_array_extra`), whole-literal
 short counts (`check_array_few`), constant-integer designators

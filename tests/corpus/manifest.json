@@ -37565,6 +37565,74 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "composite_array_zero_bool_reject",
+      "category": "composite_checking",
+      "path": "cases/composite_array_zero_bool_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert '0' to 'bool' from 'untyped integer', got 0 - Did you want 'false'?",
+      "diagnostic_position": {
+        "offset": 43,
+        "line": 2,
+        "column": 31
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "composite_array_zero_sized_bool_reject",
+      "category": "composite_checking",
+      "path": "cases/composite_array_zero_sized_bool_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert '0.0' to 'b32' from 'untyped float', got 0 - Did you want 'false'?",
+      "diagnostic_position": {
+        "offset": 42,
+        "line": 2,
+        "column": 30
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "composite_struct_zero_bool_reject",
+      "category": "composite_checking",
+      "path": "cases/composite_struct_zero_bool_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert '0' to 'bool' from 'untyped integer', got 0 - Did you want 'false'?",
+      "diagnostic_position": {
+        "offset": 65,
+        "line": 3,
+        "column": 29
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "composite_two_zero_bool_reject",
+      "category": "composite_checking",
+      "path": "cases/composite_two_zero_bool_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert '0' to 'bool' from 'untyped integer', got 0 - Did you want 'false'?",
+      "diagnostic_position": {
+        "offset": 43,
+        "line": 2,
+        "column": 31
+      },
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "return_zero_bool_reject",
       "category": "return_checking",
       "path": "cases/return_zero_bool_reject",

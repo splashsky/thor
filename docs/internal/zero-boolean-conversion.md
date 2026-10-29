@@ -17,5 +17,11 @@ matched 45 versus 21 before, with no lost matches.
 Return values use the same zero-to-boolean suggestion. A 48-case return audit
 matched 41 versus 20 before, with no lost matches; the broader 294-case audit
 matched 186 versus 174 before, with no lost matches. Other return recovery and
-alias spellings, composite elements, defaults, and binary expressions retain
-separate diagnostic obligations.
+alias spellings, defaults, and binary expressions retain separate diagnostic
+obligations.
+
+Composite entry conversions use the same zero-to-boolean suggestion. A
+294-case goal/value/context audit matched 210 versus 186 before, with no lost
+matches. A 48-case array, structure, slice, and map audit matched 44 versus 11
+before, with no lost matches. Distinct element spelling and other composite
+recovery remain separate obligations.
