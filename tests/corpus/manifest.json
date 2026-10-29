@@ -37494,6 +37494,23 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "compile_assert_invalid_forms_reject",
+      "category": "compile_assertion",
+      "path": "cases/compile_assert_invalid_forms_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#assert' expects either 1 or 2 arguments, got 0",
+      "diagnostic_position": {
+        "offset": 30,
+        "line": 2,
+        "column": 18
+      },
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "compile_assert_message_package_clean",
       "category": "compile_assertion",
       "path": "cases/compile_assert_message_package_clean",

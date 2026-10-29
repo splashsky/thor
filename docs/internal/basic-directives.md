@@ -40,6 +40,13 @@ capabilities and owned dependencies instead of hidden compiler context.
 
 ## Evidence and semantic obligations
 
+Empty `#assert()` and calls with one or two named arguments now report the
+measured reference diagnostics in ordinary `proc()` bodies when the call
+spelling is printable ASCII. Named operands are not evaluated; unused
+procedures, runtime-false branches, and direct statements after a return still
+check. Inactive `when` branches do not. Other arities and mixed forms retain
+their separate checking obligations.
+
 Literal-boolean assertions now accept a second direct string or raw-string
 literal whose written bytes are printable ASCII, retaining the written form
 in a false-assertion diagnostic. File-mode comparisons matched ten measured

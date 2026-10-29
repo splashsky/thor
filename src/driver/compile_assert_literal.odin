@@ -2,6 +2,7 @@ package driver
 
 import "core:mem"
 
+import "../semantic"
 import "../syntax"
 
 @(private="package")
@@ -23,7 +24,28 @@ check_compile_assert_literal :: proc(state: ^Check_State, call: syntax.Node, id:
 	if !list_ok || list.kind != .Argument_List {return {ok = false}}
 	args: [2]syntax.Node_ID
 	arg_count := check_children(nodes, kids[1], args[:])
-	if arg_count != 1 && arg_count != 2 {return {ok = false}}
+	if arg_count < 0 || arg_count > 2 {return {ok = false}}
+	named_only := arg_count > 0
+	for i in 0..<arg_count {
+		arg, arg_ok := check_at(nodes, args[i])
+		if !arg_ok {return {ok = false}}
+		if arg.kind != .Named_Argument {named_only = false}
+	}
+	if arg_count == 0 || named_only {
+		call_text, call_ok := check_node_text(state, call)
+		if !call_ok {return {ok = false}}
+		for i in 0..<len(call_text) {
+			if call_text[i] < 0x20 || call_text[i] > 0x7e {return {ok = false}}
+		}
+		if arg_count == 0 {
+			if !check_report(state, call.span, "SEM038", "'#assert' expects either 1 or 2 arguments, got 0") {return {ok = false}}
+		} else {
+			found, err := semantic.check_builtin_field_call(call.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+			if !check_reported(state, found, err) {return {ok = false}}
+		}
+		walker.reported = true
+		return {spelling = call_text, poisoned = true, ok = true}
+	}
 	argument, argument_ok := check_at(nodes, args[0])
 	if !argument_ok || argument.kind != .Identifier_Expression {return {ok = false}}
 	condition, condition_ok := check_node_text(state, argument)

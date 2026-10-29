@@ -36,6 +36,14 @@ A bare `#assert` in an evaluated value position reports that it must be called,
 with the hash token as the primary span. The checker copies the finding into
 caller-owned diagnostic storage, poisons the value, and latches capacity errors.
 
+In a named, non-generic zero-parameter, zero-result default-convention body,
+an empty `#assert()` reports `SEM038`; a call with one or two named arguments
+reports the builtin-field `SEM013` without evaluating those arguments. These
+forms require a printable-ASCII call spelling, report at the whole call, and
+poison the resulting value. Direct statements after an exit still check;
+inactive `when` branches do not. Findings use caller-owned pools, with buffer
+and artifact failures propagated by the normal checking path.
+
 A positional `#assert(true)` or `#assert(false)`, optionally followed by a
 direct printable-ASCII string or raw-string literal, evaluated in a named,
 non-generic zero-parameter, zero-result default-convention procedure body
