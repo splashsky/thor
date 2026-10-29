@@ -40,6 +40,14 @@ capabilities and owned dependencies instead of hidden compiler context.
 
 ## Evidence and semantic obligations
 
+Single positional boolean-literal `#assert` calls in named ordinary `proc()`
+bodies evaluate to untyped booleans. False calls report their enclosing name,
+including unused procedures, runtime-false branches, and direct statements
+after `return`; inactive `when` branches stay unchecked. Assertions in other
+signatures, generic instantiations, nested unreachable constructs, and other
+argument forms retain separate obligations. Package-mode directives remain
+guarded until those obligations are established.
+
 Bare `#assert` values now report the reference's call requirement at the hash
 token. Eight isolated file-mode probes matched for assignments, parentheses,
 file declarations, conditions, defaults, binary expressions, local declarations,

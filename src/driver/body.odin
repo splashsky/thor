@@ -51,6 +51,7 @@ Body_Walker :: struct {
 	state:    ^Check_State,
 	active:   []syntax.Node,
 	scope:    semantic.Scope_ID,
+	assertion_name: string,
 	// Signature scope holding parameters and named results, and
 	// the direct body block scope beneath it. Body-level
 	// declarations shadow signature names; only the direct body
@@ -1207,9 +1208,13 @@ check_proc_body_walk :: proc(state: ^Check_State, name: string, scope_parent: se
 		state.proc_depth = saved_proc_depth
 		state.context_available = saved_context_available
 	}
+	assertion_name := ""
 	if scope_info: Sig_Info; generic_read_signature(state, nodes, proc_type, &scope_info) {
 		inner := check_strip_convention(scope_info.convention)
 		state.context_available = inner == "" || inner == "odin"
+		if state.context_available && scope_info.param_count == 0 && scope_info.result_count == 0 && generic_index < 0 {
+			assertion_name = name
+		}
 		if inner == "none" {
 			point := source.Span{region.span.file, region.span.start, region.span.start}
 			check_report(state, point, "SEM025", "Procedures with the calling convention \"none\" are not allowed a body")
@@ -1245,7 +1250,7 @@ check_proc_body_walk :: proc(state: ^Check_State, name: string, scope_parent: se
 		state.error = .Capacity
 		return true, .Skipped
 	}
-	walker := Body_Walker{state = state, scope = members, sig_scope = members, scratch = scratch, declared = declared, blocks = blocks, cases = case_blocks, labels = label_stack, label_names = label_seen, results = results}
+	walker := Body_Walker{state = state, scope = members, assertion_name = assertion_name, sig_scope = members, scratch = scratch, declared = declared, blocks = blocks, cases = case_blocks, labels = label_stack, label_names = label_seen, results = results}
 	// The walk appends through its own headers, which reallocate
 	// past their initial capacities, so the walk's headers own the
 	// cleanup: freeing the locals above would double-free the
@@ -2101,6 +2106,10 @@ body_walk_single :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax
 			if walker.state.error != .None {
 				return false
 			}
+		}
+		if params_ok {
+			check_unreachable_assert_literal(walker, active, id)
+			if walker.state.error != .None {return false}
 		}
 		stmt^ = semantic.Body_Stmt{kind = .Plain}
 		return true
@@ -7168,4 +7177,3 @@ body_declare_name :: proc(walker: ^Body_Walker, name: string, span: source.Span,
 	}
 	return true
 }
-
