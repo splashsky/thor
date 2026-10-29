@@ -883,7 +883,8 @@ into declaration scratch and walks the body inline once per
 unique instantiation: slot patterns substitute with the call's
 inferred types over the length-materialized parameters, type
 variables bind to their inferred types, and findings drain at
-the instantiation site. Reported spans suppress repeat findings
+the instantiation site. Reparse failures remain latched and fail the
+enclosing call. Reported spans suppress repeat findings
 at already-reported spans across instantiations, first wording
 wins; recursion and call retries never re-walk, and a bounded
 walk count stops ever-growing instantiations silently.

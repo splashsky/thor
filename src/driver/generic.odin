@@ -796,6 +796,9 @@ finish_group_generic :: proc(state: ^Check_State, node: syntax.Node, text: strin
 	// walk: uncalled declarations never reach this path and keep
 	// silent, while invalid calls report without walking.
 	generic_walk_called(state, index, mat_params, record.vars, inferred, scratch)
+	if state.error != .None {
+		return {ok = false}
+	}
 	if record.result == 0 {
 		return {spelling = call_text, ok = true, call_proc = record.proc_type}
 	}
@@ -3060,12 +3063,10 @@ generic_walk_called :: proc(state: ^Check_State, index: int, mat_params: []seman
 	record.walked_count += 1
 	before := state.msg_used
 	saved_active := state.active
-	saved_error := state.error
 	saved_record := state.generic_record
 	root, parse_ok := check_clean_parse(state, state.decls[index].value_range)
 	if !parse_ok {
 		state.active = saved_active
-		state.error = saved_error
 		return
 	}
 	// Twin of the declaration scan above: the re-parsed value is
