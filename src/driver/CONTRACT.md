@@ -675,10 +675,13 @@ failures.
 `single_file_package_proven` borrows one `Package_File` with an authentic
 parser outline and a configured
 source suffix for the call. It proves only a narrow set of source facts:
-an unqualified filename, no file tags, directives, polymorphic markers,
-bit-set or using keywords, or import/foreign tokens,
-and a direct constant entry declaration with an ordinary zero-argument,
-zero-result procedure body. It allocates nothing and returns false for an
+an unqualified filename, no file tags, polymorphic markers, bit-set or using
+keywords, or import/foreign tokens, and a direct constant entry declaration
+with an ordinary zero-argument, zero-result procedure body. Directive-free
+files retain their previous path. When any hash is present, the entry must be
+the only file declaration and every hash must belong to its body, whose only
+statements are direct single-positional
+`#assert(true)` or `#assert(false)` calls. It allocates nothing and returns false for an
 invalid stream, incomplete outline, or any unproven shape; false does not
 mean that the source is invalid. The caller must separately establish that
 the directory contains exactly one regular source and discharge every grammar,

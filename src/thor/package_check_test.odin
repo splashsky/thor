@@ -94,11 +94,34 @@ single_file_package_rejects_unchecked_declarations :: proc(t: ^testing.T) {
 
 @(test)
 single_file_package_rejects_compile_time_directives :: proc(t: ^testing.T) {
-	text := "package main\nmain :: proc() { #assert(false) }\n"
-	bundle := check_text("input.odin", text, context.allocator, ".odin")
-	defer check_free(&bundle)
-	testing.expect_value(t, bundle.tool_failure, "package")
-	testing.expect_value(t, exit_for(&bundle), EXIT_FAILURE)
+	for text in ([?]string{
+		"package main\nmain :: proc() { #assert(false, \"x\") }\n",
+		"package main\nf :: proc() {}\nmain :: proc() { #assert(true) }\n",
+	}) {
+		bundle := check_text("input.odin", text, context.allocator, ".odin")
+		testing.expect_value(t, bundle.tool_failure, "package")
+		testing.expect_value(t, exit_for(&bundle), EXIT_FAILURE)
+		check_free(&bundle)
+	}
+}
+
+@(test)
+single_file_package_checks_literal_assertions :: proc(t: ^testing.T) {
+	cases := [?]struct {text: string, exit, count: int}{
+		{"package main\nmain :: proc() { #assert(true) }\n", EXIT_CLEAN, 0},
+		{"package main\nmain :: proc() { #assert(false) }\n", EXIT_FAILURE, 1},
+		{"package main\nmain :: proc() { #assert(true); #assert(false) }\n", EXIT_FAILURE, 1},
+	}
+	for item in cases {
+		bundle := check_text("input.odin", item.text, context.allocator, ".odin")
+		testing.expect_value(t, bundle.tool_failure, "")
+		testing.expect_value(t, exit_for(&bundle), item.exit)
+		testing.expect_value(t, bundle.finding_count, item.count)
+		if bundle.finding_count == 1 {
+			testing.expect_value(t, bundle.messages[0].message, "Compile time assertion: false")
+		}
+		check_free(&bundle)
+	}
 }
 
 @(test)

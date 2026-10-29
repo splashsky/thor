@@ -46,7 +46,8 @@ including unused procedures, runtime-false branches, and direct statements
 after `return`; inactive `when` branches stay unchecked. Assertions in other
 signatures, generic instantiations, nested unreachable constructs, and other
 argument forms retain separate obligations. Package-mode directives remain
-guarded until those obligations are established.
+guarded except for direct literal assertions in the sole file declaration's
+entry body, containing no other statements and no hashes outside that body.
 
 Bare `#assert` values now report the reference's call requirement at the hash
 token. Eight isolated file-mode probes matched for assignments, parentheses,

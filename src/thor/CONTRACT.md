@@ -40,9 +40,12 @@ reuses `diagnostic` message data.
 - `-file` selects file input explicitly; it can occur before or after
   the JSON flag. The file-check path also accepts an explicit file
   without that flag. Directory input checks one unqualified regular
-  source only when the driver proves its simple entry and absence of
-  file tags, directives, polymorphic markers, bit sets, using, imports,
-  and foreign tokens. A failed proof, missing build
+source only when the driver proves its simple entry and absence of
+file tags, polymorphic markers, bit sets, using, imports, and foreign
+tokens. Hash directives require an entry as the only file declaration, with
+its body containing only direct single-positional literal-boolean `#assert`
+calls and no hashes elsewhere.
+A failed proof, missing build
   suffix, multiple files, or a skipped semantic declaration fails as a
   tool failure rather than authorizing success.
 

@@ -10,7 +10,7 @@ single_file_package_proof_rejects_unproven_inputs :: proc(t: ^testing.T) {
 		{"pkg/other_linux.odin", "package main\nmain :: proc() {}\n", false},
 		{"pkg/.hidden.odin", "package main\nmain :: proc() {}\n", false},
 		{"pkg/main.odin", "#+build ignore\npackage main\nmain :: proc() {}\n", false},
-		{"pkg/main.odin", "package main\nmain :: proc() { #assert(false) }\n", false},
+		{"pkg/main.odin", "package main\nmain :: proc() { #assert(false) }\n", true},
 		{"pkg/main.odin", "package main\nmain :: proc() { #bounds_check {} }\n", false},
 		{"pkg/main.odin", "package main\nS :: bit_set[-3..=3; u8]\nmain :: proc() {}\n", false},
 		{"pkg/main.odin", "package main\nf :: proc(x: $T) {}\nmain :: proc() {}\n", false},
@@ -44,4 +44,33 @@ single_file_package_proof_fails_closed_on_invalid_inputs :: proc(t: ^testing.T) 
 	file = c.files[0]
 	file.outline.node_count = len(file.nodes) + 1
 	testing.expect(t, !single_file_package_proven(file, ".odin"))
+}
+
+@(test)
+single_file_package_proof_literal_assertions :: proc(t: ^testing.T) {
+	cases := [?]struct {text: string, proven: bool}{
+		{"package main\nmain :: proc() { #assert(true) }\n", true},
+		{"package main\nmain :: proc() { #assert(false) }\n", true},
+		{"package main\nmain :: proc() { #assert(true); #assert(false) }\n", true},
+		{"package main\nmain :: proc() {\n#assert(true)\n#assert(false)\n}\n", true},
+		{"package main\nmain :: proc() { #assert(true, \"x\") }\n", false},
+		{"package main\nmain :: proc() { #assert(condition = true) }\n", false},
+		{"package main\nmain :: proc() { #assert(..true) }\n", false},
+		{"package main\nmain :: proc() { (#assert(false)) }\n", false},
+		{"package main\nmain :: proc() { #assert(1 < 2) }\n", false},
+		{"package main\nmain :: proc() { _ = #assert(true) }\n", false},
+		{"package main\nmain :: proc() { return; #assert(false) }\n", false},
+		{"package main\nmain :: proc() { if true { #assert(false) } }\n", false},
+		{"package main\nx :: #assert(true)\nmain :: proc() {}\n", false},
+		{"package main\nf :: proc() {}\nmain :: proc() { #assert(true) }\n", false},
+		{"package main\nf :: proc() { #assert(false) }\nmain :: proc() {}\n", false},
+		{"package main\nmain :: proc() { #bounds_check {} }\n", false},
+	}
+	for item in cases {
+		c: Package_Case
+		if package_add_file(t, &c, "pkg/main.odin", item.text) {
+			testing.expect(t, single_file_package_proven(c.files[0], ".odin") == item.proven, item.text)
+		}
+		package_destroy_case(&c)
+	}
 }

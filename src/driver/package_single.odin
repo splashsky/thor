@@ -24,10 +24,13 @@ single_file_package_proven :: proc(file: Package_File, suffix: string) -> bool {
 	if syntax.validate_tokens(file.snapshot, file.tokens) != .None {return false}
 	view, view_error := source.view(file.snapshot)
 	if view_error != .None {return false}
+	has_directive := false
 	for token in file.tokens {
 		#partial switch token.kind {
-		case .File_Tag, .Hash, .Dollar, .Kw_Bit_Set, .Kw_Using, .Kw_Import, .Kw_Foreign:
+		case .File_Tag, .Dollar, .Kw_Bit_Set, .Kw_Using, .Kw_Import, .Kw_Foreign:
 			return false
+		case .Hash:
+			has_directive = true
 		}
 	}
 	nodes := file.nodes[:file.outline.node_count]
@@ -53,8 +56,40 @@ single_file_package_proven :: proc(file: Package_File, suffix: string) -> bool {
 		if at + 2 != start || start + 4 > end || end > len(file.tokens) {continue}
 		if file.tokens[at].kind != .Colon || file.tokens[at + 1].kind != .Colon {continue}
 		if file.tokens[start].kind == .Kw_Proc && file.tokens[start + 1].kind == .Open_Paren && file.tokens[start + 2].kind == .Close_Paren && file.tokens[start + 3].kind == .Open_Brace {
-			return true
+			return !has_directive || single_file_assertion_body_proven(file, view.text, start, end)
 		}
 	}
 	return false
+}
+
+@(private="package", require_results)
+single_file_assertion_body_proven :: proc(file: Package_File, text: string, start, end: int) -> bool {
+	tokens := file.tokens
+	if start < 0 || end > len(tokens) || end <= start + 4 || tokens[end - 1].kind != .Close_Brace {return false}
+	declarations := 0
+	for node in file.nodes[:file.outline.node_count] {
+		if node.parent != 1 {continue}
+		if node.kind == .Package_Clause {continue}
+		if node.kind != .Value_Declaration {return false}
+		declarations += 1
+	}
+	if declarations != 1 {return false}
+	for token, i in tokens {
+		if token.kind == .Hash && (i < start + 4 || i >= end - 1) {return false}
+	}
+	at := start + 4
+	count := 0
+	for at < end - 1 {
+		if tokens[at].kind == .Semicolon {at += 1; continue}
+		if at + 5 > end - 1 || tokens[at].kind != .Hash || tokens[at + 1].kind != .Identifier || tokens[at + 2].kind != .Open_Paren || tokens[at + 3].kind != .Identifier || tokens[at + 4].kind != .Close_Paren {return false}
+		name := tokens[at + 1].span
+		value := tokens[at + 3].span
+		if name.end > u64(len(text)) || value.end > u64(len(text)) || name.start > name.end || value.start > value.end {return false}
+		word := text[value.start:value.end]
+		if text[name.start:name.end] != "assert" || (word != "true" && word != "false") {return false}
+		count += 1
+		at += 5
+		if at < end - 1 && tokens[at].kind != .Semicolon {return false}
+	}
+	return count > 0
 }
