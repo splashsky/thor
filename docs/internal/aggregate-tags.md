@@ -61,6 +61,11 @@ zero-width name span. `tag_warning_alias` compares byte-exact in single-file
 mode. Unparenthesized `#field_align` still lacks the reference's suggestion;
 `PAR090` also retains its separate wording, span, and suggestion differences.
 
+Discharge appends and source-orders findings from independently parsed regions.
+The `multiple_region_warnings` corpus case pins two warnings in separate
+declarations; driver tests also cover mixed warnings/errors and a short message
+buffer. Parser capacity failure now closes the discharge gate as a tool failure.
+
 Ten parser tests cover ordered tag/name/argument roles, parameter/constraint/body
 boundaries, aliases/families, warning severity/source position/prior errors,
 focused recovery, local contexts, nested regions, whole-selection handoff, atomic

@@ -37477,6 +37477,23 @@
       "diagnostic_contains": "Assignment count mismatch"
     },
     {
+      "id": "multiple_region_warnings",
+      "category": "aggregate_tag_warning",
+      "path": "cases/multiple_region_warnings",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "#field_align has been deprecated in favour of #min_field_align",
+      "diagnostic_position": {
+        "offset": 26,
+        "line": 2,
+        "column": 14
+      },
+      "diagnostic_severity": "warning"
+    },
+    {
       "id": "body_warning_undeclared_reject",
       "category": "body_rejection",
       "path": "cases/body_warning_undeclared_reject",

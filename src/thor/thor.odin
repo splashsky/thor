@@ -307,7 +307,7 @@ check_text :: proc(name, text: string, allocator: mem.Allocator) -> Check_Bundle
 		bundle.outline_copy = outline_copy
 	}
 	result := driver.discharge_unit(snapshot, input[:normalized.token_count], raw[:lexical.token_count], nodes[:outlined.node_count], outlined, lexical.has_errors || normalized.has_errors, workspace, nodes, messages[discharge_base:], outcomes, stack, digits, literals)
-	if result.diagnostics > len(messages) - discharge_base {
+	if !result.api_ok || result.capacity_exceeded || result.diagnostics < outlined.diagnostic_count || result.diagnostics - outlined.diagnostic_count > len(messages) - discharge_base {
 		bundle.tool_failure = "discharge"
 		return bundle
 	}

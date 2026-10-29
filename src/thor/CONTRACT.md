@@ -54,7 +54,8 @@ reuses `diagnostic` message data.
   any `Error` other than findings becomes exit 1 with a
   one-line stderr note naming the stage. Findings never mask
   tool failures: a tool failure exits 1 without rendering
-  partial findings as success.
+  partial findings as success. Incomplete discharge caused by a
+  parser API error or exhausted buffers is a tool failure.
 - Determinism: findings render in stage order (lexical,
   input, outline, discharge), each in emission order, with
   declaration findings merged in source order last. No

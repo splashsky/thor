@@ -70,6 +70,7 @@ Unit_State :: struct {
 	workspace:     parser.Expression_Workspace,
 	nodes:         []syntax.Node,
 	messages:      []diagnostic.Message,
+	message_count: int,
 	outcomes:      []Unit_Outcome,
 	outcome_count: int,
 	stack:         []Unit_Pending,
@@ -285,29 +286,42 @@ unit_process :: proc(state: ^Unit_State, snapshot: source.Snapshot, tokens: []pa
 		case .None:
 			continue
 		case .Expression:
-			result, error := parser.parse_expression(snapshot, tokens, pending.range, workspace, state.result.has_errors, false, state.nodes, state.messages)
+			result, error := parser.parse_expression(snapshot, tokens, pending.range, workspace, state.result.has_errors, false, state.nodes, state.messages[state.message_count:])
 			unit_record(state, pending, result.node_count, result.diagnostic_count, result.region_count, result.has_errors, error)
 		case .Type:
-			result, error := parser.parse_type(snapshot, tokens, pending.range, workspace, state.result.has_errors, state.nodes, state.messages)
+			result, error := parser.parse_type(snapshot, tokens, pending.range, workspace, state.result.has_errors, state.nodes, state.messages[state.message_count:])
 			unit_record(state, pending, result.node_count, result.diagnostic_count, result.region_count, result.has_errors, error)
 		case .Body:
-			result, error := parser.parse_body(snapshot, tokens, pending.range, workspace, state.result.has_errors, state.nodes, state.messages)
+			result, error := parser.parse_body(snapshot, tokens, pending.range, workspace, state.result.has_errors, state.nodes, state.messages[state.message_count:])
 			unit_record(state, pending, result.node_count, result.diagnostic_count, result.region_count, result.has_errors, error)
 		case .Foreign:
-			result, error := parser.parse_foreign(snapshot, tokens, pending.range, workspace, state.result.has_errors, state.nodes, state.messages)
+			result, error := parser.parse_foreign(snapshot, tokens, pending.range, workspace, state.result.has_errors, state.nodes, state.messages[state.message_count:])
 			unit_record(state, pending, result.node_count, result.diagnostic_count, result.region_count, result.has_errors, error)
 		case .Foreign_Body:
-			result, error := parser.parse_foreign_body(snapshot, tokens, pending.range, workspace, state.result.has_errors, pending.foreign_scope, state.nodes, state.messages)
+			result, error := parser.parse_foreign_body(snapshot, tokens, pending.range, workspace, state.result.has_errors, pending.foreign_scope, state.nodes, state.messages[state.message_count:])
 			unit_record(state, pending, result.node_count, result.diagnostic_count, result.region_count, result.has_errors, error)
 		case .Attribute_Group:
-			result, error := parser.parse_attribute_group(snapshot, tokens, pending.range, workspace, state.result.has_errors, state.nodes, state.messages)
+			result, error := parser.parse_attribute_group(snapshot, tokens, pending.range, workspace, state.result.has_errors, state.nodes, state.messages[state.message_count:])
 			unit_record(state, pending, result.node_count, result.diagnostic_count, result.region_count, result.has_errors, error)
 		case .Asm_Body:
 			unit_record_asm_body(state, pending)
 		}
 	}
+	unit_sort_messages(state.messages[:state.message_count])
 	state.result.api_ok = state.api_ok
 	state.result.complete = state.api_ok && !state.stop && state.result.regions_opaque == 0
+}
+
+@(private="package")
+unit_sort_messages :: proc(messages: []diagnostic.Message) {
+	for i in 1..<len(messages) {
+		for j := i; j > 0; j -= 1 {
+			left := diagnostic.Entry{message = messages[j - 1]}
+			right := diagnostic.Entry{message = messages[j]}
+			if diagnostic.compare(left, right) <= 0 {break}
+			messages[j - 1], messages[j] = messages[j], messages[j - 1]
+		}
+	}
 }
 
 // Records an instruction-body handoff without validating mnemonics or
@@ -336,12 +350,17 @@ unit_record :: proc(state: ^Unit_State, pending: Unit_Pending, node_count, diagn
 	state.outcomes[state.outcome_count] = outcome
 	state.outcome_count += 1
 	state.result.regions_discharged += 1
-	state.result.diagnostics += diagnostic_count
 	state.result.has_errors = state.result.has_errors || has_errors
 	if error != .None {
 		state.api_ok = false
+		state.stop = true
+		if error == .Insufficient_Buffers || error == .Insufficient_Workspace {
+			state.result.capacity_exceeded = true
+		}
 		return
 	}
+	state.result.diagnostics += diagnostic_count
+	state.message_count += diagnostic_count
 	// Regions nested under a procedure body check as procedure
 	// placement; anything else inherits the pending scope.
 	nested_scope := pending.foreign_scope

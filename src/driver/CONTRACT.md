@@ -688,7 +688,12 @@ Import paths are skipped as package policy, not grammar; directives,
 statements, and unrecognized regions stay opaque. The result reports found,
 discharged, opaque, and skipped regions, decoded literals and value errors,
 aggregated diagnostics, error state, capacity exhaustion, and a `complete`
-flag. Semantic input requires a complete unit with no errors. No stage but
+flag. The message buffer holds only newly discharged findings, stably sorted
+by the diagnostic order; `diagnostics` includes the earlier outline count.
+Each parse appends after prior findings. A parser API failure stops discharge,
+keeps the successfully published prefix, and leaves `api_ok` false;
+insufficient parser buffers or workspace additionally set `capacity_exceeded`.
+Semantic input requires a complete unit with no errors. No stage but
 the driver performs this composition; no allocation, I/O, semantic lookup,
 or target policy is involved.
 
