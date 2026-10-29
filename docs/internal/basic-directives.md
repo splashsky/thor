@@ -69,8 +69,11 @@ evaluation resolves the binding before the builtin, and direct `#assert`
 operands with those spellings check the resolved constant or report the
 constant-boolean error before a second positional operand. Across 318
 reference/baseline/candidate probes, 265 matched after this change versus 218
-before, with no lost matches. Cyclic declarations, shadowed `nil`, and mixed
-named assertion arguments remain separate obligations.
+before, with no lost matches. `nil` now likewise resolves visible declarations
+before the builtin value in ordinary expressions. Across 152 declaration-order
+and use probes, 104 matched the reference versus 38 before, with no lost matches.
+Shadowed `nil` assertions, cyclic declarations, and mixed named assertion
+arguments remain separate obligations.
 
 The single-file package proof admits direct `nil`, integer, float, rune, string,
 and raw-string conditions with printable-ASCII literal spellings that contain no

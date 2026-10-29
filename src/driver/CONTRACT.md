@@ -110,9 +110,9 @@ effect schedule from spelling alone. Preserve unmatched continuation, input/inde
 initializer effects, labels, defer order, traps, and roots before default DCE.
 
 Procedure bodies check statement by statement through the driver. Each body
-identifier use resolves a visible `true` or `false` binding before falling back
-to the untyped builtin boolean; constant evaluation skips same-scope variables
-as for other names. A uniquely declared direct-body constant using one of these
+identifier use resolves a visible `true`, `false`, or `nil` binding before
+falling back to the corresponding untyped builtin; constant evaluation skips
+same-scope variables as for other names. A uniquely declared direct-body constant using one of these
 names before its declaration defers while its value is unresolved. The body
 and signature-default walk pushes the implicit-`context` scope: only
 the default and `odin` conventions carry one, so nested literals

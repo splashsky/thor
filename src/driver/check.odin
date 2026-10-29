@@ -967,7 +967,7 @@ check_skip_block_var :: proc(state: ^Check_State, found: semantic.Symbol_ID, nam
 }
 
 // Evaluates one identifier: visible names resolve before the builtin
-// boolean constants; nil takes the declaration-site shape upstream.
+// boolean constants and the nil value.
 // Unresolvable names report and poison
 // the value; declared-but-untyped names defer to a later pass without
 // emitting, so retries never duplicate findings.
@@ -976,9 +976,6 @@ check_ident :: proc(state: ^Check_State, node: syntax.Node, spelling: string) ->
 	text, text_ok := check_node_text(state, node)
 	if !text_ok {
 		return {ok = false}
-	}
-	if text == "nil" {
-		return Check_Value{spelling = spelling, is_nil = true, ok = true}
 	}
 	// The implicit `context` value never declares: procedures with
 	// the default or `odin` convention answer the hidden `Context`
@@ -1015,6 +1012,9 @@ check_ident :: proc(state: ^Check_State, node: syntax.Node, spelling: string) ->
 		// user shadowing keeps working.
 		if check_select_pending(state, text) {
 			return Check_Value{spelling = spelling, name = text, deferred = true, ok = true}
+		}
+		if text == "nil" {
+			return Check_Value{spelling = spelling, is_nil = true, ok = true}
 		}
 		if text == "true" || text == "false" {
 			id, constant_error := semantic.artifact_constant_boolean(state.artifact, 0, text)
@@ -1101,7 +1101,7 @@ check_ident :: proc(state: ^Check_State, node: syntax.Node, spelling: string) ->
 			}
 			if kind == .Constant {
 				if _, recorded := state.const_values[found]; !recorded {
-					if (text == "true" || text == "false") && body_forward_constant_use(state, found, text, node.span) {
+					if (text == "true" || text == "false" || text == "nil") && body_forward_constant_use(state, found, text, node.span) {
 						return Check_Value{spelling = spelling, name = text, deferred = true, ok = true}
 					}
 					return Check_Value{spelling = spelling, name = text, poisoned = true, ok = true}

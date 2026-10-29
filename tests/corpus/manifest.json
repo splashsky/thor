@@ -37494,6 +37494,60 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "nil_shadow_const_clean",
+      "category": "declaration_checking",
+      "path": "cases/nil_shadow_const_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "nil_shadow_variable_clean",
+      "category": "declaration_checking",
+      "path": "cases/nil_shadow_variable_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "nil_shadow_const_reject",
+      "category": "declaration_checking",
+      "path": "cases/nil_shadow_const_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert 'nil' to 'bool' from 'untyped integer', got 1",
+      "diagnostic_position": {
+        "offset": 50,
+        "line": 2,
+        "column": 38
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "nil_shadow_variable_reject",
+      "category": "declaration_checking",
+      "path": "cases/nil_shadow_variable_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot assign value 'nil' of type 'int' to 'bool' in a variable declaration",
+      "diagnostic_position": {
+        "offset": 50,
+        "line": 2,
+        "column": 38
+      },
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "boolean_shadow_const_clean",
       "category": "declaration_checking",
       "path": "cases/boolean_shadow_const_clean",
