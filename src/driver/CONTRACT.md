@@ -32,6 +32,10 @@ and retains ordinary/generic/selected-branch/foreign checking provenance. Requir
 compile-time checks and input reads remain distinct from runtime effects, emitted
 roots, and default reachability/DCE; written directives alone decide none of them.
 
+A bare `#assert` in an evaluated value position reports that it must be called,
+with the hash token as the primary span. The checker copies the finding into
+caller-owned diagnostic storage, poisons the value, and latches capacity errors.
+
 Checking wrappers retain ordered policy names, attachment context, applicability/
 duplicate/conflict findings, and nested grammar obligations. Procedure suffix
 policy stays with the signature while statement policy stays with its independent

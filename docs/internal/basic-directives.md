@@ -40,6 +40,14 @@ capabilities and owned dependencies instead of hidden compiler context.
 
 ## Evidence and semantic obligations
 
+Bare `#assert` values now report the reference's call requirement at the hash
+token. Eight isolated file-mode probes matched for assignments, parentheses,
+file declarations, conditions, defaults, binary expressions, local declarations,
+and whitespace. Direct assertion calls retain their existing separate checking
+obligation; nested bare directives inside an unchecked call remain unverified.
+The probe used `dev-2026-10-nightly:84bc3fc`, SHA-256
+`19E23DBE5153CBB317E3EFDAC1A43951A524E775AC9054DCB937FEC48B8F2D5B`.
+
 Eight parser tests cover all spellings and child roles in value/type entries,
 ordinary call/postfix/newline contexts, signature defaults, array bounds, required
 statement call boundaries, semantic obligations, foreign contexts, whole-selection

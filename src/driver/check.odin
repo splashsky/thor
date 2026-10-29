@@ -2811,6 +2811,16 @@ check_eval :: proc(state: ^Check_State, id: syntax.Node_ID, scratch: mem.Allocat
 		return {ok = false}
 	}
 	#partial switch node.kind {
+	case .Basic_Directive:
+		kids: [2]syntax.Node_ID
+		if check_children(state.active, id, kids[:]) != 2 {return {ok = false}}
+		name, name_ok := check_at(state.active, kids[1])
+		hash, hash_ok := check_at(state.active, kids[0])
+		if !name_ok || !hash_ok || name.kind != .Name {return {ok = false}}
+		text, text_ok := check_node_text(state, name)
+		if !text_ok || text != "assert" {return {ok = false}}
+		if !check_report(state, hash.span, "SEM038", "'#assert' must be used as a call") {return {ok = false}}
+		return {spelling = spelling, poisoned = true, ok = true}
 	case .Literal_Expression:
 		if int(node.tokens.start) >= len(state.tokens) {
 			return {ok = false}

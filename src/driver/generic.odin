@@ -3727,6 +3727,9 @@ check_generic_call :: proc(state: ^Check_State, node: syntax.Node, id: syntax.No
 	if !callee_ok {
 		return {ok = false}
 	}
+	if callee.kind == .Basic_Directive {
+		return {ok = false}
+	}
 	if callee.kind != .Identifier_Expression {
 		return check_indirect_call(state, node, kids[0], scratch)
 	}
