@@ -41,8 +41,8 @@ and compares compilation and execution. Commands return nonzero on a mismatch,
 timeout, tool failure, or invalid configuration. Each run writes a fresh evidence
 directory and prints its report path.
 
-The repository includes a pre-commit verification hook. Enable it in another
-clone with `git config core.hooksPath .githooks`.
+Run the required verification commands manually before committing; see the
+repository rules and contributing guide for when each command is required.
 
 Read [the repository rules](AGENTS.md), [architecture](docs/architecture.md),
 [compatibility contract](docs/compatibility.md), and

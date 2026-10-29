@@ -9,20 +9,27 @@ capabilities. Review each semantic/IR/backend change for roots, dependency edges
 effects, retention reasons, and reference-required checking. Include focused
 tests for both removal and mandatory retention when changing liveness behavior.
 
-The tracked pre-commit hook runs repository checks and the reference corpus.
-Enable it in additional clones with `git config core.hooksPath .githooks`.
-On Unix systems, also run `chmod +x .githooks/pre-commit` if needed.
-The hook verifies the working tree; stage the verified files before committing
-and do not use partial staging to substitute unverified content.
-
-Run `python tools/check.py`, then `python tools/corpus.py reference`. Run the
-candidate comparison for behavior changes and retain the report. Changes to
+Run `python tools/check.py` manually for every change. Run
+`python tools/corpus.py reference` when changing fixtures or protocols, and run
+the distinct-candidate comparison for language behavior changes; retain the
+report. Verify the content being committed. Changes to
 the runner must include a regression that would fail with the old behavior.
 Component test files live inside their package with an `_test` suffix before
 the configured source extension. Repository checks discover and execute them
 with strict style, vetting, and warnings treated as errors. Test-only dependencies
 belong in `test_imports`; do not add them to production allowlists.
 Do not weaken independent expectations to accommodate a compiler disagreement.
+
+For quick feedback, run the affected component's focused tests and select nearby
+corpus cases with repeated `--case <id>` options. `--single-file` is useful for
+explicitly selected file-mode probes, but does not replace package-mode checks.
+After the final edit, run the required full checks manually once rather than
+repeating them during each focused iteration.
+
+Corpus commands accept `--jobs <count>` to run independent cases concurrently;
+the CLI defaults to one. For example, `--jobs 4` uses four workers. Each case
+retains its own inputs and process records, and reports remain in manifest order.
+Reduce the count if resource contention causes timeouts; timeouts remain failures.
 
 Add fixtures in a named package directory and register them in the manifest.
 Keep each program small and deterministic. Use exact expected streams and exit

@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
+from functools import partial
 import hashlib
 import json
 import os
@@ -210,11 +212,42 @@ def fingerprint(tool: Path, protocol: dict, config: dict, env: dict[str, str]) -
     return {"path": str(tool), "sha256": digest(tool), "version": record}
 
 
+def evaluate_case(case: dict, *, directory: Path, manifest_path: Path, reference: Path,
+                  candidate: Path | None, candidate_protocol: dict, config: dict,
+                  env: dict[str, str], single_file: bool) -> dict:
+    case_dir = directory / case["id"]
+    source = case_dir / "source"
+    shutil.copytree(manifest_path.parent / case["path"], source)
+    original_digest = tree_digest(source)
+    record = {"id": case["id"], "category": case["category"], "input_sha256": original_digest}
+    reference_result = run_case(case, tool=reference, protocol=config["reference"], source=source,
+                                output_dir=case_dir / "reference", config=config, env=env, single_file=single_file)
+    record["reference"] = reference_result
+    failures = [f"reference: {message}" for message in expectations(case, reference_result)]
+    if tree_digest(source) != original_digest:
+        raise ToolError(f"Reference changed fixture inputs for '{case['id']}'.")
+    if candidate:
+        candidate_result = run_case(case, tool=candidate, protocol=candidate_protocol, source=source,
+                                    output_dir=case_dir / "candidate", config=config, env=env, single_file=single_file)
+        record["candidate"] = candidate_result
+        failures += [f"candidate: {message}" for message in expectations(case, candidate_result)]
+        failures += differences(reference_result, candidate_result, source)
+        if tree_digest(source) != original_digest:
+            failures.append("Candidate changed fixture inputs.")
+    record["failures"] = failures
+    record["passed"] = not failures
+    write_json(case_dir / "result.json", record)
+    return record
+
+
 def run(args: argparse.Namespace) -> int:
     config = load_config()
     manifest_path = ROOT / "tests/corpus/manifest.json"
     cases = load_cases(manifest_path, config["source_suffix"])
     single_file = getattr(args, "single_file", False)
+    jobs = getattr(args, "jobs", 1)
+    if type(jobs) is not int or jobs < 1:
+        raise ToolError("The number of corpus jobs must be a positive integer.")
     if single_file and not args.case:
         raise ToolError("Single-file comparison requires explicitly selected --case IDs.")
     if args.case:
@@ -250,7 +283,7 @@ def run(args: argparse.Namespace) -> int:
         "manifest_sha256": digest(manifest_path), "configuration_sha256": digest(ROOT / "config/toolchain.json"),
         "environment_overrides": config["environment"],
         "environment_sha256": hashlib.sha256(repr(sorted(env.items())).encode("utf-8")).hexdigest(),
-        "cases": [], "passed": False,
+        "jobs": jobs, "cases": [], "passed": False,
     }
     report_path = directory / "report.json"
     # Write an initial report so metadata/process failures still leave a useful location.
@@ -260,34 +293,22 @@ def run(args: argparse.Namespace) -> int:
         candidate_protocol = config["reference"] if args.mode == "self-test" else config["candidate"]
         if candidate:
             report["candidate"] = fingerprint(candidate, candidate_protocol, config, env)
-        for case in cases:
-            case_dir = directory / case["id"]
-            source = case_dir / "source"
-            shutil.copytree(manifest_path.parent / case["path"], source)
-            original_digest = tree_digest(source)
-            record = {"id": case["id"], "category": case["category"], "input_sha256": original_digest}
-            reference_result = run_case(case, tool=reference, protocol=config["reference"], source=source,
-                                        output_dir=case_dir / "reference", config=config, env=env, single_file=single_file)
-            record["reference"] = reference_result
-            failures = [f"reference: {message}" for message in expectations(case, reference_result)]
-            if tree_digest(source) != original_digest:
-                raise ToolError(f"Reference changed fixture inputs for '{case['id']}'.")
-            if candidate:
-                candidate_result = run_case(case, tool=candidate, protocol=candidate_protocol, source=source,
-                                            output_dir=case_dir / "candidate", config=config, env=env, single_file=single_file)
-                record["candidate"] = candidate_result
-                failures += [f"candidate: {message}" for message in expectations(case, candidate_result)]
-                failures += differences(reference_result, candidate_result, source)
-                if tree_digest(source) != original_digest:
-                    failures.append("Candidate changed fixture inputs.")
-            record["failures"] = failures
-            record["passed"] = not failures
-            write_json(case_dir / "result.json", record)
-            report["cases"].append({"id": case["id"], "passed": not failures, "failures": failures})
-            write_json(report_path, report)
-            print(f"{'PASS' if not failures else 'FAIL'} {case['id']}", flush=True)
-            for message in failures:
-                print(f"  {message}", flush=True)
+        evaluate = partial(evaluate_case, directory=directory, manifest_path=manifest_path, reference=reference,
+                           candidate=candidate, candidate_protocol=candidate_protocol, config=config, env=env,
+                           single_file=single_file)
+        executor = ThreadPoolExecutor(max_workers=jobs) if jobs > 1 else None
+        try:
+            records = executor.map(evaluate, cases) if executor else map(evaluate, cases)
+            for record in records:
+                failures = record["failures"]
+                report["cases"].append({"id": record["id"], "passed": record["passed"], "failures": failures})
+                write_json(report_path, report)
+                print(f"{'PASS' if not failures else 'FAIL'} {record['id']}", flush=True)
+                for message in failures:
+                    print(f"  {message}", flush=True)
+        finally:
+            if executor:
+                executor.shutdown(wait=True, cancel_futures=True)
         report["passed"] = all(c["passed"] for c in report["cases"])
     except (ToolError, OSError) as error:
         report["error"] = str(error)
@@ -305,6 +326,7 @@ def main() -> int:
     parser.add_argument("--reference", help="Reference compiler executable path or PATH name")
     parser.add_argument("--candidate", help="Candidate compiler executable path or PATH name")
     parser.add_argument("--case", action="append", help="Run a case ID; repeat to select several")
+    parser.add_argument("--jobs", type=int, default=1, help="Number of independent cases to run concurrently (default: 1)")
     parser.add_argument("--single-file", action="store_true", help="Compare explicitly selected check cases as single source files")
     try:
         return run(parser.parse_args())

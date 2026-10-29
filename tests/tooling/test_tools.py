@@ -11,6 +11,7 @@ import os
 from pathlib import Path
 import sys
 import tempfile
+import threading
 import unittest
 from unittest.mock import patch
 
@@ -385,6 +386,92 @@ class ComparisonTests(unittest.TestCase):
             renamed = corpus.tree_digest(directory)
             (directory / "second").write_bytes(b"two")
             self.assertNotEqual(renamed, corpus.tree_digest(directory))
+
+    def test_parallel_cases_keep_order_isolation_and_failures(self):
+        config = load_config()
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            fixture_root = root / "tests/corpus"
+            fixture_root.mkdir(parents=True)
+            (root / "config").mkdir()
+            (root / "config/toolchain.json").write_text("{}", encoding="utf-8")
+            cases = []
+            for name in ("first", "second"):
+                fixture = fixture_root / name
+                fixture.mkdir()
+                (fixture / f"main{config['source_suffix']}").write_text(name, encoding="utf-8")
+                cases.append({"id": name, "category": "test", "path": name, "mode": "check",
+                              "compile_exit": 0, "flags": []})
+            (fixture_root / "manifest.json").write_text(json.dumps({"cases": cases}), encoding="utf-8")
+            reference = root / "reference"
+            candidate = root / "candidate"
+            reference.write_bytes(b"reference")
+            candidate.write_bytes(b"candidate")
+            overlap = threading.Event()
+            calls = []
+
+            def fake_run(case, *, tool, protocol, source, output_dir, config, env, single_file):
+                self.assertEqual((source / f"main{config['source_suffix']}").read_text(), case["id"])
+                calls.append((case["id"], tool, source))
+                if tool == reference:
+                    if case["id"] == "first":
+                        if not overlap.wait(5):
+                            raise ToolError("Cases did not overlap.")
+                    else:
+                        overlap.set()
+                failed = tool == candidate and case["id"] == "second"
+                return {"output_dir": str(output_dir), "compile": process_record(code=1 if failed else 0,
+                        stderr=b"candidate failure" if failed else b"")}
+
+            args = argparse.Namespace(mode="compare", candidate=str(candidate), reference=None, case=None, jobs=2)
+            with patch.object(corpus, "ROOT", root), patch("corpus.reference_executable", return_value=reference), \
+                 patch("corpus.executable", return_value=candidate), \
+                 patch("corpus.fingerprint", return_value={}), patch("corpus.run_case", side_effect=fake_run), \
+                 patch("sys.stdout", new_callable=io.StringIO):
+                self.assertEqual(corpus.run(args), 1)
+            report_path = next((root / "artifacts/corpus").glob("*/report.json"))
+            report = json.loads(report_path.read_text())
+            self.assertEqual(report["jobs"], 2)
+            self.assertEqual([case["id"] for case in report["cases"]], ["first", "second"])
+            self.assertEqual([case["passed"] for case in report["cases"]], [True, False])
+            self.assertIn("Compile stderr differs. Inspect raw process records.", report["cases"][1]["failures"])
+            for name in ("first", "second"):
+                record = json.loads((report_path.parent / name / "result.json").read_text())
+                self.assertEqual(record["id"], name)
+                self.assertIn("reference", record)
+                self.assertIn("candidate", record)
+                self.assertEqual([tool for case_id, tool, _ in calls if case_id == name], [reference, candidate])
+            self.assertNotEqual(next(source for name, _, source in calls if name == "first"),
+                                next(source for name, _, source in calls if name == "second"))
+
+    def test_parallel_runner_rejects_invalid_jobs(self):
+        args = argparse.Namespace(mode="reference", candidate=None, reference=None, case=None, jobs=0)
+        with self.assertRaisesRegex(ToolError, "positive integer"):
+            corpus.run(args)
+
+    def test_case_evaluation_detects_fixture_mutation(self):
+        config = load_config()
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            fixture = root / "fixture"
+            fixture.mkdir()
+            (fixture / "input").write_text("original", encoding="utf-8")
+            case = {"id": "fixture", "category": "test", "path": "fixture", "mode": "check",
+                    "compile_exit": 0, "flags": []}
+            reference = root / "reference"
+            candidate = root / "candidate"
+
+            def mutate(case, *, tool, protocol, source, output_dir, config, env, single_file):
+                if tool == reference:
+                    (source / "input").write_text("changed", encoding="utf-8")
+                return {"output_dir": str(output_dir), "compile": process_record()}
+
+            with patch("corpus.run_case", side_effect=mutate) as run, \
+                 self.assertRaisesRegex(ToolError, "Reference changed fixture inputs"):
+                corpus.evaluate_case(case, directory=root / "results", manifest_path=root / "manifest.json",
+                                     reference=reference, candidate=candidate, candidate_protocol=config["candidate"],
+                                     config=config, env={}, single_file=False)
+            self.assertEqual(run.call_count, 1)
 
 
 if __name__ == "__main__":
