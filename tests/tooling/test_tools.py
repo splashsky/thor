@@ -87,7 +87,7 @@ class BoundaryTests(unittest.TestCase):
 class ProcessTests(unittest.TestCase):
     def test_malformed_toolchain_configuration_is_actionable(self):
         original = load_config()
-        for key in ("executable", "package_check_arguments", "test_arguments"):
+        for key in ("executable", "package_check_arguments", "test_arguments", "file_check_arguments"):
             invalid = deepcopy(original)
             del invalid["reference"][key]
             with self.subTest(key=key), patch("common.read_json", return_value=invalid), self.assertRaises(ToolError):
@@ -95,6 +95,11 @@ class ProcessTests(unittest.TestCase):
         invalid = deepcopy(original)
         invalid["candidate"]["build_arguments"] = ["build", "{source}", "{flags}"]
         with patch("common.read_json", return_value=invalid), self.assertRaisesRegex(ToolError, "output path"):
+            load_config()
+
+        invalid = deepcopy(original)
+        invalid["candidate"]["file_check_arguments"] = ["check", "{source}"]
+        with patch("common.read_json", return_value=invalid), self.assertRaisesRegex(ToolError, "flags placeholder"):
             load_config()
 
     def test_raw_bytes_stdin_and_nonzero_exit_are_preserved(self):
@@ -257,6 +262,65 @@ class ComparisonTests(unittest.TestCase):
     def test_compliance_mode_rejects_the_reference_binary(self):
         args = argparse.Namespace(mode="compare", candidate=sys.executable, reference=None, case=None)
         with patch("corpus.reference_executable", return_value=Path(sys.executable)), self.assertRaisesRegex(ToolError, "self-test"):
+            corpus.run(args)
+        args.case = ["tag_warning_align"]
+        args.single_file = True
+        with patch("corpus.reference_executable", return_value=Path(sys.executable)), self.assertRaisesRegex(ToolError, "self-test"):
+            corpus.run(args)
+
+    def test_single_file_mode_requires_one_top_level_source_and_check(self):
+        suffix = load_config()["source_suffix"]
+        with tempfile.TemporaryDirectory() as temp:
+            directory = Path(temp)
+            case = {"id": "single", "mode": "check"}
+            with self.assertRaisesRegex(ToolError, "exactly one"):
+                corpus.single_file_source(case, directory, suffix)
+            file = directory / f"main{suffix}"
+            file.write_text("package main\n", encoding="utf-8")
+            self.assertEqual(corpus.single_file_source(case, directory, suffix), file)
+            with self.assertRaisesRegex(ToolError, "check cases"):
+                corpus.single_file_source({**case, "mode": "run"}, directory, suffix)
+            (directory / f"other{suffix}").write_text("package main\n", encoding="utf-8")
+            with self.assertRaisesRegex(ToolError, "exactly one"):
+                corpus.single_file_source(case, directory, suffix)
+
+    def test_single_file_mode_uses_configured_protocol_and_package_cwd(self):
+        config = load_config()
+        suffix = config["source_suffix"]
+        with tempfile.TemporaryDirectory() as temp:
+            directory = Path(temp)
+            source = directory / "source"
+            source.mkdir()
+            file = source / f"main{suffix}"
+            file.write_text("package main\n", encoding="utf-8")
+            case = {"id": "single", "mode": "check", "flags": ["-json-errors"]}
+            for name in ("reference", "candidate"):
+                with self.subTest(name=name), patch("corpus.capture", return_value=process_record()) as run:
+                    corpus.run_case(case, tool=Path("compiler"), protocol=config[name], source=source,
+                                    output_dir=directory / name, config=config, env={}, single_file=True)
+                    self.assertEqual(run.call_args.args[0], ["compiler"] + command(
+                        config[name]["file_check_arguments"], source=file, output=directory / name / "program.exe" if os.name == "nt" else directory / name / "program",
+                        flags=case["flags"]))
+                    self.assertEqual(run.call_args.kwargs["cwd"], source)
+
+    def test_package_mode_still_uses_directory_protocol(self):
+        config = load_config()
+        with tempfile.TemporaryDirectory() as temp:
+            directory = Path(temp)
+            source = directory / "source"
+            source.mkdir()
+            case = {"id": "package", "mode": "check", "flags": ["-json-errors"]}
+            with patch("corpus.capture", return_value=process_record()) as run:
+                corpus.run_case(case, tool=Path("compiler"), protocol=config["reference"], source=source,
+                                output_dir=directory / "reference", config=config, env={})
+                output = directory / "reference" / ("program.exe" if os.name == "nt" else "program")
+                self.assertEqual(run.call_args.args[0], ["compiler"] + command(
+                    config["reference"]["check_arguments"], source=source, output=output, flags=case["flags"]))
+                self.assertEqual(run.call_args.kwargs["cwd"], source)
+
+    def test_single_file_mode_requires_explicit_case_selection(self):
+        args = argparse.Namespace(mode="compare", candidate=None, reference=None, case=None, single_file=True)
+        with self.assertRaisesRegex(ToolError, "explicitly selected"):
             corpus.run(args)
 
     def test_source_digest_covers_names_and_contents(self):

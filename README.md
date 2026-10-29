@@ -30,6 +30,7 @@ python tools/check.py
 python tools/corpus.py reference
 python tools/corpus.py self-test
 python tools/corpus.py compare --candidate path/to/compiler
+python tools/corpus.py compare --candidate path/to/compiler --single-file --case tag_warning_align
 ```
 
 `reference` checks the corpus against its independent expected outcomes.

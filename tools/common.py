@@ -49,7 +49,7 @@ def load_config() -> dict:
         if not isinstance(selected, str) or not selected.strip():
             raise ValueError("reference.executable must name a compiler executable")
         for name in ("reference", "candidate"):
-            keys = ["version_arguments", "check_arguments", "build_arguments"]
+            keys = ["version_arguments", "check_arguments", "file_check_arguments", "build_arguments"]
             if name == "reference":
                 keys.extend(("package_check_arguments", "test_arguments"))
             for key in keys:
@@ -57,7 +57,7 @@ def load_config() -> dict:
                 if not isinstance(values, list) or not values or not all(isinstance(v, str) for v in values):
                     raise ValueError(f"{name}.{key} must be a nonempty string array")
                 command(values, source=ROOT, output=ROOT / "build/output", flags=[])
-                if key in ("check_arguments", "build_arguments"):
+                if key in ("check_arguments", "file_check_arguments", "build_arguments"):
                     if not any("{source}" in value for value in values) or values.count("{flags}") != 1:
                         raise ValueError(f"{name}.{key} needs source and one standalone flags placeholder")
                 if key == "build_arguments" and not any("{output}" in value for value in values):

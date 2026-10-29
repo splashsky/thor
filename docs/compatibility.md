@@ -46,6 +46,18 @@ slash variants. No line-ending, whitespace, color, timing, or message filtering
 is applied. Raw streams are retained in base64 alongside normalized comparisons.
 Different diagnostic styles fail comparison visibly.
 
+For focused frontend investigation, `--single-file` explicitly selects the
+configured file-check protocol instead of the package protocol. It requires
+one or more `--case` IDs, and each selected case must be check-only with exactly
+one top-level source file; invalid selections fail rather than being skipped.
+Each compiler receives that same file, with its own configured file-mode
+arguments and the case's flags. The working directory and source digest still
+cover the complete fixture directory. Reports identify `source_mode` as
+`single-file`; this mode is not evidence of package-mode compatibility. The
+same independent expectations, exact stream comparison, distinct-candidate
+requirement, and raw evidence apply. File-mode expectations may differ from
+package mode and are not silently adjusted.
+
 Source byte fixtures use a binary Git attribute when actual CR/CRLF bytes are the
 subject of the test. Their source suffix remains configured normally; the attribute
 preserves test bytes across checkouts instead of normalizing them.

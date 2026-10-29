@@ -169,12 +169,26 @@ def differences(reference: dict, candidate: dict, source: Path) -> list[str]:
     return failures
 
 
+def single_file_source(case: dict, directory: Path, suffix: str) -> Path:
+    if case["mode"] != "check":
+        raise ToolError(f"Single-file comparison supports only check cases; '{case['id']}' is a runtime case.")
+    files = [path for path in directory.iterdir() if path.is_file() and path.suffix == suffix]
+    if len(files) != 1:
+        raise ToolError(f"Single-file comparison requires exactly one top-level source in '{case['id']}'.")
+    return files[0]
+
+
 def run_case(case: dict, *, tool: Path, protocol: dict, source: Path,
-             output_dir: Path, config: dict, env: dict[str, str]) -> dict:
+             output_dir: Path, config: dict, env: dict[str, str], single_file: bool = False) -> dict:
     output_dir.mkdir(parents=True)
     output = output_dir / ("program.exe" if os.name == "nt" else "program")
-    kind = "build_arguments" if case["mode"] == "run" else "check_arguments"
-    argv = [str(tool)] + command(protocol[kind], source=source, output=output, flags=case["flags"])
+    if single_file:
+        compiler_source = single_file_source(case, source, config["source_suffix"])
+        kind = "file_check_arguments"
+    else:
+        compiler_source = source
+        kind = "build_arguments" if case["mode"] == "run" else "check_arguments"
+    argv = [str(tool)] + command(protocol[kind], source=compiler_source, output=output, flags=case["flags"])
     result = {"output_dir": str(output_dir), "compile": capture(
         argv, cwd=source, env=env, timeout=config["timeouts"]["compile_seconds"])}
     compiled = result["compile"]
@@ -200,12 +214,18 @@ def run(args: argparse.Namespace) -> int:
     config = load_config()
     manifest_path = ROOT / "tests/corpus/manifest.json"
     cases = load_cases(manifest_path, config["source_suffix"])
+    single_file = getattr(args, "single_file", False)
+    if single_file and not args.case:
+        raise ToolError("Single-file comparison requires explicitly selected --case IDs.")
     if args.case:
         selected = set(args.case)
         unknown = selected - {c["id"] for c in cases}
         if unknown:
             raise ToolError(f"Unknown corpus cases: {', '.join(sorted(unknown))}.")
         cases = [c for c in cases if c["id"] in selected]
+    if single_file:
+        for case in cases:
+            single_file_source(case, manifest_path.parent / case["path"], config["source_suffix"])
     reference = reference_executable(config, args.reference)
     candidate = None
     if args.mode == "compare":
@@ -225,6 +245,7 @@ def run(args: argparse.Namespace) -> int:
     directory.mkdir(parents=True)
     report = {
         "mode": args.mode, "purpose": "harness validation" if args.mode == "self-test" else args.mode,
+        "source_mode": "single-file" if single_file else "package",
         "platform": platform.platform(), "machine": platform.machine(),
         "manifest_sha256": digest(manifest_path), "configuration_sha256": digest(ROOT / "config/toolchain.json"),
         "environment_overrides": config["environment"],
@@ -246,14 +267,14 @@ def run(args: argparse.Namespace) -> int:
             original_digest = tree_digest(source)
             record = {"id": case["id"], "category": case["category"], "input_sha256": original_digest}
             reference_result = run_case(case, tool=reference, protocol=config["reference"], source=source,
-                                        output_dir=case_dir / "reference", config=config, env=env)
+                                        output_dir=case_dir / "reference", config=config, env=env, single_file=single_file)
             record["reference"] = reference_result
             failures = [f"reference: {message}" for message in expectations(case, reference_result)]
             if tree_digest(source) != original_digest:
                 raise ToolError(f"Reference changed fixture inputs for '{case['id']}'.")
             if candidate:
                 candidate_result = run_case(case, tool=candidate, protocol=candidate_protocol, source=source,
-                                           output_dir=case_dir / "candidate", config=config, env=env)
+                                            output_dir=case_dir / "candidate", config=config, env=env, single_file=single_file)
                 record["candidate"] = candidate_result
                 failures += [f"candidate: {message}" for message in expectations(case, candidate_result)]
                 failures += differences(reference_result, candidate_result, source)
@@ -284,6 +305,7 @@ def main() -> int:
     parser.add_argument("--reference", help="Reference compiler executable path or PATH name")
     parser.add_argument("--candidate", help="Candidate compiler executable path or PATH name")
     parser.add_argument("--case", action="append", help="Run a case ID; repeat to select several")
+    parser.add_argument("--single-file", action="store_true", help="Compare explicitly selected check cases as single source files")
     try:
         return run(parser.parse_args())
     except (ToolError, OSError) as error:

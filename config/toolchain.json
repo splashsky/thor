@@ -4,6 +4,7 @@
     "executable": "odin",
     "version_arguments": ["version"],
     "check_arguments": ["check", "{source}", "{flags}"],
+    "file_check_arguments": ["check", "{source}", "-file", "{flags}"],
     "build_arguments": ["build", "{source}", "-out:{output}", "{flags}"],
     "package_check_arguments": ["check", "{source}", "-no-entry-point", "-vet", "-strict-style", "-warnings-as-errors"],
     "test_arguments": ["test", "{source}", "-out:{output}", "-vet", "-strict-style", "-warnings-as-errors"]
@@ -11,6 +12,7 @@
   "candidate": {
     "version_arguments": ["version"],
     "check_arguments": ["check", "{source}", "{flags}"],
+    "file_check_arguments": ["check", "{source}", "{flags}"],
     "build_arguments": ["build", "{source}", "-out:{output}", "{flags}"]
   },
   "timeouts": {"compile_seconds": 30, "run_seconds": 5},
