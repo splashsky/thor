@@ -37565,6 +37565,74 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "return_zero_bool_reject",
+      "category": "return_checking",
+      "path": "cases/return_zero_bool_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert '0' to 'bool' from 'untyped integer', got 0 - Did you want 'false'?",
+      "diagnostic_position": {
+        "offset": 42,
+        "line": 2,
+        "column": 30
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "return_zero_sized_bool_reject",
+      "category": "return_checking",
+      "path": "cases/return_zero_sized_bool_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert '0.0' to 'b32' from 'untyped float', got 0 - Did you want 'false'?",
+      "diagnostic_position": {
+        "offset": 41,
+        "line": 2,
+        "column": 29
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "return_zero_distinct_bool_reject",
+      "category": "return_checking",
+      "path": "cases/return_zero_distinct_bool_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert '0' to 'Flag' from 'untyped integer', got 0 - Did you want 'false'?",
+      "diagnostic_position": {
+        "offset": 64,
+        "line": 3,
+        "column": 30
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "return_two_zero_bool_reject",
+      "category": "return_checking",
+      "path": "cases/return_two_zero_bool_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert '0' to 'bool' from 'untyped integer', got 0 - Did you want 'false'?",
+      "diagnostic_position": {
+        "offset": 50,
+        "line": 2,
+        "column": 38
+      },
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "call_zero_bool_reject",
       "category": "call_checking",
       "path": "cases/call_zero_bool_reject",

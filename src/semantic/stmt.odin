@@ -938,7 +938,7 @@ check_return :: proc(artifact: Artifact, results: []Type_ID, result_spellings: [
 				note_sibling_failure(&siblings, values[i].span, i)
 				continue
 			}
-			emit_return_convert(&state, values[i].span, values[i].spelling, spelling, conversion.source, fold_or_spelling(values[i].folded, values[i].spelling))
+			emit_return_convert(&state, values[i].span, values[i].spelling, spelling, conversion.source, fold_or_spelling(values[i].folded, values[i].spelling), untyped_zero_boolean_goal(artifact, results[i], side))
 		case .Close:
 			close_notes, close_notes_ok := compose_enum_suggest_notes(&state, artifact, results[i], side.class == .Untyped_String, scratch)
 			if !close_notes_ok {
@@ -1112,8 +1112,8 @@ emit_return_union :: proc(state: ^name_check_state, span: source.Span, value_spe
 	append_message(state, diagnostic.Message{"SEM018", .Error, span, head, nil, notes, "Convert the value to the result type explicitly."})
 }
 
-emit_return_convert :: proc(state: ^name_check_state, span: source.Span, spelling, goal, source, folded: string) {
-	message, message_ok := compose_got_convert(state, spelling, goal, source, folded)
+emit_return_convert :: proc(state: ^name_check_state, span: source.Span, spelling, goal, source, folded: string, suggest_false: bool) {
+	message, message_ok := compose_got_convert_with_bool_hint(state, spelling, goal, source, folded, suggest_false)
 	if !message_ok {
 		state.exhausted = true
 		return

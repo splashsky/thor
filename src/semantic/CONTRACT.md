@@ -661,7 +661,9 @@ bare returns filling named results only, then convert matched values
 pairwise with the shared rules. `nil` values convert through the
 shared nilable rules with the single-value arity tail naming
 `untyped nil`, and union results take the union tails with the
-driver-rendered result spelling. Already-reported values skip
+driver-rendered result spelling. Untyped numeric zero toward a boolean
+result adds the `false` suggestion to its conversion diagnostic.
+Already-reported values skip
 conversion while still counting, and values sharing one source span
 follow the expansion sibling rule. Count-only bare returns report
 against the result count without types. Values carrying an
