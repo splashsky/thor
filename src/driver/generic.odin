@@ -4367,7 +4367,18 @@ check_size_of_call :: proc(state: ^Check_State, node: syntax.Node, id: syntax.No
 	if !target_ok {
 		return {ok = false}
 	}
-	value := check_eval(state, arguments[0], scratch)
+	value: Check_Value
+	if target_node.kind == .Array_Type {
+		resolved, resolve_error := resolve_type(state.artifact, state.scope, state.snapshot, nodes, arguments[0], state.description, scratch)
+		if resolve_error == .Artifact_Failure {state.error = .Artifact_Failure; return {ok = false}}
+		if resolve_error == .None && resolved.pattern != 0 && resolved.spec == 0 {
+			value = Check_Value{operand = {type = resolved.pattern}, spelling = resolved.spelling, is_type = true, ok = true}
+		} else {
+			value = check_eval(state, arguments[0], scratch)
+		}
+	} else {
+		value = check_eval(state, arguments[0], scratch)
+	}
 	if state.error != .None {
 		return {ok = false}
 	}
@@ -6085,4 +6096,3 @@ check_indirect_call :: proc(state: ^Check_State, node: syntax.Node, callee: synt
 	}
 	return {spelling = call_text, poisoned = true, ok = true}
 }
-

@@ -147,7 +147,8 @@ with untyped constants defaulting to their implicit type (rune
 literals take `i32`), answer the target extent as an untyped
 integer constant, and carry the builtin name so bare uses
 report result-use. Layout failures and missing primitive
-tables keep the unchecked path. Length and capacity queries
+tables keep the unchecked path. A direct array type operand resolves
+through the type resolver before its extent is computed. Length and capacity queries
 (`len`, `cap`) share the call shapes and the builtin name, then
 check domains of their own: strings, slices (length only),
 fixed arrays with known counts, dynamic arrays, maps, and

@@ -41,6 +41,12 @@ injected host words.
 
 ## Implementation
 
+Direct fixed-array type operands now resolve through the type resolver before
+layout queries. `size_of_array_type_mismatch_reject` pins the resulting
+conversion diagnostic; driver tests cover `size_of([3]int)` and
+`align_of([3]rawptr)` against the explicit 64-bit target. Array bounds the
+resolver cannot establish retain their separate checking obligations.
+
 Hidden dispatch after the lookup miss (shadowing wins), reusing
 the shared `type_extent` seam with primitive tables from the
 target description (`check_cast_prims`). Results mint an untyped

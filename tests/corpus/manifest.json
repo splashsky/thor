@@ -37477,6 +37477,23 @@
       "diagnostic_contains": "Assignment count mismatch"
     },
     {
+      "id": "size_of_array_type_mismatch_reject",
+      "category": "type_query",
+      "path": "cases/size_of_array_type_mismatch_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert 'size_of([3]int)' to 'bool'",
+      "diagnostic_position": {
+        "offset": 41,
+        "line": 3,
+        "column": 12
+      },
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "package_single_simple_clean",
       "category": "package_input",
       "path": "cases/package_single_simple_clean",
