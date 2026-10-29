@@ -49,6 +49,16 @@ single_file_package_proof_fails_closed_on_invalid_inputs :: proc(t: ^testing.T) 
 @(test)
 single_file_package_proof_literal_assertions :: proc(t: ^testing.T) {
 	cases := [?]struct {text: string, proven: bool}{
+		{"package main\nmain :: proc() { #assert(B); B :: false }\n", true},
+		{"package main\nmain :: proc() { B :: true; #assert(B) }\n", true},
+		{"package main\nmain :: proc() { #assert(B); B :: true }\n", true},
+		{"package main\nmain :: proc() { #assert(B); C :: false }\n", false},
+		{"package main\nmain :: proc() { #assert(assert); assert :: false }\n", true},
+		{"package main\nmain :: proc() { #assert(B); B := false }\n", false},
+		{"package main\nmain :: proc() { #assert(B); B :: false; B :: true }\n", false},
+		{"package main\nmain :: proc() { #assert(B, \"x\"); B :: false }\n", false},
+		{"package main\nmain :: proc() { #assert(\tB); B :: false }\n", false},
+		{"package main\nmain :: proc() { /* ☃ */ #assert(B); B :: false }\n", false},
 		{"package main\nmain :: proc() { #assert(1) }\n", true},
 		{"package main\nmain :: proc() { #assert(1, missing) }\n", true},
 		{"package main\nmain :: proc() { #assert(1, 42) }\n", true},
@@ -128,6 +138,26 @@ single_file_package_proof_limits_nonboolean_condition_length :: proc(t: ^testing
 		for i in 0..<length {text[at + i] = '9'}
 		at += length
 		at += copy(text[at:], ") }\n")
+		c: Package_Case
+		if package_add_file(t, &c, "pkg/main.odin", string(text[:at])) {
+			testing.expect(t, single_file_package_proven(c.files[0], ".odin") == (length == 1024))
+		}
+		package_destroy_case(&c)
+	}
+}
+
+@(test)
+single_file_package_proof_limits_local_assert_name_length :: proc(t: ^testing.T) {
+	lengths := [?]int{1024, 1025}
+	for length in lengths {
+		text: [2200]u8
+		at := copy(text[:], "package main\nmain :: proc() { #assert(")
+		for i in 0..<length {text[at + i] = 'x'}
+		at += length
+		at += copy(text[at:], "); ")
+		for i in 0..<length {text[at + i] = 'x'}
+		at += length
+		at += copy(text[at:], " :: false }\n")
 		c: Package_Case
 		if package_add_file(t, &c, "pkg/main.odin", string(text[:at])) {
 			testing.expect(t, single_file_package_proven(c.files[0], ".odin") == (length == 1024))

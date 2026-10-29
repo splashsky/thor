@@ -50,11 +50,19 @@ multiline literal handling remains separate. A forward local constant assertion
 exposed a body-walk deferral gap. Direct single-name, unannotated boolean literal
 constants now resolve before earlier body uses, including nested procedures and
 simple aliases, when no visible, potentially selected, or body-written name can
-shadow the literal spelling. Identifier assertion conditions retain their separate checking
-obligation; other forward constant forms still require further resolution.
+shadow the literal spelling. Assertion identifiers now check this direct body
+constant form with a printable-ASCII call and bounded name/message spellings;
+other identifier forms and forward constants retain their own obligations.
 Ninety-six boolean-forward-use and shadowing probes lost no previously
 matching reference comparisons; seventeen cases changed to matching results. Existing
 diagnostic-recovery differences remain in branches and after returns.
+
+Single-file package checking additionally proves exactly one direct boolean
+literal constant and one `#assert` of that name, in either order. Eighty-five
+package-format probes matched; seventy-four file-mode scope and edge probes
+introduced no lost matches and improved twenty-five. Longer names and messages,
+other assertion operands, and more complex package bodies retain their separate
+checking obligations.
 
 The single-file package proof admits direct `nil`, integer, float, rune, string,
 and raw-string conditions with printable-ASCII literal spellings that contain no

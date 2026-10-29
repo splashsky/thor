@@ -77,6 +77,7 @@ single_file_assertion_body_proven :: proc(file: Package_File, text: string, star
 	for token, i in tokens {
 		if token.kind == .Hash && (i < start + 4 || i >= end - 1) {return false}
 	}
+	if single_file_local_boolean_assertion_proven(file, text, start, end) {return true}
 	at := start + 4
 	count := 0
 	for at < end - 1 {
@@ -135,4 +136,45 @@ single_file_assertion_body_proven :: proc(file: Package_File, text: string, star
 		if at < end - 1 && tokens[at].kind != .Semicolon {return false}
 	}
 	return count > 0
+}
+
+@(private="package", require_results)
+single_file_local_boolean_assertion_proven :: proc(file: Package_File, text: string, start, end: int) -> bool {
+	for i in 0..<len(text) {
+		if text[i] >= 0x7f {return false}
+	}
+	tokens := file.tokens
+	decl_name, arg_name := "", ""
+	declarations, calls := 0, 0
+	at := start + 4
+	for at < end - 1 {
+		if tokens[at].kind == .Semicolon {at += 1; continue}
+		if tokens[at].kind == .Identifier {
+			if at + 3 >= end - 1 || tokens[at + 1].kind != .Colon || tokens[at + 2].kind != .Colon || tokens[at + 3].kind != .Identifier {return false}
+			name, value := tokens[at].span, tokens[at + 3].span
+			if name.start > name.end || name.end > u64(len(text)) || value.start > value.end || value.end > u64(len(text)) {return false}
+			decl_name = text[name.start:name.end]
+			word := text[value.start:value.end]
+			if decl_name == "_" || decl_name == "true" || decl_name == "false" || decl_name == "nil" || len(decl_name) > 1024 || (word != "true" && word != "false") {return false}
+			declarations += 1
+			at += 4
+		} else if tokens[at].kind == .Hash {
+			if at + 4 >= end - 1 || tokens[at + 1].kind != .Identifier || tokens[at + 2].kind != .Open_Paren || tokens[at + 3].kind != .Identifier || tokens[at + 4].kind != .Close_Paren {return false}
+			name, arg := tokens[at + 1].span, tokens[at + 3].span
+			if name.start > name.end || name.end > u64(len(text)) || arg.start > arg.end || arg.end > u64(len(text)) {return false}
+			if text[name.start:name.end] != "assert" {return false}
+			arg_name = text[arg.start:arg.end]
+			call_start, call_end := tokens[at].span.start, tokens[at + 4].span.end
+			if call_start > call_end || call_end > u64(len(text)) {return false}
+			for i in int(call_start)..<int(call_end) {
+				if text[i] < 0x20 || text[i] > 0x7e {return false}
+			}
+			calls += 1
+			at += 5
+		} else {
+			return false
+		}
+		if at < end - 1 && tokens[at].kind != .Semicolon {return false}
+	}
+	return declarations == 1 && calls == 1 && decl_name == arg_name
 }

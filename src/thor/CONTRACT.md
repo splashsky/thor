@@ -42,8 +42,8 @@ reuses `diagnostic` message data.
   without that flag. Directory input checks one unqualified regular
 source only when the driver proves its simple entry and absence of
 file tags, polymorphic markers, bit sets, using, imports, and foreign
-tokens. Hash directives require an entry as the only file declaration, with
-its body containing only direct empty `#assert` calls, single named boolean
+tokens. Hash directives require an entry as the only file declaration. One
+proven body contains only direct empty `#assert` calls, single named boolean
 literal calls, or calls with `nil` or a boolean, integer, float, rune, string,
 or raw-string literal followed by an optional direct string or raw-string
 literal, and no hashes elsewhere. When the first operand is non-boolean, the
@@ -52,6 +52,10 @@ spellings contain only printable ASCII without backslashes.
 Call spans contain no non-ASCII bytes or line breaks; empty, named, and
 non-boolean calls contain only printable ASCII. Non-boolean literal condition
 spellings are at most 1024 bytes, and float conditions contain no exponent marker.
+An ASCII-only source is also proven when its entry body consists of one
+unannotated single-name boolean literal constant and one direct `#assert` of
+that name, in either order. The name is at most 1024 bytes, cannot be `_`,
+`nil`, `true`, or `false`, and the assertion call is printable ASCII.
 A failed proof, missing build
   suffix, multiple files, or a skipped semantic declaration fails as a
   tool failure rather than authorizing success.

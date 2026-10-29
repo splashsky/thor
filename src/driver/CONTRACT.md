@@ -65,6 +65,16 @@ the enclosing body context; inactive `when` branches do not check. The body
 walker borrows the procedure name for the walk, and findings copy into the
 caller pools; exhaustion or artifact failure aborts checking.
 
+A positional `#assert(name)` in that same body context also checks when
+`name` resolves to the direct body's unique, unannotated, unattributed,
+single-name constant initialized by an unshadowed boolean literal. Its name
+and call spelling must contain only printable ASCII, and the name and optional
+direct message spelling are each at most 1024 bytes. It returns an untyped
+boolean, and a false value reports the written name and optional message with
+the same call span and procedure note. Forward uses and direct statements
+after an exit use the same local proof; other scopes, values, and message
+forms retain their own checking obligations.
+
 Checking wrappers retain ordered policy names, attachment context, applicability/
 duplicate/conflict findings, and nested grammar obligations. Procedure suffix
 policy stays with the signature while statement policy stays with its independent
@@ -704,8 +714,8 @@ an unqualified filename, no file tags, polymorphic markers, bit-set or using
 keywords, or import/foreign tokens, and a direct constant entry declaration
 with an ordinary zero-argument, zero-result procedure body. Directive-free
 files retain their previous path. When any hash is present, the entry must be
-the only file declaration and every hash must belong to its body, whose only
-statements are direct `#assert()` calls, single named boolean-literal calls,
+the only file declaration and every hash must belong to its body. One proven
+form has only direct `#assert()` calls, single named boolean-literal calls,
 or calls with `nil`, a boolean, integer, float, rune, string, or raw-string
 literal as their first operand and an optional direct printable-ASCII string or
 raw-string literal as their second. When the first operand is non-boolean,
@@ -713,7 +723,12 @@ the ignored second operand may also be an identifier, integer, or rune. Literal
 spellings contain no backslash and only printable ASCII. Call spans contain no
 non-ASCII bytes or line breaks; empty, named, and non-boolean calls additionally
 contain only printable ASCII. Non-boolean literal conditions have at most 1024
-bytes of spelling, and float conditions contain no exponent marker. It allocates
+bytes of spelling, and float conditions contain no exponent marker.
+
+Alternatively, an ASCII-only source with exactly one direct unannotated local
+boolean literal constant and exactly one direct `#assert` of that name, in either
+order, is proven. The name is not `_`, `nil`, `true`, or `false`, is at most
+1024 bytes, and the call spelling is printable ASCII. This proof allocates
 nothing and returns false for an
 invalid stream, incomplete outline, or any unproven shape; false does not
 mean that the source is invalid. The caller must separately establish that

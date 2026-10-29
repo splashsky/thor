@@ -51,6 +51,7 @@ Body_Walker :: struct {
 	state:    ^Check_State,
 	active:   []syntax.Node,
 	scope:    semantic.Scope_ID,
+	body_root: syntax.Node_ID,
 	assertion_name: string,
 	// Signature scope holding parameters and named results, and
 	// the direct body block scope beneath it. Body-level
@@ -1354,6 +1355,7 @@ check_proc_body_walk :: proc(state: ^Check_State, name: string, scope_parent: se
 		state.scope = saved_scope
 	}
 	walker.active = active
+	walker.body_root = parsed.body
 	body_hoist_consts(&walker, active, parsed.body)
 	if state.error != .None {
 		return true, .Skipped

@@ -68,7 +68,19 @@ check_compile_assert_literal :: proc(state: ^Check_State, call: syntax.Node, id:
 		walker.reported = true
 		return {spelling = call_text, poisoned = true, ok = true}
 	}
-	if condition != "true" && condition != "false" {return {ok = false}}
+	truth := condition == "true"
+	identifier := condition != "true" && condition != "false"
+	if identifier {
+		if len(condition) > 1024 {return {ok = false}}
+		call_text, call_ok := check_node_text(state, call)
+		if !call_ok {return {ok = false}}
+		for i in 0..<len(call_text) {
+			if call_text[i] < 0x20 || call_text[i] > 0x7e {return {ok = false}}
+		}
+		known: bool
+		truth, known = check_assert_local_boolean(state, condition)
+		if !known || state.error != .None {return {ok = false}}
+	}
 	message_text := ""
 	if arg_count == 2 {
 		message, message_ok := check_at(nodes, args[1])
@@ -77,6 +89,7 @@ check_compile_assert_literal :: proc(state: ^Check_State, call: syntax.Node, id:
 		if kind != .String && kind != .Raw_String {return {ok = false}}
 		message_text, message_ok = check_node_text(state, message)
 		if !message_ok {return {ok = false}}
+		if identifier && len(message_text) > 1024 {return {ok = false}}
 		for i in 0..<len(message_text) {
 			if message_text[i] < 0x20 || message_text[i] > 0x7e {return {ok = false}}
 		}
@@ -85,13 +98,25 @@ check_compile_assert_literal :: proc(state: ^Check_State, call: syntax.Node, id:
 	}
 	value := check_eval(state, args[0], scratch)
 	if !value.ok || state.error != .None {return {ok = false}}
+	if identifier && (value.deferred || value.poisoned || value.is_type || value.is_nil) {return {ok = false}}
 	call_text, call_ok := check_node_text(state, call)
 	if !call_ok {return {ok = false}}
 	value.spelling = call_text
-	if condition == "false" {
+	if !truth {
 		message := "Compile time assertion: false"
+		if condition != "false" {
+			composed, message_ok := check_pool_compose(state, "Compile time assertion: ", condition, "")
+			if !message_ok {state.error = .Capacity; return {ok = false}}
+			message = composed
+		}
 		if arg_count == 2 {
-			composed, message_ok := check_pool_compose(state, "Compile time assertion: false (", message_text, ")")
+			prefix := "Compile time assertion: false ("
+			if condition != "false" {
+				prefix_text, prefix_ok := check_pool_compose(state, message, " (", "")
+				if !prefix_ok {state.error = .Capacity; return {ok = false}}
+				prefix = prefix_text
+			}
+			composed, message_ok := check_pool_compose(state, prefix, message_text, ")")
 			if !message_ok {state.error = .Capacity; return {ok = false}}
 			message = composed
 		}
@@ -101,6 +126,59 @@ check_compile_assert_literal :: proc(state: ^Check_State, call: syntax.Node, id:
 		walker.reported = true
 	}
 	return value
+}
+
+@(private="package", require_results)
+check_assert_local_boolean :: proc(state: ^Check_State, name: string) -> (truth, known: bool) {
+	walker := state.or_walker
+	if walker == nil || walker.body_root == 0 {return false, false}
+	symbol, lookup_error := semantic.lookup_name(state.artifact, state.scope, name)
+	if lookup_error == .Unresolved || (lookup_error == .None && symbol == 0) {return false, false}
+	if lookup_error != .None {state.error = .Artifact_Failure; return false, false}
+	scope, scope_error := semantic.symbol_scope(state.artifact, symbol)
+	if scope_error != .None {state.error = .Artifact_Failure; return false, false}
+	if scope != walker.body_scope {return false, false}
+	stored, stored_ok := state.const_values[symbol]
+	if !stored_ok || stored.type != 0 || stored.constant == 0 {return false, false}
+	nodes := walker.active
+	names := 0
+	for node in nodes {
+		if node.kind != .Name {continue}
+		word, word_ok := check_node_text(state, node)
+		if !word_ok {return false, false}
+		if word == name {
+			parent, parent_ok := check_at(nodes, node.parent)
+			if parent_ok && parent.kind == .Basic_Directive {continue}
+			names += 1
+		}
+	}
+	if names != 1 {return false, false}
+	kids: [BODY_KIDS]syntax.Node_ID
+	count := body_child_ids(nodes, walker.body_root, kids[:])
+	if count < 0 {return false, false}
+	for i in 0..<count {
+		node, node_ok := check_at(nodes, kids[i])
+		if !node_ok || node.kind != .Local_Declaration {continue}
+		decl_names, decl_type, values, _, is_const, split_ok := body_classify_local(state, nodes, kids[i])
+		if !split_ok || !is_const || decl_type != 0 || values == 0 {continue}
+		name_kids: [BODY_KIDS]syntax.Node_ID
+		if body_child_ids(nodes, decl_names, name_kids[:]) != 1 {continue}
+		name_node, name_ok := check_at(nodes, name_kids[0])
+		if !name_ok {return false, false}
+		word, word_ok := check_node_text(state, name_node)
+		if !word_ok || word != name {continue}
+		value_kids: [BODY_KIDS]syntax.Node_ID
+		if body_expr_ids(nodes, values, value_kids[:]) != 1 {return false, false}
+		value, value_ok := check_at(nodes, value_kids[0])
+		if !value_ok || value.kind != .Identifier_Expression {return false, false}
+		literal, literal_ok := check_node_text(state, value)
+		if !literal_ok || (literal != "true" && literal != "false") || !body_boolean_unshadowed(walker, nodes, literal) {return false, false}
+		taken, taken_error := semantic.check_when_taken(state.artifact, stored, state.description)
+		if taken_error != .None {state.error = .Artifact_Failure; return false, false}
+		if (literal == "true" && taken != .True) || (literal == "false" && taken != .False) {return false, false}
+		return literal == "true", true
+	}
+	return false, false
 }
 
 @(private="package")

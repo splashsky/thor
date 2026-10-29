@@ -37494,6 +37494,67 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "compile_assert_forward_local_false_reject",
+      "category": "compile_assertion",
+      "path": "cases/compile_assert_forward_local_false_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Compile time assertion: B",
+      "diagnostic_position": {
+        "offset": 30,
+        "line": 2,
+        "column": 18
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "compile_assert_local_false_reject",
+      "category": "compile_assertion",
+      "path": "cases/compile_assert_local_false_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Compile time assertion: B",
+      "diagnostic_position": {
+        "offset": 42,
+        "line": 2,
+        "column": 30
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "compile_assert_forward_local_true_clean",
+      "category": "compile_assertion",
+      "path": "cases/compile_assert_forward_local_true_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "compile_assert_local_named_assert_reject",
+      "category": "compile_assertion",
+      "path": "cases/compile_assert_local_named_assert_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Compile time assertion: assert",
+      "diagnostic_position": {
+        "offset": 30,
+        "line": 2,
+        "column": 18
+      },
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "local_forward_boolean_convert_reject",
       "category": "declaration_checking",
       "path": "cases/local_forward_boolean_convert_reject",
