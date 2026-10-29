@@ -45,7 +45,9 @@ literal whose written bytes are printable ASCII, retaining the written form
 in a false-assertion diagnostic. File-mode comparisons matched ten measured
 message spellings, including escapes. A Unicode message exposes a distinct
 reference end-column rule and is not included in this slice. Package checking
-continues to require assertions with a single boolean argument.
+also accepts direct printable-ASCII message literals without backslashes;
+escaped or non-ASCII message spellings retain the package guard. A package-mode
+audit matched the reference for 186 individual printable message characters.
 
 Single positional boolean-literal `#assert` calls in named ordinary `proc()`
 bodies evaluate to untyped booleans. False calls report their enclosing name,

@@ -81,14 +81,25 @@ single_file_assertion_body_proven :: proc(file: Package_File, text: string, star
 	count := 0
 	for at < end - 1 {
 		if tokens[at].kind == .Semicolon {at += 1; continue}
-		if at + 5 > end - 1 || tokens[at].kind != .Hash || tokens[at + 1].kind != .Identifier || tokens[at + 2].kind != .Open_Paren || tokens[at + 3].kind != .Identifier || tokens[at + 4].kind != .Close_Paren {return false}
+		if at + 5 > end - 1 || tokens[at].kind != .Hash || tokens[at + 1].kind != .Identifier || tokens[at + 2].kind != .Open_Paren || tokens[at + 3].kind != .Identifier {return false}
 		name := tokens[at + 1].span
 		value := tokens[at + 3].span
 		if name.end > u64(len(text)) || value.end > u64(len(text)) || name.start > name.end || value.start > value.end {return false}
 		word := text[value.start:value.end]
 		if text[name.start:name.end] != "assert" || (word != "true" && word != "false") {return false}
+		close := at + 4
+		if tokens[close].kind == .Comma {
+			if close + 2 >= end - 1 {return false}
+			message := tokens[close + 1]
+			if (message.kind != .String && message.kind != .Raw_String) || message.span.start > message.span.end || message.span.end > u64(len(text)) {return false}
+			for i in int(message.span.start)..<int(message.span.end) {
+				if text[i] < 0x20 || text[i] > 0x7e || text[i] == '\\' {return false}
+			}
+			close += 2
+		}
+		if tokens[close].kind != .Close_Paren {return false}
 		count += 1
-		at += 5
+		at = close + 1
 		if at < end - 1 && tokens[at].kind != .Semicolon {return false}
 	}
 	return count > 0

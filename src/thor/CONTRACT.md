@@ -43,8 +43,9 @@ reuses `diagnostic` message data.
 source only when the driver proves its simple entry and absence of
 file tags, polymorphic markers, bit sets, using, imports, and foreign
 tokens. Hash directives require an entry as the only file declaration, with
-its body containing only direct single-positional literal-boolean `#assert`
-calls and no hashes elsewhere.
+its body containing only direct literal-boolean `#assert` calls with an
+optional direct printable-ASCII string or raw-string literal containing no
+backslash, and no hashes elsewhere.
 A failed proof, missing build
   suffix, multiple files, or a skipped semantic declaration fails as a
   tool failure rather than authorizing success.
