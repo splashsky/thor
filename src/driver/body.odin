@@ -7064,9 +7064,11 @@ body_check_return :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 	}
 	evaluated: [BODY_KIDS]Check_Value
 	evaluated_spans: [BODY_KIDS]source.Span
+	evaluated_undeclared: [BODY_KIDS]bool
 	for i := 0; i < value_count; i += 1 {
 		return_goal: semantic.Type_ID
 		if value_count == walker.results.count && i < walker.results.count { return_goal = walker.results.types[i] }
+		msgs_before := state.msg_used
 		value := check_array_element_goal(state, active, values[i], return_goal, walker.scratch)
 		if state.error != .None {
 			return
@@ -7094,6 +7096,10 @@ body_check_return :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 		target, target_ok := check_at(active, values[i])
 		if target_ok {
 			evaluated_spans[i] = target.span
+			if value.poisoned {
+				window := state.messages[msgs_before:state.msg_used]
+				evaluated_undeclared[i] = semantic.reported_only_undeclared(window, body_unwrap_value_start(active, values[i], target.span.start))
+			}
 		}
 	}
 	if walker.results.count == 0 {
@@ -7135,12 +7141,12 @@ body_check_return :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 		}
 	}
 	for i := 0; i < total; i += 1 {
-		// Invalid-typed values still reach the return checker,
-		// which renders their assign-a-type shape; every other
-		// typeless poisoned value stays silent here because its
-		// site already reported.
+		// Already-reported undeclared operands can coexist with
+		// independent conversions only in a one-to-one value list.
+		// Unreported failures and mismatched or expanded lists keep
+		// the original guard.
 		if entries[i].poisoned && len(entries[i].invalid_text) == 0 && entries[i].operand.type == 0 && !entries[i].is_nil {
-			return
+			if total != value_count || total != walker.results.count || !evaluated_undeclared[i] {return}
 		}
 	}
 	if walker.results.type_count != walker.results.count || walker.results.count < 1 {

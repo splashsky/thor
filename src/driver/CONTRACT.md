@@ -288,7 +288,11 @@ assignments, and returns copy each nonempty folded spelling into walk-owned
 scratch before evaluating the next value. The copy lives through expansion and
 checking; allocation failure reports the ordinary capacity error. Return values convert against the single result
 type with arity checked first, while bare returns fill named
-results and report against one unnamed result; void values
+results and report against one unnamed result. In a one-to-one return list
+whose count matches the result count, an operand whose own evaluation reported
+only undeclared names starting at its unwrapped value position remains poisoned
+while independent sibling conversions still check. Unreported typeless failures,
+expanded lists, and arity mismatches keep the existing guard. Void values
 report with no results expected while unresolvable result
 types keep the evaluation-only path. Struct composites resolve
 their type and walk entries in order with the first entry setting
