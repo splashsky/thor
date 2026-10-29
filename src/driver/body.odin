@@ -2554,6 +2554,9 @@ body_classify_local :: proc(state: ^Check_State, active: []syntax.Node, id: synt
 // `:=` names stay unrecorded and keep use-before-declaration
 // behavior. Names this scope already owns (parameters, an earlier
 // constant of a retry) keep their symbol; anything else records.
+// Direct unannotated single-name boolean literals also record their
+// value when no visible or written name can shadow the literal, so
+// earlier uses resolve without changing the stub's type.
 // Malformed declarations stay for statement checking to skip.
 body_hoist_consts :: proc(walker: ^Body_Walker, active: []syntax.Node, root: syntax.Node_ID) {
 	state := walker.state
@@ -2578,7 +2581,7 @@ body_hoist_consts :: proc(walker: ^Body_Walker, active: []syntax.Node, root: syn
 		} else if stmt.kind != .Local_Declaration {
 			continue
 		}
-		names, _, _, _, is_const, split_ok := body_classify_local(state, active, target)
+		names, type_node, values, _, is_const, split_ok := body_classify_local(state, active, target)
 		if !split_ok || !is_const || names == 0 {
 			continue
 		}
@@ -2617,8 +2620,45 @@ body_hoist_consts :: proc(walker: ^Body_Walker, active: []syntax.Node, root: syn
 				state.error = .Artifact_Failure
 				return
 			}
+			if target == kids[i] && name_count == 1 && type_node == 0 && values != 0 {
+				value_kids: [BODY_KIDS]syntax.Node_ID
+				if body_expr_ids(active, values, value_kids[:]) == 1 {
+					value, value_ok := check_at(active, value_kids[0])
+					if value_ok && value.kind == .Identifier_Expression {
+						word, word_ok := check_node_text(state, value)
+						if word_ok && (word == "true" || word == "false") && body_boolean_unshadowed(walker, active, word) {
+							constant, constant_error := semantic.artifact_constant_boolean(state.artifact, 0, word)
+							if constant_error != .None || constant == 0 {
+								state.error = .Artifact_Failure
+								return
+							}
+							check_record_const(state, symbol, 0, constant)
+							if state.error != .None {return}
+						}
+						if state.error != .None {return}
+					}
+				}
+			}
 		}
 	}
+}
+
+@(private="package", require_results)
+body_boolean_unshadowed :: proc(walker: ^Body_Walker, active: []syntax.Node, word: string) -> bool {
+	state := walker.state
+	if check_select_pending(state, word) {return false}
+	found, lookup_error := semantic.lookup_name(state.artifact, walker.scope, word)
+	if lookup_error != .None && lookup_error != .Unresolved {
+		state.error = .Artifact_Failure
+		return false
+	}
+	if found != 0 {return false}
+	for node in active {
+		if node.kind != .Name {continue}
+		name, name_ok := check_node_text(state, node)
+		if !name_ok || name == word {return false}
+	}
+	return true
 }
 
 // Answers whether one body-level declaration directly shadows a

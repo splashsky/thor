@@ -46,9 +46,15 @@ constant-boolean diagnostic in named ordinary `proc()` bodies. The first
 condition checks before an optional second positional operand. Thirteen
 file-mode probes matched, including hex, underscored integers, floating-point,
 rune, string, `nil`, and direct statements after a return. Imaginary and
-multiline literal handling remains separate. A forward local
-constant assertion exposed a body-walk deferral gap, so identifier conditions
-retain their own unresolved checking obligation.
+multiline literal handling remains separate. A forward local constant assertion
+exposed a body-walk deferral gap. Direct single-name, unannotated boolean literal
+constants now resolve before earlier body uses, including nested procedures and
+simple aliases, when no visible, potentially selected, or body-written name can
+shadow the literal spelling. Identifier assertion conditions retain their separate checking
+obligation; other forward constant forms still require further resolution.
+Ninety-six boolean-forward-use and shadowing probes lost no previously
+matching reference comparisons; seventeen cases changed to matching results. Existing
+diagnostic-recovery differences remain in branches and after returns.
 
 The single-file package proof admits direct `nil`, integer, float, rune, string,
 and raw-string conditions with printable-ASCII literal spellings that contain no

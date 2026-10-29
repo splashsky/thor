@@ -105,6 +105,11 @@ signature scope owns the single redeclaration finding,
 pre-recording its direct `::` names as untyped
 constants so earlier uses bind the declared name and defer (only
 constants hoist; `:=` names keep use-before-declaration reporting),
+and pre-recording the untyped boolean value of a direct unannotated,
+unattributed, single-name constant initialized by `true` or `false`,
+when no visible binding, pending file selection, or written body name can
+shadow that spelling, so earlier uses and nested procedures resolve that value;
+its ordinary declaration still checks and establishes its type,
 and walks statements in order: single-name local
 declarations, assignments, bare expressions, defers, returns, and
 if/when conditionals. Body locals
