@@ -42,6 +42,16 @@ constant values and does not prune initializer work.
 
 ## Evidence and checking obligations
 
+Semantic expression reparsing must accept warnings already emitted during
+discharge without emitting them twice. The existing `tag_warning_align`,
+`tag_warning_alias`, and `tag_warning_union` corpus cases exercise this path;
+command and driver tests additionally cover nine warnings and a later semantic
+error. With the reference `dev-2026-10-nightly:84bc3fc` on Windows/amd64,
+nine nested `#align 1` warnings complete successfully. The candidate now
+also completes with nine warnings at the same starting locations, but warning
+text, suggestions, and end columns still differ. The package-directory corpus
+comparison remains blocked by the file-only command path.
+
 Ten parser tests cover ordered tag/name/argument roles, parameter/constraint/body
 boundaries, aliases/families, warning severity/source position/prior errors,
 focused recovery, local contexts, nested regions, whole-selection handoff, atomic

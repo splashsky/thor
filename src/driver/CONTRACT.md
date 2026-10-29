@@ -14,6 +14,10 @@ invalidate those buffers. Grammar validity never substitutes for literal value o
 semantic validation. Test-only `core:testing` exercises these cross-stage contracts
 without adding dependencies between the grammar and literal components.
 
+When semantic checking reparses a discharged expression, warnings are not
+published again: discharge already owns their publication. Reparse errors or
+insufficient diagnostic capacity fail the check rather than authorizing success.
+
 Basic directive operands preserve hash/name provenance separately from ordinary
 call arguments, nested procedure-body regions, and literal findings. Signature
 defaults and consumed bodies remain distinct immutable artifacts; decoded path/

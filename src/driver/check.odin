@@ -2932,14 +2932,12 @@ Check_Step :: enum {
 	Skipped,
 }
 
-// Parses one region with an empty finding expectation: the discharge
-// gate already proved these regions clean, so any finding or API error
-// here is an internal inconsistency that aborts the pass.
+// Reparse a discharged region for semantic checking. Warnings have already
+// been published by discharge; only errors or API failures abort this pass.
 @(private="package")
 check_clean_parse :: proc(state: ^Check_State, range: syntax.Token_Range) -> (root: syntax.Node_ID, ok: bool) {
-	scratch: [8]diagnostic.Message
-	parsed, parse_error := parser.parse_expression(state.snapshot, state.tokens, range, state.workspace, false, false, state.nodes, scratch[:])
-	if parse_error != .None || parsed.has_errors || parsed.diagnostic_count > 0 {
+	parsed, parse_error := parser.parse_expression(state.snapshot, state.tokens, range, state.workspace, false, false, state.nodes, state.messages[state.msg_used:])
+	if parse_error != .None || parsed.has_errors {
 		state.error = .Artifact_Failure
 		return 0, false
 	}
