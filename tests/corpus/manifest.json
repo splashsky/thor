@@ -37565,6 +37565,74 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "return_folded_first_reject",
+      "category": "return_checking",
+      "path": "cases/return_folded_first_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert '1' to 'bool' from 'untyped integer', got 1",
+      "diagnostic_position": {
+        "offset": 49,
+        "line": 2,
+        "column": 37
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "assign_folded_first_reject",
+      "category": "assignment_checking",
+      "path": "cases/assign_folded_first_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert '1' to 'bool' from 'untyped integer', got 1",
+      "diagnostic_position": {
+        "offset": 54,
+        "line": 2,
+        "column": 42
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "declare_folded_first_reject",
+      "category": "declaration_checking",
+      "path": "cases/declare_folded_first_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert '1' to 'bool' from 'untyped integer', got 1",
+      "diagnostic_position": {
+        "offset": 43,
+        "line": 2,
+        "column": 31
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "return_folded_string_reject",
+      "category": "return_checking",
+      "path": "cases/return_folded_string_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert '\"s\"' to 'bool' from 'untyped string', got \"s\"",
+      "diagnostic_position": {
+        "offset": 49,
+        "line": 2,
+        "column": 37
+      },
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "composite_array_zero_bool_reject",
       "category": "composite_checking",
       "path": "cases/composite_array_zero_bool_reject",

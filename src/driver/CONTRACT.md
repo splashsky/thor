@@ -283,7 +283,10 @@ its value. Shared result
 declarations expand per name everywhere they count: the procedure
 type records one result symbol per name, result counts and per-name
 type slots expand the same way, so `-> (a, b: int)` binds two
-results for returns, calls, and assignments. Return values convert against the single result
+results for returns, calls, and assignments. Multi-value body declarations,
+assignments, and returns copy each nonempty folded spelling into walk-owned
+scratch before evaluating the next value. The copy lives through expansion and
+checking; allocation failure reports the ordinary capacity error. Return values convert against the single result
 type with arity checked first, while bare returns fill named
 results and report against one unnamed result; void values
 report with no results expected while unresolvable result

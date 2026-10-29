@@ -3027,6 +3027,7 @@ body_check_local :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax
 			if value.poisoned {
 				walker.reported = true
 			}
+			if value_total > 1 && !body_hold_folded(walker, &value) {return}
 			target, target_ok := check_at(active, value_kids[i])
 			if !target_ok {
 				body_declare_untyped(walker, active, name_kids[:name_count], declared, is_const)
@@ -3566,6 +3567,7 @@ body_check_assign :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 		if value.poisoned {
 			walker.reported = true
 		}
+		if value_count > 1 && !body_hold_folded(walker, &value) {return}
 		evaluated[i] = value
 		target, target_ok := check_at(active, value_kids[i])
 		if target_ok {
@@ -6999,6 +7001,21 @@ body_check_if_condition :: proc(walker: ^Body_Walker, active: []syntax.Node, id:
 	return true
 }
 
+// Keeps a folded spelling in body-walk scratch before evaluating another
+// value, which can reuse the literal buffers backing the original string.
+@(private="package", require_results)
+body_hold_folded :: proc(walker: ^Body_Walker, value: ^Check_Value) -> bool {
+	if len(value.folded) == 0 {return true}
+	held := make([]u8, len(value.folded), walker.scratch)
+	if held == nil {
+		walker.state.error = .Capacity
+		return false
+	}
+	copy(held, value.folded)
+	value.folded = string(held)
+	return true
+}
+
 // Checks one return statement's values for findings. Arity against
 // the signature stays outside; completion owns the paths.
 // Checks one return statement: values evaluate and convert
@@ -7072,6 +7089,7 @@ body_check_return :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 		if value.poisoned {
 			walker.reported = true
 		}
+		if value_count > 1 && !body_hold_folded(walker, &value) {return}
 		evaluated[i] = value
 		target, target_ok := check_at(active, values[i])
 		if target_ok {
