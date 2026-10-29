@@ -86,24 +86,39 @@ single_file_assertion_body_proven :: proc(file: Package_File, text: string, star
 		if name.end > u64(len(text)) || name.start > name.end || text[name.start:name.end] != "assert" {return false}
 		close := at + 3
 		invalid_form := tokens[close].kind == .Close_Paren
+		nonboolean := false
 		if !invalid_form {
-			if close + 1 >= end - 1 || tokens[close].kind != .Identifier {return false}
-			value := tokens[close].span
+			if close + 1 >= end - 1 {return false}
+			value := tokens[close]
+			if value.kind != .Identifier && value.kind != .Integer && value.kind != .Float && value.kind != .Rune && value.kind != .String && value.kind != .Raw_String {return false}
 			close += 1
 			if tokens[close].kind == .Assign {
 				invalid_form = true
-				if close + 2 >= end - 1 || tokens[close + 1].kind != .Identifier {return false}
-				value = tokens[close + 1].span
+				if value.kind != .Identifier || close + 2 >= end - 1 || tokens[close + 1].kind != .Identifier {return false}
+				value = tokens[close + 1]
 				close += 2
 			}
-			if value.end > u64(len(text)) || value.start > value.end {return false}
-			word := text[value.start:value.end]
-			if word != "true" && word != "false" {return false}
+			if value.span.end > u64(len(text)) || value.span.start > value.span.end {return false}
+			word := text[value.span.start:value.span.end]
+			if value.kind == .Identifier {
+				if word != "true" && word != "false" && (invalid_form || word != "nil") {return false}
+				nonboolean = word == "nil" && !invalid_form
+			} else {
+				nonboolean = true
+				if len(word) > 1024 {return false}
+				for i in int(value.span.start)..<int(value.span.end) {
+					if text[i] < 0x20 || text[i] > 0x7e || text[i] == '\\' {return false}
+					if value.kind == .Float && (text[i] == 'e' || text[i] == 'E') {return false}
+				}
+			}
 		}
 		if !invalid_form && tokens[close].kind == .Comma {
 			if close + 2 >= end - 1 {return false}
 			message := tokens[close + 1]
-			if (message.kind != .String && message.kind != .Raw_String) || message.span.start > message.span.end || message.span.end > u64(len(text)) {return false}
+			if message.kind != .String && message.kind != .Raw_String {
+				if !nonboolean || (message.kind != .Identifier && message.kind != .Integer && message.kind != .Rune) {return false}
+			}
+			if message.span.start > message.span.end || message.span.end > u64(len(text)) {return false}
 			for i in int(message.span.start)..<int(message.span.end) {
 				if text[i] < 0x20 || text[i] > 0x7e || text[i] == '\\' {return false}
 			}
@@ -113,7 +128,7 @@ single_file_assertion_body_proven :: proc(file: Package_File, text: string, star
 		call_start, call_end := tokens[at].span.start, tokens[close].span.end
 		if call_start > call_end || call_end > u64(len(text)) {return false}
 		for i in int(call_start)..<int(call_end) {
-			if text[i] >= 0x7f || text[i] == '\n' || text[i] == '\r' || (invalid_form && text[i] < 0x20) {return false}
+			if text[i] >= 0x7f || text[i] == '\n' || text[i] == '\r' || ((invalid_form || nonboolean) && text[i] < 0x20) {return false}
 		}
 		count += 1
 		at = close + 1

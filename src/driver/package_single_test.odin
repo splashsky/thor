@@ -49,6 +49,31 @@ single_file_package_proof_fails_closed_on_invalid_inputs :: proc(t: ^testing.T) 
 @(test)
 single_file_package_proof_literal_assertions :: proc(t: ^testing.T) {
 	cases := [?]struct {text: string, proven: bool}{
+		{"package main\nmain :: proc() { #assert(1) }\n", true},
+		{"package main\nmain :: proc() { #assert(1, missing) }\n", true},
+		{"package main\nmain :: proc() { #assert(1, 42) }\n", true},
+		{"package main\nmain :: proc() { #assert(1, 'a') }\n", true},
+		{"package main\nmain :: proc() { #assert(nil, missing) }\n", true},
+		{"package main\nmain :: proc() { #assert(\t1) }\n", false},
+		{"package main\nmain :: proc() { #assert(1,\tmissing) }\n", false},
+		{"package main\nmain :: proc() { #assert(\ttrue) }\n", true},
+		{"package main\nmain :: proc() { #assert(true, 42) }\n", false},
+		{"package main\nmain :: proc() { #assert(false, missing) }\n", false},
+		{"package main\nmain :: proc() { #assert(0x10, \"why\") }\n", true},
+		{"package main\nmain :: proc() { #assert(nil) }\n", true},
+		{"package main\nmain :: proc() { #assert(1.5) }\n", true},
+		{"package main\nmain :: proc() { #assert(1e2) }\n", false},
+		{"package main\nmain :: proc() { #assert(1E2) }\n", false},
+		{"package main\nmain :: proc() { #assert(1e999) }\n", false},
+		{"package main\nmain :: proc() { #assert(1e-999) }\n", false},
+		{"package main\nmain :: proc() { #assert('a') }\n", true},
+		{"package main\nmain :: proc() { #assert(\"hello\") }\n", true},
+		{"package main\nmain :: proc() { #assert(`raw`) }\n", true},
+		{"package main\nmain :: proc() { #assert(1i) }\n", false},
+		{"package main\nmain :: proc() { #assert(\"x\\n\") }\n", false},
+		{"package main\nmain :: proc() { #assert(\"☃\") }\n", false},
+		{"package main\nmain :: proc() { #assert(name = 1) }\n", false},
+		{"package main\nmain :: proc() { #assert(1, name = true) }\n", false},
 		{"package main\nmain :: proc() { #assert() }\n", true},
 		{"package main\nmain :: proc() { #assert(condition = true) }\n", true},
 		{"package main\nmain :: proc() { #assert(_ = true); #assert(true = false) }\n", true},
@@ -89,6 +114,23 @@ single_file_package_proof_literal_assertions :: proc(t: ^testing.T) {
 		c: Package_Case
 		if package_add_file(t, &c, "pkg/main.odin", item.text) {
 			testing.expect(t, single_file_package_proven(c.files[0], ".odin") == item.proven, item.text)
+		}
+		package_destroy_case(&c)
+	}
+}
+
+@(test)
+single_file_package_proof_limits_nonboolean_condition_length :: proc(t: ^testing.T) {
+	lengths := [?]int{1024, 1025}
+	for length in lengths {
+		text: [1100]u8
+		at := copy(text[:], "package main\nmain :: proc() { #assert(")
+		for i in 0..<length {text[at + i] = '9'}
+		at += length
+		at += copy(text[at:], ") }\n")
+		c: Package_Case
+		if package_add_file(t, &c, "pkg/main.odin", string(text[:at])) {
+			testing.expect(t, single_file_package_proven(c.files[0], ".odin") == (length == 1024))
 		}
 		package_destroy_case(&c)
 	}

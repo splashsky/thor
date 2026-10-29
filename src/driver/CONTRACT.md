@@ -701,10 +701,15 @@ with an ordinary zero-argument, zero-result procedure body. Directive-free
 files retain their previous path. When any hash is present, the entry must be
 the only file declaration and every hash must belong to its body, whose only
 statements are direct `#assert()` calls, single named boolean-literal calls,
-or `#assert(true)` / `#assert(false)` calls optionally followed by one direct
-printable-ASCII string or raw-string literal whose spelling contains no
-backslash. Call spans contain no non-ASCII bytes or line breaks; empty and named
-calls additionally contain only printable ASCII. It allocates nothing and returns false for an
+or calls with `nil`, a boolean, integer, float, rune, string, or raw-string
+literal as their first operand and an optional direct printable-ASCII string or
+raw-string literal as their second. When the first operand is non-boolean,
+the ignored second operand may also be an identifier, integer, or rune. Literal
+spellings contain no backslash and only printable ASCII. Call spans contain no
+non-ASCII bytes or line breaks; empty, named, and non-boolean calls additionally
+contain only printable ASCII. Non-boolean literal conditions have at most 1024
+bytes of spelling, and float conditions contain no exponent marker. It allocates
+nothing and returns false for an
 invalid stream, incomplete outline, or any unproven shape; false does not
 mean that the source is invalid. The caller must separately establish that
 the directory contains exactly one regular source and discharge every grammar,

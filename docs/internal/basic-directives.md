@@ -50,6 +50,17 @@ multiline literal handling remains separate. A forward local
 constant assertion exposed a body-walk deferral gap, so identifier conditions
 retain their own unresolved checking obligation.
 
+The single-file package proof admits direct `nil`, integer, float, rune, string,
+and raw-string conditions with printable-ASCII literal spellings that contain no
+backslash. For non-boolean conditions, an ignored identifier, integer, or rune
+second operand is also proven. Twenty-two package-mode operand/message probes
+matched the reference; imaginary, multiline, non-ASCII, and escaped literal
+conditions stay outside the proof. Reference JSON diagnostics for very long
+conditions can omit the message, so the proof limits non-boolean literal
+conditions to 1024 bytes; this boundary matched in integer and string probes.
+Float exponent spellings remain outside the proof because the reference rejects
+some large positive exponents lexically before assertion checking.
+
 Empty `#assert()` and calls with one or two named arguments now report the
 measured reference diagnostics in ordinary `proc()` bodies when the call
 spelling is printable ASCII. Named operands are not evaluated; unused

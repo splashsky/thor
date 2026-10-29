@@ -99,6 +99,10 @@ single_file_package_rejects_compile_time_directives :: proc(t: ^testing.T) {
 		"package main\nmain :: proc() { #assert(true, \"x\\n\") }\n",
 		"package main\nmain :: proc() { #assert(false, \"☃\") }\n",
 		"package main\nmain :: proc() { #assert(false /* ☃ */) }\n",
+		"package main\nmain :: proc() { #assert(1i) }\n",
+		"package main\nmain :: proc() { #assert(1e2) }\n",
+		"package main\nmain :: proc() { #assert(1e999) }\n",
+		"package main\nmain :: proc() { #assert(\"x\\n\") }\n",
 		"package main\nf :: proc() {}\nmain :: proc() { #assert(true) }\n",
 	}) {
 		bundle := check_text("input.odin", text, context.allocator, ".odin")
@@ -111,6 +115,12 @@ single_file_package_rejects_compile_time_directives :: proc(t: ^testing.T) {
 @(test)
 single_file_package_checks_invalid_assertion_forms :: proc(t: ^testing.T) {
 	cases := [?]struct {text, message: string}{
+		{"package main\nmain :: proc() { #assert(1, missing) }\n", "'1' is not a constant boolean"},
+		{"package main\nmain :: proc() { #assert(1, 42) }\n", "'1' is not a constant boolean"},
+		{"package main\nmain :: proc() { #assert(1, 'a') }\n", "'1' is not a constant boolean"},
+		{"package main\nmain :: proc() { #assert(0x10) }\n", "'0x10' is not a constant boolean"},
+		{"package main\nmain :: proc() { #assert(nil) }\n", "'nil' is not a constant boolean"},
+		{"package main\nmain :: proc() { #assert(\"hello\") }\n", "'\"hello\"' is not a constant boolean"},
 		{"package main\nmain :: proc() { #assert() }\n", "'#assert' expects either 1 or 2 arguments, got 0"},
 		{"package main\nmain :: proc() { #assert(condition = true) }\n", "'field = value' calling is not allowed on built-in procedures"},
 	}

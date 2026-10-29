@@ -44,10 +44,14 @@ source only when the driver proves its simple entry and absence of
 file tags, polymorphic markers, bit sets, using, imports, and foreign
 tokens. Hash directives require an entry as the only file declaration, with
 its body containing only direct empty `#assert` calls, single named boolean
-literal calls, or literal-boolean calls with an optional direct printable-ASCII
-string or raw-string literal containing no backslash, and no hashes elsewhere.
-Call spans contain no non-ASCII bytes or line breaks; empty and named calls
-contain only printable ASCII.
+literal calls, or calls with `nil` or a boolean, integer, float, rune, string,
+or raw-string literal followed by an optional direct string or raw-string
+literal, and no hashes elsewhere. When the first operand is non-boolean, the
+ignored second operand may also be an identifier, integer, or rune. Literal
+spellings contain only printable ASCII without backslashes.
+Call spans contain no non-ASCII bytes or line breaks; empty, named, and
+non-boolean calls contain only printable ASCII. Non-boolean literal condition
+spellings are at most 1024 bytes, and float conditions contain no exponent marker.
 A failed proof, missing build
   suffix, multiple files, or a skipped semantic declaration fails as a
   tool failure rather than authorizing success.
