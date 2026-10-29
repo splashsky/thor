@@ -966,9 +966,9 @@ check_skip_block_var :: proc(state: ^Check_State, found: semantic.Symbol_ID, nam
 	return next, parent, true
 }
 
-// Evaluates one identifier: boolean keywords become constants, nil
-// takes the declaration-site shape upstream, and anything else
-// resolves through `check_use`. Unresolvable names report and poison
+// Evaluates one identifier: visible names resolve before the builtin
+// boolean constants; nil takes the declaration-site shape upstream.
+// Unresolvable names report and poison
 // the value; declared-but-untyped names defer to a later pass without
 // emitting, so retries never duplicate findings.
 @(private="package")
@@ -976,14 +976,6 @@ check_ident :: proc(state: ^Check_State, node: syntax.Node, spelling: string) ->
 	text, text_ok := check_node_text(state, node)
 	if !text_ok {
 		return {ok = false}
-	}
-	if text == "true" || text == "false" {
-		id, constant_error := semantic.artifact_constant_boolean(state.artifact, 0, text)
-		if constant_error != .None || id == 0 {
-			state.error = .Artifact_Failure
-			return {ok = false}
-		}
-		return Check_Value{operand = {constant = id}, spelling = spelling, folded = text, ok = true}
 	}
 	if text == "nil" {
 		return Check_Value{spelling = spelling, is_nil = true, ok = true}
@@ -1023,6 +1015,14 @@ check_ident :: proc(state: ^Check_State, node: syntax.Node, spelling: string) ->
 		// user shadowing keeps working.
 		if check_select_pending(state, text) {
 			return Check_Value{spelling = spelling, name = text, deferred = true, ok = true}
+		}
+		if text == "true" || text == "false" {
+			id, constant_error := semantic.artifact_constant_boolean(state.artifact, 0, text)
+			if constant_error != .None || id == 0 {
+				state.error = .Artifact_Failure
+				return {ok = false}
+			}
+			return Check_Value{operand = {constant = id}, spelling = spelling, folded = text, ok = true}
 		}
 		// Configuration names resolve through the injected
 		// target description when no declaration shadows them.
@@ -1101,6 +1101,9 @@ check_ident :: proc(state: ^Check_State, node: syntax.Node, spelling: string) ->
 			}
 			if kind == .Constant {
 				if _, recorded := state.const_values[found]; !recorded {
+					if (text == "true" || text == "false") && body_forward_constant_use(state, found, text, node.span) {
+						return Check_Value{spelling = spelling, name = text, deferred = true, ok = true}
+					}
 					return Check_Value{spelling = spelling, name = text, poisoned = true, ok = true}
 				}
 			}

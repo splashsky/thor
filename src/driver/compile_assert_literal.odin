@@ -70,6 +70,52 @@ check_compile_assert_literal :: proc(state: ^Check_State, call: syntax.Node, id:
 	}
 	truth := condition == "true"
 	identifier := condition != "true" && condition != "false"
+	shadowed := false
+	if !identifier {
+		found, lookup_error := semantic.lookup_name(state.artifact, state.scope, condition)
+		if lookup_error != .None && lookup_error != .Unresolved {state.error = .Artifact_Failure; return {ok = false}}
+		if found != 0 {
+			visible, _, visible_ok := check_skip_block_var(state, found, condition)
+			if !visible_ok {state.error = .Artifact_Failure; return {ok = false}}
+			shadowed = visible != 0
+		} else {
+			shadowed = check_select_pending(state, condition)
+		}
+		if shadowed {
+			if arg_count == 2 {
+				second, second_ok := check_at(nodes, args[1])
+				if !second_ok || second.kind == .Named_Argument {return {ok = false}}
+			}
+			call_text, call_ok := check_node_text(state, call)
+			if !call_ok {return {ok = false}}
+			for i in 0..<len(call_text) {
+				if call_text[i] < 0x20 || call_text[i] > 0x7e {return {ok = false}}
+			}
+			checked := check_eval(state, args[0], scratch)
+			if !checked.ok || state.error != .None {return {ok = false}}
+			if checked.deferred {return {spelling = call_text, deferred = true, ok = true}}
+			if checked.poisoned {return {ok = false}}
+			taken := semantic.Body_When.Unknown
+			if !checked.is_type && !checked.is_nil {
+				taken_error: semantic.Error
+				taken, taken_error = semantic.check_when_taken(state.artifact, checked.operand, state.description)
+				if taken_error != .None {state.error = .Artifact_Failure; return {ok = false}}
+			}
+			if taken == .Unknown {
+				message, message_ok := check_pool_compose(state, "'", condition, "' is not a constant boolean")
+				if !message_ok {state.error = .Capacity; return {ok = false}}
+				if !check_report(state, call.span, "SEM038", message) {return {ok = false}}
+				if checked.is_type {
+					type_message, type_ok := check_pool_compose(state, "'", condition, "' is not an expression but a type")
+					if !type_ok {state.error = .Capacity; return {ok = false}}
+					if !check_report(state, argument.span, "SEM038", type_message) {return {ok = false}}
+				}
+				walker.reported = true
+				return {spelling = call_text, poisoned = true, ok = true}
+			}
+			truth = taken == .True
+		}
+	}
 	if identifier {
 		if len(condition) > 1024 {return {ok = false}}
 		call_text, call_ok := check_node_text(state, call)
@@ -89,15 +135,23 @@ check_compile_assert_literal :: proc(state: ^Check_State, call: syntax.Node, id:
 		if kind != .String && kind != .Raw_String {return {ok = false}}
 		message_text, message_ok = check_node_text(state, message)
 		if !message_ok {return {ok = false}}
-		if identifier && len(message_text) > 1024 {return {ok = false}}
+		if (identifier || shadowed) && len(message_text) > 1024 {return {ok = false}}
 		for i in 0..<len(message_text) {
 			if message_text[i] < 0x20 || message_text[i] > 0x7e {return {ok = false}}
 		}
 		checked := check_eval(state, args[1], scratch)
 		if !checked.ok || state.error != .None {return {ok = false}}
 	}
-	value := check_eval(state, args[0], scratch)
-	if !value.ok || state.error != .None {return {ok = false}}
+	value: Check_Value
+	if shadowed {
+		folded := "true" if truth else "false"
+		constant, constant_error := semantic.artifact_constant_boolean(state.artifact, 0, folded)
+		if constant_error != .None || constant == 0 {state.error = .Artifact_Failure; return {ok = false}}
+		value = Check_Value{operand = {constant = constant}, folded = folded, ok = true}
+	} else {
+		value = check_eval(state, args[0], scratch)
+		if !value.ok || state.error != .None {return {ok = false}}
+	}
 	if identifier && (value.deferred || value.poisoned || value.is_type || value.is_nil) {return {ok = false}}
 	call_text, call_ok := check_node_text(state, call)
 	if !call_ok {return {ok = false}}

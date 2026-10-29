@@ -2663,6 +2663,40 @@ body_boolean_unshadowed :: proc(walker: ^Body_Walker, active: []syntax.Node, wor
 	return true
 }
 
+@(private="package", require_results)
+body_forward_constant_use :: proc(state: ^Check_State, symbol: semantic.Symbol_ID, name: string, use: source.Span) -> bool {
+	walker := state.or_walker
+	if walker == nil || walker.body_root == 0 {return false}
+	scope, scope_error := semantic.symbol_scope(state.artifact, symbol)
+	if scope_error != .None {state.error = .Artifact_Failure; return false}
+	if scope != walker.body_scope {return false}
+	nodes := walker.active
+	names := 0
+	for node in nodes {
+		if node.kind != .Name {continue}
+		word, ok := check_node_text(state, node)
+		if !ok {return false}
+		if word == name {names += 1}
+	}
+	if names != 1 {return false}
+	kids: [BODY_KIDS]syntax.Node_ID
+	count := body_child_ids(nodes, walker.body_root, kids[:])
+	if count < 0 {return false}
+	for i in 0..<count {
+		node, ok := check_at(nodes, kids[i])
+		if !ok || node.kind != .Local_Declaration {continue}
+		decl_names, _, _, _, is_const, split_ok := body_classify_local(state, nodes, kids[i])
+		if !split_ok || !is_const {continue}
+		name_kids: [BODY_KIDS]syntax.Node_ID
+		if body_child_ids(nodes, decl_names, name_kids[:]) != 1 {continue}
+		decl, decl_ok := check_at(nodes, name_kids[0])
+		if !decl_ok {return false}
+		word, word_ok := check_node_text(state, decl)
+		if word_ok && word == name && decl.span.file == use.file && decl.span.start > use.start {return true}
+	}
+	return false
+}
+
 // Answers whether one body-level declaration directly shadows a
 // named result. Only the direct procedure body scope counts:
 // signature declarations run above it while nested blocks,

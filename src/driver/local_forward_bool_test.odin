@@ -49,6 +49,6 @@ body_forward_boolean_constants_keep_valid_uses :: proc(t: ^testing.T) {
 		result, ok := check_source(t, &c, text)
 		if !ok {continue}
 		testing.expect_value(t, result.error, Check_Error.None)
-		testing.expect_value(t, result.diagnostics, 0)
+		testing.expect(t, result.diagnostics == 0, text)
 	}
 }

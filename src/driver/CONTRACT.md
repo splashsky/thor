@@ -53,7 +53,8 @@ Direct assertion statements after an exit still check; inactive `when` branches
 do not. Findings use caller-owned pools, with buffer and artifact failures
 propagated by the normal checking path.
 
-A positional `#assert(true)` or `#assert(false)`, optionally followed by a
+A positional `#assert(true)` or `#assert(false)` with unshadowed boolean names,
+optionally followed by a
 direct printable-ASCII string or raw-string literal, evaluated in a named,
 non-generic zero-parameter, zero-result default-convention procedure body
 returns the untyped boolean constant. The message literal decodes through the
@@ -64,6 +65,15 @@ assertion statement after an exit still checks. Nested signature defaults use
 the enclosing body context; inactive `when` branches do not check. The body
 walker borrows the procedure name for the walk, and findings copy into the
 caller pools; exhaustion or artifact failure aborts checking.
+
+When either boolean name resolves to a visible declaration, a positional
+`#assert` with printable-ASCII call spelling first evaluates that binding. A
+constant boolean supplies the assertion verdict and its result is an untyped
+boolean; a direct message spelling is at most 1024 bytes. Non-constant or
+non-boolean values report `SEM038` at the call without
+evaluating a second positional operand; a type additionally reports that it is
+not an expression at the operand span. Deferred names defer the enclosing walk.
+Mixed named forms and non-literal message expressions retain their call rules.
 
 A positional `#assert(name)` in that same body context also checks when
 `name` resolves to the direct body's unique, unannotated, unattributed,
@@ -100,6 +110,10 @@ effect schedule from spelling alone. Preserve unmatched continuation, input/inde
 initializer effects, labels, defer order, traps, and roots before default DCE.
 
 Procedure bodies check statement by statement through the driver. Each body
+identifier use resolves a visible `true` or `false` binding before falling back
+to the untyped builtin boolean; constant evaluation skips same-scope variables
+as for other names. A uniquely declared direct-body constant using one of these
+names before its declaration defers while its value is unresolved. The body
 and signature-default walk pushes the implicit-`context` scope: only
 the default and `odin` conventions carry one, so nested literals
 see their own convention while outer variables (and any redeclared

@@ -176,6 +176,28 @@ single_file_package_checks_local_boolean_assertions :: proc(t: ^testing.T) {
 }
 
 @(test)
+file_checks_shadowed_boolean_assertion_message_boundary :: proc(t: ^testing.T) {
+	text: [1200]u8
+	at := copy(text[:], "package main\nmain :: proc() { true :: false; #assert(true, \"")
+	for i in 0..<1022 {text[at + i] = 'x'}
+	at += 1022
+	at += copy(text[at:], "\") }\n")
+	bundle := check_text("input.odin", string(text[:at]), context.allocator)
+	defer check_free(&bundle)
+	testing.expect_value(t, bundle.tool_failure, "")
+	testing.expect_value(t, bundle.finding_count, 1)
+	if bundle.finding_count == 1 {
+		message := bundle.messages[0].message
+		prefix := "Compile time assertion: true (\""
+		testing.expect_value(t, len(message), len(prefix) + 1022 + 2)
+		if len(message) >= len(prefix) + 2 {
+			testing.expect_value(t, message[:len(prefix)], prefix)
+			testing.expect_value(t, message[len(message) - 2:], "\")")
+		}
+	}
+}
+
+@(test)
 single_file_package_checks_literal_assertions :: proc(t: ^testing.T) {
 	cases := [?]struct {text: string, exit, count: int}{
 		{"package main\nmain :: proc() { #assert(true) }\n", EXIT_CLEAN, 0},
