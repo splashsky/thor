@@ -26,6 +26,7 @@ be on PATH. Override the reference executable with `--reference <path>` or the
 `THOR_REFERENCE` environment variable. No third-party Python packages are needed.
 
 ```sh
+python tools/build.py
 python tools/check.py
 python tools/corpus.py reference
 python tools/corpus.py self-test

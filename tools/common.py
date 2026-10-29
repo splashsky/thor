@@ -48,6 +48,13 @@ def load_config() -> dict:
         selected = config["reference"]["executable"]
         if not isinstance(selected, str) or not selected.strip():
             raise ValueError("reference.executable must name a compiler executable")
+        suffix_flag = config["candidate_build"]["source_suffix_flag"]
+        if not isinstance(suffix_flag, str) or not suffix_flag.startswith("-") or suffix_flag.count("{source_suffix}") != 1:
+            raise ValueError("candidate_build.source_suffix_flag needs one source_suffix placeholder")
+        try:
+            suffix_flag.format(source_suffix=suffix)
+        except (KeyError, ValueError, IndexError) as error:
+            raise ValueError("candidate_build.source_suffix_flag has an invalid placeholder") from error
         for name in ("reference", "candidate"):
             keys = ["version_arguments", "check_arguments", "file_check_arguments", "build_arguments"]
             if name == "reference":

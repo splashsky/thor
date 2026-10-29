@@ -34,6 +34,9 @@ Configure executable paths locally with CLI overrides or environment variables.
 Edit protocol argument arrays in `config/toolchain.json` for a different CLI;
 arguments are passed without a shell. A standalone `{flags}` entry expands the
 case's explicit flags. Other placeholders are `{source}` and `{output}`.
+`python tools/build.py` builds the candidate with the configured source suffix
+as build metadata; `candidate_build.source_suffix_flag` supplies its command
+argument and `{source_suffix}` placeholder.
 
 Do not commit artifacts, generated compiler output, personal paths, or environment
 secrets. Implementation notes, milestone lists, and progress belong exclusively

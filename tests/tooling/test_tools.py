@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import argparse
 from copy import deepcopy
+import io
 import json
 import os
 from pathlib import Path
@@ -16,6 +17,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
 
 import architecture
+import build
 import corpus
 from common import ROOT, ToolError, capture, command, executable, load_config, stream
 
@@ -101,6 +103,55 @@ class ProcessTests(unittest.TestCase):
         invalid["candidate"]["file_check_arguments"] = ["check", "{source}"]
         with patch("common.read_json", return_value=invalid), self.assertRaisesRegex(ToolError, "flags placeholder"):
             load_config()
+        invalid = deepcopy(original)
+        invalid["candidate_build"]["source_suffix_flag"] = "-define:NAME={other}"
+        with patch("common.read_json", return_value=invalid), self.assertRaisesRegex(ToolError, "source_suffix"):
+            load_config()
+
+    def test_candidate_build_injects_configured_source_suffix(self):
+        config = load_config()
+        with tempfile.TemporaryDirectory() as temp:
+            output = Path(temp) / "candidate"
+            output.write_bytes(b"candidate")
+            compiler = Path(temp) / "reference"
+            with patch.object(sys, "argv", ["build.py", "--output", str(output)]), \
+                 patch("build.load_config", return_value=config), \
+                 patch("build.reference_executable", return_value=compiler), \
+                 patch("build.capture", side_effect=[process_record(), process_record()]) as run, \
+                 patch("build.digest", return_value="measured"), patch("build.write_json") as evidence, \
+                 patch("sys.stdout", new_callable=io.StringIO):
+                self.assertEqual(build.main(), 0)
+            argv = run.call_args_list[1].args[0]
+            flag = config["candidate_build"]["source_suffix_flag"].format(source_suffix=config["source_suffix"])
+            self.assertIn(flag, argv)
+            self.assertEqual(evidence.call_args.args[1]["compiler_sha256"], "measured")
+
+    def test_built_candidate_reads_configured_single_file_package(self):
+        suffix = load_config()["source_suffix"]
+        with tempfile.TemporaryDirectory() as temp:
+            directory = Path(temp)
+            output = directory / ("candidate.exe" if os.name == "nt" else "candidate")
+            package = directory / "package"
+            package.mkdir()
+            (package / f"main{suffix}").write_text("package main\nmain :: proc() {}\n", encoding="utf-8")
+            built = capture([sys.executable, str(ROOT / "tools/build.py"), "--output", str(output)],
+                            cwd=ROOT, env=os.environ.copy(), timeout=120)
+            self.assertEqual(built["exit_code"], 0, stream(built, "stderr").decode("utf-8", errors="replace"))
+            checked = capture([str(output), "check", str(package), "-json-errors"],
+                              cwd=ROOT, env=os.environ.copy(), timeout=30)
+            self.assertEqual(checked["exit_code"], 0, stream(checked, "stderr").decode("utf-8", errors="replace"))
+            self.assertEqual(stream(checked, "stderr"), b"")
+
+    def test_candidate_build_refuses_to_overwrite_compiler(self):
+        with tempfile.TemporaryDirectory() as temp:
+            compiler = Path(temp) / "compiler"
+            compiler.write_bytes(b"original")
+            with patch.object(sys, "argv", ["build.py", "--output", str(compiler)]), \
+                 patch("build.reference_executable", return_value=compiler), \
+                 patch("build.capture") as run, patch("sys.stderr", new_callable=io.StringIO):
+                self.assertEqual(build.main(), 1)
+            self.assertEqual(compiler.read_bytes(), b"original")
+            run.assert_not_called()
 
     def test_raw_bytes_stdin_and_nonzero_exit_are_preserved(self):
         code = "import sys; data=sys.stdin.buffer.read(); sys.stdout.buffer.write(data); sys.stderr.buffer.write(bytes([255,0])); sys.exit(7)"
