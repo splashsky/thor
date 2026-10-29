@@ -55,7 +55,7 @@ spellings are at most 1024 bytes, and float conditions contain no exponent marke
 An ASCII-only source is also proven when its entry body consists of one
 unannotated single-name boolean literal constant and one direct `#assert` of
 that name, in either order. The name is at most 1024 bytes, cannot be `_`,
-`nil`, `true`, or `false`, and the assertion call is printable ASCII.
+`true`, or `false`, and the assertion call is printable ASCII.
 A failed proof, missing build
   suffix, multiple files, or a skipped semantic declaration fails as a
   tool failure rather than authorizing success.

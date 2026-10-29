@@ -1,0 +1,78 @@
+package semantic
+
+import "core:testing"
+
+@(test)
+declare_numeric_zero_suggests_false :: proc(t: ^testing.T) {
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	boolean := operator_bool(t, artifact)
+	b32, _ := artifact_boolean(artifact, 32)
+	flag_type, _ := artifact_distinct(artifact, boolean)
+	alias, _ := artifact_alias(artifact, boolean)
+	zero := operator_const(t, artifact, 0, "0")
+	float_zero, _ := artifact_constant_rational(artifact, 0, "0/1")
+	goals := [?]struct {id: Type_ID, spelling, expected: string}{
+		{boolean, "bool", "Cannot convert 'N' to 'bool' from 'untyped integer', got 0 - Did you want 'false'?"},
+		{b32, "b32", "Cannot convert 'N' to 'b32' from 'untyped integer', got 0 - Did you want 'false'?"},
+		{flag_type, "Flag", "Cannot convert 'N' to 'Flag' from 'untyped integer', got 0 - Did you want 'false'?"},
+		{alias, "bool", "Cannot convert 'N' to 'bool' from 'untyped integer', got 0 - Did you want 'false'?"},
+	}
+	for goal in goals {
+		values := [?]Declare_Value{{value = {constant = zero}, spelling = "N", folded = "0"}}
+		names := [?]Declare_Name{{name = "x"}}
+		types: [1]Type_ID
+		diagnostics: declare_case
+		found, err := check_declare(artifact, names[:], goal.id, goal.spelling, values[:], false, false, {}, declare_description(), context.allocator, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:], types[:])
+		testing.expect_value(t, err, Error.None)
+		testing.expect_value(t, found, 1)
+		if found == 1 {testing.expect_value(t, diagnostics.messages[0].message, goal.expected)}
+	}
+	values := [?]Declare_Value{{value = {constant = float_zero}, spelling = "0.0", folded = "0"}}
+	names := [?]Declare_Name{{name = "x"}}
+	types: [1]Type_ID
+	diagnostics: declare_case
+	found, err := check_declare(artifact, names[:], boolean, "bool", values[:], false, false, {}, declare_description(), context.allocator, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:], types[:])
+	testing.expect_value(t, err, Error.None)
+	testing.expect_value(t, found, 1)
+	if found == 1 {testing.expect_value(t, diagnostics.messages[0].message, "Cannot convert '0.0' to 'bool' from 'untyped float', got 0 - Did you want 'false'?")}
+}
+
+@(test)
+assign_numeric_zero_suggests_false :: proc(t: ^testing.T) {
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	boolean := operator_bool(t, artifact)
+	targets := [?]Assign_Target{declare_target("x", boolean, true)}
+	values := [?]Declare_Value{declare_value(t, artifact, "0")}
+	ops := [?]Assign_Op{.None, .Add, .Bit_And}
+	for op in ops {
+		diagnostics: declare_case
+		found, err := check_assign(artifact, targets[:], values[:], false, op, {}, {}, declare_description(), context.allocator, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+		testing.expect_value(t, err, Error.None)
+		testing.expect_value(t, found, 1)
+		if found == 1 {testing.expect_value(t, diagnostics.messages[0].message, "Cannot convert '0' to 'bool' from 'untyped integer', got 0 - Did you want 'false'?")}
+	}
+}
+
+@(test)
+declare_nonzero_and_typed_zero_do_not_suggest_false :: proc(t: ^testing.T) {
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	boolean := operator_bool(t, artifact)
+	integer := operator_int(t, artifact, true, 0)
+	names := [?]Declare_Name{{name = "x"}}
+	cases := [?]struct {value: Declare_Value, expected: string}{
+		{declare_value(t, artifact, "1"), "Cannot convert '1' to 'bool' from 'untyped integer', got 1"},
+		{{value = {type = integer, constant = operator_const(t, artifact, integer, "0")}, spelling = "N", folded = "0"}, "Cannot assign value 'N' of type 'int' to 'bool' in a variable declaration"},
+	}
+	for item in cases {
+		values := [?]Declare_Value{item.value}
+		types: [1]Type_ID
+		diagnostics: declare_case
+		found, err := check_declare(artifact, names[:], boolean, "bool", values[:], false, false, {}, declare_description(), context.allocator, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:], types[:])
+		testing.expect_value(t, err, Error.None)
+		testing.expect_value(t, found, 1)
+		if found == 1 {testing.expect_value(t, diagnostics.messages[0].message, item.expected)}
+	}
+}

@@ -443,7 +443,8 @@ convert_declare_value :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Ty
 			emit_declare_untyped(state, value.span, value.spelling, spelling, conversion.source)
 			return false
 		}
-		emit_declare_convert(state, value.span, value.spelling, spelling, conversion.source, declare_folded(value))
+		suggest_false := (side.class == .Untyped_Int || side.class == .Untyped_Float) && side.has_text && (side.text == "0" || side.text == "0/1") && is_boolean_goal(artifact, goal)
+		emit_declare_convert(state, value.span, value.spelling, spelling, conversion.source, declare_folded(value), suggest_false)
 		return false
 	case .Close:
 		close_notes, close_notes_ok := compose_enum_suggest_notes(state, artifact, goal, side.class == .Untyped_String, scratch)
@@ -556,6 +557,27 @@ is_integer_goal :: proc(artifact: Artifact, goal: Type_ID) -> bool {
 			if info.elem_a == 0 {
 				return false
 			}
+			current = info.elem_a
+		case:
+			return false
+		}
+	}
+	return false
+}
+
+@(private="package", require_results)
+is_boolean_goal :: proc(artifact: Artifact, goal: Type_ID) -> bool {
+	current := goal
+	for _ in 0..=64 {
+		canonical, canonical_error := type_identity(artifact, current)
+		if canonical_error != .None || canonical == 0 {return false}
+		info, info_error := type_info(artifact, canonical)
+		if info_error != .None {return false}
+		#partial switch info.kind {
+		case .Boolean:
+			return true
+		case .Distinct:
+			if info.elem_a == 0 {return false}
 			current = info.elem_a
 		case:
 			return false
@@ -939,8 +961,11 @@ emit_declare_enum :: proc(state: ^name_check_state, span: source.Span, spelling,
 }
 
 @(private="package")
-emit_declare_convert :: proc(state: ^name_check_state, span: source.Span, spelling, goal, source, folded: string) {
+emit_declare_convert :: proc(state: ^name_check_state, span: source.Span, spelling, goal, source, folded: string, suggest_false: bool) {
 	message, message_ok := compose_got_convert(state, spelling, goal, source, folded)
+	if message_ok && suggest_false {
+		message, message_ok = compose_message(state, message, " - Did you want 'false'?", "")
+	}
 	if !message_ok {
 		state.exhausted = true
 		return

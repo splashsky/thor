@@ -584,6 +584,10 @@ bound as a note (a negative value toward an unsigned goal takes
 the negative note with the wrapped suggestion when it sits below
 the maximum instead), and enum goals plus untyped bools toward
 integer goals take the legacy shape quoting the source spelling. Values carrying an
+untyped numeric zero toward a boolean goal (including sized, aliased, and
+distinct booleans) append the `false` suggestion to the declaration or assignment
+conversion diagnostic. Other values and goals keep their existing diagnostics.
+Values carrying an
 invalid-type rendering report the assign-a-type shape naming the
 rendered type instead of converting; inferred declarations append
 the inference note naming the variable while annotated

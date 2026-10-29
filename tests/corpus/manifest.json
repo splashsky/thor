@@ -37494,6 +37494,74 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "declare_forward_zero_bool_reject",
+      "category": "declaration_checking",
+      "path": "cases/declare_forward_zero_bool_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert 'N' to 'bool' from 'untyped integer', got 0 - Did you want 'false'?",
+      "diagnostic_position": {
+        "offset": 40,
+        "line": 2,
+        "column": 28
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "declare_float_zero_bool_reject",
+      "category": "declaration_checking",
+      "path": "cases/declare_float_zero_bool_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert '0.0' to 'bool' from 'untyped float', got 0 - Did you want 'false'?",
+      "diagnostic_position": {
+        "offset": 40,
+        "line": 2,
+        "column": 28
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "assign_zero_bool_reject",
+      "category": "assignment_checking",
+      "path": "cases/assign_zero_bool_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert '0' to 'bool' from 'untyped integer', got 0 - Did you want 'false'?",
+      "diagnostic_position": {
+        "offset": 43,
+        "line": 2,
+        "column": 31
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "declare_zero_sized_bool_reject",
+      "category": "declaration_checking",
+      "path": "cases/declare_zero_sized_bool_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert '0' to 'b32' from 'untyped integer', got 0 - Did you want 'false'?",
+      "diagnostic_position": {
+        "offset": 39,
+        "line": 2,
+        "column": 27
+      },
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "local_forward_decimal_convert_reject",
       "category": "declaration_checking",
       "path": "cases/local_forward_decimal_convert_reject",

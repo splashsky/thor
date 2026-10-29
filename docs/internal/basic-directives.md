@@ -83,8 +83,7 @@ Direct single-name, unannotated local constants initialized by canonical
 decimal integer spellings of at most 18 digits now resolve before earlier body
 uses. A 160-case declaration-order and use audit matched 144 cases versus 111
 before, with no lost matches. Other integer spellings and general forward
-constant dependencies retain their own obligations. A zero constant converted
-to `bool` still lacks the reference's `false` suggestion.
+constant dependencies retain their own obligations.
 
 The single-file package proof admits direct `nil`, integer, float, rune, string,
 and raw-string conditions with printable-ASCII literal spellings that contain no
