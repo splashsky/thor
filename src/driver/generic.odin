@@ -935,14 +935,6 @@ check_group_call :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node
 		if collapsed {
 			continue
 		}
-		results, result_error := semantic.proc_result_count(state.artifact, member_type)
-		if result_error != .None {
-			state.error = .Artifact_Failure
-			return {ok = false}
-		}
-		if results > 1 {
-			return {ok = false}
-		}
 		signature, signature_ok := semantic.render_group_signature(state.artifact, member_type, state.description, scratch)
 		if !signature_ok {
 			return {ok = false}

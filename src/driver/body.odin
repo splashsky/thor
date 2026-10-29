@@ -727,6 +727,14 @@ check_proc_type :: proc(state: ^Check_State, self: string, scope: semantic.Scope
 	if made_error != .None || made == 0 {
 		return 0, false
 	}
+	if written, written_ok := group_written_signature(state, nodes, proc_type, &info, scratch); written_ok {
+		if semantic.artifact_proc_signature_text(state.artifact, made, written) != .None {
+			state.error = .Artifact_Failure
+			return 0, false
+		}
+	} else if state.error != .None {
+		return 0, false
+	}
 	check_note_optional_tag(state, nodes, proc_type, made)
 	return made, true
 }

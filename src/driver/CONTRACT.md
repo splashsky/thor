@@ -1227,3 +1227,11 @@ discharge the literal’s allocation and runtime-effect obligations.
 
 Struct literal field checks follow distinct and alias chains while the result
 keeps the written nominal type for subsequent checking.
+
+For concrete procedure signatures with simple written type syntax, overload
+candidate notes retain source type names, parentheses, and shared declaration
+names. Input syntax and scratch remain borrowed only during checking; the
+semantic artifact owns the resulting signature text.
+
+Procedure-group calls with multiple results use the selected procedure handle
+for value-list expansion and retain normal ambiguity and argument diagnostics.

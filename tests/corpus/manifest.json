@@ -37400,6 +37400,81 @@
         "-json-errors"
       ],
       "diagnostic_contains": "procedure group"
+    },
+    {
+      "id": "group_signature_alias",
+      "category": "call_checking",
+      "path": "cases/group_signature_alias",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Ambiguous procedure group call"
+    },
+    {
+      "id": "group_signature_shared",
+      "category": "call_checking",
+      "path": "cases/group_signature_shared",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Ambiguous procedure group call"
+    },
+    {
+      "id": "group_signature_results",
+      "category": "call_checking",
+      "path": "cases/group_signature_results",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Ambiguous procedure group call"
+    },
+    {
+      "id": "group_signature_array_alias",
+      "category": "call_checking",
+      "path": "cases/group_signature_array_alias",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Ambiguous procedure group call"
+    },
+    {
+      "id": "group_multi_result_clean",
+      "category": "call_checking",
+      "path": "cases/group_multi_result_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "group_multi_result_string_clean",
+      "category": "call_checking",
+      "path": "cases/group_multi_result_string_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "group_multi_result_single_reject",
+      "category": "call_checking",
+      "path": "cases/group_multi_result_single_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Assignment count mismatch"
     }
   ]
 }

@@ -226,3 +226,12 @@ results print with a leading colon for each result. Nested procedure, struct,
 union, map, slice, and array types need their own punctuation rules. These
 observations require focused regressions before enabling the producer, and do
 not establish compatibility for unprobed syntax or generic signatures.
+
+Concrete, non-defaulted signatures using identifier, pointer, slice, array,
+variadic, or parenthesized type tokens now preserve written aliases and grouped
+parameter/result names in overload notes. More complex type and default
+expressions, prefixes, and generic signatures still need source-aware rendering.
+
+Concrete group candidates with multiple results now participate in overload
+selection; the selected procedure supplies all results to the existing value-list
+checks. Focused comparisons cover both winners, ambiguity, and count mismatch.
