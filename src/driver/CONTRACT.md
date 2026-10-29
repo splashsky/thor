@@ -731,8 +731,8 @@ source suffix for the call. It proves only a narrow set of source facts:
 an unqualified filename, no file tags, polymorphic markers, bit-set or using
 keywords, or import/foreign tokens, and a direct constant entry declaration
 with an ordinary zero-argument, zero-result procedure body. Directive-free
-files retain their previous path. When any hash is present, the entry must be
-the only file declaration and every hash must belong to its body. One proven
+files retain their previous path. For the assertion forms below, the entry must
+be the only file declaration and every hash must belong to its body. One proven
 form has only direct `#assert()` calls, single named boolean-literal calls,
 or calls with `nil`, a boolean, integer, float, rune, string, or raw-string
 literal as their first operand and an optional direct printable-ASCII string or
@@ -747,7 +747,20 @@ Alternatively, an ASCII-only source with exactly one direct unannotated local
 boolean literal constant and exactly one direct `#assert` of that name, in either
 order, is proven. The name is not `_`, `true`, or `false`, is at most
 1024 bytes, and the call spelling is printable ASCII. This proof allocates
-nothing and returns false for an
+nothing.
+
+A separate ASCII-only proof accepts exactly two file declarations: an empty
+ordinary `main :: proc() {}` and one single-name constant procedure literal
+with an empty body and one named parameter. The parameter has a one-byte name
+and exactly one `#no_alias`, `#by_ptr`, `#no_capture`, or `#any_int` prefix;
+its type is one of `int`, `i32`, `bool`, `b32`, `f32`, `string`, `rawptr`,
+`uintptr`, `cstring`, `any`, `^int`, or `[]int`. The procedure name is at most
+64 bytes, the names are distinct and cannot be `_`, `true`, `false`, `nil`,
+`context`, or a listed builtin type, and the procedure spelling contains only
+printable ASCII. Declarations may appear in either order. The proof borrows its
+inputs, allocates nothing, and does not discharge later checking.
+
+These proofs return false for an
 invalid stream, incomplete outline, or any unproven shape; false does not
 mean that the source is invalid. The caller must separately establish that
 the directory contains exactly one regular source and discharge every grammar,

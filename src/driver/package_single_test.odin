@@ -168,3 +168,35 @@ single_file_package_proof_limits_local_assert_name_length :: proc(t: ^testing.T)
 		package_destroy_case(&c)
 	}
 }
+
+@(test)
+single_file_package_proof_parameter_prefix :: proc(t: ^testing.T) {
+	cases := [?]struct {text: string, proven: bool}{
+		{"package main\nf :: proc(#no_alias p: int) {}\nmain :: proc() {}\n", true},
+		{"package main\nworker :: proc(#no_alias q: int) {}\nmain :: proc() {}\n", true},
+		{"package main\nmain :: proc() {}\nf :: proc(#by_ptr p: bool) {}\n", true},
+		{"package main\nf :: proc(#no_capture p: ^int) {}\nmain :: proc() {}\n", true},
+		{"package main\nf :: proc(#no_alias p: []int) {}\nmain :: proc() {}\n", true},
+		{"package main\nf :: proc(#any_int p: i32) {}\nmain :: proc() {}\n", true},
+		{"package main\nf :: proc(#no_alias p: Unknown) {}\nmain :: proc() {}\n", false},
+		{"package main\nf :: proc(#unknown p: int) {}\nmain :: proc() {}\n", false},
+		{"package main\nf :: proc(#no_alias p: int = 0) {}\nmain :: proc() {}\n", false},
+		{"package main\nf :: proc(#no_alias p: int) { _ = missing }\nmain :: proc() {}\n", false},
+		{"package main\nf :: proc(#no_alias p: int) {}\nmain :: proc() { _ = missing }\n", false},
+		{"package main\nf :: proc(#no_alias p: int) {}\nx :: 1\nmain :: proc() {}\n", false},
+		{"package main\nint :: proc(#no_alias p: int) {}\nmain :: proc() {}\n", false},
+		{"package main\nf :: proc(#no_alias int: int) {}\nmain :: proc() {}\n", false},
+		{"package main\nf :: proc(#no_alias arg: int) {}\nmain :: proc() {}\n", false},
+		{"package main\ncontext :: proc(#no_alias p: int) {}\nmain :: proc() {}\n", false},
+		{"package main\nf :: proc(#no_alias p: $T) {}\nmain :: proc() {}\n", false},
+		{"package main\nf :: proc(#no_alias p: int) {}\nmain :: proc() { #assert(true) }\n", false},
+		{"package main\n/* ☃ */ f :: proc(#no_alias p: int) {}\nmain :: proc() {}\n", false},
+	}
+	for item in cases {
+		c: Package_Case
+		if package_add_file(t, &c, "pkg/main.odin", item.text) {
+			testing.expect(t, single_file_package_proven(c.files[0], ".odin") == item.proven, item.text)
+		}
+		package_destroy_case(&c)
+	}
+}

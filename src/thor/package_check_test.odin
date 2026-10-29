@@ -176,6 +176,24 @@ single_file_package_checks_local_boolean_assertions :: proc(t: ^testing.T) {
 }
 
 @(test)
+single_file_package_checks_parameter_prefix :: proc(t: ^testing.T) {
+	cases := [?]struct {text, message: string, exit: int}{
+		{"package main\nf :: proc(#no_alias p: int) {}\nmain :: proc() {}\n", "'#no_alias' can only be applied to pointer-like type parameters", EXIT_FAILURE},
+		{"package main\nmain :: proc() {}\nf :: proc(#no_alias p: rawptr) {}\n", "", EXIT_CLEAN},
+	}
+	for item in cases {
+		bundle := check_text("input.odin", item.text, context.allocator, ".odin")
+		testing.expect_value(t, bundle.tool_failure, "")
+		testing.expect_value(t, exit_for(&bundle), item.exit)
+		if item.message != "" {
+			testing.expect_value(t, bundle.finding_count, 1)
+			if bundle.finding_count == 1 {testing.expect_value(t, bundle.messages[0].message, item.message)}
+		}
+		check_free(&bundle)
+	}
+}
+
+@(test)
 file_checks_shadowed_boolean_assertion_message_boundary :: proc(t: ^testing.T) {
 	text: [1200]u8
 	at := copy(text[:], "package main\nmain :: proc() { true :: false; #assert(true, \"")

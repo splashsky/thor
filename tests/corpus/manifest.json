@@ -6207,6 +6207,33 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "package_prefix_no_capture_pointer_reject",
+      "category": "parameter_prefix_error",
+      "path": "cases/package_prefix_no_capture_pointer_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'#no_capture' is currently reserved for future use",
+      "diagnostic_position": {
+        "offset": 35,
+        "line": 2,
+        "column": 23
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "package_prefix_any_int_clean",
+      "category": "parameter_prefix_acceptance",
+      "path": "cases/package_prefix_any_int_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
       "id": "param_prefix_no_capture",
       "category": "parameter_prefix_error",
       "path": "cases/param_prefix_no_capture",

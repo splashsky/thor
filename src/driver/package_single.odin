@@ -56,10 +56,89 @@ single_file_package_proven :: proc(file: Package_File, suffix: string) -> bool {
 		if at + 2 != start || start + 4 > end || end > len(file.tokens) {continue}
 		if file.tokens[at].kind != .Colon || file.tokens[at + 1].kind != .Colon {continue}
 		if file.tokens[start].kind == .Kw_Proc && file.tokens[start + 1].kind == .Open_Paren && file.tokens[start + 2].kind == .Close_Paren && file.tokens[start + 3].kind == .Open_Brace {
-			return !has_directive || single_file_assertion_body_proven(file, view.text, start, end)
+			return !has_directive || single_file_assertion_body_proven(file, view.text, start, end) || single_file_prefix_signature_proven(file, view.text, start, end)
 		}
 	}
 	return false
+}
+
+@(private="package", require_results)
+single_file_prefix_signature_proven :: proc(file: Package_File, text: string, entry_start, entry_end: int) -> bool {
+	tokens := file.tokens
+	if entry_end != entry_start + 5 || tokens[entry_end - 1].kind != .Close_Brace {return false}
+	for i in 0..<len(text) {
+		if text[i] >= 0x7f {return false}
+	}
+	nodes := file.nodes[:file.outline.node_count]
+	declarations, clauses, hashes := 0, 0, 0
+	for token in tokens {
+		if token.kind == .Hash {hashes += 1}
+	}
+	if hashes != 1 {return false}
+	for node, i in nodes {
+		if node.parent != 1 {continue}
+		if node.kind == .Package_Clause {clauses += 1; continue}
+		if node.kind != .Value_Declaration {return false}
+		declarations += 1
+		name, value: syntax.Node
+		names, values := 0, 0
+		for child in nodes {
+			if child.parent != syntax.Node_ID(i + 1) {continue}
+			#partial switch child.kind {
+			case .Name:
+				name = child
+				names += 1
+			case .Value_Region:
+				value = child
+				values += 1
+			}
+		}
+		if names != 1 || values != 1 || name.span.start > name.span.end || name.span.end > u64(len(text)) {return false}
+		word := text[name.span.start:name.span.end]
+		if word == "main" {
+			if int(value.tokens.start) != entry_start || int(value.tokens.end) != entry_end {return false}
+			continue
+		}
+		if single_file_prefix_reserved_name(word) || len(word) > 64 {return false}
+		at, start, end := int(name.tokens.end), int(value.tokens.start), int(value.tokens.end)
+		if at < 0 || start < 0 || end > len(tokens) || at + 2 != start || start + 10 > end {return false}
+		if tokens[at].kind != .Colon || tokens[at + 1].kind != .Colon || tokens[start].kind != .Kw_Proc || tokens[start + 1].kind != .Open_Paren || tokens[start + 2].kind != .Hash || tokens[start + 3].kind != .Identifier || tokens[start + 4].kind != .Identifier || tokens[start + 5].kind != .Colon {return false}
+		prefix, param := tokens[start + 3].span, tokens[start + 4].span
+		if prefix.start > prefix.end || prefix.end > u64(len(text)) || param.start > param.end || param.end > u64(len(text)) {return false}
+		directive, param_name := text[prefix.start:prefix.end], text[param.start:param.end]
+		if directive != "no_alias" && directive != "by_ptr" && directive != "no_capture" && directive != "any_int" {return false}
+		if single_file_prefix_reserved_name(param_name) || param_name == word || len(param_name) != 1 {return false}
+		type_at := start + 6
+		wrapped := false
+		if tokens[type_at].kind == .Pointer {
+			wrapped = true
+			type_at += 1
+		} else if tokens[type_at].kind == .Open_Bracket && type_at + 1 < end && tokens[type_at + 1].kind == .Close_Bracket {
+			wrapped = true
+			type_at += 2
+		}
+		if type_at + 4 != end || tokens[type_at].kind != .Identifier || tokens[type_at + 1].kind != .Close_Paren || tokens[type_at + 2].kind != .Open_Brace || tokens[type_at + 3].kind != .Close_Brace {return false}
+		type_span := tokens[type_at].span
+		if type_span.start > type_span.end || type_span.end > u64(len(text)) {return false}
+		type_name := text[type_span.start:type_span.end]
+		if !single_file_prefix_builtin_type(type_name) || (wrapped && type_name != "int") {return false}
+		span := value.span
+		if span.start > span.end || span.end > u64(len(text)) {return false}
+		for b in int(span.start)..<int(span.end) {
+			if text[b] < 0x20 || text[b] > 0x7e {return false}
+		}
+	}
+	return declarations == 2 && clauses == 1
+}
+
+@(private="package", require_results)
+single_file_prefix_builtin_type :: proc "contextless" (word: string) -> bool {
+	return word == "int" || word == "i32" || word == "bool" || word == "b32" || word == "f32" || word == "string" || word == "rawptr" || word == "uintptr" || word == "cstring" || word == "any"
+}
+
+@(private="package", require_results)
+single_file_prefix_reserved_name :: proc "contextless" (word: string) -> bool {
+	return word == "" || word == "_" || word == "true" || word == "false" || word == "nil" || word == "context" || single_file_prefix_builtin_type(word)
 }
 
 @(private="package", require_results)
