@@ -207,3 +207,22 @@ Mixed shared-name/named/unnamed field forms and file-level declaration grammar
 come next, then the remaining keyword/directive inventory audit and full-unit
 authorization. Keep grammar, checking timing, liveness, and observability as
 separate, reviewable seams.
+
+## Written overload signatures
+
+The semantic artifact can own one caller-rendered signature per procedure type,
+including across forks; group-signature rendering uses it when supplied. The
+signature producer is still required in the driver, along with differential
+corpus cases. Artifact records alone do not change frontend diagnostics.
+
+Reference probes against `dev-2026-10-nightly:84bc3fc` (binary SHA-256
+`19e23dbe5153cbb317e3efdac1a43951a524e775ac9054dcb937fec48b8f2d5b`)
+show that candidate notes retain written aliases, parenthesized types, grouped
+parameter and result names, expression syntax for array lengths and defaults,
+and nested type syntax while normalizing whitespace and removing comments.
+Procedure calling conventions and tags are omitted. `#no_alias` and `#any_int`
+are retained, while `#by_ptr` and `#no_capture` are omitted. Multiple unnamed
+results print with a leading colon for each result. Nested procedure, struct,
+union, map, slice, and array types need their own punctuation rules. These
+observations require focused regressions before enabling the producer, and do
+not establish compatibility for unprobed syntax or generic signatures.
