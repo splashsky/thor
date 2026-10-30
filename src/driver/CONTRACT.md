@@ -1138,6 +1138,10 @@ value without an internal failure. Named conversion diagnostics retain their
 precedence, while ordinary statement uses remain silent.
 Resolved `cast` and `transmute` expressions propagate the same invalid value
 without changing ordinary statement behavior.
+Postfix dereferences propagate that value as well. Constant-declaration
+diagnostics retain the full expression spelling but locate a leading postfix
+dereference at its caret; parentheses inside an enclosing expression stop
+that left-edge location rule. The same rule applies in procedure bodies.
 Zero-count arrays indexed inside a generic body walk are `$N`
 placeholders whose bound no instantiation has fixed, so indexing
 answers the element type without bounds findings; ordinary walks

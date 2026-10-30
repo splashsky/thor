@@ -3073,6 +3073,15 @@ body_check_local :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax
 			}
 			evaluated[value_count] = value
 			evaluated_spans[value_count] = target.span
+			if is_const && value.invalid_nil_operand {
+				inner_value := offset_strip_parens(state, value_kids[i])
+				if inner_node, inner_ok := check_at(active, inner_value); inner_ok {
+					if inner_text, text_ok := check_node_text(state, inner_node); text_ok {
+						evaluated[value_count].spelling = inner_text
+						evaluated_spans[value_count] = check_invalid_nil_span(state, inner_value)
+					}
+				}
+			}
 			// A poisoned value whose evaluation reported only
 			// undeclared names starting at its own position already
 			// concluded, as does a bare use that still does not

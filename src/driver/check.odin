@@ -2347,6 +2347,9 @@ check_deref_expr :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node
 	if side.gated {
 		return Check_Value{operand = side.operand, spelling = spelling, ok = true, call_proc = side.call_proc, gated = true}
 	}
+	if side.invalid_nil_operand || check_untyped_nil_constant(state, side.operand) {
+		return Check_Value{spelling = spelling, poisoned = true, invalid_nil_operand = true, ok = true}
+	}
 	if side.is_nil {
 		buffer: [256]u8
 		message, message_ok := check_compose_deref(buffer[:], "nil", "untyped nil")
@@ -4183,7 +4186,7 @@ check_one :: proc(state: ^Check_State, index: int) -> Check_Step {
 		inner := offset_strip_parens(state, root)
 		if inner_node, inner_ok := check_at(state.active, inner); inner_ok {
 			if inner_text, text_ok := check_node_text(state, inner_node); text_ok {
-				value_span, value_spelling = inner_node.span, inner_text
+				value_span, value_spelling = check_invalid_nil_span(state, inner), inner_text
 			}
 		}
 	}
@@ -4213,6 +4216,34 @@ check_one :: proc(state: ^Check_State, index: int) -> Check_Step {
 		}
 	}
 	return .Checked
+}
+
+// The reference locates a leading postfix dereference at its caret,
+// while retaining the complete expression spelling in its diagnostic.
+// Parentheses inside an expression stop this left-edge walk.
+@(private="package")
+check_invalid_nil_span :: proc(state: ^Check_State, root: syntax.Node_ID) -> source.Span {
+	node, ok := check_at(state.active, root)
+	if !ok {return {}}
+	span := node.span
+	current := root
+	for _ in 0..<128 {
+		part, part_ok := check_at(state.active, current)
+		if !part_ok {break}
+		#partial switch part.kind {
+		case .Dereference_Expression:
+			operator, operator_ok := check_operator_child(state, current)
+			if operator_ok {span.start = operator.span.start}
+			return span
+		case .Binary_Expression, .Selector_Expression, .Index_Expression, .Slice_Expression:
+			kids: [4]syntax.Node_ID
+			if check_children(state.active, current, kids[:]) < 1 {return span}
+			current = kids[0]
+		case:
+			return span
+		}
+	}
+	return span
 }
 
 // Severity rank for finding order: errors before warnings before notes.
