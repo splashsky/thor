@@ -954,6 +954,11 @@ unify_matrix :: proc(artifact: Artifact, op: Binary_Op, mismatch: Mismatch_Style
 	// arrays keep nominal identity.
 	if lkind != .None && rkind != .None {
 		if elementwise_equal(artifact, lkind, lrows, lcols, lelem, rkind, rrows, rcols, relem, lhs.type, rhs.type) {
+			if lkind == .Array && op == .Rem && array_element_kind(artifact, lelem) == .Float {
+				point := source.Span{span.file, span.start, span.start}
+				emit_integers_only(state, point, "%")
+				return true, {}, false
+			}
 			boolean_array := lkind == .Array && array_boolean_element(artifact, lelem)
 			if boolean_array && mismatch != .Compare {
 				point := source.Span{span.file, span.start, span.start}
@@ -1020,8 +1025,12 @@ unify_matrix :: proc(artifact: Artifact, op: Binary_Op, mismatch: Mismatch_Style
 		ew_elem = relem
 		scalar = lhs
 	}
-	_ = ew_kind
 	if scalar.type == 0 && (scalar.class == .Untyped_Int || scalar.class == .Untyped_Float) && matrix_scalar_fits(artifact, ew_elem, scalar, description, scratch) {
+		if ew_kind == .Array && op == .Rem && array_element_kind(artifact, ew_elem) == .Float {
+			point := source.Span{span.file, span.start, span.start}
+			emit_integers_only(state, point, "%")
+			return true, {}, false
+		}
 		if op == .Bit_And || op == .Bit_Or || op == .Bit_Xor || op == .And_Not {
 			if !matrix_integer_elem(artifact, ew_elem) {
 				point := source.Span{span.file, span.start, span.start}
@@ -1052,20 +1061,25 @@ unify_matrix :: proc(artifact: Artifact, op: Binary_Op, mismatch: Mismatch_Style
 	return false, {}, false
 }
 
-// Follows fixed-array elements and named wrappers to the scalar boolean
-// domain without changing nominal identity of the outer array.
+// Follows fixed-array elements and named wrappers to the scalar domain
+// without changing nominal identity of the outer array.
 @(private="package", require_results)
-array_boolean_element :: proc(artifact: Artifact, elem: Type_ID) -> bool {
+array_element_kind :: proc(artifact: Artifact, elem: Type_ID) -> Type_Kind {
 	current := elem
 	for _ in 0..=64 {
 		base, ok := unwrap_distinct(artifact, current)
-		if !ok {return false}
+		if !ok {return .Invalid}
 		info, err := type_info(artifact, base)
-		if err != .None {return false}
-		if info.kind != .Array {return info.kind == .Boolean}
+		if err != .None {return .Invalid}
+		if info.kind != .Array {return info.kind}
 		current = info.elem_a
 	}
-	return false
+	return .Invalid
+}
+
+@(private="package", require_results)
+array_boolean_element :: proc(artifact: Artifact, elem: Type_ID) -> bool {
+	return array_element_kind(artifact, elem) == .Boolean
 }
 
 // Whether one matrix element type is an integer, seeing
