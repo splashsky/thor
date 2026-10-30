@@ -1287,6 +1287,7 @@ array_ordered_name :: proc(artifact: Artifact, id: Type_ID, description: target.
 	if info.kind == .Union {
 		if nominal, ok := render_member_nominal(artifact, canonical, scratch); ok {return nominal, true}
 	}
+	if info.kind == .Bit_Set {return render_bit_set_source(artifact, canonical, description, scratch)}
 	if info.kind != .Array {return render_member_type(artifact, canonical, description, scratch)}
 	element, element_ok := array_ordered_name(artifact, info.elem_a, description, scratch, depth + 1)
 	if !element_ok {return "", false}
@@ -4151,7 +4152,7 @@ check_nil_compare :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, boo
 					emit_incomparable(state, whole_span, name, op)
 					return {}, drained(state)
 				}
-				if kind_ok && (kind == .Pointer || kind == .Multi_Pointer || kind == .Raw_Pointer || kind == .Proc || kind == .CString || kind == .Typeid || kind == .Enum) {
+				if kind_ok && (kind == .Pointer || kind == .Multi_Pointer || kind == .Raw_Pointer || kind == .Proc || kind == .CString || kind == .Typeid || kind == .Enum || kind == .Bit_Set) {
 					if ordered {
 						name := array_comparison_name(artifact, other, description, scratch)
 						if rendered, ok := array_ordered_name(artifact, other.type, description, scratch, 0); ok {name = rendered}

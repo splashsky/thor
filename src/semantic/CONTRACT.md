@@ -196,7 +196,7 @@ When a typed comparison involves an array and an `any` scalar or array leaf,
 the first non-comparable operand reports before an incompatible-type mismatch.
 An array whose direct element is a slice, map, or `any` reports its incomparable type
 when compared with `nil`, in either operand order.
-Arrays with direct pointer, multi-pointer, raw-pointer, procedure, enum,
+Arrays with direct pointer, multi-pointer, raw-pointer, procedure, enum, bit-set,
 `cstring`, or `typeid` elements compare for equality with `nil` in either order; ordering
 reports the array type for both operands. Nested arrays reject `nil` conversion
 using the full array spelling.
