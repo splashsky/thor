@@ -17,11 +17,12 @@ array_comparison_requires_comparable_elements :: proc(t: ^testing.T) {
 	slice, _ := artifact_slice(artifact, integer)
 	slices, _ := artifact_array(artifact, slice, 2)
 	zero_slices, _ := artifact_array(artifact, slice, 0)
+	long_slices, _ := artifact_array(artifact, slice, 3)
 	anys, _ := artifact_array(artifact, any_type, 2)
 	nested, _ := artifact_array(artifact, slices, 2)
 	pointer, _ := artifact_pointer(artifact, slice)
 	pointers, _ := artifact_array(artifact, pointer, 2)
-	if boolean == 0 || slices == 0 || zero_slices == 0 || anys == 0 || nested == 0 || pointers == 0 {return}
+	if boolean == 0 || slices == 0 || zero_slices == 0 || long_slices == 0 || anys == 0 || nested == 0 || pointers == 0 {return}
 	for typ in ([4]Type_ID{slices, zero_slices, anys, nested}) {
 		for op in ([3]Binary_Op{.Eq, .Ne, .Lt}) {
 			diagnostics: operator_case
@@ -52,6 +53,11 @@ array_comparison_requires_comparable_elements :: proc(t: ^testing.T) {
 	testing.expect_value(t, any_error, Error.None)
 	testing.expect_value(t, any_count, 1)
 	testing.expect_value(t, any_scalar.messages[0].message, "Cannot compare expression. Type '[2]any' is not simply comparable, so operator '==' is not defined for it.")
+	mismatch: operator_case
+	_, mismatch_count, mismatch_error := check_binary_wide(artifact, .Eq, {type = slices}, {type = long_slices}, boolean, {1, 8, 10}, {1, 5, 12}, {1, 5, 6}, {1, 11, 12}, "a", "b", operator_description(), scratch, mismatch.messages[:], mismatch.labels[:], mismatch.text[:])
+	testing.expect_value(t, mismatch_error, Error.None)
+	testing.expect_value(t, mismatch_count, 1)
+	testing.expect_value(t, mismatch.messages[0].message, "Cannot compare expression. Mismatched types '[2][]int' and '[3][]int'.")
 	good: operator_case
 	_, good_count, good_error := check_binary_wide(artifact, .Eq, {type = pointers}, {type = pointers}, boolean, {1, 8, 10}, {1, 5, 12}, {1, 5, 6}, {1, 11, 12}, "a", "b", operator_description(), scratch, good.messages[:], good.labels[:], good.text[:])
 	testing.expect_value(t, good_error, Error.None)

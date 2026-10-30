@@ -1026,7 +1026,7 @@ unify_matrix :: proc(artifact: Artifact, op: Binary_Op, mismatch: Mismatch_Style
 			}
 		}
 		if mismatch == .Compare {
-			emit_compare_mismatch(state, whole_span, assign_source_name(artifact, lhs, description, scratch), assign_source_name(artifact, rhs, description, scratch))
+			emit_compare_mismatch(state, whole_span, array_comparison_name(artifact, lhs, description, scratch), array_comparison_name(artifact, rhs, description, scratch))
 			return true, {}, false
 		}
 		if has_matrix {
@@ -1239,7 +1239,7 @@ unify_matrix :: proc(artifact: Artifact, op: Binary_Op, mismatch: Mismatch_Style
 	// spelling while array pairings keep the caller's style.
 	if scalar.type != 0 {
 		if mismatch == .Compare {
-			emit_compare_mismatch(state, whole_span, assign_source_name(artifact, lhs, description, scratch), assign_source_name(artifact, rhs, description, scratch))
+			emit_compare_mismatch(state, whole_span, array_comparison_name(artifact, lhs, description, scratch), array_comparison_name(artifact, rhs, description, scratch))
 			return true, {}, false
 		}
 		if has_matrix {
@@ -1250,6 +1250,17 @@ unify_matrix :: proc(artifact: Artifact, op: Binary_Op, mismatch: Mismatch_Style
 		return true, {}, false
 	}
 	return false, {}, false
+}
+
+// Render array comparison operands structurally when the scalar-oriented
+// source renderer cannot spell their composite element types.
+@(private="package", require_results)
+array_comparison_name :: proc(artifact: Artifact, side: Side, description: target.Description, scratch: mem.Allocator) -> string {
+	name := assign_source_name(artifact, side, description, scratch)
+	if name == "the operand type" && is_array_side(artifact, side) {
+		if rendered, ok := render_member_type(artifact, side.type, description, scratch); ok {return rendered}
+	}
+	return name
 }
 
 // Follows fixed-array elements and named wrappers to the scalar domain

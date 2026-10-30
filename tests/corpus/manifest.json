@@ -41929,6 +41929,24 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Type 'S' is not simply comparable"
+    },
+    {
+      "id": "array_slice_length_comparison_mismatch_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_slice_length_comparison_mismatch_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Mismatched types '[2][]int' and '[3][]int'"
+    },
+    {
+      "id": "array_slice_scalar_comparison_mismatch_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_slice_scalar_comparison_mismatch_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Mismatched types '[2][]int' and 'int'"
     }
   ]
 }

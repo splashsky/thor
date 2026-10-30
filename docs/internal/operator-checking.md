@@ -22,6 +22,8 @@ Reference-backed package-mode regressions cover slices, maps, `any`, nested
 arrays, and a struct containing a slice, plus a comparable pointer case.
 An incomparable array and matching leaf scalar report the left operand's type.
 Other unequal-array diagnostic precedence remains separate.
+Mismatching slice-element array types retain their complete structural
+spellings instead of the generic operand fallback.
 
 Same-shaped boolean arrays (including nested arrays) follow the boolean
 operator domain: bitwise and/or/xor and complement are valid; arithmetic,
