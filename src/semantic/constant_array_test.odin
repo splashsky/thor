@@ -146,6 +146,11 @@ uniform_array_constant_reuses_one_element :: proc(t: ^testing.T) {
 	}
 	data := (^Artifact_Data)(artifact)
 	testing.expect_value(t, len(data.array_elements), 0)
+	data.array_constants[0].fill = filled
+	testing.expect_value(t, publish_artifact(artifact), Error.Dangling_Reference)
+	data.array_constants[0].fill = wrong
+	testing.expect_value(t, publish_artifact(artifact), Error.Dangling_Reference)
+	data.array_constants[0].fill = zero
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
 	_, published := artifact_constant_array_fill(artifact, array, zero)
 	testing.expect_value(t, published, Error.Published)
