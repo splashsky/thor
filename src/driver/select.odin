@@ -1954,6 +1954,7 @@ check_array_composite :: proc(state: ^Check_State, node: syntax.Node, nodes: []s
 	invalid_element := false
 	nonconstant_element := false
 	unsafe_structure := false
+	nested_value_failure := false
 	constant_count := 0
 	all_constant := fixed && (element_count > 0 || count == 0)
 	positional_count := 0
@@ -1988,7 +1989,8 @@ check_array_composite :: proc(state: ^Check_State, node: syntax.Node, nodes: []s
 			keyed_index: u64
 			keyed_structural := false
 			keyed_structural_only := false
-			switch composite_check_array_keyed(state, &failed, nodes, elements[i], entry, elem, count, fixed, seen[:], &seen_count, scratch, &keyed_index, &keyed_value, &invalid_element, &keyed_structural, &keyed_structural_only, &unsafe_structure) {
+			keyed_value_failure := false
+			switch composite_check_array_keyed(state, &failed, nodes, elements[i], entry, elem, count, fixed, seen[:], &seen_count, scratch, &keyed_index, &keyed_value, &invalid_element, &keyed_structural, &keyed_structural_only, &keyed_value_failure, &unsafe_structure) {
 			case .Continue:
 				if keyed_value.type != 0 && keyed_value.constant == 0 { nonconstant_element = true }
 				if all_constant {
@@ -2006,6 +2008,7 @@ check_array_composite :: proc(state: ^Check_State, node: syntax.Node, nodes: []s
 				return {deferred = true, ok = true}
 			case .Poisoned:
 				failed = true
+				if keyed_value_failure { nested_value_failure = true }
 				if keyed_structural && !keyed_structural_only { unsafe_structure = true }
 				if !keyed_structural { invalid_element = true }
 				all_constant = false
@@ -2022,6 +2025,7 @@ check_array_composite :: proc(state: ^Check_State, node: syntax.Node, nodes: []s
 		if value.poisoned && value.call_proc == 0 {
 			if value.structural_failure {
 				failed = true
+				if value.contains_value_failure { nested_value_failure = true }
 				if !value.structural_only { unsafe_structure = true }
 			} else { nonconstant_element = true }
 			all_constant = false
@@ -2138,8 +2142,8 @@ check_array_composite :: proc(state: ^Check_State, node: syntax.Node, nodes: []s
 		return {ok = false}
 	}
 	if failed {
-		if (invalid_element || nonconstant_element) && !too_few { return Check_Value{operand = {type = type_id}, spelling = text, ok = true} }
-		return Check_Value{spelling = text, poisoned = true, structural_failure = true, structural_only = !invalid_element && !nonconstant_element && !unsafe_structure, ok = true}
+		if (invalid_element || nonconstant_element || nested_value_failure) && !too_few { return Check_Value{operand = {type = type_id}, spelling = text, ok = true} }
+		return Check_Value{spelling = text, poisoned = true, structural_failure = true, structural_only = !invalid_element && !nonconstant_element && !unsafe_structure, contains_value_failure = invalid_element || nonconstant_element || nested_value_failure, ok = true}
 	}
 	if fixed && element_count == 0 && count > 0 {
 		zero := composite_zero_value(state, elem, 0)
@@ -2242,7 +2246,7 @@ composite_parse_designator_index :: proc(text: string) -> (index: Designator_Ind
 // type. Unknown shapes stop the composite silently; deferred and
 // poisoned keys propagate without invoking the checker.
 @(private="package")
-composite_check_array_keyed :: proc(state: ^Check_State, failed: ^bool, nodes: []syntax.Node, id: syntax.Node_ID, entry: syntax.Node, elem: semantic.Type_ID, count: u64, fixed: bool, seen: []Designator_Index, seen_count: ^int, scratch: mem.Allocator, out_index: ^u64, out_value: ^semantic.Operand, invalid_element, structural_failure, structural_only, unsafe_structure: ^bool) -> Composite_Step {
+composite_check_array_keyed :: proc(state: ^Check_State, failed: ^bool, nodes: []syntax.Node, id: syntax.Node_ID, entry: syntax.Node, elem: semantic.Type_ID, count: u64, fixed: bool, seen: []Designator_Index, seen_count: ^int, scratch: mem.Allocator, out_index: ^u64, out_value: ^semantic.Operand, invalid_element, structural_failure, structural_only, value_failure, unsafe_structure: ^bool) -> Composite_Step {
 	parts: [3]syntax.Node_ID
 	if check_children(nodes, id, parts[:]) != 3 {
 		return .Halt
@@ -2340,7 +2344,7 @@ composite_check_array_keyed :: proc(state: ^Check_State, failed: ^bool, nodes: [
 		seen_count^ += 1
 	}
 	out_index^ = index.magnitude
-	return composite_check_value(state, failed, nodes, elem, parts[2], " in an array literal", "", scratch, out_value, invalid_element, structural_failure, structural_only)
+	return composite_check_value(state, failed, nodes, elem, parts[2], " in an array literal", "", scratch, out_value, invalid_element, structural_failure, structural_only, value_failure)
 }
 
 // Checks one keyed matrix entry: the key evaluates and must be a
@@ -2724,7 +2728,7 @@ composite_check_keyed :: proc(state: ^Check_State, failed: ^bool, nodes: []synta
 // report at the value span without converting; deferred and
 // poisoned values propagate without invoking the checker.
 @(private="package")
-composite_check_value :: proc(state: ^Check_State, failed: ^bool, nodes: []syntax.Node, goal: semantic.Type_ID, id: syntax.Node_ID, place, goal_spelling: string, scratch: mem.Allocator, out_value: ^semantic.Operand = nil, invalid_element: ^bool = nil, structural_failure: ^bool = nil, structural_only: ^bool = nil) -> Composite_Step {
+composite_check_value :: proc(state: ^Check_State, failed: ^bool, nodes: []syntax.Node, goal: semantic.Type_ID, id: syntax.Node_ID, place, goal_spelling: string, scratch: mem.Allocator, out_value: ^semantic.Operand = nil, invalid_element: ^bool = nil, structural_failure: ^bool = nil, structural_only: ^bool = nil, value_failure: ^bool = nil) -> Composite_Step {
 	value := check_array_element_goal(state, nodes, id, goal, scratch)
 	if !value.ok {
 		return .Halt
@@ -2735,6 +2739,7 @@ composite_check_value :: proc(state: ^Check_State, failed: ^bool, nodes: []synta
 	if value.poisoned && value.call_proc == 0 {
 		if structural_failure != nil { structural_failure^ = value.structural_failure }
 		if structural_only != nil { structural_only^ = value.structural_only }
+		if value_failure != nil { value_failure^ = value.contains_value_failure }
 		return .Poisoned
 	}
 	target, target_ok := check_at(nodes, id)

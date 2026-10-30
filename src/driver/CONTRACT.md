@@ -1105,6 +1105,8 @@ The goal is scoped to the expression and restored before checking siblings.
 An array default failing solely on literal structure retains a failed default
 record, preventing a second missing-parameter error at calls; independent value
 or key failures retain the ordinary missing-argument behavior.
+Nested array value failures propagate independently of structural failures, so
+the outer default retains its nonconstant diagnostic when its shape is complete.
 Empty fixed arrays of integer, boolean, float, or string elements produce compact
 uniform zero constants, as do nested fixed arrays of those types or zero-length
 arrays. This includes parameter defaults; element lookup

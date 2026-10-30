@@ -124,6 +124,7 @@ Check_Value :: struct {
 	poisoned:  bool,
 	structural_failure: bool,
 	structural_only: bool,
+	contains_value_failure: bool,
 	deferred:  bool,
 	is_nil:    bool,
 	ok:        bool,
