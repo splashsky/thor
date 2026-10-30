@@ -42819,6 +42819,23 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Cannot convert untyped value 'true' to 'int' from 'untyped bool'"
+    },
+    {
+      "id": "default_array_bare_paren_clean",
+      "category": "expressions",
+      "path": "cases/default_array_bare_paren_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "default_array_bare_paren_bad_reject",
+      "category": "expression_rejection",
+      "path": "cases/default_array_bare_paren_bad_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value 'true' to 'int' from 'untyped bool'"
     }
   ]
 }

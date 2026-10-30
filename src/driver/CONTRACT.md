@@ -1100,7 +1100,8 @@ declaration with the signature rules, including void and
 multi-result gates, bare-parameter and constant requirements, nil
 conversion, and the aggregate-goal head.
 Bare compound defaults evaluate with their binding type as the composite goal;
-the goal is scoped to the expression and restored before checking siblings.
+nonconstant-default diagnostics use the innermost compound's span and spelling.
+The goal is scoped to the expression and restored before checking siblings.
 Index expressions with a single subscript evaluate the base and
 the index in order and answer through the semantic index checker,
 so bounds and key findings surface at the subscript span; bound

@@ -299,7 +299,19 @@ check_proc_param_default :: proc(state: ^Check_State, nodes: []syntax.Node, para
 check_proc_default_value :: proc(state: ^Check_State, nodes: []syntax.Node, params_scope: semantic.Scope_ID, params: []Sig_Param, name: string, pattern: semantic.Type_ID, type_spelling: string, default: syntax.Node_ID, scratch: mem.Allocator) -> (value: Check_Value, status: Default_Status) {
 	saved := state.scope
 	state.scope = params_scope
-	value = check_eval_goal(state, nodes, default, pattern, scratch)
+	composite_inner := offset_strip_parens(state, default)
+	_, bare := composite_bare_list(nodes, composite_inner)
+	if composite_inner != default && bare && pattern != 0 {
+		saved_goal, saved_id := state.composite_goal, state.composite_goal_id
+		saved_invalid := state.composite_invalid_goal
+		state.composite_goal, state.composite_goal_id = pattern, composite_inner
+		state.composite_invalid_goal = false
+		value = check_eval(state, default, scratch)
+		state.composite_goal, state.composite_goal_id = saved_goal, saved_id
+		state.composite_invalid_goal = saved_invalid
+	} else {
+		value = check_eval_goal(state, nodes, default, pattern, scratch)
+	}
 	state.scope = saved
 	if state.error != .None || !value.ok {
 		return value, .Drop
@@ -399,6 +411,13 @@ check_proc_default_value :: proc(state: ^Check_State, nodes: []syntax.Node, para
 	}
 	default_span := default_node.span
 	default_spelling := default_text
+	if bare && composite_inner != default && value.operand.constant == 0 {
+		if inner_node, inner_ok := check_at(nodes, composite_inner); inner_ok {
+			if inner_text, inner_text_ok := check_node_text(state, inner_node); inner_text_ok {
+				default_span, default_spelling = inner_node.span, inner_text
+			}
+		}
+	}
 	nil_span, nil_spelling, typed_nil := parameter_typed_nil_source(state, nodes, default)
 	typed_nil = typed_nil && value.operand.known_nil
 	if typed_nil {
