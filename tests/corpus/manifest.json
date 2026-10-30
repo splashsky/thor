@@ -41300,6 +41300,59 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Cannot convert untyped value '1e100' to '[2]f32' from 'untyped integer'"
+    },
+    {
+      "id": "array_numeric_nested_untyped_broadcast_clean",
+      "category": "expressions",
+      "path": "cases/array_numeric_nested_untyped_broadcast_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "array_numeric_nested_untyped_order_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_numeric_nested_untyped_order_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot compare expression. Operator '<' not defined between the types '[2][2]int' and '[2][2]int'."
+    },
+    {
+      "id": "array_float_untyped_order_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_float_untyped_order_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot compare expression. Operator '<' not defined between the types '[2]f32' and '[2]f32'."
+    },
+    {
+      "id": "array_float_untyped_and_not_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_float_untyped_and_not_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Operator '&~' is only allowed with integers and bit sets"
+    },
+    {
+      "id": "array_float_untyped_add_overflow_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_float_untyped_add_overflow_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value '1e100' to '[2]f32' from 'untyped integer'"
+    },
+    {
+      "id": "array_float_nested_untyped_rem_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_float_nested_untyped_rem_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Operator '%' is only allowed with integers"
     }
   ]
 }

@@ -193,6 +193,9 @@ Fixed arrays of integer or float elements also broadcast typed scalar operands
 whose identity matches the leaf element, including through nested arrays; other
 typed scalars mismatch. Integer operators, float remainder/bitwise rejection,
 and ordered-comparison diagnostics retain their respective domains.
+Untyped numeric scalars convert against the leaf element of nested arrays;
+overflow fails before operator checks, and ordered comparisons name the
+array type on both sides after a successful conversion.
 Type assertions check `v.(T)` and `v.?` under `SEM036`: unions
 answer matching variants (inferred assertions need exactly one)
 and `any` answers every asserted type, while constants, nil,

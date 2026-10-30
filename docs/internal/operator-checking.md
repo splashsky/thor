@@ -34,6 +34,9 @@ type is identical to the leaf element. Nested arrays follow the same rule;
 different typed scalars mismatch rather than converting. Compound assignments
 broadcast the same matching typed scalar and preserve the integer and float
 operator-domain restrictions.
+Untyped numeric values broadcast through nested arrays as well; ordered
+comparisons reject after conversion, and float overflow takes conversion
+diagnostics before any operator-domain finding.
 Six original corpus cases match byte-for-byte in both single-file and
 package comparison; the expanded reference corpus passes 3006/3006.
 The measured reference binary is `dev-2026-10-nightly:84bc3fc`, SHA-256

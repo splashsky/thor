@@ -1087,9 +1087,13 @@ unify_matrix :: proc(artifact: Artifact, op: Binary_Op, mismatch: Mismatch_Style
 			}
 		}
 	}
-	if scalar.type == 0 && (scalar.class == .Untyped_Int || scalar.class == .Untyped_Float) && matrix_scalar_fits(artifact, ew_elem, scalar, description, scratch) {
-		if ew_kind == .Array && op == .Rem && array_element_kind(artifact, ew_elem) == .Float {
-			base, base_ok := unwrap_distinct(artifact, ew_elem)
+	scalar_elem := ew_elem
+	if ew_kind == .Array {
+		if leaf, leaf_ok := array_leaf_type(artifact, ew_elem); leaf_ok {scalar_elem = leaf}
+	}
+	if scalar.type == 0 && (scalar.class == .Untyped_Int || scalar.class == .Untyped_Float) && matrix_scalar_fits(artifact, scalar_elem, scalar, description, scratch) {
+		if ew_kind == .Array && array_element_kind(artifact, scalar_elem) == .Float {
+			base, base_ok := unwrap_distinct(artifact, scalar_elem)
 			if !base_ok {return false, {}, false}
 			info, info_error := type_info(artifact, base)
 			if info_error != .None {return false, {}, false}
@@ -1101,14 +1105,25 @@ unify_matrix :: proc(artifact: Artifact, op: Binary_Op, mismatch: Mismatch_Style
 				state.exhausted = true
 				return true, {}, false
 			}
+		}
+		if ew_kind == .Array && (op == .Lt || op == .Le || op == .Gt || op == .Ge) {
+			name := assign_source_name(artifact, ew_side, description, scratch)
+			emit_compare_unordered(state, whole_span, op, name, name)
+			return true, {}, false
+		}
+		if ew_kind == .Array && op == .Rem && array_element_kind(artifact, scalar_elem) == .Float {
 			point := source.Span{span.file, span.start, span.start}
 			emit_integers_only(state, point, "%")
 			return true, {}, false
 		}
 		if op == .Bit_And || op == .Bit_Or || op == .Bit_Xor || op == .And_Not {
-			if !matrix_integer_elem(artifact, ew_elem) {
+			if !matrix_integer_elem(artifact, scalar_elem) {
 				point := source.Span{span.file, span.start, span.start}
-				emit_matrix_integers(state, point, op_text(op))
+				if ew_kind == .Array {
+					emit_bitwise_domain(state, point, op)
+				} else {
+					emit_matrix_integers(state, point, op_text(op))
+				}
 				return true, {}, false
 			}
 		}
