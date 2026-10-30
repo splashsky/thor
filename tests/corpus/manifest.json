@@ -42140,6 +42140,24 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Type '[2]any' is not simply comparable"
+    },
+    {
+      "id": "array_any_string_compare_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_any_string_compare_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Type '[2]any' is not simply comparable"
+    },
+    {
+      "id": "array_any_string_reverse_order_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_any_string_reverse_order_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Type '[2]any' is not simply comparable"
     }
   ]
 }

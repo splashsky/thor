@@ -25,6 +25,8 @@ With an `any` array leaf or an `any` scalar against an array, comparability is
 checked in operand order even when their types differ.
 Array comparisons with `nil` report incomparability for slice, map, and `any`
 leaf types; comparable nilable leaves require their own handling.
+Untyped string comparisons with `any` arrays similarly reject as incomparable;
+numeric and boolean conversions retain separate reference behavior.
 Mismatching slice-element array types retain their complete structural
 spellings instead of the generic operand fallback; named union elements retain
 their names.

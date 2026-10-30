@@ -4738,6 +4738,12 @@ check_comparison :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, bool
 		}
 		return found, drained(state)
 	}
+	if (array_has_any_leaf(artifact, lhs) && rhs.class == .Untyped_String) || (array_has_any_leaf(artifact, rhs) && lhs.class == .Untyped_String) {
+		array_side := lhs
+		if !array_has_any_leaf(artifact, lhs) {array_side = rhs}
+		emit_incomparable(state, whole_span, array_comparison_name(artifact, array_side, description, scratch), op)
+		return {}, drained(state)
+	}
 	// An `any` leaf makes an array comparison check each operand's
 	// comparability before the ordinary mismatch, in source order.
 	if lhs.type != 0 && rhs.type != 0 && (array_has_any_leaf(artifact, lhs) || array_has_any_leaf(artifact, rhs) || ((is_array_side(artifact, lhs) || is_array_side(artifact, rhs)) && (side_is_any(artifact, lhs) || side_is_any(artifact, rhs)))) {

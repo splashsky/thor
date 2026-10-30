@@ -196,6 +196,8 @@ When a typed comparison involves an array and an `any` scalar or array leaf,
 the first non-comparable operand reports before an incompatible-type mismatch.
 An array whose leaf is a slice, map, or `any` reports its incomparable type
 when compared with `nil`, in either operand order.
+An array with an `any` leaf likewise reports incomparability against an
+untyped string in either operand order.
 Boolean arrays apply the same binary rules to untyped boolean values,
 boolean-result expressions, and scalar values of their leaf element type;
 typed scalar identities that differ from that element still mismatch. Ordered

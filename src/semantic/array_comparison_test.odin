@@ -64,6 +64,12 @@ array_comparison_requires_comparable_elements :: proc(t: ^testing.T) {
 	testing.expect_value(t, any_right_error, Error.None)
 	testing.expect_value(t, any_right_count, 1)
 	testing.expect_value(t, any_right.messages[0].message, "Cannot compare expression. Type '[3]any' is not simply comparable, so operator '==' is not defined for it.")
+	literal, _ := artifact_constant_string(artifact, 0, "x")
+	any_string: operator_case
+	_, string_count, string_error := check_binary_wide(artifact, .Lt, {constant = literal}, {type = anys}, boolean, {1, 8, 9}, {1, 5, 14}, {1, 5, 8}, {1, 11, 12}, "\"x\"", "a", operator_description(), scratch, any_string.messages[:], any_string.labels[:], any_string.text[:])
+	testing.expect_value(t, string_error, Error.None)
+	testing.expect_value(t, string_count, 1)
+	testing.expect_value(t, any_string.messages[0].message, "Cannot compare expression. Type '[2]any' is not simply comparable, so operator '<' is not defined for it.")
 	nil_compare: operator_case
 	_, nil_count, nil_error := check_nil_comparison(artifact, .Eq, {type = slices}, "a", "nil", boolean, {1, 8, 10}, {1, 5, 14}, {1, 5, 6}, {1, 11, 14}, false, false, operator_description(), scratch, nil_compare.messages[:], nil_compare.labels[:], nil_compare.text[:])
 	testing.expect_value(t, nil_error, Error.None)
