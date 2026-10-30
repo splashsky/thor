@@ -42113,6 +42113,33 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Mismatched types '[2]U' and '[3]U'"
+    },
+    {
+      "id": "array_slice_nil_compare_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_slice_nil_compare_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Type '[2][]int' is not simply comparable"
+    },
+    {
+      "id": "array_map_nil_compare_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_map_nil_compare_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Type '[2]map[int]int' is not simply comparable"
+    },
+    {
+      "id": "array_any_nil_order_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_any_nil_order_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Type '[2]any' is not simply comparable"
     }
   ]
 }

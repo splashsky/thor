@@ -23,6 +23,8 @@ arrays, and a struct containing a slice, plus a comparable pointer case.
 An incomparable array and matching leaf scalar report the left operand's type.
 With an `any` array leaf or an `any` scalar against an array, comparability is
 checked in operand order even when their types differ.
+Array comparisons with `nil` report incomparability for slice, map, and `any`
+leaf types; comparable nilable leaves require their own handling.
 Mismatching slice-element array types retain their complete structural
 spellings instead of the generic operand fallback; named union elements retain
 their names.

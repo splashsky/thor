@@ -4133,6 +4133,20 @@ check_nil_compare :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, boo
 		nil_span = rhs_span
 		nil_spelling = rhs_spelling
 	}
+	if is_array_side(artifact, other) {
+		_, element, shape_ok := array_shape(artifact, other.type)
+		if shape_ok {
+			leaf, leaf_ok := array_leaf_type(artifact, element)
+			if leaf_ok {
+				kind, kind_ok := canonical_type_kind(artifact, leaf)
+				if kind_ok && (kind == .Slice || kind == .Map || kind == .Any) {
+					name := array_comparison_name(artifact, other, description, scratch)
+					emit_incomparable(state, whole_span, name, op)
+					return {}, drained(state)
+				}
+			}
+		}
+	}
 	nilable := false
 	names_goal := false
 	goal := ""

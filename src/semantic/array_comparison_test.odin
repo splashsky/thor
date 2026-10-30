@@ -64,6 +64,11 @@ array_comparison_requires_comparable_elements :: proc(t: ^testing.T) {
 	testing.expect_value(t, any_right_error, Error.None)
 	testing.expect_value(t, any_right_count, 1)
 	testing.expect_value(t, any_right.messages[0].message, "Cannot compare expression. Type '[3]any' is not simply comparable, so operator '==' is not defined for it.")
+	nil_compare: operator_case
+	_, nil_count, nil_error := check_nil_comparison(artifact, .Eq, {type = slices}, "a", "nil", boolean, {1, 8, 10}, {1, 5, 14}, {1, 5, 6}, {1, 11, 14}, false, false, operator_description(), scratch, nil_compare.messages[:], nil_compare.labels[:], nil_compare.text[:])
+	testing.expect_value(t, nil_error, Error.None)
+	testing.expect_value(t, nil_count, 1)
+	testing.expect_value(t, nil_compare.messages[0].message, "Cannot compare expression. Type '[2][]int' is not simply comparable, so operator '==' is not defined for it.")
 	mismatch: operator_case
 	_, mismatch_count, mismatch_error := check_binary_wide(artifact, .Eq, {type = slices}, {type = long_slices}, boolean, {1, 8, 10}, {1, 5, 12}, {1, 5, 6}, {1, 11, 12}, "a", "b", operator_description(), scratch, mismatch.messages[:], mismatch.labels[:], mismatch.text[:])
 	testing.expect_value(t, mismatch_error, Error.None)
