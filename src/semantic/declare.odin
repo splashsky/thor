@@ -807,13 +807,15 @@ check_compound_matrix :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Ty
 			}
 		}
 		kind := array_element_kind(artifact, elem)
-		if side.type != 0 && (kind == .Integer || kind == .Float) {
+		if side.type != 0 && (kind == .Integer || kind == .Float || kind == .Enum || kind == .Bit_Set) {
 			leaf, leaf_ok := array_leaf_type(artifact, elem)
 			if leaf_ok {
 				equal, equal_error := types_equal(artifact, leaf, side.type)
 				if equal_error == .None && equal {
-					if kind == .Float && (op == .Rem || op == .Bit_And || op == .Bit_Or) {
+					if (kind != .Integer && op == .Rem) || (kind == .Float && (op == .Bit_And || op == .Bit_Or)) {
 						emit_compound_domain(state, point, op)
+					} else if kind == .Bit_Set && (op == .Mul || op == .Quo) {
+						emit_compound_bit_set_operator(state, point, op)
 					}
 					return .None
 				}
@@ -841,9 +843,7 @@ check_compound_matrix :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Ty
 					return .None
 				}
 				if kind == .Bit_Set && (op == .Mul || op == .Quo) {
-					message, ok := compose_message(state, "Operator '", assign_op_text(op), "' is not allowed with bit sets")
-					if !ok {state.exhausted = true; return .None}
-					append_message(state, diagnostic.Message{"SEM016", .Error, point, message, nil, nil, "Use an operator the target type supports."})
+					emit_compound_bit_set_operator(state, point, op)
 					return .None
 				}
 			}
@@ -900,6 +900,13 @@ check_compound_matrix :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Ty
 		}
 	}
 	return .None
+}
+
+@(private="package")
+emit_compound_bit_set_operator :: proc(state: ^name_check_state, point: source.Span, op: Assign_Op) {
+	message, ok := compose_message(state, "Operator '", assign_op_text(op), "' is not allowed with bit sets")
+	if !ok {state.exhausted = true; return}
+	append_message(state, diagnostic.Message{"SEM016", .Error, point, message, nil, nil, "Use an operator the target type supports."})
 }
 
 // Whether two compound-assignment shapes fit: matrices compare

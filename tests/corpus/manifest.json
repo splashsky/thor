@@ -41648,6 +41648,40 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Operator '*' is not allowed with bit sets"
+    },
+    {
+      "id": "array_enum_compound_scalar_clean",
+      "category": "expressions",
+      "path": "cases/array_enum_compound_scalar_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "array_enum_compound_scalar_rem_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_enum_compound_scalar_rem_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Operator '%=' is only allowed with integers"
+    },
+    {
+      "id": "array_bitset_compound_scalar_clean",
+      "category": "expressions",
+      "path": "cases/array_bitset_compound_scalar_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "array_bitset_compound_scalar_mul_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_bitset_compound_scalar_mul_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Operator '*=' is not allowed with bit sets"
     }
   ]
 }

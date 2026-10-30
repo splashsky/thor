@@ -36,6 +36,7 @@ broadcast the same matching typed scalar and preserve the integer and float
 operator-domain restrictions.
 Enum and bit-set scalar operands with matching leaf identity also broadcast
 for equality, bitwise operators, and arithmetic allowed by their domains.
+Matching enum and bit-set scalars also broadcast in compound assignments.
 Untyped numeric values broadcast through nested arrays as well; ordered
 comparisons reject after conversion, and float overflow takes conversion
 diagnostics before any operator-domain finding.
