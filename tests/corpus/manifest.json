@@ -42466,6 +42466,15 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Mismatched types 'U' and 'union {int, string}'"
+    },
+    {
+      "id": "union_nominal_mismatch_arithmetic_reject",
+      "category": "expression_rejection",
+      "path": "cases/union_nominal_mismatch_arithmetic_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Mismatched types in binary expression 'a + b' : 'U' vs 'V'"
     }
   ]
 }

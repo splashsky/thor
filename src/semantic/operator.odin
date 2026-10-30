@@ -5319,7 +5319,11 @@ report_mismatch :: proc(state: ^name_check_state, style: Mismatch_Style, artifac
 		emit_compare_mismatch(state, whole_span, left_name, right_name)
 		return
 	}
-	emit_binary_mismatch(state, span, op, lhs_spelling, rhs_spelling, assign_source_name(artifact, lhs, description, scratch), assign_source_name(artifact, rhs, description, scratch))
+	left_name := assign_source_name(artifact, lhs, description, scratch)
+	right_name := assign_source_name(artifact, rhs, description, scratch)
+	if kind, ok := canonical_type_kind(artifact, lhs.type); ok && kind == .Union {left_name = compare_pair_name(artifact, lhs, description, scratch)}
+	if kind, ok := canonical_type_kind(artifact, rhs.type); ok && kind == .Union {right_name = compare_pair_name(artifact, rhs, description, scratch)}
+	emit_binary_mismatch(state, span, op, lhs_spelling, rhs_spelling, left_name, right_name)
 }
 
 // Typed clash outside comparisons: the reference names the written
