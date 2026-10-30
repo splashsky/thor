@@ -3059,6 +3059,9 @@ body_check_local :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax
 				body_declare_untyped(walker, active, name_kids[:name_count], declared, is_const)
 				return
 			}
+			if is_const && declared == 0 && check_untyped_nil_constant(state, value.operand) {
+				value.poisoned = true
+			}
 			if value.poisoned {
 				walker.reported = true
 			}

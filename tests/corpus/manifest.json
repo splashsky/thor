@@ -43262,6 +43262,33 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Operator '-' is not allowed with 'A[1]'"
+    },
+    {
+      "id": "indexed_nil_bound_copy_reject",
+      "category": "expression_rejection",
+      "path": "cases/indexed_nil_bound_copy_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid declaration value 'B'"
+    },
+    {
+      "id": "indexed_nil_bound_copy_paren_reject",
+      "category": "expression_rejection",
+      "path": "cases/indexed_nil_bound_copy_paren_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid declaration value 'B'"
+    },
+    {
+      "id": "indexed_nil_bound_copy_local_reject",
+      "category": "expression_rejection",
+      "path": "cases/indexed_nil_bound_copy_local_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid declaration value 'B'"
     }
   ]
 }

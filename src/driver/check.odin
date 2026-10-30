@@ -4142,6 +4142,9 @@ check_one :: proc(state: ^Check_State, index: int) -> Check_Step {
 	if value.deferred {
 		return .Deferred
 	}
+	if is_const && declared == 0 && check_untyped_nil_constant(state, value.operand) {
+		value.poisoned, value.invalid_nil_operand = true, true
+	}
 	// File declarations bind one name: assertions take their
 	// asserted value while multi-name positions fan out in
 	// procedure bodies.

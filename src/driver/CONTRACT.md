@@ -1127,6 +1127,8 @@ independent poisoned operand suppresses the later invalid-value finding.
 Ordinary variable and statement uses retain their existing expression behavior.
 Unary and address operations on an untyped nil constant report an
 undetermined-type finding over the unary expression.
+An untyped nil constant used directly in an untyped constant declaration
+reports an invalid declaration value, in file scope and procedure bodies.
 Zero-count arrays indexed inside a generic body walk are `$N`
 placeholders whose bound no instantiation has fixed, so indexing
 answers the element type without bounds findings; ordinary walks
