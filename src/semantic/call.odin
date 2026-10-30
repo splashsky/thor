@@ -1507,6 +1507,9 @@ emit_invalid_type_arg :: proc(state: ^name_check_state, span: source.Span, rende
 param_type_spelling :: proc(artifact: Artifact, data: ^Artifact_Data, param: Symbol_ID, description: target.Description, scratch: mem.Allocator) -> string {
 	type := data.symbols[int(param) - 1].type
 	canonical, identity_error := type_identity(artifact, type)
+	if identity_error == .None {
+		if nominal, ok := render_member_nominal(artifact, canonical, scratch); ok {return nominal}
+	}
 	if info, err := type_info(artifact, canonical); identity_error == .None && err == .None && info.kind == .Array {
 		if leaf, leaf_ok := array_leaf_type(artifact, type); leaf_ok {
 			if kind, kind_ok := canonical_type_kind(artifact, leaf); kind_ok {

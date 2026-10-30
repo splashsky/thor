@@ -42986,6 +42986,42 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Parameter 'a' of type '[2]int' is missing in procedure call"
+    },
+    {
+      "id": "call_missing_nominal_struct_reject",
+      "category": "expression_rejection",
+      "path": "cases/call_missing_nominal_struct_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Parameter 'a' of type 'S' is missing in procedure call"
+    },
+    {
+      "id": "call_missing_nominal_union_reject",
+      "category": "expression_rejection",
+      "path": "cases/call_missing_nominal_union_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Parameter 'a' of type 'U' is missing in procedure call"
+    },
+    {
+      "id": "call_missing_nominal_distinct_reject",
+      "category": "expression_rejection",
+      "path": "cases/call_missing_nominal_distinct_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Parameter 'a' of type 'D' is missing in procedure call"
+    },
+    {
+      "id": "call_missing_builtin_alias_reject",
+      "category": "expression_rejection",
+      "path": "cases/call_missing_builtin_alias_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Parameter 'a' of type 'int' is missing in procedure call"
     }
   ]
 }
