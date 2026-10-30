@@ -1141,6 +1141,9 @@ value without an internal failure. Named conversion diagnostics retain their
 precedence, while ordinary statement uses remain silent.
 Resolved `cast` and `transmute` expressions propagate the same invalid value
 without changing ordinary statement behavior.
+An unresolved destination of a direct file-scope constant cast or transmute
+reports both the invalid declaration and the undeclared type. Parentheses
+around the whole cast are excluded from the declaration diagnostic.
 Postfix dereferences propagate that value as well. Constant-declaration
 diagnostics retain the full expression spelling but locate a leading postfix
 dereference at its caret; parentheses inside an enclosing expression stop

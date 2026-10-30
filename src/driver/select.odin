@@ -756,7 +756,7 @@ check_cast_expr :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node_
 		if !generic_report_undeclared(state, resolved.missing_name, resolved.missing_span) {
 			return {ok = false}
 		}
-		return {spelling = spelling, poisoned = true, ok = true}
+		return {spelling = spelling, poisoned = true, invalid_cast_type = true, ok = true}
 	}
 	if resolve_error != .None {
 		if resolve_error == .Artifact_Failure {

@@ -126,6 +126,7 @@ Check_Value :: struct {
 	structural_only: bool,
 	contains_value_failure: bool,
 	invalid_nil_operand: bool,
+	invalid_cast_type: bool,
 	// An undetermined unary nil operand reported at this source start.
 	// Local constants suppress their follow-on only when it leads the value.
 	nil_unary_failure: bool,
@@ -4178,7 +4179,7 @@ check_one :: proc(state: ^Check_State, index: int) -> Check_Step {
 			}
 		}
 	}
-	if value.poisoned && len(value.invalid_text) == 0 && !(is_const && value.invalid_nil_operand) {
+	if value.poisoned && len(value.invalid_text) == 0 && !(is_const && (value.invalid_nil_operand || value.invalid_cast_type)) {
 		return .Checked
 	}
 	if !check_gate_call_value(state, &value, decl.value_span) {
@@ -4193,6 +4194,14 @@ check_one :: proc(state: ^Check_State, index: int) -> Check_Step {
 		if inner_node, inner_ok := check_at(state.active, inner); inner_ok {
 			if inner_text, text_ok := check_node_text(state, inner_node); text_ok {
 				value_span, value_spelling = check_invalid_nil_span(state, inner), inner_text
+			}
+		}
+	}
+	if is_const && value.invalid_cast_type {
+		inner := offset_strip_parens(state, root)
+		if inner_node, inner_ok := check_at(state.active, inner); inner_ok {
+			if inner_text, text_ok := check_node_text(state, inner_node); text_ok {
+				value_span, value_spelling = inner_node.span, inner_text
 			}
 		}
 	}
