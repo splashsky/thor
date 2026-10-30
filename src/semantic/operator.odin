@@ -4151,7 +4151,7 @@ check_nil_compare :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, boo
 					emit_incomparable(state, whole_span, name, op)
 					return {}, drained(state)
 				}
-				if kind_ok && (kind == .Pointer || kind == .Multi_Pointer || kind == .Raw_Pointer || kind == .Proc || kind == .CString || kind == .Typeid) {
+				if kind_ok && (kind == .Pointer || kind == .Multi_Pointer || kind == .Raw_Pointer || kind == .Proc || kind == .CString || kind == .Typeid || kind == .Enum) {
 					if ordered {
 						name := array_comparison_name(artifact, other, description, scratch)
 						if rendered, ok := array_ordered_name(artifact, other.type, description, scratch, 0); ok {name = rendered}

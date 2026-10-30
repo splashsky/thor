@@ -42228,6 +42228,23 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Mismatched types 'untyped nil' and '[2]U'"
+    },
+    {
+      "id": "array_enum_nil_equal_clean",
+      "category": "expressions",
+      "path": "cases/array_enum_nil_equal_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "array_enum_nil_order_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_enum_nil_order_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Operator '<' not defined between the types '[2]E' and '[2]E'"
     }
   ]
 }
