@@ -63,6 +63,12 @@ The reference also distinguishes direct and named uses: `C :: A[0] + 1` and
 nonconstant boolean, unlike `#assert(A[0] == 0)`, which reports a failed
 assertion. Constant indexing, binding, operators, and diagnostics therefore
 need a shared model rather than a scalar-zero substitution.
+Another exact-value case uses `A :: [2]^int{nil, nil}; B :: A[1]`.
+The reference rejects `C :: B == nil`, `C :: nil == B`, and `C :: B + 1`
+as invalid declaration values, while the candidate accepts them. Direct
+`C :: A[1] == nil` instead receives the nonconstant-value diagnostic. A fix
+must also preserve ordinary variable and call uses of `B`, which the reference
+accepts, rather than poisoning every use of the bound value.
 Untyped string comparisons with `any` arrays similarly reject as incomparable;
 numeric and boolean operands instead report conversion to `any`.
 The reference normalizes binary-expression spacing in these diagnostics (for
