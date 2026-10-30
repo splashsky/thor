@@ -37565,6 +37565,60 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "distinct_bool_typed_compare_less_reject",
+      "category": "operator_rejection",
+      "path": "cases/distinct_bool_typed_compare_less_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot compare expression. Operator '<' not defined between the types 'Flag' and 'Flag'.",
+      "diagnostic_position": {
+        "offset": 74,
+        "line": 3,
+        "column": 40
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "distinct_bool_typed_compare_greater_equal_reject",
+      "category": "operator_rejection",
+      "path": "cases/distinct_bool_typed_compare_greater_equal_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot compare expression. Operator '>=' not defined between the types 'Flag' and 'Flag'.",
+      "diagnostic_position": {
+        "offset": 74,
+        "line": 3,
+        "column": 40
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "distinct_bool_typed_compare_equal_clean",
+      "category": "operator_acceptance",
+      "path": "cases/distinct_bool_typed_compare_equal_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "distinct_bool_typed_compare_not_equal_clean",
+      "category": "operator_acceptance",
+      "path": "cases/distinct_bool_typed_compare_not_equal_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
       "id": "distinct_bool_logical_typed_int_reject",
       "category": "operator_rejection",
       "path": "cases/distinct_bool_logical_typed_int_reject",

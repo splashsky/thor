@@ -187,6 +187,8 @@ distinct boolean types retain the nominal goal and the folded `got` value.
 Comparison of a distinct boolean with an untyped boolean retains its nominal
 type for ordered-operator diagnostics and produces a boolean comparison result
 for equality, including constant folding.
+Comparisons of two values of the same distinct boolean type use the same
+boolean result and constant folding; ordered comparisons name their nominal type.
 Logical operations on a distinct boolean and an untyped boolean retain the
 distinct result type and fold constant operands.
 Logical operations also accept typed boolean operands through distinct wrappers,

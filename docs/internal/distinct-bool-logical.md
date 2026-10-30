@@ -9,8 +9,9 @@ SHA-256 `19E23DBE5153CBB317E3EFDAC1A43951A524E775AC9054DCB937FEC48B8F2D5B`.
 Typed boolean operands through distinct wrappers also participate in logical
 operations, including mixed widths and nominal types. The first fixed typed
 operand supplies the result type. A 224-case isolated typed-operator audit
-matched 192 versus 144 before; a 104-case result-type and constant truth-table
-audit matched all cases versus 4 before. A 384-case operator guard retained
+matched 192 versus 144 before; a 104-case result-type and positive-assertion
+audit matched all cases versus 4 before. A semantic truth-table test verifies
+constant results directly. A 384-case operator guard retained
 all 348 previous matches. None lost a prior match.
 
 Mixed distinct-boolean and typed integer, float, or string logical operands
