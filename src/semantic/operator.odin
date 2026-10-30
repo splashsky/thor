@@ -4658,6 +4658,32 @@ check_comparison :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, bool
 		}
 		return found, drained(state)
 	}
+	// An array compared with a scalar of its leaf type uses the array
+	// comparison domain; incomparable elements reject before broadcasting.
+	if lhs.type != 0 && rhs.type != 0 && is_array_side(artifact, lhs) && !is_array_side(artifact, rhs) {
+		_, elem, shape_ok := array_shape(artifact, lhs.type)
+		if shape_ok {
+			leaf, leaf_ok := array_leaf_type(artifact, elem)
+			if leaf_ok {
+				equal, equal_error := types_equal(artifact, leaf, rhs.type)
+				if equal_error != .None {return {}, state.diagnostics, equal_error}
+				if equal {
+					data, data_error := artifact_data(artifact)
+					if data_error != .None {return {}, state.diagnostics, data_error}
+					comparable, comparable_error := map_key_type_rec(artifact, data, lhs.type, 0)
+					if comparable_error != .None {return {}, state.diagnostics, comparable_error}
+					if !comparable {
+						name := assign_source_name(artifact, lhs, description, scratch)
+						if name == "the operand type" {
+							if rendered, ok := render_member_type(artifact, lhs.type, description, scratch); ok {name = rendered}
+						}
+						emit_incomparable(state, whole_span, name, op)
+						return {}, drained(state)
+					}
+				}
+			}
+		}
+	}
 	// `any` against any other typed side is never simply
 	// comparable: the reference names the `any` side rather
 	// than the left side at the whole comparison for `v == i`

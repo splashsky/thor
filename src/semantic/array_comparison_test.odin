@@ -37,6 +37,16 @@ array_comparison_requires_comparable_elements :: proc(t: ^testing.T) {
 	testing.expect_value(t, err, Error.None)
 	testing.expect_value(t, count, 1)
 	testing.expect_value(t, diagnostics.messages[0].message, "Cannot compare expression. Type '[2][]int' is not simply comparable, so operator '==' is not defined for it.")
+	scalar: operator_case
+	_, scalar_count, scalar_error := check_binary_wide(artifact, .Eq, {type = slices}, {type = slice}, boolean, {1, 8, 10}, {1, 5, 12}, {1, 5, 6}, {1, 11, 12}, "a", "b", operator_description(), scratch, scalar.messages[:], scalar.labels[:], scalar.text[:])
+	testing.expect_value(t, scalar_error, Error.None)
+	testing.expect_value(t, scalar_count, 1)
+	testing.expect_value(t, scalar.messages[0].message, "Cannot compare expression. Type '[2][]int' is not simply comparable, so operator '==' is not defined for it.")
+	any_scalar: operator_case
+	_, any_count, any_error := check_binary_wide(artifact, .Eq, {type = anys}, {type = any_type}, boolean, {1, 8, 10}, {1, 5, 12}, {1, 5, 6}, {1, 11, 12}, "a", "b", operator_description(), scratch, any_scalar.messages[:], any_scalar.labels[:], any_scalar.text[:])
+	testing.expect_value(t, any_error, Error.None)
+	testing.expect_value(t, any_count, 1)
+	testing.expect_value(t, any_scalar.messages[0].message, "Cannot compare expression. Type '[2]any' is not simply comparable, so operator '==' is not defined for it.")
 	good: operator_case
 	_, good_count, good_error := check_binary_wide(artifact, .Eq, {type = pointers}, {type = pointers}, boolean, {1, 8, 10}, {1, 5, 12}, {1, 5, 6}, {1, 11, 12}, "a", "b", operator_description(), scratch, good.messages[:], good.labels[:], good.text[:])
 	testing.expect_value(t, good_error, Error.None)

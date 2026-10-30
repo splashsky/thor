@@ -182,8 +182,8 @@ bitwise and/or/xor and complement, and reject bitwise and-not and unary
 signs; equality remains independent of these operator-domain rules.
 Same-typed fixed arrays with recursively non-comparable elements report an
 incomparable-type error for equality and ordering, including zero-length arrays;
-pointers remain comparable without examining their pointees. Type mismatches
-take precedence for differently typed arrays.
+pointers remain comparable without examining their pointees. An array on the
+left compared to a matching leaf scalar reports the array's incomparable type.
 Boolean arrays apply the same binary rules to untyped boolean values,
 boolean-result expressions, and scalar values of their leaf element type;
 typed scalar identities that differ from that element still mismatch. Ordered
