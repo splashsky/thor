@@ -1133,6 +1133,9 @@ Indexing an untyped nil constant leaves an invalid value without evaluating
 the index expression; slicing similarly leaves its bounds unchecked. Selector,
 index, and slice chains preserve the invalid value; a constant declaration
 reports the enclosing expression.
+Type assertions of an invalid nil value likewise propagate it without checking
+the asserted type. For assertion-terminated constant expressions, the reported
+span excludes the closing parenthesis.
 Single-positional type conversions propagate an untyped nil constant's invalid
 value without an internal failure. Named conversion diagnostics retain their
 precedence, while ordinary statement uses remain silent.

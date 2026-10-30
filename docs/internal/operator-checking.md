@@ -581,3 +581,11 @@ dynamic arrays keep the numeric-only shape; mixed-shape
 ordered array comparisons keep the compare mismatch.
 Distinct arrays keep nominal identity (unlike distinct
 matrices, which check structurally).
+# Invalid nil assertion spelling
+
+For `B :: A[1]` where `A :: [2]^int{nil, nil}`, the reference reports
+`B.(int)` for the invalid declaration value even when the source spells the
+assertion as `B.( int )` or includes a comment before `)`. Its diagnostic span
+ends at the type, excluding trailing trivia. Expression diagnostic spellings
+currently retain this trivia; assertion-specific canonical spelling needs to be
+modeled before these forms can match.

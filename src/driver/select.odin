@@ -881,6 +881,9 @@ check_assertion_expr :: proc(state: ^Check_State, node: syntax.Node, id: syntax.
 		}
 		return {operand = base.operand, spelling = text, ok = true, call_proc = base.call_proc, gated = true}
 	}
+	if base.invalid_nil_operand || check_untyped_nil_constant(state, base.operand) {
+		return check_invalid_nil_projection(state, node)
+	}
 	if base.poisoned {
 		return {poisoned = true, ok = true}
 	}

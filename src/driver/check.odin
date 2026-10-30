@@ -4232,6 +4232,21 @@ check_invalid_nil_span :: proc(state: ^Check_State, root: syntax.Node_ID) -> sou
 	node, ok := check_at(state.active, root)
 	if !ok {return {}}
 	span := node.span
+	// An assertion ending the value excludes its final closing parenthesis
+	// from the diagnostic span, even though its spelling retains it.
+	right := root
+	for _ in 0..<128 {
+		part, part_ok := check_at(state.active, right)
+		if !part_ok {break}
+		if part.kind == .Type_Assertion_Expression {
+			if span.end > span.start {span.end -= 1}
+			break
+		}
+		if part.kind != .Binary_Expression {break}
+		sides: [2]syntax.Node_ID
+		if check_operands(state, right, sides[:]) != 2 {break}
+		right = sides[1]
+	}
 	current := root
 	for _ in 0..<128 {
 		part, part_ok := check_at(state.active, current)
@@ -4241,7 +4256,7 @@ check_invalid_nil_span :: proc(state: ^Check_State, root: syntax.Node_ID) -> sou
 			operator, operator_ok := check_operator_child(state, current)
 			if operator_ok {span.start = operator.span.start}
 			return span
-		case .Binary_Expression, .Selector_Expression, .Index_Expression, .Slice_Expression:
+		case .Binary_Expression, .Selector_Expression, .Index_Expression, .Slice_Expression, .Type_Assertion_Expression:
 			kids: [4]syntax.Node_ID
 			if check_children(state.active, current, kids[:]) < 1 {return span}
 			current = kids[0]

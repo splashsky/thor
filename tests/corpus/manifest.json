@@ -43599,6 +43599,68 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Cannot address value 'nil^' as it has not got a determined type yet"
+    },
+    {
+      "id": "indexed_nil_bound_assert_reject",
+      "category": "expression_rejection",
+      "path": "cases/indexed_nil_bound_assert_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid declaration value 'B.(int)'"
+    },
+    {
+      "id": "indexed_nil_bound_assert_missing_reject",
+      "category": "expression_rejection",
+      "path": "cases/indexed_nil_bound_assert_missing_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid declaration value 'B.(Missing)'"
+    },
+    {
+      "id": "indexed_nil_bound_assert_nested_reject",
+      "category": "expression_rejection",
+      "path": "cases/indexed_nil_bound_assert_nested_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid declaration value '1 + B.(int)'"
+    },
+    {
+      "id": "indexed_nil_bound_assert_deref_reject",
+      "category": "expression_rejection",
+      "path": "cases/indexed_nil_bound_assert_deref_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid declaration value 'B^.(int)'"
+    },
+    {
+      "id": "indexed_nil_bound_assert_local_reject",
+      "category": "expression_rejection",
+      "path": "cases/indexed_nil_bound_assert_local_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid declaration value 'B.(int)'"
+    },
+    {
+      "id": "indexed_nil_bound_assert_runtime_clean",
+      "category": "expressions",
+      "path": "cases/indexed_nil_bound_assert_runtime_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "nil_deref_assert_reject",
+      "category": "expression_rejection",
+      "path": "cases/nil_deref_assert_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid declaration value 'nil^.(int)'"
     }
   ]
 }
