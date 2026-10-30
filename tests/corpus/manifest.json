@@ -43094,6 +43094,15 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Parameter 'a' of type 'map[string]int' is missing in procedure call"
+    },
+    {
+      "id": "default_array_nested_keyed_short_call_reject",
+      "category": "expression_rejection",
+      "path": "cases/default_array_nested_keyed_short_call_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Expected 2 values for this array literal, got 1"
     }
   ]
 }
