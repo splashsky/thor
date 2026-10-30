@@ -124,3 +124,26 @@ typed_numeric_array_compound_broadcast :: proc(t: ^testing.T) {
 	testing.expect_value(t, err, Error.None)
 	testing.expect_value(t, count, 1)
 }
+
+@(test)
+float_array_untyped_compound_remainder :: proc(t: ^testing.T) {
+	arena: mem.Dynamic_Arena
+	mem.dynamic_arena_init(&arena, context.allocator, context.allocator)
+	defer mem.dynamic_arena_destroy(&arena)
+	scratch := mem.dynamic_arena_allocator(&arena)
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	f32, _ := artifact_float(artifact, 32)
+	array, _ := artifact_array(artifact, f32, 2)
+	nested, _ := artifact_array(artifact, array, 2)
+	if f32 == 0 || array == 0 || nested == 0 {return}
+	for typ in ([2]Type_ID{array, nested}) {
+		targets := [?]Assign_Target{declare_target("a", typ, true)}
+		values := [?]Declare_Value{declare_value(t, artifact, "2")}
+		diagnostics: declare_case
+		count, err := check_assign(artifact, targets[:], values[:], false, .Rem, {1, 8, 10}, {}, declare_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+		testing.expect_value(t, err, Error.None)
+		testing.expect_value(t, count, 1)
+		testing.expect_value(t, diagnostics.messages[0].message, "Operator '%=' is only allowed with integers")
+	}
+}

@@ -753,6 +753,8 @@ the same rules apply to untyped and matching typed boolean scalars,
 including flexible boolean results. Same-shaped floating-point arrays
 reject remainder; integer and float arrays also broadcast matching typed
 leaf scalars in compound assignments under their respective operator domains.
+Untyped numeric scalar operands to float-array remainder assignments report
+conversion failures first, then the integer-only operator error.
 Declaration and
 assignment violations report `SEM016`, with plain-assignment
 count mismatches located at the first target name.

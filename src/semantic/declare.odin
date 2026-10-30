@@ -862,6 +862,14 @@ check_compound_matrix :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Ty
 	if !convert_declare_value(artifact, data, goal, goal_spelling, side, value, .Assignment, {}, true, description, scratch, state) {
 		return .None
 	}
+	if !is_matrix && op == .Rem {
+		elem, elem_ok := elementwise_elem(artifact, goal)
+		if !elem_ok {return .Invalid_Type}
+		if array_element_kind(artifact, elem) == .Float {
+			emit_compound_domain(state, point, op)
+			return .None
+		}
+	}
 	if op == .Bit_And || op == .Bit_Or {
 		elem, elem_ok := elementwise_elem(artifact, goal)
 		if !elem_ok {

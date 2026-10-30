@@ -26,9 +26,9 @@ arithmetic compound assignments rejected, including boolean scalar
 broadcasts with the same leaf-identity rules. Float-array
 remainder rejects same-shaped arrays and untyped numeric scalar broadcasts;
 differently typed operands mismatch first, and an overflowing untyped scalar
-fails conversion before the operator-domain check. Same-shaped float-array compound
-remainder is rejected; scalar compound remainder and other nonnumeric array
-element domains need their own audit.
+fails conversion before the operator-domain check. Float-array compound
+remainder is rejected for same-shaped and convertible scalar operands;
+other nonnumeric array element domains need their own audit.
 Typed numeric scalar operands broadcast through fixed arrays when their
 type is identical to the leaf element. Nested arrays follow the same rule;
 different typed scalars mismatch rather than converting. Compound assignments

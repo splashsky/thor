@@ -41273,6 +41273,33 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Mismatched types in binary expression 'a += v' : '[2]int' vs 'i32'"
+    },
+    {
+      "id": "array_float_compound_untyped_rem_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_float_compound_untyped_rem_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Operator '%=' is only allowed with integers"
+    },
+    {
+      "id": "array_float_compound_nested_untyped_rem_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_float_compound_nested_untyped_rem_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Operator '%=' is only allowed with integers"
+    },
+    {
+      "id": "array_float_compound_untyped_overflow_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_float_compound_untyped_overflow_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value '1e100' to '[2]f32' from 'untyped integer'"
     }
   ]
 }
