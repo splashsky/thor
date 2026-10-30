@@ -975,9 +975,18 @@ unify_matrix :: proc(artifact: Artifact, op: Binary_Op, mismatch: Mismatch_Style
 				}
 			}
 			if op == .Bit_And || op == .Bit_Or || op == .Bit_Xor || op == .And_Not {
-				if !boolean_array && !matrix_integer_elem(artifact, lelem) {
+				allowed := matrix_integer_elem(artifact, lelem)
+				if lkind == .Array {
+					kind := array_element_kind(artifact, lelem)
+					allowed = kind == .Integer || kind == .Boolean || kind == .Enum || kind == .Bit_Set
+				}
+				if !allowed {
 					point := source.Span{span.file, span.start, span.start}
-					emit_matrix_integers(state, point, op_text(op))
+					if lkind == .Array && op == .And_Not {
+						emit_bitwise_domain(state, point, op)
+					} else {
+						emit_matrix_integers(state, point, op_text(op))
+					}
 					return true, {}, false
 				}
 			}
@@ -1074,7 +1083,11 @@ unify_matrix :: proc(artifact: Artifact, op: Binary_Op, mismatch: Mismatch_Style
 					return true, Domain{type = ew_side.type}, true
 				case .Bit_And, .Bit_Or, .Bit_Xor, .And_Not:
 					if kind == .Float {
-						emit_bitwise_domain(state, point, op)
+						if op == .And_Not {
+							emit_bitwise_domain(state, point, op)
+						} else {
+							emit_matrix_integers(state, point, op_text(op))
+						}
 						return true, {}, false
 					}
 					return true, Domain{type = ew_side.type}, true
@@ -1119,7 +1132,7 @@ unify_matrix :: proc(artifact: Artifact, op: Binary_Op, mismatch: Mismatch_Style
 		if op == .Bit_And || op == .Bit_Or || op == .Bit_Xor || op == .And_Not {
 			if !matrix_integer_elem(artifact, scalar_elem) {
 				point := source.Span{span.file, span.start, span.start}
-				if ew_kind == .Array {
+				if ew_kind == .Array && op == .And_Not {
 					emit_bitwise_domain(state, point, op)
 				} else {
 					emit_matrix_integers(state, point, op_text(op))

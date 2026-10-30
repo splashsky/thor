@@ -41414,6 +41414,39 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Operator '-' is not allowed with 'a'"
+    },
+    {
+      "id": "array_nested_integer_bitwise_clean",
+      "category": "expressions",
+      "path": "cases/array_nested_integer_bitwise_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "array_enum_bitwise_clean",
+      "category": "expressions",
+      "path": "cases/array_enum_bitwise_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "array_bitset_bitwise_clean",
+      "category": "expressions",
+      "path": "cases/array_bitset_bitwise_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "array_float_and_not_pair_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_float_and_not_pair_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Operator '&~' is only allowed with integers and bit sets"
     }
   ]
 }
