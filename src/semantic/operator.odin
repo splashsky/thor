@@ -4693,6 +4693,17 @@ check_comparison :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, bool
 						emit_incomparable(state, whole_span, name, op)
 						return {}, drained(state)
 					}
+					if kind, kind_ok := canonical_type_kind(artifact, leaf); kind_ok && kind == .Struct {
+						if ordered {
+							left_name := compare_pair_name(artifact, lhs, description, scratch)
+							right_name := compare_pair_name(artifact, rhs, description, scratch)
+							if is_array_side(artifact, lhs) {left_name = array_comparison_name(artifact, lhs, description, scratch)}
+							if is_array_side(artifact, rhs) {right_name = array_comparison_name(artifact, rhs, description, scratch)}
+							emit_compare_unordered(state, whole_span, op, left_name, right_name)
+							return {}, drained(state)
+						}
+						return Operand{type = bool_type}, drained(state)
+					}
 				}
 			}
 		}

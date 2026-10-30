@@ -24,6 +24,9 @@ An incomparable array and matching leaf scalar report the left operand's type.
 Other unequal-array diagnostic precedence remains separate.
 Mismatching slice-element array types retain their complete structural
 spellings instead of the generic operand fallback.
+Comparable struct arrays accept equality with matching leaf scalars in either
+order; ordered comparisons reject with both operand types. Comparable union and
+procedure leaf scalars exhibit similar reference behavior and remain separate.
 
 Same-shaped boolean arrays (including nested arrays) follow the boolean
 operator domain: bitwise and/or/xor and complement are valid; arithmetic,

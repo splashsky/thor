@@ -41947,6 +41947,40 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Mismatched types '[2][]int' and 'int'"
+    },
+    {
+      "id": "array_struct_scalar_equality_clean",
+      "category": "expressions",
+      "path": "cases/array_struct_scalar_equality_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "array_nested_struct_scalar_equality_clean",
+      "category": "expressions",
+      "path": "cases/array_nested_struct_scalar_equality_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "array_struct_scalar_order_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_struct_scalar_order_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Operator '<' not defined between the types '[2]S' and 'S'"
+    },
+    {
+      "id": "array_struct_scalar_reverse_order_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_struct_scalar_reverse_order_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Operator '<' not defined between the types 'S' and '[2]S'"
     }
   ]
 }

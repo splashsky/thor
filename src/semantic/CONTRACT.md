@@ -186,6 +186,8 @@ pointers remain comparable without examining their pointees. An array on the
 left compared to a matching leaf scalar reports the array's incomparable type;
 with the scalar first, its own incomparable type is reported instead.
 Comparison mismatches render array types with composite elements structurally.
+Equality and inequality permit a comparable struct array and its matching leaf
+scalar in either order; ordered comparisons report the operand types.
 Boolean arrays apply the same binary rules to untyped boolean values,
 boolean-result expressions, and scalar values of their leaf element type;
 typed scalar identities that differ from that element still mismatch. Ordered
