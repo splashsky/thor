@@ -2355,8 +2355,10 @@ check_deref_expr :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node
 		return Check_Value{spelling = spelling, poisoned = true, invalid_nil_operand = true, ok = true}
 	}
 	if side.is_nil {
-		buffer: [256]u8
-		message, message_ok := check_compose_deref(buffer[:], "nil", "untyped nil")
+		operand_text, text_ok := check_node_text(state, operand_node)
+		if !text_ok {return {ok = false}}
+		buffer: [1024]u8
+		message, message_ok := check_compose_deref(buffer[:], operand_text, "untyped nil")
 		if !message_ok {
 			state.error = .Capacity
 			return {ok = false}
@@ -2364,7 +2366,7 @@ check_deref_expr :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node
 		if !check_report(state, operand_node.span, "SEM010", message) {
 			return {ok = false}
 		}
-		return Check_Value{spelling = spelling, poisoned = true, ok = true}
+		return Check_Value{spelling = spelling, poisoned = true, invalid_nil_operand = true, ok = true}
 	}
 	if side.poisoned {
 		return Check_Value{spelling = spelling, poisoned = true, ok = true}

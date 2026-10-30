@@ -1142,6 +1142,8 @@ Postfix dereferences propagate that value as well. Constant-declaration
 diagnostics retain the full expression spelling but locate a leading postfix
 dereference at its caret; parentheses inside an enclosing expression stop
 that left-edge location rule. The same rule applies in procedure bodies.
+Dereferencing literal `nil` additionally reports the dereference error, quoting
+its operand as written, before the invalid value flows to its declaration.
 For local constant declarations, a leading unary or address operation that
 already diagnosed an undetermined bound indexed-nil value suppresses the
 follow-on invalid-declaration finding. Parentheses inside a larger expression,

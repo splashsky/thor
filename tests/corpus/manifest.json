@@ -43536,6 +43536,69 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Invalid declaration value 'int(-B^)'"
+    },
+    {
+      "id": "nil_deref_constant_reject",
+      "category": "expression_rejection",
+      "path": "cases/nil_deref_constant_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid declaration value 'nil^'"
+    },
+    {
+      "id": "nil_deref_operand_paren_reject",
+      "category": "expression_rejection",
+      "path": "cases/nil_deref_operand_paren_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot dereference '(nil)' of type 'untyped nil'"
+    },
+    {
+      "id": "nil_deref_nested_reject",
+      "category": "expression_rejection",
+      "path": "cases/nil_deref_nested_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid declaration value 'nil^ + 1'"
+    },
+    {
+      "id": "nil_deref_conversion_reject",
+      "category": "expression_rejection",
+      "path": "cases/nil_deref_conversion_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid declaration value 'int(nil^)'"
+    },
+    {
+      "id": "nil_deref_local_reject",
+      "category": "expression_rejection",
+      "path": "cases/nil_deref_local_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid declaration value 'nil^^'"
+    },
+    {
+      "id": "nil_deref_runtime_reject",
+      "category": "expression_rejection",
+      "path": "cases/nil_deref_runtime_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot dereference 'nil' of type 'untyped nil'"
+    },
+    {
+      "id": "nil_deref_unary_local_reject",
+      "category": "expression_rejection",
+      "path": "cases/nil_deref_unary_local_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot address value 'nil^' as it has not got a determined type yet"
     }
   ]
 }
