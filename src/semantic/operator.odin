@@ -1345,6 +1345,24 @@ side_is_any :: proc(artifact: Artifact, side: Side) -> bool {
 	return ok && kind == .Any
 }
 
+@(private="package", require_results)
+union_contains_type :: proc(artifact: Artifact, union_type, value_type: Type_ID) -> (bool, Error) {
+	base, base_ok := unwrap_distinct(artifact, union_type)
+	if !base_ok {return false, .Invalid_Type}
+	info, info_error := type_info(artifact, base)
+	if info_error != .None {return false, info_error}
+	if info.kind != .Union {return false, .None}
+	data, data_error := artifact_data(artifact)
+	if data_error != .None {return false, data_error}
+	for member in data.symbols {
+		if member.scope != info.members || member.kind != .Variable || member_name(data, member) != "" {continue}
+		equal, equal_error := types_equal(artifact, member.type, value_type)
+		if equal_error != .None {return false, equal_error}
+		if equal {return true, .None}
+	}
+	return false, .None
+}
+
 // Follows fixed-array elements and named wrappers to the scalar domain
 // without changing nominal identity of the outer array.
 @(private="package", require_results)
@@ -4789,6 +4807,33 @@ check_comparison :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, bool
 			return {}, state.diagnostics, same_error
 		}
 		return found, drained(state)
+	}
+	if lhs.type != 0 && rhs.type != 0 {
+		left_kind, left_ok := canonical_type_kind(artifact, lhs.type)
+		right_kind, right_ok := canonical_type_kind(artifact, rhs.type)
+		if left_ok && right_ok && (left_kind == .Union) != (right_kind == .Union) {
+			union_side, value_side := lhs, rhs
+			if right_kind == .Union {union_side, value_side = rhs, lhs}
+			matched, match_error := union_contains_type(artifact, union_side.type, value_side.type)
+			if match_error != .None {return {}, state.diagnostics, match_error}
+			if matched {
+				data, data_error := artifact_data(artifact)
+				if data_error != .None {return {}, state.diagnostics, data_error}
+				for side in ([2]Side{lhs, rhs}) {
+					comparable, compare_error := map_key_type_rec(artifact, data, side.type, 0)
+					if compare_error != .None {return {}, state.diagnostics, compare_error}
+					if !comparable {
+						emit_incomparable(state, whole_span, compare_pair_name(artifact, side, description, scratch), op)
+						return {}, drained(state)
+					}
+				}
+				if ordered {
+					emit_compare_unordered(state, whole_span, op, compare_pair_name(artifact, lhs, description, scratch), compare_pair_name(artifact, rhs, description, scratch))
+					return {}, drained(state)
+				}
+				return Operand{type = bool_type}, drained(state)
+			}
+		}
 	}
 	if (array_has_any_leaf(artifact, lhs) && rhs.type == 0) || (array_has_any_leaf(artifact, rhs) && lhs.type == 0) {
 		untyped, untyped_span, spelling := rhs, rhs_span, rhs_spelling

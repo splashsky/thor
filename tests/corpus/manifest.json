@@ -42404,6 +42404,41 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Mismatched types 'union {int, string}' and 'union {string, int}'"
+    },
+    {
+      "id": "union_variant_equal_clean",
+      "category": "expressions",
+      "path": "cases/union_variant_equal_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "union_variant_order_reject",
+      "category": "expression_rejection",
+      "path": "cases/union_variant_order_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Operator '<' not defined between the types 'U' and 'int'"
+    },
+    {
+      "id": "union_variant_incomparable_reject",
+      "category": "expression_rejection",
+      "path": "cases/union_variant_incomparable_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Type 'U' is not simply comparable"
+    },
+    {
+      "id": "union_variant_slice_first_reject",
+      "category": "expression_rejection",
+      "path": "cases/union_variant_slice_first_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Type '[]int' is not simply comparable"
     }
   ]
 }
