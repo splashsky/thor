@@ -2270,7 +2270,6 @@ composite_check_array_keyed :: proc(state: ^Check_State, failed: ^bool, nodes: [
 		// A poisoned key already reported at its own site:
 		// later entries still check, matching the reference.
 		failed^ = true
-		unsafe_structure^ = true
 		return .Continue
 	}
 	key_node, key_at_ok := check_at(nodes, parts[0])
@@ -2286,7 +2285,6 @@ composite_check_array_keyed :: proc(state: ^Check_State, failed: ^bool, nodes: [
 	}
 	if key.poisoned {
 		failed^ = true
-		unsafe_structure^ = true
 		return .Continue
 	}
 	if key.operand.constant == 0 {

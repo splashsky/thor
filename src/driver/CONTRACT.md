@@ -1104,7 +1104,8 @@ nonconstant-default diagnostics use the innermost compound's span and spelling.
 The goal is scoped to the expression and restored before checking siblings.
 An array default failing solely on literal structure retains a failed default
 record, preventing a second missing-parameter error at calls; independent value
-or key failures retain the ordinary missing-argument behavior.
+failures retain the ordinary missing-argument behavior. A poisoned array key
+with no independently failing value likewise retains a failed default record.
 Nested array value failures propagate independently of structural failures, so
 the outer default retains its nonconstant diagnostic when its shape is complete.
 Empty fixed arrays of integer, boolean, float, or string elements produce compact

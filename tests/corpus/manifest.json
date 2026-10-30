@@ -43130,6 +43130,24 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Expected 2 values for this array literal, got 1"
+    },
+    {
+      "id": "default_array_missing_key_call_reject",
+      "category": "expression_rejection",
+      "path": "cases/default_array_missing_key_call_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Undeclared name: Missing"
+    },
+    {
+      "id": "default_array_nested_missing_key_call_reject",
+      "category": "expression_rejection",
+      "path": "cases/default_array_nested_missing_key_call_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Undeclared name: Missing"
     }
   ]
 }
