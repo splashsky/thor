@@ -197,6 +197,7 @@ successful comparisons check union comparability and use the selected variant
 name for ordered diagnostics. An untyped boolean prefers plain `bool` over
 sized boolean variants, including through distinct wrappers; variants with
 equal underlying widths remain ambiguous.
+Constant boolean comparison results use this same unique-variant ranking.
 Ambiguous or unmatched untyped comparisons report the conversion at the
 untyped operand, with ordered variant notes and the declared union name.
 An untyped boolean with one close integer variant reports that variant; false

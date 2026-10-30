@@ -4874,11 +4874,17 @@ check_comparison :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, bool
 		}
 		return found, drained(state)
 	}
-	if (lhs.type != 0 && rhs.type == 0) || (rhs.type != 0 && lhs.type == 0) {
+	left_untyped := lhs.type == 0 || (lhs.boolean_result && lhs.constant != 0)
+	right_untyped := rhs.type == 0 || (rhs.boolean_result && rhs.constant != 0)
+	if (lhs.type != 0 && !left_untyped && right_untyped) || (rhs.type != 0 && !right_untyped && left_untyped) {
 		union_side, value_side := lhs, rhs
-		if lhs.type == 0 {union_side, value_side = rhs, lhs}
+		if left_untyped {union_side, value_side = rhs, lhs}
 		if kind, kind_ok := canonical_type_kind(artifact, union_side.type); kind_ok && kind == .Union {
-			variant, variant_error := union_untyped_variant(artifact, union_side.type, value_side, description, scratch)
+			trial_side := value_side
+			if value_side.boolean_result {
+				trial_side.type, trial_side.class, trial_side.boolean_result = 0, .Untyped_Bool, false
+			}
+			variant, variant_error := union_untyped_variant(artifact, union_side.type, trial_side, description, scratch)
 			if variant_error != .None {return {}, state.diagnostics, variant_error}
 			if variant != 0 {
 				data, data_error := artifact_data(artifact)
@@ -4896,49 +4902,51 @@ check_comparison :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, bool
 						if rendered, ok := render_member_type(artifact, variant, description, scratch); ok {value_name = rendered}
 					}
 					left_name, right_name := union_name, value_name
-					if lhs.type == 0 {left_name, right_name = value_name, union_name}
+					if left_untyped {left_name, right_name = value_name, union_name}
 					emit_compare_unordered(state, whole_span, op, left_name, right_name)
 					return {}, drained(state)
 				}
 				return Operand{type = bool_type}, drained(state)
 			}
-			base, base_ok := unwrap_distinct(artifact, union_side.type)
-			if !base_ok {return {}, state.diagnostics, .Invalid_Type}
-			data, data_error := artifact_data(artifact)
-			if data_error != .None {return {}, state.diagnostics, data_error}
-			conversion, conversion_error := convert_union_argument(artifact, data, base, value_side, description, scratch)
-			if conversion_error != .None {return {}, state.diagnostics, conversion_error}
-			if conversion.close_variant != 0 && value_side.class == .Untyped_Bool && is_integer_goal(artifact, conversion.close_variant) {
-				value_span, spelling := rhs_span, rhs_spelling
-				if lhs.type == 0 {value_span, spelling = lhs_span, lhs_spelling}
-				shown, shown_ok := binary_shown(spelling, value_side, scratch)
-				goal := target_spelling(artifact, conversion.close_variant, description)
-				message, message_ok := compose_convert(state, shown, goal, conversion.source)
-				if message_ok && value_side.text == "false" {
-					message, message_ok = compose_message(state, message, " - Did you want '{}'?", "")
+			if !value_side.boolean_result {
+				base, base_ok := unwrap_distinct(artifact, union_side.type)
+				if !base_ok {return {}, state.diagnostics, .Invalid_Type}
+				data, data_error := artifact_data(artifact)
+				if data_error != .None {return {}, state.diagnostics, data_error}
+				conversion, conversion_error := convert_union_argument(artifact, data, base, value_side, description, scratch)
+				if conversion_error != .None {return {}, state.diagnostics, conversion_error}
+				if conversion.close_variant != 0 && value_side.class == .Untyped_Bool && is_integer_goal(artifact, conversion.close_variant) {
+					value_span, spelling := rhs_span, rhs_spelling
+					if lhs.type == 0 {value_span, spelling = lhs_span, lhs_spelling}
+					shown, shown_ok := binary_shown(spelling, value_side, scratch)
+					goal := target_spelling(artifact, conversion.close_variant, description)
+					message, message_ok := compose_convert(state, shown, goal, conversion.source)
+					if message_ok && value_side.text == "false" {
+						message, message_ok = compose_message(state, message, " - Did you want '{}'?", "")
+					}
+					if !shown_ok || !message_ok {state.exhausted = true; return {}, drained(state)}
+					append_message(state, diagnostic.Message{"SEM009", .Error, value_span, message, nil, nil, "Convert the value to the operand type explicitly."})
+					return {}, drained(state)
 				}
-				if !shown_ok || !message_ok {state.exhausted = true; return {}, drained(state)}
-				append_message(state, diagnostic.Message{"SEM009", .Error, value_span, message, nil, nil, "Convert the value to the operand type explicitly."})
-				return {}, drained(state)
-			}
-			if conversion.list_variants != nil {
-				value_span, spelling := rhs_span, rhs_spelling
-				if lhs.type == 0 {value_span, spelling = lhs_span, lhs_spelling}
-				shown, shown_ok := binary_shown(spelling, value_side, scratch)
-				goal := compare_pair_name(artifact, union_side, description, scratch)
-				head, head_ok := compose_convert(state, shown, goal, conversion.source)
-				if head_ok && !conversion.list_ambiguous && (value_side.class == .Untyped_Int || value_side.class == .Untyped_Float) && value_side.has_text && zero_constant_text(value_side.text) {
-					for listed_variant in conversion.list_variants {
-						if listed_kind, listed_ok := canonical_type_kind(artifact, listed_variant); listed_ok && listed_kind == .Enum {
-							head, head_ok = compose_message(state, head, " - Did you want 'nil'?", "")
-							break
+				if conversion.list_variants != nil {
+					value_span, spelling := rhs_span, rhs_spelling
+					if lhs.type == 0 {value_span, spelling = lhs_span, lhs_spelling}
+					shown, shown_ok := binary_shown(spelling, value_side, scratch)
+					goal := compare_pair_name(artifact, union_side, description, scratch)
+					head, head_ok := compose_convert(state, shown, goal, conversion.source)
+					if head_ok && !conversion.list_ambiguous && (value_side.class == .Untyped_Int || value_side.class == .Untyped_Float) && value_side.has_text && zero_constant_text(value_side.text) {
+						for listed_variant in conversion.list_variants {
+							if listed_kind, listed_ok := canonical_type_kind(artifact, listed_variant); listed_ok && listed_kind == .Enum {
+								head, head_ok = compose_message(state, head, " - Did you want 'nil'?", "")
+								break
+							}
 						}
 					}
+					notes, notes_ok := compare_union_notes(state, artifact, goal, conversion.list_variants, conversion.list_ambiguous, description, scratch)
+					if !shown_ok || !head_ok || !notes_ok {state.exhausted = true; return {}, drained(state)}
+					append_message(state, diagnostic.Message{"SEM009", .Error, value_span, head, nil, notes, "Convert the value to the operand type explicitly."})
+					return {}, drained(state)
 				}
-				notes, notes_ok := compare_union_notes(state, artifact, goal, conversion.list_variants, conversion.list_ambiguous, description, scratch)
-				if !shown_ok || !head_ok || !notes_ok {state.exhausted = true; return {}, drained(state)}
-				append_message(state, diagnostic.Message{"SEM009", .Error, value_span, head, nil, notes, "Convert the value to the operand type explicitly."})
-				return {}, drained(state)
 			}
 		}
 	}
