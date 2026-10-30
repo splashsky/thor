@@ -41389,6 +41389,31 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Operator '-' is not allowed with 'a'"
+    },
+    {
+      "id": "array_nested_integer_complement_clean",
+      "category": "expressions",
+      "path": "cases/array_nested_integer_complement_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "array_bitset_complement_clean",
+      "category": "expressions",
+      "path": "cases/array_bitset_complement_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "array_bitset_sign_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_bitset_sign_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Operator '-' is not allowed with 'a'"
     }
   ]
 }

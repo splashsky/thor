@@ -186,7 +186,9 @@ typed scalar identities that differ from that element still mismatch. Ordered
 comparisons name both written types for fixed scalars, and the array type on
 both sides for untyped or flexible boolean values.
 Unary signs on fixed arrays with string or pointer leaf elements are
-rejected, including through nested arrays; integer-array signs remain valid.
+rejected, including through nested arrays; bit-set array signs also reject,
+and integer-array signs remain valid. Complement accepts arrays with integer,
+boolean, and bit-set leaf elements, including through nested arrays.
 Remainder on same-shaped floating-point arrays, including nested arrays,
 and on a floating-point array with an untyped numeric scalar reports the
 integer-only operator error when the scalar fits the element; an overflowing

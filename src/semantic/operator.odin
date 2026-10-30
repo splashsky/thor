@@ -4639,7 +4639,7 @@ check_unary_pos :: proc(artifact: Artifact, side: Side, span: source.Span, spell
 	}
 	if _, elem, ok := array_shape(artifact, side.type); ok {
 		kind := array_element_kind(artifact, elem)
-		if kind == .Boolean || kind == .String || kind == .Pointer {
+		if kind == .Boolean || kind == .String || kind == .Pointer || kind == .Bit_Set {
 			emit_unary_not_allowed(state, span, "+", spelling)
 			return {}, drained(state)
 		}
@@ -4685,7 +4685,7 @@ check_unary_neg :: proc(artifact: Artifact, side: Side, span: source.Span, spell
 	}
 	if _, elem, ok := array_shape(artifact, side.type); ok {
 		kind := array_element_kind(artifact, elem)
-		if kind == .Boolean || kind == .String || kind == .Pointer {
+		if kind == .Boolean || kind == .String || kind == .Pointer || kind == .Bit_Set {
 			emit_unary_not_allowed(state, span, "-", spelling)
 			return {}, drained(state)
 		}
@@ -4909,7 +4909,8 @@ check_unary_complement :: proc(artifact: Artifact, side: Side, span: source.Span
 			}
 		}
 		if _, elem, ok := array_shape(artifact, side.type); ok {
-			if matrix_integer_elem(artifact, elem) || array_boolean_element(artifact, elem) {
+			kind := array_element_kind(artifact, elem)
+			if kind == .Integer || kind == .Boolean || kind == .Bit_Set {
 				return Operand{type = side.type}, drained(state)
 			}
 		}

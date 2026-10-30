@@ -38,7 +38,10 @@ Untyped numeric values broadcast through nested arrays as well; ordered
 comparisons reject after conversion, and float overflow takes conversion
 diagnostics before any operator-domain finding.
 Unary signs reject string- and pointer-element fixed arrays, including nested
-arrays. Other nonnumeric element domains retain their own audit obligations.
+arrays. Bit-set array signs also reject; complement accepts bit-set and nested
+integer arrays. Package-mode bit-set input remains independently guarded by
+the command; the bit-set regressions also run in explicit single-file mode.
+Other nonnumeric element domains retain their own audit obligations.
 Six original corpus cases match byte-for-byte in both single-file and
 package comparison; the expanded reference corpus passes 3006/3006.
 The measured reference binary is `dev-2026-10-nightly:84bc3fc`, SHA-256
