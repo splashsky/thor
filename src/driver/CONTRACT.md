@@ -1136,6 +1136,8 @@ reports the enclosing expression.
 Single-positional type conversions propagate an untyped nil constant's invalid
 value without an internal failure. Named conversion diagnostics retain their
 precedence, while ordinary statement uses remain silent.
+Resolved `cast` and `transmute` expressions propagate the same invalid value
+without changing ordinary statement behavior.
 Zero-count arrays indexed inside a generic body walk are `$N`
 placeholders whose bound no instantiation has fixed, so indexing
 answers the element type without bounds findings; ordinary walks

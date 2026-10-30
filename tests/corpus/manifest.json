@@ -43394,6 +43394,41 @@
       "mode": "check",
       "compile_exit": 0,
       "flags": []
+    },
+    {
+      "id": "indexed_nil_bound_cast_reject",
+      "category": "expression_rejection",
+      "path": "cases/indexed_nil_bound_cast_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid declaration value 'cast(int)B'"
+    },
+    {
+      "id": "indexed_nil_bound_transmute_reject",
+      "category": "expression_rejection",
+      "path": "cases/indexed_nil_bound_transmute_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid declaration value 'transmute(int)B'"
+    },
+    {
+      "id": "indexed_nil_bound_cast_nested_reject",
+      "category": "expression_rejection",
+      "path": "cases/indexed_nil_bound_cast_nested_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid declaration value 'cast(int)B[Missing]'"
+    },
+    {
+      "id": "indexed_nil_bound_cast_runtime_clean",
+      "category": "expressions",
+      "path": "cases/indexed_nil_bound_cast_runtime_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
     }
   ]
 }
