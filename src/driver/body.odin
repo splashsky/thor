@@ -316,6 +316,7 @@ check_proc_default_value :: proc(state: ^Check_State, nodes: []syntax.Node, para
 	if state.error != .None || !value.ok {
 		return value, .Drop
 	}
+	if value.poisoned && value.structural_only { return value, .Tombstone }
 	if value.deferred || value.poisoned || value.gated {
 		return value, .Drop
 	}

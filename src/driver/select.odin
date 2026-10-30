@@ -1953,6 +1953,7 @@ check_array_composite :: proc(state: ^Check_State, node: syntax.Node, nodes: []s
 	failed := false
 	invalid_element := false
 	nonconstant_element := false
+	unsafe_structure := false
 	constant_count := 0
 	all_constant := fixed && (element_count > 0 || count == 0)
 	positional_count := 0
@@ -1986,7 +1987,7 @@ check_array_composite :: proc(state: ^Check_State, node: syntax.Node, nodes: []s
 			keyed_value: semantic.Operand
 			keyed_index: u64
 			keyed_structural := false
-			switch composite_check_array_keyed(state, &failed, nodes, elements[i], entry, elem, count, fixed, seen[:], &seen_count, scratch, &keyed_index, &keyed_value, &invalid_element, &keyed_structural) {
+			switch composite_check_array_keyed(state, &failed, nodes, elements[i], entry, elem, count, fixed, seen[:], &seen_count, scratch, &keyed_index, &keyed_value, &invalid_element, &keyed_structural, &unsafe_structure) {
 			case .Continue:
 				if keyed_value.type != 0 && keyed_value.constant == 0 { nonconstant_element = true }
 				if all_constant {
@@ -2004,6 +2005,7 @@ check_array_composite :: proc(state: ^Check_State, node: syntax.Node, nodes: []s
 				return {deferred = true, ok = true}
 			case .Poisoned:
 				failed = true
+				if keyed_structural { unsafe_structure = true }
 				if !keyed_structural { invalid_element = true }
 				all_constant = false
 				continue
@@ -2017,7 +2019,10 @@ check_array_composite :: proc(state: ^Check_State, node: syntax.Node, nodes: []s
 			return {deferred = true, ok = true}
 		}
 		if value.poisoned && value.call_proc == 0 {
-			if value.structural_failure { failed = true } else { nonconstant_element = true }
+			if value.structural_failure {
+				failed = true
+				if !value.structural_only { unsafe_structure = true }
+			} else { nonconstant_element = true }
 			all_constant = false
 			// A poisoned entry already reported at its own
 			// site: it still fills its slot while later
@@ -2133,7 +2138,7 @@ check_array_composite :: proc(state: ^Check_State, node: syntax.Node, nodes: []s
 	}
 	if failed {
 		if (invalid_element || nonconstant_element) && !too_few { return Check_Value{operand = {type = type_id}, spelling = text, ok = true} }
-		return Check_Value{spelling = text, poisoned = true, structural_failure = true, ok = true}
+		return Check_Value{spelling = text, poisoned = true, structural_failure = true, structural_only = !invalid_element && !nonconstant_element && !unsafe_structure, ok = true}
 	}
 	if fixed && element_count == 0 && count > 0 {
 		zero := composite_zero_value(state, elem, 0)
@@ -2236,7 +2241,7 @@ composite_parse_designator_index :: proc(text: string) -> (index: Designator_Ind
 // type. Unknown shapes stop the composite silently; deferred and
 // poisoned keys propagate without invoking the checker.
 @(private="package")
-composite_check_array_keyed :: proc(state: ^Check_State, failed: ^bool, nodes: []syntax.Node, id: syntax.Node_ID, entry: syntax.Node, elem: semantic.Type_ID, count: u64, fixed: bool, seen: []Designator_Index, seen_count: ^int, scratch: mem.Allocator, out_index: ^u64, out_value: ^semantic.Operand, invalid_element, structural_failure: ^bool) -> Composite_Step {
+composite_check_array_keyed :: proc(state: ^Check_State, failed: ^bool, nodes: []syntax.Node, id: syntax.Node_ID, entry: syntax.Node, elem: semantic.Type_ID, count: u64, fixed: bool, seen: []Designator_Index, seen_count: ^int, scratch: mem.Allocator, out_index: ^u64, out_value: ^semantic.Operand, invalid_element, structural_failure, unsafe_structure: ^bool) -> Composite_Step {
 	parts: [3]syntax.Node_ID
 	if check_children(nodes, id, parts[:]) != 3 {
 		return .Halt
@@ -2260,6 +2265,7 @@ composite_check_array_keyed :: proc(state: ^Check_State, failed: ^bool, nodes: [
 		// A poisoned key already reported at its own site:
 		// later entries still check, matching the reference.
 		failed^ = true
+		unsafe_structure^ = true
 		return .Continue
 	}
 	key_node, key_at_ok := check_at(nodes, parts[0])
@@ -2270,10 +2276,12 @@ composite_check_array_keyed :: proc(state: ^Check_State, failed: ^bool, nodes: [
 		return .Halt
 	}
 	if key.gated {
+		unsafe_structure^ = true
 		return .Continue
 	}
 	if key.poisoned {
 		failed^ = true
+		unsafe_structure^ = true
 		return .Continue
 	}
 	if key.operand.constant == 0 {

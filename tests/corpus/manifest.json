@@ -42932,6 +42932,33 @@
       "mode": "check",
       "compile_exit": 0,
       "flags": []
+    },
+    {
+      "id": "default_array_short_call_reject",
+      "category": "expression_rejection",
+      "path": "cases/default_array_short_call_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Expected 2 values for this array literal, got 1"
+    },
+    {
+      "id": "default_array_duplicate_call_reject",
+      "category": "expression_rejection",
+      "path": "cases/default_array_duplicate_call_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Duplicate field index 0 for array literal"
+    },
+    {
+      "id": "default_array_bounds_call_reject",
+      "category": "expression_rejection",
+      "path": "cases/default_array_bounds_call_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Index 2 is out of bounds (0..<1) for array literal"
     }
   ]
 }

@@ -123,6 +123,7 @@ Check_Value :: struct {
 	name:      string,
 	poisoned:  bool,
 	structural_failure: bool,
+	structural_only: bool,
 	deferred:  bool,
 	is_nil:    bool,
 	ok:        bool,
