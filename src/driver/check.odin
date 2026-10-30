@@ -126,6 +126,10 @@ Check_Value :: struct {
 	structural_only: bool,
 	contains_value_failure: bool,
 	invalid_nil_operand: bool,
+	// An undetermined unary nil operand reported at this source start.
+	// Local constants suppress their follow-on only when it leads the value.
+	nil_unary_failure: bool,
+	nil_unary_start: u64,
 	deferred:  bool,
 	is_nil:    bool,
 	ok:        bool,
@@ -1655,7 +1659,7 @@ check_apply_binary :: proc(state: ^Check_State, node: syntax.Node, id: syntax.No
 	}
 	if lhs.poisoned || rhs.poisoned {
 		invalid_nil := lhs.invalid_nil_operand || (!lhs.poisoned && rhs.invalid_nil_operand)
-		return Check_Value{spelling = spelling, poisoned = true, invalid_nil_operand = invalid_nil, ok = true}
+		return Check_Value{spelling = spelling, poisoned = true, invalid_nil_operand = invalid_nil, nil_unary_failure = lhs.nil_unary_failure, nil_unary_start = lhs.nil_unary_start, ok = true}
 	}
 	if state.bool_type == 0 {
 		boolean, boolean_error := semantic.artifact_type(state.artifact, .Boolean)
@@ -1949,7 +1953,7 @@ check_address_operand :: proc(state: ^Check_State, node: syntax.Node, operand_id
 		if !check_report_addr_value(state, node.span, operand_text) {
 			return {ok = false}
 		}
-		return Check_Value{spelling = spelling, poisoned = true, ok = true}
+		return Check_Value{spelling = spelling, poisoned = true, nil_unary_failure = side.invalid_nil_operand || side.nil_unary_failure, nil_unary_start = node.span.start, ok = true}
 	}
 	if side.operand.constant != 0 {
 		if !check_report_taken(state, point, operand_text, " which is a constant") {
@@ -2540,7 +2544,7 @@ check_apply_unary :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Nod
 		if op_text == "&" {
 			if check_untyped_nil_constant(state, side.operand) {
 				if !check_report_addr_value(state, node.span, side.spelling) {return {ok = false}}
-				return Check_Value{spelling = spelling, poisoned = true, ok = true}
+				return Check_Value{spelling = spelling, poisoned = true, nil_unary_failure = true, nil_unary_start = node.span.start, ok = true}
 			}
 			return check_address_operand(state, node, sides[0], operator, side, spelling, scratch)
 		}
@@ -2595,7 +2599,7 @@ check_apply_unary :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Nod
 	}
 	if check_untyped_nil_constant(state, side.operand) {
 		if !check_report_addr_value(state, node.span, side.spelling) {return {ok = false}}
-		return Check_Value{spelling = spelling, poisoned = true, ok = true}
+		return Check_Value{spelling = spelling, poisoned = true, nil_unary_failure = true, nil_unary_start = node.span.start, ok = true}
 	}
 	// Operands without a usable type name the undetermined shape
 	// at the whole expression: the operand already reported, so
@@ -2605,7 +2609,7 @@ check_apply_unary :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Nod
 		if !check_report_addr_value(state, node.span, side.spelling) {
 			return {ok = false}
 		}
-		return Check_Value{spelling = spelling, poisoned = true, ok = true}
+		return Check_Value{spelling = spelling, poisoned = true, nil_unary_failure = side.invalid_nil_operand || side.nil_unary_failure, nil_unary_start = node.span.start, ok = true}
 	}
 	if side.poisoned {
 		return Check_Value{spelling = spelling, poisoned = true, ok = true}

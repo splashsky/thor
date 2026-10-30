@@ -43482,6 +43482,60 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Cannot address value 'B^' as it has not got a determined type yet"
+    },
+    {
+      "id": "indexed_nil_local_unary_reject",
+      "category": "expression_rejection",
+      "path": "cases/indexed_nil_local_unary_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot address value 'B^' as it has not got a determined type yet"
+    },
+    {
+      "id": "indexed_nil_local_address_reject",
+      "category": "expression_rejection",
+      "path": "cases/indexed_nil_local_address_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot address value 'B' as it has not got a determined type yet"
+    },
+    {
+      "id": "indexed_nil_local_unary_left_reject",
+      "category": "expression_rejection",
+      "path": "cases/indexed_nil_local_unary_left_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Undeclared name: Missing"
+    },
+    {
+      "id": "indexed_nil_local_unary_right_reject",
+      "category": "expression_rejection",
+      "path": "cases/indexed_nil_local_unary_right_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid declaration value '1 + -B^'"
+    },
+    {
+      "id": "indexed_nil_local_unary_paren_reject",
+      "category": "expression_rejection",
+      "path": "cases/indexed_nil_local_unary_paren_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid declaration value '(-B^) + 1'"
+    },
+    {
+      "id": "indexed_nil_local_unary_conversion_reject",
+      "category": "expression_rejection",
+      "path": "cases/indexed_nil_local_unary_conversion_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid declaration value 'int(-B^)'"
     }
   ]
 }
