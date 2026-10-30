@@ -37616,6 +37616,74 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "default_zero_bool_reject",
+      "category": "parameter_rejection",
+      "path": "cases/default_zero_bool_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert '0' to 'bool' from 'untyped integer', got 0 - Did you want 'false'?",
+      "diagnostic_position": {
+        "offset": 33,
+        "line": 2,
+        "column": 21
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "default_zero_sized_bool_reject",
+      "category": "parameter_rejection",
+      "path": "cases/default_zero_sized_bool_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert '0.0' to 'b32' from 'untyped float', got 0 - Did you want 'false'?",
+      "diagnostic_position": {
+        "offset": 32,
+        "line": 2,
+        "column": 20
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "default_zero_distinct_bool_reject",
+      "category": "parameter_rejection",
+      "path": "cases/default_zero_distinct_bool_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert 'N' to 'Flag' from 'untyped integer', got 0 - Did you want 'false'?",
+      "diagnostic_position": {
+        "offset": 62,
+        "line": 4,
+        "column": 21
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "default_zero_undeclared_sibling_reject",
+      "category": "parameter_rejection",
+      "path": "cases/default_zero_undeclared_sibling_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert '0' to 'bool' from 'untyped integer', got 0 - Did you want 'false'?",
+      "diagnostic_position": {
+        "offset": 33,
+        "line": 2,
+        "column": 21
+      },
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "return_folded_first_reject",
       "category": "return_checking",
       "path": "cases/return_folded_first_reject",

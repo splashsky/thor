@@ -127,7 +127,7 @@ check_signature_binding :: proc(artifact: Artifact, binding: Signature_Binding, 
 			emit_default_untyped(state, binding.default_span, binding.default_spelling, spelling, conversion.source)
 			return .None
 		}
-		emit_default_convert(state, binding.default_span, binding.default_spelling, spelling, conversion.source, fold_or_spelling(binding.default_folded, binding.default_spelling))
+		emit_default_convert(state, binding.default_span, binding.default_spelling, spelling, conversion.source, fold_or_spelling(binding.default_folded, binding.default_spelling), untyped_zero_boolean_goal(artifact, goal, side))
 		return .None
 	case .Close:
 		emit_default_enum(state, binding.default_span, binding.default_spelling, spelling, conversion.source)
@@ -194,8 +194,8 @@ emit_default_enum :: proc(state: ^name_check_state, span: source.Span, spelling,
 }
 
 @(private="package")
-emit_default_convert :: proc(state: ^name_check_state, span: source.Span, spelling, goal, source, folded: string) {
-	message, message_ok := compose_got_convert(state, spelling, goal, source, folded)
+emit_default_convert :: proc(state: ^name_check_state, span: source.Span, spelling, goal, source, folded: string, suggest_false: bool) {
+	message, message_ok := compose_got_convert_with_bool_hint(state, spelling, goal, source, folded, suggest_false)
 	if !message_ok {
 		state.exhausted = true
 		return

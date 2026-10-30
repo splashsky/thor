@@ -643,7 +643,8 @@ identifiers may name anything but another parameter, compound
 defaults must be constant, nil converts toward the binding, and
 every default converts toward its binding type with the shared
 conversion rules, inferring the type when the binding leaves it
-out. Untyped failures toward aggregate goals take the reference
+out. Untyped numeric zero toward a boolean binding adds the `false`
+suggestion to its conversion diagnostic. Untyped failures toward aggregate goals take the reference
 head with no `got` tail. Recorded parameter defaults carry
 the written spelling as pool text alongside the constant for
 candidate signatures. A zero value marks an invalid default
