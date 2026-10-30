@@ -34,6 +34,8 @@ type is identical to the leaf element. Nested arrays follow the same rule;
 different typed scalars mismatch rather than converting. Compound assignments
 broadcast the same matching typed scalar and preserve the integer and float
 operator-domain restrictions.
+Enum and bit-set scalar operands with matching leaf identity also broadcast
+for equality, bitwise operators, and arithmetic allowed by their domains.
 Untyped numeric values broadcast through nested arrays as well; ordered
 comparisons reject after conversion, and float overflow takes conversion
 diagnostics before any operator-domain finding.

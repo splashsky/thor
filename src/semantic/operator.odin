@@ -1085,6 +1085,25 @@ unify_matrix :: proc(artifact: Artifact, op: Binary_Op, mismatch: Mismatch_Style
 	if ew_kind == .Array && scalar.type != 0 && !scalar.boolean_result {
 		leaf, leaf_ok := array_leaf_type(artifact, ew_elem)
 		kind := array_element_kind(artifact, ew_elem)
+		if leaf_ok && (kind == .Enum || kind == .Bit_Set) {
+			equal, equal_error := types_equal(artifact, leaf, scalar.type)
+			if equal_error == .None && equal {
+				point := source.Span{span.file, span.start, span.start}
+				#partial switch op {
+				case .Rem:
+					emit_integers_only(state, point, "%")
+					return true, {}, false
+				case .Mul, .Quo:
+					if kind == .Bit_Set {
+						emit_bit_set_operator(state, point, op)
+						return true, {}, false
+					}
+					return true, Domain{type = ew_side.type}, true
+				case .Add, .Sub, .Bit_And, .Bit_Or, .Bit_Xor, .And_Not, .Eq, .Ne:
+					return true, Domain{type = ew_side.type}, true
+				}
+			}
+		}
 		if leaf_ok && (kind == .Integer || kind == .Float) {
 			equal, equal_error := types_equal(artifact, leaf, scalar.type)
 			if equal_error == .None && equal {

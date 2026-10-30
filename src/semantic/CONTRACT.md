@@ -206,6 +206,9 @@ Fixed arrays of integer or float elements also broadcast typed scalar operands
 whose identity matches the leaf element, including through nested arrays; other
 typed scalars mismatch. Integer operators, float remainder/bitwise rejection,
 and ordered-comparison diagnostics retain their respective domains.
+Enum and bit-set arrays also broadcast typed scalars matching their leaf
+identity for equality, bitwise operations, and permitted arithmetic;
+remainder and bit-set multiplication/division retain their domain errors.
 Untyped numeric scalars convert against the leaf element of nested arrays;
 overflow fails before operator checks, and ordered comparisons name the
 array type on both sides after a successful conversion.
