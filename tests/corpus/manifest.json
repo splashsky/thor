@@ -43324,6 +43324,41 @@
       "mode": "check",
       "compile_exit": 0,
       "flags": []
+    },
+    {
+      "id": "indexed_nil_bound_selector_reject",
+      "category": "expression_rejection",
+      "path": "cases/indexed_nil_bound_selector_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid declaration value 'B.foo'"
+    },
+    {
+      "id": "indexed_nil_bound_slice_reject",
+      "category": "expression_rejection",
+      "path": "cases/indexed_nil_bound_slice_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid declaration value 'B[0:1]'"
+    },
+    {
+      "id": "indexed_nil_bound_slice_runtime_clean",
+      "category": "expressions",
+      "path": "cases/indexed_nil_bound_slice_runtime_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "indexed_nil_bound_projection_chain_reject",
+      "category": "expression_rejection",
+      "path": "cases/indexed_nil_bound_projection_chain_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid declaration value 'B.foo[Missing]'"
     }
   ]
 }

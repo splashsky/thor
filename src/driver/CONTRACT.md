@@ -1130,7 +1130,9 @@ undetermined-type finding over the unary expression.
 An untyped nil constant used directly in an untyped constant declaration
 reports an invalid declaration value, in file scope and procedure bodies.
 Indexing an untyped nil constant leaves an invalid value without evaluating
-the index expression; a constant declaration reports the enclosing value.
+the index expression; slicing similarly leaves its bounds unchecked. Selector,
+index, and slice chains preserve the invalid value; a constant declaration
+reports the enclosing expression.
 Zero-count arrays indexed inside a generic body walk are `$N`
 placeholders whose bound no instantiation has fixed, so indexing
 answers the element type without bounds findings; ordinary walks
