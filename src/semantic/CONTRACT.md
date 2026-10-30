@@ -737,7 +737,9 @@ concatenation reuse the operator slice's rules. Matrix and
 fixed-array goals take element-wise compound shapes instead:
 same-shape values and convertible untyped scalars conclude
 while typed outsiders mismatch with the operator-appropriate
-spelling at the operator point. Declaration and
+spelling at the operator point. Same-shaped boolean arrays accept
+bitwise and/or assignments but reject arithmetic and remainder;
+same-shaped floating-point arrays reject remainder. Declaration and
 assignment violations report `SEM016`, with plain-assignment
 count mismatches located at the first target name.
 Values also carry a driver-verified `addressable` flag, default false.

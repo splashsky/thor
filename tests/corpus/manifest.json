@@ -40980,6 +40980,49 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Mismatched types in binary expression 'a % b' : '[2]f32' vs '[2]int'"
+    },
+    {
+      "id": "array_boolean_compound_clean",
+      "category": "expressions",
+      "path": "cases/array_boolean_compound_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "array_boolean_nested_compound_clean",
+      "category": "expressions",
+      "path": "cases/array_boolean_nested_compound_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "array_boolean_compound_add_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_boolean_compound_add_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Operator '+=' is only allowed with numeric expressions"
+    },
+    {
+      "id": "array_boolean_compound_rem_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_boolean_compound_rem_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Operator '%=' is only allowed with integers"
+    },
+    {
+      "id": "array_float_compound_rem_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_float_compound_rem_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Operator '%=' is only allowed with integers"
     }
   ]
 }

@@ -791,12 +791,23 @@ check_compound_matrix :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Ty
 	}
 	if side.type != 0 {
 		if elementwise_shapes_equal(artifact, goal, side.type) {
+			boolean_array := false
+			if !is_matrix {
+				elem, elem_ok := elementwise_elem(artifact, goal)
+				if !elem_ok {return .Invalid_Type}
+				kind := array_element_kind(artifact, elem)
+				boolean_array = kind == .Boolean
+				if (boolean_array && (op == .Add || op == .Sub || op == .Mul || op == .Quo || op == .Rem)) || (kind == .Float && op == .Rem) {
+					emit_compound_domain(state, point, op)
+					return .None
+				}
+			}
 			if op == .Bit_And || op == .Bit_Or {
 				elem, elem_ok := elementwise_elem(artifact, goal)
 				if !elem_ok {
 					return .Invalid_Type
 				}
-				if !matrix_integer_elem(artifact, elem) {
+				if !boolean_array && !matrix_integer_elem(artifact, elem) {
 					emit_matrix_assign_integers(state, point, assign_op_text(op))
 					return .None
 				}

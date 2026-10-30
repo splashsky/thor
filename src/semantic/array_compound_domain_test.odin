@@ -1,0 +1,45 @@
+package semantic
+
+import "core:testing"
+import "core:mem"
+
+@(test)
+array_compound_operator_domains :: proc(t: ^testing.T) {
+	arena: mem.Dynamic_Arena
+	mem.dynamic_arena_init(&arena, context.allocator, context.allocator)
+	defer mem.dynamic_arena_destroy(&arena)
+	scratch := mem.dynamic_arena_allocator(&arena)
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	boolean := operator_bool(t, artifact)
+	f32, _ := artifact_float(artifact, 32)
+	booleans, _ := artifact_array(artifact, boolean, 2)
+	nested, _ := artifact_array(artifact, booleans, 2)
+	floats, _ := artifact_array(artifact, f32, 2)
+	if boolean == 0 || f32 == 0 || booleans == 0 || nested == 0 || floats == 0 {return}
+	for typ in ([2]Type_ID{booleans, nested}) {
+		targets := [?]Assign_Target{declare_target("a", typ, true)}
+		values := [?]Declare_Value{{value = {type = typ}, spelling = "b"}}
+		for op in ([2]Assign_Op{.Bit_And, .Bit_Or}) {
+			diagnostics: declare_case
+			count, err := check_assign(artifact, targets[:], values[:], false, op, {1, 8, 10}, {}, declare_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+			testing.expect_value(t, err, Error.None)
+			testing.expect_value(t, count, 0)
+		}
+		for op in ([5]Assign_Op{.Add, .Sub, .Mul, .Quo, .Rem}) {
+			diagnostics: declare_case
+			count, err := check_assign(artifact, targets[:], values[:], false, op, {1, 8, 10}, {}, declare_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+			testing.expect_value(t, err, Error.None)
+			testing.expect_value(t, count, 1)
+			testing.expect_value(t, diagnostics.messages[0].primary.start, u64(8))
+			testing.expect_value(t, diagnostics.messages[0].primary.end, u64(8))
+		}
+	}
+	targets := [?]Assign_Target{declare_target("a", floats, true)}
+	values := [?]Declare_Value{{value = {type = floats}, spelling = "b"}}
+	diagnostics: declare_case
+	count, err := check_assign(artifact, targets[:], values[:], false, .Rem, {1, 8, 10}, {}, declare_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, err, Error.None)
+	testing.expect_value(t, count, 1)
+	testing.expect_value(t, diagnostics.messages[0].message, "Operator '%=' is only allowed with integers")
+}
