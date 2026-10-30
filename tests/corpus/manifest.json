@@ -42740,6 +42740,33 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Cannot convert untyped value '!x' to 'any' from 'untyped bool'"
+    },
+    {
+      "id": "union_runtime_bool_paren_right_reject",
+      "category": "expression_rejection",
+      "path": "cases/union_runtime_bool_paren_right_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value 'x == 1' to 'union {bool, b8}'"
+    },
+    {
+      "id": "union_runtime_bool_paren_left_reject",
+      "category": "expression_rejection",
+      "path": "cases/union_runtime_bool_paren_left_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value '(x == 1)' to 'union {bool, b8}'"
+    },
+    {
+      "id": "union_runtime_bool_nested_paren_reject",
+      "category": "expression_rejection",
+      "path": "cases/union_runtime_bool_nested_paren_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value '!x' to 'union {bool, b8}'"
     }
   ]
 }

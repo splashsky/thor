@@ -14,6 +14,11 @@ invalidate those buffers. Grammar validity never substitutes for literal value o
 semantic validation. Test-only `core:testing` exercises these cross-stage contracts
 without adding dependencies between the grammar and literal components.
 
+For a union compared with a right-hand boolean-result expression, diagnostic
+spelling and operand span use its innermost parenthesized expression. Left-hand
+operands retain their written parentheses. Source text remains borrowed for the
+semantic call; the semantic checker owns its resulting diagnostics.
+
 When semantic checking reparses a discharged expression, warnings are not
 published again: discharge already owns their publication. Reparse errors or
 insufficient diagnostic capacity fail the check rather than authorizing success.

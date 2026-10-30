@@ -1669,7 +1669,16 @@ check_apply_binary :: proc(state: ^Check_State, node: syntax.Node, id: syntax.No
 		}
 		return check_nil_binary(state, op, spelling, scratch, operator.span, left_node.span, right_node.span, lhs, rhs)
 	}
-	result, check_diagnostics, check_error := semantic.check_binary_wide(state.artifact, op, lhs.operand, rhs.operand, state.bool_type, operator.span, node.span, left_node.span, right_node.span, lhs.spelling, rhs.spelling, state.description, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	right_span, right_spelling := right_node.span, rhs.spelling
+	if check_binary_is_comparison(op) && rhs.operand.boolean_result && check_union_operand_type(state, lhs.operand.type) {
+		inner_id := offset_strip_parens(state, sides[1])
+		if inner_node, inner_ok := check_at(state.active, inner_id); inner_ok {
+			if inner_spelling, text_ok := check_node_text(state, inner_node); text_ok {
+				right_span, right_spelling = inner_node.span, inner_spelling
+			}
+		}
+	}
+	result, check_diagnostics, check_error := semantic.check_binary_wide(state.artifact, op, lhs.operand, rhs.operand, state.bool_type, operator.span, node.span, left_node.span, right_span, lhs.spelling, right_spelling, state.description, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
 	if check_error == .Exhausted {
 		state.error = .Capacity
 		return {ok = false}
@@ -1689,6 +1698,21 @@ check_apply_binary :: proc(state: ^Check_State, node: syntax.Node, id: syntax.No
 		folded = check_folded(state, result.constant)
 	}
 	return Check_Value{operand = result, spelling = spelling, folded = folded, ok = true}
+}
+
+@(private="package", require_results)
+check_union_operand_type :: proc(state: ^Check_State, id: semantic.Type_ID) -> bool {
+	if id == 0 {return false}
+	current, identity_error := semantic.type_identity(state.artifact, id)
+	if identity_error != .None {return false}
+	for _ in 0..=64 {
+		info, info_error := semantic.type_info(state.artifact, current)
+		if info_error != .None {return false}
+		if info.kind == .Union {return true}
+		if info.kind != .Distinct || info.elem_a == 0 {return false}
+		current = info.elem_a
+	}
+	return false
 }
 
 // One `&` operand root decision: accept the address, reject it
