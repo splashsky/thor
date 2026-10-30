@@ -202,6 +202,8 @@ reports the array type for both operands. Nested arrays reject `nil` conversion
 using the full array spelling.
 Arrays with direct nilable union elements report a mismatch against untyped
 `nil` in operand order, retaining the union element's declared name.
+For a direct non-nilable union element, a right-hand `nil` converts against
+the union element, while a left-hand `nil` converts against the whole array.
 An array with an `any` leaf likewise reports incomparability against an
 untyped string in either operand order.
 Untyped numeric and boolean comparisons with `any` arrays instead report

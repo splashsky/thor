@@ -27,9 +27,12 @@ Array comparisons with `nil` report incomparability for direct slice, map, and
 `any` elements; direct pointer, procedure, enum, bit-set, `cstring`, and `typeid` elements allow
 equality and reject ordering. Nested arrays reject `nil` conversion. Direct
 nilable union elements report mismatched array and untyped-nil types;
-non-nilable union elements remain separate. Package entry still guards bit sets.
+non-nilable union elements report a conversion naming the union on the right
+or the array on the left. Package entry still guards bit sets and `#no_nil`.
 Untyped string comparisons with `any` arrays similarly reject as incomparable;
 numeric and boolean operands instead report conversion to `any`.
+The reference normalizes binary-expression spacing in these diagnostics (for
+example, `1+2` prints `1 + 2`); the current path retains source spelling.
 Mismatching slice-element array types retain their complete structural
 spellings instead of the generic operand fallback; named union elements retain
 their names.

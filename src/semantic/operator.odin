@@ -4147,6 +4147,11 @@ check_nil_compare :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, boo
 					emit_compare_mismatch(state, whole_span, left_name, right_name)
 					return {}, drained(state)
 				}
+				if kind_ok && kind == .Union && !nil_left {
+					goal := assign_goal_spelling(artifact, leaf, "", description, scratch)
+					emit_convert(state, nil_span, nil_spelling, goal, untyped_name(nil_side))
+					return {}, drained(state)
+				}
 				if kind_ok && (kind == .Slice || kind == .Map || kind == .Any) {
 					name := array_comparison_name(artifact, other, description, scratch)
 					emit_incomparable(state, whole_span, name, op)

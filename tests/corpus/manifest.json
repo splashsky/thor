@@ -42289,6 +42289,24 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Cannot convert untyped value '1.5' to 'any' from 'untyped float'"
+    },
+    {
+      "id": "array_non_nil_union_nil_right_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_non_nil_union_nil_right_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value 'nil' to 'U' from 'untyped nil'"
+    },
+    {
+      "id": "array_non_nil_union_nil_left_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_non_nil_union_nil_left_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value 'nil' to '[2]U' from 'untyped nil'"
     }
   ]
 }
