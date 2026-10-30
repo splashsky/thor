@@ -182,8 +182,10 @@ bitwise and/or/xor and complement, and reject bitwise and-not and unary
 signs; equality remains independent of these operator-domain rules.
 Same-typed fixed arrays with recursively non-comparable elements report an
 incomparable-type error for equality and ordering, including zero-length arrays;
-pointers remain comparable without examining their pointees. An array on the
-left compared to a matching leaf scalar reports the array's incomparable type;
+pointers remain comparable without examining their pointees.
+Same-typed structs and unions also check their fields and variants recursively
+for comparability before equality or ordering diagnostics.
+An array on the left compared to a matching leaf scalar reports the array's incomparable type;
 with the scalar first, its own incomparable type is reported instead.
 Comparison mismatches render array types with composite elements structurally.
 Named union elements retain their names in comparison mismatches.

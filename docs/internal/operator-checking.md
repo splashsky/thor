@@ -18,6 +18,8 @@ use, never into enums.
 Same-typed arrays compare only when their element types are simply comparable,
 recursing through arrays, struct fields, and union variants. Zero-length arrays
 do not bypass this check, and pointers do not recurse into their pointees.
+Same-typed structs and unions also require recursive comparability for equality
+and ordering, with mismatched types retaining their existing precedence.
 Reference-backed package-mode regressions cover slices, maps, `any`, nested
 arrays, and a struct containing a slice, plus a comparable pointer case.
 An incomparable array and matching leaf scalar report the left operand's type.

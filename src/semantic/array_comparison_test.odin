@@ -162,3 +162,30 @@ array_union_and_proc_scalar_equality :: proc(t: ^testing.T) {
 		}
 	}
 }
+
+@(test)
+aggregate_comparison_requires_comparable_members :: proc(t: ^testing.T) {
+	arena: mem.Dynamic_Arena
+	mem.dynamic_arena_init(&arena, context.allocator, context.allocator)
+	defer mem.dynamic_arena_destroy(&arena)
+	scratch := mem.dynamic_arena_allocator(&arena)
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	boolean := operator_bool(t, artifact)
+	integer, _ := artifact_integer(artifact, true, 0)
+	slice, _ := artifact_slice(artifact, integer)
+	struct_scope, _ := artifact_scope(artifact, 0, .Block)
+	_, _ = artifact_symbol(artifact, "xs", struct_scope, .Variable, slice, false, {})
+	structure, _ := artifact_struct(artifact, struct_scope)
+	union_scope, _ := artifact_scope(artifact, 0, .Block)
+	_, _ = artifact_symbol(artifact, "", union_scope, .Variable, slice, false, {})
+	union_type, _ := artifact_union(artifact, union_scope)
+	for typ in ([2]Type_ID{structure, union_type}) {
+		for op in ([2]Binary_Op{.Eq, .Lt}) {
+			diagnostics: operator_case
+			_, count, err := check_binary_wide(artifact, op, {type = typ}, {type = typ}, boolean, {1, 8, 10}, {1, 5, 12}, {1, 5, 6}, {1, 11, 12}, "a", "b", operator_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+			testing.expect_value(t, err, Error.None)
+			testing.expect_value(t, count, 1)
+		}
+	}
+}

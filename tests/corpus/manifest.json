@@ -42307,6 +42307,50 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Cannot convert untyped value 'nil' to '[2]U' from 'untyped nil'"
+    },
+    {
+      "id": "struct_incomparable_equal_reject",
+      "category": "expression_rejection",
+      "path": "cases/struct_incomparable_equal_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Type 'S' is not simply comparable"
+    },
+    {
+      "id": "struct_incomparable_order_reject",
+      "category": "expression_rejection",
+      "path": "cases/struct_incomparable_order_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Type 'S' is not simply comparable"
+    },
+    {
+      "id": "union_incomparable_equal_reject",
+      "category": "expression_rejection",
+      "path": "cases/union_incomparable_equal_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Type 'U' is not simply comparable"
+    },
+    {
+      "id": "union_incomparable_order_reject",
+      "category": "expression_rejection",
+      "path": "cases/union_incomparable_order_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Type 'U' is not simply comparable"
+    },
+    {
+      "id": "struct_comparable_equal_clean",
+      "category": "expressions",
+      "path": "cases/struct_comparable_equal_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
     }
   ]
 }
