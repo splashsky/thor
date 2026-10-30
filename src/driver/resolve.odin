@@ -43,12 +43,12 @@ Resolve_Error :: enum {
 // as a `Type_Name` symbol spelled `$T` in `scope` so plain `T`
 // never collides. The spelling borrows the snapshot text.
 @(private="package", require_results)
-resolve_type :: proc(artifact: semantic.Artifact, scope: semantic.Scope_ID, snapshot: source.Snapshot, nodes: []syntax.Node, root: syntax.Node_ID, description: target.Description, scratch: mem.Allocator) -> (result: Resolve_Result, error: Resolve_Error) {
+resolve_type :: proc(artifact: semantic.Artifact, scope: semantic.Scope_ID, snapshot: source.Snapshot, nodes: []syntax.Node, root: syntax.Node_ID, description: target.Description, scratch: mem.Allocator, matrix_cache: ^Matrix_Dim_Cache) -> (result: Resolve_Result, error: Resolve_Error) {
 	view, view_error := source.view(snapshot)
 	if view_error != .None {
 		return {}, .Artifact_Failure
 	}
-	resolver := Resolver{artifact = artifact, scope = scope, text = view.text, nodes = nodes, description = description, scratch = scratch}
+	resolver := Resolver{artifact = artifact, scope = scope, text = view.text, nodes = nodes, description = description, scratch = scratch, matrix_cache = matrix_cache}
 	pattern, spec := resolve_node(&resolver, root, 0)
 	if resolver.error != .None {
 		result.missing_name = resolver.failure_name
@@ -70,12 +70,12 @@ resolve_type :: proc(artifact: semantic.Artifact, scope: semantic.Scope_ID, snap
 // order. Callers sharing one scope across parts get reuse plus an
 // ordered variable list for generic signatures.
 @(private="package", require_results)
-resolve_pattern :: proc(artifact: semantic.Artifact, scope: semantic.Scope_ID, snapshot: source.Snapshot, nodes: []syntax.Node, root: syntax.Node_ID, minted: ^[dynamic]semantic.Type_ID, description: target.Description, scratch: mem.Allocator) -> (result: Resolve_Result, error: Resolve_Error) {
+resolve_pattern :: proc(artifact: semantic.Artifact, scope: semantic.Scope_ID, snapshot: source.Snapshot, nodes: []syntax.Node, root: syntax.Node_ID, minted: ^[dynamic]semantic.Type_ID, description: target.Description, scratch: mem.Allocator, matrix_cache: ^Matrix_Dim_Cache) -> (result: Resolve_Result, error: Resolve_Error) {
 	view, view_error := source.view(snapshot)
 	if view_error != .None {
 		return {}, .Artifact_Failure
 	}
-	resolver := Resolver{artifact = artifact, scope = scope, text = view.text, nodes = nodes, minted = minted, poly_fallback = true, description = description, scratch = scratch}
+	resolver := Resolver{artifact = artifact, scope = scope, text = view.text, nodes = nodes, minted = minted, poly_fallback = true, description = description, scratch = scratch, matrix_cache = matrix_cache}
 	pattern, spec := resolve_node(&resolver, root, 0)
 	if resolver.error != .None {
 		result.missing_name = resolver.failure_name
@@ -101,6 +101,37 @@ resolve_pattern :: proc(artifact: semantic.Artifact, scope: semantic.Scope_ID, s
 // variables without the sigil. The explicit target description
 // and the caller scratch serve bit-set width measurement; both
 // stay borrowed for the call and never enter the artifact.
+// Threaded resolution state. Failures latch the first error;
+// later work short-circuits on it. A non-nil minted list collects
+// freshly minted `$` variables in first-appearance order; reuses
+// never append. When poly fallback is set, a plain identifier
+// also resolves through an in-scope `$` variable minted earlier,
+// so result and later parameter positions can reference declared
+// variables without the sigil. The explicit target description
+// and the caller scratch serve bit-set width measurement; both
+// stay borrowed for the call and never enter the artifact.
+Matrix_Dim_Status :: enum {
+	Valid,
+	Pending,
+}
+
+// One walk-validated matrix shape by source span: the minted type
+// when both dimensions validated, or the pending untyped name
+// when a dimension deferred. Entries live for one check_unit run;
+// fixpoint retries overwrite them with the same values.
+Matrix_Dim_Entry :: struct {
+	status: Matrix_Dim_Status,
+	type:   semantic.Type_ID,
+	name:   string,
+	span:   source.Span,
+}
+
+// Walk-validated matrix dimensions by matrix type span, letting
+// resolution stay pure while non-decimal dimensions evaluate with
+// diagnostics. Nil disables the cache so pure-resolve tests keep
+// decimal-only behavior.
+Matrix_Dim_Cache :: map[source.Span]Matrix_Dim_Entry
+
 @(private="package")
 Resolver :: struct {
 	artifact:      semantic.Artifact,
@@ -114,6 +145,7 @@ Resolver :: struct {
 	poly_fallback: bool,
 	description:   target.Description,
 	scratch:       mem.Allocator,
+	matrix_cache:  ^Matrix_Dim_Cache,
 }
 
 // Maximum composite nesting. Deeper shapes fail closed.
@@ -552,11 +584,501 @@ resolve_node :: proc(resolver: ^Resolver, id: syntax.Node_ID, depth: int) -> (pa
 		return resolve_union_type(resolver, id, depth)
 	case .Procedure_Type:
 		return resolve_proc_type(resolver, id, depth)
+	case .Matrix_Type:
+		return resolve_matrix_type(resolver, id, node, depth)
 	case .Bit_Set_Type:
 		return resolve_bit_set_type(resolver, id, depth)
+	case .Type_Directive:
+		return resolve_type_directive(resolver, id, depth)
 	case:
 		return resolve_fail(resolver)
 	}
+}
+
+// Unwraps one `#simd` directive to its array/slice operand type:
+// the parser already enforces array/slice syntax after `#simd`,
+// and vector elements check exactly like their array. Every other
+// type directive keeps the unchecked path; simd-specific indexing
+// rules stay with their owning box.
+@(private="package", require_results)
+resolve_type_directive :: proc(resolver: ^Resolver, id: syntax.Node_ID, depth: int) -> (pattern, spec: semantic.Type_ID) {
+	children, count, children_ok := resolve_children(resolver.nodes, id)
+	if !children_ok || count != 3 {
+		return resolve_fail(resolver)
+	}
+	operator, operator_ok := resolve_at(resolver.nodes, children[0])
+	if !operator_ok || operator.kind != .Operator {
+		return resolve_fail(resolver)
+	}
+	name, name_ok := resolve_at(resolver.nodes, children[1])
+	if !name_ok || name.kind != .Name {
+		return resolve_fail(resolver)
+	}
+	text, text_ok := resolve_text(resolver, name)
+	if !text_ok || text != "simd" {
+		return resolve_fail(resolver)
+	}
+	return resolve_node(resolver, children[2], depth + 1)
+}
+
+// Dissects one Matrix_Type node into its row, column, and element
+// children: the keyword operator, the bracketed row/comma/column
+// parameters, then the element type. Anything else fails so
+// callers keep the unchecked path.
+@(private="package", require_results)
+matrix_type_parts :: proc(nodes: []syntax.Node, id: syntax.Node_ID) -> (row, col, elem: syntax.Node_ID, ok: bool) {
+	head, head_count, head_ok := resolve_children(nodes, id)
+	if !head_ok || head_count != 3 {
+		return 0, 0, 0, false
+	}
+	params_node, params_ok := resolve_at(nodes, head[1])
+	if !params_ok || params_node.kind != .Type_Parameters {
+		return 0, 0, 0, false
+	}
+	parts, part_count, parts_ok := resolve_children(nodes, head[1])
+	if !parts_ok || part_count != 3 {
+		return 0, 0, 0, false
+	}
+	comma, comma_ok := resolve_at(nodes, parts[1])
+	if !comma_ok || comma.kind != .Operator {
+		return 0, 0, 0, false
+	}
+	if parts[0] == 0 || parts[2] == 0 || head[2] == 0 {
+		return 0, 0, 0, false
+	}
+	return parts[0], parts[2], head[2], true
+}
+
+// Whether one identifier names a declared-but-untyped symbol that a
+// later fixpoint pass may resolve: the pending dependency for a
+// deferred matrix dimension. Anything else answers unhappy without
+// findings so callers keep their own path.
+@(private="package", require_results)
+matrix_pending_name :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax.Node_ID) -> (name: string, span: source.Span, found: bool) {
+	root, root_ok := check_at(nodes, id)
+	if !root_ok {
+		return "", {}, false
+	}
+	current := id
+	current_node := root
+	for _ in 0..=8 {
+		if current_node.kind == .Parenthesized_Expression {
+			inner, inner_count, inner_ok := resolve_children(nodes, current)
+			if !inner_ok || inner_count != 1 {
+				return "", {}, false
+			}
+			next, next_ok := resolve_at(nodes, inner[0])
+			if !next_ok {
+				return "", {}, false
+			}
+			current = inner[0]
+			current_node = next
+			continue
+		}
+		if current_node.kind != .Identifier_Expression {
+			return "", {}, false
+		}
+		text, text_ok := check_node_text(state, current_node)
+		if !text_ok || len(text) == 0 {
+			return "", {}, false
+		}
+		resolved, lookup_error := semantic.lookup_name(state.artifact, state.scope, text)
+		if lookup_error != .None || resolved == 0 {
+			return "", {}, false
+		}
+		symbol_type, type_error := semantic.symbol_type(state.artifact, resolved)
+		if type_error != .None {
+			return "", {}, false
+		}
+		if symbol_type != 0 {
+			return "", {}, false
+		}
+		return text, current_node.span, true
+	}
+	return "", {}, false
+}
+
+// One evaluated matrix dimension: the operand with its folded
+// text, source spelling, span, and outcome class.
+Matrix_Dim_Value :: struct {
+	operand:  semantic.Operand,
+	folded:   string,
+	spelling: string,
+	span:     source.Span,
+	deferred: bool,
+	poisoned: bool,
+	erred:    bool,
+	pending:  bool,
+	name:     string,
+}
+
+// Evaluates one matrix dimension expression, classifying the
+// outcome for the caller: deferred dimensions with a pending
+// name retry through the undeclared protocol, poisoned ones stay
+// silent, and clean ones validate below. Warnings drain through
+// without blocking validation.
+@(private="package")
+matrix_eval_dim :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax.Node_ID, scratch: mem.Allocator) -> Matrix_Dim_Value {
+	value := Matrix_Dim_Value{}
+	target, target_ok := check_at(nodes, id)
+	if !target_ok {
+		return value
+	}
+	value.span = target.span
+	spelling, spelling_ok := check_node_text(state, target)
+	if !spelling_ok || len(spelling) == 0 {
+		return value
+	}
+	value.spelling = spelling
+	before := state.msg_used
+	evaluated := check_eval(state, id, scratch)
+	if state.error != .None {
+		return value
+	}
+	if !evaluated.ok {
+		return value
+	}
+	if evaluated.deferred {
+		value.deferred = true
+		if name, span, found := matrix_pending_name(state, nodes, id); found {
+			value.pending = true
+			value.name = name
+			value.span = span
+		}
+		return value
+	}
+	value.operand = evaluated.operand
+	if evaluated.poisoned {
+		value.poisoned = true
+		return value
+	}
+	for i in before..<state.msg_used {
+		if state.messages[i].severity == .Error {
+			value.erred = true
+		}
+	}
+	if evaluated.operand.constant != 0 {
+		value.folded = check_folded(state, evaluated.operand.constant)
+	}
+	return value
+}
+
+// Validates one Matrix_Type node in a pure type position: both
+// dimensions evaluate with diagnostics, the element resolves and
+// checks its domain, and valid shapes cache their minted type by
+// span for resolve_matrix_type. Reported dimensions keep the
+// unchecked path; deferred ones with a pending name cache the
+// dependency so resolution replays the undeclared protocol.
+// Polymorphic shapes and tool failures stay silent. Answers false
+// only when the state latched a tool failure.
+@(private="package")
+check_matrix_dims :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax.Node_ID) -> bool {
+	node, node_ok := resolve_at(nodes, id)
+	if !node_ok || node.kind != .Matrix_Type {
+		return true
+	}
+	if resolve_has_poly(nodes, id, 0) {
+		return true
+	}
+	row_id, col_id, elem_id, parts_ok := matrix_type_parts(nodes, id)
+	if !parts_ok {
+		return true
+	}
+	saved := state.active
+	state.active = nodes
+	defer state.active = saved
+	arena_buf: [16384]u8
+	arena: mem.Arena
+	mem.arena_init(&arena, arena_buf[:])
+	scratch := mem.arena_allocator(&arena)
+	row := matrix_eval_dim(state, nodes, row_id, scratch)
+	if state.error != .None {
+		return false
+	}
+	row_folded, row_folded_ok := check_pool_copy(state, row.folded)
+	if !row_folded_ok {
+		state.error = .Capacity
+		return false
+	}
+	row.folded = row_folded
+	col := matrix_eval_dim(state, nodes, col_id, scratch)
+	if state.error != .None {
+		return false
+	}
+	col_folded, col_folded_ok := check_pool_copy(state, col.folded)
+	if !col_folded_ok {
+		state.error = .Capacity
+		return false
+	}
+	col.folded = col_folded
+	if row.erred || col.erred {
+		return check_matrix_elem(state, nodes, elem_id, node.span, col.span, 0, 0, scratch, false)
+	}
+	if row.pending || col.pending {
+		if state.matrix_dims == nil {
+			state.matrix_dims = make(Matrix_Dim_Cache, 8, state.allocator)
+			if state.matrix_dims == nil {
+				state.error = .Capacity
+				return false
+			}
+		}
+		name, span := row.name, row.span
+		if !row.pending {
+			name, span = col.name, col.span
+		}
+		state.matrix_dims[node.span] = Matrix_Dim_Entry{status = .Pending, name = name, span = span}
+		return true
+	}
+	if row.poisoned || col.poisoned || row.deferred || col.deferred {
+		return true
+	}
+	rows_text, rows, rows_ok := check_matrix_validated(state, row, true, scratch)
+	if state.error != .None {
+		return false
+	}
+	cols_text, cols, cols_ok := check_matrix_validated(state, col, false, scratch)
+	if state.error != .None {
+		return false
+	}
+	if !rows_ok || !cols_ok {
+		return check_matrix_elem(state, nodes, elem_id, node.span, col.span, 0, 0, scratch, false)
+	}
+	cacheable := true
+	if rows * cols > semantic.MATRIX_CELL_LIMIT {
+		cap_found, cap_error := semantic.check_matrix_cap(rows_text, cols_text, rows, cols, node.span, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if cap_error == .Exhausted {
+			state.error = .Capacity
+			return false
+		}
+		if !check_drain(state, cap_found) {
+			return false
+		}
+		if cap_error != .None || cap_found > 0 {
+			cacheable = false
+		}
+	}
+	return check_matrix_elem(state, nodes, elem_id, node.span, col.span, rows, cols, scratch, cacheable)
+}
+
+// Validates one evaluated clean dimension through the semantic
+// count checker, draining its findings. Answers the count with
+// true, or zero with false when the dimension failed.
+@(private="package")
+check_matrix_validated :: proc(state: ^Check_State, value: Matrix_Dim_Value, is_row: bool, scratch: mem.Allocator) -> (text: string, count: u64, ok: bool) {
+	text = ""
+	if value.operand.constant != 0 {
+		info, info_error := semantic.constant_info(state.artifact, value.operand.constant)
+		if info_error != .None {
+			state.error = .Artifact_Failure
+			return "", 0, false
+		}
+		if info.kind == .Integer {
+			text = value.folded
+		} else if info.kind == .Rational {
+			whole := len(value.folded) > 0
+			for i in 0..<len(value.folded) {
+				if value.folded[i] == '/' {
+					whole = false
+					break
+				}
+			}
+			if whole {
+				text = value.folded
+			}
+		}
+	}
+	got := ""
+	if value.operand.constant == 0 {
+		got = value.spelling
+	}
+	made, found, count_error := semantic.check_matrix_count(text, value.span, is_row, got, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	if count_error == .Exhausted {
+		state.error = .Capacity
+		return "", 0, false
+	}
+	if !check_drain(state, found) {
+		return "", 0, false
+	}
+	if count_error != .None {
+		return "", 0, false
+	}
+	return text, made, true
+}
+
+// Resolves one matrix element type, checks its domain, and mints
+// the validated shape into the dimension cache when the caller
+// validated the dimensions. Undeclared elements replay through the
+// ordinary protocol, caching the pending dependency only when the
+// dimensions validated; anything else failing keeps the unchecked
+// path. Answers false only on tool failure.
+@(private="package")
+check_matrix_elem :: proc(state: ^Check_State, nodes: []syntax.Node, elem_id: syntax.Node_ID, matrix_span, col_span: source.Span, rows, cols: u64, scratch: mem.Allocator, cache_valid: bool) -> bool {
+	local := Resolver{artifact = state.artifact, scope = state.scope, text = state.text, nodes = nodes, description = state.description, scratch = scratch}
+	made, spec := resolve_node(&local, elem_id, 0)
+	if local.error == .Undeclared_Name {
+		if cache_valid {
+			if state.matrix_dims == nil {
+				state.matrix_dims = make(Matrix_Dim_Cache, 8, state.allocator)
+				if state.matrix_dims == nil {
+					state.error = .Capacity
+					return false
+				}
+			}
+			state.matrix_dims[matrix_span] = Matrix_Dim_Entry{status = .Pending, name = local.failure_name, span = local.failure_span}
+		}
+		return true
+	}
+	if local.error == .Artifact_Failure {
+		state.error = .Artifact_Failure
+		return false
+	}
+	if local.error != .None || spec != 0 || made == 0 {
+		return true
+	}
+	domain_ok, domain_poly, domain_error := matrix_element_ok(state.artifact, made)
+	if domain_error != .None {
+		state.error = .Artifact_Failure
+		return false
+	}
+	if domain_poly {
+		return true
+	}
+	if !domain_ok {
+		canonical, canonical_error := semantic.type_identity(state.artifact, made)
+		if canonical_error != .None || canonical == 0 {
+			state.error = .Artifact_Failure
+			return false
+		}
+		rendered, rendered_ok := semantic.render_member_type(state.artifact, canonical, state.description, scratch)
+		if !rendered_ok {
+			return true
+		}
+		found, elem_error := semantic.check_matrix_element(state.artifact, made, rendered, col_span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if elem_error == .Exhausted {
+			state.error = .Capacity
+			return false
+		}
+		if !check_drain(state, found) {
+			return false
+		}
+		return true
+	}
+	minted, mint_error := semantic.artifact_matrix(state.artifact, made, rows, cols)
+	if mint_error != .None || minted == 0 {
+		state.error = .Artifact_Failure
+		return false
+	}
+	if !cache_valid {
+		return true
+	}
+	if state.matrix_dims == nil {
+		state.matrix_dims = make(Matrix_Dim_Cache, 8, state.allocator)
+		if state.matrix_dims == nil {
+			state.error = .Capacity
+			return false
+		}
+	}
+	state.matrix_dims[matrix_span] = Matrix_Dim_Entry{status = .Valid, type = minted}
+	return true
+}
+
+// Whether one resolved element type may back a matrix: integers
+// and floats pass through transparent aliases and distinct
+// bindings. Polymorphic elements stay silent for the generic
+// path; everything else fails so the walk reports the domain.
+@(private="package", require_results)
+matrix_element_ok :: proc(artifact: semantic.Artifact, elem: semantic.Type_ID) -> (ok: bool, poly: bool, error: semantic.Error) {
+	current := elem
+	for _ in 0..=8 {
+		info, info_error := semantic.type_info(artifact, current)
+		if info_error != .None {
+			return false, false, info_error
+		}
+		if info.kind == .Poly {
+			return false, true, .None
+		}
+		if info.kind != .Distinct && info.kind != .Alias {
+			return info.kind == .Integer || info.kind == .Float, false, .None
+		}
+		if info.elem_a == 0 {
+			return false, false, .Dangling_Reference
+		}
+		current = info.elem_a
+	}
+	return false, false, .Dangling_Reference
+}
+
+// Resolves one `matrix[R, C]T` type. Walk-validated shapes resolve
+// through the dimension cache so non-decimal dimensions evaluate
+// with diagnostics; pending entries replay the undeclared
+// dependency through the ordinary protocol. Without the cache,
+// decimal dimensions resolve with a validated element domain and
+// anything else keeps the unchecked path.
+@(private="package")
+resolve_matrix_type :: proc(resolver: ^Resolver, id: syntax.Node_ID, node: syntax.Node, depth: int) -> (pattern, spec: semantic.Type_ID) {
+	row, col, elem, parts_ok := matrix_type_parts(resolver.nodes, id)
+	if !parts_ok {
+		return resolve_fail(resolver)
+	}
+	if resolver.matrix_cache != nil {
+		if entry, cached := resolver.matrix_cache[node.span]; cached {
+			if entry.status == .Pending {
+				resolver.error = .Undeclared_Name
+				resolver.failure_name = entry.name
+				resolver.failure_span = entry.span
+				return 0, 0
+			}
+			return entry.type, 0
+		}
+	}
+	row_node, row_ok := resolve_at(resolver.nodes, row)
+	if !row_ok {
+		return resolve_fail(resolver)
+	}
+	row_text, row_text_ok := resolve_text(resolver, row_node)
+	if !row_text_ok {
+		return resolve_fail(resolver)
+	}
+	col_node, col_ok := resolve_at(resolver.nodes, col)
+	if !col_ok {
+		return resolve_fail(resolver)
+	}
+	col_text, col_text_ok := resolve_text(resolver, col_node)
+	if !col_text_ok {
+		return resolve_fail(resolver)
+	}
+	rows, rows_ok := resolve_count(row_text)
+	if !rows_ok || rows == 0 || rows > semantic.MATRIX_DIM_LIMIT {
+		return resolve_fail(resolver)
+	}
+	cols, cols_ok := resolve_count(col_text)
+	if !cols_ok || cols == 0 || cols > semantic.MATRIX_DIM_LIMIT {
+		return resolve_fail(resolver)
+	}
+	if rows * cols > semantic.MATRIX_CELL_LIMIT {
+		return resolve_fail(resolver)
+	}
+	made_elem, elem_spec := resolve_node(resolver, elem, depth + 1)
+	if resolver.error != .None || elem_spec != 0 {
+		if resolver.error == .None {
+			resolver.error = .Unsupported_Shape
+		}
+		return 0, 0
+	}
+	domain_ok, domain_poly, domain_error := matrix_element_ok(resolver.artifact, made_elem)
+	if domain_error != .None || !domain_ok || domain_poly {
+		if domain_error != .None {
+			resolver.error = .Artifact_Failure
+			return 0, 0
+		}
+		return resolve_fail(resolver)
+	}
+	made, made_error := semantic.artifact_matrix(resolver.artifact, made_elem, rows, cols)
+	if made_error != .None || made == 0 {
+		resolver.error = .Artifact_Failure
+		return 0, 0
+	}
+	return made, 0
 }
 
 // Reads one signature parameter or result's names, type, and

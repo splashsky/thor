@@ -798,7 +798,7 @@ body_duplicate_params_report_once :: proc(t: ^testing.T) {
 }
 
 @(test)
-unary_string_operand_poisons :: proc(t: ^testing.T) {
+unary_string_operand_names_value :: proc(t: ^testing.T) {
 	c: check_case
 	result, ok := check_source(t, &c, "package main\nmain :: proc() {\nb := -\"s\"\n_ = b\n}\n")
 	if !ok {
@@ -807,7 +807,9 @@ unary_string_operand_poisons :: proc(t: ^testing.T) {
 	testing.expect_value(t, result.error, Check_Error.None)
 	testing.expect_value(t, result.diagnostics, 1)
 	testing.expect_value(t, c.messages[0].code, "SEM010")
-	testing.expect_value(t, c.messages[0].message, "Operator '-' is only allowed with numeric expressions")
+	testing.expect_value(t, c.messages[0].message, "Operator '-' is not allowed with '\"s\"'")
+	testing.expect_value(t, c.messages[0].primary.start, u64(35))
+	testing.expect_value(t, c.messages[0].primary.end, u64(35))
 }
 
 @(test)
@@ -1158,7 +1160,7 @@ select_missing_field_reports :: proc(t: ^testing.T) {
 	testing.expect_value(t, result.skipped, 0)
 	testing.expect_value(t, result.diagnostics, 1)
 	testing.expect_value(t, c.messages[0].code, "SEM011")
-	testing.expect_value(t, c.messages[0].message, "'s' of type 'the operand type' has no field 'z'")
+	testing.expect_value(t, c.messages[0].message, "'s' of type 'struct {x: int}' has no field 'z'")
 }
 
 @(test)
@@ -1198,6 +1200,47 @@ select_pointer_bases_dereference :: proc(t: ^testing.T) {
 	testing.expect_value(t, result.checked, 2)
 	testing.expect_value(t, result.skipped, 0)
 	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+select_arrow_outside_call_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nVec :: struct{x: int}\nmain :: proc() {\nv: Vec\np := &v\ny := p->x\n_ = y\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM011")
+	testing.expect_value(t, c.messages[0].message, "Illegal use of -> selector shorthand outside of a call")
+	testing.expect_value(t, len(c.messages[0].notes), 1)
+	testing.expect_value(t, c.messages[0].notes[0], "\tSuggestion: Did you mean 'p.x'?")
+	testing.expect_value(t, c.messages[0].primary.start, u64(72))
+	testing.expect_value(t, c.messages[0].primary.end, u64(76))
+}
+
+@(test)
+select_arrow_call_callee_checks_like_dot :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nVec :: struct{x: int, f: proc(^Vec)}\nmain :: proc() {\nv: Vec\np := &v\np->f()\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+select_arrow_call_missing_field_reports :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nVec :: struct{x: int}\nmain :: proc() {\nv: Vec\np := &v\np->nosuch()\n}\n")
+	if !ok {
+		return
+	}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].code, "SEM011")
+	testing.expect_value(t, c.messages[0].message, "'p' of type '^Vec' has no field 'nosuch'")
 }
 
 @(test)
@@ -6474,6 +6517,633 @@ body_typeid_of_clean :: proc(t: ^testing.T) {
 }
 
 @(test)
+body_type_of_clean_and_shadow :: proc(t: ^testing.T) {
+	nested: check_case
+	nested_result, nested_ok := check_source(t, &nested, "package main\nmain :: proc() {\n\tx := 1;\n\tn := size_of(type_of(x));\n\t_ = n;\n}\n")
+	if !nested_ok {
+		return
+	}
+	testing.expect_value(t, nested_result.error, Check_Error.None)
+	testing.expect_value(t, nested_result.diagnostics, 0)
+	typeid_nested: check_case
+	typeid_nested_result, typeid_nested_ok := check_source(t, &typeid_nested, "package main\nmain :: proc() {\n\tx := 1;\n\tt := typeid_of(type_of(x));\n\t_ = t;\n}\n")
+	if !typeid_nested_ok {
+		return
+	}
+	testing.expect_value(t, typeid_nested_result.error, Check_Error.None)
+	testing.expect_value(t, typeid_nested_result.diagnostics, 0)
+	shadow: check_case
+	shadow_result, shadow_ok := check_source(t, &shadow, "package main\ntype_of :: proc(x: int) -> int {\n\treturn x;\n}\nmain :: proc() {\n\ty := type_of(1);\n\t_ = y;\n}\n")
+	if !shadow_ok {
+		return
+	}
+	testing.expect_value(t, shadow_result.error, Check_Error.None)
+	testing.expect_value(t, shadow_result.diagnostics, 0)
+}
+
+@(test)
+body_type_of_operand_rejects :: proc(t: ^testing.T) {
+	untyped: check_case
+	untyped_result, untyped_ok := check_source(t, &untyped, "package main\nmain :: proc() {\n\tt := type_of(1);\n\t_ = t;\n}\n")
+	if !untyped_ok {
+		return
+	}
+	testing.expect_value(t, untyped_result.error, Check_Error.None)
+	testing.expect_value(t, untyped_result.diagnostics, 1)
+	testing.expect_value(t, untyped.messages[0].code, "SEM013")
+	testing.expect_value(t, untyped.messages[0].message, "'type_of' of untyped integer cannot be determined")
+	testing.expect_value(t, untyped.messages[0].primary.start, u64(44))
+	testing.expect_value(t, untyped.messages[0].primary.end, u64(45))
+	nil_value: check_case
+	nil_result, nil_ok := check_source(t, &nil_value, "package main\nmain :: proc() {\n\tt := type_of(nil);\n\t_ = t;\n}\n")
+	if !nil_ok {
+		return
+	}
+	testing.expect_value(t, nil_result.error, Check_Error.None)
+	testing.expect_value(t, nil_result.diagnostics, 1)
+	testing.expect_value(t, nil_value.messages[0].message, "'type_of' of untyped nil cannot be determined")
+	testing.expect_value(t, nil_value.messages[0].primary.start, u64(44))
+	testing.expect_value(t, nil_value.messages[0].primary.end, u64(47))
+	rune_value: check_case
+	rune_result, rune_ok := check_source(t, &rune_value, "package main\nmain :: proc() {\n\tt := type_of('a');\n\t_ = t;\n}\n")
+	if !rune_ok {
+		return
+	}
+	testing.expect_value(t, rune_result.error, Check_Error.None)
+	testing.expect_value(t, rune_result.diagnostics, 1)
+	testing.expect_value(t, rune_value.messages[0].message, "'type_of' of untyped rune cannot be determined")
+	testing.expect_value(t, rune_value.messages[0].primary.start, u64(44))
+	testing.expect_value(t, rune_value.messages[0].primary.end, u64(47))
+	type_operand: check_case
+	type_result, type_ok := check_source(t, &type_operand, "package main\nmain :: proc() {\n\tt := type_of(int);\n\t_ = t;\n}\n")
+	if !type_ok {
+		return
+	}
+	testing.expect_value(t, type_result.error, Check_Error.None)
+	testing.expect_value(t, type_result.diagnostics, 2)
+	testing.expect_value(t, type_operand.messages[0].message, "Cannot assign a type 'int' to variable 't'")
+	testing.expect_value(t, type_operand.messages[0].primary.start, u64(36))
+	testing.expect_value(t, type_operand.messages[0].primary.end, u64(48))
+	testing.expect_value(t, type_operand.messages[1].message, "'int' is not an expression but a type")
+	testing.expect_value(t, type_operand.messages[1].primary.start, u64(44))
+	testing.expect_value(t, type_operand.messages[1].primary.end, u64(47))
+}
+
+@(test)
+body_type_of_arity_rejects :: proc(t: ^testing.T) {
+	none: check_case
+	none_result, none_ok := check_source(t, &none, "package main\nmain :: proc() {\n\tt := type_of();\n\t_ = t;\n}\n")
+	if !none_ok {
+		return
+	}
+	testing.expect_value(t, none_result.error, Check_Error.None)
+	testing.expect_value(t, none_result.diagnostics, 1)
+	testing.expect_value(t, none.messages[0].code, "SEM013")
+	testing.expect_value(t, none.messages[0].message, "Too few arguments for 'type_of', expected 1, got 0")
+	testing.expect_value(t, none.messages[0].primary.start, u64(44))
+	testing.expect_value(t, none.messages[0].primary.end, u64(44))
+	named: check_case
+	named_result, named_ok := check_source(t, &named, "package main\nmain :: proc() {\n\tx := 1;\n\tt := type_of(value = x);\n\t_ = t;\n}\n")
+	if !named_ok {
+		return
+	}
+	testing.expect_value(t, named_result.error, Check_Error.None)
+	testing.expect_value(t, named_result.diagnostics, 1)
+	testing.expect_value(t, named.messages[0].message, "'field = value' calling is not allowed on built-in procedures")
+	testing.expect_value(t, named.messages[0].primary.start, u64(45))
+	testing.expect_value(t, named.messages[0].primary.end, u64(63))
+	two: check_case
+	two_result, two_ok := check_source(t, &two, "package main\nmain :: proc() {\n\tx := 1;\n\tt := type_of(x, x);\n\t_ = t;\n}\n")
+	if !two_ok {
+		return
+	}
+	testing.expect_value(t, two_result.error, Check_Error.None)
+	testing.expect_value(t, two_result.diagnostics, 1)
+	testing.expect_value(t, two.messages[0].message, "Too many arguments for 'type_of', expected 1, got 2")
+	testing.expect_value(t, two.messages[0].primary.start, u64(57))
+	testing.expect_value(t, two.messages[0].primary.end, u64(57))
+}
+
+@(test)
+body_min_max_fold_clean :: proc(t: ^testing.T) {
+	fold: check_case
+	fold_result, fold_ok := check_source(t, &fold, "package main\nmain :: proc() {\n\tt := min(3, 1, 2);\n\t_ = t;\n}\n")
+	if !fold_ok {
+		return
+	}
+	testing.expect_value(t, fold_result.error, Check_Error.None)
+	testing.expect_value(t, fold_result.diagnostics, 0)
+	strings: check_case
+	strings_result, strings_ok := check_source(t, &strings, "package main\nmain :: proc() {\n\tt := max(\"a\", \"c\", \"b\");\n\t_ = t;\n}\n")
+	if !strings_ok {
+		return
+	}
+	testing.expect_value(t, strings_result.error, Check_Error.None)
+	testing.expect_value(t, strings_result.diagnostics, 0)
+	clamp: check_case
+	clamp_result, clamp_ok := check_source(t, &clamp, "package main\nmain :: proc() {\n\ta := clamp(5, 1, 10);\n\tb := clamp(0, 1.0, 10);\n\tc := clamp(15, 1, 10.5);\n\t_, _, _ = a, b, c;\n}\n")
+	if !clamp_ok {
+		return
+	}
+	testing.expect_value(t, clamp_result.error, Check_Error.None)
+	testing.expect_value(t, clamp_result.diagnostics, 0)
+	typed: check_case
+	typed_result, typed_ok := check_source(t, &typed, "package main\nmain :: proc() {\n\tx: i32 = 3;\n\ty: i32 = 5;\n\tt := min(x, y, 7);\n\t_ = t;\n}\n")
+	if !typed_ok {
+		return
+	}
+	testing.expect_value(t, typed_result.error, Check_Error.None)
+	testing.expect_value(t, typed_result.diagnostics, 0)
+	runes: check_case
+	runes_result, runes_ok := check_source(t, &runes, "package main\nmain :: proc() {\n\tt := min('b', 'a');\n\t_ = t;\n}\n")
+	if !runes_ok {
+		return
+	}
+	testing.expect_value(t, runes_result.error, Check_Error.None)
+	testing.expect_value(t, runes_result.diagnostics, 0)
+}
+
+@(test)
+body_min_max_typed_clean :: proc(t: ^testing.T) {
+	floats: check_case
+	floats_result, floats_ok := check_source(t, &floats, "package main\nmain :: proc() {\n\ta: f64 = 3;\n\tb: f64 = 5;\n\tt := max(a, b);\n\t_ = t;\n}\n")
+	if !floats_ok {
+		return
+	}
+	testing.expect_value(t, floats_result.error, Check_Error.None)
+	testing.expect_value(t, floats_result.diagnostics, 0)
+	leading: check_case
+	leading_result, leading_ok := check_source(t, &leading, "package main\nmain :: proc() {\n\tb: i64 = 5;\n\tt := min(5, b);\n\t_ = t;\n}\n")
+	if !leading_ok {
+		return
+	}
+	testing.expect_value(t, leading_result.error, Check_Error.None)
+	testing.expect_value(t, leading_result.diagnostics, 0)
+	words: check_case
+	words_result, words_ok := check_source(t, &words, "package main\nmain :: proc() {\n\ts := \"b\";\n\tt := min(s, \"a\");\n\t_ = t;\n}\n")
+	if !words_ok {
+		return
+	}
+	testing.expect_value(t, words_result.error, Check_Error.None)
+	testing.expect_value(t, words_result.diagnostics, 0)
+	enums: check_case
+	enums_result, enums_ok := check_source(t, &enums, "package main\nE :: enum { A, B, C }\nmain :: proc() {\n\tx: E = .A;\n\ty: E = .B;\n\tt := min(x, y);\n\t_ = t;\n}\n")
+	if !enums_ok {
+		return
+	}
+	testing.expect_value(t, enums_result.error, Check_Error.None)
+	testing.expect_value(t, enums_result.diagnostics, 0)
+	nominal: check_case
+	nominal_result, nominal_ok := check_source(t, &nominal, "package main\nD :: distinct int\nmain :: proc() {\n\tx: D = 1;\n\tt := min(x, 1);\n\t_ = t;\n}\n")
+	if !nominal_ok {
+		return
+	}
+	testing.expect_value(t, nominal_result.error, Check_Error.None)
+	testing.expect_value(t, nominal_result.diagnostics, 0)
+}
+
+@(test)
+body_min_max_ordered_rejects :: proc(t: ^testing.T) {
+	bools: check_case
+	bools_result, bools_ok := check_source(t, &bools, "package main\nmain :: proc() {\n\tt := min(true, false);\n\t_ = t;\n}\n")
+	if !bools_ok {
+		return
+	}
+	testing.expect_value(t, bools_result.error, Check_Error.None)
+	testing.expect_value(t, bools_result.diagnostics, 1)
+	testing.expect_value(t, bools.messages[0].code, "SEM009")
+	testing.expect_value(t, bools.messages[0].message, "Expected an ordered numeric type to 'min', got 'untyped bool'")
+	testing.expect_value(t, bools.messages[0].primary.start, u64(36))
+	testing.expect_value(t, bools.messages[0].primary.end, u64(52))
+	trailing: check_case
+	trailing_result, trailing_ok := check_source(t, &trailing, "package main\nmain :: proc() {\n\tt := max(1, true);\n\t_ = t;\n}\n")
+	if !trailing_ok {
+		return
+	}
+	testing.expect_value(t, trailing_result.error, Check_Error.None)
+	testing.expect_value(t, trailing_result.diagnostics, 1)
+	testing.expect_value(t, trailing.messages[0].code, "SEM009")
+	testing.expect_value(t, trailing.messages[0].message, "Expected an ordered numeric type to 'max', got 'untyped bool'")
+	testing.expect_value(t, trailing.messages[0].primary.start, u64(43))
+	testing.expect_value(t, trailing.messages[0].primary.end, u64(47))
+	leading: check_case
+	leading_result, leading_ok := check_source(t, &leading, "package main\nmain :: proc() {\n\tt := max(true, 1);\n\t_ = t;\n}\n")
+	if !leading_ok {
+		return
+	}
+	testing.expect_value(t, leading_result.error, Check_Error.None)
+	testing.expect_value(t, leading_result.diagnostics, 1)
+	testing.expect_value(t, leading.messages[0].code, "SEM009")
+	testing.expect_value(t, leading.messages[0].message, "Expected an ordered numeric type to 'max', got 'untyped bool'")
+	testing.expect_value(t, leading.messages[0].primary.start, u64(36))
+	testing.expect_value(t, leading.messages[0].primary.end, u64(48))
+	bounded: check_case
+	bounded_result, bounded_ok := check_source(t, &bounded, "package main\nmain :: proc() {\n\tt := clamp(1, true, 2);\n\t_ = t;\n}\n")
+	if !bounded_ok {
+		return
+	}
+	testing.expect_value(t, bounded_result.error, Check_Error.None)
+	testing.expect_value(t, bounded_result.diagnostics, 1)
+	testing.expect_value(t, bounded.messages[0].code, "SEM009")
+	testing.expect_value(t, bounded.messages[0].message, "Expected an ordered numeric or string type to 'clamp', got 'untyped bool'")
+	testing.expect_value(t, bounded.messages[0].primary.start, u64(36))
+	testing.expect_value(t, bounded.messages[0].primary.end, u64(53))
+	pointer: check_case
+	pointer_result, pointer_ok := check_source(t, &pointer, "package main\nmain :: proc() {\n\ta := 3;\n\tp := &a;\n\tt := min(p, 1);\n\t_ = t;\n}\n")
+	if !pointer_ok {
+		return
+	}
+	testing.expect_value(t, pointer_result.error, Check_Error.None)
+	testing.expect_value(t, pointer_result.diagnostics, 1)
+	testing.expect_value(t, pointer.messages[0].code, "SEM009")
+	testing.expect_value(t, pointer.messages[0].message, "Expected an ordered numeric type to 'min', got '^int'")
+	testing.expect_value(t, pointer.messages[0].primary.start, u64(55))
+	testing.expect_value(t, pointer.messages[0].primary.end, u64(64))
+}
+
+@(test)
+body_min_max_mismatch_rejects :: proc(t: ^testing.T) {
+	narrow: check_case
+	narrow_result, narrow_ok := check_source(t, &narrow, "package main\nmain :: proc() {\n\ta: i32 = 1;\n\tb: i64 = 2;\n\tt := min(a, b);\n\t_ = t;\n}\n")
+	if !narrow_ok {
+		return
+	}
+	testing.expect_value(t, narrow_result.error, Check_Error.None)
+	testing.expect_value(t, narrow_result.diagnostics, 1)
+	testing.expect_value(t, narrow.messages[0].code, "SEM009")
+	testing.expect_value(t, narrow.messages[0].message, "Mismatched types to 'min', 'i32' vs 'i64'")
+	testing.expect_value(t, narrow.messages[0].primary.start, u64(66))
+	testing.expect_value(t, narrow.messages[0].primary.end, u64(67))
+	sized: check_case
+	sized_result, sized_ok := check_source(t, &sized, "package main\nmain :: proc() {\n\ta := 5;\n\tb: i64 = 7;\n\tt := min(a, b);\n\t_ = t;\n}\n")
+	if !sized_ok {
+		return
+	}
+	testing.expect_value(t, sized_result.error, Check_Error.None)
+	testing.expect_value(t, sized_result.diagnostics, 1)
+	testing.expect_value(t, sized.messages[0].code, "SEM009")
+	testing.expect_value(t, sized.messages[0].message, "Mismatched types to 'min', 'int' vs 'i64'")
+	testing.expect_value(t, sized.messages[0].primary.start, u64(62))
+	testing.expect_value(t, sized.messages[0].primary.end, u64(63))
+	third: check_case
+	third_result, third_ok := check_source(t, &third, "package main\nmain :: proc() {\n\ta: i32 = 1;\n\tb: i32 = 2;\n\tc: i64 = 3;\n\tt := min(a, b, c);\n\t_ = t;\n}\n")
+	if !third_ok {
+		return
+	}
+	testing.expect_value(t, third_result.error, Check_Error.None)
+	testing.expect_value(t, third_result.diagnostics, 1)
+	testing.expect_value(t, third.messages[0].code, "SEM009")
+	testing.expect_value(t, third.messages[0].message, "Mismatched types to 'min', 'i32' vs 'i64'")
+	testing.expect_value(t, third.messages[0].primary.start, u64(82))
+	testing.expect_value(t, third.messages[0].primary.end, u64(83))
+	flipped: check_case
+	flipped_result, flipped_ok := check_source(t, &flipped, "package main\nmain :: proc() {\n\ta: i32 = 1;\n\tb: i64 = 2;\n\tt := max(b, a);\n\t_ = t;\n}\n")
+	if !flipped_ok {
+		return
+	}
+	testing.expect_value(t, flipped_result.error, Check_Error.None)
+	testing.expect_value(t, flipped_result.diagnostics, 1)
+	testing.expect_value(t, flipped.messages[0].code, "SEM009")
+	testing.expect_value(t, flipped.messages[0].message, "Mismatched types to 'max', 'i64' vs 'i32'")
+	testing.expect_value(t, flipped.messages[0].primary.start, u64(66))
+	testing.expect_value(t, flipped.messages[0].primary.end, u64(67))
+}
+
+@(test)
+body_min_max_arity_rejects :: proc(t: ^testing.T) {
+	none: check_case
+	none_result, none_ok := check_source(t, &none, "package main\nmain :: proc() {\n\tt := min();\n\t_ = t;\n}\n")
+	if !none_ok {
+		return
+	}
+	testing.expect_value(t, none_result.error, Check_Error.None)
+	testing.expect_value(t, none_result.diagnostics, 1)
+	testing.expect_value(t, none.messages[0].code, "SEM013")
+	testing.expect_value(t, none.messages[0].message, "Too few arguments for 'min', expected 1, got 0")
+	testing.expect_value(t, none.messages[0].primary.start, u64(40))
+	testing.expect_value(t, none.messages[0].primary.end, u64(40))
+	single: check_case
+	single_result, single_ok := check_source(t, &single, "package main\nmain :: proc() {\n\tt := min(1);\n\t_ = t;\n}\n")
+	if !single_ok {
+		return
+	}
+	testing.expect_value(t, single_result.error, Check_Error.None)
+	testing.expect_value(t, single_result.diagnostics, 1)
+	testing.expect_value(t, single.messages[0].code, "SEM013")
+	testing.expect_value(t, single.messages[0].message, "Too few arguments for 'min', two or more are required")
+	testing.expect_value(t, single.messages[0].primary.start, u64(36))
+	testing.expect_value(t, single.messages[0].primary.end, u64(42))
+	short: check_case
+	short_result, short_ok := check_source(t, &short, "package main\nmain :: proc() {\n\tt := clamp(1, 2);\n\t_ = t;\n}\n")
+	if !short_ok {
+		return
+	}
+	testing.expect_value(t, short_result.error, Check_Error.None)
+	testing.expect_value(t, short_result.diagnostics, 1)
+	testing.expect_value(t, short.messages[0].code, "SEM013")
+	testing.expect_value(t, short.messages[0].message, "Too few arguments for 'clamp', expected 3, got 2")
+	testing.expect_value(t, short.messages[0].primary.start, u64(46))
+	testing.expect_value(t, short.messages[0].primary.end, u64(46))
+	abs_none: check_case
+	abs_none_result, abs_none_ok := check_source(t, &abs_none, "package main\nmain :: proc() {\n\tt := abs();\n\t_ = t;\n}\n")
+	if !abs_none_ok {
+		return
+	}
+	testing.expect_value(t, abs_none_result.error, Check_Error.None)
+	testing.expect_value(t, abs_none_result.diagnostics, 1)
+	testing.expect_value(t, abs_none.messages[0].code, "SEM013")
+	testing.expect_value(t, abs_none.messages[0].message, "Too few arguments for 'abs', expected 1, got 0")
+	testing.expect_value(t, abs_none.messages[0].primary.start, u64(40))
+	testing.expect_value(t, abs_none.messages[0].primary.end, u64(40))
+	abs_many: check_case
+	abs_many_result, abs_many_ok := check_source(t, &abs_many, "package main\nmain :: proc() {\n\tt := abs(1, 2);\n\t_ = t;\n}\n")
+	if !abs_many_ok {
+		return
+	}
+	testing.expect_value(t, abs_many_result.error, Check_Error.None)
+	testing.expect_value(t, abs_many_result.diagnostics, 1)
+	testing.expect_value(t, abs_many.messages[0].code, "SEM013")
+	testing.expect_value(t, abs_many.messages[0].message, "Too many arguments for 'abs', expected 1, got 2")
+	testing.expect_value(t, abs_many.messages[0].primary.start, u64(44))
+	testing.expect_value(t, abs_many.messages[0].primary.end, u64(44))
+}
+
+@(test)
+body_min_max_named_arity_rejects :: proc(t: ^testing.T) {
+	max_single: check_case
+	max_single_result, max_single_ok := check_source(t, &max_single, "package main\nmain :: proc() {\n\tt := max(1);\n\t_ = t;\n}\n")
+	if !max_single_ok {
+		return
+	}
+	testing.expect_value(t, max_single_result.error, Check_Error.None)
+	testing.expect_value(t, max_single_result.diagnostics, 1)
+	testing.expect_value(t, max_single.messages[0].code, "SEM013")
+	testing.expect_value(t, max_single.messages[0].message, "Too few arguments for 'max', two or more are required")
+	testing.expect_value(t, max_single.messages[0].primary.start, u64(36))
+	testing.expect_value(t, max_single.messages[0].primary.end, u64(42))
+	clamp_none: check_case
+	clamp_none_result, clamp_none_ok := check_source(t, &clamp_none, "package main\nmain :: proc() {\n\tt := clamp();\n\t_ = t;\n}\n")
+	if !clamp_none_ok {
+		return
+	}
+	testing.expect_value(t, clamp_none_result.error, Check_Error.None)
+	testing.expect_value(t, clamp_none_result.diagnostics, 1)
+	testing.expect_value(t, clamp_none.messages[0].code, "SEM013")
+	testing.expect_value(t, clamp_none.messages[0].message, "Too few arguments for 'clamp', expected 3, got 0")
+	testing.expect_value(t, clamp_none.messages[0].primary.start, u64(42))
+	testing.expect_value(t, clamp_none.messages[0].primary.end, u64(42))
+	named: check_case
+	named_result, named_ok := check_source(t, &named, "package main\nmain :: proc() {\n\tt := min(x = 1, y = 2);\n\t_ = t;\n}\n")
+	if !named_ok {
+		return
+	}
+	testing.expect_value(t, named_result.error, Check_Error.None)
+	testing.expect_value(t, named_result.diagnostics, 1)
+	testing.expect_value(t, named.messages[0].code, "SEM013")
+	testing.expect_value(t, named.messages[0].message, "'field = value' calling is not allowed on built-in procedures")
+	testing.expect_value(t, named.messages[0].primary.start, u64(36))
+	testing.expect_value(t, named.messages[0].primary.end, u64(53))
+	single_named: check_case
+	single_named_result, single_named_ok := check_source(t, &single_named, "package main\nmain :: proc() {\n\tt := min(x = 1);\n\t_ = t;\n}\n")
+	if !single_named_ok {
+		return
+	}
+	testing.expect_value(t, single_named_result.error, Check_Error.None)
+	testing.expect_value(t, single_named_result.diagnostics, 1)
+	testing.expect_value(t, single_named.messages[0].code, "SEM013")
+	testing.expect_value(t, single_named.messages[0].message, "'field = value' calling is not allowed on built-in procedures")
+	testing.expect_value(t, single_named.messages[0].primary.start, u64(36))
+	testing.expect_value(t, single_named.messages[0].primary.end, u64(46))
+	mixed: check_case
+	mixed_result, mixed_ok := check_source(t, &mixed, "package main\nmain :: proc() {\n\tt := max(1, y = 2);\n\t_ = t;\n}\n")
+	if !mixed_ok {
+		return
+	}
+	testing.expect_value(t, mixed_result.error, Check_Error.None)
+	testing.expect_value(t, mixed_result.diagnostics, 1)
+	testing.expect_value(t, mixed.messages[0].code, "SEM013")
+	testing.expect_value(t, mixed.messages[0].message, "Mixture of 'field = value' and value elements in a builtin call is not allowed")
+	testing.expect_value(t, mixed.messages[0].primary.start, u64(43))
+	testing.expect_value(t, mixed.messages[0].primary.end, u64(48))
+}
+
+@(test)
+body_min_max_convert_rejects :: proc(t: ^testing.T) {
+	fraction: check_case
+	fraction_result, fraction_ok := check_source(t, &fraction, "package main\nmain :: proc() {\n\ta := 5;\n\ty: int = min(2.5, a);\n}\n")
+	if !fraction_ok {
+		return
+	}
+	testing.expect_value(t, fraction_result.error, Check_Error.None)
+	testing.expect_value(t, fraction_result.diagnostics, 1)
+	testing.expect_value(t, fraction.messages[0].code, "SEM009")
+	testing.expect_value(t, fraction.messages[0].message, "'2.5' truncated to 'int', got 5.0/2")
+	testing.expect_value(t, fraction.messages[0].primary.start, u64(53))
+	testing.expect_value(t, fraction.messages[0].primary.end, u64(56))
+	wide: check_case
+	wide_result, wide_ok := check_source(t, &wide, "package main\nmain :: proc() {\n\tv: i8 = 1;\n\tt := min(v, 300);\n\t_ = t;\n}\n")
+	if !wide_ok {
+		return
+	}
+	testing.expect_value(t, wide_result.error, Check_Error.None)
+	testing.expect_value(t, wide_result.diagnostics, 1)
+	testing.expect_value(t, wide.messages[0].code, "SEM009")
+	testing.expect_value(t, wide.messages[0].message, "Cannot convert numeric value '300' from '300' to 'i8' from 'untyped integer'")
+	testing.expect_value(t, wide.messages[0].notes[0], "\tThe maximum value that can be represented by 'i8' is '127'")
+	testing.expect_value(t, wide.messages[0].primary.start, u64(55))
+	testing.expect_value(t, wide.messages[0].primary.end, u64(58))
+	words: check_case
+	words_result, words_ok := check_source(t, &words, "package main\nmain :: proc() {\n\ta := 3;\n\tt := min(a, \"s\");\n\t_ = t;\n}\n")
+	if !words_ok {
+		return
+	}
+	testing.expect_value(t, words_result.error, Check_Error.None)
+	testing.expect_value(t, words_result.diagnostics, 1)
+	testing.expect_value(t, words.messages[0].code, "SEM009")
+	testing.expect_value(t, words.messages[0].message, "Cannot convert '\"s\"' to 'int' from 'untyped string', got \"s\"")
+	testing.expect_value(t, words.messages[0].primary.start, u64(52))
+	testing.expect_value(t, words.messages[0].primary.end, u64(55))
+	goal_words: check_case
+	goal_words_result, goal_words_ok := check_source(t, &goal_words, "package main\nmain :: proc() {\n\tsv := \"s\";\n\tt := min(sv, 5);\n\t_ = t;\n}\n")
+	if !goal_words_ok {
+		return
+	}
+	testing.expect_value(t, goal_words_result.error, Check_Error.None)
+	testing.expect_value(t, goal_words_result.diagnostics, 1)
+	testing.expect_value(t, goal_words.messages[0].code, "SEM009")
+	testing.expect_value(t, goal_words.messages[0].message, "Cannot convert '5' to 'string' from 'untyped integer', got 5")
+	testing.expect_value(t, goal_words.messages[0].primary.start, u64(56))
+	testing.expect_value(t, goal_words.messages[0].primary.end, u64(57))
+	variants: check_case
+	variants_result, variants_ok := check_source(t, &variants, "package main\nE :: enum { A, B, C }\nmain :: proc() {\n\tx: E = .A;\n\tt := min(x, 1);\n\t_ = t;\n}\n")
+	if !variants_ok {
+		return
+	}
+	testing.expect_value(t, variants_result.error, Check_Error.None)
+	testing.expect_value(t, variants_result.diagnostics, 1)
+	testing.expect_value(t, variants.messages[0].code, "SEM009")
+	testing.expect_value(t, variants.messages[0].message, "Cannot convert untyped value '1' to 'E' from 'untyped integer'")
+	testing.expect_value(t, variants.messages[0].primary.start, u64(77))
+	testing.expect_value(t, variants.messages[0].primary.end, u64(78))
+}
+
+@(test)
+body_min_max_invalid_operands :: proc(t: ^testing.T) {
+	zero: check_case
+	zero_result, zero_ok := check_source(t, &zero, "package main\nE :: enum { A, B, C }\nmain :: proc() {\n\tx: E = .A;\n\tt := min(x, 0);\n\t_ = t;\n}\n")
+	if !zero_ok {
+		return
+	}
+	testing.expect_value(t, zero_result.error, Check_Error.None)
+	testing.expect_value(t, zero_result.diagnostics, 1)
+	testing.expect_value(t, zero.messages[0].code, "SEM009")
+	testing.expect_value(t, zero.messages[0].message, "Cannot convert untyped value '0' to 'E' from 'untyped integer' - Did you want 'nil'?")
+	testing.expect_value(t, zero.messages[0].primary.start, u64(77))
+	testing.expect_value(t, zero.messages[0].primary.end, u64(78))
+	leading: check_case
+	leading_result, leading_ok := check_source(t, &leading, "package main\nmain :: proc() {\n\tt := min(undefined_var, true);\n\t_ = t;\n}\n")
+	if !leading_ok {
+		return
+	}
+	testing.expect_value(t, leading_result.error, Check_Error.None)
+	testing.expect_value(t, leading_result.diagnostics, 2)
+	testing.expect_value(t, leading.messages[0].code, "SEM009")
+	testing.expect_value(t, leading.messages[0].message, "Expected an ordered numeric type to 'min', got 'invalid type'")
+	testing.expect_value(t, leading.messages[0].primary.start, u64(36))
+	testing.expect_value(t, leading.messages[0].primary.end, u64(60))
+	testing.expect_value(t, leading.messages[1].message, "Undeclared name: undefined_var")
+	testing.expect_value(t, leading.messages[1].primary.start, u64(40))
+	testing.expect_value(t, leading.messages[1].primary.end, u64(53))
+	trailing: check_case
+	trailing_result, trailing_ok := check_source(t, &trailing, "package main\nmain :: proc() {\n\tt := min(1, undefined_var);\n\t_ = t;\n}\n")
+	if !trailing_ok {
+		return
+	}
+	testing.expect_value(t, trailing_result.error, Check_Error.None)
+	testing.expect_value(t, trailing_result.diagnostics, 1)
+	testing.expect_value(t, trailing.messages[0].message, "Undeclared name: undefined_var")
+	testing.expect_value(t, trailing.messages[0].primary.start, u64(43))
+	testing.expect_value(t, trailing.messages[0].primary.end, u64(56))
+	bounded: check_case
+	bounded_result, bounded_ok := check_source(t, &bounded, "package main\nmain :: proc() {\n\tt := clamp(undefined_var, 1, 2);\n\t_ = t;\n}\n")
+	if !bounded_ok {
+		return
+	}
+	testing.expect_value(t, bounded_result.error, Check_Error.None)
+	testing.expect_value(t, bounded_result.diagnostics, 2)
+	testing.expect_value(t, bounded.messages[0].code, "SEM009")
+	testing.expect_value(t, bounded.messages[0].message, "Expected an ordered numeric or string type to 'clamp', got 'invalid type'")
+	testing.expect_value(t, bounded.messages[0].primary.start, u64(36))
+	testing.expect_value(t, bounded.messages[0].primary.end, u64(62))
+	testing.expect_value(t, bounded.messages[1].message, "Undeclared name: undefined_var")
+	testing.expect_value(t, bounded.messages[1].primary.start, u64(42))
+	testing.expect_value(t, bounded.messages[1].primary.end, u64(55))
+	sandwich: check_case
+	sandwich_result, sandwich_ok := check_source(t, &sandwich, "package main\nmain :: proc() {\n\tv: i8 = 1;\n\tt := min(v, 300, undefined_var);\n\t_ = t;\n}\n")
+	if !sandwich_ok {
+		return
+	}
+	testing.expect_value(t, sandwich_result.error, Check_Error.None)
+	testing.expect_value(t, sandwich_result.diagnostics, 1)
+	testing.expect_value(t, sandwich.messages[0].message, "Undeclared name: undefined_var")
+}
+
+@(test)
+body_abs_fold_clean :: proc(t: ^testing.T) {
+	negative: check_case
+	negative_result, negative_ok := check_source(t, &negative, "package main\nmain :: proc() {\n\ty: uint = abs(-5);\n}\n")
+	if !negative_ok {
+		return
+	}
+	testing.expect_value(t, negative_result.error, Check_Error.None)
+	testing.expect_value(t, negative_result.diagnostics, 0)
+	fraction: check_case
+	fraction_result, fraction_ok := check_source(t, &fraction, "package main\nmain :: proc() {\n\ty: f64 = abs(-5.5);\n}\n")
+	if !fraction_ok {
+		return
+	}
+	testing.expect_value(t, fraction_result.error, Check_Error.None)
+	testing.expect_value(t, fraction_result.diagnostics, 0)
+	variable: check_case
+	variable_result, variable_ok := check_source(t, &variable, "package main\nmain :: proc() {\n\tn := -5;\n\ty: int = abs(n);\n\t_ = y;\n}\n")
+	if !variable_ok {
+		return
+	}
+	testing.expect_value(t, variable_result.error, Check_Error.None)
+	testing.expect_value(t, variable_result.diagnostics, 0)
+	rune_value: check_case
+	rune_result, rune_ok := check_source(t, &rune_value, "package main\nmain :: proc() {\n\ty: int = abs('a');\n}\n")
+	if !rune_ok {
+		return
+	}
+	testing.expect_value(t, rune_result.error, Check_Error.None)
+	testing.expect_value(t, rune_result.diagnostics, 0)
+	narrow: check_case
+	narrow_result, narrow_ok := check_source(t, &narrow, "package main\nmain :: proc() {\n\ta: i32 = -5;\n\tt := abs(a);\n\t_ = t;\n}\n")
+	if !narrow_ok {
+		return
+	}
+	testing.expect_value(t, narrow_result.error, Check_Error.None)
+	testing.expect_value(t, narrow_result.diagnostics, 0)
+}
+
+@(test)
+body_abs_rejects :: proc(t: ^testing.T) {
+	truth: check_case
+	truth_result, truth_ok := check_source(t, &truth, "package main\nmain :: proc() {\n\tt := abs(true);\n}\n")
+	if !truth_ok {
+		return
+	}
+	testing.expect_value(t, truth_result.error, Check_Error.None)
+	testing.expect_value(t, truth_result.diagnostics, 1)
+	testing.expect_value(t, truth.messages[0].code, "SEM009")
+	testing.expect_value(t, truth.messages[0].message, "Expected a numeric type to 'abs', got 'untyped bool'")
+	testing.expect_value(t, truth.messages[0].primary.start, u64(36))
+	testing.expect_value(t, truth.messages[0].primary.end, u64(45))
+	overflow: check_case
+	overflow_result, overflow_ok := check_source(t, &overflow, "package main\nX : i8 : -128\nmain :: proc() {\n\tt := abs(X);\n\t_ = t;\n}\n")
+	if !overflow_ok {
+		return
+	}
+	testing.expect_value(t, overflow_result.error, Check_Error.None)
+	testing.expect_value(t, overflow_result.diagnostics, 1)
+	testing.expect_value(t, overflow.messages[0].code, "SEM009")
+	testing.expect_value(t, overflow.messages[0].message, "Numeric value '128' from 'abs(X)' cannot be represented by 'i8'")
+	testing.expect_value(t, overflow.messages[0].notes[0], "\tThe maximum value that can be represented by 'i8' is '127'")
+	testing.expect_value(t, overflow.messages[0].primary.start, u64(50))
+	testing.expect_value(t, overflow.messages[0].primary.end, u64(56))
+	pointer: check_case
+	pointer_result, pointer_ok := check_source(t, &pointer, "package main\nmain :: proc() {\n\ta := 3;\n\tp := &a;\n\tt := abs(p);\n\t_ = t;\n}\n")
+	if !pointer_ok {
+		return
+	}
+	testing.expect_value(t, pointer_result.error, Check_Error.None)
+	testing.expect_value(t, pointer_result.diagnostics, 1)
+	testing.expect_value(t, pointer.messages[0].code, "SEM009")
+	testing.expect_value(t, pointer.messages[0].message, "Expected a numeric type to 'abs', got '^int'")
+	testing.expect_value(t, pointer.messages[0].primary.start, u64(55))
+	testing.expect_value(t, pointer.messages[0].primary.end, u64(61))
+	words: check_case
+	words_result, words_ok := check_source(t, &words, "package main\nmain :: proc() {\n\tt := abs(\"s\");\n}\n")
+	if !words_ok {
+		return
+	}
+	testing.expect_value(t, words_result.error, Check_Error.None)
+	testing.expect_value(t, words_result.diagnostics, 1)
+	testing.expect_value(t, words.messages[0].code, "SEM009")
+	testing.expect_value(t, words.messages[0].message, "Expected a numeric type to 'abs', got 'untyped string'")
+	testing.expect_value(t, words.messages[0].primary.start, u64(36))
+	testing.expect_value(t, words.messages[0].primary.end, u64(44))
+	variants: check_case
+	variants_result, variants_ok := check_source(t, &variants, "package main\nE :: enum { A, B, C }\nmain :: proc() {\n\tt := abs(E.A);\n\t_ = t;\n}\n")
+	if !variants_ok {
+		return
+	}
+	testing.expect_value(t, variants_result.error, Check_Error.None)
+	testing.expect_value(t, variants_result.diagnostics, 0)
+}
+
+@(test)
 body_typeid_of_rejects :: proc(t: ^testing.T) {
 	valued: check_case
 	valued_result, valued_ok := check_source(t, &valued, "package main\nmain :: proc() {\n\tx: int\n\tt := typeid_of(x);\n\t_ = t;\n}\n")
@@ -6647,6 +7317,125 @@ body_assertion_arity :: proc(t: ^testing.T) {
 	testing.expect_value(t, unreach.messages[1].message, "Too many arguments for 'unreachable', expected 0, got 1")
 	testing.expect_value(t, unreach.messages[1].primary.start, u64(44))
 	testing.expect_value(t, unreach.messages[1].primary.end, u64(44))
+}
+
+@(test)
+body_ensure_clean_arity_and_shadow :: proc(t: ^testing.T) {
+	one: check_case
+	one_result, one_ok := check_source(t, &one, "package main\nmain :: proc() {\n\tensure(true);\n}\n")
+	if !one_ok {
+		return
+	}
+	testing.expect_value(t, one_result.error, Check_Error.None)
+	testing.expect_value(t, one_result.diagnostics, 0)
+	named: check_case
+	named_result, named_ok := check_source(t, &named, "package main\nmain :: proc() {\n\tensure(condition = true, message = \"m\");\n}\n")
+	if !named_ok {
+		return
+	}
+	testing.expect_value(t, named_result.error, Check_Error.None)
+	testing.expect_value(t, named_result.diagnostics, 0)
+	shadow: check_case
+	shadow_result, shadow_ok := check_source(t, &shadow, "package main\nensure :: proc(b: bool) {\n\t_ = b;\n}\nmain :: proc() {\n\tensure(true);\n}\n")
+	if !shadow_ok {
+		return
+	}
+	testing.expect_value(t, shadow_result.error, Check_Error.None)
+	testing.expect_value(t, shadow_result.diagnostics, 0)
+	missing: check_case
+	missing_result, missing_ok := check_source(t, &missing, "package main\nmain :: proc() {\n\tensure();\n}\n")
+	if !missing_ok {
+		return
+	}
+	testing.expect_value(t, missing_result.error, Check_Error.None)
+	testing.expect_value(t, missing_result.diagnostics, 1)
+	testing.expect_value(t, missing.messages[0].code, "SEM015")
+	testing.expect_value(t, missing.messages[0].message, "Parameter 'condition' of type 'bool' is missing in procedure call")
+	testing.expect_value(t, missing.messages[0].primary.start, u64(31))
+	testing.expect_value(t, missing.messages[0].primary.end, u64(39))
+	many: check_case
+	many_result, many_ok := check_source(t, &many, "package main\nmain :: proc() {\n\tensure(true, \"a\", \"b\", \"c\", \"d\");\n}\n")
+	if !many_ok {
+		return
+	}
+	testing.expect_value(t, many_result.error, Check_Error.None)
+	testing.expect_value(t, many_result.diagnostics, 1)
+	testing.expect_value(t, many.messages[0].code, "SEM015")
+	testing.expect_value(t, many.messages[0].message, "Too many arguments for 'ensure', expected 1..=3 arguments, got 5")
+	testing.expect_value(t, many.messages[0].primary.start, u64(31))
+	testing.expect_value(t, many.messages[0].primary.end, u64(63))
+}
+
+@(test)
+body_ensure_completion_and_value :: proc(t: ^testing.T) {
+	// `ensure` never diverges: following statements stay clean.
+	soft: check_case
+	soft_result, soft_ok := check_source(t, &soft, "package main\nfoo :: proc() -> int {\n\tensure(false);\n\treturn 1;\n}\nmain :: proc() {\n\t_ = foo();\n}\n")
+	if !soft_ok {
+		return
+	}
+	testing.expect_value(t, soft_result.error, Check_Error.None)
+	testing.expect_value(t, soft_result.diagnostics, 0)
+	valued: check_case
+	valued_result, valued_ok := check_source(t, &valued, "package main\nmain :: proc() {\n\tx := ensure(true);\n\t_ = x;\n}\n")
+	if !valued_ok {
+		return
+	}
+	testing.expect_value(t, valued_result.error, Check_Error.None)
+	testing.expect_value(t, valued_result.diagnostics, 1)
+	testing.expect_value(t, valued.messages[0].code, "SEM015")
+	testing.expect_value(t, valued.messages[0].message, "'ensure(true)' call does not return a value and cannot be used as a value")
+	testing.expect_value(t, valued.messages[0].primary.start, u64(36))
+	testing.expect_value(t, valued.messages[0].primary.end, u64(48))
+}
+
+@(test)
+body_unimplemented_clean_and_arity :: proc(t: ^testing.T) {
+	none: check_case
+	none_result, none_ok := check_source(t, &none, "package main\nmain :: proc() {\n\tunimplemented();\n}\n")
+	if !none_ok {
+		return
+	}
+	testing.expect_value(t, none_result.error, Check_Error.None)
+	testing.expect_value(t, none_result.diagnostics, 0)
+	named: check_case
+	named_result, named_ok := check_source(t, &named, "package main\nmain :: proc() {\n\tunimplemented(message = \"a\");\n}\n")
+	if !named_ok {
+		return
+	}
+	testing.expect_value(t, named_result.error, Check_Error.None)
+	testing.expect_value(t, named_result.diagnostics, 0)
+	many: check_case
+	many_result, many_ok := check_source(t, &many, "package main\nmain :: proc() {\n\tunimplemented(\"a\", \"b\", \"c\");\n}\n")
+	if !many_ok {
+		return
+	}
+	testing.expect_value(t, many_result.error, Check_Error.None)
+	testing.expect_value(t, many_result.diagnostics, 1)
+	testing.expect_value(t, many.messages[0].code, "SEM015")
+	testing.expect_value(t, many.messages[0].message, "Too many arguments for 'unimplemented', expected 0..=2 arguments, got 3")
+	testing.expect_value(t, many.messages[0].primary.start, u64(31))
+	testing.expect_value(t, many.messages[0].primary.end, u64(59))
+	// A diverging call completes a valued procedure, so no
+	// missing-return finding follows.
+	completed: check_case
+	completed_result, completed_ok := check_source(t, &completed, "package main\nfoo :: proc() -> int {\n\tunimplemented();\n}\nmain :: proc() {\n\t_ = foo();\n}\n")
+	if !completed_ok {
+		return
+	}
+	testing.expect_value(t, completed_result.error, Check_Error.None)
+	testing.expect_value(t, completed_result.diagnostics, 0)
+	valued: check_case
+	valued_result, valued_ok := check_source(t, &valued, "package main\nmain :: proc() {\n\tx := unimplemented(\"a\");\n\t_ = x;\n}\n")
+	if !valued_ok {
+		return
+	}
+	testing.expect_value(t, valued_result.error, Check_Error.None)
+	testing.expect_value(t, valued_result.diagnostics, 1)
+	testing.expect_value(t, valued.messages[0].code, "SEM015")
+	testing.expect_value(t, valued.messages[0].message, "'unimplemented(\"a\")' call does not return a value and cannot be used as a value")
+	testing.expect_value(t, valued.messages[0].primary.start, u64(36))
+	testing.expect_value(t, valued.messages[0].primary.end, u64(54))
 }
 
 @(test)

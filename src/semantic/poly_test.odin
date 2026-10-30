@@ -117,6 +117,13 @@ poly_patterns_report_nested_variables :: proc(t: ^testing.T) {
 	testing.expect(t, pattern_has_poly_var(artifact, slice_poly, 0))
 	testing.expect(t, !pattern_has_poly_var(artifact, i32, 0))
 	testing.expect(t, !pattern_has_poly_var(artifact, slice_int, 0))
+	matrix_poly, _ := artifact_matrix(artifact, poly, 2, 3)
+	matrix_int, _ := artifact_matrix(artifact, i32, 2, 3)
+	if matrix_poly == 0 || matrix_int == 0 {
+		return
+	}
+	testing.expect(t, pattern_has_poly_var(artifact, matrix_poly, 0))
+	testing.expect(t, !pattern_has_poly_var(artifact, matrix_int, 0))
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
 }
 

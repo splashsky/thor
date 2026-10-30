@@ -1537,7 +1537,7 @@ recovery_find_missing :: proc(state: ^Check_State, nodes: []syntax.Node, id: syn
 		element = kids[i]
 	}
 	if element == 0 { return {}, false }
-	resolved, err := resolve_type(state.artifact, state.scope, state.snapshot, nodes, element, state.description, state.allocator)
+	resolved, err := resolve_type(state.artifact, state.scope, state.snapshot, nodes, element, state.description, state.allocator, &state.matrix_dims)
 	if err == .Undeclared_Name { return resolved, true }
 	if err == .Unsupported_Shape { return recovery_find_missing(state, nodes, element, depth + 1) }
 	if err == .Artifact_Failure { state.error = .Artifact_Failure }
@@ -1664,7 +1664,7 @@ recovery_map_key :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax.N
 	if depth > 32 { return false, false }
 	node, ok := check_at(nodes, id)
 	if !ok { return false, false }
-	resolved, err := resolve_type(state.artifact, state.scope, state.snapshot, nodes, id, state.description, scratch)
+	resolved, err := resolve_type(state.artifact, state.scope, state.snapshot, nodes, id, state.description, scratch, &state.matrix_dims)
 	if err == .None && resolved.pattern != 0 && resolved.spec == 0 {
 		allowed, key_error := semantic.is_map_key_type(state.artifact, resolved.pattern)
 		if key_error == .None { return allowed, true }
@@ -1732,7 +1732,7 @@ recovery_type_append :: proc(state: ^Check_State, nodes: []syntax.Node, id: synt
 		return recovery_proc_append(state, nodes, id, missing, out, used, scratch, extra, depth + 1)
 	}
 	if missing.start < node.span.start || missing.end > node.span.end {
-		resolved, err := resolve_type(state.artifact, state.scope, state.snapshot, nodes, id, state.description, scratch)
+		resolved, err := resolve_type(state.artifact, state.scope, state.snapshot, nodes, id, state.description, scratch, &state.matrix_dims)
 		if err == .Undeclared_Name && allow_more {
 			eligible := false
 			#partial switch node.kind {
@@ -2467,7 +2467,7 @@ generic_record_length :: proc(state: ^Check_State, sig_scope: semantic.Scope_ID,
 @(private="package")
 generic_resolve_part :: proc(state: ^Check_State, scope: semantic.Scope_ID, nodes: []syntax.Node, root: syntax.Node_ID, minted: ^[dynamic]semantic.Type_ID, scratch: mem.Allocator, allow_specialized := false) -> (resolved: Resolve_Result, outcome: Resolve_Outcome) {
 	check_type_conventions(state, nodes, root)
-	pattern, resolve_error := resolve_pattern(state.artifact, scope, state.snapshot, nodes, root, minted, state.description, scratch)
+	pattern, resolve_error := resolve_pattern(state.artifact, scope, state.snapshot, nodes, root, minted, state.description, scratch, &state.matrix_dims)
 	if resolve_error == .Undeclared_Name {
 		if !generic_report_undeclared(state, pattern.missing_name, pattern.missing_span) {
 			return {}, .Failed
@@ -3258,14 +3258,30 @@ check_expand_call_args :: proc(state: ^Check_State, nodes: []syntax.Node, argume
 	if len(arguments) > GENERIC_CALL_ARGS {
 		return nil, .Skipped
 	}
+	// Positional goal types from a known concrete procedure so
+	// bare composite arguments elaborate: named arguments and
+	// polymorphic or otherwise unreadable callees keep the
+	// missing-type path.
 	param_goals: [GENERIC_CALL_ARGS]semantic.Type_ID
 	param_count := 0
 	if known_proc != 0 {
-		filled, fill_error := semantic.proc_param_types(state.artifact, known_proc, param_goals[:])
-		if fill_error == .None && filled >= 0 && filled <= len(param_goals) { param_count = filled }
+		canonical, canonical_error := semantic.type_identity(state.artifact, known_proc)
+		if canonical_error == .None && canonical != 0 {
+			info, info_error := semantic.type_info(state.artifact, canonical)
+			if info_error == .None && info.kind == .Proc {
+				filled, fill_error := semantic.proc_param_types(state.artifact, canonical, param_goals[:])
+				if fill_error == .None && filled >= 0 && filled <= len(param_goals) {
+					param_count = filled
+					for p in 0..<param_count {
+						if semantic.pattern_has_poly_var(state.artifact, param_goals[p], 0) {
+							param_count = 0
+							break
+						}
+					}
+				}
+			}
+		}
 	}
-	positional := 0
-	missing_named_literal := false
 	values: [GENERIC_CALL_ARGS]Check_Value
 	names: [GENERIC_CALL_ARGS]string
 	spellings: [GENERIC_CALL_ARGS]string
@@ -3273,6 +3289,46 @@ check_expand_call_args :: proc(state: ^Check_State, nodes: []syntax.Node, argume
 	target_spans: [GENERIC_CALL_ARGS]source.Span
 	arg_spans: [GENERIC_CALL_ARGS]source.Span
 	targets: [GENERIC_CALL_ARGS]syntax.Node_ID
+	// A positional argument may never follow a named one: the
+	// reference reports one dedicated diagnostic at the first
+	// offending positional and skips every other argument
+	// finding, so this pre-scan runs before any evaluation.
+	{
+		seen_named := false
+		for i in 0..<len(arguments) {
+			scan_name := ""
+			scan_target: syntax.Node_ID
+			if !generic_read_argument(state, nodes, arguments[i], &scan_name, &scan_target) {
+				return nil, .Skipped
+			}
+			if len(scan_name) > 0 {
+				seen_named = true
+				continue
+			}
+			if seen_named {
+				scan_node, scan_ok := check_at(nodes, scan_target)
+				if !scan_ok {
+					return nil, .Skipped
+				}
+				scan_found, scan_error := semantic.check_positional_after_named(scan_node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+				if scan_error == .Exhausted {
+					state.error = .Capacity
+					return nil, .Skipped
+				}
+				if scan_error != .None {
+					state.error = .Artifact_Failure
+					return nil, .Skipped
+				}
+				if !check_drain(state, scan_found) {
+					return nil, .Skipped
+				}
+				return nil, .Skipped
+			}
+		}
+	}
+	positional := 0
+	named_seen := false
+	missing_named_literal := false
 	for i in 0..<len(arguments) {
 		name := ""
 		target: syntax.Node_ID
@@ -3282,15 +3338,19 @@ check_expand_call_args :: proc(state: ^Check_State, nodes: []syntax.Node, argume
 		goal: semantic.Type_ID
 		unknown_name := false
 		if len(name) == 0 {
-			if positional < param_count { goal = param_goals[positional] }
-		} else if known_proc != 0 {
-			parameter_type, found, param_error := semantic.proc_named_param_type(state.artifact, known_proc, name)
-			if param_error == .None {
-				unknown_name = !found
-				if found { goal = parameter_type }
+			if !named_seen && positional < param_count {
+				goal = param_goals[positional]
+			}
+		} else {
+			named_seen = true
+			if known_proc != 0 {
+				parameter_type, found, param_error := semantic.proc_named_param_type(state.artifact, known_proc, name)
+				if param_error == .None {
+					unknown_name = !found
+					if found && !semantic.pattern_has_poly_var(state.artifact, parameter_type, 0) { goal = parameter_type }
+				}
 			}
 		}
-		if goal != 0 && semantic.pattern_has_poly_var(state.artifact, goal, 0) { goal = 0 }
 		value: Check_Value
 		literal_target := target
 		for {
@@ -3315,10 +3375,14 @@ check_expand_call_args :: proc(state: ^Check_State, nodes: []syntax.Node, argume
 		} else {
 			value = check_array_element_goal(state, nodes, target, goal, scratch)
 		}
-		if len(name) == 0 { positional += check_expansion_width(state, value) }
 		if value.deferred {
 			return nil, .Deferred
 		}
+		// Call arguments never splice assertions: `take(u.(int))`
+		// takes the asserted value even when the callee takes
+		// two parameters.
+		value.assert_second = 0
+		if len(name) == 0 { positional += check_expansion_width(state, value) }
 		arg_node, arg_ok := check_at(nodes, arguments[i])
 		if !arg_ok {
 			return nil, .Skipped
@@ -3360,8 +3424,10 @@ check_expand_call_args :: proc(state: ^Check_State, nodes: []syntax.Node, argume
 				return nil, .Skipped
 			}
 			if count == 0 {
-				if !check_report_void_use(state, target_node.span, spelling) {
-					return nil, .Skipped
+				if !value.call_binding_failed {
+					if !check_report_void_use(state, target_node.span, spelling) {
+						return nil, .Skipped
+					}
 				}
 				value.gated = true
 			} else if count > 1 && len(name) > 0 {
@@ -3773,7 +3839,7 @@ check_generic_call :: proc(state: ^Check_State, node: syntax.Node, id: syntax.No
 		// through their own checker the same way. Anything else
 		// spelling a builtin type converts through the shared
 		// cast checker.
-		if text == "assert" || text == "panic" || text == "unreachable" {
+		if text == "assert" || text == "panic" || text == "unreachable" || text == "ensure" || text == "unimplemented" {
 			return check_assertion_call(state, node, id, text, scratch)
 		}
 		if text == "size_of" || text == "align_of" {
@@ -3787,6 +3853,22 @@ check_generic_call :: proc(state: ^Check_State, node: syntax.Node, id: syntax.No
 		}
 		if text == "type_info_of" {
 			return check_type_info_of_call(state, node, id, scratch)
+		}
+		// The `type_of` builtin never declares: with no shadowing
+		// declaration in scope it answers its operand's type
+		// through its own checker.
+		if text == "type_of" {
+			return check_type_of_call(state, node, id, scratch)
+		}
+		// The math builtins never declare: with no shadowing
+		// declaration in scope they check through their own
+		// checkers, which fold constant arguments and convert
+		// the rest toward the first typed domain.
+		if text == "min" || text == "max" || text == "clamp" {
+			return check_min_max_call(state, node, id, text, scratch)
+		}
+		if text == "abs" {
+			return check_abs_call(state, node, id, scratch)
 		}
 		resolver := Resolver{artifact = state.artifact}
 		if builtin, builtin_ok := resolve_builtin(&resolver, text); builtin_ok {
@@ -3951,7 +4033,28 @@ check_direct_call :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Nod
 		return {ok = false}
 	}
 	if failed {
-		return {spelling = call_text, poisoned = true, ok = true, call_proc = symbol_type}
+		// Overflow collapses the call to an undetermined single
+		// value; every other failure keeps the declared result
+		// shape (type and call identity) so outer positions
+		// still check against it. Binding failures additionally
+		// mark the value so select checks stay silent and void
+		// uses stay silent while `&` keeps its taken shape.
+		overflowed, binding_failed, trial_error := semantic.check_call_trial(state.artifact, symbol_type, name, call_arguments, node.span, state.description, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if trial_error == .Exhausted {
+			state.error = .Capacity
+			return {ok = false}
+		}
+		if trial_error != .None {
+			state.error = .Artifact_Failure
+			return {ok = false}
+		}
+		if overflowed {
+			return {spelling = call_text, poisoned = true, ok = true}
+		}
+		if answer.type != 0 {
+			return {operand = answer, spelling = call_text, poisoned = true, ok = true, call_proc = symbol_type, call_binding_failed = binding_failed}
+		}
+		return {spelling = call_text, poisoned = true, ok = true, call_proc = symbol_type, call_binding_failed = binding_failed}
 	}
 	if results == 0 {
 		return {spelling = call_text, ok = true, call_proc = symbol_type}
@@ -4269,6 +4372,438 @@ check_typeid_of_call :: proc(state: ^Check_State, node: syntax.Node, id: syntax.
 	return Check_Value{operand = {type = typeid_type}, spelling = call_text, ok = true}
 }
 
+// Checks one `type_of(x)` call: arities other than one report at
+// the closing parenthesis point, a lone named argument reports at
+// the whole call, and each argument that mixes named and
+// positional form reports at its own span, all before evaluation.
+// Type operands report the not-an-expression shape, untyped
+// operands (including runes and nil) the undetermined shape, both
+// at the operand span. Shadowing declarations win through the
+// ordinary lookup miss the caller already confirmed. Failed
+// operands propagate their poison; missing primitive tables keep
+// the unchecked path, and tool failures stop the call silently.
+// Clean answers carry the operand's type as a type, so value
+// positions take the ordinary type-use shapes.
+@(private="package")
+check_type_of_call :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node_ID, scratch: mem.Allocator) -> Check_Value {
+	nodes := state.active
+	kids: [4]syntax.Node_ID
+	count := check_children(nodes, id, kids[:])
+	if count < 1 || count > 2 {
+		return {ok = false}
+	}
+	arguments: [GENERIC_CALL_ARGS]syntax.Node_ID
+	argument_count := 0
+	if count == 2 {
+		list, list_ok := check_at(nodes, kids[1])
+		if !list_ok || list.kind != .Argument_List {
+			return {ok = false}
+		}
+		argument_count = check_children(nodes, kids[1], arguments[:])
+		if argument_count < 0 || argument_count > GENERIC_CALL_ARGS {
+			return {ok = false}
+		}
+	}
+	call_text, call_ok := check_node_text(state, node)
+	if !call_ok {
+		return {ok = false}
+	}
+	names: [GENERIC_CALL_ARGS]string
+	for i in 0..<argument_count {
+		target: syntax.Node_ID
+		if !generic_read_argument(state, nodes, arguments[i], &names[i], &target) {
+			return {ok = false}
+		}
+	}
+	named_count := 0
+	for i in 0..<argument_count {
+		if len(names[i]) != 0 {
+			named_count += 1
+		}
+	}
+	// Mixed named and positional arguments report at each mixing
+	// argument without evaluating anything, preempting arity.
+	if named_count > 0 && named_count < argument_count {
+		seen_named := false
+		seen_positional := false
+		for i in 0..<argument_count {
+			arg_node, arg_ok := check_at(nodes, arguments[i])
+			if !arg_ok {
+				return {ok = false}
+			}
+			if len(names[i]) != 0 {
+				if seen_positional {
+					mix_found, mix_error := semantic.check_builtin_field_mixture(arg_node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+					if !check_reported(state, mix_found, mix_error) {
+						return {ok = false}
+					}
+				}
+				seen_named = true
+				continue
+			}
+			if seen_named {
+				mix_found, mix_error := semantic.check_builtin_field_mixture(arg_node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+				if !check_reported(state, mix_found, mix_error) {
+					return {ok = false}
+				}
+			}
+			seen_positional = true
+		}
+		return Check_Value{spelling = call_text, poisoned = true, ok = true}
+	}
+	// A lone named argument reports at the whole call without
+	// evaluating.
+	if named_count == argument_count && argument_count == 1 {
+		field_found, field_error := semantic.check_builtin_field_call(node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if !check_reported(state, field_found, field_error) {
+			return {ok = false}
+		}
+		return Check_Value{spelling = call_text, poisoned = true, ok = true}
+	}
+	if argument_count != 1 {
+		// The reference points arities at the closing parenthesis
+		// byte, not the exclusive call end.
+		if node.span.end == 0 {
+			return {ok = false}
+		}
+		point := source.Span{node.span.file, node.span.end - 1, node.span.end - 1}
+		arity_found, arity_error := semantic.check_type_query_arity("type_of", argument_count, point, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if !check_reported(state, arity_found, arity_error) {
+			return {ok = false}
+		}
+		return Check_Value{spelling = call_text, poisoned = true, ok = true}
+	}
+	target_node, target_ok := check_at(nodes, arguments[0])
+	if !target_ok {
+		return {ok = false}
+	}
+	value := check_eval(state, arguments[0], scratch)
+	if state.error != .None {
+		return {ok = false}
+	}
+	if value.deferred {
+		return {deferred = true, ok = true}
+	}
+	if !value.ok || value.poisoned {
+		return Check_Value{spelling = call_text, poisoned = true, ok = true}
+	}
+	// Downstream type-use shapes spell the resolved type, not the
+	// call, so answers carry the rendered operand type.
+	answer_spelling, answer_ok := semantic.render_member_type(state.artifact, value.operand.type, state.description, scratch)
+	if !answer_ok {
+		answer_spelling = call_text
+	}
+	if value.is_type {
+		type_spelling, type_ok := check_node_text(state, target_node)
+		if !type_ok {
+			return {ok = false}
+		}
+		type_found, type_error := semantic.check_type_of_not_expression(type_spelling, target_node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if !check_reported(state, type_found, type_error) {
+			return {ok = false}
+		}
+		// The operand type still answers: value positions take
+		// the ordinary type-use shapes.
+		return Check_Value{operand = {type = value.operand.type}, spelling = answer_spelling, is_type = true, ok = true}
+	}
+	domain := ""
+	if value.operand.boolean_result {
+		domain = "untyped bool"
+	} else if value.rune_literal {
+		domain = "untyped rune"
+	} else if value.is_nil {
+		domain = "untyped nil"
+	} else if value.operand.constant != 0 {
+		info, info_error := semantic.constant_info(state.artifact, value.operand.constant)
+		if info_error != .None {
+			state.error = .Artifact_Failure
+			return {ok = false}
+		}
+		if info.type == 0 {
+			switch info.kind {
+			case .Integer:
+				domain = "untyped integer"
+			case .Rational, .Float_Bits:
+				domain = "untyped float"
+			case .Boolean:
+				domain = "untyped bool"
+			case .String:
+				domain = "untyped string"
+			case .Empty, .Array, .Nil:
+				domain = "untyped nil"
+			}
+		}
+	}
+	if len(domain) != 0 {
+		undetermined_found, undetermined_error := semantic.check_type_of_undetermined(domain, target_node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if !check_reported(state, undetermined_found, undetermined_error) {
+			return {ok = false}
+		}
+		return Check_Value{spelling = call_text, poisoned = true, ok = true}
+	}
+	return Check_Value{operand = {type = value.operand.type}, spelling = answer_spelling, is_type = true, ok = true}
+}
+
+// Checks one `min`, `max`, or `clamp` call: arities other than the
+// required count point at the closing parenthesis byte, except the
+// single-argument `min` and `max` shape reporting at the whole
+// call, and each argument that mixes named and positional form
+// reports at its own span, all before evaluation. `clamp` takes
+// exactly three values; `min` and `max` take two or more.
+// Evaluation stops at the first failed argument; the ordered,
+// mismatch, conversion, and fold shapes check through the shared
+// semantic entry, which sees failed operands as invalid and the
+// original count for arity. Any failure poisons; clean answers
+// carry the call spelling.
+@(private="package")
+check_min_max_call :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node_ID, name: string, scratch: mem.Allocator) -> Check_Value {
+	nodes := state.active
+	kids: [4]syntax.Node_ID
+	count := check_children(nodes, id, kids[:])
+	if count < 1 || count > 2 {
+		return {ok = false}
+	}
+	arguments: [GENERIC_CALL_ARGS]syntax.Node_ID
+	argument_count := 0
+	if count == 2 {
+		list, list_ok := check_at(nodes, kids[1])
+		if !list_ok || list.kind != .Argument_List {
+			return {ok = false}
+		}
+		argument_count = check_children(nodes, kids[1], arguments[:])
+		if argument_count < 0 || argument_count > GENERIC_CALL_ARGS {
+			return {ok = false}
+		}
+	}
+	call_text, call_ok := check_node_text(state, node)
+	if !call_ok {
+		return {ok = false}
+	}
+	names: [GENERIC_CALL_ARGS]string
+	for i in 0..<argument_count {
+		target: syntax.Node_ID
+		if !generic_read_argument(state, nodes, arguments[i], &names[i], &target) {
+			return {ok = false}
+		}
+	}
+	named_count := 0
+	for i in 0..<argument_count {
+		if len(names[i]) != 0 {
+			named_count += 1
+		}
+	}
+	// Mixed named and positional arguments report at each mixing
+	// argument without evaluating anything, preempting arity.
+	if named_count > 0 && named_count < argument_count {
+		seen_named := false
+		seen_positional := false
+		for i in 0..<argument_count {
+			arg_node, arg_ok := check_at(nodes, arguments[i])
+			if !arg_ok {
+				return {ok = false}
+			}
+			if len(names[i]) != 0 {
+				if seen_positional {
+					mix_found, mix_error := semantic.check_builtin_field_mixture(arg_node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+					if !check_reported(state, mix_found, mix_error) {
+						return {ok = false}
+					}
+				}
+				seen_named = true
+				continue
+			}
+			if seen_named {
+				mix_found, mix_error := semantic.check_builtin_field_mixture(arg_node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+				if !check_reported(state, mix_found, mix_error) {
+					return {ok = false}
+				}
+			}
+			seen_positional = true
+		}
+		return Check_Value{spelling = call_text, poisoned = true, ok = true}
+	}
+	// Named-only calls report at the whole call without evaluating.
+	if named_count == argument_count && argument_count > 0 {
+		field_found, field_error := semantic.check_builtin_field_call(node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if !check_reported(state, field_found, field_error) {
+			return {ok = false}
+		}
+		return Check_Value{spelling = call_text, poisoned = true, ok = true}
+	}
+	// `clamp` counts before evaluation; `min` and `max` count
+	// through the semantic entry after orderedness.
+	if name == "clamp" && argument_count != 3 {
+		if node.span.end == 0 {
+			return {ok = false}
+		}
+		point := source.Span{node.span.file, node.span.end - 1, node.span.end - 1}
+		arity_found, arity_error := semantic.check_math_builtin_arity(name, 3, argument_count, point, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if !check_reported(state, arity_found, arity_error) {
+			return {ok = false}
+		}
+		return Check_Value{spelling = call_text, poisoned = true, ok = true}
+	}
+	operands: [GENERIC_CALL_ARGS]semantic.Operand
+	arg_spans: [GENERIC_CALL_ARGS]source.Span
+	arg_spellings: [GENERIC_CALL_ARGS]string
+	invalid: [GENERIC_CALL_ARGS]bool
+	saw_invalid := false
+	for i in 0..<argument_count {
+		target_node, target_ok := check_at(nodes, arguments[i])
+		if !target_ok {
+			return {ok = false}
+		}
+		value := check_eval(state, arguments[i], scratch)
+		if state.error != .None {
+			return {ok = false}
+		}
+		if value.deferred {
+			return {deferred = true, ok = true}
+		}
+		arg_spans[i] = target_node.span
+		spelling, spelling_ok := check_node_text(state, target_node)
+		if !spelling_ok {
+			return {ok = false}
+		}
+		arg_spellings[i] = spelling
+		if !value.ok || value.poisoned {
+			saw_invalid = true
+			for j in i..<argument_count {
+				invalid[j] = true
+			}
+			break
+		}
+		operands[i] = value.operand
+	}
+	// The reference points arities at the closing parenthesis
+	// byte, not the exclusive call end.
+	if node.span.end == 0 {
+		return {ok = false}
+	}
+	point := source.Span{node.span.file, node.span.end - 1, node.span.end - 1}
+	answer, found, call_error := semantic.check_min_max_call(state.artifact, name, name == "max", operands[:argument_count], invalid[:argument_count], arg_spans[:argument_count], arg_spellings[:argument_count], node.span, point, state.wire_messages[:], state.wire_labels[:], state.wire_text[:], state.description, scratch)
+	if !check_reported(state, found, call_error) {
+		return {ok = false}
+	}
+	if found != 0 || saw_invalid {
+		return Check_Value{spelling = call_text, poisoned = true, ok = true}
+	}
+	return Check_Value{operand = answer, spelling = call_text, ok = true}
+}
+
+// Checks one `abs` call: arities other than one point at the
+// closing parenthesis byte, a lone named argument reports at the
+// whole call, and each argument that mixes named and positional
+// form reports at its own span, all before evaluation. The fold
+// and numeric shapes check through the shared semantic entry,
+// which sees a failed operand as invalid. Any failure poisons;
+// clean answers carry the call spelling.
+@(private="package")
+check_abs_call :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node_ID, scratch: mem.Allocator) -> Check_Value {
+	nodes := state.active
+	kids: [4]syntax.Node_ID
+	count := check_children(nodes, id, kids[:])
+	if count < 1 || count > 2 {
+		return {ok = false}
+	}
+	arguments: [GENERIC_CALL_ARGS]syntax.Node_ID
+	argument_count := 0
+	if count == 2 {
+		list, list_ok := check_at(nodes, kids[1])
+		if !list_ok || list.kind != .Argument_List {
+			return {ok = false}
+		}
+		argument_count = check_children(nodes, kids[1], arguments[:])
+		if argument_count < 0 || argument_count > GENERIC_CALL_ARGS {
+			return {ok = false}
+		}
+	}
+	call_text, call_ok := check_node_text(state, node)
+	if !call_ok {
+		return {ok = false}
+	}
+	names: [GENERIC_CALL_ARGS]string
+	for i in 0..<argument_count {
+		target: syntax.Node_ID
+		if !generic_read_argument(state, nodes, arguments[i], &names[i], &target) {
+			return {ok = false}
+		}
+	}
+	named_count := 0
+	for i in 0..<argument_count {
+		if len(names[i]) != 0 {
+			named_count += 1
+		}
+	}
+	// Mixed named and positional arguments report at each mixing
+	// argument without evaluating anything, preempting arity.
+	if named_count > 0 && named_count < argument_count {
+		seen_named := false
+		seen_positional := false
+		for i in 0..<argument_count {
+			arg_node, arg_ok := check_at(nodes, arguments[i])
+			if !arg_ok {
+				return {ok = false}
+			}
+			if len(names[i]) != 0 {
+				if seen_positional {
+					mix_found, mix_error := semantic.check_builtin_field_mixture(arg_node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+					if !check_reported(state, mix_found, mix_error) {
+						return {ok = false}
+					}
+				}
+				seen_named = true
+				continue
+			}
+			if seen_named {
+				mix_found, mix_error := semantic.check_builtin_field_mixture(arg_node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+				if !check_reported(state, mix_found, mix_error) {
+					return {ok = false}
+				}
+			}
+			seen_positional = true
+		}
+		return Check_Value{spelling = call_text, poisoned = true, ok = true}
+	}
+	// A lone named argument reports at the whole call without
+	// evaluating.
+	if named_count == argument_count && argument_count == 1 {
+		field_found, field_error := semantic.check_builtin_field_call(node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if !check_reported(state, field_found, field_error) {
+			return {ok = false}
+		}
+		return Check_Value{spelling = call_text, poisoned = true, ok = true}
+	}
+	if argument_count != 1 {
+		// The reference points arities at the closing parenthesis
+		// byte, not the exclusive call end.
+		if node.span.end == 0 {
+			return {ok = false}
+		}
+		point := source.Span{node.span.file, node.span.end - 1, node.span.end - 1}
+		arity_found, arity_error := semantic.check_math_builtin_arity("abs", 1, argument_count, point, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if !check_reported(state, arity_found, arity_error) {
+			return {ok = false}
+		}
+		return Check_Value{spelling = call_text, poisoned = true, ok = true}
+	}
+	value := check_eval(state, arguments[0], scratch)
+	if state.error != .None {
+		return {ok = false}
+	}
+	if value.deferred {
+		return {deferred = true, ok = true}
+	}
+	answer, found, call_error := semantic.check_abs_call(state.artifact, value.operand, !value.ok || value.poisoned, node.span, call_text, state.wire_messages[:], state.wire_labels[:], state.wire_text[:], state.description, scratch)
+	if !check_reported(state, found, call_error) {
+		return {ok = false}
+	}
+	if found != 0 || !value.ok || value.poisoned {
+		return Check_Value{spelling = call_text, poisoned = true, ok = true}
+	}
+	return Check_Value{operand = answer, spelling = call_text, ok = true}
+}
+
 // Checks one `size_of(T)` or `align_of(T)` call: the callee answers
 // the target extent of a type or typed value as an untyped integer
 // constant, with untyped literals defaulting to their implicit
@@ -4377,7 +4912,7 @@ check_size_of_call :: proc(state: ^Check_State, node: syntax.Node, id: syntax.No
 	}
 	value: Check_Value
 	if target_node.kind == .Array_Type {
-		resolved, resolve_error := resolve_type(state.artifact, state.scope, state.snapshot, nodes, arguments[0], state.description, scratch)
+		resolved, resolve_error := resolve_type(state.artifact, state.scope, state.snapshot, nodes, arguments[0], state.description, scratch, &state.matrix_dims)
 		if resolve_error == .Artifact_Failure {state.error = .Artifact_Failure; return {ok = false}}
 		if resolve_error == .None && resolved.pattern != 0 && resolved.spec == 0 {
 			value = Check_Value{operand = {type = resolved.pattern}, spelling = resolved.spelling, is_type = true, ok = true}
@@ -4506,9 +5041,9 @@ check_size_of_goal :: proc(state: ^Check_State, name: string, value: Check_Value
 @(private="package", require_results)
 assertion_max_args :: proc(name: string) -> int {
 	switch name {
-	case "assert":
+	case "assert", "ensure":
 		return 3
-	case "panic":
+	case "panic", "unimplemented":
 		return 2
 	}
 	return 0
@@ -4542,9 +5077,11 @@ check_mint_assertion_params :: proc(state: ^Check_State, hidden: semantic.Scope_
 	return params, true
 }
 
-// Mints the hidden `assert`, `panic`, and `unreachable` procedure
-// types on first use: void results with recorded defaults for the
-// optional parameters, cached in the check state. The boolean and
+// Mints the hidden `assert`, `panic`, `unreachable`, `ensure`, and
+// `unimplemented` procedure types on first use: void results with
+// recorded defaults for the optional parameters, cached in the check
+// state. `ensure` takes the assert parameters, `unimplemented` the
+// panic ones. The boolean and
 // string goals come from the semantic vocabulary; the location
 // goal is a hidden empty struct whose spelling the call passes
 // explicitly as `Source_Code_Location`, so only identical types
@@ -4553,7 +5090,7 @@ check_mint_assertion_params :: proc(state: ^Check_State, hidden: semantic.Scope_
 // Artifact failures latch on the state error.
 @(private="package")
 check_mint_assertion_procs :: proc(state: ^Check_State) -> bool {
-	if state.assert_builtin != 0 && state.panic_builtin != 0 && state.unreachable_builtin != 0 {
+	if state.assert_builtin != 0 && state.panic_builtin != 0 && state.unreachable_builtin != 0 && state.ensure_builtin != 0 && state.unimplemented_builtin != 0 {
 		return true
 	}
 	boolean, boolean_error := semantic.artifact_type(state.artifact, .Boolean)
@@ -4618,15 +5155,40 @@ check_mint_assertion_procs :: proc(state: ^Check_State) -> bool {
 		state.error = .Artifact_Failure
 		return false
 	}
+	ensure_names := [?]string{"condition", "message", "loc"}
+	ensure_types := [?]semantic.Type_ID{boolean, string_type, location}
+	ensure_params, ensure_params_ok := check_mint_assertion_params(state, hidden, ensure_names[:], ensure_types[:], 1)
+	if !ensure_params_ok {
+		return false
+	}
+	ensure_proc, ensure_error := semantic.artifact_proc(state.artifact, ensure_params, results, "odin")
+	if ensure_error != .None || ensure_proc == 0 {
+		state.error = .Artifact_Failure
+		return false
+	}
+	unimplemented_names := [?]string{"message", "loc"}
+	unimplemented_types := [?]semantic.Type_ID{string_type, location}
+	unimplemented_params, unimplemented_params_ok := check_mint_assertion_params(state, hidden, unimplemented_names[:], unimplemented_types[:], 0)
+	if !unimplemented_params_ok {
+		return false
+	}
+	unimplemented_proc, unimplemented_error := semantic.artifact_proc(state.artifact, unimplemented_params, results, "odin")
+	if unimplemented_error != .None || unimplemented_proc == 0 {
+		state.error = .Artifact_Failure
+		return false
+	}
 	state.assert_builtin = assert_proc
 	state.panic_builtin = panic_proc
 	state.unreachable_builtin = unreachable_proc
+	state.ensure_builtin = ensure_proc
+	state.unimplemented_builtin = unimplemented_proc
 	return true
 }
 
 // Reports one assertion-builtin arity violation at the closing
-// parenthesis point: the reference range for assert and panic, the
-// bare zero without the `arguments` word for unreachable.
+// parenthesis point: the reference range for assert, panic, ensure
+// (`1..=3`), and unimplemented (`0..=2`), the bare zero without the
+// `arguments` word for unreachable.
 @(private="package")
 check_report_assertion_arity :: proc(state: ^Check_State, point: source.Span, name: string, got: int) -> bool {
 	digits: [20]u8
@@ -4653,6 +5215,9 @@ check_report_assertion_arity :: proc(state: ^Check_State, point: source.Span, na
 	if name == "panic" {
 		range_text = "1..=2"
 	}
+	if name == "unimplemented" {
+		range_text = "0..=2"
+	}
 	head, head_ok := check_pool_compose(state, "Too many arguments for '", name, "', expected ")
 	if !head_ok {
 		return false
@@ -4668,10 +5233,13 @@ check_report_assertion_arity :: proc(state: ^Check_State, point: source.Span, na
 	return check_report(state, point, "SEM015", full)
 }
 
-// Checks one `assert`, `panic`, or `unreachable` call against the
-// reference builtin signatures: `assert(condition, message, loc)`
-// and `panic(message, loc)` with defaults for everything past the
-// first parameter, and no parameters for `unreachable`. The caller
+// Checks one `assert`, `panic`, `unreachable`, `ensure`, or
+// `unimplemented` call against the reference builtin signatures:
+// `assert`/`ensure` take `(condition, message, loc)` and
+// `panic`/`unimplemented` take `(message, loc)` with defaults for
+// everything past the first parameter, and no parameters for
+// `unreachable`. `unimplemented` diverges like `panic`; `ensure`
+// never diverges like `assert`. The caller
 // already confirmed no shadowing declaration. A positional argument
 // after a named one reports the mixture shape without evaluating
 // anything; overflow reports the builtin range shape before
@@ -4810,11 +5378,19 @@ check_assertion_call :: proc(state: ^Check_State, node: syntax.Node, id: syntax.
 	proc_type: semantic.Type_ID
 	spellings: []string
 	switch name {
-	case "assert":
-		proc_type = state.assert_builtin
+	case "assert", "ensure":
+		if name == "assert" {
+			proc_type = state.assert_builtin
+		} else {
+			proc_type = state.ensure_builtin
+		}
 		spellings = []string{"", "", "Source_Code_Location"}
-	case "panic":
-		proc_type = state.panic_builtin
+	case "panic", "unimplemented":
+		if name == "panic" {
+			proc_type = state.panic_builtin
+		} else {
+			proc_type = state.unimplemented_builtin
+		}
 		spellings = []string{"", "Source_Code_Location"}
 	case:
 		proc_type = state.unreachable_builtin
@@ -4832,7 +5408,7 @@ check_assertion_call :: proc(state: ^Check_State, node: syntax.Node, id: syntax.
 	if failed {
 		return Check_Value{spelling = call_text, poisoned = true, ok = true, call_proc = proc_type}
 	}
-	diverging := name == "panic" || name == "unreachable"
+	diverging := name == "panic" || name == "unreachable" || name == "unimplemented"
 	return Check_Value{spelling = call_text, ok = true, call_proc = proc_type, diverging = diverging}
 }
 
@@ -4914,7 +5490,7 @@ check_offset_type_arg :: proc(state: ^Check_State, arg: syntax.Node_ID, scratch:
 	// Anything unresolvable falls through to evaluation, so
 	// undeclared names still report through the use entry.
 	if is_offset_type_constructor(stripped_node.kind) {
-		resolved, resolve_error := resolve_type(state.artifact, state.scope, state.snapshot, state.active, stripped, state.description, scratch)
+		resolved, resolve_error := resolve_type(state.artifact, state.scope, state.snapshot, state.active, stripped, state.description, scratch, &state.matrix_dims)
 		if resolve_error == .Artifact_Failure {
 			state.error = .Artifact_Failure
 			return 0, .Silent, false
@@ -6059,11 +6635,47 @@ check_indirect_call :: proc(state: ^Check_State, node: syntax.Node, callee: synt
 	if !callee_ok {
 		return {ok = false}
 	}
+	// A `->` selector directly under a call checks like `.`;
+	// every other `->` selector reports the outside-a-call
+	// shape. Flag the callee so the selector entry allows it.
+	arrow := false
+	if callee_node.kind == .Selector_Expression {
+		inner: [3]syntax.Node_ID
+		if check_children(nodes, callee, inner[:]) == 3 {
+			if op_node, op_ok := check_at(nodes, inner[1]); op_ok && op_node.kind == .Operator {
+				if op_text, text_ok := check_node_text(state, op_node); text_ok && op_text == "->" {
+					arrow = true
+				}
+			}
+		}
+	}
+	saved := state.arrow_callee
+	if arrow {
+		state.arrow_callee = callee
+	}
 	value := check_eval(state, callee, scratch)
+	if arrow {
+		state.arrow_callee = saved
+	}
 	if state.error != .None {
 		return {ok = false}
 	}
-	if !value.ok || value.deferred || value.poisoned {
+	// A deferred callee retries through the ordinary protocol;
+	// a poisoned one already reported, so the call stays
+	// poisoned without findings instead of failing silently
+	// (which callers would retry and re-report). Anything else
+	// unevaluated keeps the unchecked path.
+	if value.deferred {
+		return {deferred = true, ok = true}
+	}
+	if value.poisoned {
+		text, text_ok := check_node_text(state, node)
+		if !text_ok {
+			return {ok = false}
+		}
+		return {spelling = text, poisoned = true, ok = true}
+	}
+	if !value.ok {
 		return {ok = false}
 	}
 	if !check_gate_call_value(state, &value, callee_node.span) {
@@ -6104,3 +6716,4 @@ check_indirect_call :: proc(state: ^Check_State, node: syntax.Node, callee: synt
 	}
 	return {spelling = call_text, poisoned = true, ok = true}
 }
+

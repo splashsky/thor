@@ -132,6 +132,27 @@ procedure placement (threaded through pending scopes), so direct items skip
 file-placement findings while directives/attributes keep `PAR116`. No
 outline change; no file-scope behavior change.
 
+## File-placement wording (probed, byte-pinned)
+
+`PAR117` now carries the reference's per-kind nouns with the `Syntax
+Error:` prefix, each at a zero-width point: `an if`, `a for`,
+`a switch`, `a defer`, and `a block` statement at the statement head
+in both the foreign grammar and the file outline (including file
+`when`-branch nesting); `a return statement` at the token after the
+keyword (the value, otherwise the closing token); `a simple statement`
+at the assignment operator for foreign-grammar assignments and for
+depth-zero file-outline assignments. A placement finding suppresses
+findings for statements nested inside it (frame-inherited flag), so
+only the outermost violation reports; `do` keeps the shared wording.
+Seven pre-existing foreign cases plus the file `when`-branch case now
+compare byte-exact, with two new outline regressions
+(`for_file_scope_reject`, `assign_file_scope_reject`); parser suite +2
+tests. Remaining with owning boxes: unroll-`do` EOF cascade and `do`
+head wording, `#reverse`/`#bounds_check` directive follow-ons, label
+and `Expected ';'` follow-ons, direct-taken-`if` dual `PAR116`,
+`using`/`else`/expression file-scope wordings, and bare file-scope
+`return` end-of-line quirk.
+
 ## Deferred gaps (still baseline-failing, out of this box)
 
 - Typo-member suggestions; `Only procedures...` for shapes outside
@@ -142,11 +163,14 @@ outline change; no file-scope behavior change.
   headers and preempts checking.
 - `Invalid foreign declaration` / missing-brace syntax errors:
   reference-parser territory.
-- `You cannot use an X statement ...` wording family: parser box.
+- `You cannot use an X statement ...` wording family: done for
+  per-kind nouns and points (see above); remaining follow-on and
+  `do`-head shapes listed there.
 - `Foreign blocks only allow procedure and variable declarations`
   (directives in blocks) and `#assert` evaluation in taken foreign
   branches: directive boxes.
-- Unroll-in-foreign wording (`PAR117` vs reference `You cannot use...` shapes).
+- Unroll-in-foreign wording: block and `do`-body simple nouns done
+  (see above); `do`-body EOF cascade still open.
 - Directive evaluation in taken foreign branches (`#assert`).
 - Nested taken foreign blocks with errors inside (unprobed; clean ones recurse).
 - Forward local uses of selected names within the same walk (uses before the block report; later uses defer and resolve).

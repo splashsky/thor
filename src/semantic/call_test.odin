@@ -404,6 +404,54 @@ calls_convert_untyped_arguments :: proc(t: ^testing.T) {
 }
 
 @(test)
+calls_failed_keep_result_shapes :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	i32 := operator_int(t, artifact, true, 32)
+	f64, _ := artifact_float(artifact, 64)
+	add := call_proc(t, artifact, {"a", "b"}, {i32, i32}, {}, i32)
+	take := call_proc(t, artifact, {"x"}, {f64}, {}, i32)
+	if i32 == 0 || f64 == 0 || add == 0 || take == 0 {
+		return
+	}
+	// Overflow collapses to an undetermined single value.
+	overflow_diagnostics: call_case
+	many := [?]Call_Argument{call_int_arg(t, artifact, "1"), call_int_arg(t, artifact, "2"), call_int_arg(t, artifact, "3")}
+	made, many_found, many_error := check_call(artifact, add, "add", many[:], {}, nil, call_description(), scratch, overflow_diagnostics.messages[:], overflow_diagnostics.labels[:], overflow_diagnostics.text[:])
+	testing.expect_value(t, many_error, Error.None)
+	testing.expect_value(t, many_found, 1)
+	testing.expect_value(t, made.type, Type_ID(0))
+	overflowed, binding_failed, trial_error := check_call_trial(artifact, add, "add", many[:], {}, call_description(), scratch, overflow_diagnostics.messages[:], overflow_diagnostics.labels[:], overflow_diagnostics.text[:])
+	testing.expect_value(t, trial_error, Error.None)
+	testing.expect_value(t, overflowed, true)
+	testing.expect_value(t, binding_failed, true)
+	// Missing arguments keep the declared result type.
+	missing_diagnostics: call_case
+	missing_made, missing_found, missing_error := check_call(artifact, add, "add", nil, {}, nil, call_description(), scratch, missing_diagnostics.messages[:], missing_diagnostics.labels[:], missing_diagnostics.text[:])
+	testing.expect_value(t, missing_error, Error.None)
+	testing.expect_value(t, missing_found, 1)
+	testing.expect_value(t, missing_made.type, i32)
+	missing_overflowed, missing_binding, missing_trial_error := check_call_trial(artifact, add, "add", nil, {}, call_description(), scratch, missing_diagnostics.messages[:], missing_diagnostics.labels[:], missing_diagnostics.text[:])
+	testing.expect_value(t, missing_trial_error, Error.None)
+	testing.expect_value(t, missing_overflowed, false)
+	testing.expect_value(t, missing_binding, true)
+	// Conversion failures keep the declared result type too.
+	conversion_diagnostics: call_case
+	five := Operand{type = i32, constant = operator_const(t, artifact, i32, "5")}
+	converted := [?]Call_Argument{{value = five, spelling = "5"}}
+	conversion_made, conversion_found, conversion_error := check_call(artifact, take, "take", converted[:], {}, nil, call_description(), scratch, conversion_diagnostics.messages[:], conversion_diagnostics.labels[:], conversion_diagnostics.text[:])
+	testing.expect_value(t, conversion_error, Error.None)
+	testing.expect_value(t, conversion_found, 1)
+	testing.expect_value(t, conversion_made.type, i32)
+	conversion_overflowed, conversion_binding, conversion_trial_error := check_call_trial(artifact, take, "take", converted[:], {}, call_description(), scratch, conversion_diagnostics.messages[:], conversion_diagnostics.labels[:], conversion_diagnostics.text[:])
+	testing.expect_value(t, conversion_trial_error, Error.None)
+	testing.expect_value(t, conversion_overflowed, false)
+	testing.expect_value(t, conversion_binding, false)
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
 calls_render_stubbed_goal_invalid_type :: proc(t: ^testing.T) {
 	scratch := context.allocator
 	artifact, _ := create_artifact(context.allocator)

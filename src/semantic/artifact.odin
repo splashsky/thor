@@ -54,6 +54,10 @@ Type_Info :: struct {
 	bits:     u16,
 	signed:   bool,
 	count:    u64,
+	// Matrix dimensions. Row and column counts for `.Matrix`;
+	// zero for every other kind.
+	rows:     u64,
+	cols:     u64,
 	members:  Scope_ID,
 	params:   Scope_ID,
 	results:  Scope_ID,

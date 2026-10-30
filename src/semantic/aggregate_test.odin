@@ -374,6 +374,83 @@ array_counts_split_negative_and_shape_errors :: proc(t: ^testing.T) {
 	testing.expect_value(t, large_error, Error.Overflow)
 }
 
+@(test)
+matrix_counts_check_shape_range_and_size :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	diagnostics: aggregate_case
+	count, found, count_error := check_matrix_count("4", {}, true, "", scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, count_error, Error.None)
+	testing.expect_value(t, count, u64(4))
+	testing.expect_value(t, found, 0)
+	tailed: aggregate_case
+	_, tailed_found, tailed_error := check_matrix_count("", {}, true, "n", scratch, tailed.messages[:], tailed.labels[:], tailed.text[:])
+	testing.expect_value(t, tailed_error, Error.Invalid_Value)
+	testing.expect_value(t, tailed_found, 1)
+	testing.expect_value(t, tailed.messages[0].code, "SEM035")
+	testing.expect_value(t, tailed.messages[0].message, "Array count must be a constant integer, got n")
+	plain: aggregate_case
+	_, plain_found, plain_error := check_matrix_count("5/2", {}, true, "", scratch, plain.messages[:], plain.labels[:], plain.text[:])
+	testing.expect_value(t, plain_error, Error.Invalid_Value)
+	testing.expect_value(t, plain_found, 1)
+	testing.expect_value(t, plain.messages[0].message, "Array count must be a constant integer")
+	negative: aggregate_case
+	_, negative_found, negative_error := check_matrix_count("-4", {}, true, "", scratch, negative.messages[:], negative.labels[:], negative.text[:])
+	testing.expect_value(t, negative_error, Error.Negative_Count)
+	testing.expect_value(t, negative_found, 1)
+	testing.expect_value(t, negative.messages[0].message, "Invalid negative array count, -4")
+	large: aggregate_case
+	_, _, large_error := check_matrix_count("268435456", {}, true, "", scratch, large.messages[:], large.labels[:], large.text[:])
+	testing.expect_value(t, large_error, Error.Overflow)
+	testing.expect_value(t, large.messages[0].message, "Array count too large, 268435456")
+	bound: aggregate_case
+	_, _, bound_error := check_matrix_count("268435455", {}, true, "", scratch, bound.messages[:], bound.labels[:], bound.text[:])
+	testing.expect_value(t, bound_error, Error.None)
+	zeroed: aggregate_case
+	_, _, zero_error := check_matrix_count("0", {}, false, "", scratch, zeroed.messages[:], zeroed.labels[:], zeroed.text[:])
+	testing.expect_value(t, zero_error, Error.Invalid_Value)
+	testing.expect_value(t, zeroed.messages[0].message, "Invalid matrix column count, expected 1+ columns, got 0")
+	rowed: aggregate_case
+	_, _, row_error := check_matrix_count("0", {}, true, "", scratch, rowed.messages[:], rowed.labels[:], rowed.text[:])
+	testing.expect_value(t, row_error, Error.Invalid_Value)
+	testing.expect_value(t, rowed.messages[0].message, "Invalid matrix row count, expected 1+ rows, got 0")
+	capped: aggregate_case
+	_, cap_error := check_matrix_cap("10", "20", 10, 20, {}, scratch, capped.messages[:], capped.labels[:], capped.text[:])
+	testing.expect_value(t, cap_error, Error.None)
+	testing.expect_value(t, capped.messages[0].code, "SEM035")
+	testing.expect_value(t, capped.messages[0].message, "Matrix types are limited to a maximum of 64 elements, got 10 by 20 (200 elements)")
+}
+
+@(test)
+matrix_elements_accept_integers_and_floats :: proc(t: ^testing.T) {
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	boolean, _ := artifact_type(artifact, .Boolean)
+	integer, _ := artifact_integer(artifact, true, 32)
+	float, _ := artifact_float(artifact, 64)
+	aliased, _ := artifact_alias(artifact, integer)
+	pointed, _ := artifact_pointer(artifact, integer)
+	if boolean == 0 || integer == 0 || float == 0 || aliased == 0 || pointed == 0 {
+		return
+	}
+	clean: aggregate_case
+	clean_found, clean_error := check_matrix_element(artifact, float, "f64", {}, clean.messages[:], clean.labels[:], clean.text[:])
+	testing.expect_value(t, clean_error, Error.None)
+	testing.expect_value(t, clean_found, 0)
+	through: aggregate_case
+	_, through_error := check_matrix_element(artifact, aliased, "int", {}, through.messages[:], through.labels[:], through.text[:])
+	testing.expect_value(t, through_error, Error.None)
+	rejected: aggregate_case
+	_, reject_error := check_matrix_element(artifact, boolean, "bool", {}, rejected.messages[:], rejected.labels[:], rejected.text[:])
+	testing.expect_value(t, reject_error, Error.Invalid_Value)
+	testing.expect_value(t, rejected.messages[0].code, "SEM035")
+	testing.expect_value(t, rejected.messages[0].message, "Matrix elements types are limited to integers, floats, and complex, got bool")
+	structured: aggregate_case
+	_, structured_error := check_matrix_element(artifact, pointed, "^int", {}, structured.messages[:], structured.labels[:], structured.text[:])
+	testing.expect_value(t, structured_error, Error.Invalid_Value)
+	testing.expect_value(t, structured.messages[0].message, "Matrix elements types are limited to integers, floats, and complex, got ^int")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
 @(private="package")
 aggregate_struct_fixture :: proc(artifact: Artifact, byte_type, word_type, quad_type: Type_ID) -> (Type_ID, Scope_ID, Symbol_ID, Symbol_ID, Symbol_ID) {
 	root, _ := artifact_scope(artifact, 0, .Package)
@@ -506,6 +583,24 @@ union_layout_matches_reference_probes :: proc(t: ^testing.T) {
 	testing.expect_value(t, tag_error, Error.None)
 	testing.expect_value(t, tag_at, u64(8))
 	testing.expect_value(t, tag_width_bytes, u64(1))
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+matrix_extents_multiply_rows_columns_element :: proc(t: ^testing.T) {
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	float, _ := artifact_float(artifact, 32)
+	made, _ := artifact_matrix(artifact, float, 2, 3)
+	if made == 0 {
+		return
+	}
+	description := test_description()
+	prims := host64_extents()
+	size, align, extent_error := type_extent(artifact, made, prims, description)
+	testing.expect_value(t, extent_error, Error.None)
+	testing.expect_value(t, size, u64(24))
+	testing.expect_value(t, align, u64(4))
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
 }
 

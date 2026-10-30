@@ -254,6 +254,33 @@ file_tags_inside_branches_are_rejected :: proc(t: ^testing.T) {
 }
 
 @(test)
+outline_file_placement_reports_reference_nouns_at_points :: proc(t: ^testing.T) {
+	Example :: struct {text, message: string, point: u64}
+	examples := [?]Example{
+		{"package main; if ready {}", "Syntax Error: You cannot use an if statement in the file scope", 14},
+		{"package main; for { break }", "Syntax Error: You cannot use a for statement in the file scope", 14},
+		{"package main; switch x {}", "Syntax Error: You cannot use a switch statement in the file scope", 14},
+		{"package main; defer effect()", "Syntax Error: You cannot use a defer statement in the file scope", 14},
+		{"package main; { effect() }", "Syntax Error: You cannot use a block statement in the file scope", 14},
+		{"package main; return", "Syntax Error: You cannot use a return statement in the file scope", 14},
+		{"package main; x=1", "Syntax Error: You cannot use a simple statement in the file scope", 15},
+	}
+	for example in examples {
+		fixture: Outline_Fixture
+		if make_outline(t, example.text, &fixture) {
+			testing.expect_value(t, fixture.result.diagnostic_count, 1)
+			if fixture.result.diagnostic_count == 1 {
+				testing.expect_value(t, fixture.messages[0].code, "PAR117")
+				testing.expect_value(t, fixture.messages[0].message, example.message)
+				testing.expect_value(t, fixture.messages[0].primary.start, example.point)
+				testing.expect_value(t, fixture.messages[0].primary.end, example.point)
+			}
+		}
+		source.destroy_snapshot(&fixture.snapshot)
+	}
+}
+
+@(test)
 file_when_handles_deep_nesting_without_growing_the_call_stack :: proc(t: ^testing.T) {
 	text: [4096]u8
 	count := copy(text[:], "package main\n")

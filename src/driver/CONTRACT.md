@@ -184,10 +184,12 @@ Direct calls branch on the invalid-kind result count into the
 non-procedure callee shape, except type names, which convert through
 the same conversion entry (polymorphic variables keep the unchecked
 path), and procedure groups, which trial. Assertion builtins
-(`assert`, `panic`, `unreachable`) with no shadowing declaration
+(`assert`, `panic`, `unreachable`, `ensure`, `unimplemented`)
+with no shadowing declaration
 check through their own checker against hidden procedure types
 with recorded defaults for the optional parameters, so `assert`
-takes `condition, message, loc` and `panic` takes `message,
+and `ensure` take `condition, message, loc` and `panic` and
+`unimplemented` take `message,
 loc` while `unreachable` takes none; the location goal spells
 `Source_Code_Location` explicitly. A positional argument after
 a named one reports the mixture shape without evaluating;
@@ -195,11 +197,14 @@ overflow reports the reference range shape (`1..=3`, `1..=2`,
 bare `0`) at the whole call, evaluating arguments for their
 own findings first except for `unreachable`, which never
 evaluates; `unreachable` with arguments also reports the
-result-use shape. Everything else checks through the shared
+result-use shape. `ensure` checks like `assert` (never diverges)
+and `unimplemented` checks like `panic` (diverges, `0..=2`
+range). Everything else checks through the shared
 call entry, so missing, unknown, duplicate, and conversion
 findings match the ordinary shapes, including fanned-out
 multi-result arguments. Void answers carry the callee type for
-the value-use path; clean `panic` and `unreachable` calls
+the value-use path; clean `panic`, `unreachable`, and
+`unimplemented` calls
 diverge bare statements and complete `Diverge`, while every
 value position takes the ordinary void-use shape instead.
 Type-layout queries (`size_of`, `align_of`) with no shadowing
@@ -239,7 +244,14 @@ constant. Reflection queries (`type_info_of`) share the call
 shapes and the builtin name, then check their argument is a type
 or a typeid value, reporting the expected shape otherwise; clean
 answers take the hidden `^Type_Info` goal naming the runtime
-type information. The implicit `context` value never declares:
+type information. Math builtins (`min`, `max`, `clamp`, `abs`)
+with no shadowing declaration share the call shapes and the
+builtin name, then check through their own checker: `clamp`
+counts other than three report before evaluating while `min`
+and `max` count through the checker (none reports the expected
+shape, one reports the two-or-more shape), evaluation stops at
+the first failed argument, and any failure poisons; clean
+answers carry the call spelling. The implicit `context` value never declares:
 value, target, and callee uses with no shadowing declaration
 answer the hidden `Context` goal (runtime fields over hidden
 nominals with `user_index` as a plain integer, spelling
@@ -248,8 +260,13 @@ only-allowed-within shape at file scope and the not-defined
 shape in procedures without one, and type positions report the
 not-a-type shape in procedures carrying one instead; selectors,
 calls, conversions, and assignments flow through the shared
-entries from the answered operand, and nominal-domain rendering
-keeps the shared selection/index fallback. Signature defaults
+entries from the answered operand. Selectors and subscripts
+render their base domain from the checked type (nominal names,
+structural anonymous structs, pointers, arrays) and locate
+missing fields at the base expression; the procedure
+declared-by shape keeps the whole span. `nil` call arguments
+carry an explicit marker so conversion sees the untyped nil
+instead of an empty operand. Signature defaults
 evaluate with the declared procedure's own `context`.
 Conversion calls check
 missing and extra arguments at the whole call and mixtures at the
@@ -321,11 +338,34 @@ report at the whole literal) while other composites keep the
 unchecked path. Builtin type names answer in value position
 like declared type names, so builtin-headed composites
 proceed to the scalar shapes. Unresolvable field types still
-evaluate but skip conversion.
+evaluate but skip conversion. A `#simd` wrapper resolves to its
+array/slice operand (the parser already enforces array/slice
+syntax there), so vector literals check with array rules;
+simd-specific indexing and literal-arity rules stay with their
+owning box. Bare literals elaborate against
+the enclosing goal in declarations, assignments, returns, and
+positional call arguments; binary comparisons elaborate a bare
+side against the other side's typed value, while untyped sides
+keep the missing-type shape. Matrix literals check flat
+positional values toward the element type with per-entry
+bounds, whole-literal short counts, and constant-integer
+designators with entry-span bounds and repeats, answering the
+matrix type when clean and poisoning when failed. Bare union
+goals trial each variant in declaration order with rollback:
+the unique clean fit answers the union, several fits report
+the ambiguous shape, and no fit reports the no-variant shape.
 Variable declarations report a type name used as a value with
 the assign-a-type shape while aliases keep the established
 behavior; call arguments carry the same mark into the existing
-call assign-a-type shape.
+call assign-a-type shape. Type assertions evaluate their base
+with call gating, then resolve typed destinations or check
+inferred ones directly: clean assertions answer the asserted
+type with a boolean second result for multi-value positions
+(single-value positions take the asserted value, calls never
+splice), while failed ones poison. Matrix subscripts evaluate
+both bounds with the same gating and deferral as single
+indexing, answering the element type with per-bound findings;
+single indices on matrices answer a row array.
 A valued return, or a bare
 return in a void or all-named-results procedure (which fills the
 named results), diverges the walk: the next statement reports
@@ -540,6 +580,13 @@ position (aliases, annotations, parameters, results, fields, composites,
 casts, including nested and generic declarations) validates through a
 shared subtree walk with the same message, span, and escape decoding;
 literals decode before comparison and undecodable spellings stay silent.
+The same walk validates matrix dimensions: row and column expressions
+evaluate with diagnostics (constant-integer, negativity, width, and
+range shapes at the dimension spans), the element checks its
+integer/float/complex domain at the column span, the cell product
+checks the 64-element cap at the whole type span, and valid shapes
+cache their minted type by span so resolution stays pure; pending
+dependencies replay through the ordinary undeclared protocol.
 Convention findings do not suppress follow-on checking, so poisoned types
 may report additional errors where the reference stops at the convention
 (documented recovery delta shared with value positions). ABI/convention validity, file feature policy, constness,
@@ -1011,8 +1058,15 @@ selector, index, or dereference chain bottoming at one, with no
 constant or call result at the leaf; anything else answers false)
 for the semantic address-taking hint, computed by a bounded
 allocation-free shape walk; polymorphic and otherwise uncountable
-callees keep the unchecked path, as do clean void and
-multi-result calls, whose value positions belong to later work.
+callees keep the unchecked path. Failed direct calls keep the
+declared result shape except for overflows, which collapse to an
+undetermined single value: the driver classifies the failure
+silently, keeps the result type and call identity otherwise, and
+marks binding failures (missing, unknown, duplicate) so select
+bases stay silent and void uses stay silent while `&` keeps its
+taken shape and assignments still count. Clean and failed void
+and multi-result calls gate through the shared result-use shapes
+in value positions.
 Direct calls whose callee resolves to a non-procedure type report
 the callee finding at the callee span and conclude poisoned,
 except type names (which convert) and procedure groups (which
@@ -1059,8 +1113,10 @@ name answer through the semantic field checker, so missing-field
 findings surface at the selection span; a base naming a type
 answers through the type-position checker instead, so enum values
 resolve with their constants and other types report the
-type-position shape; arrow selections and other shapes stay
-unchecked. Slices with one colon and at most one bound
+type-position shape; a `->` selector outside the direct callee
+of a call reports the outside-a-call shape with a dotted-spelling
+suggestion at the selection span instead, while the direct callee
+of a call checks exactly like `.`. Slices with one colon and at most one bound
 per side evaluate the base and each written bound in order and
 answer through the semantic slice checker, so bound findings
 surface at the subscript span; array-limit and order findings
@@ -1160,6 +1216,10 @@ Conversion calls route `nil` through union conversion or the semantic
 nil-cast entry, preserving source locations, errors, and non-constant
 values. Resolution retains no borrowed syntax or source storage and
 uses the existing caller-owned artifact and scratch lifetimes.
+
+`type_of` rejects flexible boolean expression results as undetermined until a
+declaration or other context gives the expression a fixed type. It reports at
+the operand span and preserves the normal type-query diagnostic ordering.
 
 Procedure parameter resolution preserves a leading `#no_alias` policy on
 eligible parameter symbols, while later prefixes on shared names do not
@@ -1284,6 +1344,7 @@ nested arrays. The declaration keeps the array's type with its constant ID;
 indexing uses the artifact's element lookup and preserves bounds findings.
 The artifact owns copied entries; temporary checks use caller-local scratch.
 Nonconstant entries do not become constant values.
+
 Distinct fixed-array literal heads use their underlying array shape for
 entry checks while preserving the written nominal type in the resulting
 value. Assignment targets computed as constants are immutable; value and

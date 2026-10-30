@@ -1173,6 +1173,165 @@ render_u64 :: proc "contextless" (value: u64, out: []u8) -> string {
 	return string(out[:width])
 }
 
+// Largest matrix dimension the reference accepts: dims past
+// this report too large, measured as max(i32) over eight on the
+// reference build. Rows times columns stays under 2^58, so the
+// cell product below never overflows u64.
+MATRIX_DIM_LIMIT :: 268435455
+
+// Largest matrix cell count the reference accepts: wider shapes
+// report the element cap instead of checking further.
+MATRIX_CELL_LIMIT :: 64
+
+// Checks one matrix dimension from its folded constant text, empty
+// when the operand has no constant. An empty or non-integer text
+// reports the constant-integer shape with the caller's `got` tail
+// for non-constant dimensions and no tail for non-integer
+// constants, matching the reference split. Negative, oversized,
+// and zero dimensions report their own shapes below.
+@(require_results)
+check_matrix_count :: proc(text: string, span: source.Span, is_row: bool, got: string, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text_pool: []u8) -> (count: u64, diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text_pool}
+	if len(text) == 0 || !const_is_integer(text) {
+		if len(got) == 0 {
+			emit_matrix_count(&state, span, "Array count must be a constant integer")
+		} else {
+			emit_matrix_count_tail(&state, span, "Array count must be a constant integer, got ", got)
+		}
+		if state.exhausted {
+			return 0, state.diagnostics, .Exhausted
+		}
+		return 0, state.diagnostics, .Invalid_Value
+	}
+	order, order_error := const_cmp(text, "0", scratch)
+	if order_error != .None {
+		return 0, state.diagnostics, order_error
+	}
+	if order < 0 {
+		emit_matrix_count_tail(&state, span, "Invalid negative array count, ", text)
+		if state.exhausted {
+			return 0, state.diagnostics, .Exhausted
+		}
+		return 0, state.diagnostics, .Negative_Count
+	}
+	parsed, parsed_error := const_to_integer(text, false, 64, target.Description{}, scratch)
+	if parsed_error != .None || parsed > MATRIX_DIM_LIMIT {
+		emit_matrix_count_tail(&state, span, "Array count too large, ", text)
+		if state.exhausted {
+			return 0, state.diagnostics, .Exhausted
+		}
+		return 0, state.diagnostics, .Overflow
+	}
+	if parsed == 0 {
+		if is_row {
+			emit_matrix_count_tail(&state, span, "Invalid matrix row count, expected 1+ rows, got ", text)
+		} else {
+			emit_matrix_count_tail(&state, span, "Invalid matrix column count, expected 1+ columns, got ", text)
+		}
+		if state.exhausted {
+			return 0, state.diagnostics, .Exhausted
+		}
+		return 0, state.diagnostics, .Invalid_Value
+	}
+	if state.exhausted {
+		return 0, state.diagnostics, .Exhausted
+	}
+	return parsed, state.diagnostics, .None
+}
+
+// Checks one matrix element cap: shapes past 64 cells report
+// SEM035 naming the folded dimensions and the cell product at
+// the whole matrix type span.
+@(require_results)
+check_matrix_cap :: proc(rows_text, cols_text: string, rows, cols: u64, span: source.Span, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text_pool: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text_pool}
+	cells := rows * cols
+	cell_digits: [24]u8
+	cell_text := render_u64(cells, cell_digits[:])
+	if len(cell_text) == 0 {
+		return state.diagnostics, .Invalid_Value
+	}
+	before := "Matrix types are limited to a maximum of 64 elements, got "
+	middle := " by "
+	after := " ("
+	tail := " elements)"
+	need := len(before) + len(rows_text) + len(middle) + len(cols_text) + len(after) + len(cell_text) + len(tail)
+	if state.text_used + need > len(state.text) {
+		state.exhausted = true
+		return state.diagnostics, .Exhausted
+	}
+	at := state.text_used
+	copy(state.text[at:], before)
+	at += len(before)
+	copy(state.text[at:], rows_text)
+	at += len(rows_text)
+	copy(state.text[at:], middle)
+	at += len(middle)
+	copy(state.text[at:], cols_text)
+	at += len(cols_text)
+	copy(state.text[at:], after)
+	at += len(after)
+	copy(state.text[at:], cell_text)
+	at += len(cell_text)
+	copy(state.text[at:], tail)
+	at += len(tail)
+	state.text_used = at
+	append_message(&state, diagnostic.Message{"SEM035", .Error, span, string(state.text[at - need:at]), nil, nil, ""})
+	return state.diagnostics, .None
+}
+
+// Checks one matrix element domain: integers and floats pass
+// through the caller's unwrapping while every other domain
+// reports SEM035 naming the rendered goal. Complex types have no
+// table kind yet, so no resolvable element reaches the complex
+// branch; the wording stays reference-exact regardless.
+@(require_results)
+check_matrix_element :: proc(artifact: Artifact, elem: Type_ID, rendered: string, span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text_pool: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text_pool}
+	current := elem
+	for _ in 0..=8 {
+		info, info_error := type_info(artifact, current)
+		if info_error != .None {
+			return state.diagnostics, info_error
+		}
+		if info.kind != .Distinct && info.kind != .Alias {
+			if info.kind == .Integer || info.kind == .Float {
+				return state.diagnostics, .None
+			}
+			break
+		}
+		if info.elem_a == 0 {
+			return state.diagnostics, .Dangling_Reference
+		}
+		current = info.elem_a
+	}
+	emit_matrix_count_tail(&state, span, "Matrix elements types are limited to integers, floats, and complex, got ", rendered)
+	if state.exhausted {
+		return state.diagnostics, .Exhausted
+	}
+	return state.diagnostics, .Invalid_Value
+}
+
+@(private="package")
+emit_matrix_count :: proc(state: ^name_check_state, span: source.Span, complaint: string) {
+	message, message_ok := compose_message(state, complaint, "", "")
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM035", .Error, span, message, nil, nil, ""})
+}
+
+@(private="package")
+emit_matrix_count_tail :: proc(state: ^name_check_state, span: source.Span, before, value: string) {
+	message, message_ok := compose_message(state, before, value, "")
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM035", .Error, span, message, nil, nil, ""})
+}
+
 // Checks an array count expression from its canonical constant text. A
 // non-integer count reports SEM008 with Invalid_Value, a negative one
 // with Negative_Count, and a count past 64 bits with Overflow.
@@ -1487,6 +1646,22 @@ extent_rec :: proc "contextless" (data: ^Artifact_Data, id: Type_ID, prims: Prim
 			return 0, 0, .Overflow
 		}
 		return info.count * elem_size, elem_align, .None
+	case .Matrix:
+		if depth >= MAX_LAYOUT_DEPTH {
+			return 0, 0, .Invalid_Type
+		}
+		elem_size, elem_align, elem_error := extent_rec(data, info.elem_a, prims, description, depth + 1)
+		if elem_error != .None {
+			return 0, 0, elem_error
+		}
+		if info.rows != 0 && elem_size > max(u64) / info.rows {
+			return 0, 0, .Overflow
+		}
+		cells := info.rows * elem_size
+		if info.cols != 0 && cells > max(u64) / info.cols {
+			return 0, 0, .Overflow
+		}
+		return cells * info.cols, elem_align, .None
 	case .Bit_Set:
 		return bit_set_extent(data, info, prims, description, depth)
 	case .Struct:
@@ -1575,6 +1750,9 @@ primitive_extent :: proc "contextless" (info: Type_Info, prims: Primitive_Extent
 		}
 	case .Pointer, .Multi_Pointer, .Raw_Pointer:
 		extent = prims.pointer_sized
+	// Matrices are composites, never primitives.
+	case .Matrix:
+		return 0, 0, .Invalid_Kind
 	case .Void, .Alias, .Distinct, .Poly, .Slice, .Array, .Map, .Struct, .Union, .Enum, .Bit_Set, .String, .Proc, .Any, .CString, .Typeid, .Invalid:
 		return 0, 0, .Invalid_Kind
 	}
@@ -1677,6 +1855,41 @@ count_variants :: proc "contextless" (data: ^Artifact_Data, scope: Scope_ID) -> 
 		count += 1
 	}
 	return count
+}
+
+// Answers one union's variant types in declaration order into the
+// caller buffer, reporting how many fit. Union member scopes hold
+// exactly the recorded blank variable members, so order follows
+// symbol recording. Composite checking trials bare literals
+// against each variant; anything else keeps its own path.
+@(require_results)
+union_variant_types :: proc(artifact: Artifact, id: Type_ID, out: []Type_ID) -> (count: int, error: Error) {
+	data, data_error := artifact_data(artifact)
+	if data_error != .None {
+		return 0, data_error
+	}
+	if id == 0 || u64(id) > u64(len(data.types)) {
+		return 0, .Invalid_Type
+	}
+	info := data.types[int(id) - 1]
+	if info.kind != .Union {
+		return 0, .Invalid_Kind
+	}
+	count = 0
+	for symbol in data.symbols {
+		if symbol.scope != info.members || symbol.kind != .Variable {
+			continue
+		}
+		if member_name(data, symbol) != "" {
+			continue
+		}
+		if count >= len(out) {
+			return count, .Too_Large
+		}
+		out[count] = symbol.type
+		count += 1
+	}
+	return count, .None
 }
 
 // Tag width in bytes: the smallest of 1, 2, 4, or 8 covering the
@@ -2732,6 +2945,105 @@ check_array_extra :: proc(index, count: u64, span: source.Span, messages: []diag
 	return drained(&state)
 }
 
+// Reports one matrix literal with too few values at the whole
+// literal span. Composite violations report `SEM027`. Borrows
+// caller diagnostic buffers for the call and retains nothing.
+@(require_results)
+check_matrix_few :: proc(expected, got: u64, span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	expected_digits: [24]u8
+	got_digits: [24]u8
+	emit_few_matrix(&state, span, render_u64(expected, expected_digits[:]), render_u64(got, got_digits[:]))
+	return drained(&state)
+}
+
+// Reports one matrix literal entry past the cell count at the
+// entry span. Composite violations report `SEM027`. Borrows caller
+// diagnostic buffers for the call and retains nothing.
+@(require_results)
+check_matrix_extra :: proc(index, count: u64, span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	index_digits: [24]u8
+	count_digits: [24]u8
+	emit_extra_matrix(&state, span, render_u64(index, index_digits[:]), render_u64(count, count_digits[:]))
+	return drained(&state)
+}
+
+// Reports one matrix designator outside `0..<count` at the whole
+// entry span. The magnitude is the wrapped sixty-four-bit index
+// with a separate sign. Composite violations report `SEM027`.
+// Borrows caller diagnostic buffers for the call and retains nothing.
+@(require_results)
+check_matrix_designator :: proc(negative: bool, magnitude, count: u64, span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	index_digits: [24]u8
+	count_digits: [24]u8
+	emit_designator_matrix(&state, span, negative, render_u64(magnitude, index_digits[:]), render_u64(count, count_digits[:]))
+	return drained(&state)
+}
+
+// Reports one repeated matrix designator index at the repeated
+// entry span, reusing the shared duplicate shape with the matrix
+// kind. Composite violations report `SEM027`. Borrows caller
+// diagnostic buffers for the call and retains nothing.
+@(require_results)
+check_matrix_duplicate :: proc(index: u64, span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	return check_array_duplicate(index, "matrix", span, messages, labels, text)
+}
+
+// Reports one union goal that no variant of a bare composite
+// literal matches at the whole literal span. Composite violations
+// report `SEM027`. Borrows caller diagnostic buffers for the call
+// and retains nothing.
+@(require_results)
+check_union_no_variant :: proc(name: string, span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	message, message_ok := compose_message(&state, "No variant of the union '", name, "' matches this compound literal")
+	if !message_ok {
+		state.exhausted = true
+		return state.diagnostics, .Exhausted
+	}
+	append_message(&state, diagnostic.Message{"SEM027", .Error, span, message, nil, nil, "Name the intended variant explicitly."})
+	return drained(&state)
+}
+
+// Reports one union-headed composite literal at the whole literal
+// span, naming the written head. Composite violations report
+// `SEM027`. Borrows caller diagnostic buffers for the call and
+// retains nothing.
+@(require_results)
+check_union_invalid_head :: proc(name: string, span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	emit_invalid_composite(&state, span, name)
+	return drained(&state)
+}
+
+// Reports one bare composite literal without a goal type at the
+// whole literal span. Composite violations report `SEM027`.
+// Borrows caller diagnostic buffers for the call and retains nothing.
+@(require_results)
+check_missing_composite_type :: proc(span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	message, message_ok := compose_message(&state, "Missing type in compound literal", "", "")
+	if !message_ok {
+		state.exhausted = true
+		return state.diagnostics, .Exhausted
+	}
+	append_message(&state, diagnostic.Message{"SEM027", .Error, span, message, nil, nil, "Name the literal type explicitly."})
+	return drained(&state)
+}
+
+// Reports one bare composite literal elaborating against an
+// invalid goal type at the whole literal span. Composite
+// violations report `SEM027`. Borrows caller diagnostic buffers
+// for the call and retains nothing.
+@(require_results)
+check_composite_invalid_goal :: proc(span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	emit_illegal_composite(&state, span, "invalid type")
+	return drained(&state)
+}
+
 // Reports one array designator outside `0..<count` at the whole
 // entry span. The magnitude is the wrapped sixty-four-bit index
 // with a separate sign, so negative designators render signed.
@@ -2942,6 +3254,116 @@ emit_positional_map :: proc(state: ^name_check_state, span: source.Span) {
 	append_message(state, diagnostic.Message{"SEM027", .Error, span, message, nil, nil, "Use 'field = value' elements."})
 }
 
+// SEM027 emitters: matrix literal violations mirror the array
+// shapes with the matrix noun.
+
+@(private="package")
+emit_few_matrix :: proc(state: ^name_check_state, span: source.Span, expected, got: string) {
+	message, message_ok := compose_few_matrix(state, expected, got)
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM027", .Error, span, message, nil, nil, "Add the missing values."})
+}
+
+@(private="package", require_results)
+compose_few_matrix :: proc(state: ^name_check_state, expected, got: string) -> (string, bool) {
+	before := "Expected "
+	middle := " values for this matrix literal, got "
+	need := len(before) + len(expected) + len(middle) + len(got)
+	if state.text_used + need > len(state.text) {
+		return "", false
+	}
+	at := state.text_used
+	copy(state.text[at:], before)
+	at += len(before)
+	copy(state.text[at:], expected)
+	at += len(expected)
+	copy(state.text[at:], middle)
+	at += len(middle)
+	copy(state.text[at:], got)
+	at += len(got)
+	state.text_used = at
+	return string(state.text[at - need:at]), true
+}
+
+@(private="package")
+emit_extra_matrix :: proc(state: ^name_check_state, span: source.Span, index, count: string) {
+	message, message_ok := compose_extra_matrix(state, index, count)
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM027", .Error, span, message, nil, nil, "Remove the extra values."})
+}
+
+@(private="package", require_results)
+compose_extra_matrix :: proc(state: ^name_check_state, index, count: string) -> (string, bool) {
+	before := "Index "
+	middle := " is out of bounds (>= "
+	after := ") for matrix literal"
+	need := len(before) + len(index) + len(middle) + len(count) + len(after)
+	if state.text_used + need > len(state.text) {
+		return "", false
+	}
+	at := state.text_used
+	copy(state.text[at:], before)
+	at += len(before)
+	copy(state.text[at:], index)
+	at += len(index)
+	copy(state.text[at:], middle)
+	at += len(middle)
+	copy(state.text[at:], count)
+	at += len(count)
+	copy(state.text[at:], after)
+	at += len(after)
+	state.text_used = at
+	return string(state.text[at - need:at]), true
+}
+
+@(private="package")
+emit_designator_matrix :: proc(state: ^name_check_state, span: source.Span, negative: bool, index, count: string) {
+	message, message_ok := compose_designator_matrix(state, negative, index, count)
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM027", .Error, span, message, nil, nil, "Use an index inside the bounds."})
+}
+
+@(private="package", require_results)
+compose_designator_matrix :: proc(state: ^name_check_state, negative: bool, index, count: string) -> (string, bool) {
+	before := "Index "
+	middle := " is out of bounds (0..<"
+	after := ") for matrix literal"
+	sign := 0
+	if negative {
+		sign = 1
+	}
+	need := len(before) + sign + len(index) + len(middle) + len(count) + len(after)
+	if state.text_used + need > len(state.text) {
+		return "", false
+	}
+	at := state.text_used
+	copy(state.text[at:], before)
+	at += len(before)
+	if negative {
+		state.text[at] = '-'
+		at += 1
+	}
+	copy(state.text[at:], index)
+	at += len(index)
+	copy(state.text[at:], middle)
+	at += len(middle)
+	copy(state.text[at:], count)
+	at += len(count)
+	copy(state.text[at:], after)
+	at += len(after)
+	state.text_used = at
+	return string(state.text[at - need:at]), true
+}
+
 @(private="package")
 emit_truncated_composite :: proc(state: ^name_check_state, span: source.Span, spelling, goal, shown: string) {
 	message, message_ok := compose_truncated_value(state, spelling, goal, shown)
@@ -2995,19 +3417,4 @@ emit_assign_composite :: proc(state: ^name_check_state, span: source.Span, spell
 		return
 	}
 	append_message(state, diagnostic.Message{"SEM027", .Error, span, message, nil, nil, "Convert the value to the field type explicitly."})
-}
-
-// Reports one bare composite literal without a goal type at the
-// whole literal span. Composite violations report `SEM027`.
-// Borrows caller diagnostic buffers for the call and retains nothing.
-@(require_results)
-check_missing_composite_type :: proc(span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
-	state := name_check_state{messages = messages, labels = labels, text = text}
-	message, message_ok := compose_message(&state, "Missing type in compound literal", "", "")
-	if !message_ok {
-		state.exhausted = true
-		return state.diagnostics, .Exhausted
-	}
-	append_message(&state, diagnostic.Message{"SEM027", .Error, span, message, nil, nil, "Name the literal type explicitly."})
-	return drained(&state)
 }

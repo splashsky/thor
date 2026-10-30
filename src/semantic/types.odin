@@ -175,6 +175,18 @@ artifact_array :: proc(artifact: Artifact, elem: Type_ID, count: u64) -> (Type_I
 }
 
 @(require_results)
+artifact_matrix :: proc(artifact: Artifact, elem: Type_ID, rows, cols: u64) -> (Type_ID, Error) {
+	data, data_error := artifact_writable(artifact)
+	if data_error != .None {
+		return 0, data_error
+	}
+	if elem == 0 || u64(elem) > u64(len(data.types)) {
+		return 0, .Invalid_Type
+	}
+	return append_type(data, Type_Info{kind = .Matrix, elem_a = elem, rows = rows, cols = cols})
+}
+
+@(require_results)
 artifact_map :: proc(artifact: Artifact, key, value: Type_ID) -> (Type_ID, Error) {
 	data, data_error := artifact_writable(artifact)
 	if data_error != .None {
@@ -401,6 +413,8 @@ shape_equal :: proc "contextless" (data: ^Artifact_Data, a, b: Type_ID) -> bool 
 		return shape_equal(data, a_info.elem_a, b_info.elem_a)
 	case .Array:
 		return a_info.count == b_info.count && shape_equal(data, a_info.elem_a, b_info.elem_a)
+	case .Matrix:
+		return a_info.rows == b_info.rows && a_info.cols == b_info.cols && shape_equal(data, a_info.elem_a, b_info.elem_a)
 	case .Map:
 		return shape_equal(data, a_info.elem_a, b_info.elem_a) && shape_equal(data, a_info.elem_b, b_info.elem_b)
 	case .Proc:
@@ -501,6 +515,8 @@ equal_infos :: proc "contextless" (data: ^Artifact_Data, a_id, b_id: Type_ID, a,
 		return operands_equal(data, a.elem_a, b.elem_a)
 	case .Array:
 		return a.count == b.count && operands_equal(data, a.elem_a, b.elem_a)
+	case .Matrix:
+		return a.rows == b.rows && a.cols == b.cols && operands_equal(data, a.elem_a, b.elem_a)
 	case .Map:
 		return operands_equal(data, a.elem_a, b.elem_a) && operands_equal(data, a.elem_b, b.elem_b)
 	case .Struct, .Union:
@@ -615,6 +631,19 @@ validate_types :: proc "contextless" (data: ^Artifact_Data) -> Error {
 				return .Dangling_Reference
 			}
 			if info.bits != 0 || info.count != 0 {
+				return .Dangling_Reference
+			}
+		case .Matrix:
+			if info.elem_a == 0 || u64(info.elem_a) >= id || u64(info.elem_a) > u64(len(data.types)) {
+				return .Dangling_Reference
+			}
+			if info.elem_b != 0 || info.bits != 0 || info.count != 0 {
+				return .Dangling_Reference
+			}
+			if info.members != 0 || info.params != 0 || info.results != 0 || info.conv_len != 0 {
+				return .Dangling_Reference
+			}
+			if info.poly_len != 0 {
 				return .Dangling_Reference
 			}
 		case .Struct, .Union:

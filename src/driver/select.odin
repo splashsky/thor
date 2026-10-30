@@ -72,12 +72,23 @@ check_gate_select_base :: proc(state: ^Check_State, base: ^Check_Value, span: so
 	if !count_ok {
 		return true
 	}
+	// Binding-failed void and multi-result call bases stay
+	// silent in select position; single-result calls pass through
+	// so the poisoned-base rule below decides.
 	if count == 0 {
+		if base.call_binding_failed {
+			base.gated = true
+			return true
+		}
 		found, call_error := semantic.check_select_void_base(span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
 		if !check_reported(state, found, call_error) {
 			return false
 		}
 	} else if count > 1 {
+		if base.call_binding_failed {
+			base.gated = true
+			return true
+		}
 		types := make([]semantic.Type_ID, count, scratch)
 		if types == nil {
 			state.error = .Capacity
@@ -103,10 +114,11 @@ check_gate_select_base :: proc(state: ^Check_State, base: ^Check_Value, span: so
 // findings surface at the selection span. A base naming a type
 // answers through the type-position checker instead, so enum
 // values resolve and other types report the type-position shape.
-// Arrow selections and anything outside one base, one dot, and one
-// name keeps the unchecked path. Deferred and poisoned bases
-// propagate without invoking the checker, and reported errors
-// poison the result after draining.
+// A `->` selector outside a call callee reports the
+// outside-a-call shape without evaluating; the direct callee of a
+// call checks exactly like `.`. Other shapes keep the unchecked
+// path. Deferred and poisoned bases propagate without invoking the
+// checker, and reported errors poison the result after draining.
 @(private="package")
 check_select_expr :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node_ID, scratch: mem.Allocator) -> Check_Value {
 	nodes := state.active
@@ -120,12 +132,44 @@ check_select_expr :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Nod
 		return {ok = false}
 	}
 	dot, dot_ok := check_node_text(state, op)
-	if !dot_ok || dot != "." {
+	if !dot_ok || (dot != "." && dot != "->") {
 		return {ok = false}
 	}
 	field, field_ok := check_node_text(state, name)
 	if !field_ok || len(field) == 0 {
 		return {ok = false}
+	}
+	if dot == "->" && state.arrow_callee != id {
+		base_node, base_ok := check_at(nodes, kids[0])
+		if !base_ok {
+			return {ok = false}
+		}
+		base_text, base_text_ok := check_node_text(state, base_node)
+		if !base_text_ok || len(base_text) == 0 {
+			return {ok = false}
+		}
+		text, text_ok := check_node_text(state, node)
+		if !text_ok {
+			return {ok = false}
+		}
+		before := "\tSuggestion: Did you mean '"
+		middle := "."
+		after := "'?"
+		need := len(before) + len(base_text) + len(middle) + len(field) + len(after)
+		buffer: [4096]u8
+		if need > len(buffer) {
+			state.error = .Capacity
+			return {ok = false}
+		}
+		at := copy(buffer[:], before)
+		at += copy(buffer[at:], base_text)
+		at += copy(buffer[at:], middle)
+		at += copy(buffer[at:], field)
+		at += copy(buffer[at:], after)
+		if !check_report_notes(state, node.span, "SEM011", "Illegal use of -> selector shorthand outside of a call", string(buffer[:at]), "") {
+			return {ok = false}
+		}
+		return {spelling = text, poisoned = true, ok = true}
 	}
 	base := check_eval(state, kids[0], scratch)
 	if !base.ok {
@@ -148,7 +192,11 @@ check_select_expr :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Nod
 		}
 		return {operand = base.operand, spelling = text, ok = true, call_proc = base.call_proc, gated = true, addr_hop = base.addr_hop}
 	}
-	if base.poisoned {
+	// Poisoned bases stay silent without a usable type, or when
+	// the poison came from call binding failures: the binding
+	// error stands alone. Conversion-failed calls keep checking
+	// against their kept result type.
+	if base.poisoned && (base.operand.type == 0 || base.call_binding_failed) {
 		return {poisoned = true, ok = true}
 	}
 	if type_base, type_spelling, is_type := check_select_base_type(state, nodes, kids[0]); is_type {
@@ -186,7 +234,11 @@ check_select_expr :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Nod
 	if !text_ok {
 		return {ok = false}
 	}
-	answer, answer_diagnostics, answer_error := semantic.check_select(state.artifact, base.operand, field, false, node.span, base_spelling, "", state.description, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	// The domain renders from the checked type (nominal `S`,
+	// structural `struct {x: int}`, `^^S`, `[4]f32`); missing
+	// findings locate at the base expression with close-field
+	// suggestions, matching the reference.
+	answer, answer_diagnostics, answer_error := semantic.check_select(state.artifact, base.operand, field, false, node.span, base_node.span, base_spelling, index_base_domain(state, base, scratch), state.description, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
 	if answer_error == .Exhausted {
 		state.error = .Capacity
 		return {ok = false}
@@ -209,6 +261,36 @@ check_select_expr :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Nod
 	return {operand = answer, spelling = text, folded = folded, ok = true, addr_hop = hop}
 }
 
+// Whether one composite head names a union through transparent
+// aliases and distinct bindings. Union heads are never valid
+// composite heads; the driver reports the invalid shape naming
+// the written head instead of checking entries.
+@(private="package", require_results)
+check_composite_union_head :: proc(artifact: semantic.Artifact, id: semantic.Type_ID) -> (is_union: bool, ok: bool) {
+	canonical, canonical_error := semantic.type_identity(artifact, id)
+	if canonical_error != .None || canonical == 0 {
+		return false, false
+	}
+	current := canonical
+	for _ in 0..=8 {
+		info, info_error := semantic.type_info(artifact, current)
+		if info_error != .None {
+			return false, false
+		}
+		if info.kind == .Union {
+			return true, true
+		}
+		if info.kind != .Distinct {
+			return false, true
+		}
+		if info.elem_a == 0 {
+			return false, false
+		}
+		current = info.elem_a
+	}
+	return false, false
+}
+
 // Checks one `Type{...}` composite: struct types resolve and walk
 // entries in source order with the first entry setting the keyed
 // or positional mode; fixed arrays check positional values
@@ -221,17 +303,130 @@ check_select_expr :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Nod
 // outside aggregate types, `=`-separated keys, and fitting shapes
 // keeps the unchecked path silently. Deferred values retry the
 // composite later, and poisoned values stop it silently.
+@(private="package", require_results)
+composite_bare_list :: proc(nodes: []syntax.Node, id: syntax.Node_ID) -> (list: syntax.Node_ID, ok: bool) {
+	root, root_ok := check_at(nodes, id)
+	if !root_ok || root.kind != .Composite_Expression {
+		return 0, false
+	}
+	kids: [2]syntax.Node_ID
+	if check_children(nodes, id, kids[:]) != 1 {
+		return 0, false
+	}
+	element, element_ok := check_at(nodes, kids[0])
+	if !element_ok || element.kind != .Element_List {
+		return 0, false
+	}
+	return kids[0], true
+}
+
+// Renders one composite goal for diagnostics: the nominal
+// definition name where one renders, otherwise the structural
+// spelling. Bare literals have no written head, so the goal name
+// carries union/enum spellings while matrices render
+// structurally. Anything unrenderable fails closed.
+@(private="package", require_results)
+check_composite_goal_spelling :: proc(state: ^Check_State, goal: semantic.Type_ID, scratch: mem.Allocator) -> (spelling: string, ok: bool) {
+	if nominal, nominal_ok := semantic.render_member_nominal(state.artifact, goal, scratch); nominal_ok && len(nominal) > 0 {
+		return nominal, true
+	}
+	rendered, rendered_ok := semantic.render_member_type(state.artifact, goal, state.description, scratch)
+	if !rendered_ok || len(rendered) == 0 {
+		return "", false
+	}
+	return rendered, true
+}
+
+// Evaluates one value with an optional composite goal: typeless
+// literals elaborate against the goal while every other shape
+// evaluates unchanged. The goal binds only the exact node;
+// nested values keep their own entries. Saved and restored
+// around the evaluation so siblings see no goal.
+@(private="package")
+check_eval_goal :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax.Node_ID, goal: semantic.Type_ID, scratch: mem.Allocator) -> Check_Value {
+	_, bare := composite_bare_list(nodes, id)
+	if !bare || goal == 0 {
+		return check_eval(state, id, scratch)
+	}
+	saved_goal, saved_id := state.composite_goal, state.composite_goal_id
+	saved_invalid := state.composite_invalid_goal
+	state.composite_goal, state.composite_goal_id = goal, id
+	state.composite_invalid_goal = false
+	value := check_eval(state, id, scratch)
+	state.composite_goal, state.composite_goal_id = saved_goal, saved_id
+	state.composite_invalid_goal = saved_invalid
+	return value
+}
 @(private="package")
 check_composite_expr :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node_ID, scratch: mem.Allocator) -> Check_Value {
 	nodes := state.active
 	kids: [2]syntax.Node_ID
-	if check_children(nodes, id, kids[:]) != 2 {
+	kid_count := check_children(nodes, id, kids[:])
+	if kid_count < 0 || kid_count > 2 {
 		return {ok = false}
 	}
-	list, list_ok := check_at(nodes, kids[1])
-	if !list_ok || list.kind != .Element_List {
-		return {ok = false}
-	}
+	type_value: Check_Value
+	// A bare literal carries only its element list: without the
+	// enclosing goal it reports the missing-type shape, while a
+	// goal from the declaration, assignment, return, call, or
+	// entry around it checks exactly like the headed form. A
+	// bare literal after another bare literal reports the
+	// invalid-type shape instead.
+	if kid_count == 1 {
+		list, list_ok := check_at(nodes, kids[0])
+		if !list_ok || list.kind != .Element_List {
+			return {ok = false}
+		}
+		if state.composite_goal == 0 || state.composite_goal_id != id {
+			if state.composite_invalid_goal && state.composite_goal_id == id {
+				found, invalid_error := semantic.check_composite_invalid_goal(node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+				if invalid_error == .Exhausted {
+					state.error = .Capacity
+					return {ok = false}
+				}
+				if invalid_error != .None {
+					state.error = .Artifact_Failure
+					return {ok = false}
+				}
+				if !check_drain(state, found) {
+					return {ok = false}
+				}
+				text, text_ok := check_node_text(state, node)
+				if !text_ok {
+					return {ok = false}
+				}
+				return Check_Value{spelling = text, poisoned = true, ok = true}
+			}
+			found, missing_error := semantic.check_missing_composite_type(node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+			if missing_error == .Exhausted {
+				state.error = .Capacity
+				return {ok = false}
+			}
+			if missing_error != .None {
+				state.error = .Artifact_Failure
+				return {ok = false}
+			}
+			if !check_drain(state, found) {
+				return {ok = false}
+			}
+			text, text_ok := check_node_text(state, node)
+			if !text_ok {
+				return {ok = false}
+			}
+			return Check_Value{spelling = text, poisoned = true, ok = true}
+		}
+		rendered, rendered_ok := check_composite_goal_spelling(state, state.composite_goal, scratch)
+		if !rendered_ok {
+			return {ok = false}
+		}
+		type_value = Check_Value{operand = {type = state.composite_goal}, spelling = rendered, ok = true}
+		kids = [2]syntax.Node_ID{0, kids[0]}
+	} else {
+		list, list_ok := check_at(nodes, kids[1])
+		if !list_ok || list.kind != .Element_List {
+			return {ok = false}
+		}
+		_ = list
 	// A parenthesized head whose inner type does not resolve reports
 	// the invalid-type illegal shape at the whole literal span before
 	// the inner name reports, matching the reference order.
@@ -243,7 +438,7 @@ check_composite_expr :: proc(state: ^Check_State, node: syntax.Node, id: syntax.
 		sides: [1]syntax.Node_ID
 		if check_operands(state, kids[0], sides[:]) == 1 && !resolve_has_poly(nodes, sides[0], 0) {
 			check_type_conventions(state, nodes, sides[0])
-			_, inner_error := resolve_type(state.artifact, state.scope, state.snapshot, nodes, sides[0], state.description, scratch)
+			_, inner_error := resolve_type(state.artifact, state.scope, state.snapshot, nodes, sides[0], state.description, scratch, &state.matrix_dims)
 			if inner_error == .Undeclared_Name {
 				invalid_found, invalid_error := semantic.check_composite_invalid_head(node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
 				if !check_reported(state, invalid_found, invalid_error) {
@@ -252,7 +447,7 @@ check_composite_expr :: proc(state: ^Check_State, node: syntax.Node, id: syntax.
 			}
 		}
 	}
-	type_value := check_eval(state, kids[0], scratch)
+	type_value = check_eval(state, kids[0], scratch)
 	if !type_value.ok {
 		// Type-expression heads (`[3]int`, `[]int`, `map[..]..`)
 		// never evaluate as values: resolve the type directly
@@ -264,7 +459,7 @@ check_composite_expr :: proc(state: ^Check_State, node: syntax.Node, id: syntax.
 			return {ok = false}
 		}
 		check_type_conventions(state, nodes, kids[0])
-		resolved, resolve_error := resolve_type(state.artifact, state.scope, state.snapshot, nodes, kids[0], state.description, scratch)
+		resolved, resolve_error := resolve_type(state.artifact, state.scope, state.snapshot, nodes, kids[0], state.description, scratch, &state.matrix_dims)
 		if resolve_error != .None || resolved.spec != 0 || resolved.pattern == 0 {
 			return {ok = false}
 		}
@@ -293,6 +488,38 @@ check_composite_expr :: proc(state: ^Check_State, node: syntax.Node, id: syntax.
 			}
 			return Check_Value{spelling = type_value.spelling, poisoned = true, ok = true}
 		}
+	}
+	// A union head (through transparent aliases and distinct
+	// bindings) is never a valid composite head: report the
+	// invalid shape naming the written head at the whole literal
+	// span.
+	if union_head, union_ok := check_composite_union_head(state.artifact, type_value.operand.type); union_ok && union_head {
+		head_node, head_ok := check_at(nodes, kids[0])
+		if !head_ok {
+			return {ok = false}
+		}
+		head_text, head_text_ok := check_node_text(state, head_node)
+		if !head_text_ok {
+			return {ok = false}
+		}
+		found, union_error := semantic.check_union_invalid_head(head_text, node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if union_error == .Exhausted {
+			state.error = .Capacity
+			return {ok = false}
+		}
+		if union_error != .None {
+			state.error = .Artifact_Failure
+			return {ok = false}
+		}
+		if !check_drain(state, found) {
+			return {ok = false}
+		}
+		text, text_ok := check_node_text(state, node)
+		if !text_ok {
+			return {ok = false}
+		}
+		return Check_Value{spelling = text, poisoned = true, ok = true}
+	}
 	}
 	fields: [64]semantic.Composite_Field
 	field_count, is_struct, fields_error := semantic.composite_fields(state.artifact, type_value.operand.type, fields[:])
@@ -360,7 +587,11 @@ check_composite_expr :: proc(state: ^Check_State, node: syntax.Node, id: syntax.
 			}
 			continue
 		}
-		value := check_eval(state, elements[i], scratch)
+		entry_goal: semantic.Type_ID
+		if positional_count < field_count {
+			entry_goal = fields[positional_count].field
+		}
+		value := check_eval_goal(state, nodes, elements[i], entry_goal, scratch)
 		if !value.ok {
 			return {ok = false}
 		}
@@ -380,8 +611,10 @@ check_composite_expr :: proc(state: ^Check_State, node: syntax.Node, id: syntax.
 				return {ok = false}
 			}
 			if made == 0 {
-				if !check_report_void_use(state, entry_node.span, value.spelling) {
-					return {ok = false}
+				if !value.call_binding_failed {
+					if !check_report_void_use(state, entry_node.span, value.spelling) {
+						return {ok = false}
+					}
 				}
 				value.gated = true
 			}
@@ -515,7 +748,7 @@ check_cast_expr :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node_
 		return {ok = false}
 	}
 	check_type_conventions(state, nodes, inner[0])
-	resolved, resolve_error := resolve_type(state.artifact, state.scope, state.snapshot, nodes, inner[0], state.description, scratch)
+	resolved, resolve_error := resolve_type(state.artifact, state.scope, state.snapshot, nodes, inner[0], state.description, scratch, &state.matrix_dims)
 	if resolve_error == .Undeclared_Name {
 		if !generic_report_undeclared(state, resolved.missing_name, resolved.missing_span) {
 			return {ok = false}
@@ -588,6 +821,249 @@ check_cast_expr :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node_
 		return {spelling = spelling, poisoned = true, ok = true}
 	}
 	return Check_Value{operand = made, spelling = spelling, ok = true}
+}
+
+// Evaluates one `v.(T)` or `v.?` type assertion: the base
+// evaluates with call gating, then typed assertions resolve
+// their destination while inferred ones check the single
+// variant directly. Clean assertions answer the asserted type
+// with a boolean second result for multi-value positions;
+// failed ones poison. Anything unresolvable keeps the unchecked
+// path, and deferred values retry the assertion later.
+@(private="package")
+check_assertion_expr :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node_ID, scratch: mem.Allocator) -> Check_Value {
+	nodes := state.active
+	kids: [3]syntax.Node_ID
+	if check_children(nodes, id, kids[:]) != 3 {
+		return {ok = false}
+	}
+	dot, dot_ok := check_at(nodes, kids[1])
+	if !dot_ok || dot.kind != .Operator {
+		return {ok = false}
+	}
+	arg, arg_ok := check_at(nodes, kids[2])
+	if !arg_ok {
+		return {ok = false}
+	}
+	inferred := arg.kind == .Operator
+	if inferred {
+		mark, mark_ok := check_node_text(state, arg)
+		if !mark_ok || mark != "?" {
+			return {ok = false}
+		}
+	} else if arg.kind != .Type_Argument {
+		return {ok = false}
+	}
+	base := check_eval(state, kids[0], scratch)
+	if !base.ok {
+		return {ok = false}
+	}
+	if base.deferred {
+		return {deferred = true, ok = true}
+	}
+	base_node, base_ok := check_at(nodes, kids[0])
+	if !base_ok {
+		return {ok = false}
+	}
+	if !check_gate_call_value(state, &base, base_node.span) {
+		return {ok = false}
+	}
+	if base.gated {
+		text, text_ok := check_node_text(state, node)
+		if !text_ok {
+			return {ok = false}
+		}
+		return {operand = base.operand, spelling = text, ok = true, call_proc = base.call_proc, gated = true}
+	}
+	if base.poisoned {
+		return {poisoned = true, ok = true}
+	}
+	base_spelling, base_text_ok := check_node_text(state, base_node)
+	if !base_text_ok {
+		return {ok = false}
+	}
+	text, text_ok := check_node_text(state, node)
+	if !text_ok {
+		return {ok = false}
+	}
+	if base.is_type {
+		found, type_error := semantic.check_assert_not_expression(base_spelling, base_node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if !check_reported(state, found, type_error) {
+			return {ok = false}
+		}
+		return {spelling = text, poisoned = true, ok = true}
+	}
+	if base.is_nil {
+		found, nil_error := semantic.check_assert_nil(base_spelling, base_node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if !check_reported(state, found, nil_error) {
+			return {ok = false}
+		}
+		return {spelling = text, poisoned = true, ok = true}
+	}
+	if state.bool_type == 0 {
+		boolean, boolean_error := semantic.artifact_type(state.artifact, .Boolean)
+		if boolean_error != .None || boolean == 0 {
+			state.error = .Artifact_Failure
+			return {ok = false}
+		}
+		state.bool_type = boolean
+	}
+	if inferred {
+		made, made_found, made_error := semantic.check_assert_inferred(state.artifact, base.operand, base_spelling, base_node.span, state.description, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if !check_reported(state, made_found, made_error) {
+			return {ok = false}
+		}
+		if made_found > 0 {
+			return {spelling = text, poisoned = true, ok = true}
+		}
+		return Check_Value{operand = made, spelling = text, ok = true, assert_second = state.bool_type}
+	}
+	inner: [1]syntax.Node_ID
+	if check_children(nodes, kids[2], inner[:]) != 1 {
+		return {ok = false}
+	}
+	check_type_conventions(state, nodes, inner[0])
+	resolved, resolve_error := resolve_type(state.artifact, state.scope, state.snapshot, nodes, inner[0], state.description, scratch, &state.matrix_dims)
+	if resolve_error == .Undeclared_Name {
+		if check_defer_name(state, "", resolved.missing_name) {
+			return {deferred = true, ok = true}
+		}
+		if found, lookup_error := semantic.lookup_name(state.artifact, state.scope, resolved.missing_name); lookup_error == .None && found != 0 {
+			if kind, kind_error := semantic.symbol_kind(state.artifact, found); kind_error == .None && kind != .Type_Name {
+				return check_assert_bad_name(state, nodes, inner[0], base_spelling, base_node.span, text)
+			}
+		}
+		if !check_assert_undeclared(state, nodes, inner[0], resolved.missing_name, base_spelling, base_node.span) {
+			return {ok = false}
+		}
+		return Check_Value{spelling = text, poisoned = true, ok = true}
+	}
+	if resolve_error != .None || resolved.spec != 0 || resolved.pattern == 0 {
+		if resolve_error == .Artifact_Failure {
+			state.error = .Artifact_Failure
+			return {ok = false}
+		}
+		return check_assert_bad_arg(state, nodes, inner[0], base_spelling, base_node.span, text, scratch)
+	}
+	made, made_found, made_error := semantic.check_assert_typed(state.artifact, base.operand, base_spelling, resolved.pattern, resolved.spelling, base_node.span, state.description, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	if !check_reported(state, made_found, made_error) {
+		return {ok = false}
+	}
+	if made_found > 0 {
+		return {spelling = text, poisoned = true, ok = true}
+	}
+	return Check_Value{operand = made, spelling = text, ok = true, assert_second = state.bool_type}
+}
+
+// Reports one assertion with an undeclared type argument: the
+// base takes the invalid-type shape first, then the name reports
+// through the ordinary use entry. Answers false only on tool
+// failure.
+@(private="package")
+check_assert_undeclared :: proc(state: ^Check_State, nodes: []syntax.Node, inner: syntax.Node_ID, name, base_spelling: string, base_span: source.Span) -> bool {
+	invalid_found, invalid_error := semantic.check_assert_invalid(base_spelling, base_span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	if !check_reported(state, invalid_found, invalid_error) {
+		return false
+	}
+	arg_node, arg_ok := check_at(nodes, inner)
+	span := base_span
+	if arg_ok {
+		span = arg_node.span
+	}
+	if !generic_report_undeclared(state, name, span) {
+		return false
+	}
+	return true
+}
+
+// Reports one assertion naming a declared non-type: the base
+// takes the invalid-type shape first, then the name reports the
+// used-as-a-type shape at its own span. Answers the poisoned
+// literal.
+@(private="package")
+check_assert_bad_name :: proc(state: ^Check_State, nodes: []syntax.Node, inner: syntax.Node_ID, base_spelling: string, base_span: source.Span, text: string) -> Check_Value {
+	invalid_found, invalid_error := semantic.check_assert_invalid(base_spelling, base_span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	if !check_reported(state, invalid_found, invalid_error) {
+		return {ok = false}
+	}
+	arg_node, arg_ok := check_at(nodes, inner)
+	if !arg_ok {
+		return {ok = false}
+	}
+	arg_spelling, arg_text_ok := check_node_text(state, arg_node)
+	if !arg_text_ok {
+		return {ok = false}
+	}
+	buffer: [128]u8
+	message, message_ok := check_compose_head_misuse(buffer[:], arg_spelling)
+	if !message_ok {
+		state.error = .Capacity
+		return {ok = false}
+	}
+	if !check_report(state, arg_node.span, "SEM025", message) {
+		return {ok = false}
+	}
+	return Check_Value{spelling = text, poisoned = true, ok = true}
+}
+
+// Reports one assertion whose type argument is a value: the base
+// takes the invalid-type shape first, then identifiers report the
+// used-as-a-type shape while every other value reports the
+// not-a-type shape. Anything unevaluated keeps the unchecked
+// path. Answers the poisoned literal.
+@(private="package")
+check_assert_bad_arg :: proc(state: ^Check_State, nodes: []syntax.Node, inner: syntax.Node_ID, base_spelling: string, base_span: source.Span, text: string, scratch: mem.Allocator) -> Check_Value {
+	valued := check_eval(state, inner, scratch)
+	if !valued.ok {
+		return {ok = false}
+	}
+	if valued.deferred {
+		return {deferred = true, ok = true}
+	}
+	if valued.poisoned || valued.is_type {
+		if valued.poisoned {
+			return {spelling = text, poisoned = true, ok = true}
+		}
+		return {ok = false}
+	}
+	arg_node, arg_ok := check_at(nodes, inner)
+	if !arg_ok {
+		return {ok = false}
+	}
+	if valued.call_proc != 0 {
+		if !check_gate_call_value(state, &valued, arg_node.span) {
+			return {ok = false}
+		}
+		return {spelling = text, poisoned = true, ok = true}
+	}
+	invalid_found, invalid_error := semantic.check_assert_invalid(base_spelling, base_span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	if !check_reported(state, invalid_found, invalid_error) {
+		return {ok = false}
+	}
+	arg_spelling, arg_text_ok := check_node_text(state, arg_node)
+	if !arg_text_ok {
+		return {ok = false}
+	}
+	if arg_node.kind == .Identifier_Expression {
+		buffer: [128]u8
+		message, message_ok := check_compose_head_misuse(buffer[:], arg_spelling)
+		if !message_ok {
+			state.error = .Capacity
+			return {ok = false}
+		}
+		if !check_report(state, arg_node.span, "SEM025", message) {
+			return {ok = false}
+		}
+		return Check_Value{spelling = text, poisoned = true, ok = true}
+	}
+	message, message_ok := check_pool_compose(state, "'", arg_spelling, "' is not a type")
+	if !message_ok {
+		return {ok = false}
+	}
+	if !check_report(state, arg_node.span, "SEM025", message) {
+		return {ok = false}
+	}
+	return Check_Value{spelling = text, poisoned = true, ok = true}
 }
 
 // Checks one `any` literal: empty lists conclude cleanly as the
@@ -888,7 +1364,17 @@ check_nonstruct_composite :: proc(state: ^Check_State, node: syntax.Node, kids: 
 			if base_error != .None { state.error = .Artifact_Failure; return {ok = false} }
 		}
 	}
-	#partial switch info.kind {
+	// Distinct matrix and union goals check like their base;
+	// every other distinct goal keeps the legacy silent path.
+	dispatch, dispatch_info := canonical, info
+	if info.kind == .Distinct {
+		if unwrapped, unwrap_ok := check_composite_unwrap(state, canonical); unwrap_ok {
+			if unwrapped_info, unwrapped_error := semantic.type_info(state.artifact, unwrapped); unwrapped_error == .None && (unwrapped_info.kind == .Matrix || unwrapped_info.kind == .Union) {
+				dispatch, dispatch_info = unwrapped, unwrapped_info
+			}
+		}
+	}
+	#partial switch dispatch_info.kind {
 	case .Array:
 		return check_array_composite(state, node, nodes, kids, type_id, info.elem_a, info.count, true, scratch)
 	case .Slice:
@@ -897,6 +1383,12 @@ check_nonstruct_composite :: proc(state: ^Check_State, node: syntax.Node, kids: 
 		return check_map_composite(state, node, nodes, kids, type_id, info.elem_a, info.elem_b, scratch)
 	case .Bit_Set:
 		return check_bit_set_composite(state, node, nodes, kids, canonical, type_id, head_spelling, scratch)
+	case .Matrix:
+		return check_matrix_composite(state, node, nodes, kids[1], type_id, dispatch_info.rows, dispatch_info.cols, dispatch_info.elem_a, scratch)
+	case .Union:
+		if kids[0] == 0 {
+			return check_union_bare(state, node, nodes, kids[1], type_id, head_spelling, scratch)
+		}
 	}
 	// Scalar and enumeration goals take the reference shapes:
 	// empty lists conclude cleanly as the zero value while
@@ -926,6 +1418,192 @@ check_nonstruct_composite :: proc(state: ^Check_State, node: syntax.Node, kids: 
 		return Check_Value{spelling = text, poisoned = true, ok = true}
 	}
 	return Check_Value{operand = {type = type_id}, spelling = head_spelling, ok = true}
+}
+
+// Unwraps one transparent alias and any number of distinct
+// bindings. Anything else answers itself. Broken links answer
+// zero so callers keep the unchecked path.
+@(private="package", require_results)
+check_composite_unwrap :: proc(state: ^Check_State, id: semantic.Type_ID) -> (unwrapped: semantic.Type_ID, ok: bool) {
+	current, identity_error := semantic.type_identity(state.artifact, id)
+	if identity_error != .None || current == 0 {
+		return 0, false
+	}
+	for _ in 0..=8 {
+		info, info_error := semantic.type_info(state.artifact, current)
+		if info_error != .None {
+			return 0, false
+		}
+		if info.kind != .Distinct {
+			return current, true
+		}
+		if info.elem_a == 0 {
+			return 0, false
+		}
+		current = info.elem_a
+	}
+	return 0, false
+}
+
+// Checks one bare composite literal against a union goal by
+// trialing the literal against each variant in declaration order
+// with rollback: the first clean fit wins and answers the union
+// goal, several clean fits report the ambiguous shape naming
+// each fit, and no fit reports the no-variant shape. Empty
+// literals conclude cleanly as the zero value without trials.
+// Deferred trials retry the composite; anything else failing
+// keeps its own path. Findings on every path drain into the
+// wire; clean literals answer the union goal while failed ones
+// poison, matching the structure-literal tail.
+@(private="package")
+check_union_bare :: proc(state: ^Check_State, node: syntax.Node, nodes: []syntax.Node, list: syntax.Node_ID, union_goal: semantic.Type_ID, head_spelling: string, scratch: mem.Allocator) -> Check_Value {
+	elements: [8]syntax.Node_ID
+	element_count := check_children(nodes, list, elements[:])
+	if element_count < 0 {
+		return {ok = false}
+	}
+	text, text_ok := check_node_text(state, node)
+	if !text_ok {
+		return {ok = false}
+	}
+	if element_count == 0 {
+		return Check_Value{operand = {type = union_goal}, spelling = text, ok = true}
+	}
+	variants: [32]semantic.Type_ID
+	variant_count, variant_error := semantic.union_variant_types(state.artifact, union_goal, variants[:])
+	if variant_error != .None {
+		if variant_error == .Too_Large {
+			return {ok = false}
+		}
+		state.error = .Artifact_Failure
+		return {ok = false}
+	}
+	fits: [32]semantic.Type_ID
+	fit_count := 0
+	for i := 0; i < variant_count; i += 1 {
+		variant := variants[i]
+		if variant == 0 {
+			continue
+		}
+		unwrapped, unwrap_ok := check_composite_unwrap(state, variant)
+		if !unwrap_ok {
+			continue
+		}
+		unwrapped_info, unwrapped_error := semantic.type_info(state.artifact, unwrapped)
+		if unwrapped_error != .None {
+			state.error = .Artifact_Failure
+			return {ok = false}
+		}
+		// Nested unions never match bare literals directly.
+		if unwrapped_info.kind == .Union {
+			continue
+		}
+		saved_msg, saved_lab, saved_note, saved_pool := state.msg_used, state.lab_used, state.note_used, state.pool_used
+		saved_goal, saved_id := state.composite_goal, state.composite_goal_id
+		saved_invalid := state.composite_invalid_goal
+		list_node, list_ok := check_at(nodes, list)
+		if !list_ok || list_node.parent == 0 {
+			return {ok = false}
+		}
+		state.composite_goal, state.composite_goal_id = variant, list_node.parent
+		state.composite_invalid_goal = false
+		trial := check_composite_expr(state, node, list_node.parent, scratch)
+		state.composite_goal, state.composite_goal_id = saved_goal, saved_id
+		state.composite_invalid_goal = saved_invalid
+		if state.error != .None {
+			return {ok = false}
+		}
+		if trial.deferred {
+			state.msg_used, state.lab_used, state.note_used, state.pool_used = saved_msg, saved_lab, saved_note, saved_pool
+			return {deferred = true, ok = true}
+		}
+		if !trial.ok || trial.poisoned || state.msg_used != saved_msg || state.lab_used != saved_lab || state.note_used != saved_note {
+			state.msg_used, state.lab_used, state.note_used, state.pool_used = saved_msg, saved_lab, saved_note, saved_pool
+			continue
+		}
+		if fit_count >= len(fits) {
+			state.msg_used, state.lab_used, state.note_used, state.pool_used = saved_msg, saved_lab, saved_note, saved_pool
+			continue
+		}
+		fits[fit_count] = variant
+		fit_count += 1
+	}
+	if fit_count == 0 {
+		found, no_variant_error := semantic.check_union_no_variant(head_spelling, node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if no_variant_error == .Exhausted {
+			state.error = .Capacity
+			return {ok = false}
+		}
+		if no_variant_error != .None {
+			state.error = .Artifact_Failure
+			return {ok = false}
+		}
+		if !check_drain(state, found) {
+			return {ok = false}
+		}
+		return Check_Value{spelling = text, poisoned = true, ok = true}
+	}
+	if fit_count == 1 {
+		return Check_Value{operand = {type = union_goal}, spelling = text, ok = true}
+	}
+	notes: [34]string
+	note_count := 0
+	for i := 0; i < fit_count; i += 1 {
+		rendered, rendered_ok := semantic.render_member_type(state.artifact, fits[i], state.description, scratch)
+		if !rendered_ok || len(rendered) == 0 {
+			return {ok = false}
+		}
+		if note_count + 2 > len(notes) {
+			return {ok = false}
+		}
+		before := "\t"
+		need := len(before) + len(rendered)
+		composed := make([]u8, need, scratch)
+		if composed == nil {
+			state.error = .Capacity
+			return {ok = false}
+		}
+		at := copy(composed, before)
+		copy(composed[at:], rendered)
+		notes[note_count] = string(composed[:need])
+		note_count += 1
+	}
+	suggest_before := "\tSuggestion: name the intended variant, e.g. '"
+	suggest_after := "{...}'"
+	first, first_ok := semantic.render_member_type(state.artifact, fits[0], state.description, scratch)
+	if !first_ok || len(first) == 0 || note_count + 1 > len(notes) {
+		return {ok = false}
+	}
+	suggest_need := len(suggest_before) + len(first) + len(suggest_after)
+	suggest := make([]u8, suggest_need, scratch)
+	if suggest == nil {
+		state.error = .Capacity
+		return {ok = false}
+	}
+	at := copy(suggest, suggest_before)
+	at += copy(suggest[at:], first)
+	copy(suggest[at:], suggest_after)
+	notes[note_count] = string(suggest[:suggest_need])
+	note_count += 1
+	count_digits: [24]u8
+	count_text, count_ok := check_proc_digits(u64(fit_count), count_digits[:])
+	if !count_ok || len(count_text) == 0 {
+		return {ok = false}
+	}
+	head := make([]u8, len("Ambiguous compound literal for the union '") + len(head_spelling) + len("'; it matches ") + len(count_text) + len(" variants:"), scratch)
+	if head == nil {
+		state.error = .Capacity
+		return {ok = false}
+	}
+	at = copy(head, "Ambiguous compound literal for the union '")
+	at += copy(head[at:], head_spelling)
+	at += copy(head[at:], "'; it matches ")
+	at += copy(head[at:], count_text)
+	copy(head[at:], " variants:")
+	if !check_report_note_list(state, node.span, "SEM027", string(head), notes[:note_count]) {
+		return {ok = false}
+	}
+	return Check_Value{spelling = text, poisoned = true, ok = true}
 }
 
 // Checks one bit-set literal: keyed and range entries report at
@@ -972,7 +1650,7 @@ check_bit_set_composite :: proc(state: ^Check_State, node: syntax.Node, nodes: [
 			continue
 		}
 		before := state.msg_used
-		value := check_eval(state, elements[i], scratch)
+		value := check_eval_goal(state, nodes, elements[i], elem, scratch)
 		if !value.ok {
 			// A silently-failed range entry evaluates its
 			// operands first, so their findings report before
@@ -1247,7 +1925,7 @@ check_array_element_goal :: proc(state: ^Check_State, nodes: []syntax.Node, id: 
 			}
 		}
 	}
-	return check_eval(state, id, scratch)
+	return check_eval_goal(state, nodes, id, goal, scratch)
 }
 
 
@@ -1357,8 +2035,10 @@ check_array_composite :: proc(state: ^Check_State, node: syntax.Node, nodes: []s
 				return {ok = false}
 			}
 			if made == 0 {
-				if !check_report_void_use(state, entry_node.span, value.spelling) {
-					return {ok = false}
+				if !value.call_binding_failed {
+					if !check_report_void_use(state, entry_node.span, value.spelling) {
+						return {ok = false}
+					}
 				}
 				value.gated = true
 			}
@@ -1606,6 +2286,254 @@ composite_check_array_keyed :: proc(state: ^Check_State, failed: ^bool, nodes: [
 	}
 	out_index^ = index.magnitude
 	return composite_check_value(state, failed, nodes, elem, parts[2], " in an array literal", "", scratch, out_value, invalid_element, structural_failure)
+}
+
+// Checks one keyed matrix entry: the key evaluates and must be a
+// constant integer designator inside the flat cell count, with
+// out-of-range indices reporting bounds and repeats reporting
+// duplicates at the whole entry span; non-integer keys report the
+// array field shape, matching the reference. The value converts
+// toward the element type with the matrix place tail. Findings
+// drain into the wire; clean entries keep walking while deferred
+// values retry the composite later.
+@(private="package")
+composite_check_matrix_keyed :: proc(state: ^Check_State, failed: ^bool, nodes: []syntax.Node, id: syntax.Node_ID, entry: syntax.Node, elem: semantic.Type_ID, count: u64, seen: []Designator_Index, seen_count: ^int, scratch: mem.Allocator) -> Composite_Step {
+	parts: [3]syntax.Node_ID
+	if check_children(nodes, id, parts[:]) != 3 {
+		return .Halt
+	}
+	separator, separator_ok := check_at(nodes, parts[1])
+	if !separator_ok || separator.kind != .Operator {
+		return .Halt
+	}
+	mark, mark_ok := check_node_text(state, separator)
+	if !mark_ok || mark != "=" {
+		return .Halt
+	}
+	key := check_eval_goal(state, nodes, parts[0], 0, scratch)
+	if !key.ok {
+		return .Halt
+	}
+	if key.deferred {
+		return .Deferred
+	}
+	if key.poisoned && key.call_proc == 0 {
+		return .Continue
+	}
+	key_node, key_at_ok := check_at(nodes, parts[0])
+	if !key_at_ok {
+		return .Halt
+	}
+	if !check_gate_call_value(state, &key, key_node.span) {
+		return .Halt
+	}
+	if key.gated {
+		return .Continue
+	}
+	if key.poisoned {
+		return .Continue
+	}
+	if key.operand.constant == 0 {
+		field_found, field_error := semantic.check_array_field(entry.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if !composite_drain(state, failed, field_found, field_error) {
+			return .Halt
+		}
+		return .Continue
+	}
+	const_info, const_error := semantic.constant_info(state.artifact, key.operand.constant)
+	if const_error != .None {
+		state.error = .Artifact_Failure
+		return .Halt
+	}
+	if const_info.kind != .Integer || len(key.folded) == 0 {
+		field_found, field_error := semantic.check_array_field(entry.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if !composite_drain(state, failed, field_found, field_error) {
+			return .Halt
+		}
+		return .Continue
+	}
+	index, index_ok := composite_parse_designator_index(key.folded)
+	if !index_ok {
+		field_found, field_error := semantic.check_array_field(entry.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if !composite_drain(state, failed, field_found, field_error) {
+			return .Halt
+		}
+		return .Continue
+	}
+	if index.negative || index.magnitude >= count {
+		bound_found, bound_error := semantic.check_matrix_designator(index.negative, index.magnitude, count, entry.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if !composite_drain(state, failed, bound_found, bound_error) {
+			return .Halt
+		}
+		return .Continue
+	}
+	for i := 0; i < seen_count^; i += 1 {
+		if seen[i] == index {
+			dup_found, dup_error := semantic.check_matrix_duplicate(index.magnitude, entry.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+			if !composite_drain(state, failed, dup_found, dup_error) {
+				return .Halt
+			}
+			return .Continue
+		}
+	}
+	if seen_count^ < len(seen) {
+		seen[seen_count^] = index
+		seen_count^ += 1
+	}
+	return composite_check_value(state, failed, nodes, elem, parts[2], " in a matrix literal", "", scratch)
+}
+
+// Checks one matrix literal: flat positional entries convert
+// toward the element type with per-entry bounds past the cell
+// count, whole-literal short counts, and constant-integer
+// designators with entry-span bounds and repeats. Keyed entries
+// after positional ones report mixture; findings drain into the
+// wire; clean literals answer the matrix type and failed ones
+// poison, matching the structure-literal tail.
+@(private="package")
+check_matrix_composite :: proc(state: ^Check_State, node: syntax.Node, nodes: []syntax.Node, list: syntax.Node_ID, type_id: semantic.Type_ID, rows, cols: u64, elem: semantic.Type_ID, scratch: mem.Allocator) -> Check_Value {
+	count := rows * cols
+	elements: [64]syntax.Node_ID
+	element_count := check_children(nodes, list, elements[:])
+	if element_count < 0 {
+		return {ok = false}
+	}
+	failed := false
+	positional_count := u64(0)
+	mode_keyed := false
+	entries_seen := false
+	seen: [64]Designator_Index
+	seen_count := 0
+	for i := 0; i < element_count; i += 1 {
+		entry, entry_ok := check_at(nodes, elements[i])
+		if !entry_ok {
+			return {ok = false}
+		}
+		keyed := entry.kind == .Element_Value
+		if !entries_seen {
+			mode_keyed = keyed
+			entries_seen = true
+		}
+		if keyed != mode_keyed {
+			mix_found, mix_error := semantic.check_composite_mixture(entry.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+			if !composite_drain(state, &failed, mix_found, mix_error) {
+				return {ok = false}
+			}
+			if keyed {
+				positional_count += 1
+			}
+			continue
+		}
+		if keyed {
+			switch composite_check_matrix_keyed(state, &failed, nodes, elements[i], entry, elem, count, seen[:], &seen_count, scratch) {
+			case .Continue:
+				continue
+			case .Halt:
+				return {ok = false}
+			case .Deferred:
+				return {deferred = true, ok = true}
+			case .Poisoned:
+				return {ok = false}
+			}
+		}
+		value := check_eval_goal(state, nodes, elements[i], elem, scratch)
+		if !value.ok {
+			return {ok = false}
+		}
+		if value.deferred {
+			return {deferred = true, ok = true}
+		}
+		if value.poisoned && value.call_proc == 0 {
+			positional_count += 1
+			continue
+		}
+		entry_node, entry_at_ok := check_at(nodes, elements[i])
+		if !entry_at_ok {
+			return {ok = false}
+		}
+		if value.call_proc != 0 && !value.gated && len(value.spelling) > 0 {
+			made, made_ok := check_call_result_count(state, value.call_proc)
+			if !made_ok {
+				return {ok = false}
+			}
+			if made == 0 {
+				if !value.call_binding_failed {
+					if !check_report_void_use(state, entry_node.span, value.spelling) {
+						return {ok = false}
+					}
+				}
+				value.gated = true
+			}
+		}
+		entry_text, entry_text_ok := check_node_text(state, entry_node)
+		if !entry_text_ok {
+			return {ok = false}
+		}
+		if value.poisoned && !value.gated {
+			positional_count += 1
+			continue
+		}
+		width := 1
+		skip := value.gated
+		results: [32]semantic.Type_ID
+		result_count := 0
+		if value.call_proc != 0 {
+			made, made_ok := check_call_result_count(state, value.call_proc)
+			if !made_ok {
+				return {ok = false}
+			}
+			if made == 0 {
+				width = 1
+				skip = true
+			} else if made > 1 {
+				if made > len(results) {
+					return {ok = false}
+				}
+				filled, fill_error := semantic.proc_result_types(state.artifact, value.call_proc, results[:made])
+				if fill_error != .None || filled != made {
+					return {ok = false}
+				}
+				width = made
+				result_count = made
+			}
+		}
+		if u64(positional_count) >= count {
+			extra_found, extra_error := semantic.check_matrix_extra(u64(positional_count), count, entry_node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+			if !composite_drain(state, &failed, extra_found, extra_error) {
+				return {ok = false}
+			}
+			positional_count += 1
+			continue
+		}
+		for w := 0; w < width; w += 1 {
+			operand := value.operand
+			folded := value.folded
+			if result_count > 0 {
+				operand = semantic.Operand{type = results[w]}
+				folded = ""
+			}
+			if !skip {
+				if !composite_check_operand(state, &failed, elem, operand, entry_node.span, entry_text, folded, " in a matrix literal", scratch) {
+					return {ok = false}
+				}
+			}
+			positional_count += 1
+		}
+	}
+	if !mode_keyed && positional_count > 0 && u64(positional_count) < count {
+		few_found, few_error := semantic.check_matrix_few(count, u64(positional_count), node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if !composite_drain(state, &failed, few_found, few_error) {
+			return {ok = false}
+		}
+	}
+	text, text_ok := check_node_text(state, node)
+	if !text_ok {
+		return {ok = false}
+	}
+	if failed {
+		return Check_Value{spelling = text, poisoned = true, ok = true}
+	}
+	return Check_Value{operand = {type = type_id}, spelling = text, ok = true}
 }
 
 // Checks one map literal: keyed entries convert keys and values
@@ -1988,7 +2916,7 @@ check_slice_expr :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node
 	if !text_ok {
 		return {ok = false}
 	}
-	answer, answer_diagnostics, answer_error := semantic.check_slice(state.artifact, base.operand, low, high, node.span, low_span, high_span, slice_base_node.span, low_spelling, high_spelling, base_spelling, "", state.description, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:], state.bounds_checks)
+	answer, answer_diagnostics, answer_error := semantic.check_slice(state.artifact, base.operand, low, high, node.span, low_span, high_span, slice_base_node.span, low_spelling, high_spelling, base_spelling, index_base_domain(state, base, scratch), state.description, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:], state.bounds_checks)
 	if answer_error == .Exhausted {
 		state.error = .Capacity
 		return {ok = false}
@@ -1998,13 +2926,31 @@ check_slice_expr :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node
 		return {ok = false}
 	}
 	if failed {
-		return {spelling = text, poisoned = true, ok = true}
+		// Failed slices keep their type so outer positions
+		// still check against it instead of reporting the
+		// undetermined shape on top of the bound finding.
+		return {operand = answer, spelling = text, poisoned = true, ok = true}
 	}
 	folded := ""
 	if answer.constant != 0 {
 		folded = check_folded(state, answer.constant)
 	}
 	return {operand = answer, spelling = text, folded = folded, ok = true}
+}
+
+// Renders one index/slice base's domain spelling for diagnostics:
+// nominal `S`, structural `struct {x: int}`, pointers, and arrays
+// in reference spelling. Anything unrenderable keeps the empty
+// spelling so the checker falls back to its own domain name.
+@(private="package")
+index_base_domain :: proc(state: ^Check_State, base: Check_Value, scratch: mem.Allocator) -> string {
+	if base.operand.type == 0 {
+		return ""
+	}
+	if rendered, rendered_ok := semantic.render_member_type(state.artifact, base.operand.type, state.description, scratch); rendered_ok {
+		return rendered
+	}
+	return ""
 }
 
 @(private="package")
@@ -2043,7 +2989,7 @@ check_index_expr :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node
 		}
 		return {operand = base.operand, spelling = text, ok = true, call_proc = base.call_proc, gated = true, addr_hop = base.addr_hop}
 	}
-	if base.poisoned {
+	if base.poisoned && base.operand.type == 0 {
 		return {poisoned = true, ok = true}
 	}
 	index := check_eval(state, indices[0], scratch)
@@ -2099,7 +3045,7 @@ check_index_expr :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node
 			return {operand = elem, spelling = text, ok = true}
 		}
 	}
-	answer, answer_diagnostics, answer_error := semantic.check_index(state.artifact, base.operand, index.operand, node.span, index_node.span, index_base_node.span, index_spelling, base_spelling, "", "", state.description, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:], state.bounds_checks)
+	answer, answer_diagnostics, answer_error := semantic.check_index(state.artifact, base.operand, index.operand, node.span, index_node.span, index_base_node.span, index_spelling, base_spelling, index_base_domain(state, base, scratch), "", state.description, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:], state.bounds_checks)
 	if answer_error == .Exhausted {
 		state.error = .Capacity
 		return {ok = false}
@@ -2109,7 +3055,10 @@ check_index_expr :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node
 		return {ok = false}
 	}
 	if failed {
-		return {spelling = text, poisoned = true, ok = true}
+		// Failed indices keep their element type so outer
+		// positions still check against it instead of reporting
+		// the undetermined shape on top of the bound finding.
+		return {operand = answer, spelling = text, poisoned = true, ok = true}
 	}
 	folded := ""
 	if answer.constant != 0 {
@@ -2123,4 +3072,135 @@ check_index_expr :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node
 		hop = computed
 	}
 	return {operand = answer, spelling = text, folded = folded, ok = true, addr_hop = hop}
+}
+
+// Evaluates one `m[r, c]` matrix index: the base and both bounds
+// evaluate in order with the same gating, deferral, and poison
+// rules as single indexing. Clean cells answer the element type
+// and stay addressable past the base, matching `m[0, 0] = 9` and
+// `&m[0, 1]` in the reference.
+@(private="package")
+check_matrix_index_expr :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node_ID, scratch: mem.Allocator) -> Check_Value {
+	nodes := state.active
+	kids: [2]syntax.Node_ID
+	if check_children(nodes, id, kids[:]) != 2 {
+		return {ok = false}
+	}
+	subscript, subscript_ok := check_at(nodes, kids[1])
+	if !subscript_ok || subscript.kind != .Subscript {
+		return {ok = false}
+	}
+	parts: [3]syntax.Node_ID
+	if check_children(nodes, kids[1], parts[:]) != 3 {
+		return {ok = false}
+	}
+	separator, separator_ok := check_at(nodes, parts[1])
+	if !separator_ok || separator.kind != .Operator {
+		return {ok = false}
+	}
+	mark, mark_ok := check_node_text(state, separator)
+	if !mark_ok || mark != "," {
+		return {ok = false}
+	}
+	base := check_eval(state, kids[0], scratch)
+	if !base.ok {
+		return {ok = false}
+	}
+	if base.deferred {
+		return {deferred = true, ok = true}
+	}
+	index_base_node, index_base_ok := check_at(nodes, kids[0])
+	if !index_base_ok {
+		return {ok = false}
+	}
+	if !check_gate_call_value(state, &base, index_base_node.span) {
+		return {ok = false}
+	}
+	if base.gated {
+		text, text_ok := check_node_text(state, node)
+		if !text_ok {
+			return {ok = false}
+		}
+		return {operand = base.operand, spelling = text, ok = true, call_proc = base.call_proc, gated = true, addr_hop = base.addr_hop}
+	}
+	if base.poisoned {
+		return {poisoned = true, ok = true}
+	}
+	row := check_eval(state, parts[0], scratch)
+	if !row.ok {
+		return {ok = false}
+	}
+	if row.deferred {
+		return {deferred = true, ok = true}
+	}
+	row_node, row_ok := check_at(nodes, parts[0])
+	if !row_ok {
+		return {ok = false}
+	}
+	if !check_gate_compound_value(state, &row, row_node.span) {
+		return {ok = false}
+	}
+	if row.gated {
+		text, text_ok := check_node_text(state, node)
+		if !text_ok {
+			return {ok = false}
+		}
+		return {spelling = text, poisoned = true, ok = true}
+	}
+	if row.poisoned {
+		return {poisoned = true, ok = true}
+	}
+	col := check_eval(state, parts[2], scratch)
+	if !col.ok {
+		return {ok = false}
+	}
+	if col.deferred {
+		return {deferred = true, ok = true}
+	}
+	col_node, col_ok := check_at(nodes, parts[2])
+	if !col_ok {
+		return {ok = false}
+	}
+	if !check_gate_compound_value(state, &col, col_node.span) {
+		return {ok = false}
+	}
+	if col.gated {
+		text, text_ok := check_node_text(state, node)
+		if !text_ok {
+			return {ok = false}
+		}
+		return {spelling = text, poisoned = true, ok = true}
+	}
+	if col.poisoned {
+		return {poisoned = true, ok = true}
+	}
+	base_spelling, base_text_ok := check_node_text(state, index_base_node)
+	if !base_text_ok {
+		return {ok = false}
+	}
+	row_spelling, row_text_ok := check_node_text(state, row_node)
+	if !row_text_ok {
+		return {ok = false}
+	}
+	col_spelling, col_text_ok := check_node_text(state, col_node)
+	if !col_text_ok {
+		return {ok = false}
+	}
+	text, text_ok := check_node_text(state, node)
+	if !text_ok {
+		return {ok = false}
+	}
+	answer, answer_diagnostics, answer_error := semantic.check_matrix_index(state.artifact, base.operand, row.operand, col.operand, node.span, row_node.span, col_node.span, index_base_node.span, row_spelling, col_spelling, base_spelling, index_base_domain(state, base, scratch), state.description, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:], state.bounds_checks)
+	if answer_error == .Exhausted {
+		state.error = .Capacity
+		return {ok = false}
+	}
+	failed := answer_error != .None || check_error_reported(state, answer_diagnostics)
+	if !check_drain(state, answer_diagnostics) {
+		return {ok = false}
+	}
+	if failed {
+		return {operand = answer, spelling = text, poisoned = true, ok = true}
+	}
+	return {operand = answer, spelling = text, ok = true, addr_hop = base.addr_hop}
 }

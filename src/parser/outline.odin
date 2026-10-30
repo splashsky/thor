@@ -27,6 +27,22 @@ outline_message :: proc(state: ^Outline_State, index: int, code, message, help: 
 	state.result.has_errors = true
 }
 
+// Same as `outline_message` but at a zero-width point: several
+// reference-measured placement findings point at the statement head
+// instead of spanning its first token.
+@(private="package")
+outline_point_message :: proc(state: ^Outline_State, index: int, code, message, help: string) {
+	if state.publish {
+		span := state.tokens[index].span
+		state.messages[state.result.diagnostic_count] = diagnostic.Message{
+			code = code, severity = .Error, primary = source.Span{span.file, span.start, span.start},
+			message = message, help = help,
+		}
+	}
+	state.result.diagnostic_count += 1
+	state.result.has_errors = true
+}
+
 @(private="package", require_results)
 outline_node :: proc(state: ^Outline_State, kind: syntax.Kind, parent: syntax.Node_ID, start, end: int) -> syntax.Node_ID {
 	id := syntax.Node_ID(state.result.node_count + 1)

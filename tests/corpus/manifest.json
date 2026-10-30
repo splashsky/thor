@@ -25519,6 +25519,1848 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "for_file_scope_reject",
+      "category": "loop_statement_rejection",
+      "path": "cases/for_file_scope_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "You cannot use a for statement in the file scope",
+      "diagnostic_position": {
+        "offset": 13,
+        "line": 2,
+        "column": 1
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "assign_file_scope_reject",
+      "category": "body_rejection",
+      "path": "cases/assign_file_scope_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "You cannot use a simple statement in the file scope",
+      "diagnostic_position": {
+        "offset": 14,
+        "line": 2,
+        "column": 2
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "ensure_builtin_clean",
+      "category": "expression_acceptance",
+      "path": "cases/ensure_builtin_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "unimplemented_builtin_clean",
+      "category": "expression_acceptance",
+      "path": "cases/unimplemented_builtin_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "ensure_builtin_missing_reject",
+      "category": "expression_rejection",
+      "path": "cases/ensure_builtin_missing_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'condition' of type 'bool' is missing in procedure call",
+      "diagnostic_position": {
+        "offset": 31,
+        "line": 3,
+        "column": 2
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "unimplemented_builtin_many_reject",
+      "category": "expression_rejection",
+      "path": "cases/unimplemented_builtin_many_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Too many arguments for 'unimplemented', expected 0..=2 arguments, got 3",
+      "diagnostic_position": {
+        "offset": 31,
+        "line": 3,
+        "column": 2
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "type_of_clean",
+      "category": "expression_acceptance",
+      "path": "cases/type_of_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "type_of_undetermined_reject",
+      "category": "expression_rejection",
+      "path": "cases/type_of_undetermined_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'type_of' of untyped integer cannot be determined",
+      "diagnostic_position": {
+        "offset": 44,
+        "line": 3,
+        "column": 15
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "type_of_arity_reject",
+      "category": "expression_rejection",
+      "path": "cases/type_of_arity_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Too few arguments for 'type_of', expected 1, got 0",
+      "diagnostic_position": {
+        "offset": 44,
+        "line": 3,
+        "column": 15
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "type_of_named_reject",
+      "category": "expression_rejection",
+      "path": "cases/type_of_named_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'field = value' calling is not allowed on built-in procedures",
+      "diagnostic_position": {
+        "offset": 45,
+        "line": 4,
+        "column": 7
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "min_max_fold_clean",
+      "category": "expression_acceptance",
+      "path": "cases/min_max_fold_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "min_max_typed_clean",
+      "category": "expression_acceptance",
+      "path": "cases/min_max_typed_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "clamp_clean",
+      "category": "expression_acceptance",
+      "path": "cases/clamp_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "abs_clean",
+      "category": "expression_acceptance",
+      "path": "cases/abs_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "min_max_tie_clean",
+      "category": "expression_acceptance",
+      "path": "cases/min_max_tie_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "min_max_mixed_kind_clean",
+      "category": "expression_acceptance",
+      "path": "cases/min_max_mixed_kind_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "min_max_enum_clean",
+      "category": "expression_acceptance",
+      "path": "cases/min_max_enum_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "min_ordered_reject",
+      "category": "expression_rejection",
+      "path": "cases/min_ordered_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected an ordered numeric type to 'min', got 'untyped bool'",
+      "diagnostic_position": {
+        "offset": 36,
+        "line": 3,
+        "column": 7
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "max_ordered_reject",
+      "category": "expression_rejection",
+      "path": "cases/max_ordered_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected an ordered numeric type to 'max', got 'untyped bool'",
+      "diagnostic_position": {
+        "offset": 43,
+        "line": 3,
+        "column": 14
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "max_ordered_first_reject",
+      "category": "expression_rejection",
+      "path": "cases/max_ordered_first_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected an ordered numeric type to 'max', got 'untyped bool'",
+      "diagnostic_position": {
+        "offset": 36,
+        "line": 3,
+        "column": 7
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "clamp_ordered_reject",
+      "category": "expression_rejection",
+      "path": "cases/clamp_ordered_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected an ordered numeric or string type to 'clamp', got 'untyped bool'",
+      "diagnostic_position": {
+        "offset": 36,
+        "line": 3,
+        "column": 7
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "min_ptr_ordered_reject",
+      "category": "expression_rejection",
+      "path": "cases/min_ptr_ordered_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected an ordered numeric type to 'min', got '^int'",
+      "diagnostic_position": {
+        "offset": 55,
+        "line": 5,
+        "column": 7
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "min_mismatch_reject",
+      "category": "expression_rejection",
+      "path": "cases/min_mismatch_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Mismatched types to 'min', 'i32' vs 'i64'",
+      "diagnostic_position": {
+        "offset": 66,
+        "line": 5,
+        "column": 11
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "min_mismatch_3arg_reject",
+      "category": "expression_rejection",
+      "path": "cases/min_mismatch_3arg_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Mismatched types to 'min', 'i32' vs 'i64'",
+      "diagnostic_position": {
+        "offset": 82,
+        "line": 6,
+        "column": 14
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "min_arity_none_reject",
+      "category": "expression_rejection",
+      "path": "cases/min_arity_none_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Too few arguments for 'min', expected 1, got 0",
+      "diagnostic_position": {
+        "offset": 40,
+        "line": 3,
+        "column": 11
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "min_arity_one_reject",
+      "category": "expression_rejection",
+      "path": "cases/min_arity_one_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Too few arguments for 'min', two or more are required",
+      "diagnostic_position": {
+        "offset": 36,
+        "line": 3,
+        "column": 7
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "max_arity_one_reject",
+      "category": "expression_rejection",
+      "path": "cases/max_arity_one_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Too few arguments for 'max', two or more are required",
+      "diagnostic_position": {
+        "offset": 36,
+        "line": 3,
+        "column": 7
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "clamp_arity_two_reject",
+      "category": "expression_rejection",
+      "path": "cases/clamp_arity_two_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Too few arguments for 'clamp', expected 3, got 2",
+      "diagnostic_position": {
+        "offset": 46,
+        "line": 3,
+        "column": 17
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "abs_arity_two_reject",
+      "category": "expression_rejection",
+      "path": "cases/abs_arity_two_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Too many arguments for 'abs', expected 1, got 2",
+      "diagnostic_position": {
+        "offset": 44,
+        "line": 3,
+        "column": 15
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "abs_bool_reject",
+      "category": "expression_rejection",
+      "path": "cases/abs_bool_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected a numeric type to 'abs', got 'untyped bool'",
+      "diagnostic_position": {
+        "offset": 36,
+        "line": 3,
+        "column": 7
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "abs_overflow_reject",
+      "category": "expression_rejection",
+      "path": "cases/abs_overflow_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Numeric value '128' from 'abs(X)' cannot be represented by 'i8'",
+      "diagnostic_position": {
+        "offset": 50,
+        "line": 4,
+        "column": 7
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "min_convert_trunc_reject",
+      "category": "expression_rejection",
+      "path": "cases/min_convert_trunc_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'2.5' truncated to 'int', got 5.0/2",
+      "diagnostic_position": {
+        "offset": 53,
+        "line": 4,
+        "column": 15
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "min_convert_overflow_reject",
+      "category": "expression_rejection",
+      "path": "cases/min_convert_overflow_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert numeric value '300' from '300' to 'i8' from 'untyped integer'",
+      "diagnostic_position": {
+        "offset": 55,
+        "line": 4,
+        "column": 14
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "min_string_convert_reject",
+      "category": "expression_rejection",
+      "path": "cases/min_string_convert_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert '\"s\"' to 'int' from 'untyped string', got \"s\"",
+      "diagnostic_position": {
+        "offset": 52,
+        "line": 4,
+        "column": 14
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "min_named_reject",
+      "category": "expression_rejection",
+      "path": "cases/min_named_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'field = value' calling is not allowed on built-in procedures",
+      "diagnostic_position": {
+        "offset": 36,
+        "line": 3,
+        "column": 7
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "min_mixture_reject",
+      "category": "expression_rejection",
+      "path": "cases/min_mixture_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Mixture of 'field = value' and value elements in a builtin call is not allowed",
+      "diagnostic_position": {
+        "offset": 43,
+        "line": 3,
+        "column": 14
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "min_enum_convert_reject",
+      "category": "expression_rejection",
+      "path": "cases/min_enum_convert_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value '1' to 'E' from 'untyped integer'",
+      "diagnostic_position": {
+        "offset": 77,
+        "line": 5,
+        "column": 14
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "min_enum_zero_reject",
+      "category": "expression_rejection",
+      "path": "cases/min_enum_zero_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value '0' to 'E' from 'untyped integer' - Did you want 'nil'?",
+      "diagnostic_position": {
+        "offset": 77,
+        "line": 5,
+        "column": 14
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "min_invalid_first_reject",
+      "category": "expression_rejection",
+      "path": "cases/min_invalid_first_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Expected an ordered numeric type to 'min', got 'invalid type'",
+      "diagnostic_position": {
+        "offset": 36,
+        "line": 3,
+        "column": 7
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "enum_binary_zero_reject",
+      "category": "expression_rejection",
+      "path": "cases/enum_binary_zero_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value '0' to 'E' from 'untyped integer' - Did you want 'nil'?",
+      "diagnostic_position": {
+        "offset": 74,
+        "line": 5,
+        "column": 11
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "clamp_arity_none_reject",
+      "category": "expression_rejection",
+      "path": "cases/clamp_arity_none_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Too few arguments for 'clamp', expected 3, got 0",
+      "diagnostic_position": {
+        "offset": 42,
+        "line": 3,
+        "column": 13
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "min_named_one_reject",
+      "category": "expression_rejection",
+      "path": "cases/min_named_one_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'field = value' calling is not allowed on built-in procedures",
+      "diagnostic_position": {
+        "offset": 36,
+        "line": 3,
+        "column": 7
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "abs_named_reject",
+      "category": "expression_rejection",
+      "path": "cases/abs_named_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'field = value' calling is not allowed on built-in procedures",
+      "diagnostic_position": {
+        "offset": 36,
+        "line": 3,
+        "column": 7
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "abs_mixture_reject",
+      "category": "expression_rejection",
+      "path": "cases/abs_mixture_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Mixture of 'field = value' and value elements in a builtin call is not allowed",
+      "diagnostic_position": {
+        "offset": 43,
+        "line": 3,
+        "column": 14
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "arrow_selector_outside_call_reject",
+      "category": "expression_rejection",
+      "path": "cases/arrow_selector_outside_call_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Illegal use of -> selector shorthand outside of a call"
+    },
+    {
+      "id": "arrow_selector_call_accept",
+      "category": "expressions",
+      "path": "cases/arrow_selector_call_accept",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "matrix_decl_clean",
+      "category": "expressions",
+      "path": "cases/matrix_decl_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "matrix_row_zero_reject",
+      "category": "expression_rejection",
+      "path": "cases/matrix_row_zero_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Invalid matrix row count, expected 1+ rows, got 0"
+    },
+    {
+      "id": "matrix_col_zero_reject",
+      "category": "expression_rejection",
+      "path": "cases/matrix_col_zero_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Invalid matrix column count, expected 1+ columns, got 0"
+    },
+    {
+      "id": "matrix_negative_reject",
+      "category": "expression_rejection",
+      "path": "cases/matrix_negative_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Invalid negative array count, -1"
+    },
+    {
+      "id": "matrix_nonconst_reject",
+      "category": "expression_rejection",
+      "path": "cases/matrix_nonconst_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Array count must be a constant integer, got n"
+    },
+    {
+      "id": "matrix_float_dim_reject",
+      "category": "expression_rejection",
+      "path": "cases/matrix_float_dim_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Array count must be a constant integer"
+    },
+    {
+      "id": "matrix_string_dim_reject",
+      "category": "expression_rejection",
+      "path": "cases/matrix_string_dim_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Array count must be a constant integer"
+    },
+    {
+      "id": "matrix_nil_dim_reject",
+      "category": "expression_rejection",
+      "path": "cases/matrix_nil_dim_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Array count must be a constant integer, got nil"
+    },
+    {
+      "id": "matrix_true_dim_reject",
+      "category": "expression_rejection",
+      "path": "cases/matrix_true_dim_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Array count must be a constant integer"
+    },
+    {
+      "id": "matrix_huge_dim_reject",
+      "category": "expression_rejection",
+      "path": "cases/matrix_huge_dim_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Array count too large, 268435456"
+    },
+    {
+      "id": "matrix_cap_reject",
+      "category": "expression_rejection",
+      "path": "cases/matrix_cap_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Matrix types are limited to a maximum of 64 elements, got 10 by 20 (200 elements)"
+    },
+    {
+      "id": "matrix_bool_elem_reject",
+      "category": "expression_rejection",
+      "path": "cases/matrix_bool_elem_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Matrix elements types are limited to integers, floats, and complex, got bool"
+    },
+    {
+      "id": "matrix_ptr_elem_reject",
+      "category": "expression_rejection",
+      "path": "cases/matrix_ptr_elem_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Matrix elements types are limited to integers, floats, and complex, got ^int"
+    },
+    {
+      "id": "matrix_enum_elem_reject",
+      "category": "expression_rejection",
+      "path": "cases/matrix_enum_elem_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Matrix elements types are limited to integers, floats, and complex, got E"
+    },
+    {
+      "id": "matrix_alias_bool_elem_reject",
+      "category": "expression_rejection",
+      "path": "cases/matrix_alias_bool_elem_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Matrix elements types are limited to integers, floats, and complex, got bool"
+    },
+    {
+      "id": "matrix_undeclared_dim_reject",
+      "category": "expression_rejection",
+      "path": "cases/matrix_undeclared_dim_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Undeclared name: nosuch"
+    },
+    {
+      "id": "matrix_named_dim_clean",
+      "category": "expressions",
+      "path": "cases/matrix_named_dim_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "matrix_forward_dim_clean",
+      "category": "expressions",
+      "path": "cases/matrix_forward_dim_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "matrix_folded_dim_clean",
+      "category": "expressions",
+      "path": "cases/matrix_folded_dim_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "matrix_distinct_elem_clean",
+      "category": "expressions",
+      "path": "cases/matrix_distinct_elem_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "matrix_u8_elem_clean",
+      "category": "expressions",
+      "path": "cases/matrix_u8_elem_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "matrix_index_clean",
+      "category": "expressions",
+      "path": "cases/matrix_index_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "matrix_index_oob_reject",
+      "category": "expression_rejection",
+      "path": "cases/matrix_index_oob_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Index '9' is out of bounds range 0..<2, got 9"
+    },
+    {
+      "id": "matrix_index_negative_reject",
+      "category": "expression_rejection",
+      "path": "cases/matrix_index_negative_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Index '-1' cannot be a negative value, got -1"
+    },
+    {
+      "id": "matrix_index_col_oob_reject",
+      "category": "expression_rejection",
+      "path": "cases/matrix_index_col_oob_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Index '9' is out of bounds range 0..<2, got 9"
+    },
+    {
+      "id": "matrix_row_oob_reject",
+      "category": "expression_rejection",
+      "path": "cases/matrix_row_oob_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Index '9' is out of bounds range 0..<2, got 9"
+    },
+    {
+      "id": "matrix_slice_reject",
+      "category": "expression_rejection",
+      "path": "cases/matrix_slice_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot slice 'm' of type 'matrix[2, 2]f32'"
+    },
+    {
+      "id": "matrix_add_clean",
+      "category": "expressions",
+      "path": "cases/matrix_add_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "matrix_add_mismatch_reject",
+      "category": "expression_rejection",
+      "path": "cases/matrix_add_mismatch_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Mismatched types in binary matrix expression 'a' for operator '+' : 'matrix[2, 2]f32' vs 'matrix[2, 3]f32'"
+    },
+    {
+      "id": "matrix_scalar_broadcast_clean",
+      "category": "expressions",
+      "path": "cases/matrix_scalar_broadcast_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "matrix_div_reject",
+      "category": "expression_rejection",
+      "path": "cases/matrix_div_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Operator '/' is not allowed with matrix types"
+    },
+    {
+      "id": "matrix_mod_reject",
+      "category": "expression_rejection",
+      "path": "cases/matrix_mod_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Operator '%' is not allowed with matrix types"
+    },
+    {
+      "id": "matrix_mul_inner_clean",
+      "category": "expressions",
+      "path": "cases/matrix_mul_inner_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "matrix_mul_mismatch_reject",
+      "category": "expression_rejection",
+      "path": "cases/matrix_mul_mismatch_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Mismatched types in binary matrix expression 'a' for operator '*' : 'matrix[2, 2]f32' vs 'matrix[3, 2]f32'"
+    },
+    {
+      "id": "matrix_band_int_clean",
+      "category": "expressions",
+      "path": "cases/matrix_band_int_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "matrix_band_float_reject",
+      "category": "expression_rejection",
+      "path": "cases/matrix_band_float_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Operator '&' is only allowed with integers, booleans, or bit sets"
+    },
+    {
+      "id": "matrix_eq_clean",
+      "category": "expressions",
+      "path": "cases/matrix_eq_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "matrix_eq_mismatch_reject",
+      "category": "expression_rejection",
+      "path": "cases/matrix_eq_mismatch_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot compare expression. Mismatched types 'matrix[2, 2]f32' and 'matrix[2, 3]f32'."
+    },
+    {
+      "id": "matrix_lt_reject",
+      "category": "expression_rejection",
+      "path": "cases/matrix_lt_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot compare expression. Operator '<' not defined between the types 'matrix[2, 2]f32' and 'matrix[2, 2]f32'."
+    },
+    {
+      "id": "matrix_unary_clean",
+      "category": "expressions",
+      "path": "cases/matrix_unary_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "matrix_iterate_reject",
+      "category": "expression_rejection",
+      "path": "cases/matrix_iterate_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot iterate over 'm' of type 'matrix[2, 2]f32'"
+    },
+    {
+      "id": "matrix_len_reject",
+      "category": "expression_rejection",
+      "path": "cases/matrix_len_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'len' is not supported for 'matrix[2, 2]f32'"
+    },
+    {
+      "id": "assert_typed_clean",
+      "category": "expressions",
+      "path": "cases/assert_typed_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "assert_variant_mismatch_reject",
+      "category": "expression_rejection",
+      "path": "cases/assert_variant_mismatch_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot type assert 'u' to 'f32' as it is not a variant of that union"
+    },
+    {
+      "id": "assert_nonunion_reject",
+      "category": "expression_rejection",
+      "path": "cases/assert_nonunion_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Type assertions can only operate on unions and 'any', got int"
+    },
+    {
+      "id": "assert_inferred_clean",
+      "category": "expressions",
+      "path": "cases/assert_inferred_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "assert_inferred_multi_reject",
+      "category": "expression_rejection",
+      "path": "cases/assert_inferred_multi_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Type assertions with .? can only operate on unions with 1 variant, got 2"
+    },
+    {
+      "id": "assert_inferred_nonunion_reject",
+      "category": "expression_rejection",
+      "path": "cases/assert_inferred_nonunion_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Type assertions with .? can only operate on unions, got int"
+    },
+    {
+      "id": "assert_constant_reject",
+      "category": "expression_rejection",
+      "path": "cases/assert_constant_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A type assertion cannot be applied to a constant expression: '(5)'"
+    },
+    {
+      "id": "assert_nil_reject",
+      "category": "expression_rejection",
+      "path": "cases/assert_nil_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "A type assertion cannot be applied to an untyped expression: 'nil'"
+    },
+    {
+      "id": "assert_not_expression_reject",
+      "category": "expression_rejection",
+      "path": "cases/assert_not_expression_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'int' is not an expression but a type"
+    },
+    {
+      "id": "assert_undeclared_reject",
+      "category": "expression_rejection",
+      "path": "cases/assert_undeclared_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot type assert 'u' to 'invalid type' as it is not a variant of that union"
+    },
+    {
+      "id": "assert_not_type_reject",
+      "category": "expression_rejection",
+      "path": "cases/assert_not_type_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'5' is not a type"
+    },
+    {
+      "id": "assert_used_as_type_reject",
+      "category": "expression_rejection",
+      "path": "cases/assert_used_as_type_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'x' used as a type when not a type"
+    },
+    {
+      "id": "assert_two_value_clean",
+      "category": "expressions",
+      "path": "cases/assert_two_value_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "assert_two_value_fail_reject",
+      "category": "expression_rejection",
+      "path": "cases/assert_two_value_fail_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot type assert 'u' to 'string' as it is not a variant of that union"
+    },
+    {
+      "id": "assert_ptr_clean",
+      "category": "expressions",
+      "path": "cases/assert_ptr_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "assert_call_arg_clean",
+      "category": "expressions",
+      "path": "cases/assert_call_arg_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "comparison_bare_literal_clean",
+      "category": "expressions",
+      "path": "cases/comparison_bare_literal_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "comparison_bare_untyped_reject",
+      "category": "expression_rejection",
+      "path": "cases/comparison_bare_untyped_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Missing type in compound literal"
+    },
+    {
+      "id": "matrix_compound_clean",
+      "category": "expressions",
+      "path": "cases/matrix_compound_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "matrix_compound_mismatch_reject",
+      "category": "expression_rejection",
+      "path": "cases/matrix_compound_mismatch_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Mismatched types in binary matrix expression 'a' for operator '+=' : 'matrix[2, 2]f32' vs 'matrix[2, 3]f32'"
+    },
+    {
+      "id": "matrix_compound_div_reject",
+      "category": "expression_rejection",
+      "path": "cases/matrix_compound_div_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Operator '/=' is not allowed with matrix types"
+    },
+    {
+      "id": "matrix_compound_bitwise_float_reject",
+      "category": "expression_rejection",
+      "path": "cases/matrix_compound_bitwise_float_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Operator '&=' is only allowed with integers, booleans, or bit sets"
+    },
+    {
+      "id": "matrix_distinct_index_clean",
+      "category": "expressions",
+      "path": "cases/matrix_distinct_index_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "matrix_distinct_add_clean",
+      "category": "expressions",
+      "path": "cases/matrix_distinct_add_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "matrix_distinct_mismatch_reject",
+      "category": "expression_rejection",
+      "path": "cases/matrix_distinct_mismatch_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Mismatched types in binary matrix expression 'a' for operator '+' : 'M' vs 'N'"
+    },
+    {
+      "id": "matrix_distinct_assign_clean",
+      "category": "expressions",
+      "path": "cases/matrix_distinct_assign_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "matrix_eq_distinct_clean",
+      "category": "expressions",
+      "path": "cases/matrix_eq_distinct_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "array_arith_clean",
+      "category": "expressions",
+      "path": "cases/array_arith_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "array_arith_scalar_clean",
+      "category": "expressions",
+      "path": "cases/array_arith_scalar_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "array_arith_mismatch_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_arith_mismatch_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Mismatched types in binary expression 'x + y' : '[3]int' vs '[2]int'"
+    },
+    {
+      "id": "array_arith_typed_scalar_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_arith_typed_scalar_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Mismatched types in binary expression 'x + i' : '[3]int' vs 'i32'"
+    },
+    {
+      "id": "array_bitwise_int_clean",
+      "category": "expressions",
+      "path": "cases/array_bitwise_int_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "array_bitwise_float_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_bitwise_float_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Operator '&' is only allowed with integers, booleans, or bit sets"
+    },
+    {
+      "id": "array_unary_clean",
+      "category": "expressions",
+      "path": "cases/array_unary_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "array_eq_clean",
+      "category": "expressions",
+      "path": "cases/array_eq_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "array_compound_clean",
+      "category": "expressions",
+      "path": "cases/array_compound_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "array_compound_mismatch_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_compound_mismatch_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Mismatched types in binary expression 'x += y' : '[3]int' vs '[2]int'"
+    },
+    {
+      "id": "array_slice_arith_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_slice_arith_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Operator '+' is only allowed with numeric expressions"
+    },
+    {
+      "id": "select_named_suggest_reject",
+      "category": "expression_rejection",
+      "path": "cases/select_named_suggest_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'s' of type 'S' has no field 'y'"
+    },
+    {
+      "id": "select_anon_struct_reject",
+      "category": "expression_rejection",
+      "path": "cases/select_anon_struct_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'s' of type 'struct {x: int}' has no field 'y'"
+    },
+    {
+      "id": "select_pptr_reject",
+      "category": "expression_rejection",
+      "path": "cases/select_pptr_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'pp' of type '^^S' has no field 'x'"
+    },
+    {
+      "id": "select_swizzle_reject",
+      "category": "expression_rejection",
+      "path": "cases/select_swizzle_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'v' of type '[4]f32' has no field 'q'"
+    },
+    {
+      "id": "select_proc_whole_span_reject",
+      "category": "expression_rejection",
+      "path": "cases/select_proc_whole_span_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'S' is not declared by 'p'"
+    },
+    {
+      "id": "index_struct_reject",
+      "category": "expression_rejection",
+      "path": "cases/index_struct_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot index 's' of type 'S'"
+    },
+    {
+      "id": "slice_struct_reject",
+      "category": "expression_rejection",
+      "path": "cases/slice_struct_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot slice 's' of type 'S'"
+    },
+    {
+      "id": "cast_ptr_int_reject",
+      "category": "expression_rejection",
+      "path": "cases/cast_ptr_int_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot cast 'p' as 'int' from '^int'"
+    },
+    {
+      "id": "cast_int_ptr_reject",
+      "category": "expression_rejection",
+      "path": "cases/cast_int_ptr_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot cast 'x' as '^int' from 'int'"
+    },
+    {
+      "id": "cast_string_int_reject",
+      "category": "expression_rejection",
+      "path": "cases/cast_string_int_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot cast 'x' as 'string' from 'int'"
+    },
+    {
+      "id": "proc_value_assign_reject",
+      "category": "expression_rejection",
+      "path": "cases/proc_value_assign_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "of type 'proc(^int) -> int'"
+    },
+    {
+      "id": "anon_struct_mismatch_reject",
+      "category": "expression_rejection",
+      "path": "cases/anon_struct_mismatch_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "to 'struct {y: int}' in a variable declaration"
+    },
+    {
+      "id": "assign_cast_note_reject",
+      "category": "expression_rejection",
+      "path": "cases/assign_cast_note_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "may be directly casted to type S"
+    },
+    {
+      "id": "anon_struct_assign_clean",
+      "category": "expressions",
+      "path": "cases/anon_struct_assign_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "anon_struct_eq_clean",
+      "category": "expressions",
+      "path": "cases/anon_struct_eq_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "nil_call_arg_clean",
+      "category": "expressions",
+      "path": "cases/nil_call_arg_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "nil_call_arg_mismatch_reject",
+      "category": "expression_rejection",
+      "path": "cases/nil_call_arg_mismatch_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert untyped value 'nil' to 'string' from 'untyped nil'"
+    },
+    {
+      "id": "call_positional_after_named_reject",
+      "category": "expression_rejection",
+      "path": "cases/call_positional_after_named_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Non-named parameter is not allowed to follow named parameter"
+    },
+    {
+      "id": "call_positional_after_named_expr_reject",
+      "category": "expression_rejection",
+      "path": "cases/call_positional_after_named_expr_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Non-named parameter is not allowed to follow named parameter"
+    },
+    {
+      "id": "call_selector_callee_reject",
+      "category": "expression_rejection",
+      "path": "cases/call_selector_callee_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'s' of type 'S' has no field 'f'"
+    },
+    {
+      "id": "call_selector_chain_reject",
+      "category": "expression_rejection",
+      "path": "cases/call_selector_chain_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'s' of type 'S' has no field 'f'"
+    },
+    {
+      "id": "call_overflow_unary_undetermined_reject",
+      "category": "procedure_rejection",
+      "path": "cases/call_overflow_unary_undetermined_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot address value",
+      "diagnostic_position": {
+        "offset": 87,
+        "line": 8,
+        "column": 7
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "call_missing_unary_reject",
+      "category": "procedure_rejection",
+      "path": "cases/call_missing_unary_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "is missing in procedure call",
+      "diagnostic_position": {
+        "offset": 97,
+        "line": 9,
+        "column": 8
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "call_missing_address_reject",
+      "category": "procedure_rejection",
+      "path": "cases/call_missing_address_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot take the pointer address of",
+      "diagnostic_position": {
+        "offset": 96,
+        "line": 9,
+        "column": 7
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "call_missing_select_reject",
+      "category": "procedure_rejection",
+      "path": "cases/call_missing_select_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "is missing in procedure call",
+      "diagnostic_position": {
+        "offset": 106,
+        "line": 11,
+        "column": 7
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "call_missing_index_oob_reject",
+      "category": "procedure_rejection",
+      "path": "cases/call_missing_index_oob_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "is out of bounds",
+      "diagnostic_position": {
+        "offset": 101,
+        "line": 9,
+        "column": 12
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "call_conversion_select_field_reject",
+      "category": "procedure_rejection",
+      "path": "cases/call_conversion_select_field_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "has no field",
+      "diagnostic_position": {
+        "offset": 109,
+        "line": 11,
+        "column": 7
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "call_conversion_index_oob_reject",
+      "category": "procedure_rejection",
+      "path": "cases/call_conversion_index_oob_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "is out of bounds",
+      "diagnostic_position": {
+        "offset": 105,
+        "line": 9,
+        "column": 13
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "call_void_missing_unary_reject",
+      "category": "procedure_rejection",
+      "path": "cases/call_void_missing_unary_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "is missing in procedure call",
+      "diagnostic_position": {
+        "offset": 68,
+        "line": 8,
+        "column": 8
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "call_void_conversion_unary_reject",
+      "category": "procedure_rejection",
+      "path": "cases/call_void_conversion_unary_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "has no value",
+      "diagnostic_position": {
+        "offset": 71,
+        "line": 8,
+        "column": 8
+      },
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "declare_address_array_reject",
       "category": "declaration_rejection",
       "path": "cases/declare_address_array_reject",
@@ -28695,6 +30537,23 @@
       ]
     },
     {
+      "id": "boolean_flow_compare_type_query",
+      "category": "type_rejection",
+      "path": "cases/boolean_flow_compare_type_query",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'type_of' of untyped bool cannot be determined",
+      "diagnostic_position": {
+        "offset": 54,
+        "line": 2,
+        "column": 42
+      },
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "boolean_flow_compare_call_int",
       "category": "type_rejection",
       "path": "cases/boolean_flow_compare_call_int",
@@ -28861,6 +30720,23 @@
         "offset": 44,
         "line": 2,
         "column": 32
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "boolean_flow_not_type_query",
+      "category": "type_rejection",
+      "path": "cases/boolean_flow_not_type_query",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'type_of' of untyped bool cannot be determined",
+      "diagnostic_position": {
+        "offset": 54,
+        "line": 2,
+        "column": 42
       },
       "diagnostic_severity": "error"
     },
@@ -29035,6 +30911,23 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "boolean_flow_const_compare_type_query",
+      "category": "type_rejection",
+      "path": "cases/boolean_flow_const_compare_type_query",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'type_of' of untyped bool cannot be determined",
+      "diagnostic_position": {
+        "offset": 54,
+        "line": 2,
+        "column": 42
+      },
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "boolean_flow_const_compare_call_int",
       "category": "type_rejection",
       "path": "cases/boolean_flow_const_compare_call_int",
@@ -29201,6 +31094,23 @@
         "offset": 44,
         "line": 2,
         "column": 32
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "boolean_flow_const_not_type_query",
+      "category": "type_rejection",
+      "path": "cases/boolean_flow_const_not_type_query",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'type_of' of untyped bool cannot be determined",
+      "diagnostic_position": {
+        "offset": 54,
+        "line": 2,
+        "column": 42
       },
       "diagnostic_severity": "error"
     },
@@ -29972,23 +31882,6 @@
       "diagnostic_severity": "error"
     },
     {
-      "id": "unicode_diagnostic_span",
-      "category": "diagnostic_rejection",
-      "path": "cases/unicode_diagnostic_span",
-      "mode": "check",
-      "compile_exit": 1,
-      "flags": [
-        "-json-errors"
-      ],
-      "diagnostic_contains": "Undeclared name: \u672a\u77e5",
-      "diagnostic_position": {
-        "offset": 33,
-        "line": 2,
-        "column": 21
-      },
-      "diagnostic_severity": "error"
-    },
-    {
       "id": "no_alias_type_pointer",
       "category": "parameter_acceptance",
       "path": "cases/no_alias_type_pointer",
@@ -30526,6 +32419,23 @@
         "offset": 43,
         "line": 2,
         "column": 31
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "unicode_diagnostic_span",
+      "category": "diagnostic_rejection",
+      "path": "cases/unicode_diagnostic_span",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Undeclared name: \u672a\u77e5",
+      "diagnostic_position": {
+        "offset": 33,
+        "line": 2,
+        "column": 21
       },
       "diagnostic_severity": "error"
     },

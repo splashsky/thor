@@ -128,6 +128,11 @@ Check_Value :: struct {
 	ok:        bool,
 	call_proc: semantic.Type_ID,
 	gated:     bool,
+	// A type assertion `v.(T)` answering `asserted`: single-value
+	// positions take the asserted type while multi-value positions
+	// fan out to the asserted value plus this boolean `ok`
+	// result, matching `x, ok := v.(T)`. Zero means no assertion.
+	assert_second: semantic.Type_ID,
 	// Addressability summary for `&` operands: Pointer when a
 	// pointer, slice, map, or dereference hop makes the chain
 	// addressable regardless of its root, String when a string
@@ -173,6 +178,13 @@ Check_Value :: struct {
 	// builtin-path answer except the `field = value` mixture
 	// shape, which preempts it.
 	query_builtin: string,
+	// A failed call with binding failures (missing, unknown, or
+	// duplicate arguments; overflows collapse separately to
+	// undetermined): outer select checks stay silent while index,
+	// unary, binary, and address positions still check against
+	// the kept result type, and void uses stay silent while `&`
+	// keeps its taken shape. Always rides with poisoned.
+	call_binding_failed: bool,
 }
 
 // One addressability hop recorded while evaluating selectors,
@@ -282,15 +294,17 @@ Check_State :: struct {
 	// @(require_results), so bare/deferred calls report at the
 	// call. Nil until the first mark.
 	require_results: map[semantic.Symbol_ID]bool,
-	// Minted `assert`, `panic`, and `unreachable` procedure types
-	// for builtin-call checking: void results with recorded
-	// defaults for the optional parameters. Zero until the first
-	// builtin call mints them; minted types live in the artifact
-	// with hidden parameter scopes, so user lookup never sees
-	// them.
-	assert_builtin:      semantic.Type_ID,
-	panic_builtin:       semantic.Type_ID,
-	unreachable_builtin: semantic.Type_ID,
+	// Minted `assert`, `panic`, `unreachable`, `ensure`, and
+	// `unimplemented` procedure types for builtin-call checking:
+	// void results with recorded defaults for the optional
+	// parameters. Zero until the first builtin call mints them;
+	// minted types live in the artifact with hidden parameter
+	// scopes, so user lookup never sees them.
+	assert_builtin:        semantic.Type_ID,
+	panic_builtin:         semantic.Type_ID,
+	unreachable_builtin:   semantic.Type_ID,
+	ensure_builtin:        semantic.Type_ID,
+	unimplemented_builtin: semantic.Type_ID,
 	// Minted `^Type_Info` answer for `type_info_of` calls: a
 	// hidden empty struct spelling `Type_Info` with a pointer to
 	// it. Zero until the first call mints it; the struct lives
@@ -324,6 +338,30 @@ Check_State :: struct {
 	// the stash. Zero file means inactive.
 	infer_name: string,
 	infer_span: source.Span,
+	// Direct `->` selector callee of the call currently
+	// evaluating: that one selector checks like `.` while every
+	// other `->` selector reports the outside-a-call shape.
+	// Saved and restored around nested calls; zero means none.
+	arrow_callee: syntax.Node_ID,
+	// Contextual goal for one bare composite literal: the
+	// enclosing declaration, assignment, return, call argument,
+	// or composite entry sets the goal type around evaluating
+	// that exact node; check_composite_expr consumes it for
+	// typeless literals, nested entries restore the outer goal
+	// around their own values, and anything else keeps the
+	// missing-type shape. Zero goal or id means none.
+	composite_goal: semantic.Type_ID,
+	composite_goal_id: syntax.Node_ID,
+	// A bare composite elaborating against an invalid left side
+	// (another bare literal): the literal reports the invalid
+	// shape instead of the missing-type shape. Binds the same
+	// exact node as the goal id.
+	composite_invalid_goal: bool,
+	// Walk-validated matrix dimensions by matrix type span, letting
+	// resolution stay pure while non-decimal dimensions evaluate
+	// with diagnostics. Nil until the first matrix type; entries
+	// live for one check_unit run. Freed with the pass.
+	matrix_dims: Matrix_Dim_Cache,
 	// File-scope conditional selection and foreign-region
 	// collection: pending whens, foreign imports and blocks,
 	// retained foreign parses, and names that may still be
@@ -1229,8 +1267,11 @@ Expanded_Entry :: struct {
 // out per result, everything else takes one position.
 @(private="package", require_results)
 check_expansion_width :: proc(state: ^Check_State, value: Check_Value) -> int {
-	if value.call_proc == 0 {
+	if value.call_proc == 0 && value.assert_second == 0 {
 		return 1
+	}
+	if value.assert_second != 0 {
+		return 2
 	}
 	count, count_ok := check_call_result_count(state, value.call_proc)
 	if !count_ok || count <= 1 {
@@ -1270,12 +1311,20 @@ check_expand_value :: proc(state: ^Check_State, value: Check_Value, span: source
 		copy(held, live)
 		live = string(held)
 	}
-	if value.call_proc == 0 {
+	if value.call_proc == 0 && value.assert_second == 0 {
 		if len(out) < 1 {
 			return 0, false
 		}
 		out[0] = Expanded_Entry{operand = value.operand, spelling = value.spelling, folded = live, name = value.name, poisoned = value.poisoned, structural_failure = value.structural_failure, is_nil = value.is_nil, invalid_text = value.invalid_text, is_type = value.is_type}
 		return 1, true
+	}
+	if value.assert_second != 0 && value.call_proc == 0 {
+		if len(out) < 2 {
+			return 0, false
+		}
+		out[0] = Expanded_Entry{operand = value.operand, spelling = value.spelling, folded = live, name = value.name, poisoned = value.poisoned, structural_failure = value.structural_failure, is_nil = value.is_nil, invalid_text = value.invalid_text, is_type = value.is_type}
+		out[1] = Expanded_Entry{operand = semantic.Operand{type = value.assert_second}, spelling = value.spelling}
+		return 2, true
 	}
 	count, count_ok := check_call_result_count(state, value.call_proc)
 	if !count_ok {
@@ -1286,7 +1335,7 @@ check_expand_value :: proc(state: ^Check_State, value: Check_Value, span: source
 			return 0, false
 		}
 		if count == 0 {
-			if !value.gated {
+			if !value.gated && !value.call_binding_failed {
 				if !check_report_void_use(state, span, value.spelling) {
 					return 0, false
 				}
@@ -1337,13 +1386,21 @@ check_gate_call_value :: proc(state: ^Check_State, value: ^Check_Value, span: so
 	if !count_ok {
 		return true
 	}
+	// Binding-failed calls keep their call shape but stay silent
+	// in value positions: the binding error stands alone while
+	// `&` and assignment counting still see the call. Mark gated
+	// so later positions never re-report.
 	if count == 0 {
-		if !check_report_void_use(state, span, value.spelling) {
-			return false
+		if !value.call_binding_failed {
+			if !check_report_void_use(state, span, value.spelling) {
+				return false
+			}
 		}
 	} else if count > 1 {
-		if !check_report_multi_use(state, span, value.spelling, count) {
-			return false
+		if !value.call_binding_failed {
+			if !check_report_multi_use(state, span, value.spelling, count) {
+				return false
+			}
 		}
 	} else {
 		return true
@@ -1416,14 +1473,19 @@ check_gate_compound_value :: proc(state: ^Check_State, value: ^Check_Value, span
 	if !count_ok {
 		return true
 	}
+	// Binding-failed calls stay silent in compound positions too.
 	if count == 0 {
-		found, call_error := semantic.check_void_compound_use(state.artifact, span, value.spelling, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
-		if !check_reported(state, found, call_error) {
-			return false
+		if !value.call_binding_failed {
+			found, call_error := semantic.check_void_compound_use(state.artifact, span, value.spelling, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+			if !check_reported(state, found, call_error) {
+				return false
+			}
 		}
 	} else if count > 1 {
-		if !check_report_multi_use(state, span, value.spelling, count) {
-			return false
+		if !value.call_binding_failed {
+			if !check_report_multi_use(state, span, value.spelling, count) {
+				return false
+			}
 		}
 	} else {
 		return true
@@ -1510,8 +1572,37 @@ check_apply_binary :: proc(state: ^Check_State, node: syntax.Node, id: syntax.No
 	if !op_mapped {
 		return {ok = false}
 	}
+	// A bare composite on the right elaborates against the left
+	// side's typed value (`x == {1, 2, 3}` checks the literal
+	// toward `x`), while untyped left sides keep the missing-type
+	// shape; a bare left side never takes the right side's type.
+	// Sides evaluate in written order. A bare right side after a
+	// bare left takes the invalid-type shape, matching the
+	// reference's positional elaboration.
+	_, lhs_bare := composite_bare_list(state.active, sides[0])
+	_, rhs_bare := composite_bare_list(state.active, sides[1])
 	lhs := check_eval(state, sides[0], scratch)
-	rhs := check_eval(state, sides[1], scratch)
+	if state.error != .None {
+		return {ok = false}
+	}
+	rhs := Check_Value{}
+	if rhs_bare {
+		if lhs.ok && !lhs.deferred && !lhs.poisoned && lhs.operand.type != 0 {
+			rhs = check_eval_goal(state, state.active, sides[1], lhs.operand.type, scratch)
+		} else if lhs_bare && lhs.ok && !lhs.deferred {
+			saved_goal, saved_id := state.composite_goal, state.composite_goal_id
+			saved_invalid := state.composite_invalid_goal
+			state.composite_goal, state.composite_goal_id = 0, sides[1]
+			state.composite_invalid_goal = true
+			rhs = check_eval(state, sides[1], scratch)
+			state.composite_goal, state.composite_goal_id = saved_goal, saved_id
+			state.composite_invalid_goal = saved_invalid
+		} else {
+			rhs = check_eval(state, sides[1], scratch)
+		}
+	} else {
+		rhs = check_eval(state, sides[1], scratch)
+	}
 	if state.error != .None {
 		return {ok = false}
 	}
@@ -1634,7 +1725,7 @@ check_address_walk :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax
 			}
 			current = kids[0]
 			descended = true
-		case .Index_Expression, .Dereference_Expression:
+		case .Index_Expression, .Dereference_Expression, .Matrix_Index_Expression:
 			kids: [2]syntax.Node_ID
 			if check_children(nodes, current, kids[:]) != 2 {
 				return .Plain, .None, ""
@@ -1812,7 +1903,10 @@ check_address_operand :: proc(state: ^Check_State, node: syntax.Node, operand_id
 		}
 		return Check_Value{spelling = spelling, poisoned = true, ok = true}
 	}
-	if side.poisoned {
+	// Operands without a usable type name the undetermined shape
+	// at the whole expression; typed failures fall through to the
+	// addressability checks below.
+	if side.poisoned && side.operand.type == 0 && side.operand.constant == 0 && side.call_proc == 0 && !side.is_nil && !side.is_type {
 		if !check_report_addr_value(state, node.span, operand_text) {
 			return {ok = false}
 		}
@@ -1939,7 +2033,7 @@ check_caret_type_expr :: proc(state: ^Check_State, node: syntax.Node, id: syntax
 	// genuine values still reach the misuse shape.
 	if !resolve_has_poly(state.active, kids[1], 0) {
 		check_type_conventions(state, state.active, kids[1])
-		resolved, resolve_error := resolve_type(state.artifact, state.scope, state.snapshot, state.active, kids[1], state.description, scratch)
+		resolved, resolve_error := resolve_type(state.artifact, state.scope, state.snapshot, state.active, kids[1], state.description, scratch, &state.matrix_dims)
 		if resolve_error == .None && resolved.spec == 0 && resolved.pattern != 0 {
 			pooled, pooled_ok := check_pool_copy(state, spelling)
 			if !pooled_ok {
@@ -2156,7 +2250,7 @@ check_deref_expr :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node
 	// instead of failing name lookup.
 	if !resolve_has_poly(state.active, kids[0], 0) {
 		check_type_conventions(state, state.active, kids[0])
-		resolved, resolve_error := resolve_type(state.artifact, state.scope, state.snapshot, state.active, kids[0], state.description, scratch)
+		resolved, resolve_error := resolve_type(state.artifact, state.scope, state.snapshot, state.active, kids[0], state.description, scratch, &state.matrix_dims)
 		if resolve_error == .None && resolved.spec == 0 && resolved.pattern != 0 {
 			operand_text, text_ok := check_node_text(state, operand_node)
 			if !text_ok {
@@ -2362,7 +2456,7 @@ check_apply_unary :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Nod
 		// undeclared names still report through the use entry.
 		if op_text == "&" && !resolve_has_poly(state.active, sides[0], 0) {
 			check_type_conventions(state, state.active, sides[0])
-			resolved, resolve_error := resolve_type(state.artifact, state.scope, state.snapshot, state.active, sides[0], state.description, scratch)
+			resolved, resolve_error := resolve_type(state.artifact, state.scope, state.snapshot, state.active, sides[0], state.description, scratch, &state.matrix_dims)
 			if resolve_error == .None && resolved.spec == 0 && resolved.pattern != 0 {
 				if operand_node, operand_ok := check_at(state.active, sides[0]); operand_ok {
 					if operand_text, text_ok := check_node_text(state, operand_node); text_ok {
@@ -2430,6 +2524,11 @@ check_apply_unary :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Nod
 			return {ok = false}
 		}
 		if count == 0 {
+			// Binding-failed void calls stay silent: the binding
+			// error stands alone.
+			if side.call_binding_failed {
+				return Check_Value{spelling = spelling, poisoned = true, ok = true}
+			}
 			if !check_report_void_unary(state, side_node.span, side.spelling) {
 				return {ok = false}
 			}
@@ -2447,6 +2546,16 @@ check_apply_unary :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Nod
 	}
 	if side.is_nil {
 		return check_nil_unary(state, op, spelling, scratch, operator.span, side)
+	}
+	// Operands without a usable type name the undetermined shape
+	// at the whole expression: the operand already reported, so
+	// only its typelessness reports here. Anything typed keeps
+	// the silent poisoned path below.
+	if side.poisoned && side.operand.type == 0 && side.operand.constant == 0 && side.call_proc == 0 && !side.is_nil && !side.is_type && len(side.invalid_text) == 0 && !side.caret_misuse {
+		if !check_report_addr_value(state, node.span, side.spelling) {
+			return {ok = false}
+		}
+		return Check_Value{spelling = spelling, poisoned = true, ok = true}
 	}
 	if side.poisoned {
 		return Check_Value{spelling = spelling, poisoned = true, ok = true}
@@ -2913,6 +3022,10 @@ check_eval :: proc(state: ^Check_State, id: syntax.Node_ID, scratch: mem.Allocat
 		return {spelling = spelling, poisoned = true, ok = true}
 	case .Index_Expression:
 		return check_index_expr(state, node, id, scratch)
+	case .Type_Assertion_Expression:
+		return check_assertion_expr(state, node, id, scratch)
+	case .Matrix_Index_Expression:
+		return check_matrix_index_expr(state, node, id, scratch)
 	case .Dereference_Expression:
 		return check_deref_expr(state, node, id, spelling, scratch)
 	case .Pointer_Type:
@@ -3298,7 +3411,7 @@ check_enum_type :: proc(state: ^Check_State, scope: semantic.Scope_ID, root: syn
 	base: semantic.Type_ID
 	if base_node != 0 {
 		check_type_conventions(state, nodes, base_node)
-		resolved, resolve_error := resolve_type(state.artifact, scope, state.snapshot, nodes, base_node, state.description, scratch)
+		resolved, resolve_error := resolve_type(state.artifact, scope, state.snapshot, nodes, base_node, state.description, scratch, &state.matrix_dims)
 		if resolve_error == .Undeclared_Name {
 			if check_defer_name(state, self, resolved.missing_name) {
 				return 0, .Deferred
@@ -3706,7 +3819,7 @@ check_type_alias :: proc(state: ^Check_State, index: int, root: syntax.Node_ID, 
 	}
 	if check_pending_map_key(state, state.scope, state.active, root, state.decls[index].name, scratch, 0) { return true, .Deferred }
 	check_type_conventions(state, state.active, root)
-	resolved, resolve_error := resolve_type(state.artifact, state.scope, state.snapshot, state.active, root, state.description, scratch)
+	resolved, resolve_error := resolve_type(state.artifact, state.scope, state.snapshot, state.active, root, state.description, scratch, &state.matrix_dims)
 	if resolve_error == .Undeclared_Name && check_defer_name(state, state.decls[index].name, resolved.missing_name) {
 		return true, .Deferred
 	}
@@ -3851,7 +3964,7 @@ check_one :: proc(state: ^Check_State, index: int) -> Check_Step {
 		}
 		if check_pending_map_key(state, state.scope, state.nodes[:parsed.node_count], parsed.type_node, decl.name, decl_scratch, 0) { return .Deferred }
 		check_type_conventions(state, state.nodes[:parsed.node_count], parsed.type_node)
-		resolved, resolve_error := resolve_type(state.artifact, state.scope, state.snapshot, state.nodes[:parsed.node_count], parsed.type_node, state.description, decl_scratch)
+		resolved, resolve_error := resolve_type(state.artifact, state.scope, state.snapshot, state.nodes[:parsed.node_count], parsed.type_node, state.description, decl_scratch, &state.matrix_dims)
 		if resolve_error == .Undeclared_Name {
 			if check_defer_name(state, decl.name, resolved.missing_name) {
 				return .Deferred
@@ -3981,6 +4094,10 @@ check_one :: proc(state: ^Check_State, index: int) -> Check_Step {
 	if value.deferred {
 		return .Deferred
 	}
+	// File declarations bind one name: assertions take their
+	// asserted value while multi-name positions fan out in
+	// procedure bodies.
+	value.assert_second = 0
 	// A file-level `^T` value is ambiguous, never an assignment:
 	// the reference reports the whole pointer spelling where the
 	// value stands instead of declaring through the value path.
@@ -4259,6 +4376,9 @@ check_unit :: proc(snapshot: source.Snapshot, tokens: []parser.Input_Token, raw:
 	}
 	defer if state.deprecated != nil {
 		delete(state.deprecated)
+	}
+	defer if state.matrix_dims != nil {
+		delete(state.matrix_dims)
 	}
 	file_id: syntax.Node_ID
 	for node, i in state.outline[:state.node_count] {

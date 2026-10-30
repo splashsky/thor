@@ -25,6 +25,17 @@ the declared-by shape instead (`'S' is not declared by 'p'` at the
 whole selector span, `SEM011`), since procedures carry no selectable
 fields.
 
+Missing-field findings locate at the base expression with the
+driver-rendered domain: nominal types by name (`'s' of type 'S'`),
+anonymous structs structurally (`'s' of type 'struct {x: int}'`),
+pointers and arrays in reference spelling (`^^S`, `[^]S`,
+`[4]f32`). Close direct-field misses suggest up to the reference
+shape (`Did you mean?` plus one line per near field,
+case-insensitive edit distance at most two over scope members);
+pointer bases, empty results, and far misses stay head-only,
+matching the reference. `using`-promoted fields are not scope
+members, so they never suggest.
+
 The `external` flag carries cross-package selection: private fields
 stay visible inside their own artifact and hide from outside it, which
 is where the Milestone 4 visibility obligation lands once drivers pass
@@ -92,13 +103,36 @@ Severity, location, failure partitions, and wording match the
 reference in every probed case. Known deltas that remain:
 
 - Base and type spellings fall back to `the operand type` when the
-  driver omits them; drivers always supply them from source, so the
-  fallback only fires in tests.
-- Suggestion second lines (`Did you mean?`, `Try casting ...`) are
-  not emitted; only the first message line is reproduced.
-- Structural spellings (`[4]f32`, `^i32`, `map[string]int`) come from
-  the driver verbatim; the checker never prints types itself beyond
-  the scalar fallback.
+  driver omits them; drivers always supply them from source via
+  rendering, so the fallback only fires in tests.
+- Anonymous composite spellings beyond structs (unions, tuples)
+  keep the fallback; only structs render structurally so far.
+- `using`/embedded struct type members do not resolve yet, so
+  `struct{S}` shapes stay unchecked (aggregates box).
+- A selector over a call that already failed arity reports the
+  field shape plus the arity error where the reference reports
+  arity alone (calls box cascade).
+
+## Arrow selectors
+
+Reference: `odin` dev-2026-10-nightly:84bc3fc, probed with
+`p->x` (value position), `p->f()` (call callee), undeclared bases,
+and missing fields in both positions.
+
+A `->` selector directly under a call callee checks exactly like
+`.`: undeclared bases report undeclared, missing fields report the
+missing field, and clean calls keep the indirect-call unchecked
+path. Every other `->` selector reports `Illegal use of ->
+selector shorthand outside of a call` (`SEM011`) at the whole
+selector span with a `\tSuggestion: Did you mean 'base.field'?`
+note, without evaluating the base or field (so undeclared bases
+and missing fields in value position report the arrow shape, not
+their own). Parenthesized arrows stay outside a call and report
+likewise. Three driver tests pin the value shape (message, note,
+span), the clean call callee, and the missing-field call callee;
+two corpus regressions pin reference exit agreement
+(`arrow_selector_outside_call_reject`,
+`arrow_selector_call_accept`).
 
 ## Intentional strictness and deferrals
 

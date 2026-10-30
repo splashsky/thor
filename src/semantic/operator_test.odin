@@ -109,8 +109,7 @@ operator_text :: proc(t: ^testing.T, artifact: Artifact, id: Constant_ID) -> str
 }
 
 @(test)
-operators_fold_untyped_integers :: proc(t: ^testing.T) {
-	scratch := context.allocator
+operators_fold_untyped_integers :: proc(t: ^testing.T) {	scratch := context.allocator
 	artifact, _ := create_artifact(context.allocator)
 	defer destroy_artifact(&artifact)
 	boolean := operator_bool(t, artifact)
@@ -1650,8 +1649,9 @@ members_reject_unrenderable_spellings :: proc(t: ^testing.T) {
 	testing.expect_value(t, void_ok, false)
 	_, zero_ok := render_member_type(artifact, 0, operator_description(), scratch)
 	testing.expect_value(t, zero_ok, false)
-	_, anon_ok := render_member_type(artifact, anon, operator_description(), scratch)
-	testing.expect_value(t, anon_ok, false)
+	rendered_anon, rendered_anon_ok := render_member_type(artifact, anon, operator_description(), scratch)
+	testing.expect_value(t, rendered_anon_ok, true)
+	testing.expect_value(t, rendered_anon, "struct {}")
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
 }
 
@@ -2724,4 +2724,146 @@ proc_convention_queries_normalize :: proc(t: ^testing.T) {
 	}
 	_, non_ok := proc_calling_head(artifact, int_type, scratch)
 	testing.expect(t, !non_ok)
+}
+
+@(test)
+operators_accept_matrix_shapes :: proc(t: ^testing.T) {
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	boolean := operator_bool(t, artifact)
+	f32, _ := artifact_float(artifact, 32)
+	i32, _ := artifact_integer(artifact, true, 32)
+	square, _ := artifact_matrix(artifact, f32, 2, 2)
+	wide, _ := artifact_matrix(artifact, f32, 2, 3)
+	tall, _ := artifact_matrix(artifact, f32, 3, 2)
+	integers, _ := artifact_matrix(artifact, i32, 2, 2)
+	one := Operand{constant = operator_const(t, artifact, 0, "1")}
+	if boolean == 0 || f32 == 0 || square == 0 || wide == 0 || tall == 0 || integers == 0 || one.constant == 0 {
+		return
+	}
+	whole := source.Span{1, 5, 11}
+	op_span := source.Span{1, 8, 9}
+	live_span := source.Span{1, 5, 6}
+	lit_span := source.Span{1, 10, 11}
+	binary :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Operand, boolean: Type_ID, span, whole, lhs_span, rhs_span: source.Span, lhs_spelling, rhs_spelling: string, diagnostics: ^operator_case) -> (Operand, int, Error) {
+		return check_binary_wide(artifact, op, lhs, rhs, boolean, span, whole, lhs_span, rhs_span, lhs_spelling, rhs_spelling, operator_description(), context.allocator, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	}
+	add_diagnostics: operator_case
+	add, add_found, add_error := binary(artifact, .Add, {type = square}, {type = square}, boolean, op_span, whole, live_span, lit_span, "a", "b", &add_diagnostics)
+	testing.expect_value(t, add_error, Error.None)
+	testing.expect_value(t, add_found, 0)
+	testing.expect_value(t, add.type, square)
+	mismatch_diagnostics: operator_case
+	_, mismatch_found, mismatch_error := binary(artifact, .Add, {type = square}, {type = wide}, boolean, op_span, whole, live_span, lit_span, "a", "b", &mismatch_diagnostics)
+	testing.expect_value(t, mismatch_error, Error.None)
+	testing.expect_value(t, mismatch_found, 1)
+	testing.expect_value(t, mismatch_diagnostics.messages[0].code, "SEM009")
+	testing.expect_value(t, mismatch_diagnostics.messages[0].message, "Mismatched types in binary matrix expression 'a' for operator '+' : 'matrix[2, 2]f32' vs 'matrix[2, 3]f32'")
+	testing.expect_value(t, mismatch_diagnostics.messages[0].primary.start, u64(8))
+	testing.expect_value(t, mismatch_diagnostics.messages[0].primary.end, u64(8))
+	mul_diagnostics: operator_case
+	mul, mul_found, mul_error := binary(artifact, .Mul, {type = wide}, {type = tall}, boolean, op_span, whole, live_span, lit_span, "a", "b", &mul_diagnostics)
+	testing.expect_value(t, mul_error, Error.None)
+	testing.expect_value(t, mul_found, 0)
+	mul_info, _ := type_info(artifact, mul.type)
+	testing.expect(t, mul_info.kind == .Matrix)
+	testing.expect_value(t, mul_info.rows, u64(2))
+	testing.expect_value(t, mul_info.cols, u64(2))
+	div_diagnostics: operator_case
+	_, div_found, div_error := binary(artifact, .Quo, {type = square}, {type = square}, boolean, op_span, whole, live_span, lit_span, "a", "b", &div_diagnostics)
+	testing.expect_value(t, div_error, Error.None)
+	testing.expect_value(t, div_found, 1)
+	testing.expect_value(t, div_diagnostics.messages[0].code, "SEM009")
+	testing.expect_value(t, div_diagnostics.messages[0].message, "Operator '/' is not allowed with matrix types")
+	scalar_diagnostics: operator_case
+	scaled, scaled_found, scaled_error := binary(artifact, .Add, {type = square}, one, boolean, op_span, whole, live_span, lit_span, "a", "1", &scalar_diagnostics)
+	testing.expect_value(t, scaled_error, Error.None)
+	testing.expect_value(t, scaled_found, 0)
+	testing.expect_value(t, scaled.type, square)
+	band_diagnostics: operator_case
+	banded, banded_found, banded_error := binary(artifact, .Bit_And, {type = integers}, {type = integers}, boolean, op_span, whole, live_span, lit_span, "a", "b", &band_diagnostics)
+	testing.expect_value(t, banded_error, Error.None)
+	testing.expect_value(t, banded_found, 0)
+	testing.expect_value(t, banded.type, integers)
+	float_band_diagnostics: operator_case
+	_, float_band_found, float_band_error := binary(artifact, .Bit_And, {type = square}, {type = square}, boolean, op_span, whole, live_span, lit_span, "a", "b", &float_band_diagnostics)
+	testing.expect_value(t, float_band_error, Error.None)
+	testing.expect_value(t, float_band_found, 1)
+	testing.expect_value(t, float_band_diagnostics.messages[0].message, "Operator '&' is only allowed with integers, booleans, or bit sets")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+operators_accept_matrix_unary :: proc(t: ^testing.T) {
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	f32, _ := artifact_float(artifact, 32)
+	i32, _ := artifact_integer(artifact, true, 32)
+	square, _ := artifact_matrix(artifact, f32, 2, 2)
+	integers, _ := artifact_matrix(artifact, i32, 2, 2)
+	if f32 == 0 || square == 0 || integers == 0 {
+		return
+	}
+	neg_diagnostics: operator_case
+	neg, neg_found, neg_error := check_unary(artifact, .Neg, {type = square}, {1, 8, 10}, "a", operator_description(), context.allocator, neg_diagnostics.messages[:], neg_diagnostics.labels[:], neg_diagnostics.text[:])
+	testing.expect_value(t, neg_error, Error.None)
+	testing.expect_value(t, neg_found, 0)
+	testing.expect_value(t, neg.type, square)
+	complement_diagnostics: operator_case
+	complemented, complement_found, complement_error := check_unary(artifact, .Complement, {type = integers}, {1, 8, 10}, "a", operator_description(), context.allocator, complement_diagnostics.messages[:], complement_diagnostics.labels[:], complement_diagnostics.text[:])
+	testing.expect_value(t, complement_error, Error.None)
+	testing.expect_value(t, complement_found, 0)
+	testing.expect_value(t, complemented.type, integers)
+	float_complement_diagnostics: operator_case
+	_, float_complement_found, float_complement_error := check_unary(artifact, .Complement, {type = square}, {1, 8, 10}, "a", operator_description(), context.allocator, float_complement_diagnostics.messages[:], float_complement_diagnostics.labels[:], float_complement_diagnostics.text[:])
+	testing.expect_value(t, float_complement_error, Error.None)
+	testing.expect_value(t, float_complement_found, 1)
+	testing.expect_value(t, float_complement_diagnostics.messages[0].code, "SEM010")
+	testing.expect_value(t, float_complement_diagnostics.messages[0].message, "Operator '~' is only allowed with integers, booleans, or bit sets")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+operators_accept_fixed_arrays :: proc(t: ^testing.T) {
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	boolean := operator_bool(t, artifact)
+	i32, _ := artifact_integer(artifact, true, 32)
+	f32, _ := artifact_float(artifact, 32)
+	three_ints, _ := artifact_array(artifact, i32, 3)
+	three_floats, _ := artifact_array(artifact, f32, 3)
+	two_ints, _ := artifact_array(artifact, i32, 2)
+	one := Operand{constant = operator_const(t, artifact, 0, "1")}
+	if boolean == 0 || i32 == 0 || f32 == 0 || three_ints == 0 || three_floats == 0 || two_ints == 0 || one.constant == 0 {
+		return
+	}
+	whole := source.Span{1, 5, 11}
+	op_span := source.Span{1, 8, 9}
+	live_span := source.Span{1, 5, 6}
+	lit_span := source.Span{1, 10, 11}
+	binary :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Operand, boolean: Type_ID, span, whole, lhs_span, rhs_span: source.Span, lhs_spelling, rhs_spelling: string, diagnostics: ^operator_case) -> (Operand, int, Error) {
+		return check_binary_wide(artifact, op, lhs, rhs, boolean, span, whole, lhs_span, rhs_span, lhs_spelling, rhs_spelling, operator_description(), context.allocator, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	}
+	add_diagnostics: operator_case
+	add, add_found, add_error := binary(artifact, .Add, {type = three_ints}, {type = three_ints}, boolean, op_span, whole, live_span, lit_span, "x", "y", &add_diagnostics)
+	testing.expect_value(t, add_error, Error.None)
+	testing.expect_value(t, add_found, 0)
+	testing.expect_value(t, add.type, three_ints)
+	quo_diagnostics: operator_case
+	quo, quo_found, quo_error := binary(artifact, .Quo, {type = three_floats}, {type = three_floats}, boolean, op_span, whole, live_span, lit_span, "x", "y", &quo_diagnostics)
+	testing.expect_value(t, quo_error, Error.None)
+	testing.expect_value(t, quo_found, 0)
+	testing.expect_value(t, quo.type, three_floats)
+	mismatch_diagnostics: operator_case
+	_, mismatch_found, mismatch_error := binary(artifact, .Add, {type = three_ints}, {type = two_ints}, boolean, op_span, whole, live_span, lit_span, "x", "y", &mismatch_diagnostics)
+	testing.expect_value(t, mismatch_error, Error.None)
+	testing.expect_value(t, mismatch_found, 1)
+	testing.expect_value(t, mismatch_diagnostics.messages[0].code, "SEM009")
+	testing.expect_value(t, mismatch_diagnostics.messages[0].message, "Mismatched types in binary expression 'x + y' : '[3]i32' vs '[2]i32'")
+	scalar_diagnostics: operator_case
+	scaled, scaled_found, scaled_error := binary(artifact, .Mul, {type = three_ints}, one, boolean, op_span, whole, live_span, lit_span, "x", "1", &scalar_diagnostics)
+	testing.expect_value(t, scaled_error, Error.None)
+	testing.expect_value(t, scaled_found, 0)
+	testing.expect_value(t, scaled.type, three_ints)
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
 }

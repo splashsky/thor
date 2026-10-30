@@ -2417,7 +2417,7 @@ check_or_return_end :: proc(span: source.Span, end_spelling, goal_spelling: stri
 		state.exhausted = true
 		return drained(&state)
 	}
-	note, note_ok := compose_message(&state, "Procedure return value type: ", goal_spelling, "")
+	note, note_ok := compose_message(&state, "\tProcedure return value type: ", goal_spelling, "")
 	notes, notes_ok := own_note(note, scratch)
 	if !note_ok || !notes_ok {
 		state.exhausted = true

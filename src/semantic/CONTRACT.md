@@ -61,7 +61,11 @@ aliases stay transparent; procedure signatures instead compare
 structurally over parameter/result shapes plus the normalized calling
 convention, so separately declared identical signatures are mutually
 assignable and comparable. Named procedure types render nominally
-with structural fallback. Multi-pointer `[^]T` types
+with structural fallback. Matrix `matrix[R, C]T` types mint beside
+arrays with element, row-count, and column-count equality, always
+structural rendering (`matrix[2, 2]f32`, never nominal), row-major
+extents of rows times columns times the element extent, and
+element substitution that preserves both dimensions. Multi-pointer `[^]T` types
 mint beside pointers with element equality, pointer-sized extents,
 slice-like indexing, pointer-like nilability, and `[^]element`
 member rendering; dereferencing one is a driver-level error while
@@ -143,7 +147,40 @@ reporting `SEM006`. Bit sets record their width in bits with range
 bounds in `Bit_Set_Range` rows; bad elements and backing fail
 construction. Layout policy attaches once per aggregate with `SEM007`
 for tag conflicts, and array counts check with `SEM008`, keeping the
-reference's negative-versus-shape split. Extents compute on demand from
+reference's negative-versus-shape split. Matrix dimensions validate
+through the driver's walk with semantic formation checking under
+`SEM035`: non-constant dimensions take the constant-integer shape
+with a `got` tail (absent for non-integer constants), negative
+ones the negative array shape, oversized ones the too-large shape
+bounded by the measured dimension limit, zero ones the row/column
+shapes, wider shapes the 64-cell cap, and non-integer/float/complex
+elements the limited-domain shape. Matrix indexing checks single
+indices against the row count answering a row array and double
+indices against each dimension answering the element, with
+array-style negativity and bounds findings; slicing a matrix
+reports the cannot-slice shape naming the structural type.
+Matrix operators check through the binary and unary entries:
+addition, subtraction, and multiplication take same-shape
+matrices (multiplication additionally takes inner-dimension
+matches answering the outer shape) and untyped numeric scalars
+that convert toward the element type, bitwise operators take
+integer matrices alike, division and remainder never apply, and
+typed outsiders mismatch in the matrix style naming the left
+spelling; equality takes the same pairs answering the boolean
+type while every other comparison takes the ordered shape.
+Matrix compound assignments take the same shapes with compound
+operator spellings under `SEM016`. Matrix conversion and
+assignment compare structurally through distinct bindings.
+Identical anonymous structs convert structurally â€” same field
+names in order with recursively equal types, named sides never
+mixing â€” and compare cleanly for equality; same-shape struct
+mismatches suggest a direct cast. Fixed-array arithmetic takes
+same shapes with generic mismatch spellings while slices keep
+the numeric-only shape.
+Type assertions check `v.(T)` and `v.?` under `SEM036`: unions
+answer matching variants (inferred assertions need exactly one)
+and `any` answers every asserted type, while constants, nil,
+types, and other bases report their own shapes. Extents compute on demand from
 explicit primitive extents and the target description, never the host;
 slices, maps, and procedures have lowering-owned representations and
 fail layout here. `struct_field_location` resolves one named field to
@@ -208,8 +245,14 @@ typed operand, or the second when the first has no fixed boolean type.
 
 `check_binary` and `check_unary` take artifact-owned constants and types
 plus caller-owned diagnostic buffers, retain nothing, and return folded
-constants only when both sides are constant. Typed operands never
-convert implicitly; untyped operands convert on use, never into enums.
+constants only when both sides are constant. Fixed arrays and matrices
+take element-wise arithmetic: same-shape `+ - * / %` (matrices
+reject `/` and `%`; matrix `*` additionally takes matching inner
+dimensions answering the outer shape), untyped numeric scalars
+that convert toward the element type, integer-only bitwise
+operators, and clean same-shape equality, with structural matrix
+shapes through distinct bindings and nominal array identity.
+Typed operands never convert implicitly; untyped operands convert on use, never into enums.
 Finite typed-float results that overflow the width round to a signed
 infinity, while untyped overflow fails at the typed conversion. Failed
 conversions always convert toward the typed side, or toward the right
@@ -333,13 +376,19 @@ Selection resolves struct fields through one pointer dereference and
 and swizzles arrays by `x`/`y`/`z`/`w` and `r`/`g`/`b`/`a` letters
 bounded by length, answering the element type or a fresh array;
 unions, deeper pointers, and other bases report the missing field
-under `SEM011`. Selection through a named type answers enum members
-with the member's enum type and its recorded integer constant, and
-reports `Type 'T' has no field 'f'` for any other type or an unknown
-member, never answering struct or union members. External selection
-hides private fields. Void calls as selection bases report the
-0-value shape, and multi-result calls the missing-field shape with
-the driver-joined result types. Indexing covers
+under `SEM011`. Missing-field findings locate at a caller-supplied
+base span with the driver-rendered domain and close-field
+suggestions for direct structs (case-insensitive edit distance at
+most two over scope members); the procedure declared-by shape keeps
+the whole-selector span. Selection through a named type answers enum
+members with the member's enum type and its recorded integer
+constant, and reports `Type 'T' has no field 'f'` for any other
+type or an unknown member, never answering struct or union
+members. External selection hides private fields. Void calls as
+selection bases report the 0-value shape, and multi-result calls
+the missing-field shape with the driver-joined result types.
+Anonymous structs render structurally (`struct {x: int}`) wherever
+a nominal name is absent. Indexing covers
 arrays with constant negativity and length checks, slices and strings
 without static bounds, pointers onto arrays, multi-pointers like
 slices answering the element type, and maps with
@@ -373,7 +422,10 @@ worded as the maximum, and unsigned integer goals with small negative
 constants the negative and wrapped-suggestion notes instead;
 non-constant sides stay head-only. Cast goals and sources name
 nominal definitions where they render, falling back to structural
-and operand-type spellings. Typed float-bits truncations carry
+(`^int`, `[4]f32`, `struct {x: int}`, `proc(^int) -> int`) and
+operand-type spellings; platform integers keep their declared
+`int`/`uint` names instead of resolved widths. Typed float-bits
+truncations carry
 our exact decimal expansion, a documented delta: the reference prints
 unrelated text there. Conversion calls check arities through
 `check_conversion_arity` with the same goal spelling: missing and
@@ -400,6 +452,29 @@ Reflection queries (`type_info_of`) check arities other than one
 at the call-end point through `check_type_query_arity`, and
 non-type, non-typeid arguments at the argument span through
 `check_type_info_expected`; all report `SEM013`.
+Math builtins (`min`, `max`, `clamp`, `abs`) check through
+`check_min_max_call` and `check_abs_call`: arities other than the
+required count report at the call-end point through
+`check_math_builtin_arity` (`min` and `max` with exactly one
+argument report the two-or-more shape at the whole call through
+`check_min_max_pair_arity` instead), lone `field = value` calls at
+the whole call, and mixed positional and named arguments at each
+mixing argument; all report `SEM013`. Orderedness reports `SEM009`
+at the whole call (`max` reports later operands at their own span),
+naming untyped classes, nominal types, and `invalid type` for
+failed operands; failed operands past the domain root stay silent
+and suppress folding and conversion. All-constant calls fold to
+the winning operand (ties take the second; incomparable kinds
+keep the `min` second and the `max` first; `clamp` folds as
+`min(max(v, lo), hi)`); mixed typed domains mismatch pairwise at
+the previous argument with `SEM009`; untyped rest converts toward
+the first typed domain through the shared binary unification
+(untyped strings toward string domains conclude). `abs` folds
+constants to their magnitude (representability enforced for typed
+integers with the bound note) and answers the operand type
+otherwise; non-numeric operands report `SEM009`. Untyped zero
+toward an enum goal carries the `nil` suggestion in binary and
+builtin position.
 Offset queries (`offset_of`, `offset_of_by_string`) check arities
 through `check_offset_of_arity` (missing at the call-end point,
 any other count at the first argument span) and
@@ -424,7 +499,17 @@ in order: extra positionals fail once with exact counts and suppress
 bound-argument conversion, unknown and
 duplicate names fail each against the whole named argument while
 value failures span the value, only the first missing parameter without
-a recorded default fails, and defaults fill the rest. Typed
+a recorded default fails, defaults fill the rest, and a positional
+argument after a named one fails once at that argument through
+`check_positional_after_named` with every other argument finding
+skipped by the driver pre-scan. Failed calls keep
+reference value shapes: overflows (extra positionals) answer
+empty so outer positions collapse to the undetermined single
+value, while every other failure (missing, unknown, duplicate,
+or conversion) keeps the declared result type so outer positions
+still check against it. `check_call_trial` classifies one failed
+call silently for the driver, answering whether it overflowed
+and whether it had binding failures. Typed
 arguments must equal the parameter type; untyped constants convert
 with representability enforced and score exact defaults first, then
 same-domain, then cross-domain conversion, while untyped bools toward
@@ -589,7 +674,10 @@ sharing one source span expand from one multi-result expression, so
 a conversion failure or an already-reported value suppresses only
 the later siblings of that same expansion; empty spans never group.
 Call arguments carry the same poisoned flag with the same sibling
-rule while still counting for arity. Untyped
+rule while still counting for arity, plus an explicit nil flag:
+`nil` arguments carry no operand, so classification would fail
+them as invalid values; the flag routes them to the untyped-nil
+side instead. Untyped
 `nil` reports `SEM025` at the name point, constant `nil` reports the
 not-constant shape, and typed `nil` converts toward its goal, fitting
 pointers, procedures, maps, slices, unions, and enums (where `nil`
@@ -639,7 +727,11 @@ reports at the value, compound operators report the blank-use
 shape at the target); compound operators need
 exactly one target and one value, and conversion runs before
 validity, which uses compound spellings, while shifts and string
-concatenation reuse the operator slice's rules. Declaration and
+concatenation reuse the operator slice's rules. Matrix and
+fixed-array goals take element-wise compound shapes instead:
+same-shape values and convertible untyped scalars conclude
+while typed outsiders mismatch with the operator-appropriate
+spelling at the operator point. Declaration and
 assignment violations report `SEM016`, with plain-assignment
 count mismatches located at the first target name.
 Values also carry a driver-verified `addressable` flag, default false.
@@ -959,6 +1051,7 @@ constant elements, validates constant-array bounds even when runtime bounds
 checking is disabled, and reports variable or absent constant indices with
 notes owned by the supplied scratch allocator. These operations are deterministic
 and perform no I/O.
+
 For plain assignment, an immutable target reports at its own span and an
 independently invalid value is still checked; poisoned values retain their
 own findings. Compound assignment checks the operation first and reports an

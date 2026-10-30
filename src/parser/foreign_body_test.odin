@@ -177,6 +177,33 @@ foreign_when_and_attribute_nesting_use_iterative_bounded_scratch :: proc(t: ^tes
 }
 
 @(test)
+foreign_file_placement_reports_reference_nouns_at_points :: proc(t: ^testing.T) {
+	Example :: struct {text, message: string, point: u64}
+	examples := [?]Example{
+		{"{when false {if true {}}; last:int}", "Syntax Error: You cannot use an if statement in the file scope", 13},
+		{"{when false {for {}}; last:int}", "Syntax Error: You cannot use a for statement in the file scope", 13},
+		{"{when false {switch 1 {}}; last:int}", "Syntax Error: You cannot use a switch statement in the file scope", 13},
+		{"{when false {defer missing()}; last:int}", "Syntax Error: You cannot use a defer statement in the file scope", 13},
+		{"{when false {{}}; last:int}", "Syntax Error: You cannot use a block statement in the file scope", 13},
+		{"{when false {return}; last:int}", "Syntax Error: You cannot use a return statement in the file scope", 19},
+		{"{when false {x=1}; last:int}", "Syntax Error: You cannot use a simple statement in the file scope", 14},
+	}
+	for example in examples {
+		f: Expression_Fixture
+		if make_expression(t, example.text, &f, foreign_body = true) {
+			testing.expect_value(t, f.result.diagnostic_count, 1)
+			if f.result.diagnostic_count == 1 {
+				testing.expect_value(t, f.messages[0].code, "PAR117")
+				testing.expect_value(t, f.messages[0].message, example.message)
+				testing.expect_value(t, f.messages[0].primary.start, example.point)
+				testing.expect_value(t, f.messages[0].primary.end, example.point)
+			}
+		}
+		destroy_expression_fixture(&f)
+	}
+}
+
+@(test)
 generated_foreign_bodies_publish_valid_recovered_storage_in_both_placements :: proc(t: ^testing.T) {
 	words := [?]string{"when", "if", "else", "do", "true", "false", "x", "int", "17", "proc", "---", "return", "@", "#", "(", ")", "[", "]", "{", "}", ",", ";", ":", "=", "+", "\n"}
 	seed: u32 = 0x4e1c97b2

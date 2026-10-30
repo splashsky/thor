@@ -75,6 +75,7 @@ clone_trial_state :: proc(original: ^Check_State, trial: ^Check_State, allocator
 	trial.optional_procs, ok = clone_trial_map(original.optional_procs, allocator); if !ok { return false }
 	trial.require_results, ok = clone_trial_map(original.require_results, allocator); if !ok { return false }
 	trial.deprecated, ok = clone_trial_map(original.deprecated, allocator); if !ok { return false }
+	trial.matrix_dims, ok = clone_trial_map(original.matrix_dims, allocator); if !ok { return false }
 	trial.select.whens, ok = clone_trial_slice(original.select.whens, allocator); if !ok { return false }
 	trial.select.libs, ok = clone_trial_slice(original.select.libs, allocator); if !ok { return false }
 	trial.select.bufs, ok = clone_trial_slice(original.select.bufs, allocator); if !ok { return false }

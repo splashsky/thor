@@ -516,7 +516,7 @@ check_proc_type :: proc(state: ^Check_State, self: string, scope: semantic.Scope
 			continue
 		}
 		check_type_conventions(state, nodes, info.params[i].types)
-		resolved, resolve_error := resolve_type(state.artifact, scope, state.snapshot, nodes, info.params[i].types, state.description, scratch)
+		resolved, resolve_error := resolve_type(state.artifact, scope, state.snapshot, nodes, info.params[i].types, state.description, scratch, &state.matrix_dims)
 		if resolve_error == .None && resolved.spec == 0 && resolved.pattern != 0 {
 			patterns[i] = resolved.pattern
 			spellings[i] = check_alias_goal(state, scope, nodes, info.params[i].types, resolved.pattern, resolved.spelling, scratch)
@@ -618,7 +618,7 @@ check_proc_type :: proc(state: ^Check_State, self: string, scope: semantic.Scope
 			return 0, false
 		}
 		check_type_conventions(state, nodes, info.result.types)
-		resolved, resolve_error := resolve_type(state.artifact, params_scope, state.snapshot, nodes, info.result.types, state.description, scratch)
+		resolved, resolve_error := resolve_type(state.artifact, params_scope, state.snapshot, nodes, info.result.types, state.description, scratch, &state.matrix_dims)
 		if resolve_error == .Undeclared_Name && check_defer_name(state, self, resolved.missing_name) {
 			return 0, false
 		}
@@ -672,7 +672,7 @@ check_proc_type :: proc(state: ^Check_State, self: string, scope: semantic.Scope
 				return 0, false
 			}
 			check_type_conventions(state, nodes, info.results[i].types)
-			resolved, resolve_error := resolve_type(state.artifact, params_scope, state.snapshot, nodes, info.results[i].types, state.description, scratch)
+			resolved, resolve_error := resolve_type(state.artifact, params_scope, state.snapshot, nodes, info.results[i].types, state.description, scratch, &state.matrix_dims)
 			if resolve_error == .Undeclared_Name && check_defer_name(state, self, resolved.missing_name) {
 				return 0, false
 			}
@@ -875,7 +875,7 @@ check_resolved_map_key :: proc(state: ^Check_State, nodes: []syntax.Node, id: sy
 	mem.dynamic_arena_init(&arena, state.allocator, state.allocator)
 	defer mem.dynamic_arena_destroy(&arena)
 	scratch := mem.dynamic_arena_allocator(&arena)
-	resolved, err := resolve_type(state.artifact, state.scope, state.snapshot, nodes, key[0], state.description, scratch)
+	resolved, err := resolve_type(state.artifact, state.scope, state.snapshot, nodes, key[0], state.description, scratch, &state.matrix_dims)
 	if err == .Artifact_Failure { state.error = .Artifact_Failure; return }
 	if err != .None || resolved.pattern == 0 || resolved.spec != 0 { return }
 	valid, key_error := semantic.is_map_key_type(state.artifact, resolved.pattern)
@@ -923,7 +923,7 @@ check_unresolved_map_part :: proc(state: ^Check_State, nodes: []syntax.Node, id:
 	mem.dynamic_arena_init(&arena, state.allocator, state.allocator)
 	defer mem.dynamic_arena_destroy(&arena)
 	scratch := mem.dynamic_arena_allocator(&arena)
-	resolved, err := resolve_type(state.artifact, state.scope, state.snapshot, nodes, id, state.description, scratch)
+	resolved, err := resolve_type(state.artifact, state.scope, state.snapshot, nodes, id, state.description, scratch, &state.matrix_dims)
 	if err == .Artifact_Failure { state.error = .Artifact_Failure; return }
 	if err == .Unsupported_Shape {
 		if missing, found := recovery_find_missing(state, nodes, id, 0); found { resolved, err = missing, .Undeclared_Name }
@@ -987,7 +987,7 @@ check_pending_map_key :: proc(state: ^Check_State, scope: semantic.Scope_ID, nod
 			if !child_ok || child.kind != .Type_Parameters { continue }
 			key: [2]syntax.Node_ID
 			if check_children(nodes, kids[i], key[:]) != 1 { break }
-			resolved, err := resolve_type(state.artifact, scope, state.snapshot, nodes, key[0], state.description, scratch)
+			resolved, err := resolve_type(state.artifact, scope, state.snapshot, nodes, key[0], state.description, scratch, &state.matrix_dims)
 			if err == .Artifact_Failure { state.error = .Artifact_Failure; return false }
 			if err == .Unsupported_Shape {
 				if missing, found := recovery_find_missing(state, nodes, key[0], 0); found { resolved, err = missing, .Undeclared_Name }
@@ -1019,7 +1019,11 @@ check_pending_map_key :: proc(state: ^Check_State, scope: semantic.Scope_ID, nod
 // its own token. Values already validate through procedure-type
 // construction; this covers every pure type position (aliases,
 // annotations, parameters, results, fields, composites, casts),
-// including nested procedure types. Literals decode before
+// including nested procedure types. Matrix dimensions validate
+// here too: row and column expressions evaluate with diagnostics,
+// the element checks its domain, and valid shapes cache their
+// minted type by span for resolution (pending dependencies replay
+// the undeclared protocol). Literals decode before
 // comparison so escaped spellings behave; undecodable spellings
 // keep the silent path. Depth caps pathological nesting by
 // stopping silently. Answers false when any finding reported,
@@ -1079,10 +1083,10 @@ check_type_conventions_depth :: proc(state: ^Check_State, nodes: []syntax.Node, 
 				if parameter.by_ptr && pointer { check_by_ptr_pointer(state, parameter, nodes) }
 				if parameter.no_capture && !has_poly && (pointer || nonpointer) { check_no_capture_shape(state, parameter, nodes, pointer) }
 				if (!nonpointer && !pointer && !has_poly) || parameter.any_int {
-					resolved, resolve_error := resolve_type(state.artifact, state.scope, state.snapshot, nodes, parameter.types, state.description, state.allocator)
+					resolved, resolve_error := resolve_type(state.artifact, state.scope, state.snapshot, nodes, parameter.types, state.description, state.allocator, &state.matrix_dims)
 					bare_type := signature_bare_type_name(nodes, parameter.types)
 					if resolve_error == .Unsupported_Shape && bare_type != 0 {
-						resolved, resolve_error = resolve_type(state.artifact, state.scope, state.snapshot, nodes, bare_type, state.description, state.allocator)
+						resolved, resolve_error = resolve_type(state.artifact, state.scope, state.snapshot, nodes, bare_type, state.description, state.allocator, &state.matrix_dims)
 					}
 					if resolve_error == .Unsupported_Shape && parameter.any_int {
 						if missing, found := recovery_find_missing(state, nodes, parameter.types, 0); found { resolved, resolve_error = missing, .Undeclared_Name }
@@ -1098,6 +1102,11 @@ check_type_conventions_depth :: proc(state: ^Check_State, nodes: []syntax.Node, 
 					} else if resolve_error == .Artifact_Failure { state.error = .Artifact_Failure; return false }
 				}
 			}
+		}
+	}
+	if node.kind == .Matrix_Type {
+		if !check_matrix_dims(state, nodes, id) {
+			return false
 		}
 	}
 	if node.kind == .Map_Type {
@@ -1624,7 +1633,7 @@ body_resolve_type :: proc(walker: ^Body_Walker, nodes: []syntax.Node, id: syntax
 		return 0, false, false
 	}
 	check_type_conventions(state, nodes, id)
-	resolved, resolve_error := resolve_type(state.artifact, walker.scope, state.snapshot, nodes, id, walker.state.description, walker.scratch)
+	resolved, resolve_error := resolve_type(state.artifact, walker.scope, state.snapshot, nodes, id, walker.state.description, walker.scratch, &walker.state.matrix_dims)
 	if resolve_error == .None && resolved.spec == 0 && resolved.pattern != 0 {
 		return resolved.pattern, true, false
 	}
@@ -3070,6 +3079,8 @@ body_check_local :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax
 	}
 	// Optional-result calls in single-name positions take their
 	// first result; multi-name positions fan out normally below.
+	// Type assertions behave the same: `x := v.(T)` takes the
+	// asserted value while `x, ok := v.(T)` fans out below.
 	if name_count == 1 && value_count == 1 {
 		if check_optional_call(state, evaluated[0]) {
 			if first, first_ok := check_optional_first(state, evaluated[0]); first_ok {
@@ -3077,6 +3088,7 @@ body_check_local :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax
 				evaluated[0].call_proc = 0
 			}
 		}
+		evaluated[0].assert_second = 0
 	}
 	total := 0
 	for i := 0; i < value_count; i += 1 {
@@ -3172,6 +3184,17 @@ body_check_local :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax
 		}
 	}
 	found, declare_error := semantic.check_declare(state.artifact, declare_names, declared, declared_spelling, declare_values, total > 1, is_const, mismatch_span, state.description, walker.scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:], declare_types)
+	if declare_error == .Exhausted {
+	} else if declare_error != .None {
+		if declare_error == .Invalid_Type {
+		} else if declare_error == .Invalid_Value {
+		} else if declare_error == .Dangling_Reference {
+		} else if declare_error == .Unresolved {
+		} else if declare_error == .Invalid_Artifact {
+		} else if declare_error == .Too_Small {
+		} else if declare_error == .Invalid_Kind {
+		}
+	}
 	if declare_error == .Exhausted {
 		state.error = .Capacity
 		return
@@ -3301,7 +3324,7 @@ body_local_type :: proc(walker: ^Body_Walker, active: []syntax.Node, type_node: 
 		return 0, ""
 	}
 	check_type_conventions(state, active, type_node)
-	resolved, resolve_error := resolve_type(state.artifact, walker.scope, state.snapshot, active, type_node, walker.state.description, walker.scratch)
+	resolved, resolve_error := resolve_type(state.artifact, walker.scope, state.snapshot, active, type_node, walker.state.description, walker.scratch, &walker.state.matrix_dims)
 	if resolve_error == .None && resolved.spec == 0 && resolved.pattern != 0 {
 		if semantic.pattern_has_poly_var(state.artifact, resolved.pattern, 0) {
 			return 0, ""
@@ -3344,7 +3367,7 @@ body_try_type_alias :: proc(walker: ^Body_Walker, active: []syntax.Node, name_ki
 		return false
 	}
 	check_type_conventions(state, active, value)
-	resolved, resolve_error := resolve_type(state.artifact, walker.scope, state.snapshot, active, value, walker.state.description, walker.scratch)
+	resolved, resolve_error := resolve_type(state.artifact, walker.scope, state.snapshot, active, value, walker.state.description, walker.scratch, &walker.state.matrix_dims)
 	if resolve_error != .None || resolved.spec != 0 || resolved.pattern == 0 {
 		return false
 	}
@@ -3540,7 +3563,9 @@ body_check_assign :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 			if target_node, target_ok := check_at(active, target_kids[i]); target_ok && target_node.kind == .Identifier_Expression {
 				if target_text, target_text_ok := check_node_text(state, target_node); target_text_ok && len(target_text) > 0 && target_text != "_" {
 					if found, lookup_error := semantic.lookup_name(state.artifact, walker.scope, target_text); lookup_error == .None && found != 0 {
-						if symbol_type, type_error := semantic.symbol_type(state.artifact, found); type_error == .None { assign_goal = symbol_type }
+						if symbol_type, type_error := semantic.symbol_type(state.artifact, found); type_error == .None {
+							assign_goal = symbol_type
+						}
 					}
 				}
 			}
@@ -3548,6 +3573,11 @@ body_check_assign :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 		value := check_array_element_goal(state, active, value_kids[i], assign_goal, walker.scratch)
 		if state.error != .None {
 			return
+		}
+		// Single-target assignments take the asserted value;
+		// multi-target positions fan out below.
+		if value_count == 1 && target_count == 1 {
+			value.assert_second = 0
 		}
 		if !value.ok {
 			evaluated[i] = Check_Value{poisoned = true}
@@ -5503,8 +5533,10 @@ body_check_iteration_names :: proc(walker: ^Body_Walker, active: []syntax.Node, 
 			return false
 		}
 		if made == 0 {
-			if !check_report_void_use(state, iterable_node.span, evaluated.spelling) {
-				return false
+			if !evaluated.call_binding_failed {
+				if !check_report_void_use(state, iterable_node.span, evaluated.spelling) {
+					return false
+				}
 			}
 			evaluated.gated = true
 		}
@@ -6508,7 +6540,7 @@ body_case_item_type :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syn
 		return semantic.Type_Switch_Case{spelling = "nil", span = node.span, kind = .Nil}, tag_type, true
 	}
 	check_type_conventions(state, active, id)
-	resolved, resolve_error := resolve_type(state.artifact, walker.scope, state.snapshot, active, id, walker.state.description, walker.scratch)
+	resolved, resolve_error := resolve_type(state.artifact, walker.scope, state.snapshot, active, id, walker.state.description, walker.scratch, &walker.state.matrix_dims)
 	if resolve_error == .None && resolved.spec == 0 && resolved.pattern != 0 {
 		return semantic.Type_Switch_Case{type = resolved.pattern, span = node.span, spelling = resolved.spelling, kind = .Type}, resolved.pattern, true
 	}
@@ -7067,11 +7099,18 @@ body_check_return :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 	evaluated_undeclared: [BODY_KIDS]bool
 	for i := 0; i < value_count; i += 1 {
 		return_goal: semantic.Type_ID
-		if value_count == walker.results.count && i < walker.results.count { return_goal = walker.results.types[i] }
+		if value_count == walker.results.count && i < walker.results.count {
+			return_goal = walker.results.types[i]
+		}
 		msgs_before := state.msg_used
 		value := check_array_element_goal(state, active, values[i], return_goal, walker.scratch)
 		if state.error != .None {
 			return
+		}
+		// Single-result returns take the asserted value; matching
+		// multi-result positions fan out below.
+		if walker.results.count == 1 {
+			value.assert_second = 0
 		}
 		if !value.ok {
 			evaluated[i] = Check_Value{poisoned = true}
@@ -7190,8 +7229,10 @@ body_check_void_values :: proc(walker: ^Body_Walker, span: source.Span, values: 
 				if len(value.spelling) == 0 {
 					return
 				}
-				if !check_report_void_use(state, spans[i], value.spelling) {
-					return
+				if !value.call_binding_failed {
+					if !check_report_void_use(state, spans[i], value.spelling) {
+						return
+					}
 				}
 				continue
 			}

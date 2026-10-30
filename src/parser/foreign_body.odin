@@ -53,12 +53,42 @@ foreign_item_check :: proc(data: ^Expression_Data, item: int, procedure: bool) {
 	expression_message(data, "PAR116", "A foreign block item must be a declaration or 'when'.", "Declare a procedure or variable, or select declarations with 'when'.", int(node.node.tokens.start))
 }
 
+// File-placement findings use the reference's per-kind nouns with the
+// shared `PAR117` code, each at a zero-width point. `do` keeps the
+// shared wording: the reference rejects it as a misplaced statement
+// head, not as a file-scope statement kind. `return` is reported after
+// the keyword at the operand position (see `foreign_file_return`).
 @(private="package")
 foreign_file_statement :: proc(data: ^Expression_Data, frame: ^Expression_Frame, kind: lexer.Kind) {
 	scope := frame.statement.scope
 	if scope != .Foreign_File && scope != .Foreign_When_File {return}
-	#partial switch kind {
-	case .Kw_If, .Kw_For, .Kw_Switch, .Kw_Return, .Kw_Defer, .Open_Brace, .Kw_Do:
-		expression_message(data, "PAR117", "This statement cannot appear at file scope.", "Put executable statements inside a procedure.")
+	if frame.statement.placement_reported {return}
+	if kind == .Kw_Return {
+		// Reported after the keyword at the operand position.
+		return
 	}
+	message := file_placement_message(kind)
+	if message == "" {
+		if kind != .Kw_Do {return}
+		expression_message(data, "PAR117", "This statement cannot appear at file scope.", "Put executable statements inside a procedure.")
+		return
+	}
+	frame.statement.placement_reported = true
+	span := data.tokens[data.position].span
+	statement_foreign_message(data, "PAR117", message, "Put executable statements inside a procedure.", source.Span{span.file, span.start, span.start})
+}
+
+// `return` reports at the token after the keyword (the value when
+// present, otherwise the closing token), matching the reference's
+// end-biased point. Only file-placement scopes report here; procedure
+// bodies keep the checker's placement rules.
+@(private="package")
+foreign_file_return :: proc(data: ^Expression_Data, frame: ^Expression_Frame) {
+	scope := frame.statement.scope
+	if scope != .Foreign_File && scope != .Foreign_When_File {return}
+	if frame.statement.placement_reported {return}
+	if data.position >= data.end {return}
+	frame.statement.placement_reported = true
+	span := data.tokens[data.position].span
+	statement_foreign_message(data, "PAR117", "Syntax Error: You cannot use a return statement in the file scope", "Put executable statements inside a procedure.", source.Span{span.file, span.start, span.start})
 }

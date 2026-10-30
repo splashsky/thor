@@ -178,6 +178,9 @@ check_or_operand :: proc(state: ^Check_State, operand: syntax.Node_ID, op: strin
 		return 0, 0, .Failed
 	}
 	if count == 0 {
+		if value.call_binding_failed {
+			return 0, 0, .Reported
+		}
 		if !check_report_void_use(state, node.span, value.spelling) {
 			return 0, 0, .Failed
 		}

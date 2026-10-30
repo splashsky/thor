@@ -206,7 +206,7 @@ check_declare :: proc(artifact: Artifact, names: []Declare_Name, declared: Type_
 		}
 		goal_spelling := ""
 		if goal == declared {
-			goal_spelling = declared_spelling
+			goal_spelling = assign_goal_spelling(artifact, goal, declared_spelling, description, scratch)
 		}
 		fits := convert_declare_value(artifact, data, goal, goal_spelling, side, values[i], site, names[i].span, false, description, scratch, &state)
 		if !fits {
@@ -342,13 +342,18 @@ check_assign :: proc(artifact: Artifact, targets: []Assign_Target, values: []Dec
 }
 
 // Goal spelling for one assignment target, plain or compound:
-// the driver spelling when present, otherwise the nominal
-// definition name where one renders, then the structural spelling,
-// falling back to the legacy operand-type wording. Anything
-// unreadable keeps the fallback so callers never guess.
+// anonymous structs normalize to the structural spelling instead
+// of verbatim source (reference `struct {x: int}` over written
+// `struct{x: int}`); every other goal keeps the driver spelling
+// when present, otherwise the nominal name, the structural
+// spelling, and the legacy wording. Anything unreadable keeps
+// the fallback so callers never guess.
 @(private="package", require_results)
 assign_goal_spelling :: proc(artifact: Artifact, goal: Type_ID, spelling: string, description: target.Description, scratch: mem.Allocator) -> string {
 	if len(spelling) > 0 {
+		if structural, structural_ok := anon_struct_goal_spelling(artifact, goal, description, scratch); structural_ok {
+			return structural
+		}
 		return spelling
 	}
 	if nominal, nominal_ok := render_member_nominal(artifact, goal, scratch); nominal_ok {
@@ -361,6 +366,25 @@ assign_goal_spelling :: proc(artifact: Artifact, goal: Type_ID, spelling: string
 		return rendered
 	}
 	return target_spelling(artifact, goal, description)
+}
+
+// Renders one anonymous struct goal structurally for assignment
+// heads, so verbatim source never leaks into diagnostics.
+// Anything named, non-struct, or unreadable answers unhappy.
+@(private="package", require_results)
+anon_struct_goal_spelling :: proc(artifact: Artifact, goal: Type_ID, description: target.Description, scratch: mem.Allocator) -> (string, bool) {
+	canonical, canonical_error := type_identity(artifact, goal)
+	if canonical_error != .None || canonical == 0 {
+		return "", false
+	}
+	info, info_error := type_info(artifact, canonical)
+	if info_error != .None || info.kind != .Struct {
+		return "", false
+	}
+	if _, nominal_ok := render_member_nominal(artifact, canonical, scratch); nominal_ok {
+		return "", false
+	}
+	return render_member_type(artifact, goal, description, scratch)
 }
 
 // Reports arity once with per-name follow-ups for expanded calls, and
@@ -507,7 +531,7 @@ goal_takes_untyped_head :: proc(artifact: Artifact, goal: Type_ID) -> bool {
 			return false
 		}
 		#partial switch info.kind {
-		case .Array, .Slice, .Map, .Pointer, .Struct, .Proc, .Bit_Set:
+		case .Array, .Slice, .Map, .Matrix, .Pointer, .Struct, .Proc, .Bit_Set:
 			return true
 		case .Distinct:
 			if info.elem_a == 0 {
@@ -708,6 +732,9 @@ check_compound_value :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Typ
 			}
 		}
 	}
+	if elementwise_goal(artifact, goal) && op != .Shl && op != .Shr && !value.is_nil {
+		return check_compound_matrix(artifact, data, goal, goal_spelling, side, value, target_name, op, op_span, description, scratch, state)
+	}
 	if !convert_declare_value(artifact, data, goal, goal_spelling, side, value, .Assignment, {}, true, description, scratch, state) {
 		return .None
 	}
@@ -733,6 +760,219 @@ check_compound_value :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Typ
 	return .None
 }
 
+// Whether one compound-assignment goal takes the element-wise
+// path: matrices (through distinct wrappers) and fixed arrays
+// (through distinct wrappers with nominal shapes below).
+// Shifts keep the generic path.
+@(private="package", require_results)
+elementwise_goal :: proc(artifact: Artifact, goal: Type_ID) -> bool {
+	_, _, _, mok := matrix_shape(artifact, goal)
+	if mok {
+		return true
+	}
+	_, _, aok := array_shape(artifact, goal)
+	return aok
+}
+
+// Checks one compound assignment onto a matrix or fixed-array
+// goal: matrix division and remainder never apply, typed values
+// check structurally (matrices through distinct wrappers,
+// arrays nominally) with integer-only bitwise domains, and
+// untyped values convert through the declaration entry.
+// Findings report `SEM016` at the operator point, matching the
+// reference.
+@(private="package", require_results)
+check_compound_matrix :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Type_ID, goal_spelling: string, side: Side, value: Declare_Value, target_name: string, op: Assign_Op, op_span: source.Span, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> Error {
+	point := point_at(op_span)
+	_, _, _, is_matrix := matrix_shape(artifact, goal)
+	if (op == .Quo || op == .Rem) && is_matrix {
+		emit_matrix_assign_operator(state, point, assign_op_text(op))
+		return .None
+	}
+	if side.type != 0 {
+		if elementwise_shapes_equal(artifact, goal, side.type) {
+			if op == .Bit_And || op == .Bit_Or {
+				elem, elem_ok := elementwise_elem(artifact, goal)
+				if !elem_ok {
+					return .Invalid_Type
+				}
+				if !matrix_integer_elem(artifact, elem) {
+					emit_matrix_assign_integers(state, point, assign_op_text(op))
+					return .None
+				}
+			}
+			return .None
+		}
+		if is_matrix || elementwise_is_matrix(artifact, side.type) {
+			goal_side := Side{type = goal}
+			emit_matrix_assign_mismatch(state, point, target_name, assign_op_text(op), assign_source_name(artifact, goal_side, description, scratch), assign_source_name(artifact, side, description, scratch))
+			return .None
+		}
+		statement: [128]u8
+		spelled, spelled_ok := compound_spelling(target_name, op, value.spelling, statement[:])
+		if !spelled_ok {
+			state.exhausted = true
+			return .None
+		}
+		emit_compound_array_mismatch(state, point, spelled, assign_source_name(artifact, Side{type = goal}, description, scratch), assign_source_name(artifact, side, description, scratch))
+		return .None
+	}
+	if !convert_declare_value(artifact, data, goal, goal_spelling, side, value, .Assignment, {}, true, description, scratch, state) {
+		return .None
+	}
+	if op == .Bit_And || op == .Bit_Or {
+		elem, elem_ok := elementwise_elem(artifact, goal)
+		if !elem_ok {
+			return .Invalid_Type
+		}
+		if !matrix_integer_elem(artifact, elem) {
+			emit_matrix_assign_integers(state, point, assign_op_text(op))
+			return .None
+		}
+	}
+	return .None
+}
+
+// Whether two compound-assignment shapes fit: matrices compare
+// structurally through distinct wrappers while arrays keep
+// nominal identity.
+@(private="package", require_results)
+elementwise_shapes_equal :: proc(artifact: Artifact, goal, side: Type_ID) -> bool {
+	if _, _, _, ok := matrix_shape(artifact, goal); ok {
+		return matrix_shapes_equal(artifact, goal, side)
+	}
+	equal, equal_error := types_equal(artifact, side, goal)
+	if equal_error != .None {
+		return false
+	}
+	return equal
+}
+
+// Whether one type is a matrix through distinct wrappers.
+@(private="package", require_results)
+elementwise_is_matrix :: proc(artifact: Artifact, id: Type_ID) -> bool {
+	_, _, _, ok := matrix_shape(artifact, id)
+	return ok
+}
+
+// Answers one element-wise goal's element type.
+@(private="package", require_results)
+elementwise_elem :: proc(artifact: Artifact, goal: Type_ID) -> (elem: Type_ID, ok: bool) {
+	_, _, element, mok := matrix_shape(artifact, goal)
+	if mok {
+		return element, true
+	}
+	count, array_elem, aok := array_shape(artifact, goal)
+	_ = count
+	if aok {
+		return array_elem, true
+	}
+	return 0, false
+}
+
+@(private="package")
+emit_matrix_assign_operator :: proc(state: ^name_check_state, point: source.Span, symbol: string) {
+	message, message_ok := compose_message(state, "Operator '", symbol, "' is not allowed with matrix types")
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM016", .Error, point, message, nil, nil, "Use an operator the target type supports."})
+}
+
+@(private="package")
+emit_matrix_assign_integers :: proc(state: ^name_check_state, point: source.Span, symbol: string) {
+	message, message_ok := compose_message(state, "Operator '", symbol, "' is only allowed with integers, booleans, or bit sets")
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM016", .Error, point, message, nil, nil, "Use an operator the target type supports."})
+}
+
+@(private="package")
+emit_matrix_assign_mismatch :: proc(state: ^name_check_state, point: source.Span, target, symbol, lhs_name, rhs_name: string) {
+	message, message_ok := compose_assign_matrix_mismatch(state, target, symbol, lhs_name, rhs_name)
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM016", .Error, point, message, nil, nil, "Convert one side to the other's type explicitly."})
+}
+
+@(private="package")
+emit_compound_array_mismatch :: proc(state: ^name_check_state, point: source.Span, spelled, lhs_name, rhs_name: string) {
+	message, message_ok := compose_compound_array_mismatch(state, spelled, lhs_name, rhs_name)
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM016", .Error, point, message, nil, nil, "Convert one side to the other's type explicitly."})
+}
+
+@(private="package", require_results)
+compose_compound_array_mismatch :: proc(state: ^name_check_state, spelled, lhs_name, rhs_name: string) -> (string, bool) {
+	before := "Mismatched types in binary expression '"
+	middle := "' : '"
+	between := "' vs '"
+	after := "'"
+	need := len(before) + len(spelled) + len(middle) + len(lhs_name) + len(between) + len(rhs_name) + len(after)
+	if state.text_used + need > len(state.text) {
+		return "", false
+	}
+	at := state.text_used
+	copy(state.text[at:], before)
+	at += len(before)
+	copy(state.text[at:], spelled)
+	at += len(spelled)
+	copy(state.text[at:], middle)
+	at += len(middle)
+	copy(state.text[at:], lhs_name)
+	at += len(lhs_name)
+	copy(state.text[at:], between)
+	at += len(between)
+	copy(state.text[at:], rhs_name)
+	at += len(rhs_name)
+	copy(state.text[at:], after)
+	at += len(after)
+	state.text_used = at
+	return string(state.text[at - need:at]), true
+}
+
+@(private="package", require_results)
+compose_assign_matrix_mismatch :: proc(state: ^name_check_state, target, symbol, lhs_name, rhs_name: string) -> (string, bool) {
+	before := "Mismatched types in binary matrix expression '"
+	middle := "' for operator '"
+	between := "' : '"
+	and := "' vs '"
+	after := "'"
+	need := len(before) + len(target) + len(middle) + len(symbol) + len(between) + len(lhs_name) + len(and) + len(rhs_name) + len(after)
+	if state.text_used + need > len(state.text) {
+		return "", false
+	}
+	at := state.text_used
+	copy(state.text[at:], before)
+	at += len(before)
+	copy(state.text[at:], target)
+	at += len(target)
+	copy(state.text[at:], middle)
+	at += len(middle)
+	copy(state.text[at:], symbol)
+	at += len(symbol)
+	copy(state.text[at:], between)
+	at += len(between)
+	copy(state.text[at:], lhs_name)
+	at += len(lhs_name)
+	copy(state.text[at:], and)
+	at += len(and)
+	copy(state.text[at:], rhs_name)
+	at += len(rhs_name)
+	copy(state.text[at:], after)
+	at += len(after)
+	state.text_used = at
+	return string(state.text[at - need:at]), true
+}
+
 // Whether a compound operator applies to a goal domain. Integers take
 // every compound operator; floats take the arithmetic four; strings
 // take only addition; booleans and bit sets take the bitwise two.
@@ -752,7 +992,7 @@ compound_domain_ok :: proc "contextless" (kind: Type_Kind, op: Assign_Op) -> boo
 		return op == .Add
 	case .Boolean, .Bit_Set:
 		return op == .Bit_And || op == .Bit_Or
-	case .Invalid, .Void, .Alias, .Distinct, .Poly, .Pointer, .Multi_Pointer, .Slice, .Array, .Map, .Struct, .Union, .Enum, .Proc, .Any, .CString, .Typeid, .Raw_Pointer:
+	case .Invalid, .Void, .Alias, .Distinct, .Poly, .Pointer, .Multi_Pointer, .Slice, .Array, .Map, .Matrix, .Struct, .Union, .Enum, .Proc, .Any, .CString, .Typeid, .Raw_Pointer:
 		return false
 	}
 	return false

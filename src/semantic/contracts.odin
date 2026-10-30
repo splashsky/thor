@@ -78,6 +78,12 @@ Type_Kind :: enum {
 	Slice,
 	Array,
 	Map,
+	// `matrix[R, C]T` stores row-major values with explicit
+	// dimensions: element, row count, and column count travel in
+	// the row with no interning, so separately built identical
+	// shapes compare equal structurally while renderers always
+	// spell them structurally, never nominally.
+	Matrix,
 	Struct,
 	Union,
 	Enum,

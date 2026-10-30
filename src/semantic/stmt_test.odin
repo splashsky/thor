@@ -1622,7 +1622,7 @@ or_exits_report_context :: proc(t: ^testing.T) {
 	testing.expect_value(t, diagnostics.messages[0].code, "SEM034")
 	testing.expect_value(t, diagnostics.messages[0].message, "Cannot assign end value of type 'bool' to 'int' in 'or_return'")
 	testing.expect_value(t, len(diagnostics.messages[0].notes), 1)
-	testing.expect_value(t, diagnostics.messages[0].notes[0], "Procedure return value type: int")
+	testing.expect_value(t, diagnostics.messages[0].notes[0], "\tProcedure return value type: int")
 	defer_diagnostics: stmt_case
 	defer_found, defer_error := check_or_return_defer({}, defer_diagnostics.messages[:], defer_diagnostics.labels[:], defer_diagnostics.text[:])
 	testing.expect_value(t, defer_error, Error.None)

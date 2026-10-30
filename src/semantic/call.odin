@@ -39,7 +39,9 @@ Call_Argument :: struct {
 	// value: these skip conversion and report the assign-a-type
 	// shape. Empty for valid arguments.
 	invalid_text: string,
-	// A nil literal has no operand and converts using the nil rules.
+	// Whether the argument is the `nil` literal, which carries
+	// no operand: it converts toward nilable goals and takes
+	// the close shape otherwise, matching declaration sites.
 	is_nil: bool,
 	// A bare compound literal awaits contextual checking by each group member.
 	is_composite: bool,
@@ -67,7 +69,14 @@ check_call :: proc(artifact: Artifact, callee: Type_ID, name: string, args: []Ca
 	}
 	outcome := match_call_arguments(artifact, info, name, args, span, param_spellings, description, scratch, &state)
 	if outcome.blocked != 0 || outcome.hard != 0 || outcome.close != 0 {
-		return {}, drained(&state)
+		// Overflow collapses the call to an undetermined single
+		// value; every other failure (binding or conversion)
+		// keeps the declared result type so outer positions
+		// still check against it.
+		if outcome.overflowed {
+			return {}, drained(&state)
+		}
+		return Operand{type = proc_result_type(artifact, info)}, drained(&state)
 	}
 	return Operand{type = proc_result_type(artifact, info)}, drained(&state)
 }
@@ -426,6 +435,9 @@ check_call_group :: proc(artifact: Artifact, name: string, members: []Call_Group
 		}
 		outcome := match_call_arguments(artifact, info, name, args, span, members[0].params, description, scratch, &state, members[0].composite_fits)
 		if outcome.blocked != 0 || outcome.hard != 0 || outcome.close != 0 {
+			if !outcome.overflowed {
+				return Operand{type = proc_result_type(artifact, info)}, members[0].proc_type, -1, drained(&state)
+			}
 			return {}, members[0].proc_type, -1, drained(&state)
 		}
 		return Operand{type = proc_result_type(artifact, info)}, members[0].proc_type, -1, drained(&state)
@@ -561,6 +573,11 @@ Match_Result :: struct {
 	close:   int,
 	hard:    int,
 	blocked: int,
+	// Too many positional arguments fired: the call collapses
+	// to an undetermined single value, while other binding
+	// failures (missing, unknown, duplicate) keep the declared
+	// result type like conversion failures.
+	overflowed: bool,
 }
 
 // One bound argument outcome: Fits converts cleanly, Close is an
@@ -615,6 +632,7 @@ match_call_arguments :: proc(artifact: Artifact, info: Type_Info, name: string, 
 				emit_too_many(state, span, name, len(params), positionals)
 				overflowed = true
 				outcome.blocked += 1
+				outcome.overflowed = true
 			}
 			continue
 		}
@@ -692,7 +710,9 @@ match_call_arguments :: proc(artifact: Artifact, info: Type_Info, name: string, 
 			argument = Side{class = .Untyped_Nil, text = args[bound[i]].spelling, has_text = len(args[bound[i]].spelling) > 0}
 		} else {
 			classified, argument_error := classify(artifact, args[bound[i]].value, description)
-			if argument_error != .None { return Match_Result{blocked = 1} }
+			if argument_error != .None {
+				return Match_Result{blocked = 1}
+			}
 			argument = classified
 		}
 		goal_spelling := ""
@@ -732,6 +752,30 @@ trial_call_arguments :: proc(artifact: Artifact, info: Type_Info, name: string, 
 		state.exhausted = saved_exhausted
 	}
 	return outcome
+}
+
+// Classifies one failed direct call without emitting: answers
+// whether the failure overflowed (too many positionals) and
+// whether it had binding failures (overflow, missing, unknown,
+// or duplicate). The driver uses this on failures with no kept
+// result type (void procedures and overflows) to tell undetermined
+// overflows apart from void calls that keep their call shape.
+@(require_results)
+check_call_trial :: proc(artifact: Artifact, callee: Type_ID, name: string, args: []Call_Argument, span: source.Span, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (overflowed, binding_failed: bool, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	canonical, canonical_error := type_identity(artifact, callee)
+	if canonical_error != .None {
+		return false, false, canonical_error
+	}
+	info, info_error := type_info(artifact, canonical)
+	if info_error != .None {
+		return false, false, info_error
+	}
+	if info.kind != .Proc {
+		return false, false, .None
+	}
+	outcome := trial_call_arguments(artifact, info, name, args, span, description, scratch, &state)
+	return outcome.overflowed, outcome.blocked != 0, .None
 }
 
 // Whether a parameter carries a recorded default value.
@@ -837,6 +881,16 @@ convert_argument :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Type_ID
 		return Conversion{kind = .Convert, value = argument.text, source = "untyped bool"}, .None
 	}
 	if argument.type != 0 {
+		// Matrix goals take structurally equal matrices through
+		// distinct wrappers; identical anonymous structs take
+		// each other structurally while every other typed
+		// pairing keeps nominal equality.
+		if matrix_shapes_equal(artifact, canonical, argument.type) {
+			return Conversion{kind = .Fits}, .None
+		}
+		if anon_structs_equal(artifact, canonical, argument.type, scratch) {
+			return Conversion{kind = .Fits}, .None
+		}
 		equal, equal_error := types_equal(artifact, argument.type, canonical)
 		if equal_error != .None {
 			return {}, equal_error
@@ -870,6 +924,10 @@ convert_argument :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Type_ID
 				return {}, value_error
 			}
 			return Conversion{kind = .Fits, score = 2}, .None
+		case .Matrix:
+			if _, _, elem, ok := matrix_shape(artifact, goal); ok && matrix_scalar_fits(artifact, elem, argument, description, scratch) {
+				return Conversion{kind = .Fits}, .None
+			}
 		}
 		return Conversion{kind = .Convert, value = argument.text, source = "untyped integer"}, .None
 	case .Untyped_Float:
@@ -906,6 +964,10 @@ convert_argument :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Type_ID
 				return {}, value_error
 			}
 			return Conversion{kind = .Fits, score = 2}, .None
+		case .Matrix:
+			if _, _, elem, ok := matrix_shape(artifact, goal); ok && matrix_scalar_fits(artifact, elem, argument, description, scratch) {
+				return Conversion{kind = .Fits}, .None
+			}
 		}
 		return Conversion{kind = .Convert, value = argument.text, source = "untyped float"}, .None
 	case .Untyped_Bool:
@@ -1128,7 +1190,12 @@ assign_cast_note :: proc(artifact: Artifact, goal, source: Type_ID, state: ^name
 	}
 	equal, equal_error := types_equal(artifact, unwrapped_goal, unwrapped_source)
 	if equal_error != .None || !equal {
-		return "", true
+		// Same-shape structs suggest a direct cast even when
+		// their identities differ; field order matters and
+		// anything else stays head-only.
+		if equal_error != .None || !struct_shapes_equal(artifact, unwrapped_goal, unwrapped_source, 0) {
+			return "", true
+		}
 	}
 	return compose_message(state, "\tSuggestion: The expression may be directly casted to type ", goal_spelling, "")
 }
@@ -1583,6 +1650,21 @@ emit_duplicate_param :: proc(state: ^name_check_state, span: source.Span, name: 
 		return
 	}
 	append_message(state, diagnostic.Message{"SEM015", .Error, span, message, nil, nil, "Pass the parameter only once."})
+}
+
+// Reports one positional argument following a named one at the
+// offending argument span. Callers skip every other argument
+// finding once this fires, matching the reference.
+@(require_results)
+check_positional_after_named :: proc(span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	message, message_ok := compose_message(&state, "Non-named parameter is not allowed to follow named parameter i.e. 'field = value' in a procedure call", "", "")
+	if !message_ok {
+		state.exhausted = true
+		return state.diagnostics, .Exhausted
+	}
+	append_message(&state, diagnostic.Message{"SEM015", .Error, span, message, nil, nil, "Place positional arguments before named ones."})
+	return drained(&state)
 }
 
 @(private="package")

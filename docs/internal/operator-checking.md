@@ -375,7 +375,7 @@ same-type clean, `nil` clean, backed convert).
 
 ## Tests
 
-Forty-nine operator tests pin untyped folding, typed conversion,
+Fifty-nine operator tests pin untyped folding, typed conversion,
 division by zero, checked shift counts, bitwise and complement shapes,
 exact float folding (including overflow to infinity and NaN payloads),
 cross-domain comparison, enum domains, unary shapes, boolean logic,
@@ -404,7 +404,12 @@ order), nil arithmetic (typed and untyped converts in
 both orders, nilable binary mismatches, both-`nil`
 numeric-only, and shift-count goals), and nil unary
 (signs, boolean-only, and complement shapes at operator
-points).
+points), and fixed-array and matrix element-wise operations
+(same-shape arithmetic with scalar broadcast, inner-dimension
+matrix multiplication, integer-only bitwise domains,
+division/remainder and ordered matrix rejections, structural
+matrix equality through distinct bindings with nominal
+mismatch spellings, and unary shapes).
 
 Float shift counts are split by stability. A typed float count answers the
 unsigned-integer shape at the count's span (pinned). Untyped float-literal
@@ -420,3 +425,40 @@ not-allowed shape (`SEM010`, point at the operator, no correction);
 complement over sets stays clean. Mixed-domain sets mismatch in the
 caller's style under every operator (binary point, compare whole
 range); unprovable pairings keep the legacy undefined shape.
+
+Same-typed scalar float pairs reject with the reference domain
+diagnostic at the operator point for `&`, `|`, `~`, and `&~`
+(the last names only integers and bit sets). Four corpus regressions
+pin these shapes. Typed scalar operands require matching types before domain checking;
+structs, pointers, slices, maps, enum and bit-set mismatches report
+the measured point and domain names. Untyped numeric operands unify
+before domain checking, including exact whole-value conversion and
+constant folding. Enum/bit-set string conversions, enum suggestions,
+boolean `&~`, and nil pairs retain their measured forms. Original
+corpus regressions cover both typed and untyped domains; a 13-by-13
+operand matrix across four operators found no differences on the
+configured reference. See [binary bitwise audit](binary-bitwise-audit.md)
+for evidence, distinct-type handling, and remaining type-resolution
+dependencies; element-wise pairs follow below.
+
+## Fixed-array arithmetic
+
+Reference: `odin` dev-2026-10-nightly:84bc3fc, measured on
+Windows/amd64. Probes live outside the repo under
+`/tmp/thorbox2` (`arr_*` files).
+
+Fixed arrays take element-wise arithmetic like matrices:
+`+`, `-`, `*`, `/`, `%` take same-shape arrays and untyped
+numeric scalars that convert toward the element type;
+`&`, `|`, `&~` take integer arrays alike; unary `+`/`-` take
+every array while `~` takes integer arrays only; `==`/`!=`
+take the same pairs (and convertible untyped scalars) while
+ordered operators keep the generic unordered/mismatch shapes.
+Typed outsiders mismatch in the generic binary style naming
+the written expression (`'x + i' : '[3]int' vs 'i32'`);
+compound assignments take the same shapes with statement
+spellings under `SEM016` (`'x += y' : ...`). Slices and
+dynamic arrays keep the numeric-only shape; mixed-shape
+ordered array comparisons keep the compare mismatch.
+Distinct arrays keep nominal identity (unlike distinct
+matrices, which check structurally).

@@ -125,9 +125,9 @@ check_cast :: proc(artifact: Artifact, goal: Type_ID, value: Operand, spelling: 
 	case .Float:
 		return cast_to_float(artifact, goal, info.bits, side, target_name, shown, Cast_Note_Rule{mode = .Float, bits = info.bits}, span, description, scratch, &state)
 	case .Boolean:
-		return cast_to_boolean(artifact, goal, side, target_name, shown, Cast_Note_Rule{mode = .Bool}, span, scratch, &state)
+		return cast_to_boolean(artifact, goal, side, target_name, shown, Cast_Note_Rule{mode = .Bool}, span, description, scratch, &state)
 	case .String:
-		return cast_to_string(artifact, goal, side, target_name, shown, Cast_Note_Rule{mode = .String}, span, scratch, &state)
+		return cast_to_string(artifact, goal, side, target_name, shown, Cast_Note_Rule{mode = .String}, span, description, scratch, &state)
 	case .Enum:
 		base, base_error := enum_base_info(artifact, info)
 		if base_error != .None {
@@ -137,24 +137,24 @@ check_cast :: proc(artifact: Artifact, goal: Type_ID, value: Operand, spelling: 
 	case .Distinct:
 		return cast_distinct(artifact, goal, canonical, side, target_name, shown, span, description, scratch, &state)
 	case .Pointer, .Multi_Pointer, .Raw_Pointer:
-		return cast_to_pointer(artifact, goal, side, target_name, shown, Cast_Note_Rule{}, span, scratch, &state)
+		return cast_to_pointer(artifact, goal, side, target_name, shown, Cast_Note_Rule{}, span, description, scratch, &state)
 	case .Proc:
 		if side.type != 0 {
 			if kind, kind_ok := canonical_type_kind(artifact, side.type); kind_ok && kind == .Raw_Pointer {
 				return Operand{type = goal}, drained(&state)
 			}
 		}
-		emit_cast_failed(&state, span, side, shown, target_name, Cast_Note_Rule{mode = .Other}, artifact, scratch)
+		emit_cast_failed(&state, span, side, shown, target_name, Cast_Note_Rule{mode = .Other}, artifact, description, scratch)
 		return {}, drained(&state)
 	case .CString:
-		return cast_to_cstring(artifact, goal, side, target_name, shown, span, scratch, &state)
+		return cast_to_cstring(artifact, goal, side, target_name, shown, span, description, scratch, &state)
 	// `any` goals take every value without folding: the runtime
 	// box tags the operand, so checking concludes with the goal
 	// alone.
 	case .Any:
 		return Operand{type = goal}, drained(&state)
-	case .Void, .Alias, .Poly, .Slice, .Array, .Map, .Struct, .Union, .Bit_Set, .Typeid, .Invalid:
-		emit_cast_failed(&state, span, side, shown, target_name, Cast_Note_Rule{mode = .Other}, artifact, scratch)
+	case .Void, .Alias, .Poly, .Slice, .Array, .Map, .Matrix, .Struct, .Union, .Bit_Set, .Typeid, .Invalid:
+		emit_cast_failed(&state, span, side, shown, target_name, Cast_Note_Rule{mode = .Other}, artifact, description, scratch)
 		return {}, drained(&state)
 	}
 	return {}, drained(&state)
@@ -192,9 +192,9 @@ cast_distinct :: proc(artifact: Artifact, goal, canonical: Type_ID, side: Side, 
 	case .Float:
 		return cast_to_float(artifact, goal, base_info.bits, side, target_name, shown, Cast_Note_Rule{mode = .Float, bits = base_info.bits}, span, description, scratch, state)
 	case .Boolean:
-		return cast_to_boolean(artifact, goal, side, target_name, shown, Cast_Note_Rule{mode = .Bool}, span, scratch, state)
+		return cast_to_boolean(artifact, goal, side, target_name, shown, Cast_Note_Rule{mode = .Bool}, span, description, scratch, state)
 	case .String:
-		return cast_to_string(artifact, goal, side, target_name, shown, Cast_Note_Rule{mode = .String}, span, scratch, state)
+		return cast_to_string(artifact, goal, side, target_name, shown, Cast_Note_Rule{mode = .String}, span, description, scratch, state)
 	case .Enum:
 		enum_base, enum_error := enum_base_info(artifact, base_info)
 		if enum_error != .None {
@@ -202,9 +202,9 @@ cast_distinct :: proc(artifact: Artifact, goal, canonical: Type_ID, side: Side, 
 		}
 		return cast_to_integer(artifact, goal, enum_base.signed, enum_base.bits, side, target_name, shown, Cast_Note_Rule{mode = .Enum, signed = enum_base.signed, bits = enum_base.bits}, span, description, scratch, state)
 	case .Pointer, .Multi_Pointer, .Raw_Pointer:
-		return cast_to_pointer(artifact, goal, side, target_name, shown, Cast_Note_Rule{}, span, scratch, state)
-	case .Void, .Alias, .Distinct, .Poly, .Slice, .Array, .Map, .Struct, .Union, .Bit_Set, .Proc, .Any, .CString, .Typeid, .Invalid:
-		emit_cast_failed(state, span, side, shown, target_name, Cast_Note_Rule{mode = .Other}, artifact, scratch)
+		return cast_to_pointer(artifact, goal, side, target_name, shown, Cast_Note_Rule{}, span, description, scratch, state)
+	case .Void, .Alias, .Distinct, .Poly, .Slice, .Array, .Map, .Matrix, .Struct, .Union, .Bit_Set, .Proc, .Any, .CString, .Typeid, .Invalid:
+		emit_cast_failed(state, span, side, shown, target_name, Cast_Note_Rule{mode = .Other}, artifact, description, scratch)
 		return {}, drained(state)
 	}
 	return {}, drained(state)
@@ -290,7 +290,7 @@ cast_to_integer :: proc(artifact: Artifact, goal: Type_ID, signed: bool, bits: u
 				return Operand{type = goal}, drained(state)
 			}
 			before := state.diagnostics
-			emit_cast_failed(state, span, side, shown, target_name, rule, artifact, scratch)
+			emit_cast_failed(state, span, side, shown, target_name, rule, artifact, description, scratch)
 			// Only nominal `uintptr` converts from pointers; every
 			// other integer goal names the required conversion.
 			// Enum and other goal modes keep the head-only shape.
@@ -309,7 +309,7 @@ cast_to_integer :: proc(artifact: Artifact, goal: Type_ID, signed: bool, bits: u
 		}
 		_, value_error := const_to_integer(side.text, signed, bits, description, scratch)
 		if value_error == .Overflow {
-			emit_cast_failed(state, span, side, shown, target_name, rule, artifact, scratch)
+			emit_cast_failed(state, span, side, shown, target_name, rule, artifact, description, scratch)
 			return {}, drained(state)
 		}
 		if value_error != .None {
@@ -343,7 +343,7 @@ cast_to_integer :: proc(artifact: Artifact, goal: Type_ID, signed: bool, bits: u
 				emit_cast_truncated(state, span, shown, whole, side.text, target_name, domain_name(side), rule, true, scratch)
 				return {}, drained(state)
 			}
-			emit_cast_failed(state, span, side, shown, target_name, rule, artifact, scratch)
+			emit_cast_failed(state, span, side, shown, target_name, rule, artifact, description, scratch)
 			return {}, drained(state)
 		}
 		if value_error != .None {
@@ -377,7 +377,7 @@ cast_to_integer :: proc(artifact: Artifact, goal: Type_ID, signed: bool, bits: u
 		}
 		return Operand{type = goal, constant = recorded}, drained(state)
 	case .Untyped_String, .String, .Bit_Set, .Other, .Invalid, .Untyped_Nil:
-		emit_cast_failed(state, span, side, shown, target_name, rule, artifact, scratch)
+		emit_cast_failed(state, span, side, shown, target_name, rule, artifact, description, scratch)
 		return {}, drained(state)
 	}
 	return Operand{type = goal}, drained(state)
@@ -396,7 +396,7 @@ cast_float_bits_to_integer :: proc(artifact: Artifact, goal: Type_ID, side: Side
 		return {}, state.diagnostics, class_error
 	}
 	if class == .Nan || class == .Inf {
-		emit_cast_failed(state, span, side, shown, target_name, rule, artifact, scratch)
+		emit_cast_failed(state, span, side, shown, target_name, rule, artifact, description, scratch)
 		return {}, drained(state)
 	}
 	decoded := make([]u8, 1024, scratch)
@@ -440,7 +440,7 @@ cast_to_float :: proc(artifact: Artifact, goal: Type_ID, bits: u16, side: Side, 
 		}
 		payload, payload_error := const_to_float(side.text, bits, scratch)
 		if payload_error == .Overflow {
-			emit_cast_failed(state, span, side, shown, target_name, rule, artifact, scratch)
+			emit_cast_failed(state, span, side, shown, target_name, rule, artifact, description, scratch)
 			return {}, drained(state)
 		}
 		if payload_error != .None {
@@ -452,7 +452,7 @@ cast_to_float :: proc(artifact: Artifact, goal: Type_ID, bits: u16, side: Side, 
 		}
 		return Operand{type = goal, constant = recorded}, drained(state)
 	case .Untyped_Bool, .Bool, .Untyped_String, .String, .Bit_Set, .Other, .Invalid, .Untyped_Nil:
-		emit_cast_failed(state, span, side, shown, target_name, rule, artifact, scratch)
+		emit_cast_failed(state, span, side, shown, target_name, rule, artifact, description, scratch)
 		return {}, drained(state)
 	}
 	return Operand{type = goal}, drained(state)
@@ -498,7 +498,7 @@ cast_float_bits_to_float :: proc(artifact: Artifact, goal: Type_ID, bits: u16, s
 		}
 		rounded, rounded_error := const_to_float(exact, bits, scratch)
 		if rounded_error == .Overflow {
-			emit_cast_failed(state, span, side, shown, target_name, rule, artifact, scratch)
+			emit_cast_failed(state, span, side, shown, target_name, rule, artifact, description, scratch)
 			return {}, drained(state)
 		}
 		if rounded_error != .None {
@@ -517,9 +517,9 @@ cast_float_bits_to_float :: proc(artifact: Artifact, goal: Type_ID, bits: u16, s
 // pass for runtime truth, and integer constants always fail, even 0
 // and 1. Everything else fails outright.
 @(private="package", require_results)
-cast_to_boolean :: proc(artifact: Artifact, goal: Type_ID, side: Side, target_name, shown: string, rule: Cast_Note_Rule, span: source.Span, scratch: mem.Allocator, state: ^name_check_state) -> (Operand, int, Error) {
+cast_to_boolean :: proc(artifact: Artifact, goal: Type_ID, side: Side, target_name, shown: string, rule: Cast_Note_Rule, span: source.Span, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (Operand, int, Error) {
 	if side.has_fp {
-		emit_cast_failed(state, span, side, shown, target_name, rule, artifact, scratch)
+		emit_cast_failed(state, span, side, shown, target_name, rule, artifact, description, scratch)
 		return {}, drained(state)
 	}
 	switch side.class {
@@ -536,10 +536,10 @@ cast_to_boolean :: proc(artifact: Artifact, goal: Type_ID, side: Side, target_na
 		if !side.has_text {
 			return Operand{type = goal}, drained(state)
 		}
-		emit_cast_failed(state, span, side, shown, target_name, rule, artifact, scratch)
+		emit_cast_failed(state, span, side, shown, target_name, rule, artifact, description, scratch)
 		return {}, drained(state)
 	case .Untyped_Float, .Float, .Untyped_String, .String, .Bit_Set, .Other, .Invalid, .Untyped_Nil:
-		emit_cast_failed(state, span, side, shown, target_name, rule, artifact, scratch)
+		emit_cast_failed(state, span, side, shown, target_name, rule, artifact, description, scratch)
 		return {}, drained(state)
 	}
 	return Operand{type = goal}, drained(state)
@@ -551,7 +551,7 @@ cast_to_boolean :: proc(artifact: Artifact, goal: Type_ID, side: Side, target_na
 // Casts toward a string: string values and u8 slices convert,
 // cstrings convert at runtime answering the goal, and untyped
 // strings record. Every other source fails in the caller's shape.
-cast_to_string :: proc(artifact: Artifact, goal: Type_ID, side: Side, target_name, shown: string, rule: Cast_Note_Rule, span: source.Span, scratch: mem.Allocator, state: ^name_check_state) -> (Operand, int, Error) {
+cast_to_string :: proc(artifact: Artifact, goal: Type_ID, side: Side, target_name, shown: string, rule: Cast_Note_Rule, span: source.Span, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (Operand, int, Error) {
 	if side.class == .Untyped_String || side.class == .String {
 		if !side.has_text {
 			return Operand{type = goal}, drained(state)
@@ -588,7 +588,7 @@ cast_to_string :: proc(artifact: Artifact, goal: Type_ID, side: Side, target_nam
 			}
 		}
 	}
-	emit_cast_failed(state, span, side, shown, target_name, rule, artifact, scratch)
+	emit_cast_failed(state, span, side, shown, target_name, rule, artifact, description, scratch)
 	return {}, drained(state)
 }
 
@@ -596,7 +596,7 @@ cast_to_string :: proc(artifact: Artifact, goal: Type_ID, side: Side, target_nam
 // recording the constant when it carries text. Every other source
 // keeps the established failure shape.
 @(private="package", require_results)
-cast_to_cstring :: proc(artifact: Artifact, goal: Type_ID, side: Side, target_name, shown: string, span: source.Span, scratch: mem.Allocator, state: ^name_check_state) -> (Operand, int, Error) {
+cast_to_cstring :: proc(artifact: Artifact, goal: Type_ID, side: Side, target_name, shown: string, span: source.Span, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (Operand, int, Error) {
 	if side.type != 0 {
 		if kind, kind_ok := canonical_type_kind(artifact, side.type); kind_ok && kind == .Raw_Pointer {
 			return Operand{type = goal}, drained(state)
@@ -612,7 +612,7 @@ cast_to_cstring :: proc(artifact: Artifact, goal: Type_ID, side: Side, target_na
 		}
 		return Operand{type = goal, constant = recorded}, drained(state)
 	}
-	emit_cast_failed(state, span, side, shown, target_name, Cast_Note_Rule{mode = .Other}, artifact, scratch)
+	emit_cast_failed(state, span, side, shown, target_name, Cast_Note_Rule{mode = .Other}, artifact, description, scratch)
 	return {}, drained(state)
 }
 
@@ -662,7 +662,7 @@ check_cast_nil :: proc(artifact: Artifact, goal: Type_ID, span: source.Span, des
 // converts. Every other integer fails with the uintptr guidance;
 // every other source keeps the head-only shape.
 @(private="package", require_results)
-cast_to_pointer :: proc(artifact: Artifact, goal: Type_ID, side: Side, target_name, shown: string, rule: Cast_Note_Rule, span: source.Span, scratch: mem.Allocator, state: ^name_check_state) -> (Operand, int, Error) {
+cast_to_pointer :: proc(artifact: Artifact, goal: Type_ID, side: Side, target_name, shown: string, rule: Cast_Note_Rule, span: source.Span, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (Operand, int, Error) {
 	_ = rule
 	goal_base, goal_ok := unwrap_distinct(artifact, goal)
 	if !goal_ok { return {}, state.diagnostics, .Invalid_Type }
@@ -696,7 +696,7 @@ cast_to_pointer :: proc(artifact: Artifact, goal: Type_ID, side: Side, target_na
 			return Operand{type = goal}, drained(state)
 		}
 		before := state.diagnostics
-		emit_cast_failed(state, span, side, shown, target_name, Cast_Note_Rule{mode = .Other}, artifact, scratch)
+		emit_cast_failed(state, span, side, shown, target_name, Cast_Note_Rule{mode = .Other}, artifact, description, scratch)
 		if info.kind == .Integer && goal_info.kind != .Multi_Pointer && state.diagnostics > before {
 			if !append_cast_uintptr_guidance(state, true, scratch) {
 				state.exhausted = true
@@ -705,7 +705,7 @@ cast_to_pointer :: proc(artifact: Artifact, goal: Type_ID, side: Side, target_na
 		return {}, drained(state)
 	}
 	before := state.diagnostics
-	emit_cast_failed(state, span, side, shown, target_name, Cast_Note_Rule{mode = .Other}, artifact, scratch)
+	emit_cast_failed(state, span, side, shown, target_name, Cast_Note_Rule{mode = .Other}, artifact, description, scratch)
 	if side.class == .Untyped_Int && goal_info.kind != .Multi_Pointer && state.diagnostics > before {
 		if !append_cast_uintptr_guidance(state, true, scratch) { state.exhausted = true }
 	}
@@ -771,7 +771,7 @@ transmute_size :: proc(artifact: Artifact, id: Type_ID, prims: Primitive_Extents
 		return prims.pointer_sized.size, .None
 	case .Proc, .Void, .Invalid:
 		return 0, .Invalid_Kind
-	case .Boolean, .Integer, .Float, .Alias, .Distinct, .Poly, .Pointer, .Multi_Pointer, .Array, .Struct, .Union, .Enum, .Bit_Set:
+	case .Boolean, .Integer, .Float, .Alias, .Distinct, .Poly, .Pointer, .Multi_Pointer, .Array, .Matrix, .Struct, .Union, .Enum, .Bit_Set:
 		size, _, extent_error := type_extent(artifact, canonical, prims, description)
 		if extent_error != .None {
 			return 0, extent_error
@@ -841,7 +841,7 @@ target_spelling :: proc(artifact: Artifact, goal: Type_ID, description: target.D
 			return "the operand type"
 		}
 		return name
-	case .Void, .Alias, .Distinct, .Pointer, .Multi_Pointer, .Slice, .Array, .Map, .Struct, .Union, .Bit_Set, .Proc, .Invalid:
+	case .Void, .Alias, .Distinct, .Pointer, .Multi_Pointer, .Slice, .Array, .Map, .Matrix, .Struct, .Union, .Bit_Set, .Proc, .Invalid:
 		return "the operand type"
 	}
 	return "the operand type"
@@ -1061,6 +1061,647 @@ check_type_query_expected :: proc(name: string, span: source.Span, messages: []d
 	}
 	append_message(&state, diagnostic.Message{"SEM013", .Error, span, message, nil, nil, "Pass a type or a value with a known layout."})
 	return drained(&state)
+}
+
+// Reports one `type_of` call whose operand has no determinable
+// type, at the operand span. Construction failures return Errors;
+// language violations report SEM013 into caller buffers.
+@(require_results)
+check_type_of_undetermined :: proc(spelling: string, span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	message, message_ok := compose_message(&state, "'type_of' of ", spelling, " cannot be determined")
+	if !message_ok {
+		state.exhausted = true
+		return state.diagnostics, .None
+	}
+	append_message(&state, diagnostic.Message{"SEM013", .Error, span, message, nil, nil, "Pass a typed value to 'type_of'."})
+	return drained(&state)
+}
+
+// Reports one `type_of` call whose operand is a type rather than a
+// value, at the operand span. Construction failures return Errors;
+// language violations report SEM013 into caller buffers.
+@(require_results)
+check_type_of_not_expression :: proc(spelling: string, span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	message, message_ok := compose_message(&state, "'", spelling, "' is not an expression but a type")
+	if !message_ok {
+		state.exhausted = true
+		return state.diagnostics, .None
+	}
+	append_message(&state, diagnostic.Message{"SEM013", .Error, span, message, nil, nil, "Pass a value to 'type_of'."})
+	return drained(&state)
+}
+
+// Reports one math builtin (`min`, `max`, `clamp`, `abs`) call with
+// the wrong argument count, at the given span. Construction
+// failures return Errors; language violations report SEM013 into
+// caller buffers.
+@(require_results)
+check_math_builtin_arity :: proc(name: string, want, got: int, span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	digits: [32]u8
+	want_text := render_u64(u64(want), digits[:])
+	middle, middle_ok := compose_message(&state, "', expected ", want_text, ", got ")
+	got_text := render_u64(u64(got), digits[:])
+	before := "Too few arguments for '"
+	if got > want {
+		before = "Too many arguments for '"
+	}
+	head, head_ok := compose_type_query_arity(&state, before, name, middle, got_text)
+	if !middle_ok || !head_ok {
+		state.exhausted = true
+		return state.diagnostics, .None
+	}
+	append_message(&state, diagnostic.Message{"SEM013", .Error, span, head, nil, nil, "Pass the required number of values."})
+	return drained(&state)
+}
+
+// Reports one `min` or `max` call with exactly one argument, at the
+// whole call. Construction failures return Errors; language
+// violations report SEM013 into caller buffers.
+@(require_results)
+check_min_max_pair_arity :: proc(name: string, span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	head, head_ok := compose_message(&state, "Too few arguments for '", name, "', two or more are required")
+	if !head_ok {
+		state.exhausted = true
+		return state.diagnostics, .None
+	}
+	append_message(&state, diagnostic.Message{"SEM013", .Error, span, head, nil, nil, "Pass at least two values."})
+	return drained(&state)
+}
+
+// Ordered-operand failure message for one `min`, `max`, or `clamp`
+// argument: the builtin name, the optional string alternative, and
+// the offending domain.
+@(private="package", require_results)
+min_max_ordered_message :: proc(state: ^name_check_state, name, or_string, domain: string) -> (string, bool) {
+	head, head_ok := compose_message(state, "Expected an ordered numeric ", or_string, "type to '")
+	middle, middle_ok := compose_message(state, head, name, "', got '")
+	if !head_ok || !middle_ok {
+		return "", false
+	}
+	return compose_message(state, middle, domain, "'")
+}
+
+// Mismatched typed-operand message for one `min`, `max`, or `clamp`
+// call: the builtin name with the domain and offender spellings.
+@(private="package", require_results)
+min_max_mismatch_message :: proc(state: ^name_check_state, name, first, second: string) -> (string, bool) {
+	head, head_ok := compose_message(state, "Mismatched types to '", name, "', '")
+	middle, middle_ok := compose_message(state, head, first, "' vs '")
+	if !head_ok || !middle_ok {
+		return "", false
+	}
+	return compose_message(state, middle, second, "'")
+}
+
+// Non-numeric-operand failure message for one `abs` call.
+@(private="package", require_results)
+abs_ordered_message :: proc(state: ^name_check_state, domain: string) -> (string, bool) {
+	return compose_message(state, "Expected a numeric type to 'abs', got '", domain, "'")
+}
+
+// Overflow message for one folded `abs` call: the magnitude, the
+// call spelling it folded from, and the unrepresentable goal.
+@(private="package", require_results)
+abs_representable_message :: proc(state: ^name_check_state, value, call_text, goal: string) -> (string, bool) {
+	head, head_ok := compose_message(state, "Numeric value '", value, "' from '")
+	middle, middle_ok := compose_message(state, head, call_text, "' cannot be represented by '")
+	if !head_ok || !middle_ok {
+		return "", false
+	}
+	return compose_message(state, middle, goal, "'")
+}
+
+// Underlying comparable info of one `min`, `max`, `clamp`, or `abs`
+// operand type: distinct types unwrap to their base, everything
+// else keeps its canonical info. Failures propagate as Errors.
+@(private="package", require_results)
+min_max_base_info :: proc(artifact: Artifact, id: Type_ID) -> (Type_Info, Error) {
+	info, info_error := type_info(artifact, id)
+	if info_error != .None {
+		return {}, info_error
+	}
+	if info.kind == .Distinct {
+		base_id, base_ok := unwrap_distinct(artifact, id)
+		if !base_ok {
+			return {}, .Invalid_Type
+		}
+		return type_info(artifact, base_id)
+	}
+	return info, .None
+}
+
+// Whether canonical info orders under `min`, `max`, and `clamp`:
+// integers, floats, strings, and enums (distinct types already
+// unwrapped by the caller).
+@(private="package", require_results)
+min_max_ordered_kind :: proc "contextless" (info: Type_Info) -> bool {
+	#partial switch info.kind {
+	case .Integer, .Float, .String, .Enum:
+		return true
+	case:
+		return false
+	}
+}
+
+// Whether one classified side compares numerically in a pure
+// constant fold: integers, floats, and enums (whose constant texts
+// are integer values).
+@(private="package", require_results)
+min_max_numeric_class :: proc "contextless" (side: Side) -> bool {
+	#partial switch side.class {
+	case .Untyped_Int, .Untyped_Float, .Integer, .Float, .Enum:
+		return true
+	case:
+		return false
+	}
+}
+
+// Exact decimal text of one foldable numeric side: stored texts
+// contribute directly while float bits decode exactly. Sides
+// without either never reach folding; they report Invalid_Value.
+@(private="package", require_results)
+min_max_number_text :: proc(artifact: Artifact, side: Side, buffer: []u8, scratch: mem.Allocator) -> (string, Error) {
+	if side.has_text {
+		return side.text, .None
+	}
+	if side.has_fp {
+		text, _, _, text_ok := float_exact_text(artifact, side, buffer, scratch)
+		if !text_ok {
+			return "", .Invalid_Value
+		}
+		return text, .None
+	}
+	return "", .Invalid_Value
+}
+
+// Whether the second of two foldable sides wins: strictly smaller
+// takes `min`, less-or-equal takes `max`, and incomparable kinds
+// keep the `min` second operand and the `max` first operand,
+// matching the reference. Failures propagate as Errors.
+@(private="package", require_results)
+min_max_pick_second :: proc(artifact: Artifact, first, second: Side, is_max: bool, digits: []u8, scratch: mem.Allocator) -> (bool, Error) {
+	if min_max_numeric_class(first) && min_max_numeric_class(second) {
+		first_text, first_error := min_max_number_text(artifact, first, digits[:384], scratch)
+		if first_error != .None {
+			return false, first_error
+		}
+		second_text, second_error := min_max_number_text(artifact, second, digits[384:], scratch)
+		if second_error != .None {
+			return false, second_error
+		}
+		order, order_error := const_cmp(first_text, second_text, scratch)
+		if order_error != .None {
+			return false, order_error
+		}
+		if is_max {
+			return order <= 0, .None
+		}
+		return order >= 0, .None
+	}
+	if is_string_side(first) && is_string_side(second) {
+		if !first.has_text || !second.has_text {
+			return false, .Invalid_Value
+		}
+		order := compare_string_bytes(first.text, second.text)
+		if is_max {
+			return order <= 0, .None
+		}
+		return order >= 0, .None
+	}
+	return !is_max, .None
+}
+
+// Effective unification side of one `min`, `max`, or `clamp`
+// domain type: integers carry width and signedness, floats width,
+// and enums their base width and signedness. Distinct types keep
+// the nominal domain while unifying through the base domain.
+@(private="package", require_results)
+min_max_domain_side :: proc(artifact: Artifact, domain: Type_ID, description: target.Description) -> (side: Side, is_string: bool, error: Error) {
+	base, base_error := min_max_base_info(artifact, domain)
+	if base_error != .None {
+		return {}, false, base_error
+	}
+	side = Side{type = domain}
+	#partial switch base.kind {
+	case .Integer:
+		width, width_error := integer_width(base, description)
+		if width_error != .None {
+			return {}, false, width_error
+		}
+		side.class = .Integer
+		side.signed = base.signed
+		side.bits = width
+	case .Float:
+		side.class = .Float
+		side.bits = base.bits
+	case .String:
+		side.class = .String
+		is_string = true
+	case .Enum:
+		base_info, base_info_error := enum_base_info(artifact, base)
+		if base_info_error != .None {
+			return {}, false, base_info_error
+		}
+		width, width_error := integer_width(base_info, description)
+		if width_error != .None {
+			return {}, false, width_error
+		}
+		side.class = .Enum
+		side.signed = base_info.signed
+		side.bits = width
+	case:
+		return {}, false, .Invalid_Kind
+	}
+	return side, is_string, .None
+}
+
+// Checks one `min`, `max`, or `clamp` call over evaluated operands:
+// orderedness first (failed operands report `invalid type` at the
+// domain root and stay silent once a domain stands; `max` reports
+// later operands at their own span), then arities (`min` and `max`
+// take two or more), then — with no failed operands — a pure
+// constant fold over all-constant arguments or a unify-each Rest
+// conversion toward the first typed domain with pairwise mismatch reporting.
+// Poisoned operands suppress folding and conversion; the driver
+// answers poisoned. Construction failures return Errors; language
+// violations report SEM009 and SEM013 into caller buffers.
+@(require_results)
+check_min_max_call :: proc(artifact: Artifact, name: string, is_max: bool, operands: []Operand, invalid: []bool, spans: []source.Span, spellings: []string, call_span, arity_span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8, description: target.Description, scratch: mem.Allocator) -> (answer: Operand, found: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	or_string := ""
+	pair_required := true
+	if name == "clamp" {
+		or_string = "or string "
+		pair_required = false
+	}
+	hint := "Pass ordered numeric values."
+	if name == "clamp" {
+		hint = "Pass ordered numeric or string values."
+	}
+	n := len(operands)
+	sides := make([]Side, n, scratch)
+	if sides == nil && n > 0 {
+		state.exhausted = true
+		return {}, drained(&state)
+	}
+	for i in 0..<n {
+		span := call_span
+		if is_max && i > 0 {
+			span = spans[i]
+		}
+		if invalid[i] {
+			if i == 0 {
+				message, message_ok := min_max_ordered_message(&state, name, or_string, "invalid type")
+				if !message_ok {
+					state.exhausted = true
+					return {}, drained(&state)
+				}
+				append_message(&state, diagnostic.Message{"SEM009", .Error, span, message, nil, nil, hint})
+				return {}, drained(&state)
+			}
+			continue
+		}
+		side, side_error := classify(artifact, operands[i], description)
+		if side_error != .None {
+			return {}, state.diagnostics, side_error
+		}
+		if side.type == 0 {
+			// Untyped operands order by class without table info.
+			if side.class != .Untyped_Int && side.class != .Untyped_Float && side.class != .Untyped_String {
+				message, message_ok := min_max_ordered_message(&state, name, or_string, untyped_name(side))
+				if !message_ok {
+					state.exhausted = true
+					return {}, drained(&state)
+				}
+				append_message(&state, diagnostic.Message{"SEM009", .Error, span, message, nil, nil, hint})
+				return {}, drained(&state)
+			}
+		} else {
+			base, base_error := min_max_base_info(artifact, side.type)
+			if base_error != .None {
+				return {}, state.diagnostics, base_error
+			}
+			if !min_max_ordered_kind(base) {
+				domain := assign_source_name(artifact, side, description, scratch)
+				message, message_ok := min_max_ordered_message(&state, name, or_string, domain)
+				if !message_ok {
+					state.exhausted = true
+					return {}, drained(&state)
+				}
+				append_message(&state, diagnostic.Message{"SEM009", .Error, span, message, nil, nil, hint})
+				return {}, drained(&state)
+			}
+		}
+		sides[i] = side
+	}
+	if pair_required {
+		if n == 0 {
+			arity_found, arity_error := check_math_builtin_arity(name, 1, n, arity_span, messages, labels, text)
+			return {}, arity_found, arity_error
+		}
+		if n == 1 {
+			arity_found, arity_error := check_min_max_pair_arity(name, call_span, messages, labels, text)
+			return {}, arity_found, arity_error
+		}
+	}
+	for bad in invalid {
+		if bad {
+			return {}, drained(&state)
+		}
+	}
+	all_constant := true
+	for i in 0..<n {
+		if !sides[i].has_text && !sides[i].has_fp {
+			all_constant = false
+			break
+		}
+	}
+	if all_constant {
+		digits := make([]u8, 768, scratch)
+		if digits == nil {
+			state.exhausted = true
+			return {}, drained(&state)
+		}
+		top := 0
+		if name == "clamp" {
+			// `clamp(v, lo, hi)` folds as `min(max(v, lo), hi)`.
+			low, low_error := min_max_pick_second(artifact, sides[0], sides[1], true, digits, scratch)
+			if low_error != .None {
+				return {}, state.diagnostics, low_error
+			}
+			if low {
+				top = 1
+			}
+			high, high_error := min_max_pick_second(artifact, sides[top], sides[2], false, digits, scratch)
+			if high_error != .None {
+				return {}, state.diagnostics, high_error
+			}
+			if high {
+				top = 2
+			}
+			return operands[top], drained(&state)
+		}
+		for i in 1..<n {
+			take, take_error := min_max_pick_second(artifact, sides[top], sides[i], is_max, digits, scratch)
+			if take_error != .None {
+				return {}, state.diagnostics, take_error
+			}
+			if take {
+				top = i
+			}
+		}
+		return operands[top], drained(&state)
+	}
+	domain: Type_ID = 0
+	established := -1
+	for i in 0..<n {
+		if sides[i].type != 0 {
+			domain = sides[i].type
+			established = i
+			break
+		}
+	}
+	if established < 0 {
+		// Unreachable: untyped operands always carry constants
+		// and fold above. Answer the first operand unchanged.
+		if n == 0 {
+			return {}, drained(&state)
+		}
+		return operands[0], drained(&state)
+	}
+	domain_side, domain_is_string, domain_error := min_max_domain_side(artifact, domain, description)
+	if domain_error != .None {
+		return {}, state.diagnostics, domain_error
+	}
+	for i in 0..<n {
+		side := sides[i]
+		if side.type != 0 {
+			equal, equal_error := types_equal(artifact, side.type, domain)
+			if equal_error != .None {
+				return {}, state.diagnostics, equal_error
+			}
+			if equal {
+				continue
+			}
+			// The domain always comes from an earlier operand,
+			// so a mismatch reports at the previous argument.
+			first := assign_source_name(artifact, domain_side, description, scratch)
+			second := assign_source_name(artifact, side, description, scratch)
+			message, message_ok := min_max_mismatch_message(&state, name, first, second)
+			if !message_ok {
+				state.exhausted = true
+				return {}, drained(&state)
+			}
+			append_message(&state, diagnostic.Message{"SEM009", .Error, spans[i - 1], message, nil, nil, "Pass values of one type."})
+			return {}, drained(&state)
+		}
+		if domain_is_string && side.class == .Untyped_String {
+			continue
+		}
+		_, unified := unify_numeric(artifact, .Add, .Binary, domain_side, side, spans[i], call_span, spans[established], spans[i], spellings[established], spellings[i], description, scratch, &state)
+		if !unified {
+			return {}, drained(&state)
+		}
+	}
+	return Operand{type = domain}, drained(&state)
+}
+
+// Checks one `abs` call over its evaluated operand: complex values
+// answer the float component, constants fold to their magnitude
+// (representability enforced for typed integers), and anything
+// else answers the operand type. Failed operands report the
+// `invalid type` shape. Construction failures return Errors;
+// language violations report SEM009 into caller buffers.
+@(require_results)
+check_abs_call :: proc(artifact: Artifact, operand: Operand, is_invalid: bool, call_span: source.Span, call_text: string, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8, description: target.Description, scratch: mem.Allocator) -> (answer: Operand, found: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	report_ordered := proc(state: ^name_check_state, domain: string, call_span: source.Span) -> (Operand, int, Error) {
+		message, message_ok := abs_ordered_message(state, domain)
+		if !message_ok {
+			state.exhausted = true
+			return {}, drained(state)
+		}
+		append_message(state, diagnostic.Message{"SEM009", .Error, call_span, message, nil, nil, "Pass a numeric value."})
+		return {}, drained(state)
+	}
+	if is_invalid {
+		return report_ordered(&state, "invalid type", call_span)
+	}
+	side, side_error := classify(artifact, operand, description)
+	if side_error != .None {
+		return {}, state.diagnostics, side_error
+	}
+	// Complex types do not exist in the type table yet; any future
+	// complex operand classifies as `.Other` and reports the numeric
+	// shape below until the complex box lands.
+	integer_domain := false
+	signed := false
+	bits: u16
+	#partial switch side.class {
+	case .Untyped_Int, .Integer, .Enum:
+		integer_domain = true
+		signed = side.signed
+		bits = side.bits
+	case .Untyped_Float:
+		negative, negative_error := abs_is_negative(side.text, scratch)
+		if negative_error != .None {
+			return {}, state.diagnostics, negative_error
+		}
+		if !negative {
+			return Operand{constant = operand.constant}, drained(&state)
+		}
+		magnitude, magnitude_error := abs_rational_magnitude(side.text, scratch)
+		if magnitude_error != .None {
+			return {}, state.diagnostics, magnitude_error
+		}
+		recorded, record_error := artifact_constant_rational(artifact, 0, magnitude)
+		if record_error != .None {
+			return {}, state.diagnostics, record_error
+		}
+		return Operand{constant = recorded}, drained(&state)
+	case .Float:
+	case .Other:
+		base, base_error := min_max_base_info(artifact, side.type)
+		if base_error != .None {
+			return {}, state.diagnostics, base_error
+		}
+		#partial switch base.kind {
+		case .Integer, .Enum:
+			integer_domain = true
+			effective, _, effective_error := min_max_domain_side(artifact, side.type, description)
+			if effective_error != .None {
+				return {}, state.diagnostics, effective_error
+			}
+			signed = effective.signed
+			bits = effective.bits
+		case .Float:
+		case:
+			domain := assign_source_name(artifact, side, description, scratch)
+			return report_ordered(&state, domain, call_span)
+		}
+	case:
+		domain := ""
+		if side.type == 0 {
+			domain = untyped_name(side)
+		} else {
+			domain = assign_source_name(artifact, side, description, scratch)
+		}
+		return report_ordered(&state, domain, call_span)
+	}
+	if integer_domain {
+		if !side.has_text {
+			return Operand{type = side.type}, drained(&state)
+		}
+		negative, negative_error := abs_is_negative(side.text, scratch)
+		if negative_error != .None {
+			return {}, state.diagnostics, negative_error
+		}
+		if !negative {
+			return Operand{type = side.type, constant = operand.constant}, drained(&state)
+		}
+		magnitude := side.text[1:]
+		if side.type != 0 {
+			if _, fit_error := const_to_integer(magnitude, signed, bits, description, scratch); fit_error != .None {
+				goal_side := Side{type = side.type, class = side.class, signed = signed, bits = bits}
+				goal := assign_source_name(artifact, goal_side, description, scratch)
+				message, message_ok := abs_representable_message(&state, magnitude, call_text, goal)
+				if !message_ok {
+					state.exhausted = true
+					return {}, drained(&state)
+				}
+				notes: []string
+				digits: [32]u8
+				if bound, bound_ok := render_int_bound(signed, bits, false, digits[:]); bound_ok {
+					note, note_ok := compose_numeric_bound_note(&state, goal, bound)
+					if note_ok {
+						lines := make([]string, 1, scratch)
+						if lines == nil {
+							state.exhausted = true
+							return {}, drained(&state)
+						}
+						lines[0] = note
+						notes = lines
+					}
+				}
+				append_message(&state, diagnostic.Message{"SEM009", .Error, call_span, message, nil, notes, "Narrow the value to the operand width."})
+				return {}, drained(&state)
+			}
+		}
+		recorded, record_error := artifact_constant_integer(artifact, side.type, magnitude)
+		if record_error != .None {
+			return {}, state.diagnostics, record_error
+		}
+		return Operand{type = side.type, constant = recorded}, drained(&state)
+	}
+	if side.has_fp {
+		_, negative, class_error := const_float_classify(side.fp_bits, side.fp_width)
+		if class_error != .None {
+			return {}, state.diagnostics, class_error
+		}
+		if !negative {
+			return Operand{type = side.type, constant = operand.constant}, drained(&state)
+		}
+		mask: u64
+		switch side.fp_width {
+		case 16:
+			mask = 0x7fff
+		case 32:
+			mask = 0x7fffffff
+		case 64:
+			mask = 0x7fffffffffffffff
+		case:
+			return Operand{type = side.type}, drained(&state)
+		}
+		recorded, record_error := artifact_constant_bits(artifact, side.type, side.fp_width, side.fp_bits & mask)
+		if record_error != .None {
+			return {}, state.diagnostics, record_error
+		}
+		return Operand{type = side.type, constant = recorded}, drained(&state)
+	}
+	if side.has_text {
+		magnitude, magnitude_error := abs_rational_magnitude(side.text, scratch)
+		if magnitude_error != .None {
+			return {}, state.diagnostics, magnitude_error
+		}
+		recorded, record_error := artifact_constant_rational(artifact, side.type, magnitude)
+		if record_error != .None {
+			return {}, state.diagnostics, record_error
+		}
+		return Operand{type = side.type, constant = recorded}, drained(&state)
+	}
+	return Operand{type = side.type}, drained(&state)
+}
+
+// Magnitude of one rational constant text: negation folds the exact
+// value; non-negative texts contribute unchanged.
+@(private="package", require_results)
+abs_rational_magnitude :: proc(text: string, scratch: mem.Allocator) -> (string, Error) {
+	negative, negative_error := abs_is_negative(text, scratch)
+	if negative_error != .None {
+		return "", negative_error
+	}
+	if !negative {
+		return text, .None
+	}
+	buffer := make([]u8, len(text) + 2, scratch)
+	if buffer == nil {
+		return "", .Allocation_Failed
+	}
+	return const_neg(text, buffer, scratch)
+}
+
+// Whether one canonical integer or rational text is negative.
+@(private="package", require_results)
+abs_is_negative :: proc(text: string, scratch: mem.Allocator) -> (bool, Error) {
+	order, order_error := const_cmp(text, "0", scratch)
+	if order_error != .None {
+		return false, order_error
+	}
+	return order < 0, .None
 }
 
 // Reports one builtin query call (`len`, `cap`) whose argument
@@ -1708,22 +2349,8 @@ cast_complement_text :: proc(magnitude: string, bits: u16, out: []u8) -> (string
 // constants the negative and suggestion notes. Non-constant sides
 // stay head-only.
 @(private="package")
-emit_cast_failed :: proc(state: ^name_check_state, span: source.Span, side: Side, shown, target_name: string, rule: Cast_Note_Rule, artifact: Artifact, scratch: mem.Allocator) {
-	source := domain_name(side)
-	if side.type != 0 {
-		canonical, canonical_error := type_identity(artifact, side.type)
-		if canonical_error == .None {
-			info, info_error := type_info(artifact, canonical)
-			if info_error == .None && info.kind == .Integer && info.bits == 0 {
-				source = "int" if info.signed else "uint"
-			}
-		}
-	}
-	if side.type != 0 {
-		if kind, kind_ok := canonical_type_kind(artifact, side.type); kind_ok && kind == .Raw_Pointer {
-			source = "rawptr"
-		}
-	}
+emit_cast_failed :: proc(state: ^name_check_state, span: source.Span, side: Side, shown, target_name: string, rule: Cast_Note_Rule, artifact: Artifact, description: target.Description, scratch: mem.Allocator) {
+	source := assign_source_name(artifact, side, description, scratch)
 	if side.type != 0 {
 		if nominal, nominal_ok := render_member_nominal(artifact, side.type, scratch); nominal_ok {
 			source = nominal

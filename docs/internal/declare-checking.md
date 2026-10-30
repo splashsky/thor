@@ -75,13 +75,27 @@ compound spellings, then checks operator validity: `b += 1` reports
 the conversion, while `b += true` reports `Operator '+=' is only
 allowed with numeric expressions`. Arithmetic takes numeric targets,
 `%` takes integers, `&=`/`|=` take integers, booleans, or bit sets,
-and `+=` alone extends to strings. There is no `^=` (`^` parses as
+and `+=` alone extends to strings. Matrix and fixed-array targets
+take element-wise compound shapes instead (same shapes and
+convertible untyped scalars conclude; typed outsiders mismatch
+with matrix or statement spellings). There is no `^=` (`^` parses as
 dereference) and no `&^=` (not valid syntax). Shifts convert the
 amount before checking the target, mirroring binary shifts exactly:
 integer targets only, untyped counts in `[0, 1024]`, unsigned typed
 counts unchecked, fractional binary counts truncated toward `uint`,
 every other float against the range. String `+=` always reaches the
 constant-concatenation rule, since its target is never constant.
+
+Assignment heads name the written value with the rendered goal:
+nominal goals keep the written spelling while anonymous structs
+normalize to the structural form (`struct {x: int}` over written
+`struct{x: int}`). Identical anonymous structs convert
+structurally — same field names in order with recursively equal
+types, named sides never mixing — in declarations, assignments,
+call arguments, and returns, and compare cleanly for equality.
+Same-shape struct mismatches suggest a direct cast (`The expression
+may be directly casted to type S`); different shapes stay
+head-only.
 
 ## Shared corrections
 

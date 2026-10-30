@@ -111,9 +111,45 @@ polymorphism/instantiation (`polymorphism-checking.md`). Each slice landed with
 reference probes, focused tests, corpus regressions, and a HEAD-baseline exit
 differential; open deltas are tracked in their topic note.
 
-- [ ] Check expression types, operators, implicit conversions, selectors,
+- [x] Check expression types, operators, implicit conversions, selectors,
   addressability, dereference, index/slice/matrix operations, casts/transmutes,
   type assertions, optional results, and contextual composite literals.
+  Done: see `select-checking.md`, `matrix-checking.md`,
+  `type-assertion-checking.md`, `operator-checking.md`,
+  `cast-checking.md`, `declare-checking.md`, and
+  `len-cap-checking.md` for the slice details. Full history in git;
+  headline evidence below.
+  - Arrow-selector legality: a `->` selector directly under a call
+    callee checks exactly like `.`, while every other `->` selector
+    reports the reference outside-a-call shape with the
+    dotted-spelling suggestion (2 corpus regressions).
+  - Matrix type formation: `matrix[R, C]T` resolves with evaluated
+    constant-integer dimensions, integer/float/complex element
+    domain, the 64-cell cap, and pending-dependency deferral
+    (21 corpus regressions).
+  - Matrix indexing, operators, conversions, compound assignment,
+    type assertions, comparison bare literals, and fixed-array
+    arithmetic (30 + 16 + 2 + 11 corpus regressions; 51 matrix,
+    18 assertion/comparison, 11 array cases).
+  - Selector/cast rendering and spans: nominal and structural
+    domains (`S`, `struct {x: int}`, `^^S`, `[^]S`, `[4]f32`,
+    `^int`, `proc(^int) -> int`) with base-expression spans for
+    missing fields (whole span kept for the procedure
+    declared-by shape) and close-field `Did you mean?` suggestions
+    for direct structs; cast goals/sources name nominally then
+    structurally with declared `int`/`uint` preserved (17 corpus
+    regressions).
+  - Anonymous struct identity: identical shapes convert
+    structurally (field order matters, nominal never mixes) in
+    declarations, assignments, call arguments, and returns, and
+    compare cleanly; same-shape mismatches suggest a direct cast.
+  - `nil` call arguments convert through the nilable predicate
+    instead of crashing the pipeline (regression:
+    `nil_call_arg_clean`).
+  - Remaining deltas: selector-over-failed-call cascade (calls box),
+    `using`/embedded struct
+    members (aggregates box), scalar float/struct bitwise domains
+    (established shapes), and parser-level syntax-error wordings.
 - [ ] Check declaration and assignment arity, multi-valued expressions, constants,
   mutable storage, zero initialization, compound assignments, and evaluation order.
   Separate required declaration checking from initializer execution/retention.
@@ -124,6 +160,23 @@ differential; open deltas are tracked in their topic note.
 - [ ] Resolve calls and procedure groups: overload choice/ambiguity, named and
   positional arguments, defaults, spread/variadic arguments, conversions,
   procedure values, result-use requirements, calling conventions, and call policy.
+  - Progress (argument order, indirect callees, nil arguments,
+    and failed-call value shapes done; remaining shapes stay open):
+    a positional argument after a
+    named one reports one dedicated diagnostic at the offending
+    argument with every other argument finding skipped; failed
+    selector callees propagate poison without retry duplication
+    (deferred callees retry through the ordinary protocol); `nil`
+    arguments convert through the nilable predicate instead of
+    collapsing the pipeline; failed calls collapse to an
+    undetermined single value on overflow while keeping result
+    types (and call shape with silent void/select positions) for
+    binding and conversion failures. See `call-checking.md` (13
+    corpus regressions). Neighbor gaps:
+    `foreign import` library wording, call-spelling separator
+    normalization in multi-argument diagnostics, multi-result
+    unary operator span width, and parser-level
+    syntax-error wordings stay with their owning boxes.
 - [ ] Check procedure signatures/bodies, parameter prefixes, result paths,
   context/capture rules, escapes, and foreign procedure restrictions. Derive
   no-capture, purity, or ABI claims from validated policy rather than spellings.
@@ -226,7 +279,13 @@ differential; open deltas are tracked in their topic note.
     strings (need build metadata), sanitizer bit-sets (need bit-set
     constants), calling-convention introspection (compiler internals),
     `-define` values (need flags), and non-assertion builtin procedures
-    (follow-up round). Assertion builtins `assert`/`panic`/`unreachable`
+    (follow-up round: `ensure`/`unimplemented` landed with 3 driver
+    tests and 4 corpus regressions; `type_of` with 3 driver tests
+    and 4 corpus regressions; `min`/`max`/`clamp`/`abs` with 10
+    driver tests and 34 corpus regressions; allocation, container,
+    copy, complex, swizzle/expand/card, soa, and
+    installation-determined names remain). Assertion builtins
+    `assert`/`panic`/`unreachable`/`ensure`/`unimplemented`
     check through hidden procedure types with recorded defaults via the
     shared call entry — full arity/named/conversion/divergence/
     completion semantics with 22 corpus regressions, plus the
@@ -266,6 +325,16 @@ differential; open deltas are tracked in their topic note.
   Procedure-scope blocks check inline too (selection, signatures/vars,
   control wording, local import placement finding). See
   [file-conditional-selection](file-conditional-selection.md).
+  - Progress (file-placement wording): `PAR117` carries the
+    reference's per-kind nouns at zero-width points in both the
+    foreign grammar and the file outline (return at operand, simple
+    statements at the operator, outermost-only suppression); 7
+    pre-existing foreign cases plus the file `when`-branch case now
+    compare byte-exact, 2 new outline regressions, parser suite +2,
+    full-compare differential 7 fixed / 0 regressed. Remaining with
+    owning boxes: `do`-head wording and EOF cascade, directive and
+    label follow-ons, dual `PAR116`, and `using`/`else`/expression
+    file-scope wordings.
 - [ ] Check runtime/library interface requirements and reflection/type-information
   generation using configured libraries. Expand package-level integration coverage
   with original examples; review provenance/licensing before importing fixtures.

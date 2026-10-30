@@ -67,5 +67,5 @@ wide_struct_beyond_old_cap_checks :: proc(t: ^testing.T) {
 	testing.expect_value(t, result.error, Check_Error.None)
 	testing.expect_value(t, result.diagnostics, 1)
 	testing.expect_value(t, c.messages[0].code, "SEM011")
-	testing.expect_value(t, c.messages[0].message, "'s' of type 'the operand type' has no field 'NOPE'")
+	testing.expect_value(t, c.messages[0].message, "'s' of type 'S' has no field 'NOPE'")
 }

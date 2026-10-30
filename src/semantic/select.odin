@@ -23,9 +23,8 @@ import "core:mem"
 // ones. The external flag marks bases from another package, where
 // private fields stay hidden.
 @(require_results)
-check_select :: proc(artifact: Artifact, base: Operand, field: string, external: bool, span: source.Span, base_spelling, base_type_spelling: string, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (result: Operand, diagnostics: int, error: Error) {
+check_select :: proc(artifact: Artifact, base: Operand, field: string, external: bool, span, base_span: source.Span, base_spelling, base_type_spelling: string, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (result: Operand, diagnostics: int, error: Error) {
 	state := name_check_state{messages = messages, labels = labels, text = text}
-	_ = scratch
 	side, side_error := classify(artifact, base, description)
 	if side_error != .None {
 		return {}, state.diagnostics, side_error
@@ -35,21 +34,30 @@ check_select :: proc(artifact: Artifact, base: Operand, field: string, external:
 		if base_error != .None {
 			return {}, state.diagnostics, base_error
 		}
-		// Procedure bases take the declared-by shape: procedures
-		// carry no selectable fields.
+		// Procedure bases take the declared-by shape at the whole
+		// selector: procedures carry no selectable fields.
 		if base_info.kind == .Proc {
 			emit_not_declared_by(&state, span, field, base_spelling)
 			return {}, drained(&state)
 		}
 	}
 	base_domain := type_spelling_or(base_type_spelling, artifact, side.type, description)
+	// Close direct-field spellings suggest, through pointers and
+	// anything non-struct staying head-only, matching the
+	// reference. Missing fields locate at the base expression
+	// while the declared-by shape above keeps the whole span.
+	suggest_notes, suggest_ok := compose_offset_suggest_notes(&state, artifact, side.type, field, scratch)
+	if !suggest_ok {
+		state.exhausted = true
+		return {}, state.diagnostics, .None
+	}
 	info, found := select_target(artifact, side)
 	if !found {
 		array, array_ok := swizzle_target(artifact, side)
 		if array_ok {
-			return check_swizzle_letters(artifact, array, field, span, base_spelling, base_domain, scratch, &state)
+			return check_swizzle_letters(artifact, array, field, base_span, base_spelling, base_domain, scratch, &state)
 		}
-		emit_has_no_field(&state, span, base_spelling, base_domain, field)
+		emit_has_no_field(&state, base_span, base_spelling, base_domain, field, suggest_notes)
 		return {}, drained(&state)
 	}
 	data, data_error := artifact_data(artifact)
@@ -58,7 +66,7 @@ check_select :: proc(artifact: Artifact, base: Operand, field: string, external:
 	}
 	member := find_field(data, info.members, field, external)
 	if member == 0 {
-		emit_has_no_field(&state, span, base_spelling, base_domain, field)
+		emit_has_no_field(&state, base_span, base_spelling, base_domain, field, suggest_notes)
 		return {}, drained(&state)
 	}
 	return Operand{type = data.symbols[int(member) - 1].type}, drained(&state)
@@ -209,7 +217,10 @@ check_index :: proc(artifact: Artifact, base, index: Operand, span, index_span, 
 	if target_error != .None {
 		return {}, state.diagnostics, target_error
 	}
-	base_domain := type_spelling_or(base_type_spelling, artifact, base_side.type, description)
+	base_domain := assert_base_domain(artifact, base_side, type_spelling_or(base_type_spelling, artifact, base_side.type, description), description, scratch)
+	if matrix_ok := assert_is_matrix(artifact, base_side.type); matrix_ok {
+		return check_matrix_row(artifact, base_side, index_side, index_span, index_spelling, base_span, base_spelling, base_domain, description, scratch, check_bounds, &state)
+	}
 	if indexed.kind == .Map {
 		return check_map_index(artifact, indexed, index_side, index_span, index_spelling, key_spelling, description, scratch, &state)
 	}
@@ -224,7 +235,9 @@ check_index :: proc(artifact: Artifact, base, index: Operand, span, index_span, 
 		constant_array = info.kind == .Array
 	}
 	if !check_index_value(artifact, indexed, index_side, index_span, index_spelling, description, scratch, check_bounds || constant_array, &state) {
-		return {}, drained(&state)
+		// Bounds and conversion failures keep the element type:
+		// the element stays known even when the index does not.
+		return Operand{type = indexed.elem}, drained(&state)
 	}
 	if base.constant != 0 {
 		constant, constant_error := constant_info(artifact, base.constant)
@@ -261,6 +274,168 @@ check_index :: proc(artifact: Artifact, base, index: Operand, span, index_span, 
 	return Operand{type = indexed.elem}, drained(&state)
 }
 
+// Whether one type is a matrix through one transparent alias.
+@(private="package", require_results)
+assert_is_matrix :: proc(artifact: Artifact, id: Type_ID) -> bool {
+	_, _, _, ok := matrix_shape(artifact, id)
+	return ok
+}
+
+// Diagnostic domain for assertion and index bases: matrices and
+// pointer chains render structurally through nominals (`^^U`,
+// `matrix[2, 2]f32`) where the flat fallback would print the
+// operand-type shape. Anything else keeps the caller's spelling.
+@(private="package", require_results)
+assert_base_domain :: proc(artifact: Artifact, side: Side, spelling: string, description: target.Description, scratch: mem.Allocator) -> string {
+	if side.type == 0 {
+		return spelling
+	}
+	canonical, canonical_error := type_identity(artifact, side.type)
+	if canonical_error != .None || canonical == 0 {
+		return spelling
+	}
+	info, info_error := type_info(artifact, canonical)
+	if info_error != .None {
+		return spelling
+	}
+	if info.kind != .Matrix && info.kind != .Pointer && info.kind != .Multi_Pointer {
+		return spelling
+	}
+	if rendered, rendered_ok := assert_nominal_chain(artifact, side.type, description, scratch); rendered_ok {
+		return rendered
+	}
+	return spelling
+}
+
+// Renders one pointer/matrix chain with nominal leaves: pointer
+// layers spell `^`/`[^]` around the leaf, which renders
+// nominally where one exists and structurally otherwise.
+@(private="package", require_results)
+assert_nominal_chain :: proc(artifact: Artifact, id: Type_ID, description: target.Description, scratch: mem.Allocator) -> (string, bool) {
+	heads: [8]string
+	depth := 0
+	current := id
+	for _ in 0..=8 {
+		canonical, canonical_error := type_identity(artifact, current)
+		if canonical_error != .None || canonical == 0 {
+			return "", false
+		}
+		if named, named_ok := render_member_nominal(artifact, canonical, scratch); named_ok && len(named) > 0 {
+			return assert_chain_prefix(heads[:depth], named, scratch)
+		}
+		info, info_error := type_info(artifact, canonical)
+		if info_error != .None {
+			return "", false
+		}
+		if info.kind == .Pointer {
+			if depth >= len(heads) {
+				return "", false
+			}
+			heads[depth] = "^"
+			depth += 1
+			current = info.elem_a
+			continue
+		}
+		if info.kind == .Multi_Pointer {
+			if depth >= len(heads) {
+				return "", false
+			}
+			heads[depth] = "[^]"
+			depth += 1
+			current = info.elem_a
+			continue
+		}
+		if info.kind == .Alias {
+			current = info.elem_a
+			continue
+		}
+		if rendered, rendered_ok := render_member_type(artifact, canonical, description, scratch); rendered_ok {
+			return assert_chain_prefix(heads[:depth], rendered, scratch)
+		}
+		return "", false
+	}
+	return "", false
+}
+
+@(private="package", require_results)
+assert_chain_prefix :: proc(heads: []string, leaf: string, scratch: mem.Allocator) -> (string, bool) {
+	need := len(leaf)
+	for head in heads {
+		need += len(head)
+	}
+	out := make([]u8, need, scratch)
+	if out == nil && need > 0 {
+		return "", false
+	}
+	at := 0
+	for head in heads {
+		copy(out[at:], head)
+		at += len(head)
+	}
+	copy(out[at:], leaf)
+	return string(out[:]), true
+}
+
+// Indexes one matrix row with a single index: the row converts
+// like an array index against the row count, answering a fresh
+// array of one row (`[cols]elem`). Findings locate at the index
+// expression, matching array bounds shapes.
+@(require_results)
+check_matrix_row :: proc(artifact: Artifact, base_side: Side, index_side: Side, index_span: source.Span, index_spelling: string, base_span: source.Span, base_spelling, base_domain: string, description: target.Description, scratch: mem.Allocator, check_bounds: bool, state: ^name_check_state) -> (result: Operand, diagnostics: int, error: Error) {
+	rows, cols, elem, ok := matrix_shape(artifact, base_side.type)
+	if !ok {
+		emit_cannot_index(state, base_span, base_spelling, base_domain)
+		return {}, drained(state)
+	}
+	row_target := Index_Target{kind = .Array, elem = elem, length = rows, has_length = true}
+	row, row_error := artifact_array(artifact, elem, cols)
+	if row_error != .None || row == 0 {
+		return {}, state.diagnostics, row_error
+	}
+	if !check_index_value(artifact, row_target, index_side, index_span, index_spelling, description, scratch, check_bounds, state) {
+		// Bounds failures keep the row type for the same reason
+		// scalar indices keep their element type.
+		return Operand{type = row}, drained(state)
+	}
+	return Operand{type = row}, drained(state)
+}
+
+// Indexes one matrix cell with row and column indices: each bound
+// converts like an array index against its own dimension, with
+// negativity and out-of-bounds findings at its own span. Clean
+// cells answer the element type.
+@(require_results)
+check_matrix_index :: proc(artifact: Artifact, base, row, col: Operand, span, row_span, col_span, base_span: source.Span, row_spelling, col_spelling, base_spelling, base_type_spelling: string, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8, check_bounds := true) -> (result: Operand, diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	base_side, base_error := classify(artifact, base, description)
+	if base_error != .None {
+		return {}, state.diagnostics, base_error
+	}
+	rows, cols, elem, ok := matrix_shape(artifact, base_side.type)
+	if !ok {
+		base_domain := type_spelling_or(base_type_spelling, artifact, base_side.type, description)
+		emit_cannot_index(&state, base_span, base_spelling, base_domain)
+		return {}, drained(&state)
+	}
+	row_side, row_error := classify(artifact, row, description)
+	if row_error != .None {
+		return {}, state.diagnostics, row_error
+	}
+	col_side, col_error := classify(artifact, col, description)
+	if col_error != .None {
+		return {}, state.diagnostics, col_error
+	}
+	row_target := Index_Target{kind = .Array, elem = elem, length = rows, has_length = true}
+	if !check_index_value(artifact, row_target, row_side, row_span, row_spelling, description, scratch, check_bounds, &state) {
+		return Operand{type = elem}, drained(&state)
+	}
+	col_target := Index_Target{kind = .Array, elem = elem, length = cols, has_length = true}
+	if !check_index_value(artifact, col_target, col_side, col_span, col_spelling, description, scratch, check_bounds, &state) {
+		return Operand{type = elem}, drained(&state)
+	}
+	return Operand{type = elem}, drained(&state)
+}
+
 // Slices an array, slice, string, or pointer to array between optional
 // bounds. Present bounds convert like indices with inclusive upper
 // limits against known array lengths; missing bounds default outward.
@@ -274,6 +449,25 @@ check_index :: proc(artifact: Artifact, base, index: Operand, span, index_span, 
 // (limits and bound order) answers the enclosing `#bounds_check`
 // policy, which the driver resolves through nested wrappers; every
 // other finding reports regardless.
+// Answers the slice result type for findings after bound
+// failures: arrays slice their element while slices and strings
+// keep the base type. Anything else answers none, keeping the
+// unchecked shape for unrepresentable bases.
+@(private="package", require_results)
+slice_failed_type :: proc(artifact: Artifact, indexed: Index_Target, base: Type_ID) -> (Type_ID, Error) {
+	#partial switch indexed.kind {
+	case .Array:
+		sliced, sliced_error := artifact_slice(artifact, indexed.elem)
+		if sliced_error != .None || sliced == 0 {
+			return 0, sliced_error
+		}
+		return sliced, .None
+	case .Slice, .String:
+		return base, .None
+	}
+	return 0, .None
+}
+
 @(require_results)
 check_slice :: proc(artifact: Artifact, base: Operand, low, high: Maybe(Operand), span, low_span, high_span, base_span: source.Span, low_spelling, high_spelling, base_spelling, base_type_spelling: string, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8, check_bounds := true) -> (result: Operand, diagnostics: int, error: Error) {
 	state := name_check_state{messages = messages, labels = labels, text = text}
@@ -287,13 +481,22 @@ check_slice :: proc(artifact: Artifact, base: Operand, low, high: Maybe(Operand)
 	}
 	base_domain := type_spelling_or(base_type_spelling, artifact, base_side.type, description)
 	if indexed.kind == .Invalid || indexed.kind == .Map {
+		if _, _, _, mok := matrix_shape(artifact, base_side.type); mok {
+			if rendered, rendered_ok := render_member_type(artifact, base_side.type, description, scratch); rendered_ok {
+				base_domain = rendered
+			}
+		}
 		emit_cannot_slice(&state, base_span, base_spelling, base_domain)
 		return {}, drained(&state)
 	}
 	low_text, low_ok := check_slice_bound(artifact, indexed, low, low_span, low_spelling, description, scratch, check_bounds, &state)
 	high_text, high_ok := check_slice_bound(artifact, indexed, high, high_span, high_spelling, description, scratch, check_bounds, &state)
 	if !low_ok || !high_ok {
-		return {}, drained(&state)
+		failed_type, failed_error := slice_failed_type(artifact, indexed, base_side.type)
+		if failed_error != .None {
+			return {}, state.diagnostics, failed_error
+		}
+		return Operand{type = failed_type}, drained(&state)
 	}
 	if check_bounds && low_text != "" && high_text != "" {
 		order, order_error := const_cmp(low_text, high_text, scratch)
@@ -306,7 +509,11 @@ check_slice :: proc(artifact: Artifact, base: Operand, low, high: Maybe(Operand)
 			bracket := span.end - 1
 			close := source.Span{file = span.file, start = bracket, end = bracket}
 			emit_bad_slice_order(&state, close, low_text, high_text)
-			return {}, drained(&state)
+			failed_type, failed_error := slice_failed_type(artifact, indexed, base_side.type)
+			if failed_error != .None {
+				return {}, state.diagnostics, failed_error
+			}
+			return Operand{type = failed_type}, drained(&state)
 		}
 	}
 	switch indexed.kind {
@@ -325,6 +532,12 @@ check_slice :: proc(artifact: Artifact, base: Operand, low, high: Maybe(Operand)
 		return Operand{type = base_side.type}, drained(&state)
 	case .Invalid, .Map, .Pointer, .Multi_Pointer, .Integer, .Float, .Boolean, .Enum, .Bit_Set, .Struct, .Union, .Proc, .Void, .Alias, .Distinct, .Poly, .Any, .CString, .Typeid, .Raw_Pointer:
 		emit_cannot_slice(&state, span, base_spelling, base_domain)
+		return {}, drained(&state)
+	case .Matrix:
+		if rendered, rendered_ok := render_member_type(artifact, base_side.type, description, scratch); rendered_ok {
+			base_domain = rendered
+		}
+		emit_cannot_slice(&state, base_span, base_spelling, base_domain)
 		return {}, drained(&state)
 	}
 	return {}, drained(&state)
@@ -449,7 +662,8 @@ find_field :: proc "contextless" (data: ^Artifact_Data, scope: Scope_ID, name: s
 
 // Indexable base behind one optional pointer-to-array dereference:
 // arrays carry their length, slices and strings do not, and maps
-// check keys separately. Invalid marks anything else.
+// check keys separately. Distinct array bindings unwrap to
+// their base; anything else invalid stays invalid.
 Index_Target :: struct {
 	kind:   Type_Kind,
 	elem:   Type_ID,
@@ -668,16 +882,16 @@ check_map_index :: proc(artifact: Artifact, indexed: Index_Target, side: Side, s
 		case .String:
 			if side.class != .Untyped_String {
 				emit_key_convert(state, span, spelling, side, rendered, domain_name(side))
-				return {}, drained(state)
+				return Operand{type = indexed.elem}, drained(state)
 			}
 		case .Boolean:
 			if side.class != .Untyped_Bool {
 				emit_key_convert(state, span, spelling, side, rendered, domain_name(side))
-				return {}, drained(state)
+				return Operand{type = indexed.elem}, drained(state)
 			}
 		case:
 			emit_key_convert(state, span, spelling, side, rendered, domain_name(side))
-			return {}, drained(state)
+			return Operand{type = indexed.elem}, drained(state)
 		}
 		return Operand{type = indexed.elem}, drained(state)
 	}
@@ -687,7 +901,7 @@ check_map_index :: proc(artifact: Artifact, indexed: Index_Target, side: Side, s
 	}
 	if !equal {
 		emit_map_key_mismatch(state, span, spelling, domain_name(side), rendered)
-		return {}, drained(state)
+		return Operand{type = indexed.elem}, drained(state)
 	}
 	return Operand{type = indexed.elem}, drained(state)
 }
@@ -766,13 +980,13 @@ check_map_int_key :: proc(side: Side, span: source.Span, spelling: string, descr
 
 // SEM011 emitters: selection violations.
 @(private="package")
-emit_has_no_field :: proc(state: ^name_check_state, span: source.Span, base, domain, field: string) {
+emit_has_no_field :: proc(state: ^name_check_state, span: source.Span, base, domain, field: string, notes: []string = nil) {
 	message, message_ok := compose_has_no_field(state, base, domain, field)
 	if !message_ok {
 		state.exhausted = true
 		return
 	}
-	append_message(state, diagnostic.Message{"SEM011", .Error, span, message, nil, nil, "Select a declared field."})
+	append_message(state, diagnostic.Message{"SEM011", .Error, span, message, nil, notes, "Select a declared field."})
 }
 
 // Reports one void call used as a selection base: a call with no
@@ -883,6 +1097,279 @@ emit_has_no_type_field :: proc(state: ^name_check_state, span: source.Span, type
 		return
 	}
 	append_message(state, diagnostic.Message{"SEM011", .Error, span, message, nil, nil, "Select a declared field."})
+}
+
+// Unwraps one assertion base to its union: transparent aliases and
+// any number of distinct bindings unwrap, then one pointer level
+// dereferences. Anything else answers unhappy without findings;
+// deeper pointers stay for the caller's domain error.
+@(private="package", require_results)
+assert_union_base :: proc(artifact: Artifact, id: Type_ID) -> (union_type: Type_ID, ok: bool) {
+	canonical, canonical_error := type_identity(artifact, id)
+	if canonical_error != .None || canonical == 0 {
+		return 0, false
+	}
+	current := canonical
+	for _ in 0..=8 {
+		info, info_error := type_info(artifact, current)
+		if info_error != .None {
+			return 0, false
+		}
+		if info.kind == .Pointer {
+			if info.elem_a == 0 {
+				return 0, false
+			}
+			elem_canonical, elem_error := type_identity(artifact, info.elem_a)
+			if elem_error != .None || elem_canonical == 0 {
+				return 0, false
+			}
+			elem_info, elem_info_error := type_info(artifact, elem_canonical)
+			if elem_info_error != .None {
+				return 0, false
+			}
+			if elem_info.kind == .Pointer {
+				return 0, false
+			}
+			current = elem_canonical
+			continue
+		}
+		if info.kind == .Distinct || info.kind == .Alias {
+			if info.elem_a == 0 {
+				return 0, false
+			}
+			current = info.elem_a
+			continue
+		}
+		if info.kind == .Union {
+			return current, true
+		}
+		return 0, false
+	}
+	return 0, false
+}
+
+// Whether one type is `any` through transparent aliases.
+@(private="package", require_results)
+assert_any_base :: proc(artifact: Artifact, id: Type_ID) -> bool {
+	canonical, canonical_error := type_identity(artifact, id)
+	if canonical_error != .None || canonical == 0 {
+		return false
+	}
+	current := canonical
+	for _ in 0..=8 {
+		info, info_error := type_info(artifact, current)
+		if info_error != .None {
+			return false
+		}
+		if info.kind == .Any {
+			return true
+		}
+		if info.kind != .Distinct && info.kind != .Alias {
+			return false
+		}
+		if info.elem_a == 0 {
+			return false
+		}
+		current = info.elem_a
+	}
+	return false
+}
+
+// Checks one `v.(T)` typed assertion: constant bases report the
+// constant shape, then the base must be a union (answering the
+// asserted type when some variant equals it) or `any` (answering
+// it outright). Anything else reports the caller's domain shape
+// at the base span. Findings report `SEM036`.
+@(require_results)
+check_assert_typed :: proc(artifact: Artifact, base: Operand, base_spelling: string, asserted: Type_ID, asserted_spelling: string, base_span: source.Span, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (result: Operand, diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	if base.constant != 0 {
+		emit_assert_constant(&state, base_span, base_spelling)
+		return {}, drained(&state)
+	}
+	base_side, base_error := classify(artifact, base, description)
+	if base_error != .None {
+		return {}, state.diagnostics, base_error
+	}
+	if union_type, union_ok := assert_union_base(artifact, base.type); union_ok {
+		variants: [32]Type_ID
+		variant_count, variant_error := union_variant_types(artifact, union_type, variants[:])
+		if variant_error != .None {
+			if variant_error == .Too_Large {
+				return {}, state.diagnostics, .None
+			}
+			return {}, state.diagnostics, variant_error
+		}
+		for i in 0..<variant_count {
+			if variants[i] == 0 {
+				continue
+			}
+			equal, equal_error := types_equal(artifact, variants[i], asserted)
+			if equal_error != .None {
+				return {}, state.diagnostics, equal_error
+			}
+			if equal {
+				return Operand{type = asserted}, drained(&state)
+			}
+		}
+		emit_assert_variant(&state, base_span, base_spelling, asserted_spelling)
+		return {}, drained(&state)
+	}
+	if assert_any_base(artifact, base.type) {
+		return Operand{type = asserted}, drained(&state)
+	}
+	emit_assert_domain(&state, base_span, assert_base_domain(artifact, base_side, assign_source_name(artifact, base_side, description, scratch), description, scratch))
+	return {}, drained(&state)
+}
+
+// Checks one `v.?` inferred assertion: the base must be a union
+// with exactly one variant, answering that variant. Anything else
+// reports the inferred domain shapes at the base span. Findings
+// report `SEM036`.
+@(require_results)
+check_assert_inferred :: proc(artifact: Artifact, base: Operand, base_spelling: string, base_span: source.Span, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (result: Operand, diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	if base.constant != 0 {
+		emit_assert_constant(&state, base_span, base_spelling)
+		return {}, drained(&state)
+	}
+	base_side, base_error := classify(artifact, base, description)
+	if base_error != .None {
+		return {}, state.diagnostics, base_error
+	}
+	if union_type, union_ok := assert_union_base(artifact, base.type); union_ok {
+		variants: [32]Type_ID
+		variant_count, variant_error := union_variant_types(artifact, union_type, variants[:])
+		if variant_error != .None {
+			if variant_error == .Too_Large {
+				return {}, state.diagnostics, .None
+			}
+			return {}, state.diagnostics, variant_error
+		}
+		if variant_count == 1 && variants[0] != 0 {
+			return Operand{type = variants[0]}, drained(&state)
+		}
+		count_digits: [24]u8
+		count_text := render_u64(u64(variant_count), count_digits[:])
+		if len(count_text) == 0 {
+			return {}, state.diagnostics, .Invalid_Value
+		}
+		emit_assert_count(&state, base_span, count_text)
+		return {}, drained(&state)
+	}
+	emit_assert_inferred_domain(&state, base_span, assert_base_domain(artifact, base_side, assign_source_name(artifact, base_side, description, scratch), description, scratch))
+	return {}, drained(&state)
+}
+
+// Reports one assertion over a missing type argument at the base
+// span, naming the invalid goal. Findings report `SEM036`.
+@(require_results)
+check_assert_invalid :: proc(base_spelling: string, base_span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	emit_assert_variant(&state, base_span, base_spelling, "invalid type")
+	return drained(&state)
+}
+
+// Reports one assertion over a type name rather than a value at
+// the base span. Findings report `SEM036`.
+@(require_results)
+check_assert_not_expression :: proc(spelling: string, span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	message, message_ok := compose_message(&state, "'", spelling, "' is not an expression but a type")
+	if !message_ok {
+		state.exhausted = true
+		return state.diagnostics, .Exhausted
+	}
+	append_message(&state, diagnostic.Message{"SEM036", .Error, span, message, nil, nil, "Assert on a union or 'any' value."})
+	return drained(&state)
+}
+
+// Reports one `nil` assertion base naming the written spelling at
+// the base span. Findings report `SEM036`.
+@(require_results)
+check_assert_nil :: proc(base_spelling: string, base_span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	message, message_ok := compose_message(&state, "A type assertion cannot be applied to an untyped expression: '", base_spelling, "'")
+	if !message_ok {
+		state.exhausted = true
+		return state.diagnostics, .Exhausted
+	}
+	append_message(&state, diagnostic.Message{"SEM036", .Error, base_span, message, nil, nil, "Assert on a union or 'any' value."})
+	return drained(&state)
+}
+
+@(private="package")
+emit_assert_constant :: proc(state: ^name_check_state, span: source.Span, spelling: string) {
+	message, message_ok := compose_message(state, "A type assertion cannot be applied to a constant expression: '", spelling, "'")
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM036", .Error, span, message, nil, nil, "Assert on a union or 'any' value."})
+}
+
+@(private="package")
+emit_assert_domain :: proc(state: ^name_check_state, span: source.Span, domain: string) {
+	message, message_ok := compose_message(state, "Type assertions can only operate on unions and 'any', got ", domain, "")
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM036", .Error, span, message, nil, nil, "Assert on a union or 'any' value."})
+}
+
+@(private="package")
+emit_assert_inferred_domain :: proc(state: ^name_check_state, span: source.Span, domain: string) {
+	message, message_ok := compose_message(state, "Type assertions with .? can only operate on unions, got ", domain, "")
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM036", .Error, span, message, nil, nil, "Assert on a single-variant union value."})
+}
+
+@(private="package")
+emit_assert_count :: proc(state: ^name_check_state, span: source.Span, count: string) {
+	message, message_ok := compose_message(state, "Type assertions with .? can only operate on unions with 1 variant, got ", count, "")
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM036", .Error, span, message, nil, nil, "Name the intended variant explicitly."})
+}
+
+@(private="package")
+emit_assert_variant :: proc(state: ^name_check_state, span: source.Span, base_spelling, asserted_spelling: string) {
+	message, message_ok := compose_assert_variant(state, base_spelling, asserted_spelling)
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM036", .Error, span, message, nil, nil, "Assert to a variant of the union."})
+}
+
+@(private="package", require_results)
+compose_assert_variant :: proc(state: ^name_check_state, base_spelling, asserted_spelling: string) -> (string, bool) {
+	before := "Cannot type assert '"
+	middle := "' to '"
+	after := "' as it is not a variant of that union"
+	need := len(before) + len(base_spelling) + len(middle) + len(asserted_spelling) + len(after)
+	if state.text_used + need > len(state.text) {
+		return "", false
+	}
+	at := state.text_used
+	copy(state.text[at:], before)
+	at += len(before)
+	copy(state.text[at:], base_spelling)
+	at += len(base_spelling)
+	copy(state.text[at:], middle)
+	at += len(middle)
+	copy(state.text[at:], asserted_spelling)
+	at += len(asserted_spelling)
+	copy(state.text[at:], after)
+	at += len(after)
+	state.text_used = at
+	return string(state.text[at - need:at]), true
 }
 
 @(private="package", require_results)
@@ -1217,7 +1704,7 @@ key_domain_name :: proc(artifact: Artifact, info: Type_Info, description: target
 		return "cstring"
 	case .Typeid:
 		return "typeid"
-	case .Enum, .Bit_Set, .Pointer, .Multi_Pointer, .Slice, .Array, .Map, .Struct, .Union, .Proc, .Void, .Alias, .Distinct, .Poly, .Invalid:
+	case .Enum, .Bit_Set, .Pointer, .Multi_Pointer, .Slice, .Array, .Map, .Matrix, .Struct, .Union, .Proc, .Void, .Alias, .Distinct, .Poly, .Invalid:
 		return "the operand type"
 	}
 	return "the operand type"

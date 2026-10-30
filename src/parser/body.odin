@@ -30,6 +30,10 @@ Statement_Frame :: struct {
 	role: Statement_List_Role,
 	header, iteration, loop_header: bool,
 	scope: Statement_Context,
+	// Set once a file-placement finding fires for this statement.
+	// Nested statements inherit it through `statement_push` so only
+	// the outermost violation reports, matching the reference.
+	placement_reported: bool,
 }
 
 @(private="package", require_results)
@@ -40,12 +44,15 @@ statement_header_separator :: proc "contextless" (data: ^Expression_Data) -> boo
 
 @(private="package")
 statement_push :: proc(data: ^Expression_Data, header := false, iteration := false, loop_header := false, scope := Statement_Context.Procedure) {
+	placement := false
+	if data.depth > 0 {placement = data.frames[data.depth - 1].statement.placement_reported}
 	expression_push(data, 0, false, false)
 	data.frames[data.depth - 1].phase = .Statement_Start
 	data.frames[data.depth - 1].statement.header = header
 	data.frames[data.depth - 1].statement.iteration = iteration
 	data.frames[data.depth - 1].statement.loop_header = loop_header
 	data.frames[data.depth - 1].statement.scope = scope
+	data.frames[data.depth - 1].statement.placement_reported = placement
 }
 
 @(private="package")
@@ -103,6 +110,30 @@ statement_foreign_message :: proc(data: ^Expression_Data, code, message, help: s
 	data.messages[data.result.diagnostic_count] = diagnostic.Message{code = code, severity = .Error, primary = span, message = message, help = help}
 	data.result.diagnostic_count += 1
 	data.result.has_errors = true
+}
+
+// Reference-measured per-kind nouns for file-placement findings. Both
+// the foreign grammar and the file outline report these with the shared
+// `PAR117` code; only the span differs per emitter. Kinds without a
+// file-scope noun (`do`, `using`, `else`, and general expressions)
+// return "" and keep their own findings.
+@(private="package", require_results)
+file_placement_message :: proc "contextless" (kind: lexer.Kind) -> string {
+	#partial switch kind {
+	case .Kw_If:
+		return "Syntax Error: You cannot use an if statement in the file scope"
+	case .Kw_For:
+		return "Syntax Error: You cannot use a for statement in the file scope"
+	case .Kw_Switch:
+		return "Syntax Error: You cannot use a switch statement in the file scope"
+	case .Kw_Return:
+		return "Syntax Error: You cannot use a return statement in the file scope"
+	case .Kw_Defer:
+		return "Syntax Error: You cannot use a defer statement in the file scope"
+	case .Open_Brace:
+		return "Syntax Error: You cannot use a block statement in the file scope"
+	}
+	return ""
 }
 
 // Consumes one `foreign import` item as a procedure-body statement,
@@ -352,6 +383,12 @@ statement_list_complete :: proc(data: ^Expression_Data, frame: ^Expression_Frame
 	case .Right:
 		children := [?]int{s.left, s.operator, list}
 		node := expression_node(data, .Assignment_Statement, frame.start, data.position, children[:])
+		if (s.scope == .Foreign_File || s.scope == .Foreign_When_File) && !s.placement_reported {
+			s.placement_reported = true
+			token := int(data.nodes[s.operator - 1].node.tokens.start)
+			span := data.tokens[token].span
+			statement_foreign_message(data, "PAR117", "Syntax Error: You cannot use a simple statement in the file scope", "Put executable statements inside a procedure.", source.Span{span.file, span.start, span.start})
+		}
 		statement_complete(data, frame, node)
 	case .Values:
 		statement_declaration_complete(data, frame, list)
@@ -387,6 +424,7 @@ expression_statement_phase :: proc(data: ^Expression_Data, frame: ^Expression_Fr
 		case .Kw_Return:
 			s.operator = expression_node(data, .Operator, data.position, data.position + 1)
 			data.position += 1
+			foreign_file_return(data, frame)
 			if statement_end(expression_peek(data)) || expression_peek(data) == .Kw_Case {
 				children := [?]int{s.operator}
 				node := expression_node(data, .Return_Statement, frame.start, data.position, children[:])

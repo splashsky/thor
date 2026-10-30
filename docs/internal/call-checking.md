@@ -17,7 +17,13 @@ result type, or the zero operand for void.
 ## Argument matching
 
 Positional arguments bind in order and named arguments bind by
-parameter name; mixing works (`take(1, b=2)`). Extra positionals fail
+parameter name; mixing works (`take(1, b=2)`). A positional
+argument may never follow a named one: the reference reports a
+single dedicated diagnostic at the first offending positional
+(`Non-named parameter is not allowed to follow named parameter
+i.e. 'field = value' in a procedure call`) and skips every other
+argument finding, so the driver pre-scans argument order before
+evaluating anything. Extra positionals fail
 exactly once naming expected and actual counts (`Too many arguments
 for 'add', expected 2 arguments, got 3.`), unknown names fail each
 (`No parameter named 'c' for this procedure type.`), duplicates fail
@@ -27,6 +33,32 @@ type 'i32' is missing in procedure call`). One call can therefore
 report several diagnostics in binding order: unknown, duplicate,
 missing, then per-argument conversions. Missing trailing parameters
 with recorded defaults score without diagnostics.
+
+Indirect callees (selectors, dereferences, parenthesized calls)
+evaluate once: a poisoned callee propagates poison without
+findings so failed selector callees report exactly once, and a
+deferred callee retries through the ordinary protocol instead of
+failing silently. `nil` arguments carry an explicit marker so
+conversion sees the untyped nil instead of an empty operand;
+previously such calls collapsed the check pipeline.
+
+Failed calls keep reference value shapes: an overflow (extra
+positionals) answers an undetermined single value, so outer
+selectors, indices, operators, and call arguments skip their own
+findings while the arity error stands alone, but a conversion-
+failed call keeps its result type, so outer checks still run
+against it alongside the conversion error. Other binding
+failures (missing, unknown, duplicate) keep the result type the
+same way: outer unary, binary, index, and call-argument checks
+run clean against it, select bases stay silent, and `&` keeps its
+taken shape. Void binding failures keep the call shape with void
+uses silent while `&` keeps taken and assignments still count;
+void conversions keep the void-use finding. The driver classifies
+failures silently (`check_call_trial`) to tell overflows apart
+from the rest, including void procedures with no result type to
+keep. Multi-result binding failures keep their count, so
+assignments still mismatch and unary still names the operator.
+Nine corpus regressions pin the shapes.
 
 ## Conversions and scoring
 
@@ -99,9 +131,11 @@ two-argument procedure is recorded as reference noise. Suggestion
 second lines are not emitted. Closeness ranking covers the probed
 table only (untyped bool toward signed, unsigned, machine, and
 distinct integer goals); untested pairs such as bools toward enum or
-distinct-enum goals rank as hard failures, and nil operands have no
-model yet. Hard-count ordering among several failing survivors is a
-reasonable extension beyond the probed ties.
+distinct-enum goals rank as hard failures. Hard-count ordering
+among several failing survivors is a reasonable extension beyond
+the probed ties. Multi-argument failed-call spellings keep source
+separators where the reference normalizes them, and multi-result
+unary findings span the operator where the reference points at it.
 
 ## Tests
 
@@ -113,4 +147,10 @@ best-overload resolution with result types, ambiguous multi-line
 notes, no-match multi-line notes with alignment, empty and named
 argument bullets, typed bullets, binding survivor surfacing, close
 bool winners and ties, hard ties, distinct-integer bools,
-single-member error surfacing, and empty groups.
+single-member error surfacing, and empty groups. One more pins
+overflow collapsing against missing and conversion keeping the
+declared result type with the silent trial classification. Seven
+driver tests pin the outer shapes: undetermined overflows, silent
+missing unary, taken missing addresses, silent missing selects,
+checked conversion selects, silent void missing, and void-use
+keeping void conversions.

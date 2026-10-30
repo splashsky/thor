@@ -546,6 +546,44 @@ assigns_compound_arithmetic :: proc(t: ^testing.T) {
 }
 
 @(test)
+assigns_compound_matrices :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	f32, _ := artifact_float(artifact, 32)
+	square, _ := artifact_matrix(artifact, f32, 2, 2)
+	wide, _ := artifact_matrix(artifact, f32, 2, 3)
+	if f32 == 0 || square == 0 || wide == 0 {
+		return
+	}
+	diagnostics: declare_case
+	target := [?]Assign_Target{declare_target("a", square, true)}
+	other := [?]Declare_Value{{value = Operand{type = square}, spelling = "b"}}
+	found, check_error := check_assign(artifact, target[:], other[:], false, .Add, {}, {}, declare_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, check_error, Error.None)
+	testing.expect_value(t, found, 0)
+	mismatch_diagnostics: declare_case
+	skew := [?]Declare_Value{{value = Operand{type = wide}, spelling = "b"}}
+	mismatch_found, mismatch_error := check_assign(artifact, target[:], skew[:], false, .Add, {}, {}, declare_description(), scratch, mismatch_diagnostics.messages[:], mismatch_diagnostics.labels[:], mismatch_diagnostics.text[:])
+	testing.expect_value(t, mismatch_error, Error.None)
+	testing.expect_value(t, mismatch_found, 1)
+	testing.expect_value(t, mismatch_diagnostics.messages[0].code, "SEM016")
+	testing.expect_value(t, mismatch_diagnostics.messages[0].message, "Mismatched types in binary matrix expression 'a' for operator '+=' : 'matrix[2, 2]f32' vs 'matrix[2, 3]f32'")
+	div_diagnostics: declare_case
+	div_found, div_error := check_assign(artifact, target[:], other[:], false, .Quo, {}, {}, declare_description(), scratch, div_diagnostics.messages[:], div_diagnostics.labels[:], div_diagnostics.text[:])
+	testing.expect_value(t, div_error, Error.None)
+	testing.expect_value(t, div_found, 1)
+	testing.expect_value(t, div_diagnostics.messages[0].code, "SEM016")
+	testing.expect_value(t, div_diagnostics.messages[0].message, "Operator '/=' is not allowed with matrix types")
+	scalar_diagnostics: declare_case
+	one := [?]Declare_Value{declare_value(t, artifact, "1")}
+	scalar_found, scalar_error := check_assign(artifact, target[:], one[:], false, .Add, {}, {}, declare_description(), scratch, scalar_diagnostics.messages[:], scalar_diagnostics.labels[:], scalar_diagnostics.text[:])
+	testing.expect_value(t, scalar_error, Error.None)
+	testing.expect_value(t, scalar_found, 0)
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
 assigns_compound_needs_single_values :: proc(t: ^testing.T) {
 	scratch := context.allocator
 	artifact, _ := create_artifact(context.allocator)
@@ -923,6 +961,12 @@ declares_report_aggregate_goal_untyped_head :: proc(t: ^testing.T) {
 	}
 	made, made_error := artifact_struct(artifact, members)
 	if !testing.expect_value(t, made_error, Error.None) || made == 0 {
+		return
+	}
+	// Named goals carry a type name in the real pipeline, so the
+	// fixture binds one for the spelling to resolve through.
+	_, s_name_error := artifact_symbol(artifact, "S", root, .Type_Name, made, false, {})
+	if !testing.expect_value(t, s_name_error, Error.None) {
 		return
 	}
 	// Untyped values toward aggregate goals take the reference
@@ -1645,7 +1689,7 @@ declares_report_single_shape_for_const_proc_source :: proc(t: ^testing.T) {
 }
 
 @(test)
-declares_keep_fallback_for_unrenderable_proc_source :: proc(t: ^testing.T) {
+declares_render_proc_source_with_pointer_param :: proc(t: ^testing.T) {
 	scratch := context.allocator
 	artifact, _ := create_artifact(context.allocator)
 	defer destroy_artifact(&artifact)
@@ -1668,7 +1712,7 @@ declares_keep_fallback_for_unrenderable_proc_source :: proc(t: ^testing.T) {
 	testing.expect_value(t, check_error, Error.None)
 	testing.expect_value(t, found, 1)
 	testing.expect_value(t, diagnostics.messages[0].code, "SEM016")
-	testing.expect_value(t, diagnostics.messages[0].message, "Cannot assign value 'f' of type 'the operand type' to 'int' in a variable declaration")
+	testing.expect_value(t, diagnostics.messages[0].message, "Cannot assign value 'f' of type 'proc(^int) -> int' to 'int' in a variable declaration")
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
 }
 

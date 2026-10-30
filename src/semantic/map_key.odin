@@ -27,7 +27,7 @@ map_key_type_rec :: proc(artifact: Artifact, data: ^Artifact_Data, key: Type_ID,
 		return true, .None
 	case .Any, .Slice, .Map:
 		return false, .None
-	case .Distinct, .Array:
+	case .Distinct, .Array, .Matrix:
 		return map_key_type_rec(artifact, data, info.elem_a, depth + 1)
 	case .Struct, .Union:
 		for member in data.symbols {

@@ -282,7 +282,7 @@ classify :: proc(artifact: Artifact, operand: Operand, description: target.Descr
 		side.class = .String
 	case .Bit_Set:
 		side.class = .Bit_Set
-	case .Void, .Alias, .Distinct, .Poly, .Pointer, .Multi_Pointer, .Slice, .Array, .Map, .Struct, .Union, .Proc, .Any, .CString, .Typeid, .Invalid, .Raw_Pointer:
+	case .Void, .Alias, .Distinct, .Poly, .Pointer, .Multi_Pointer, .Slice, .Array, .Map, .Matrix, .Struct, .Union, .Proc, .Any, .CString, .Typeid, .Invalid, .Raw_Pointer:
 		side.class = .Other
 	}
 	if operand.constant != 0 {
@@ -573,6 +573,562 @@ untyped_name :: proc "contextless" (side: Side) -> string {
 	return "untyped integer"
 }
 
+// Whether two types are identical anonymous structs: same
+// field sequence with equal names in order and recursively
+// equal field types. Named types never match here, even when
+// their shapes agree, and field order matters, matching the
+// reference. Anything unreadable answers false without findings.
+@(private="package", require_results)
+anon_structs_equal :: proc(artifact: Artifact, a, b: Type_ID, scratch: mem.Allocator) -> bool {
+	equal, equal_error := types_equal(artifact, a, b)
+	if equal_error != .None {
+		return false
+	}
+	if equal {
+		return true
+	}
+	acanon, aerror := type_identity(artifact, a)
+	if aerror != .None || acanon == 0 {
+		return false
+	}
+	bcanon, berror := type_identity(artifact, b)
+	if berror != .None || bcanon == 0 {
+		return false
+	}
+	// Either side naming a definition stays nominal: only two
+	// anonymous shapes compare structurally.
+	if _, aok := render_member_nominal(artifact, acanon, scratch); aok {
+		return false
+	}
+	if _, bok := render_member_nominal(artifact, bcanon, scratch); bok {
+		return false
+	}
+	return struct_shapes_equal(artifact, acanon, bcanon, 0)
+}
+
+// Whether two canonical struct types hold the same field shape:
+// same field count with equal names in declaration order and
+// recursively equal field types, ignoring nominal identity.
+// Anything unreadable answers false without findings.
+@(private="package", require_results)
+struct_shapes_equal :: proc(artifact: Artifact, a, b: Type_ID, depth: int) -> bool {
+	if depth > 32 {
+		return false
+	}
+	ainfo, ainfo_error := type_info(artifact, a)
+	if ainfo_error != .None || ainfo.kind != .Struct {
+		return false
+	}
+	binfo, binfo_error := type_info(artifact, b)
+	if binfo_error != .None || binfo.kind != .Struct {
+		return false
+	}
+	data, data_error := artifact_data(artifact)
+	if data_error != .None {
+		return false
+	}
+	return anon_struct_fields_equal(artifact, data, ainfo.members, binfo.members, depth)
+}
+
+// Whether two struct member scopes hold identical anonymous
+// shapes: same field count with equal names in declaration
+// order and recursively equal types.
+@(private="package", require_results)
+anon_struct_fields_equal :: proc(artifact: Artifact, data: ^Artifact_Data, amembers, bmembers: Scope_ID, depth: int) -> bool {
+	acount := 0
+	bcount := 0
+	for symbol in data.symbols {
+		if symbol.kind != .Variable {
+			continue
+		}
+		if symbol.scope == amembers {
+			acount += 1
+		} else if symbol.scope == bmembers {
+			bcount += 1
+		}
+	}
+	if acount != bcount {
+		return false
+	}
+	return anon_struct_fields_walk(artifact, data, amembers, bmembers, depth, 0)
+}
+
+// Walks two member scopes in lockstep declaration order,
+// comparing the nth field of each.
+@(private="package", require_results)
+anon_struct_fields_walk :: proc(artifact: Artifact, data: ^Artifact_Data, amembers, bmembers: Scope_ID, depth, index: int) -> bool {
+	afield, aok := nth_member(data, amembers, index)
+	bfield, bok := nth_member(data, bmembers, index)
+	if !aok && !bok {
+		return true
+	}
+	if !aok || !bok {
+		return false
+	}
+	if member_name(data, afield) != member_name(data, bfield) {
+		return false
+	}
+	if !struct_shapes_equal_field(artifact, afield.type, bfield.type, depth) {
+		return false
+	}
+	return anon_struct_fields_walk(artifact, data, amembers, bmembers, depth, index + 1)
+}
+
+// Whether two field types match within one structural shape
+// comparison: identical types conclude while two structs
+// recurse structurally; anything else answers false.
+@(private="package", require_results)
+struct_shapes_equal_field :: proc(artifact: Artifact, a, b: Type_ID, depth: int) -> bool {
+	equal, equal_error := types_equal(artifact, a, b)
+	if equal_error != .None {
+		return false
+	}
+	if equal {
+		return true
+	}
+	acanon, aerror := type_identity(artifact, a)
+	if aerror != .None || acanon == 0 {
+		return false
+	}
+	bcanon, berror := type_identity(artifact, b)
+	if berror != .None || bcanon == 0 {
+		return false
+	}
+	return struct_shapes_equal(artifact, acanon, bcanon, depth + 1)
+}
+
+// Answers the nth variable member of one scope in declaration
+// order.
+@(private="package", require_results)
+nth_member :: proc(data: ^Artifact_Data, scope: Scope_ID, index: int) -> (Symbol, bool) {
+	seen := 0
+	for symbol in data.symbols {
+		if symbol.kind != .Variable || symbol.scope != scope {
+			continue
+		}
+		if seen == index {
+			return symbol, true
+		}
+		seen += 1
+	}
+	return {}, false
+}
+
+// Matrix shape behind transparent aliases and distinct bindings:
+// dimensions and element travel with the row, so separately built
+// identical shapes compare equal structurally while renderers
+// always spell them structurally, never nominally. Reference
+// matrix checking is transparent to distinct wrappers: operators,
+// indexing, and assignment all see through them.
+@(private="package", require_results)
+matrix_shape :: proc(artifact: Artifact, id: Type_ID) -> (rows, cols: u64, elem: Type_ID, ok: bool) {
+	canonical, canonical_error := type_identity(artifact, id)
+	if canonical_error != .None || canonical == 0 {
+		return 0, 0, 0, false
+	}
+	current := canonical
+	for _ in 0..=8 {
+		info, info_error := type_info(artifact, current)
+		if info_error != .None {
+			return 0, 0, 0, false
+		}
+		if info.kind == .Distinct || info.kind == .Alias {
+			if info.elem_a == 0 {
+				return 0, 0, 0, false
+			}
+			current = info.elem_a
+			continue
+		}
+		if info.kind != .Matrix {
+			return 0, 0, 0, false
+		}
+		return info.rows, info.cols, info.elem_a, true
+	}
+	return 0, 0, 0, false
+}
+
+// Structural equality of two matrix shapes through distinct
+// wrappers: row and column counts match while elements compare
+// by type identity. Anything unreadable answers false without
+// findings so callers keep their own path.
+@(private="package", require_results)
+matrix_shapes_equal :: proc(artifact: Artifact, a, b: Type_ID) -> bool {
+	arows, acols, aelem, aok := matrix_shape(artifact, a)
+	if !aok {
+		return false
+	}
+	brows, bcols, belem, bok := matrix_shape(artifact, b)
+	if !bok {
+		return false
+	}
+	if arows != brows || acols != bcols {
+		return false
+	}
+	equal, equal_error := types_equal(artifact, aelem, belem)
+	if equal_error != .None {
+		return false
+	}
+	return equal
+}
+
+// Whether one untyped integer/float side converts toward one
+// matrix element type: float elements take every numeric text
+// while integer elements check width and wholeness. Anything
+// else stays for the generic conversion path, which reports
+// the reference convert shape with the matrix goal.
+@(private="package", require_results)
+matrix_scalar_fits :: proc(artifact: Artifact, elem: Type_ID, side: Side, description: target.Description, scratch: mem.Allocator) -> bool {
+	if side.type != 0 {
+		return false
+	}
+	if side.class != .Untyped_Int && side.class != .Untyped_Float {
+		return false
+	}
+	if !side.has_text || len(side.text) == 0 {
+		return false
+	}
+	elem_canonical, elem_error := type_identity(artifact, elem)
+	if elem_error != .None || elem_canonical == 0 {
+		return false
+	}
+	current := elem_canonical
+	for _ in 0..=8 {
+		elem_info, info_error := type_info(artifact, current)
+		if info_error != .None {
+			return false
+		}
+		if elem_info.kind == .Distinct || elem_info.kind == .Alias {
+			if elem_info.elem_a == 0 {
+				return false
+			}
+			current = elem_info.elem_a
+			continue
+		}
+		if elem_info.kind == .Float {
+			return true
+		}
+		if elem_info.kind != .Integer {
+			return false
+		}
+		width, width_error := integer_width(elem_info, description)
+		if width_error != .None {
+			return false
+		}
+		text := side.text
+		if side.class == .Untyped_Float {
+			if !is_rational_text(text) {
+				return false
+			}
+			whole := true
+			for i in 0..<len(text) {
+				if text[i] == '/' {
+					whole = false
+					break
+				}
+			}
+			if !whole {
+				paired, paired_ok := const_unit_pair(text, scratch)
+				if !paired_ok {
+					return false
+				}
+				text = paired
+			}
+			if !is_rational_text(text) {
+				slash := -1
+				for i in 0..<len(text) {
+					if text[i] == '/' {
+						slash = i
+						break
+					}
+				}
+				if slash < 0 {
+					return false
+				}
+				if text[slash + 1:] != "1" {
+					return false
+				}
+				text = text[:slash]
+			}
+		}
+		_, fit_error := const_to_integer(text, elem_info.signed, width, description, scratch)
+		return fit_error == .None
+	}
+	return false
+}
+
+// Element-wise operand kind: fixed matrices and arrays take
+// element-wise operators while every other type keeps the
+// generic path.
+Elementwise_Kind :: enum {
+	None,
+	Matrix,
+	Array,
+}
+
+// Answers one side's element-wise shape: matrix dimensions or
+// array length with the element type. Distinct wrappers unwrap
+// for matrices (reference matrix checking is transparent to
+// them) while arrays keep nominal identity.
+@(private="package", require_results)
+elementwise_shape :: proc(artifact: Artifact, id: Type_ID) -> (kind: Elementwise_Kind, rows, cols: u64, elem: Type_ID) {
+	if id == 0 {
+		return .None, 0, 0, 0
+	}
+	mrows, mcols, melem, mok := matrix_shape(artifact, id)
+	if mok {
+		return .Matrix, mrows, mcols, melem
+	}
+	count, element, aok := array_shape(artifact, id)
+	if aok {
+		return .Array, count, 1, element
+	}
+	return .None, 0, 0, 0
+}
+
+// Whether two element-wise shapes take an operator together:
+// matrices compare structurally through distinct wrappers
+// while arrays keep nominal identity.
+@(private="package", require_results)
+elementwise_equal :: proc(artifact: Artifact, lkind: Elementwise_Kind, lrows, lcols: u64, lelem: Type_ID, rkind: Elementwise_Kind, rrows, rcols: u64, relem: Type_ID, lhs, rhs: Type_ID) -> bool {
+	if lkind != rkind {
+		return false
+	}
+	if lkind == .Matrix {
+		return matrix_shapes_equal(artifact, lhs, rhs)
+	}
+	if lkind == .Array {
+		if lrows != rrows {
+			return false
+		}
+		equal, equal_error := types_equal(artifact, lhs, rhs)
+		if equal_error != .None {
+			return false
+		}
+		return equal
+	}
+	return false
+}
+
+// Element-wise binary operations over matrix and fixed-array
+// sides. Division and remainder never apply to matrices, even
+// with scalars; arrays take every arithmetic operator. Addition,
+// subtraction, and multiplication take same-shape operands
+// (matrix multiplication additionally takes inner-dimension
+// matches answering the outer shape) and untyped numeric
+// scalars that convert toward the element type; bitwise
+// operators additionally require integer elements. Equality
+// takes the same pairs and answers the boolean type while
+// ordered matrix comparisons take the ordered shape; any other
+// typed pairing mismatches (matrix pairings with the matrix
+// shape, array pairings in the caller's style). Anything
+// without an element-wise side stays for the generic path.
+@(private="package", require_results)
+unify_matrix :: proc(artifact: Artifact, op: Binary_Op, mismatch: Mismatch_Style, lhs, rhs: Side, span, whole_span: source.Span, lhs_spelling, rhs_spelling: string, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (done: bool, domain: Domain, ok: bool) {
+	lkind, lrows, lcols, lelem := elementwise_shape(artifact, lhs.type)
+	rkind, rrows, rcols, relem := elementwise_shape(artifact, rhs.type)
+	if lkind == .None && rkind == .None {
+		return false, {}, false
+	}
+	has_matrix := lkind == .Matrix || rkind == .Matrix
+	// Division and remainder never apply to matrices.
+	if (op == .Quo || op == .Rem) && has_matrix {
+		point := source.Span{span.file, span.start, span.start}
+		emit_matrix_operator(state, point, op_text(op))
+		return true, {}, false
+	}
+	// Ordered comparisons never apply to matrices: identical
+	// shapes take the ordered shape while wider pairings take
+	// the compare mismatch. Arrays keep the generic path.
+	if has_matrix && (op == .Lt || op == .Le || op == .Gt || op == .Ge) {
+		if matrix_shapes_equal(artifact, lhs.type, rhs.type) {
+			emit_compare_unordered(state, whole_span, op, assign_source_name(artifact, lhs, description, scratch), assign_source_name(artifact, rhs, description, scratch))
+		} else {
+			emit_compare_mismatch(state, whole_span, assign_source_name(artifact, lhs, description, scratch), assign_source_name(artifact, rhs, description, scratch))
+		}
+		return true, {}, false
+	}
+	// Two element-wise sides check shapes: identical shapes
+	// take the operator while matrix multiplication with
+	// matching inner dimensions answers the outer shape.
+	// Matrices compare structurally through distinct wrappers;
+	// arrays keep nominal identity.
+	if lkind != .None && rkind != .None {
+		if elementwise_equal(artifact, lkind, lrows, lcols, lelem, rkind, rrows, rcols, relem, lhs.type, rhs.type) {
+			if op == .Bit_And || op == .Bit_Or || op == .Bit_Xor || op == .And_Not {
+				if !matrix_integer_elem(artifact, lelem) {
+					point := source.Span{span.file, span.start, span.start}
+					emit_matrix_integers(state, point, op_text(op))
+					return true, {}, false
+				}
+			}
+			if mismatch == .Compare {
+				return true, Domain{type = lhs.type}, true
+			}
+			return true, Domain{type = lhs.type}, true
+		}
+		// Matrix multiplication with matching inner dimensions
+		// answers the outer shape when the elements agree.
+		if lkind == .Matrix && rkind == .Matrix && op == .Mul && lcols == rrows {
+			equal_elem, elem_error := types_equal(artifact, lelem, relem)
+			if elem_error != .None {
+				return true, {}, false
+			}
+			if equal_elem {
+				minted, mint_error := artifact_matrix(artifact, lelem, lrows, rcols)
+				if mint_error != .None || minted == 0 {
+					return true, {}, false
+				}
+				return true, Domain{type = minted}, true
+			}
+		}
+		if mismatch == .Compare {
+			emit_compare_mismatch(state, whole_span, assign_source_name(artifact, lhs, description, scratch), assign_source_name(artifact, rhs, description, scratch))
+			return true, {}, false
+		}
+		if has_matrix {
+			emit_matrix_mismatch(state, span, lhs_spelling, op, assign_source_name(artifact, lhs, description, scratch), assign_source_name(artifact, rhs, description, scratch))
+			return true, {}, false
+		}
+		report_mismatch(state, mismatch, artifact, op, lhs, rhs, span, whole_span, span, lhs_spelling, rhs_spelling, description, scratch)
+		return true, {}, false
+	}
+	// One element-wise side with an untyped numeric scalar
+	// broadcasts when the scalar converts toward the element
+	// type.
+	ew_side := lhs
+	ew_kind := lkind
+	ew_elem := lelem
+	scalar := rhs
+	if rkind != .None {
+		ew_side = rhs
+		ew_kind = rkind
+		ew_elem = relem
+		scalar = lhs
+	}
+	_ = ew_kind
+	if scalar.type == 0 && (scalar.class == .Untyped_Int || scalar.class == .Untyped_Float) && matrix_scalar_fits(artifact, ew_elem, scalar, description, scratch) {
+		if op == .Bit_And || op == .Bit_Or || op == .Bit_Xor || op == .And_Not {
+			if !matrix_integer_elem(artifact, ew_elem) {
+				point := source.Span{span.file, span.start, span.start}
+				emit_matrix_integers(state, point, op_text(op))
+				return true, {}, false
+			}
+		}
+		if mismatch == .Compare {
+			return true, Domain{type = ew_side.type}, true
+		}
+		return true, Domain{type = ew_side.type}, true
+	}
+	// One element-wise side with any other typed side mismatches:
+	// matrix pairings take the matrix shape naming the left
+	// spelling while array pairings keep the caller's style.
+	if scalar.type != 0 {
+		if mismatch == .Compare {
+			emit_compare_mismatch(state, whole_span, assign_source_name(artifact, lhs, description, scratch), assign_source_name(artifact, rhs, description, scratch))
+			return true, {}, false
+		}
+		if has_matrix {
+			emit_matrix_mismatch(state, span, lhs_spelling, op, assign_source_name(artifact, lhs, description, scratch), assign_source_name(artifact, rhs, description, scratch))
+			return true, {}, false
+		}
+		report_mismatch(state, mismatch, artifact, op, lhs, rhs, span, whole_span, span, lhs_spelling, rhs_spelling, description, scratch)
+		return true, {}, false
+	}
+	return false, {}, false
+}
+
+// Whether one matrix element type is an integer, seeing
+// through transparent aliases and distinct bindings.
+@(private="package", require_results)
+matrix_integer_elem :: proc(artifact: Artifact, elem: Type_ID) -> bool {
+	canonical, canonical_error := type_identity(artifact, elem)
+	if canonical_error != .None || canonical == 0 {
+		return false
+	}
+	current := canonical
+	for _ in 0..=8 {
+		info, info_error := type_info(artifact, current)
+		if info_error != .None {
+			return false
+		}
+		if info.kind == .Distinct || info.kind == .Alias {
+			if info.elem_a == 0 {
+				return false
+			}
+			current = info.elem_a
+			continue
+		}
+		return info.kind == .Integer
+	}
+	return false
+}
+
+// SEM009 emitters: matrix operator violations.
+@(private="package")
+emit_matrix_mismatch :: proc(state: ^name_check_state, span: source.Span, lhs_spelling: string, op: Binary_Op, lhs_name, rhs_name: string) {
+	message, message_ok := compose_matrix_mismatch(state, lhs_spelling, op_text(op), lhs_name, rhs_name)
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	point := source.Span{span.file, span.start, span.start}
+	append_message(state, diagnostic.Message{"SEM009", .Error, point, message, nil, nil, "Convert one side to the other's type explicitly."})
+}
+
+@(private="package", require_results)
+compose_matrix_mismatch :: proc(state: ^name_check_state, lhs_spelling, symbol, lhs_name, rhs_name: string) -> (string, bool) {
+	before := "Mismatched types in binary matrix expression '"
+	middle := "' for operator '"
+	between := "' : '"
+	and := "' vs '"
+	after := "'"
+	need := len(before) + len(lhs_spelling) + len(middle) + len(symbol) + len(between) + len(lhs_name) + len(and) + len(rhs_name) + len(after)
+	if state.text_used + need > len(state.text) {
+		return "", false
+	}
+	at := state.text_used
+	copy(state.text[at:], before)
+	at += len(before)
+	copy(state.text[at:], lhs_spelling)
+	at += len(lhs_spelling)
+	copy(state.text[at:], middle)
+	at += len(middle)
+	copy(state.text[at:], symbol)
+	at += len(symbol)
+	copy(state.text[at:], between)
+	at += len(between)
+	copy(state.text[at:], lhs_name)
+	at += len(lhs_name)
+	copy(state.text[at:], and)
+	at += len(and)
+	copy(state.text[at:], rhs_name)
+	at += len(rhs_name)
+	copy(state.text[at:], after)
+	at += len(after)
+	state.text_used = at
+	return string(state.text[at - need:at]), true
+}
+
+@(private="package")
+emit_matrix_operator :: proc(state: ^name_check_state, point: source.Span, symbol: string) {
+	message, message_ok := compose_message(state, "Operator '", symbol, "' is not allowed with matrix types")
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM009", .Error, point, message, nil, nil, "Use matrix addition, subtraction, or multiplication."})
+}
+
+@(private="package")
+emit_matrix_integers :: proc(state: ^name_check_state, point: source.Span, symbol: string) {
+	message, message_ok := compose_message(state, "Operator '", symbol, "' is only allowed with integers, booleans, or bit sets")
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	append_message(state, diagnostic.Message{"SEM009", .Error, point, message, nil, nil, "Use an integer matrix."})
+}
+
 // Aggregate and nominal operands: an untyped side converts toward
 // the typed goal naming its declared spelling at the converting
 // span, same-typed pairs fold equality and take the operator's
@@ -581,6 +1137,12 @@ untyped_name :: proc "contextless" (side: Side) -> string {
 // legacy undefined.
 @(private="package", require_results)
 unify_other :: proc(artifact: Artifact, op: Binary_Op, mismatch: Mismatch_Style, lhs, rhs: Side, span, whole_span, lhs_span, rhs_span: source.Span, lhs_spelling, rhs_spelling: string, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (Domain, bool) {
+	// Matrix operands check through the matrix entry before the
+	// generic aggregate path: operators, scalar broadcast, and
+	// shape mismatches take the reference matrix shapes.
+	if done, domain, ok := unify_matrix(artifact, op, mismatch, lhs, rhs, span, whole_span, lhs_spelling, rhs_spelling, description, scratch, state); done {
+		return domain, ok
+	}
 	typed := lhs
 	untyped := rhs
 	untyped_spelling := rhs_spelling
@@ -641,11 +1203,16 @@ unify_other :: proc(artifact: Artifact, op: Binary_Op, mismatch: Mismatch_Style,
 	}
 	if lhs.type != 0 && rhs.type != 0 && lhs.class == .Other && rhs.class == .Other {
 		equal, equal_error := types_equal(artifact, lhs.type, rhs.type)
+		if equal_error == .None && !equal {
+			// Identical anonymous structs compare structurally
+			// while every other pairing keeps nominal identity.
+			equal = anon_structs_equal(artifact, lhs.type, rhs.type, scratch)
+		}
 		if equal_error == .None && equal {
 			if op == .Eq || op == .Ne {
 				return Domain{type = lhs.type}, true
 			}
-			if op == .Add {
+			if op == .Add || op == .Sub || op == .Mul || op == .Quo || op == .Rem {
 				emit_numeric_only(state, span, op)
 				return {}, false
 			}
@@ -665,6 +1232,19 @@ unify_other :: proc(artifact: Artifact, op: Binary_Op, mismatch: Mismatch_Style,
 // Enum unification: both sides the same enum stay in it; untyped
 // values convert toward the named goal and typed outsiders
 // mismatch in the caller's style.
+@(private="package", require_results)
+// Whether one canonical constant text is zero: integer texts
+// compare literally while rationals test the numerator (zero takes
+// the unit denominator by construction).
+zero_constant_text :: proc "contextless" (text: string) -> bool {
+	for i in 0..<len(text) {
+		if text[i] == '/' {
+			return text[:i] == "0"
+		}
+	}
+	return text == "0"
+}
+
 @(private="package", require_results)
 unify_enum :: proc(artifact: Artifact, op: Binary_Op, mismatch: Mismatch_Style, lhs, rhs: Side, span, whole_span, lhs_span, rhs_span: source.Span, lhs_spelling, rhs_spelling: string, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (Domain, bool) {
 	if lhs.class == .Enum && rhs.class == .Enum {
@@ -693,7 +1273,23 @@ unify_enum :: proc(artifact: Artifact, op: Binary_Op, mismatch: Mismatch_Style, 
 		if rhs.class == .Enum {
 			goal = rhs
 		}
-		emit_convert(state, bad_span, shown, assign_source_name(artifact, goal, description, scratch), untyped_name(bad))
+		head, head_ok := compose_convert(state, shown, assign_source_name(artifact, goal, description, scratch), untyped_name(bad))
+		if !head_ok {
+			state.exhausted = true
+			return {}, false
+		}
+		// A zero value converting to an enum suggests `nil`,
+		// matching the reference in binary and builtin position.
+		// Strings keep the plain shape: their texts are content,
+		// not values.
+		if (bad.class == .Untyped_Int || bad.class == .Untyped_Float) && bad.has_text && zero_constant_text(bad.text) {
+			head, head_ok = compose_message(state, head, " - Did you want 'nil'?", "")
+			if !head_ok {
+				state.exhausted = true
+				return {}, false
+			}
+		}
+		append_message(state, diagnostic.Message{"SEM009", .Error, bad_span, head, nil, nil, "Convert the value to the operand type explicitly."})
 		return {}, false
 	}
 	report_mismatch(state, mismatch, artifact, op, lhs, rhs, span, whole_span, lhs_span, lhs_spelling, rhs_spelling, description, scratch)
@@ -854,7 +1450,7 @@ assign_source_name :: proc(artifact: Artifact, side: Side, description: target.D
 				if nominal, nominal_ok := render_member_nominal(artifact, canonical, scratch); nominal_ok {
 					return nominal
 				}
-				if rendered, rendered_ok := render_proc_source(artifact, info, scratch); rendered_ok {
+				if rendered, rendered_ok := render_proc_source(artifact, info, description, scratch, 0); rendered_ok {
 					return rendered
 				}
 			}
@@ -873,7 +1469,7 @@ assign_source_name :: proc(artifact: Artifact, side: Side, description: target.D
 			}
 			if info_error == .None {
 				#partial switch info.kind {
-				case .Struct, .Enum, .Map, .Slice, .Distinct, .Union, .Any, .CString, .Typeid, .Raw_Pointer:
+				case .Struct, .Enum, .Map, .Slice, .Matrix, .Distinct, .Union, .Any, .CString, .Typeid, .Raw_Pointer:
 					if rendered, rendered_ok := render_member_type(artifact, canonical, description, scratch); rendered_ok {
 						return rendered
 					}
@@ -882,6 +1478,75 @@ assign_source_name :: proc(artifact: Artifact, side: Side, description: target.D
 		}
 	}
 	return domain_name(side)
+}
+
+// Renders one anonymous struct type in reference spelling:
+// `struct {` with declaration-order `name: type` fields joined
+// by commas, blank names as `_`, nested types rendered
+// structurally. Nominal structs never reach here; the caller
+// tries the nominal spelling first. Anything unreadable fails
+// closed with a diagnostic-only depth guard.
+@(private="package", require_results)
+render_member_struct :: proc(artifact: Artifact, info: Type_Info, description: target.Description, scratch: mem.Allocator, depth: int) -> (string, bool) {
+	if depth > 32 || info.kind != .Struct {
+		return "", false
+	}
+	data, data_error := artifact_data(artifact)
+	if data_error != .None {
+		return "", false
+	}
+	fields := make([dynamic]Render_Field, 0, 8, scratch)
+	if fields == nil {
+		return "", false
+	}
+	total := len("struct {") + len("}")
+	for symbol in data.symbols {
+		if symbol.scope != info.members || symbol.kind != .Variable {
+			continue
+		}
+		name := member_name(data, symbol)
+		if len(name) == 0 {
+			name = "_"
+		}
+		name_copy := make([]u8, len(name), scratch)
+		if name_copy == nil {
+			return "", false
+		}
+		copy(name_copy, name)
+		rendered, rendered_ok := render_member_depth(artifact, symbol.type, description, scratch, depth + 1)
+		if !rendered_ok {
+			return "", false
+		}
+		if len(fields) > 0 {
+			total += len(", ")
+		}
+		total += len(name_copy) + len(": ") + len(rendered)
+		if append(&fields, Render_Field{name = string(name_copy), type = rendered}) != 1 {
+			return "", false
+		}
+	}
+	out := make([]u8, total, scratch)
+	if out == nil {
+		return "", false
+	}
+	at := copy(out, "struct {")
+	for field, i in fields {
+		if i > 0 {
+			at += copy(out[at:], ", ")
+		}
+		at += copy(out[at:], field.name)
+		at += copy(out[at:], ": ")
+		at += copy(out[at:], field.type)
+	}
+	at += copy(out[at:], "}")
+	return string(out[:at]), true
+}
+
+// One rendered struct field for the structural struct spelling.
+@(private="package")
+Render_Field :: struct {
+	name: string,
+	type: string,
 }
 
 // Renders one array type in reference spelling: `[<count>]<element>`
@@ -943,7 +1608,7 @@ render_array_element :: proc(artifact: Artifact, id: Type_ID, scratch: mem.Alloc
 		return name, true
 	case .Boolean, .Integer, .Float, .String:
 		return proc_source_element(artifact, canonical)
-	case .Invalid, .Void, .Alias, .Distinct, .Pointer, .Multi_Pointer, .Slice, .Map, .Struct, .Union, .Enum, .Bit_Set, .Proc, .Any, .CString, .Typeid, .Raw_Pointer:
+	case .Invalid, .Void, .Alias, .Distinct, .Pointer, .Multi_Pointer, .Slice, .Map, .Matrix, .Struct, .Union, .Enum, .Bit_Set, .Proc, .Any, .CString, .Typeid, .Raw_Pointer:
 		return "", false
 	}
 	return "", false
@@ -1099,7 +1764,7 @@ side_is_proc_value :: proc(artifact: Artifact, side: Side) -> bool {
 // stays omitted per reference probes; other conventions render
 // verbatim with their stored quoting stripped.
 @(private="package", require_results)
-render_proc_source :: proc(artifact: Artifact, info: Type_Info, scratch: mem.Allocator) -> (string, bool) {
+render_proc_source :: proc(artifact: Artifact, info: Type_Info, description: target.Description, scratch: mem.Allocator, depth: int) -> (string, bool) {
 	params: [32]Type_ID
 	param_count, param_ok := proc_source_members(artifact, info.params, params[:])
 	if !param_ok {
@@ -1112,7 +1777,7 @@ render_proc_source :: proc(artifact: Artifact, info: Type_Info, scratch: mem.All
 	}
 	param_names: [32]string
 	for i in 0..<param_count {
-		name, name_ok := proc_source_element(artifact, params[i])
+		name, name_ok := proc_source_param(artifact, params[i], description, scratch, depth + 1)
 		if !name_ok {
 			return "", false
 		}
@@ -1120,7 +1785,7 @@ render_proc_source :: proc(artifact: Artifact, info: Type_Info, scratch: mem.All
 	}
 	result_names: [32]string
 	for i in 0..<result_count {
-		name, name_ok := proc_source_element(artifact, results[i])
+		name, name_ok := proc_source_param(artifact, results[i], description, scratch, depth + 1)
 		if !name_ok {
 			return "", false
 		}
@@ -1379,7 +2044,7 @@ render_deref_type :: proc(artifact: Artifact, id: Type_ID, description: target.D
 			return named, true
 		}
 	case .Proc:
-		if rendered, rendered_ok := render_proc_source(artifact, info, scratch); rendered_ok {
+		if rendered, rendered_ok := render_proc_source(artifact, info, description, scratch, 0); rendered_ok {
 			return rendered, true
 		}
 		return "", false
@@ -1523,9 +2188,42 @@ render_member_depth :: proc(artifact: Artifact, id: Type_ID, description: target
 		at += copy(out[at:], "]")
 		at += copy(out[at:], value)
 		return string(out[:at]), true
+	case .Matrix:
+		row_digits: [24]u8
+		row_text := render_u64(info.rows, row_digits[:])
+		if len(row_text) == 0 {
+			return "", false
+		}
+		col_digits: [24]u8
+		col_text := render_u64(info.cols, col_digits[:])
+		if len(col_text) == 0 {
+			return "", false
+		}
+		element, element_ok := render_member_depth(artifact, info.elem_a, description, scratch, depth + 1)
+		if !element_ok {
+			return "", false
+		}
+		out := make([]u8, len("matrix[, ]") + len(row_text) + len(col_text) + len(element), scratch)
+		if out == nil {
+			return "", false
+		}
+		at := copy(out, "matrix[")
+		at += copy(out[at:], row_text)
+		at += copy(out[at:], ", ")
+		at += copy(out[at:], col_text)
+		at += copy(out[at:], "]")
+		at += copy(out[at:], element)
+		return string(out[:at]), true
 	case .Struct, .Distinct, .Enum, .Proc:
-		if nominal, nominal_ok := render_member_nominal(artifact, canonical, scratch); nominal_ok { return nominal, true }
-		if info.kind == .Proc { return render_proc_source(artifact, info, scratch) }
+		if nominal, nominal_ok := render_member_nominal(artifact, canonical, scratch); nominal_ok {
+			return nominal, true
+		}
+		if info.kind == .Struct {
+			return render_member_struct(artifact, info, description, scratch, depth)
+		}
+		if info.kind == .Proc {
+			return render_proc_source(artifact, info, description, scratch, depth + 1)
+		}
 		return "", false
 	case .Union:
 		return render_member_union(artifact, info, description, scratch, depth)
@@ -1547,11 +2245,11 @@ render_member_depth :: proc(artifact: Artifact, id: Type_ID, description: target
 // Transparent aliases formed from type-name references answer
 // their definition, so `A :: S` still renders `S` no matter which
 // declares first; blank names are skipped and anonymous
-// composites fail. Structural kinds never consult names, so an
+// composites fail. Structural kinds never consult names; an
 // alias of a builtin or a composite still renders structurally.
 // When every candidate is an alias, the first answers, preserving
 // the legacy shape. The name copies into scratch.
-@(private="package", require_results)
+@(require_results)
 render_member_nominal :: proc(artifact: Artifact, id: Type_ID, scratch: mem.Allocator) -> (string, bool) {
 	data, data_error := artifact_data(artifact)
 	if data_error != .None {
@@ -1692,10 +2390,22 @@ proc_source_element :: proc(artifact: Artifact, id: Type_ID) -> (string, bool) {
 		return "", false
 	case .String:
 		return "string", true
-	case .Invalid, .Void, .Alias, .Distinct, .Pointer, .Multi_Pointer, .Slice, .Array, .Map, .Struct, .Union, .Enum, .Bit_Set, .Proc, .Poly, .Any, .CString, .Typeid, .Raw_Pointer:
+	case .Invalid, .Void, .Alias, .Distinct, .Pointer, .Multi_Pointer, .Slice, .Array, .Map, .Matrix, .Struct, .Union, .Enum, .Bit_Set, .Proc, .Poly, .Any, .CString, .Typeid, .Raw_Pointer:
 		return "", false
 	}
 	return "", false
+}
+
+// Renders one procedure parameter or result for signature
+// spellings: scalars spell directly while every composite
+// renders structurally, so `^int`, arrays, and nested
+// procedures name fully. Anything unreadable fails closed.
+@(private="package", require_results)
+proc_source_param :: proc(artifact: Artifact, id: Type_ID, description: target.Description, scratch: mem.Allocator, depth: int) -> (string, bool) {
+	if named, named_ok := proc_source_element(artifact, id); named_ok {
+		return named, true
+	}
+	return render_member_depth(artifact, id, description, scratch, depth)
 }
 
 // Renders one procedure type's normalized calling head: `proc`,
@@ -2497,9 +3207,73 @@ check_shift_range :: proc(side: Side, count_span: source.Span, spelling: string,
 // same-typed bit sets, and bools. Untyped negatives fold with
 // infinite two's-complement semantics; typed results range-check
 // against their width.
+// Whether one classified side is a matrix value.
+@(private="package", require_results)
+is_matrix_side :: proc(artifact: Artifact, side: Side) -> bool {
+	if side.type == 0 {
+		return false
+	}
+	_, _, _, ok := matrix_shape(artifact, side.type)
+	return ok
+}
+
+// Whether one type is a fixed array through transparent aliases
+// and distinct bindings. Dynamic arrays, slices, and other
+// composites stay with the generic path, matching nominal
+// array conversion.
+@(private="package", require_results)
+array_shape :: proc(artifact: Artifact, id: Type_ID) -> (count: u64, elem: Type_ID, ok: bool) {
+	canonical, canonical_error := type_identity(artifact, id)
+	if canonical_error != .None || canonical == 0 {
+		return 0, 0, false
+	}
+	current := canonical
+	for _ in 0..=8 {
+		info, info_error := type_info(artifact, current)
+		if info_error != .None {
+			return 0, 0, false
+		}
+		if info.kind == .Distinct || info.kind == .Alias {
+			if info.elem_a == 0 {
+				return 0, 0, false
+			}
+			current = info.elem_a
+			continue
+		}
+		if info.kind != .Array {
+			return 0, 0, false
+		}
+		return info.count, info.elem_a, true
+	}
+	return 0, 0, false
+}
+
+// Whether one classified side is a fixed array value.
+@(private="package", require_results)
+is_array_side :: proc(artifact: Artifact, side: Side) -> bool {
+	if side.type == 0 {
+		return false
+	}
+	_, _, ok := array_shape(artifact, side.type)
+	return ok
+}
+
 @(private="package", require_results)
 check_bitwise :: proc(artifact: Artifact, op: Binary_Op, left_input, right_input: Side, span, lhs_span, rhs_span: source.Span, lhs_spelling, rhs_spelling: string, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (Operand, int, Error) {
 	lhs, rhs := left_input, right_input
+	// Element-wise operands check through numeric unification,
+	// where the element-wise entry owns shapes and domain
+	// errors.
+	if is_matrix_side(artifact, lhs) || is_matrix_side(artifact, rhs) || is_array_side(artifact, lhs) || is_array_side(artifact, rhs) {
+		domain, unified := unify_numeric(artifact, op, .Binary, lhs, rhs, span, span, lhs_span, rhs_span, lhs_spelling, rhs_spelling, description, scratch, state)
+		if !unified {
+			return {}, drained(state)
+		}
+		if domain.type == 0 {
+			return {}, drained(state)
+		}
+		return Operand{type = domain.type}, drained(state)
+	}
 	// Distinct scalar types keep their identity while using their base domain.
 	for side in ([?]^Side{&lhs, &rhs}) {
 		if side.type == 0 {
@@ -3710,17 +4484,40 @@ fold_float_compare :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, do
 // Unary plus is the identity over numerics, preserving type and value.
 // Identity reuses the source constant: the type never changes. Bit sets
 // take the reference spelling shape instead of the defined shape.
+// Distinct bindings check through their numeric base; anything else
+// non-numeric names the written operand at the operator point.
 @(private="package", require_results)
 check_unary_pos :: proc(artifact: Artifact, side: Side, span: source.Span, spelling: string, scratch: mem.Allocator, state: ^name_check_state) -> (Operand, int, Error) {
-	_ = artifact
 	_ = scratch
+	if _, _, _, ok := matrix_shape(artifact, side.type); ok {
+		return Operand{type = side.type}, drained(state)
+	}
+	if _, _, ok := array_shape(artifact, side.type); ok {
+		return Operand{type = side.type}, drained(state)
+	}
+	// Distinct bindings check through their numeric or enum base
+	// when the operand carries no constant: the type answers
+	// directly exactly like the unwrapped domain.
+	if side.class == .Other && side.constant == 0 && !side.has_text && !side.has_fp {
+		if unwrapped, unwrapped_ok := unwrap_distinct(artifact, side.type); unwrapped_ok {
+			if unwrapped_info, unwrapped_error := type_info(artifact, unwrapped); unwrapped_error == .None {
+				#partial switch unwrapped_info.kind {
+				case .Integer, .Float, .Enum:
+					return Operand{type = side.type}, drained(state)
+				}
+			}
+		}
+	}
 	switch side.class {
 	case .Untyped_Int, .Untyped_Float, .Integer, .Float, .Enum:
 		return Operand{type = side.type, constant = side.constant}, drained(state)
 	case .Bit_Set:
 		emit_unary_bit_set(state, span, "+", spelling)
 		return {}, drained(state)
-	case .Untyped_Bool, .Bool, .Untyped_String, .String, .Other, .Invalid, .Untyped_Nil:
+	case .Untyped_Bool, .Bool, .Untyped_String, .String, .Other:
+		emit_unary_not_allowed(state, span, "+", spelling)
+		return {}, drained(state)
+	case .Invalid, .Untyped_Nil:
 		emit_unary_defined(state, span, "+", "numeric expressions")
 		return {}, drained(state)
 	}
@@ -3733,6 +4530,25 @@ check_unary_pos :: proc(artifact: Artifact, side: Side, span: source.Span, spell
 // spelling shape instead of the defined shape.
 @(private="package", require_results)
 check_unary_neg :: proc(artifact: Artifact, side: Side, span: source.Span, spelling: string, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (Operand, int, Error) {
+	if _, _, _, ok := matrix_shape(artifact, side.type); ok {
+		return Operand{type = side.type}, drained(state)
+	}
+	if _, _, ok := array_shape(artifact, side.type); ok {
+		return Operand{type = side.type}, drained(state)
+	}
+	// Distinct bindings check through their numeric or enum base
+	// when the operand carries no constant: the type answers
+	// directly exactly like the unwrapped domain.
+	if side.class == .Other && side.constant == 0 && !side.has_text && !side.has_fp {
+		if unwrapped, unwrapped_ok := unwrap_distinct(artifact, side.type); unwrapped_ok {
+			if unwrapped_info, unwrapped_error := type_info(artifact, unwrapped); unwrapped_error == .None {
+				#partial switch unwrapped_info.kind {
+				case .Integer, .Float, .Enum:
+					return Operand{type = side.type}, drained(state)
+				}
+			}
+		}
+	}
 	switch side.class {
 	case .Untyped_Int, .Untyped_Float:
 		if !side.has_text {
@@ -3827,7 +4643,10 @@ check_unary_neg :: proc(artifact: Artifact, side: Side, span: source.Span, spell
 	case .Bit_Set:
 		emit_unary_bit_set(state, span, "-", spelling)
 		return {}, drained(state)
-	case .Untyped_Bool, .Bool, .Untyped_String, .String, .Other, .Invalid, .Untyped_Nil:
+	case .Untyped_Bool, .Bool, .Untyped_String, .String, .Other:
+		emit_unary_not_allowed(state, span, "-", spelling)
+		return {}, drained(state)
+	case .Invalid, .Untyped_Nil:
 		emit_unary_defined(state, span, "-", "numeric expressions")
 		return {}, drained(state)
 	}
@@ -3929,6 +4748,16 @@ check_unary_complement :: proc(artifact: Artifact, side: Side, span: source.Span
 	case .Bit_Set:
 		return Operand{type = side.type}, drained(state)
 	case .Enum, .Untyped_Bool, .Float, .String, .Other, .Invalid:
+		if _, _, elem, ok := matrix_shape(artifact, side.type); ok {
+			if matrix_integer_elem(artifact, elem) {
+				return Operand{type = side.type}, drained(state)
+			}
+		}
+		if _, elem, ok := array_shape(artifact, side.type); ok {
+			if matrix_integer_elem(artifact, elem) {
+				return Operand{type = side.type}, drained(state)
+			}
+		}
 		emit_integers_bools_bitsets(state, span, "~")
 		return {}, drained(state)
 	}
@@ -4558,6 +5387,21 @@ emit_unary_bit_set :: proc(state: ^name_check_state, span: source.Span, symbol, 
 	append_message(state, diagnostic.Message{"SEM010", .Error, point, message, nil, nil, ""})
 }
 
+// Rejected signs over non-numeric operands: the reference names the
+// written operand spelling in the not-allowed shape at a point at
+// the operator, with no correction, for typed and untyped domains
+// alike.
+@(private="package")
+emit_unary_not_allowed :: proc(state: ^name_check_state, span: source.Span, symbol, spelling: string) {
+	message, message_ok := compose_unary_call_operand(state, symbol, spelling)
+	if !message_ok {
+		state.exhausted = true
+		return
+	}
+	point := source.Span{span.file, span.start, span.start}
+	append_message(state, diagnostic.Message{"SEM010", .Error, point, message, nil, nil, ""})
+}
+
 @(private="package", require_results)
 compose_unary_defined :: proc(state: ^name_check_state, symbol, kinds: string) -> (string, bool) {
 	before := "Operator '"
@@ -4695,6 +5539,23 @@ compare_inf :: proc "contextless" (op: Binary_Op, a_neg: bool, a_class: Float_Cl
 // with the integers-only diagnostic before unification.
 @(private="package", require_results)
 check_remainder :: proc(artifact: Artifact, lhs, rhs: Side, span, lhs_span, rhs_span: source.Span, lhs_spelling, rhs_spelling: string, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (Operand, int, Error) {
+	// Matrices never take `%`, even with scalars; fixed arrays
+	// check through numeric unification instead.
+	if is_matrix_side(artifact, lhs) || is_matrix_side(artifact, rhs) {
+		point := source.Span{span.file, span.start, span.start}
+		emit_matrix_operator(state, point, "%")
+		return {}, drained(state)
+	}
+	if is_array_side(artifact, lhs) || is_array_side(artifact, rhs) {
+		domain, unified := unify_numeric(artifact, .Rem, .Binary, lhs, rhs, span, span, lhs_span, rhs_span, lhs_spelling, rhs_spelling, description, scratch, state)
+		if !unified {
+			return {}, drained(state)
+		}
+		if domain.type == 0 {
+			return {}, drained(state)
+		}
+		return Operand{type = domain.type}, drained(state)
+	}
 	if !is_integer_side(lhs) || !is_integer_side(rhs) {
 		if (is_bool_side(lhs) || is_string_side(lhs)) && (is_bool_side(rhs) || is_string_side(rhs)) {
 			emit_integers_only(state, span, "%")

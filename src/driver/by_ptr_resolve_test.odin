@@ -12,7 +12,7 @@ resolved_proc_retains_by_ptr_parameter_policy :: proc(t: ^testing.T) {
 	scope: semantic.Scope_ID
 	defer semantic.destroy_artifact(&artifact)
 	if !make_resolve_artifact(t, &artifact, &scope) { return }
-	resolved, err := resolve_type(artifact, scope, fixture.snapshot, fixture.nodes, fixture.root, default_check_description(), context.allocator)
+	resolved, err := resolve_type(artifact, scope, fixture.snapshot, fixture.nodes, fixture.root, default_check_description(), context.allocator, nil)
 	if !testing.expect_value(t, err, Resolve_Error.None) { return }
 	info, info_err := semantic.type_info(artifact, resolved.pattern)
 	if !testing.expect_value(t, info_err, semantic.Error.None) { return }

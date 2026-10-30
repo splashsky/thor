@@ -162,6 +162,37 @@ composites_compare_by_structure :: proc(t: ^testing.T) {
 }
 
 @(test)
+matrices_compare_by_shape_and_render_structurally :: proc(t: ^testing.T) {
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	float, _ := artifact_float(artifact, 32)
+	integer := type_integer(t, artifact)
+	first, first_error := artifact_matrix(artifact, float, 2, 2)
+	testing.expect_value(t, first_error, Error.None)
+	second, _ := artifact_matrix(artifact, float, 2, 2)
+	third, _ := artifact_matrix(artifact, float, 2, 3)
+	fourth, _ := artifact_matrix(artifact, integer, 2, 2)
+	if first == 0 || second == 0 || third == 0 || fourth == 0 {
+		return
+	}
+	same, _ := types_equal(artifact, first, second)
+	testing.expect(t, same, "identical matrix shapes compare equal")
+	columned, _ := types_equal(artifact, first, third)
+	testing.expect(t, !columned, "column counts participate in identity")
+	elemed, _ := types_equal(artifact, first, fourth)
+	testing.expect(t, !elemed, "element types participate in identity")
+	cross, _ := types_equal(artifact, first, integer)
+	testing.expect(t, !cross, "matrices never equal their element type")
+	_, dangling := artifact_matrix(artifact, 99, 2, 2)
+	testing.expect_value(t, dangling, Error.Invalid_Type)
+	description := target.Description{pointer_bits = 64}
+	rendered, rendered_ok := render_member_type(artifact, first, description, context.allocator)
+	testing.expect(t, rendered_ok, "matrix member rendering must succeed")
+	testing.expect_value(t, rendered, "matrix[2, 2]f32")
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
 aggregates_reuse_member_scopes :: proc(t: ^testing.T) {
 	artifact, _ := create_artifact(context.allocator)
 	defer destroy_artifact(&artifact)

@@ -184,8 +184,10 @@ Branch bodies share one file-item rule with top-level items: value/import
 declarations keep their outline layouts, attributes attach through the existing
 wrapper, foreign forms stay whole regions, and nested selections recurse with
 an explicit depth bound of 512 levels before handing off as regions. Imports
-in branches carry `PAR137` at the import path; statements that cannot appear at file scope carry
-the shared `PAR117`; missing conditions and bodies carry `PAR138`/`PAR139`;
+in branches carry `PAR137` at the import path; file-placement violations carry
+the shared `PAR117` code with the reference's per-kind nouns at zero-width
+points (`return` at the operand position, assignments at the operator);
+missing conditions and bodies carry `PAR138`/`PAR139`;
 misplaced `do` bodies carry the shared `PAR059` line rule. Composite-literal
 conditions validate by trying each condition-level brace as the branch body in
 order and accepting only bodies followed by `else` or the selection end.
@@ -291,11 +293,17 @@ grammar does not apply those checks eagerly to inactive branches.
 'when' retains every condition, braced/'do' body, alternative and nested chain.
 Its branch bodies use ordinary statement layouts with foreign declaration roles,
 not the direct-item restriction. This preserves the reference distinction between
-direct items and conditional contents. File placement reports `PAR117` for 'if',
-'for', 'switch', 'return', 'defer', and ordinary bare blocks even in inactive
-branches. Those constructs inside procedure-level branches do not receive file
-findings. Break/continue/fallthrough and expressions retain separate checking
-obligations; they are not generically rejected by file placement. Branch selection
+direct items and conditional contents. File placement reports `PAR117` with the
+reference's per-kind nouns (`an if`, `a for`/`switch`/`return`/`defer`/`block`
+statement, `a simple` statement for assignments) at zero-width points:
+statement heads for 'if', 'for', 'switch', 'defer', and ordinary bare blocks
+even in inactive branches; the token after the keyword for `return`; the
+assignment operator for simple statements. A placement finding suppresses
+findings for statements nested inside it, so only the outermost violation
+reports. Those constructs inside procedure-level branches do not receive file
+findings. `do` keeps the shared wording, and break/continue/fallthrough and
+calls retain separate checking obligations; they are not generically rejected
+by file placement. Branch selection
 and semantic handling of non-declaration items require explicit foreign context.
 Required syntax checking cannot be inferred from selected branches or liveness.
 

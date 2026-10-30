@@ -123,9 +123,11 @@ Severity, location, and failure partitions match the reference in every
 probed case. Explicit-cast values still render canonically (a `7.9`
 literal arrives as `'79/10'`, and a negated literal loses its
 parentheses), non-constant values render as the bare word value, and
-type spellings fall back to `the operand type` outside builtins and
-nominals; conversion calls quote the written source value instead.
-Conversion tails are dropped throughout. NaN
+nominal sources render by name while pointers, arrays, structs, and
+procedure signatures render structurally (`^int`, `[4]f32`,
+`struct {x: int}`, `proc(^int) -> int`); only unrenderable goals keep
+the `the operand type` fallback. Conversion calls quote the written
+source value instead. Conversion tails are dropped throughout. NaN
 and infinities render as `NaN`, `Inf`, and `-Inf` in value slots.
 
 The structural type system cannot tell `uint` from `uintptr`, so
@@ -138,10 +140,10 @@ exactly.
 Typed float-bits constants that truncate toward an integer goal carry
 our exact decimal expansion in the note; the reference prints
 unrelated text there (probed on `H : f32 : 1e30`), so this shape stays
-a delta. Typed procedure, pointer, and other values as conversion
-arguments keep the operand-type domain; composite conversions
-(`[4]int(...)`), type values in argument position, and spread
-arguments keep their existing (unchecked or parser-level) shapes.
+a delta. Typed procedure values as conversion arguments render their
+signature; composite conversions (`[4]int(...)`), type values in
+argument position, and spread arguments keep their existing
+(unchecked or parser-level) shapes.
 
 ## Tests
 

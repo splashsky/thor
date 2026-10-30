@@ -286,6 +286,28 @@ file_when_chain_valid :: proc(state: ^Outline_State, start, bound: int) -> (File
 	}
 }
 
+// Returns the first depth-zero assignment operator in a file item, so
+// simple statements report at their operator like the reference. Calls
+// and stray tokens have no such operator and keep the shared finding.
+@(private="package", require_results)
+outline_assignment_point :: proc(state: ^Outline_State, start, end: int) -> (int, bool) {
+	depth := 0
+	for i := start; i < end; i += 1 {
+		#partial switch state.tokens[i].kind {
+		case .Open_Paren, .Open_Bracket, .Open_Brace:
+			depth += 1
+		case .Close_Paren, .Close_Bracket, .Close_Brace:
+			if depth > 0 {depth -= 1}
+		case .Assign, .Add_Assign, .Subtract_Assign, .Multiply_Assign, .Divide_Assign,
+		     .Remainder_Assign, .Modulo_Assign, .And_Assign, .Or_Assign, .Xor_Assign,
+		     .And_Not_Assign, .Shift_Left_Assign, .Shift_Right_Assign,
+		     .Logical_And_Assign, .Logical_Or_Assign:
+			if depth == 0 {return i, true}
+		}
+	}
+	return 0, false
+}
+
 @(private="package")
 outline_file_item :: proc(state: ^Outline_State, text: string, start, end: int, parent: syntax.Node_ID, branch: bool) {
 	kind := state.tokens[start].kind
@@ -332,7 +354,11 @@ outline_file_item :: proc(state: ^Outline_State, text: string, start, end: int, 
 		return
 	}
 	#partial switch kind {
-	case .Kw_If, .Kw_For, .Kw_Switch, .Kw_Return, .Kw_Defer, .Kw_Do, .Kw_Using, .Kw_Else, .Open_Brace:
+	case .Kw_If, .Kw_For, .Kw_Switch, .Kw_Return, .Kw_Defer, .Open_Brace:
+		message := file_placement_message(kind)
+		outline_point_message(state, start, "PAR117", message, "Put executable statements inside a procedure.")
+		_ = outline_node(state, .Region, parent, start, end)
+	case .Kw_Do, .Kw_Using, .Kw_Else:
 		outline_message(state, start, "PAR117", "This statement cannot appear at file scope.", "Put executable statements inside a procedure.")
 		_ = outline_node(state, .Region, parent, start, end)
 	case .Kw_Foreign, .Hash, .Close_Paren, .Close_Bracket, .Close_Brace, .Invalid:
@@ -342,8 +368,14 @@ outline_file_item :: proc(state: ^Outline_State, text: string, start, end: int, 
 		// expression statement or stray token: foreign forms and
 		// directive statements keep their discharge paths above,
 		// closers already reported while scanning, and lexer
-		// failures already failed the file.
-		outline_message(state, start, "PAR117", "This statement cannot appear at file scope.", "Put executable statements inside a procedure.")
+		// failures already failed the file. Assignments report as
+		// simple statements at their operator; calls and stray
+		// tokens keep the shared finding.
+		if point, found := outline_assignment_point(state, start, end); found {
+			outline_point_message(state, point, "PAR117", "Syntax Error: You cannot use a simple statement in the file scope", "Put executable statements inside a procedure.")
+		} else {
+			outline_message(state, start, "PAR117", "This statement cannot appear at file scope.", "Put executable statements inside a procedure.")
+		}
 		_ = outline_node(state, .Region, parent, start, end)
 	}
 }
