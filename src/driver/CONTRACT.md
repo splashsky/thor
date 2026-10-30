@@ -1120,6 +1120,9 @@ findings (negativity, array limits) answer the check state's
 regardless; matrix indices, slices, and other subscript shapes
 stay unchecked, and deferred or poisoned sides propagate without
 invoking the checker.
+File-scope constant declarations preserve a direct binary expression's invalid
+untyped nil-constant operand failure as an invalid declaration value. Ordinary
+variable and statement uses retain their existing expression behavior.
 Zero-count arrays indexed inside a generic body walk are `$N`
 placeholders whose bound no instantiation has fixed, so indexing
 answers the element type without bounds findings; ordinary walks

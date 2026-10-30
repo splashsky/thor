@@ -125,6 +125,7 @@ Check_Value :: struct {
 	structural_failure: bool,
 	structural_only: bool,
 	contains_value_failure: bool,
+	invalid_nil_operand: bool,
 	deferred:  bool,
 	is_nil:    bool,
 	ok:        bool,
@@ -1696,13 +1697,21 @@ check_apply_binary :: proc(state: ^Check_State, node: syntax.Node, id: syntax.No
 		return {ok = false}
 	}
 	if failed {
-		return Check_Value{spelling = spelling, poisoned = true, trailing_concat = check_trailing_concat(state, op, lhs, rhs, check_diagnostics), ok = true}
+		invalid_nil := (check_error == .Invalid_Value || check_error == .Invalid_Kind) && (check_untyped_nil_constant(state, lhs.operand) || check_untyped_nil_constant(state, rhs.operand))
+		return Check_Value{spelling = spelling, poisoned = true, invalid_nil_operand = invalid_nil, trailing_concat = check_trailing_concat(state, op, lhs, rhs, check_diagnostics), ok = true}
 	}
 	folded := ""
 	if result.constant != 0 {
 		folded = check_folded(state, result.constant)
 	}
 	return Check_Value{operand = result, spelling = spelling, folded = folded, ok = true}
+}
+
+@(private="package", require_results)
+check_untyped_nil_constant :: proc(state: ^Check_State, operand: semantic.Operand) -> bool {
+	if operand.type != 0 || operand.constant == 0 {return false}
+	info, err := semantic.constant_info(state.artifact, operand.constant)
+	return err == .None && info.kind == .Nil
 }
 
 @(private="package", require_results)
@@ -2802,7 +2811,8 @@ check_compare_nil :: proc(state: ^Check_State, op: semantic.Binary_Op, spelling:
 		return {ok = false}
 	}
 	if failed {
-		return Check_Value{spelling = spelling, poisoned = true, ok = true}
+		invalid_nil := (check_error == .Invalid_Value || check_error == .Invalid_Kind) && check_untyped_nil_constant(state, live)
+		return Check_Value{spelling = spelling, poisoned = true, invalid_nil_operand = invalid_nil, ok = true}
 	}
 	folded := ""
 	if result.constant != 0 {
@@ -4147,7 +4157,7 @@ check_one :: proc(state: ^Check_State, index: int) -> Check_Step {
 			}
 		}
 	}
-	if value.poisoned && len(value.invalid_text) == 0 {
+	if value.poisoned && len(value.invalid_text) == 0 && !(is_const && value.invalid_nil_operand) {
 		return .Checked
 	}
 	if !check_gate_call_value(state, &value, decl.value_span) {
@@ -4156,7 +4166,7 @@ check_one :: proc(state: ^Check_State, index: int) -> Check_Step {
 	if value.gated {
 		return .Checked
 	}
-	one := [1]semantic.Declare_Value{{span = decl.value_span, value = value.operand, spelling = value.spelling, folded = value.folded, name = value.name, poisoned = false, is_nil = value.is_nil, invalid_text = value.invalid_text, addressable = check_declare_addressable(state, state.active, root, value)}}
+	one := [1]semantic.Declare_Value{{span = decl.value_span, value = value.operand, spelling = value.spelling, folded = value.folded, name = value.name, poisoned = value.poisoned, is_nil = value.is_nil, invalid_text = value.invalid_text, addressable = check_declare_addressable(state, state.active, root, value)}}
 	found, declare_error := semantic.check_declare(state.artifact, names[:], declared, declared_spelling, one[:], false, is_const, decl.decl_span, state.description, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:], types[:])
 	if declare_error == .Exhausted {
 		state.error = .Capacity

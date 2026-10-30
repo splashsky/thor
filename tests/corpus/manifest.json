@@ -43119,6 +43119,59 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Parameter 'a' of type '[2]int' is missing in procedure call"
+    },
+    {
+      "id": "indexed_nil_bound_equal_reject",
+      "category": "expression_rejection",
+      "path": "cases/indexed_nil_bound_equal_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid declaration value 'B == nil'"
+    },
+    {
+      "id": "indexed_nil_bound_reverse_reject",
+      "category": "expression_rejection",
+      "path": "cases/indexed_nil_bound_reverse_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid declaration value 'nil == B'"
+    },
+    {
+      "id": "indexed_nil_bound_add_reject",
+      "category": "expression_rejection",
+      "path": "cases/indexed_nil_bound_add_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid declaration value 'B + 1'"
+    },
+    {
+      "id": "indexed_nil_bound_runtime_clean",
+      "category": "expressions",
+      "path": "cases/indexed_nil_bound_runtime_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "indexed_nil_bound_self_reject",
+      "category": "expression_rejection",
+      "path": "cases/indexed_nil_bound_self_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid declaration value 'B == B'"
+    },
+    {
+      "id": "indexed_nil_direct_compare_reject",
+      "category": "expression_rejection",
+      "path": "cases/indexed_nil_direct_compare_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'A[1] == nil' is not a compile-time known constant"
     }
   ]
 }
