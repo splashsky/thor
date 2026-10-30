@@ -67,9 +67,8 @@ Another exact-value case uses `A :: [2]^int{nil, nil}; B :: A[1]`.
 The reference rejects `C :: B == nil`, `C :: nil == B`, and `C :: B + 1`
 as invalid declaration values; direct binary declarations now match. Direct
 `C :: A[1] == nil` instead receives the nonconstant-value diagnostic. Ordinary
-variable and call uses of `B` are accepted. Nested uses remain distinct:
-`C :: (B == nil) == false` is rejected by the reference but accepted by the
-candidate, and a parenthesized direct comparison has a different error span.
+variable and call uses of `B` are accepted. Nested binary uses and outer
+parentheses preserve the reference's declaration span and error precedence.
 Untyped string comparisons with `any` arrays similarly reject as incomparable;
 numeric and boolean operands instead report conversion to `any`.
 The reference normalizes binary-expression spacing in these diagnostics (for

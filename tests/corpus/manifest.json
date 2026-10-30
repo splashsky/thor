@@ -43172,6 +43172,51 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "'A[1] == nil' is not a compile-time known constant"
+    },
+    {
+      "id": "indexed_nil_bound_paren_reject",
+      "category": "expression_rejection",
+      "path": "cases/indexed_nil_bound_paren_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid declaration value 'B == nil'"
+    },
+    {
+      "id": "indexed_nil_bound_nested_reject",
+      "category": "expression_rejection",
+      "path": "cases/indexed_nil_bound_nested_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid declaration value '(B == nil) == false'"
+    },
+    {
+      "id": "indexed_nil_bound_nested_reverse_reject",
+      "category": "expression_rejection",
+      "path": "cases/indexed_nil_bound_nested_reverse_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid declaration value 'false == (B == nil)'"
+    },
+    {
+      "id": "indexed_nil_bound_first_missing_reject",
+      "category": "expression_rejection",
+      "path": "cases/indexed_nil_bound_first_missing_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid declaration value '(B == nil) == Missing'"
+    },
+    {
+      "id": "indexed_nil_bound_last_missing_reject",
+      "category": "expression_rejection",
+      "path": "cases/indexed_nil_bound_last_missing_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Undeclared name: Missing"
     }
   ]
 }

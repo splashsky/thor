@@ -1654,7 +1654,8 @@ check_apply_binary :: proc(state: ^Check_State, node: syntax.Node, id: syntax.No
 		return check_propagate_gated(state, lhs, rhs, spelling)
 	}
 	if lhs.poisoned || rhs.poisoned {
-		return Check_Value{spelling = spelling, poisoned = true, ok = true}
+		invalid_nil := lhs.invalid_nil_operand || (!lhs.poisoned && rhs.invalid_nil_operand)
+		return Check_Value{spelling = spelling, poisoned = true, invalid_nil_operand = invalid_nil, ok = true}
 	}
 	if state.bool_type == 0 {
 		boolean, boolean_error := semantic.artifact_type(state.artifact, .Boolean)
@@ -4166,7 +4167,16 @@ check_one :: proc(state: ^Check_State, index: int) -> Check_Step {
 	if value.gated {
 		return .Checked
 	}
-	one := [1]semantic.Declare_Value{{span = decl.value_span, value = value.operand, spelling = value.spelling, folded = value.folded, name = value.name, poisoned = value.poisoned, is_nil = value.is_nil, invalid_text = value.invalid_text, addressable = check_declare_addressable(state, state.active, root, value)}}
+	value_span, value_spelling := decl.value_span, value.spelling
+	if is_const && value.invalid_nil_operand {
+		inner := offset_strip_parens(state, root)
+		if inner_node, inner_ok := check_at(state.active, inner); inner_ok {
+			if inner_text, text_ok := check_node_text(state, inner_node); text_ok {
+				value_span, value_spelling = inner_node.span, inner_text
+			}
+		}
+	}
+	one := [1]semantic.Declare_Value{{span = value_span, value = value.operand, spelling = value_spelling, folded = value.folded, name = value.name, poisoned = value.poisoned, is_nil = value.is_nil, invalid_text = value.invalid_text, addressable = check_declare_addressable(state, state.active, root, value)}}
 	found, declare_error := semantic.check_declare(state.artifact, names[:], declared, declared_spelling, one[:], false, is_const, decl.decl_span, state.description, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:], types[:])
 	if declare_error == .Exhausted {
 		state.error = .Capacity
