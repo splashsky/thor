@@ -41171,6 +41171,66 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Cannot compare expression. Operator '<' not defined between the types 'bool' and '[2]bool'."
+    },
+    {
+      "id": "array_numeric_typed_broadcast_clean",
+      "category": "expressions",
+      "path": "cases/array_numeric_typed_broadcast_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "array_numeric_nested_typed_broadcast_clean",
+      "category": "expressions",
+      "path": "cases/array_numeric_nested_typed_broadcast_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "array_float_typed_broadcast_clean",
+      "category": "expressions",
+      "path": "cases/array_float_typed_broadcast_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "array_float_typed_rem_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_float_typed_rem_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Operator '%' is only allowed with integers"
+    },
+    {
+      "id": "array_float_typed_bitwise_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_float_typed_bitwise_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Operator '&~' is only allowed with integers and bit sets"
+    },
+    {
+      "id": "array_numeric_typed_order_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_numeric_typed_order_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot compare expression. Operator '<' not defined between the types 'int' and '[2]int'."
+    },
+    {
+      "id": "array_numeric_typed_mismatch_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_numeric_typed_mismatch_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Mismatched types in binary expression 'a + v' : '[2]u8' vs 'int'"
     }
   ]
 }

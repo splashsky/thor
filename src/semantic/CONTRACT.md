@@ -189,6 +189,10 @@ Remainder on same-shaped floating-point arrays, including nested arrays,
 and on a floating-point array with an untyped numeric scalar reports the
 integer-only operator error when the scalar fits the element; an overflowing
 scalar reports conversion failure, and differently typed operands mismatch first.
+Fixed arrays of integer or float elements also broadcast typed scalar operands
+whose identity matches the leaf element, including through nested arrays; other
+typed scalars mismatch. Integer operators, float remainder/bitwise rejection,
+and ordered-comparison diagnostics retain their respective domains.
 Type assertions check `v.(T)` and `v.?` under `SEM036`: unions
 answer matching variants (inferred assertions need exactly one)
 and `any` answers every asserted type, while constants, nil,

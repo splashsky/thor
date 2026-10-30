@@ -1058,6 +1058,35 @@ unify_matrix :: proc(artifact: Artifact, op: Binary_Op, mismatch: Mismatch_Style
 			}
 		}
 	}
+	if ew_kind == .Array && scalar.type != 0 && !scalar.boolean_result {
+		leaf, leaf_ok := array_leaf_type(artifact, ew_elem)
+		kind := array_element_kind(artifact, ew_elem)
+		if leaf_ok && (kind == .Integer || kind == .Float) {
+			equal, equal_error := types_equal(artifact, leaf, scalar.type)
+			if equal_error == .None && equal {
+				point := source.Span{span.file, span.start, span.start}
+				#partial switch op {
+				case .Rem:
+					if kind == .Float {
+						emit_integers_only(state, point, "%")
+						return true, {}, false
+					}
+					return true, Domain{type = ew_side.type}, true
+				case .Bit_And, .Bit_Or, .Bit_Xor, .And_Not:
+					if kind == .Float {
+						emit_bitwise_domain(state, point, op)
+						return true, {}, false
+					}
+					return true, Domain{type = ew_side.type}, true
+				case .Lt, .Le, .Gt, .Ge:
+					emit_compare_unordered(state, whole_span, op, assign_source_name(artifact, lhs, description, scratch), assign_source_name(artifact, rhs, description, scratch))
+					return true, {}, false
+				case .Add, .Sub, .Mul, .Quo, .Eq, .Ne:
+					return true, Domain{type = ew_side.type}, true
+				}
+			}
+		}
+	}
 	if scalar.type == 0 && (scalar.class == .Untyped_Int || scalar.class == .Untyped_Float) && matrix_scalar_fits(artifact, ew_elem, scalar, description, scratch) {
 		if ew_kind == .Array && op == .Rem && array_element_kind(artifact, ew_elem) == .Float {
 			base, base_ok := unwrap_distinct(artifact, ew_elem)
