@@ -1520,6 +1520,26 @@ param_type_spelling :: proc(artifact: Artifact, data: ^Artifact_Data, param: Sym
 			}
 		}
 	}
+	if info, err := type_info(artifact, canonical); identity_error == .None && err == .None && (info.kind == .Pointer || info.kind == .Multi_Pointer) {
+		current := canonical
+		for _ in 0..=8 {
+			pointer_info, pointer_error := type_info(artifact, current)
+			if pointer_error != .None {break}
+			if pointer_info.kind != .Pointer && pointer_info.kind != .Multi_Pointer {
+				#partial switch pointer_info.kind {
+				case .Integer, .Boolean, .Float, .String, .Raw_Pointer, .CString, .Typeid, .Any, .Distinct, .Enum:
+					if rendered, ok := assert_nominal_chain(artifact, canonical, description, scratch); ok {return rendered}
+				case .Struct, .Union:
+					if _, named := render_member_nominal(artifact, current, scratch); named {
+						if rendered, ok := assert_nominal_chain(artifact, canonical, description, scratch); ok {return rendered}
+					}
+				}
+				break
+			}
+			current, identity_error = type_identity(artifact, pointer_info.elem_a)
+			if identity_error != .None {break}
+		}
+	}
 	return target_spelling(artifact, type, description)
 }
 

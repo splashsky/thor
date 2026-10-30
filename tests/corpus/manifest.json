@@ -43022,6 +43022,33 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Parameter 'a' of type 'int' is missing in procedure call"
+    },
+    {
+      "id": "call_missing_pointer_param_reject",
+      "category": "expression_rejection",
+      "path": "cases/call_missing_pointer_param_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Parameter 'a' of type '^int' is missing in procedure call"
+    },
+    {
+      "id": "call_missing_nested_pointer_param_reject",
+      "category": "expression_rejection",
+      "path": "cases/call_missing_nested_pointer_param_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Parameter 'a' of type '^^S' is missing in procedure call"
+    },
+    {
+      "id": "call_missing_multi_pointer_param_reject",
+      "category": "expression_rejection",
+      "path": "cases/call_missing_multi_pointer_param_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Parameter 'a' of type '[^]int' is missing in procedure call"
     }
   ]
 }
