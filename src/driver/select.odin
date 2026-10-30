@@ -2136,7 +2136,7 @@ check_array_composite :: proc(state: ^Check_State, node: syntax.Node, nodes: []s
 		return Check_Value{spelling = text, poisoned = true, structural_failure = true, ok = true}
 	}
 	if fixed && element_count == 0 && count > 0 {
-		zero := composite_scalar_zero(state, elem)
+		zero := composite_zero_value(state, elem, 0)
 		if state.error != .None { return {ok = false} }
 		if zero != 0 {
 			constant, err := semantic.artifact_constant_array_fill(state.artifact, type_id, zero)
@@ -2153,7 +2153,8 @@ check_array_composite :: proc(state: ^Check_State, node: syntax.Node, nodes: []s
 }
 
 @(private="package", require_results)
-composite_scalar_zero :: proc(state: ^Check_State, type: semantic.Type_ID) -> semantic.Constant_ID {
+composite_zero_value :: proc(state: ^Check_State, type: semantic.Type_ID, depth: int) -> semantic.Constant_ID {
+	if depth > 64 { return 0 }
 	current, identity_error := semantic.type_identity(state.artifact, type)
 	if identity_error != .None { state.error = .Artifact_Failure; return 0 }
 	for _ in 0..=64 {
@@ -2171,6 +2172,14 @@ composite_scalar_zero :: proc(state: ^Check_State, type: semantic.Type_ID) -> se
 			constant, err = semantic.artifact_constant_bits(state.artifact, type, info.bits, 0)
 		case .String:
 			constant, err = semantic.artifact_constant_string(state.artifact, type, "")
+		case .Array:
+			if info.count == 0 {
+				constant, err = semantic.artifact_constant_array(state.artifact, type, nil)
+			} else {
+				element := composite_zero_value(state, info.elem_a, depth + 1)
+				if element == 0 { return 0 }
+				constant, err = semantic.artifact_constant_array_fill(state.artifact, type, element)
+			}
 		case:
 			return 0
 		}
