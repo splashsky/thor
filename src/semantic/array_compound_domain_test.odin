@@ -84,3 +84,43 @@ boolean_array_compound_broadcast :: proc(t: ^testing.T) {
 	testing.expect_value(t, err, Error.None)
 	testing.expect_value(t, count, 1)
 }
+
+@(test)
+typed_numeric_array_compound_broadcast :: proc(t: ^testing.T) {
+	arena: mem.Dynamic_Arena
+	mem.dynamic_arena_init(&arena, context.allocator, context.allocator)
+	defer mem.dynamic_arena_destroy(&arena)
+	scratch := mem.dynamic_arena_allocator(&arena)
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	i32, _ := artifact_integer(artifact, true, 32)
+	i16, _ := artifact_integer(artifact, true, 16)
+	f32, _ := artifact_float(artifact, 32)
+	integers, _ := artifact_array(artifact, i32, 2)
+	nested, _ := artifact_array(artifact, integers, 2)
+	floats, _ := artifact_array(artifact, f32, 2)
+	if i32 == 0 || i16 == 0 || f32 == 0 || integers == 0 || nested == 0 || floats == 0 {return}
+	for typ in ([2]Type_ID{integers, nested}) {
+		targets := [?]Assign_Target{declare_target("a", typ, true)}
+		values := [?]Declare_Value{{value = {type = i32}, spelling = "v"}}
+		for op in ([7]Assign_Op{.Add, .Sub, .Mul, .Quo, .Rem, .Bit_And, .Bit_Or}) {
+			diagnostics: declare_case
+			count, err := check_assign(artifact, targets[:], values[:], false, op, {1, 8, 10}, {}, declare_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+			testing.expect_value(t, err, Error.None)
+			testing.expect_value(t, count, 0)
+		}
+	}
+	targets := [?]Assign_Target{declare_target("a", floats, true)}
+	values := [?]Declare_Value{{value = {type = f32}, spelling = "v"}}
+	for op in ([3]Assign_Op{.Rem, .Bit_And, .Bit_Or}) {
+		diagnostics: declare_case
+		count, err := check_assign(artifact, targets[:], values[:], false, op, {1, 8, 10}, {}, declare_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+		testing.expect_value(t, err, Error.None)
+		testing.expect_value(t, count, 1)
+	}
+	bad := [?]Declare_Value{{value = {type = i16}, spelling = "v"}}
+	diagnostics: declare_case
+	count, err := check_assign(artifact, targets[:], bad[:], false, .Add, {1, 8, 10}, {}, declare_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, err, Error.None)
+	testing.expect_value(t, count, 1)
+}

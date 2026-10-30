@@ -41231,6 +41231,48 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Mismatched types in binary expression 'a + v' : '[2]u8' vs 'int'"
+    },
+    {
+      "id": "array_numeric_compound_typed_clean",
+      "category": "expressions",
+      "path": "cases/array_numeric_compound_typed_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "array_numeric_compound_nested_typed_clean",
+      "category": "expressions",
+      "path": "cases/array_numeric_compound_nested_typed_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "array_float_compound_typed_clean",
+      "category": "expressions",
+      "path": "cases/array_float_compound_typed_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "array_float_compound_typed_rem_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_float_compound_typed_rem_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Operator '%=' is only allowed with integers"
+    },
+    {
+      "id": "array_numeric_compound_typed_mismatch_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_numeric_compound_typed_mismatch_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Mismatched types in binary expression 'a += v' : '[2]int' vs 'i32'"
     }
   ]
 }

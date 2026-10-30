@@ -751,7 +751,9 @@ spelling at the operator point. Same-shaped boolean arrays accept
 bitwise and/or assignments but reject arithmetic and remainder;
 the same rules apply to untyped and matching typed boolean scalars,
 including flexible boolean results. Same-shaped floating-point arrays
-reject remainder. Declaration and
+reject remainder; integer and float arrays also broadcast matching typed
+leaf scalars in compound assignments under their respective operator domains.
+Declaration and
 assignment violations report `SEM016`, with plain-assignment
 count mismatches located at the first target name.
 Values also carry a driver-verified `addressable` flag, default false.

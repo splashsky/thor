@@ -806,6 +806,19 @@ check_compound_matrix :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Ty
 				return .None
 			}
 		}
+		kind := array_element_kind(artifact, elem)
+		if side.type != 0 && (kind == .Integer || kind == .Float) {
+			leaf, leaf_ok := array_leaf_type(artifact, elem)
+			if leaf_ok {
+				equal, equal_error := types_equal(artifact, leaf, side.type)
+				if equal_error == .None && equal {
+					if kind == .Float && (op == .Rem || op == .Bit_And || op == .Bit_Or) {
+						emit_compound_domain(state, point, op)
+					}
+					return .None
+				}
+			}
+		}
 	}
 	if side.type != 0 {
 		if elementwise_shapes_equal(artifact, goal, side.type) {
