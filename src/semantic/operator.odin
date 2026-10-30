@@ -4917,7 +4917,7 @@ check_comparison :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, bool
 				head, head_ok := compose_convert(state, shown, goal, conversion.source)
 				if head_ok && !conversion.list_ambiguous && (value_side.class == .Untyped_Int || value_side.class == .Untyped_Float) && value_side.has_text && zero_constant_text(value_side.text) {
 					for listed_variant in conversion.list_variants {
-						if goal_is_enum(artifact, listed_variant) {
+						if listed_kind, listed_ok := canonical_type_kind(artifact, listed_variant); listed_ok && listed_kind == .Enum {
 							head, head_ok = compose_message(state, head, " - Did you want 'nil'?", "")
 							break
 						}

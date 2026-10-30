@@ -42609,6 +42609,15 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Cannot convert untyped value '1' to 'U' from 'untyped integer'"
+    },
+    {
+      "id": "union_compare_distinct_enum_zero_reject",
+      "category": "expression_rejection",
+      "path": "cases/union_compare_distinct_enum_zero_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "from 'untyped integer' - Did you want 'nil'?"
     }
   ]
 }
