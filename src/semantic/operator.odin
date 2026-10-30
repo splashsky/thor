@@ -4137,12 +4137,21 @@ check_nil_compare :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, boo
 		_, element, shape_ok := array_shape(artifact, other.type)
 		if shape_ok {
 			leaf, leaf_ok := array_leaf_type(artifact, element)
-			if leaf_ok {
+			if leaf_ok && !is_array_side(artifact, Side{type = element}) {
 				kind, kind_ok := canonical_type_kind(artifact, leaf)
 				if kind_ok && (kind == .Slice || kind == .Map || kind == .Any) {
 					name := array_comparison_name(artifact, other, description, scratch)
 					emit_incomparable(state, whole_span, name, op)
 					return {}, drained(state)
+				}
+				if kind_ok && (kind == .Pointer || kind == .Multi_Pointer || kind == .Raw_Pointer || kind == .Proc || kind == .CString || kind == .Typeid) {
+					if ordered {
+						name := array_comparison_name(artifact, other, description, scratch)
+						if rendered, ok := array_ordered_name(artifact, other.type, description, scratch, 0); ok {name = rendered}
+						emit_compare_unordered(state, whole_span, op, name, name)
+						return {}, drained(state)
+					}
+					return Operand{type = bool_type}, drained(state)
 				}
 			}
 		}
@@ -4198,6 +4207,7 @@ check_nil_compare :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, boo
 		return Operand{type = bool_type}, drained(state)
 	}
 	goal_name := assign_source_name(artifact, other, description, scratch)
+	if is_array_side(artifact, other) {goal_name = array_comparison_name(artifact, other, description, scratch)}
 	if other.type != 0 {
 		if kind, ok := canonical_type_kind(artifact, other.type); ok && kind == .Union {
 			goal_name = assign_goal_spelling(artifact, other.type, "", description, scratch)

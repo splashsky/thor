@@ -42158,6 +42158,58 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Type '[2]any' is not simply comparable"
+    },
+    {
+      "id": "array_pointer_nil_equal_clean",
+      "category": "expressions",
+      "path": "cases/array_pointer_nil_equal_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "array_nested_pointer_nil_compare_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_nested_pointer_nil_compare_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value 'nil' to '[2][3]^int'"
+    },
+    {
+      "id": "array_proc_nil_equal_clean",
+      "category": "expressions",
+      "path": "cases/array_proc_nil_equal_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "array_pointer_nil_order_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_pointer_nil_order_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Operator '<' not defined between the types '[2]^int' and '[2]^int'"
+    },
+    {
+      "id": "array_pointer_nil_reverse_order_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_pointer_nil_reverse_order_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Operator '<' not defined between the types '[2]^int' and '[2]^int'"
+    },
+    {
+      "id": "array_nested_any_nil_compare_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_nested_any_nil_compare_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value 'nil' to '[2][3]any'"
     }
   ]
 }

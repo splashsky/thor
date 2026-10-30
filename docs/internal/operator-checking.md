@@ -23,8 +23,10 @@ arrays, and a struct containing a slice, plus a comparable pointer case.
 An incomparable array and matching leaf scalar report the left operand's type.
 With an `any` array leaf or an `any` scalar against an array, comparability is
 checked in operand order even when their types differ.
-Array comparisons with `nil` report incomparability for slice, map, and `any`
-leaf types; comparable nilable leaves require their own handling.
+Array comparisons with `nil` report incomparability for direct slice, map, and
+`any` elements; direct pointer, procedure, `cstring`, and `typeid` elements allow
+equality and reject ordering. Nested arrays reject `nil` conversion. Enum,
+bit-set, and union elements remain separate.
 Untyped string comparisons with `any` arrays similarly reject as incomparable;
 numeric and boolean conversions retain separate reference behavior.
 Mismatching slice-element array types retain their complete structural

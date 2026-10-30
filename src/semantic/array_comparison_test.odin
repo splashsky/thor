@@ -75,6 +75,16 @@ array_comparison_requires_comparable_elements :: proc(t: ^testing.T) {
 	testing.expect_value(t, nil_error, Error.None)
 	testing.expect_value(t, nil_count, 1)
 	testing.expect_value(t, nil_compare.messages[0].message, "Cannot compare expression. Type '[2][]int' is not simply comparable, so operator '==' is not defined for it.")
+	pointer_nil: operator_case
+	pointer_result, pointer_count, pointer_error := check_nil_comparison(artifact, .Eq, {type = pointers}, "a", "nil", boolean, {1, 8, 10}, {1, 5, 14}, {1, 5, 6}, {1, 11, 14}, false, false, operator_description(), scratch, pointer_nil.messages[:], pointer_nil.labels[:], pointer_nil.text[:])
+	testing.expect_value(t, pointer_error, Error.None)
+	testing.expect_value(t, pointer_count, 0)
+	testing.expect_value(t, pointer_result.type, boolean)
+	pointer_order: operator_case
+	_, order_count, order_error := check_nil_comparison(artifact, .Lt, {type = pointers}, "a", "nil", boolean, {1, 8, 9}, {1, 5, 14}, {1, 5, 6}, {1, 11, 14}, true, false, operator_description(), scratch, pointer_order.messages[:], pointer_order.labels[:], pointer_order.text[:])
+	testing.expect_value(t, order_error, Error.None)
+	testing.expect_value(t, order_count, 1)
+	testing.expect_value(t, pointer_order.messages[0].message, "Cannot compare expression. Operator '<' not defined between the types '[2]^[]int' and '[2]^[]int'.")
 	mismatch: operator_case
 	_, mismatch_count, mismatch_error := check_binary_wide(artifact, .Eq, {type = slices}, {type = long_slices}, boolean, {1, 8, 10}, {1, 5, 12}, {1, 5, 6}, {1, 11, 12}, "a", "b", operator_description(), scratch, mismatch.messages[:], mismatch.labels[:], mismatch.text[:])
 	testing.expect_value(t, mismatch_error, Error.None)
