@@ -828,8 +828,22 @@ check_compound_matrix :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Ty
 				if !elem_ok {return .Invalid_Type}
 				kind := array_element_kind(artifact, elem)
 				boolean_array = kind == .Boolean
-				if (boolean_array && (op == .Add || op == .Sub || op == .Mul || op == .Quo || op == .Rem)) || (kind == .Float && op == .Rem) {
+				if op == .Rem && (boolean_array || kind == .Float || kind == .Enum || kind == .Bit_Set || kind == .String || kind == .Pointer || kind == .Struct) {
 					emit_compound_domain(state, point, op)
+					return .None
+				}
+				if (op == .Add || op == .Sub || op == .Mul || op == .Quo) && (boolean_array || kind == .Pointer || kind == .Struct || (kind == .String && op != .Add)) {
+					emit_compound_domain(state, point, op)
+					return .None
+				}
+				if kind == .String && op == .Add {
+					emit_nonconstant_concat(state, point, false)
+					return .None
+				}
+				if kind == .Bit_Set && (op == .Mul || op == .Quo) {
+					message, ok := compose_message(state, "Operator '", assign_op_text(op), "' is not allowed with bit sets")
+					if !ok {state.exhausted = true; return .None}
+					append_message(state, diagnostic.Message{"SEM016", .Error, point, message, nil, nil, "Use an operator the target type supports."})
 					return .None
 				}
 			}

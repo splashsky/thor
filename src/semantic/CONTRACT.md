@@ -771,6 +771,9 @@ Untyped numeric scalar operands to float-array remainder assignments report
 conversion failures first, then the integer-only operator error.
 Same-shaped nested integer, enum, and bit-set arrays accept compound
 bitwise and/or under the same leaf-domain rules as binary bitwise pairs.
+Same-shaped string arrays reject compound concatenation and other arithmetic,
+pointer and struct arrays reject arithmetic, and enum and bit-set arrays reject
+remainder; bit-set multiplication/division retain their specific diagnostic.
 Declaration and
 assignment violations report `SEM016`, with plain-assignment
 count mismatches located at the first target name.

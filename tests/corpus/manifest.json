@@ -41534,6 +41534,60 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Operator '+' is only allowed with numeric expressions"
+    },
+    {
+      "id": "array_string_compound_add_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_string_compound_add_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "String concatenation is only allowed with constant strings"
+    },
+    {
+      "id": "array_string_compound_rem_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_string_compound_rem_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Operator '%=' is only allowed with integers"
+    },
+    {
+      "id": "array_pointer_compound_add_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_pointer_compound_add_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Operator '+=' is only allowed with numeric expressions"
+    },
+    {
+      "id": "array_enum_compound_rem_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_enum_compound_rem_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Operator '%=' is only allowed with integers"
+    },
+    {
+      "id": "array_bitset_compound_mul_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_bitset_compound_mul_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Operator '*=' is not allowed with bit sets"
+    },
+    {
+      "id": "array_struct_compound_add_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_struct_compound_add_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Operator '+=' is only allowed with numeric expressions"
     }
   ]
 }

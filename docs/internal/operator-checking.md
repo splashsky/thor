@@ -48,6 +48,8 @@ The matching array pairs also accept compound bitwise and/or.
 Array-pair arithmetic checks string, pointer, struct, enum, and bit-set leaf
 domains; string-array addition and its constant-sensitive behavior remain a
 separate obligation.
+Compound assignment also enforces those leaf domains; string-array `+=` is
+nonconstant concatenation because its target is mutable.
 Six original corpus cases match byte-for-byte in both single-file and
 package comparison; the expanded reference corpus passes 3006/3006.
 The measured reference binary is `dev-2026-10-nightly:84bc3fc`, SHA-256
