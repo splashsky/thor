@@ -301,6 +301,11 @@ check_proc_default_value :: proc(state: ^Check_State, nodes: []syntax.Node, para
 	state.scope = params_scope
 	composite_inner := offset_strip_parens(state, default)
 	_, bare := composite_bare_list(nodes, composite_inner)
+	saved_zero_span := state.default_zero_span
+	state.default_zero_span = {}
+	if inner_node, inner_ok := check_at(nodes, composite_inner); inner_ok && inner_node.kind == .Composite_Expression {
+		state.default_zero_span = inner_node.span
+	}
 	if composite_inner != default && bare && pattern != 0 {
 		saved_goal, saved_id := state.composite_goal, state.composite_goal_id
 		saved_invalid := state.composite_invalid_goal
@@ -312,6 +317,7 @@ check_proc_default_value :: proc(state: ^Check_State, nodes: []syntax.Node, para
 	} else {
 		value = check_eval_goal(state, nodes, default, pattern, scratch)
 	}
+	state.default_zero_span = saved_zero_span
 	state.scope = saved
 	if state.error != .None || !value.ok {
 		return value, .Drop

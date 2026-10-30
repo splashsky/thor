@@ -2,6 +2,18 @@ package driver
 
 import "core:testing"
 
+@(test)
+empty_array_default_goal_does_not_escape :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nf :: proc(a: [2]int = {}) {}\nA :: [2]int{}\nmain :: proc() { f() }\n")
+	if !ok { return }
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	if result.diagnostics == 1 {
+		testing.expect_value(t, c.messages[0].message, "'[2]int{}' is not a compile-time known constant")
+	}
+}
+
 // Array, slice, and map composite entry checking: entries
 // convert, counts and designators report, and type names in
 // variable declarations report the assign-a-type shape.

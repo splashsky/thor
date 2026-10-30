@@ -49,6 +49,14 @@ or the array on the left. Package entry still guards bit sets and `#no_nil`.
 Nine existing `#no_nil` cases match in explicit single-file comparisons, but
 the package-entry proof still rejects them; that evidence alone does not justify
 opening the guard for arbitrary files and directives.
+Empty array constants require separate exact-value modeling. With `A :: [2]int{}`,
+the reference accepts `B :: A[0]`, but both `#assert(A[0] == 0)` and
+`#assert(A[0] != 0)` fail. Replacing the element by an ordinary zero therefore
+misfolds later expressions. The seven standalone empty-array indexing fixtures
+added with the uniform-array work were removed when this was discovered; the
+compact zero representation is restricted to direct parameter defaults until
+the indexed exact value is modeled. Full reference and candidate runs remain
+necessary after restoring those cases.
 Untyped string comparisons with `any` arrays similarly reject as incomparable;
 numeric and boolean operands instead report conversion to `any`.
 The reference normalizes binary-expression spacing in these diagnostics (for

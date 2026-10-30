@@ -1109,10 +1109,9 @@ array key with no independently failing value likewise retains a failed default
 record.
 Nested array value failures propagate independently of structural failures, so
 the outer default retains its nonconstant diagnostic when its shape is complete.
-Empty fixed arrays of integer, boolean, float, or string elements produce compact
-uniform zero constants, as do nested fixed arrays of those types or zero-length
-arrays. This includes parameter defaults; element lookup
-returns the typed zero without expanding the array in memory.
+Direct empty fixed-array defaults of integer, boolean, float, or string elements
+use compact uniform zero constants, as do nested fixed arrays of those types or
+zero-length arrays. The representation does not expand elements in memory.
 Index expressions with a single subscript evaluate the base and
 the index in order and answer through the semantic index checker,
 so bounds and key findings surface at the subscript span; bound

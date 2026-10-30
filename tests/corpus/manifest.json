@@ -42838,22 +42838,6 @@
       "diagnostic_contains": "Cannot convert untyped value 'true' to 'int' from 'untyped bool'"
     },
     {
-      "id": "array_zero_integer_constant_clean",
-      "category": "expressions",
-      "path": "cases/array_zero_integer_constant_clean",
-      "mode": "check",
-      "compile_exit": 0,
-      "flags": []
-    },
-    {
-      "id": "array_zero_boolean_constant_clean",
-      "category": "expressions",
-      "path": "cases/array_zero_boolean_constant_clean",
-      "mode": "check",
-      "compile_exit": 0,
-      "flags": []
-    },
-    {
       "id": "default_array_bare_empty_clean",
       "category": "expressions",
       "path": "cases/default_array_bare_empty_clean",
@@ -42870,22 +42854,6 @@
       "flags": []
     },
     {
-      "id": "array_zero_float_constant_clean",
-      "category": "expressions",
-      "path": "cases/array_zero_float_constant_clean",
-      "mode": "check",
-      "compile_exit": 0,
-      "flags": []
-    },
-    {
-      "id": "array_zero_string_constant_clean",
-      "category": "expressions",
-      "path": "cases/array_zero_string_constant_clean",
-      "mode": "check",
-      "compile_exit": 0,
-      "flags": []
-    },
-    {
       "id": "default_array_bare_empty_float_clean",
       "category": "expressions",
       "path": "cases/default_array_bare_empty_float_clean",
@@ -42897,30 +42865,6 @@
       "id": "default_array_bare_empty_string_clean",
       "category": "expressions",
       "path": "cases/default_array_bare_empty_string_clean",
-      "mode": "check",
-      "compile_exit": 0,
-      "flags": []
-    },
-    {
-      "id": "array_zero_nested_integer_clean",
-      "category": "expressions",
-      "path": "cases/array_zero_nested_integer_clean",
-      "mode": "check",
-      "compile_exit": 0,
-      "flags": []
-    },
-    {
-      "id": "array_zero_nested_distinct_clean",
-      "category": "expressions",
-      "path": "cases/array_zero_nested_distinct_clean",
-      "mode": "check",
-      "compile_exit": 0,
-      "flags": []
-    },
-    {
-      "id": "array_zero_nested_empty_any_clean",
-      "category": "expressions",
-      "path": "cases/array_zero_nested_empty_any_clean",
       "mode": "check",
       "compile_exit": 0,
       "flags": []

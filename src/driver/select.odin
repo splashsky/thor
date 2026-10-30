@@ -2145,7 +2145,7 @@ check_array_composite :: proc(state: ^Check_State, node: syntax.Node, nodes: []s
 		if (invalid_element || nonconstant_element || nested_value_failure) && !too_few { return Check_Value{operand = {type = type_id}, spelling = text, ok = true} }
 		return Check_Value{spelling = text, poisoned = true, structural_failure = true, structural_only = !invalid_element && !nonconstant_element && !unsafe_structure, contains_value_failure = invalid_element || nonconstant_element || nested_value_failure, ok = true}
 	}
-	if fixed && element_count == 0 && count > 0 {
+	if fixed && element_count == 0 && count > 0 && state.default_zero_span.file != 0 && node.span == state.default_zero_span {
 		zero := composite_zero_value(state, elem, 0)
 		if state.error != .None { return {ok = false} }
 		if zero != 0 {

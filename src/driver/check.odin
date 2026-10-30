@@ -354,6 +354,9 @@ Check_State :: struct {
 	// missing-type shape. Zero goal or id means none.
 	composite_goal: semantic.Type_ID,
 	composite_goal_id: syntax.Node_ID,
+	// The direct compound default being evaluated, if any. Empty fixed-array
+	// defaults use their zero value; other literal positions keep their own rules.
+	default_zero_span: source.Span,
 	// A bare composite elaborating against an invalid left side
 	// (another bare literal): the literal reports the invalid
 	// shape instead of the missing-type shape. Binds the same
