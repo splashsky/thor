@@ -4704,6 +4704,9 @@ check_comparison :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, bool
 						}
 						return Operand{type = bool_type}, drained(state)
 					}
+					if kind, kind_ok := canonical_type_kind(artifact, leaf); kind_ok && (kind == .Union || kind == .Proc) && !ordered {
+						return Operand{type = bool_type}, drained(state)
+					}
 				}
 			}
 		}

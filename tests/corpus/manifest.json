@@ -42016,6 +42016,22 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "is not a constant boolean"
+    },
+    {
+      "id": "array_union_scalar_equality_clean",
+      "category": "expressions",
+      "path": "cases/array_union_scalar_equality_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "array_proc_scalar_equality_clean",
+      "category": "expressions",
+      "path": "cases/array_proc_scalar_equality_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
     }
   ]
 }

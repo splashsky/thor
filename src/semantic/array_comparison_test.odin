@@ -94,3 +94,35 @@ array_struct_scalar_comparison :: proc(t: ^testing.T) {
 		testing.expect_value(t, count, 1)
 	}
 }
+
+@(test)
+array_union_and_proc_scalar_equality :: proc(t: ^testing.T) {
+	arena: mem.Dynamic_Arena
+	mem.dynamic_arena_init(&arena, context.allocator, context.allocator)
+	defer mem.dynamic_arena_destroy(&arena)
+	scratch := mem.dynamic_arena_allocator(&arena)
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	boolean := operator_bool(t, artifact)
+	integer, _ := artifact_integer(artifact, true, 0)
+	union_scope, _ := artifact_scope(artifact, 0, .Block)
+	_, _ = artifact_symbol(artifact, "item", union_scope, .Variable, integer, false, {})
+	union_type, _ := artifact_union(artifact, union_scope)
+	params, _ := artifact_scope(artifact, 0, .Block)
+	results, _ := artifact_scope(artifact, 0, .Block)
+	procedure, _ := artifact_proc(artifact, params, results, "odin")
+	for leaf in ([2]Type_ID{union_type, procedure}) {
+		array, _ := artifact_array(artifact, leaf, 2)
+		for reverse in ([2]bool{false, true}) {
+			left, right := array, leaf
+			if reverse {left, right = right, left}
+			for op in ([2]Binary_Op{.Eq, .Ne}) {
+				diagnostics: operator_case
+				result, count, err := check_binary_wide(artifact, op, {type = left}, {type = right}, boolean, {1, 8, 10}, {1, 5, 12}, {1, 5, 6}, {1, 11, 12}, "a", "b", operator_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+				testing.expect_value(t, err, Error.None)
+				testing.expect_value(t, count, 0)
+				testing.expect_value(t, result.type, boolean)
+			}
+		}
+	}
+}
