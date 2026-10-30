@@ -299,7 +299,7 @@ check_proc_param_default :: proc(state: ^Check_State, nodes: []syntax.Node, para
 check_proc_default_value :: proc(state: ^Check_State, nodes: []syntax.Node, params_scope: semantic.Scope_ID, params: []Sig_Param, name: string, pattern: semantic.Type_ID, type_spelling: string, default: syntax.Node_ID, scratch: mem.Allocator) -> (value: Check_Value, status: Default_Status) {
 	saved := state.scope
 	state.scope = params_scope
-	value = check_eval(state, default, scratch)
+	value = check_eval_goal(state, nodes, default, pattern, scratch)
 	state.scope = saved
 	if state.error != .None || !value.ok {
 		return value, .Drop

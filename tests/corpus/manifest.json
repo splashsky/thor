@@ -42794,6 +42794,31 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Cannot convert untyped value '(1 == 2)' to 'int' from 'untyped bool' - Did you want '{}'?"
+    },
+    {
+      "id": "default_array_bare_nonempty_clean",
+      "category": "expressions",
+      "path": "cases/default_array_bare_nonempty_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "default_array_bare_keyed_clean",
+      "category": "expressions",
+      "path": "cases/default_array_bare_keyed_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "default_array_bare_bad_reject",
+      "category": "expression_rejection",
+      "path": "cases/default_array_bare_bad_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value 'true' to 'int' from 'untyped bool'"
     }
   ]
 }
