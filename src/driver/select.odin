@@ -3051,6 +3051,11 @@ check_index_expr :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node
 	if base.poisoned && base.operand.type == 0 {
 		return {poisoned = true, ok = true}
 	}
+	if check_untyped_nil_constant(state, base.operand) {
+		text, text_ok := check_node_text(state, node)
+		if !text_ok { return {ok = false} }
+		return {spelling = text, poisoned = true, invalid_nil_operand = true, ok = true}
+	}
 	index := check_eval(state, indices[0], scratch)
 	if !index.ok {
 		return {ok = false}

@@ -43289,6 +43289,41 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Invalid declaration value 'B'"
+    },
+    {
+      "id": "indexed_nil_bound_index_reject",
+      "category": "expression_rejection",
+      "path": "cases/indexed_nil_bound_index_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid declaration value 'B[0]'"
+    },
+    {
+      "id": "indexed_nil_bound_index_missing_reject",
+      "category": "expression_rejection",
+      "path": "cases/indexed_nil_bound_index_missing_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid declaration value 'B[Missing]'"
+    },
+    {
+      "id": "indexed_nil_bound_index_nested_reject",
+      "category": "expression_rejection",
+      "path": "cases/indexed_nil_bound_index_nested_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid declaration value 'B[0] + 1'"
+    },
+    {
+      "id": "indexed_nil_bound_index_runtime_clean",
+      "category": "expressions",
+      "path": "cases/indexed_nil_bound_index_runtime_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
     }
   ]
 }
