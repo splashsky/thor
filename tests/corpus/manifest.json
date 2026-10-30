@@ -41822,6 +41822,68 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Operator '+=' is only allowed with numeric expressions"
+    },
+    {
+      "id": "array_slice_equality_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_slice_equality_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Type '[2][]int' is not simply comparable"
+    },
+    {
+      "id": "array_nested_slice_order_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_nested_slice_order_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Type '[2][2][]int' is not simply comparable"
+    },
+    {
+      "id": "array_any_inequality_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_any_inequality_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Type '[2]any' is not simply comparable"
+    },
+    {
+      "id": "array_map_equality_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_map_equality_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Type '[2]map[int]int' is not simply comparable"
+    },
+    {
+      "id": "array_struct_incomparable_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_struct_incomparable_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Type '[2]S' is not simply comparable"
+    },
+    {
+      "id": "array_zero_slice_equality_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_zero_slice_equality_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Type '[0][]int' is not simply comparable"
+    },
+    {
+      "id": "array_slice_pointer_equality_clean",
+      "category": "expressions",
+      "path": "cases/array_slice_pointer_equality_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
     }
   ]
 }

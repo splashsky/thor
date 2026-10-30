@@ -4494,7 +4494,24 @@ check_same_aggregate :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, 
 		if ordered {
 			return true, Operand{type = bool_type}, .None
 		}
-	case .Struct, .Union, .Proc, .Array:
+	case .Array:
+		data, data_error := artifact_data(artifact)
+		if data_error != .None {return true, {}, data_error}
+		comparable, comparable_error := map_key_type_rec(artifact, data, lhs.type, 0)
+		if comparable_error != .None {return true, {}, comparable_error}
+		if !comparable {
+			name := assign_source_name(artifact, lhs, description, scratch)
+			if name == "the operand type" {
+				if rendered, ok := render_member_type(artifact, lhs.type, description, scratch); ok {name = rendered}
+			}
+			emit_incomparable(state, whole_span, name, op)
+			return true, {}, .None
+		}
+		if ordered {
+			emit_compare_unordered(state, whole_span, op, compare_pair_name(artifact, lhs, description, scratch), compare_pair_name(artifact, rhs, description, scratch))
+			return true, {}, .None
+		}
+	case .Struct, .Union, .Proc:
 		if ordered {
 			emit_compare_unordered(state, whole_span, op, compare_pair_name(artifact, lhs, description, scratch), compare_pair_name(artifact, rhs, description, scratch))
 			return true, {}, .None

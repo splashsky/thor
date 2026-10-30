@@ -1,0 +1,44 @@
+package semantic
+
+import "core:mem"
+import "core:testing"
+
+@(test)
+array_comparison_requires_comparable_elements :: proc(t: ^testing.T) {
+	arena: mem.Dynamic_Arena
+	mem.dynamic_arena_init(&arena, context.allocator, context.allocator)
+	defer mem.dynamic_arena_destroy(&arena)
+	scratch := mem.dynamic_arena_allocator(&arena)
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	boolean := operator_bool(t, artifact)
+	integer, _ := artifact_integer(artifact, true, 0)
+	any_type, _ := artifact_type(artifact, .Any)
+	slice, _ := artifact_slice(artifact, integer)
+	slices, _ := artifact_array(artifact, slice, 2)
+	zero_slices, _ := artifact_array(artifact, slice, 0)
+	anys, _ := artifact_array(artifact, any_type, 2)
+	nested, _ := artifact_array(artifact, slices, 2)
+	pointer, _ := artifact_pointer(artifact, slice)
+	pointers, _ := artifact_array(artifact, pointer, 2)
+	if boolean == 0 || slices == 0 || zero_slices == 0 || anys == 0 || nested == 0 || pointers == 0 {return}
+	for typ in ([4]Type_ID{slices, zero_slices, anys, nested}) {
+		for op in ([3]Binary_Op{.Eq, .Ne, .Lt}) {
+			diagnostics: operator_case
+			_, count, err := check_binary_wide(artifact, op, {type = typ}, {type = typ}, boolean, {1, 8, 10}, {1, 5, 12}, {1, 5, 6}, {1, 11, 12}, "a", "b", operator_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+			testing.expect_value(t, err, Error.None)
+			testing.expect_value(t, count, 1)
+			testing.expect_value(t, diagnostics.messages[0].primary.start, u64(5))
+			testing.expect_value(t, diagnostics.messages[0].primary.end, u64(12))
+		}
+	}
+	diagnostics: operator_case
+	_, count, err := check_binary_wide(artifact, .Eq, {type = slices}, {type = slices}, boolean, {1, 8, 10}, {1, 5, 12}, {1, 5, 6}, {1, 11, 12}, "a", "b", operator_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, err, Error.None)
+	testing.expect_value(t, count, 1)
+	testing.expect_value(t, diagnostics.messages[0].message, "Cannot compare expression. Type '[2][]int' is not simply comparable, so operator '==' is not defined for it.")
+	good: operator_case
+	_, good_count, good_error := check_binary_wide(artifact, .Eq, {type = pointers}, {type = pointers}, boolean, {1, 8, 10}, {1, 5, 12}, {1, 5, 6}, {1, 11, 12}, "a", "b", operator_description(), scratch, good.messages[:], good.labels[:], good.text[:])
+	testing.expect_value(t, good_error, Error.None)
+	testing.expect_value(t, good_count, 0)
+}

@@ -15,6 +15,14 @@ constant. Violations report `SEM009` (binary) and `SEM010` (unary).
 Typed operands never convert implicitly; untyped operands convert on
 use, never into enums.
 
+Same-typed arrays compare only when their element types are simply comparable,
+recursing through arrays, struct fields, and union variants. Zero-length arrays
+do not bypass this check, and pointers do not recurse into their pointees.
+Reference-backed package-mode regressions cover slices, maps, `any`, nested
+arrays, and a struct containing a slice, plus a comparable pointer case.
+Array-versus-scalar and unequal-array diagnostic precedence require separate
+handling; same-typed pairs alone are covered by this change.
+
 Same-shaped boolean arrays (including nested arrays) follow the boolean
 operator domain: bitwise and/or/xor and complement are valid; arithmetic,
 remainder, bitwise and-not, and unary signs are rejected. The reference
