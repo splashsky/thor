@@ -41981,6 +41981,41 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Operator '<' not defined between the types 'S' and '[2]S'"
+    },
+    {
+      "id": "compile_assert_binary_runtime_reject",
+      "category": "expression_rejection",
+      "path": "cases/compile_assert_binary_runtime_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'x == 1' is not a constant boolean"
+    },
+    {
+      "id": "compile_assert_binary_true_clean",
+      "category": "expressions",
+      "path": "cases/compile_assert_binary_true_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "compile_assert_binary_false_reject",
+      "category": "expression_rejection",
+      "path": "cases/compile_assert_binary_false_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Compile time assertion: 1 == 2"
+    },
+    {
+      "id": "compile_assert_struct_array_nonconstant_reject",
+      "category": "expression_rejection",
+      "path": "cases/compile_assert_struct_array_nonconstant_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "is not a constant boolean"
     }
   ]
 }

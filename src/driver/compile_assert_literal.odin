@@ -47,7 +47,7 @@ check_compile_assert_literal :: proc(state: ^Check_State, call: syntax.Node, id:
 		return {spelling = call_text, poisoned = true, ok = true}
 	}
 	argument, argument_ok := check_at(nodes, args[0])
-	if !argument_ok || (argument.kind != .Identifier_Expression && argument.kind != .Literal_Expression) {return {ok = false}}
+	if !argument_ok || (argument.kind != .Identifier_Expression && argument.kind != .Literal_Expression && argument.kind != .Binary_Expression) {return {ok = false}}
 	condition, condition_ok := check_node_text(state, argument)
 	if !condition_ok {return {ok = false}}
 	nil_boolean := false
@@ -74,9 +74,39 @@ check_compile_assert_literal :: proc(state: ^Check_State, call: syntax.Node, id:
 		return {spelling = call_text, poisoned = true, ok = true}
 	}
 	truth := condition == "true"
-	identifier := condition != "true" && condition != "false"
+	binary := argument.kind == .Binary_Expression
+	identifier := !binary && condition != "true" && condition != "false"
+	binary_value: Check_Value
+	if binary {
+		if arg_count == 2 {
+			second, second_ok := check_at(nodes, args[1])
+			if !second_ok || second.kind == .Named_Argument {return {ok = false}}
+		}
+		call_text, call_ok := check_node_text(state, call)
+		if !call_ok {return {ok = false}}
+		for i in 0..<len(call_text) {
+			if call_text[i] < 0x20 || call_text[i] > 0x7e {return {ok = false}}
+		}
+		binary_value = check_eval(state, args[0], scratch)
+		if !binary_value.ok || state.error != .None {return {ok = false}}
+		if binary_value.deferred {return {spelling = call_text, deferred = true, ok = true}}
+		taken := semantic.Body_When.Unknown
+		if !binary_value.poisoned && !binary_value.is_type && !binary_value.is_nil {
+			taken_error: semantic.Error
+			taken, taken_error = semantic.check_when_taken(state.artifact, binary_value.operand, state.description)
+			if taken_error != .None {state.error = .Artifact_Failure; return {ok = false}}
+		}
+		if taken == .Unknown {
+			message, message_ok := check_pool_compose(state, "'", condition, "' is not a constant boolean")
+			if !message_ok {state.error = .Capacity; return {ok = false}}
+			if !check_report(state, call.span, "SEM038", message) {return {ok = false}}
+			walker.reported = true
+			return {spelling = call_text, poisoned = true, ok = true}
+		}
+		truth = taken == .True
+	}
 	shadowed := false
-	if !identifier {
+	if !identifier && !binary {
 		found, lookup_error := semantic.lookup_name(state.artifact, state.scope, condition)
 		if lookup_error != .None && lookup_error != .Unresolved {state.error = .Artifact_Failure; return {ok = false}}
 		if found != 0 {
@@ -148,7 +178,9 @@ check_compile_assert_literal :: proc(state: ^Check_State, call: syntax.Node, id:
 		if !checked.ok || state.error != .None {return {ok = false}}
 	}
 	value: Check_Value
-	if shadowed {
+	if binary {
+		value = binary_value
+	} else if shadowed {
 		folded := "true" if truth else "false"
 		constant, constant_error := semantic.artifact_constant_boolean(state.artifact, 0, folded)
 		if constant_error != .None || constant == 0 {state.error = .Artifact_Failure; return {ok = false}}

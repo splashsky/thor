@@ -38,3 +38,21 @@ compile_assert_nonboolean_after_return_is_checked :: proc(t: ^testing.T) {
 		testing.expect_value(t, c.messages[1].message, "'1' is not a constant boolean")
 	}
 }
+
+@(test)
+compile_assert_binary_conditions :: proc(t: ^testing.T) {
+	cases := [?]struct {text, message: string, count: int}{
+		{"package main\nmain :: proc() { x := 1; #assert(x == 1) }\n", "'x == 1' is not a constant boolean", 1},
+		{"package main\nmain :: proc() { x := 1; #assert(x + 1, missing) }\n", "'x + 1' is not a constant boolean", 1},
+		{"package main\nmain :: proc() { #assert(1 == 1) }\n", "", 0},
+		{"package main\nmain :: proc() { #assert(1 == 2) }\n", "Compile time assertion: 1 == 2", 1},
+	}
+	for item in cases {
+		c: check_case
+		result, ok := check_source(t, &c, item.text)
+		if !ok {continue}
+		testing.expect_value(t, result.error, Check_Error.None)
+		testing.expect_value(t, result.diagnostics, item.count)
+		if item.count == 1 && result.diagnostics == 1 {testing.expect_value(t, c.messages[0].message, item.message)}
+	}
+}

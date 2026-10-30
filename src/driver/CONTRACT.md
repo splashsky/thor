@@ -54,6 +54,12 @@ Direct assertion statements after an exit still check; inactive `when` branches
 do not. Findings use caller-owned pools, with buffer and artifact failures
 propagated by the normal checking path.
 
+Binary assertion conditions with printable-ASCII call spellings evaluate through
+the ordinary expression checker.
+An unknown or non-boolean result reports the written condition as not a
+constant boolean without evaluating a second positional operand; true and false
+constant booleans use the existing assertion verdict and direct-message rules.
+
 A positional `#assert(true)` or `#assert(false)` with unshadowed boolean names,
 optionally followed by a
 direct printable-ASCII string or raw-string literal, evaluated in a named,
