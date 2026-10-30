@@ -4297,6 +4297,16 @@ check_nil_compare :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, boo
 		if other.type != 0 {
 			if kind, kind_ok := canonical_type_kind(artifact, other.type); kind_ok {
 				name := assign_source_name(artifact, other, description, scratch)
+				if kind == .Union && nil_right && nilable {
+					data, data_error := artifact_data(artifact)
+					if data_error != .None {return {}, state.diagnostics, data_error}
+					comparable, compare_error := map_key_type_rec(artifact, data, other.type, 0)
+					if compare_error != .None {return {}, state.diagnostics, compare_error}
+					if !comparable {
+						emit_incomparable(state, whole_span, compare_pair_name(artifact, other, description, scratch), op)
+						return {}, drained(state)
+					}
+				}
 				if kind == .Any && nil_right {
 					emit_incomparable(state, whole_span, name, op)
 					return {}, drained(state)

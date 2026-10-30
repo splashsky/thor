@@ -42618,6 +42618,32 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "from 'untyped integer' - Did you want 'nil'?"
+    },
+    {
+      "id": "union_incomparable_nil_order_reject",
+      "category": "expression_rejection",
+      "path": "cases/union_incomparable_nil_order_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Type 'U' is not simply comparable"
+    },
+    {
+      "id": "union_incomparable_nil_reverse_order_reject",
+      "category": "expression_rejection",
+      "path": "cases/union_incomparable_nil_reverse_order_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Type 'untyped nil' is not simply comparable"
+    },
+    {
+      "id": "union_incomparable_nil_equal_clean",
+      "category": "expressions",
+      "path": "cases/union_incomparable_nil_equal_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
     }
   ]
 }

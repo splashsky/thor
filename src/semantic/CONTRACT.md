@@ -202,6 +202,9 @@ An untyped boolean with one close integer variant reports that variant; false
 adds the empty-literal suggestion.
 Unmatched untyped numeric zero reports a `nil` suggestion when an enum or
 distinct enum variant appears in the list of accepted union types.
+Equality with `nil` accepts a nilable union even when its variants are not
+comparable. Ordering with `nil` on the right reports an incomparable union;
+with `nil` on the left it reports incomparable untyped `nil`.
 Comparison mismatches name declared unions nominally and anonymous unions
 structurally.
 Arithmetic mismatches likewise preserve declared union names.
