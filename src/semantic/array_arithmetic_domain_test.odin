@@ -45,3 +45,29 @@ array_arithmetic_pairs_check_leaf_domains :: proc(t: ^testing.T) {
 	testing.expect_value(t, count, 1)
 	testing.expect_value(t, diagnostics.messages[0].message, "Operator '*' is not allowed with bit sets")
 }
+
+@(test)
+string_array_add_checks_leading_constant :: proc(t: ^testing.T) {
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	boolean := operator_bool(t, artifact)
+	word, _ := artifact_type(artifact, .String)
+	array, _ := artifact_array(artifact, word, 2)
+	constant, const_error := artifact_constant_array(artifact, array, nil)
+	if boolean == 0 || array == 0 || const_error != .None {return}
+	variable := Operand{type = array}
+	known := Operand{type = array, constant = constant}
+	for rhs in ([2]Operand{variable, known}) {
+		diagnostics: operator_case
+		_, count, err := check_binary_wide(artifact, .Add, variable, rhs, boolean, {1, 8, 9}, {1, 5, 10}, {1, 5, 6}, {1, 9, 10}, "a", "b", operator_description(), context.allocator, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+		testing.expect_value(t, err, Error.None)
+		testing.expect_value(t, count, 1)
+		testing.expect_value(t, diagnostics.messages[0].message, "String concatenation is only allowed with constant strings")
+	}
+	for rhs in ([2]Operand{variable, known}) {
+		diagnostics: operator_case
+		_, count, err := check_binary_wide(artifact, .Add, known, rhs, boolean, {1, 8, 9}, {1, 5, 10}, {1, 5, 6}, {1, 9, 10}, "a", "b", operator_description(), context.allocator, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+		testing.expect_value(t, err, Error.None)
+		testing.expect_value(t, count, 0)
+	}
+}

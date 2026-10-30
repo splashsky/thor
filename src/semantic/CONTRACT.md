@@ -196,6 +196,8 @@ Same-shaped string arrays reject subtraction, multiplication, division, and
 remainder; pointer and struct arrays reject arithmetic and remainder; enum
 and bit-set arrays reject remainder, while bit-set multiplication/division
 use the bit-set-specific diagnostic.
+String-array addition reports nonconstant concatenation when its left array
+is not a constant; a constant left array retains the ordinary checking path.
 Remainder on same-shaped floating-point arrays, including nested arrays,
 and on a floating-point array with an untyped numeric scalar reports the
 integer-only operator error when the scalar fits the element; an overflowing

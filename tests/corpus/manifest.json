@@ -41588,6 +41588,32 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Operator '+=' is only allowed with numeric expressions"
+    },
+    {
+      "id": "array_string_add_constant_first_clean",
+      "category": "expressions",
+      "path": "cases/array_string_add_constant_first_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "array_string_add_variable_first_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_string_add_variable_first_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "String concatenation is only allowed with constant strings"
+    },
+    {
+      "id": "array_string_add_variables_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_string_add_variables_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "String concatenation is only allowed with constant strings"
     }
   ]
 }

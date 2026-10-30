@@ -46,8 +46,8 @@ Same-shaped nested integer, enum, and bit-set arrays take binary bitwise
 operators; float-array and-not reports the integer/bit-set domain message.
 The matching array pairs also accept compound bitwise and/or.
 Array-pair arithmetic checks string, pointer, struct, enum, and bit-set leaf
-domains; string-array addition and its constant-sensitive behavior remain a
-separate obligation.
+domains. String-array addition rejects a nonconstant left operand; a constant
+left operand is accepted, with constant-result folding still separate.
 Compound assignment also enforces those leaf domains; string-array `+=` is
 nonconstant concatenation because its target is mutable.
 Six original corpus cases match byte-for-byte in both single-file and

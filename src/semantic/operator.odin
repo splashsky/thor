@@ -965,6 +965,10 @@ unify_matrix :: proc(artifact: Artifact, op: Binary_Op, mismatch: Mismatch_Style
 					emit_numeric_only(state, point, op)
 					return true, {}, false
 				}
+				if kind == .String && op == .Add && lhs.constant == 0 {
+					emit_nonconstant_concat(state, point, false)
+					return true, {}, false
+				}
 				if kind == .Bit_Set && (op == .Mul || op == .Quo) {
 					emit_bit_set_operator(state, point, op)
 					return true, {}, false
