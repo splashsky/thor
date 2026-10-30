@@ -42836,6 +42836,38 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Cannot convert untyped value 'true' to 'int' from 'untyped bool'"
+    },
+    {
+      "id": "array_zero_integer_constant_clean",
+      "category": "expressions",
+      "path": "cases/array_zero_integer_constant_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "array_zero_boolean_constant_clean",
+      "category": "expressions",
+      "path": "cases/array_zero_boolean_constant_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "default_array_bare_empty_clean",
+      "category": "expressions",
+      "path": "cases/default_array_bare_empty_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "default_array_bare_empty_bool_clean",
+      "category": "expressions",
+      "path": "cases/default_array_bare_empty_bool_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
     }
   ]
 }

@@ -120,3 +120,33 @@ array_constants_support_deep_distinct_types :: proc(t: ^testing.T) {
 	testing.expect_value(t, value, one)
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
 }
+
+@(test)
+uniform_array_constant_reuses_one_element :: proc(t: ^testing.T) {
+	artifact, err := create_artifact(context.allocator)
+	testing.expect_value(t, err, Error.None)
+	defer destroy_artifact(&artifact)
+	integer, _ := artifact_integer(artifact, true, 0)
+	boolean, _ := artifact_type(artifact, .Boolean)
+	array, _ := artifact_array(artifact, integer, 1_000_000)
+	zero, _ := artifact_constant_integer(artifact, integer, "0")
+	wrong, _ := artifact_constant_boolean(artifact, boolean, "false")
+	_, bad_type := artifact_constant_array_fill(artifact, array, wrong)
+	testing.expect_value(t, bad_type, Error.Invalid_Type)
+	_, bad_id := artifact_constant_array_fill(artifact, array, 0)
+	testing.expect_value(t, bad_id, Error.Invalid_Constant)
+	filled, make_error := artifact_constant_array_fill(artifact, array, zero)
+	testing.expect_value(t, make_error, Error.None)
+	indices := [?]u64{0, 999_999}
+	for index in indices {
+		value, found, get_error := array_constant_element(artifact, filled, index)
+		testing.expect_value(t, get_error, Error.None)
+		testing.expect(t, found, "filled element found")
+		testing.expect_value(t, value, zero)
+	}
+	data := (^Artifact_Data)(artifact)
+	testing.expect_value(t, len(data.array_elements), 0)
+	testing.expect_value(t, publish_artifact(artifact), Error.None)
+	_, published := artifact_constant_array_fill(artifact, array, zero)
+	testing.expect_value(t, published, Error.Published)
+}

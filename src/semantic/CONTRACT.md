@@ -1161,10 +1161,16 @@ types fail without recording a constant. Allocation and size failures use the
 ordinary artifact errors. Publication checks every reference and its ordering;
 published artifacts reject construction.
 
+`artifact_constant_array_fill` records an array with the same already-recorded,
+type-matching element at every index, without allocating per-element entries.
+It has the same ownership, publication, failure, and reference-order rules as
+`artifact_constant_array`; zero-length arrays accept a valid fill but expose no
+elements. This representation is distinct from a sparse array.
+
 `array_constant_element` borrows an artifact and returns an existing element
 ID or `found=false` for an absent index; invalid IDs, kinds, and indices return
 errors. It allocates and retains nothing. `check_index` folds explicit array
-constant elements, validates constant-array bounds even when runtime bounds
+constant elements including uniform fills, validates constant-array bounds even when runtime bounds
 checking is disabled, and reports variable or absent constant indices with
 notes owned by the supplied scratch allocator. These operations are deterministic
 and perform no I/O.

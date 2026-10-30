@@ -1102,6 +1102,9 @@ conversion, and the aggregate-goal head.
 Bare compound defaults evaluate with their binding type as the composite goal;
 nonconstant-default diagnostics use the innermost compound's span and spelling.
 The goal is scoped to the expression and restored before checking siblings.
+Empty fixed arrays of integer or boolean elements produce compact uniform
+zero constants, including when used as parameter defaults; element lookup
+returns the typed zero without expanding the array in memory.
 Index expressions with a single subscript evaluate the base and
 the index in order and answer through the semantic index checker,
 so bounds and key findings surface at the subscript span; bound

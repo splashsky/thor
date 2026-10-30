@@ -2135,12 +2135,45 @@ check_array_composite :: proc(state: ^Check_State, node: syntax.Node, nodes: []s
 		if (invalid_element || nonconstant_element) && !too_few { return Check_Value{operand = {type = type_id}, spelling = text, ok = true} }
 		return Check_Value{spelling = text, poisoned = true, structural_failure = true, ok = true}
 	}
+	if fixed && element_count == 0 && count > 0 {
+		zero := composite_scalar_zero(state, elem)
+		if state.error != .None { return {ok = false} }
+		if zero != 0 {
+			constant, err := semantic.artifact_constant_array_fill(state.artifact, type_id, zero)
+			if err != .None { state.error = .Artifact_Failure; return {ok = false} }
+			return Check_Value{operand = {type = type_id, constant = constant}, spelling = text, ok = true}
+		}
+	}
 	if all_constant {
 		constant, err := semantic.artifact_constant_array(state.artifact, type_id, constant_elements[:constant_count])
 		if err != .None { state.error = .Artifact_Failure; return {ok = false} }
 		return Check_Value{operand = {type = type_id, constant = constant}, spelling = text, ok = true}
 	}
 	return Check_Value{operand = {type = type_id}, spelling = text, ok = true}
+}
+
+@(private="package", require_results)
+composite_scalar_zero :: proc(state: ^Check_State, type: semantic.Type_ID) -> semantic.Constant_ID {
+	current, identity_error := semantic.type_identity(state.artifact, type)
+	if identity_error != .None { state.error = .Artifact_Failure; return 0 }
+	for _ in 0..=64 {
+		info, info_error := semantic.type_info(state.artifact, current)
+		if info_error != .None { state.error = .Artifact_Failure; return 0 }
+		if info.kind == .Distinct { current = info.elem_a; continue }
+		constant: semantic.Constant_ID
+		err: semantic.Error
+		#partial switch info.kind {
+		case .Integer:
+			constant, err = semantic.artifact_constant_integer(state.artifact, type, "0")
+		case .Boolean:
+			constant, err = semantic.artifact_constant_boolean(state.artifact, type, "false")
+		case:
+			return 0
+		}
+		if err != .None { state.error = .Artifact_Failure; return 0 }
+		return constant
+	}
+	return 0
 }
 
 // One array designator index: the wrapped sixty-four-bit value

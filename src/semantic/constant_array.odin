@@ -17,6 +17,7 @@ Array_Constant_Record :: struct {
 	owner: Constant_ID,
 	start: u32,
 	count: u32,
+	fill:  Constant_ID,
 }
 
 @(private="package", require_results)
@@ -62,6 +63,28 @@ artifact_constant_array :: proc(artifact: Artifact, type: Type_ID, elements: []A
 	return id, .None
 }
 
+// Records a fixed array whose every element is the same typed constant.
+@(require_results)
+artifact_constant_array_fill :: proc(artifact: Artifact, type: Type_ID, value: Constant_ID) -> (Constant_ID, Error) {
+	data, data_error := artifact_writable(artifact)
+	if data_error != .None { return 0, data_error }
+	base, base_ok := array_constant_base(artifact, type)
+	if !base_ok { return 0, .Invalid_Type }
+	info, info_error := type_info(artifact, base)
+	if info_error != .None { return 0, info_error }
+	if info.kind != .Array { return 0, .Invalid_Kind }
+	if value == 0 || u64(value) > u64(len(data.constants)) { return 0, .Invalid_Constant }
+	value_type := data.constants[int(value)-1].type
+	if value_type == 0 { return 0, .Invalid_Type }
+	equal, equal_error := types_equal(artifact, value_type, info.elem_a)
+	if equal_error != .None { return 0, equal_error }
+	if !equal { return 0, .Invalid_Type }
+	id, create_error := artifact_constant_array(artifact, type, nil)
+	if create_error != .None { return 0, create_error }
+	data.array_constants[len(data.array_constants)-1].fill = value
+	return id, .None
+}
+
 // Returns an explicitly initialized element, or found=false for an absent one.
 @(require_results)
 array_constant_element :: proc(artifact: Artifact, id: Constant_ID, index: u64) -> (Constant_ID, bool, Error) {
@@ -81,6 +104,7 @@ array_constant_element :: proc(artifact: Artifact, id: Constant_ID, index: u64) 
 		for element in data.array_elements[record.start:record.start+record.count] {
 			if element.index == index { return element.value, true, .None }
 		}
+		if record.fill != 0 { return record.fill, true, .None }
 		return 0, false, .None
 	}
 	return 0, false, .Dangling_Reference
@@ -101,6 +125,12 @@ validate_array_constants :: proc "contextless" (data: ^Artifact_Data) -> Error {
 			if record.owner != id { continue }
 			matches += 1
 			if u64(record.start)+u64(record.count) > u64(len(data.array_elements)) { return .Dangling_Reference }
+			if record.fill != 0 {
+				if u64(record.fill) >= u64(id) || record.count != 0 { return .Dangling_Reference }
+				value_type := data.constants[int(record.fill)-1].type
+				equal, err := types_equal(artifact, value_type, info.elem_a)
+				if err != .None || !equal { return .Dangling_Reference }
+			}
 			elements := data.array_elements[record.start:record.start+record.count]
 			for element, j in elements {
 				if element.index >= info.count || element.value == 0 || u64(element.value) >= u64(id) { return .Dangling_Reference }
