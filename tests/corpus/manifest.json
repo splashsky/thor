@@ -41041,6 +41041,75 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Cannot convert untyped value '1e100' to '[2]f32' from 'untyped integer'"
+    },
+    {
+      "id": "array_boolean_broadcast_clean",
+      "category": "expressions",
+      "path": "cases/array_boolean_broadcast_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "array_boolean_nested_broadcast_clean",
+      "category": "expressions",
+      "path": "cases/array_boolean_nested_broadcast_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "array_boolean_sized_broadcast_clean",
+      "category": "expressions",
+      "path": "cases/array_boolean_sized_broadcast_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "array_boolean_broadcast_add_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_boolean_broadcast_add_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Operator '+' is only allowed with numeric expressions"
+    },
+    {
+      "id": "array_boolean_broadcast_rem_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_boolean_broadcast_rem_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Operator '%' is only allowed with integers"
+    },
+    {
+      "id": "array_boolean_broadcast_and_not_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_boolean_broadcast_and_not_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Operator '&~' is only allowed with integers and bit sets"
+    },
+    {
+      "id": "array_boolean_broadcast_order_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_boolean_broadcast_order_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot compare expression. Operator '<' not defined between the types '[2]bool' and '[2]bool'."
+    },
+    {
+      "id": "array_boolean_broadcast_type_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_boolean_broadcast_type_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Mismatched types in binary expression 'a & b' : '[2]bool' vs 'b32'"
     }
   ]
 }

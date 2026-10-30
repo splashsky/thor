@@ -18,7 +18,9 @@ use, never into enums.
 Same-shaped boolean arrays (including nested arrays) follow the boolean
 operator domain: bitwise and/or/xor and complement are valid; arithmetic,
 remainder, bitwise and-not, and unary signs are rejected. The reference
-also accepts boolean scalar broadcasting, which remains to be integrated.
+also accepts boolean scalar broadcasting, including typed matching leaf
+values and flexible boolean results, through nested fixed arrays. Typed
+scalars with a different boolean identity still mismatch.
 Same-shaped boolean array compound bitwise assignments are accepted and
 arithmetic compound assignments rejected. Float-array
 remainder rejects same-shaped arrays and untyped numeric scalar broadcasts;

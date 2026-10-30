@@ -1025,6 +1025,34 @@ unify_matrix :: proc(artifact: Artifact, op: Binary_Op, mismatch: Mismatch_Style
 		ew_elem = relem
 		scalar = lhs
 	}
+	if ew_kind == .Array && array_boolean_element(artifact, ew_elem) {
+		leaf, leaf_ok := array_leaf_type(artifact, ew_elem)
+		boolean_scalar := scalar.class == .Untyped_Bool || scalar.boolean_result
+		if !boolean_scalar && scalar.type != 0 && leaf_ok {
+			equal, equal_error := types_equal(artifact, leaf, scalar.type)
+			boolean_scalar = equal_error == .None && equal
+		}
+		if boolean_scalar {
+			point := source.Span{span.file, span.start, span.start}
+			#partial switch op {
+			case .Add, .Sub, .Mul, .Quo:
+				emit_numeric_only(state, point, op)
+				return true, {}, false
+			case .Rem:
+				emit_integers_only(state, point, "%")
+				return true, {}, false
+			case .And_Not:
+				emit_bitwise_domain(state, point, op)
+				return true, {}, false
+			case .Lt, .Le, .Gt, .Ge:
+				name := assign_source_name(artifact, ew_side, description, scratch)
+				emit_compare_unordered(state, whole_span, op, name, name)
+				return true, {}, false
+			case .Bit_And, .Bit_Or, .Bit_Xor, .Eq, .Ne:
+				return true, Domain{type = ew_side.type}, true
+			}
+		}
+	}
 	if scalar.type == 0 && (scalar.class == .Untyped_Int || scalar.class == .Untyped_Float) && matrix_scalar_fits(artifact, ew_elem, scalar, description, scratch) {
 		if ew_kind == .Array && op == .Rem && array_element_kind(artifact, ew_elem) == .Float {
 			base, base_ok := unwrap_distinct(artifact, ew_elem)
@@ -1076,17 +1104,28 @@ unify_matrix :: proc(artifact: Artifact, op: Binary_Op, mismatch: Mismatch_Style
 // Follows fixed-array elements and named wrappers to the scalar domain
 // without changing nominal identity of the outer array.
 @(private="package", require_results)
-array_element_kind :: proc(artifact: Artifact, elem: Type_ID) -> Type_Kind {
+array_leaf_type :: proc(artifact: Artifact, elem: Type_ID) -> (Type_ID, bool) {
 	current := elem
 	for _ in 0..=64 {
 		base, ok := unwrap_distinct(artifact, current)
-		if !ok {return .Invalid}
+		if !ok {return 0, false}
 		info, err := type_info(artifact, base)
-		if err != .None {return .Invalid}
-		if info.kind != .Array {return info.kind}
+		if err != .None {return 0, false}
+		if info.kind != .Array {return current, true}
 		current = info.elem_a
 	}
-	return .Invalid
+	return 0, false
+}
+
+@(private="package", require_results)
+array_element_kind :: proc(artifact: Artifact, elem: Type_ID) -> Type_Kind {
+	leaf, ok := array_leaf_type(artifact, elem)
+	if !ok {return .Invalid}
+	base, base_ok := unwrap_distinct(artifact, leaf)
+	if !base_ok {return .Invalid}
+	info, err := type_info(artifact, base)
+	if err != .None {return .Invalid}
+	return info.kind
 }
 
 @(private="package", require_results)
