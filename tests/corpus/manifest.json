@@ -41911,6 +41911,24 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Type '[2][2][]int' is not simply comparable"
+    },
+    {
+      "id": "array_slice_scalar_reverse_order_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_slice_scalar_reverse_order_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Type '[]int' is not simply comparable"
+    },
+    {
+      "id": "array_struct_scalar_reverse_equality_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_struct_scalar_reverse_equality_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Type 'S' is not simply comparable"
     }
   ]
 }

@@ -20,8 +20,8 @@ recursing through arrays, struct fields, and union variants. Zero-length arrays
 do not bypass this check, and pointers do not recurse into their pointees.
 Reference-backed package-mode regressions cover slices, maps, `any`, nested
 arrays, and a struct containing a slice, plus a comparable pointer case.
-An incomparable array on the left also reports its type when compared to a
-matching leaf scalar. Other unequal-array diagnostic precedence remains separate.
+An incomparable array and matching leaf scalar report the left operand's type.
+Other unequal-array diagnostic precedence remains separate.
 
 Same-shaped boolean arrays (including nested arrays) follow the boolean
 operator domain: bitwise and/or/xor and complement are valid; arithmetic,

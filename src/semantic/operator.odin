@@ -4658,14 +4658,16 @@ check_comparison :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, bool
 		}
 		return found, drained(state)
 	}
-	// An array compared with a scalar of its leaf type uses the array
-	// comparison domain; incomparable elements reject before broadcasting.
-	if lhs.type != 0 && rhs.type != 0 && is_array_side(artifact, lhs) && !is_array_side(artifact, rhs) {
-		_, elem, shape_ok := array_shape(artifact, lhs.type)
+	// An array and a matching leaf scalar reject incomparable operands
+	// before broadcasting, naming the left operand's type.
+	if lhs.type != 0 && rhs.type != 0 && is_array_side(artifact, lhs) != is_array_side(artifact, rhs) {
+		array_side, scalar_side := lhs, rhs
+		if !is_array_side(artifact, lhs) {array_side, scalar_side = rhs, lhs}
+		_, elem, shape_ok := array_shape(artifact, array_side.type)
 		if shape_ok {
 			leaf, leaf_ok := array_leaf_type(artifact, elem)
 			if leaf_ok {
-				equal, equal_error := types_equal(artifact, leaf, rhs.type)
+				equal, equal_error := types_equal(artifact, leaf, scalar_side.type)
 				if equal_error != .None {return {}, state.diagnostics, equal_error}
 				if equal {
 					data, data_error := artifact_data(artifact)

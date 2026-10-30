@@ -183,7 +183,8 @@ signs; equality remains independent of these operator-domain rules.
 Same-typed fixed arrays with recursively non-comparable elements report an
 incomparable-type error for equality and ordering, including zero-length arrays;
 pointers remain comparable without examining their pointees. An array on the
-left compared to a matching leaf scalar reports the array's incomparable type.
+left compared to a matching leaf scalar reports the array's incomparable type;
+with the scalar first, its own incomparable type is reported instead.
 Boolean arrays apply the same binary rules to untyped boolean values,
 boolean-result expressions, and scalar values of their leaf element type;
 typed scalar identities that differ from that element still mismatch. Ordered

@@ -42,6 +42,11 @@ array_comparison_requires_comparable_elements :: proc(t: ^testing.T) {
 	testing.expect_value(t, scalar_error, Error.None)
 	testing.expect_value(t, scalar_count, 1)
 	testing.expect_value(t, scalar.messages[0].message, "Cannot compare expression. Type '[2][]int' is not simply comparable, so operator '==' is not defined for it.")
+	reversed: operator_case
+	_, reversed_count, reversed_error := check_binary_wide(artifact, .Lt, {type = slice}, {type = slices}, boolean, {1, 8, 9}, {1, 5, 12}, {1, 5, 6}, {1, 11, 12}, "b", "a", operator_description(), scratch, reversed.messages[:], reversed.labels[:], reversed.text[:])
+	testing.expect_value(t, reversed_error, Error.None)
+	testing.expect_value(t, reversed_count, 1)
+	testing.expect_value(t, reversed.messages[0].message, "Cannot compare expression. Type '[]int' is not simply comparable, so operator '<' is not defined for it.")
 	any_scalar: operator_case
 	_, any_count, any_error := check_binary_wide(artifact, .Eq, {type = anys}, {type = any_type}, boolean, {1, 8, 10}, {1, 5, 12}, {1, 5, 6}, {1, 11, 12}, "a", "b", operator_description(), scratch, any_scalar.messages[:], any_scalar.labels[:], any_scalar.text[:])
 	testing.expect_value(t, any_error, Error.None)
