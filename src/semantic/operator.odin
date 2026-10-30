@@ -1363,6 +1363,41 @@ union_contains_type :: proc(artifact: Artifact, union_type, value_type: Type_ID)
 	return false, .None
 }
 
+// Selects the unique best union variant for an untyped comparison operand.
+@(private="package", require_results)
+union_untyped_variant :: proc(artifact: Artifact, union_type: Type_ID, value: Side, description: target.Description, scratch: mem.Allocator) -> (Type_ID, Error) {
+	base, base_ok := unwrap_distinct(artifact, union_type)
+	if !base_ok {return 0, .Invalid_Type}
+	info, info_error := type_info(artifact, base)
+	if info_error != .None {return 0, info_error}
+	if info.kind != .Union {return 0, .None}
+	data, data_error := artifact_data(artifact)
+	if data_error != .None {return 0, data_error}
+	best: Type_ID
+	best_score := max(int)
+	tied := false
+	for member in data.symbols {
+		if member.scope != info.members || member.kind != .Variable || member_name(data, member) != "" {continue}
+		trial, trial_error := convert_argument(artifact, data, member.type, value, description, scratch, true)
+		if trial_error != .None {return 0, trial_error}
+		if trial.kind != .Fits {continue}
+		score := trial.score
+		if value.class == .Untyped_Bool {
+			candidate, candidate_error := type_identity(artifact, member.type)
+			if candidate_error != .None {return 0, candidate_error}
+			candidate_info, candidate_info_error := type_info(artifact, candidate)
+			if candidate_info_error != .None {return 0, candidate_info_error}
+			if candidate_info.kind == .Boolean && candidate_info.bits != 0 {score += 1}
+		}
+		if score < best_score {
+			best, best_score, tied = member.type, score, false
+		} else if score == best_score {
+			tied = true
+		}
+	}
+	return (0 if tied else best), .None
+}
+
 // Follows fixed-array elements and named wrappers to the scalar domain
 // without changing nominal identity of the outer array.
 @(private="package", require_results)
@@ -4807,6 +4842,36 @@ check_comparison :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, bool
 			return {}, state.diagnostics, same_error
 		}
 		return found, drained(state)
+	}
+	if (lhs.type != 0 && rhs.type == 0) || (rhs.type != 0 && lhs.type == 0) {
+		union_side, value_side := lhs, rhs
+		if lhs.type == 0 {union_side, value_side = rhs, lhs}
+		if kind, kind_ok := canonical_type_kind(artifact, union_side.type); kind_ok && kind == .Union {
+			variant, variant_error := union_untyped_variant(artifact, union_side.type, value_side, description, scratch)
+			if variant_error != .None {return {}, state.diagnostics, variant_error}
+			if variant != 0 {
+				data, data_error := artifact_data(artifact)
+				if data_error != .None {return {}, state.diagnostics, data_error}
+				comparable, compare_error := map_key_type_rec(artifact, data, union_side.type, 0)
+				if compare_error != .None {return {}, state.diagnostics, compare_error}
+				if !comparable {
+					emit_incomparable(state, whole_span, compare_pair_name(artifact, union_side, description, scratch), op)
+					return {}, drained(state)
+				}
+				if ordered {
+					union_name := compare_pair_name(artifact, union_side, description, scratch)
+					value_name := compare_pair_name(artifact, Side{type = variant}, description, scratch)
+					if value_name == "the operand type" {
+						if rendered, ok := render_member_type(artifact, variant, description, scratch); ok {value_name = rendered}
+					}
+					left_name, right_name := union_name, value_name
+					if lhs.type == 0 {left_name, right_name = value_name, union_name}
+					emit_compare_unordered(state, whole_span, op, left_name, right_name)
+					return {}, drained(state)
+				}
+				return Operand{type = bool_type}, drained(state)
+			}
+		}
 	}
 	if lhs.type != 0 && rhs.type != 0 {
 		left_kind, left_ok := canonical_type_kind(artifact, lhs.type)

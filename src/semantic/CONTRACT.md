@@ -192,6 +192,10 @@ variant types for comparisons; named unions retain nominal identity.
 Typed union values compare for equality with a matching typed variant in either
 order; incomparable operands report in source order, and ordered comparisons
 report both operand types.
+Untyped comparison operands use the unique best union-variant conversion;
+successful comparisons check union comparability and use the selected variant
+name for ordered diagnostics. An untyped boolean prefers plain `bool` over
+sized boolean variants.
 Comparison mismatches name declared unions nominally and anonymous unions
 structurally.
 Arithmetic mismatches likewise preserve declared union names.

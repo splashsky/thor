@@ -237,3 +237,22 @@ union_comparison_with_typed_variant :: proc(t: ^testing.T) {
 		testing.expect_value(t, result.type, boolean)
 	}
 }
+
+@(test)
+union_untyped_boolean_prefers_plain_bool :: proc(t: ^testing.T) {
+	arena: mem.Dynamic_Arena
+	mem.dynamic_arena_init(&arena, context.allocator, context.allocator)
+	defer mem.dynamic_arena_destroy(&arena)
+	scratch := mem.dynamic_arena_allocator(&arena)
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	boolean := operator_bool(t, artifact)
+	sized, _ := artifact_boolean(artifact, 8)
+	scope, _ := artifact_scope(artifact, 0, .Block)
+	_, _ = artifact_symbol(artifact, "", scope, .Variable, sized, false, {})
+	_, _ = artifact_symbol(artifact, "", scope, .Variable, boolean, false, {})
+	union_type, _ := artifact_union(artifact, scope)
+	selected, err := union_untyped_variant(artifact, union_type, {class = .Untyped_Bool, text = "true", has_text = true}, operator_description(), scratch)
+	testing.expect_value(t, err, Error.None)
+	testing.expect_value(t, selected, boolean)
+}

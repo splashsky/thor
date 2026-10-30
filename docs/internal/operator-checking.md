@@ -25,6 +25,7 @@ as a pair. Anonymous, unadorned unions match by ordered identical variant
 types for direct comparison; named unions remain nominal.
 Typed union-to-variant equality is accepted when both operands are comparable;
 ordering and incomparability report the reference's operand-specific shapes.
+Untyped operands with a unique best variant follow that same comparison path.
 Union comparison mismatches retain declared names rather than expanding their
 variants; arithmetic mismatches also preserve declared union names.
 Reference-backed package-mode regressions cover slices, maps, `any`, nested

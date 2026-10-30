@@ -42475,6 +42475,59 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Mismatched types in binary expression 'a + b' : 'U' vs 'V'"
+    },
+    {
+      "id": "union_untyped_variant_equal_clean",
+      "category": "expressions",
+      "path": "cases/union_untyped_variant_equal_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "union_untyped_variant_order_reject",
+      "category": "expression_rejection",
+      "path": "cases/union_untyped_variant_order_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Operator '<' not defined between the types 'U' and 'int'"
+    },
+    {
+      "id": "union_untyped_variant_incomparable_reject",
+      "category": "expression_rejection",
+      "path": "cases/union_untyped_variant_incomparable_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Type 'U' is not simply comparable"
+    },
+    {
+      "id": "union_untyped_float_order_reject",
+      "category": "expression_rejection",
+      "path": "cases/union_untyped_float_order_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Operator '<' not defined between the types 'union {f32, f64}' and 'f64'"
+    },
+    {
+      "id": "union_untyped_string_order_reject",
+      "category": "expression_rejection",
+      "path": "cases/union_untyped_string_order_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Operator '<' not defined between the types 'union {string, cstring}' and 'string'"
+    },
+    {
+      "id": "union_untyped_bool_order_reject",
+      "category": "expression_rejection",
+      "path": "cases/union_untyped_bool_order_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Operator '<' not defined between the types 'union {b8, bool}' and 'bool'"
     }
   ]
 }
