@@ -42959,6 +42959,33 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Index 2 is out of bounds (0..<1) for array literal"
+    },
+    {
+      "id": "call_missing_array_param_reject",
+      "category": "expression_rejection",
+      "path": "cases/call_missing_array_param_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Parameter 'a' of type '[2]int' is missing in procedure call"
+    },
+    {
+      "id": "call_missing_array_union_param_reject",
+      "category": "expression_rejection",
+      "path": "cases/call_missing_array_union_param_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Parameter 'a' of type '[2]U' is missing in procedure call"
+    },
+    {
+      "id": "default_array_mixed_failure_call_reject",
+      "category": "expression_rejection",
+      "path": "cases/default_array_mixed_failure_call_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Parameter 'a' of type '[2]int' is missing in procedure call"
     }
   ]
 }

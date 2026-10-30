@@ -609,8 +609,10 @@ value, while every other failure (missing, unknown, duplicate,
 or conversion) keeps the declared result type so outer positions
 still check against it. `check_call_trial` classifies one failed
 call silently for the driver, answering whether it overflowed
-and whether it had binding failures. Typed
-arguments must equal the parameter type; untyped constants convert
+and whether it had binding failures. Missing fixed-array parameters with
+scalar or union leaves render their structural array spelling and preserve
+nominal union and distinct leaves. Typed arguments must equal the parameter
+type; untyped constants convert
 with representability enforced and score exact defaults first, then
 same-domain, then cross-domain conversion, while untyped bools toward
 integer goals (aliases resolved, distinct bindings unwrapped) report

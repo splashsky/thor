@@ -673,7 +673,7 @@ match_call_arguments :: proc(artifact: Artifact, info: Type_Info, name: string, 
 		}
 		if !missing_reported {
 			param_name := member_name(data, data.symbols[int(params[i]) - 1])
-			param_spelling := param_type_spelling(artifact, data, params[i], description)
+			param_spelling := param_type_spelling(artifact, data, params[i], description, scratch)
 			emit_missing_param(state, span, param_name, param_spelling)
 			missing_reported = true
 			outcome.blocked += 1
@@ -1504,8 +1504,20 @@ emit_invalid_type_arg :: proc(state: ^name_check_state, span: source.Span, rende
 
 // Diagnostic spelling of a parameter type.
 @(private="package", require_results)
-param_type_spelling :: proc(artifact: Artifact, data: ^Artifact_Data, param: Symbol_ID, description: target.Description) -> string {
-	return target_spelling(artifact, data.symbols[int(param) - 1].type, description)
+param_type_spelling :: proc(artifact: Artifact, data: ^Artifact_Data, param: Symbol_ID, description: target.Description, scratch: mem.Allocator) -> string {
+	type := data.symbols[int(param) - 1].type
+	canonical, identity_error := type_identity(artifact, type)
+	if info, err := type_info(artifact, canonical); identity_error == .None && err == .None && info.kind == .Array {
+		if leaf, leaf_ok := array_leaf_type(artifact, type); leaf_ok {
+			if kind, kind_ok := canonical_type_kind(artifact, leaf); kind_ok {
+				#partial switch kind {
+				case .Integer, .Boolean, .Float, .String, .Union:
+					if rendered, ok := array_ordered_name(artifact, type, description, scratch, 0); ok {return rendered}
+				}
+			}
+		}
+	}
+	return target_spelling(artifact, type, description)
 }
 
 // First result type of a procedure, or 0 for void.
