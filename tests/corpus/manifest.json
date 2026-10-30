@@ -41447,6 +41447,30 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Operator '&~' is only allowed with integers and bit sets"
+    },
+    {
+      "id": "array_nested_integer_compound_bitwise_clean",
+      "category": "expressions",
+      "path": "cases/array_nested_integer_compound_bitwise_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "array_enum_compound_bitwise_clean",
+      "category": "expressions",
+      "path": "cases/array_enum_compound_bitwise_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "array_bitset_compound_bitwise_clean",
+      "category": "expressions",
+      "path": "cases/array_bitset_compound_bitwise_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
     }
   ]
 }

@@ -838,7 +838,12 @@ check_compound_matrix :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Ty
 				if !elem_ok {
 					return .Invalid_Type
 				}
-				if !boolean_array && !matrix_integer_elem(artifact, elem) {
+				allowed := matrix_integer_elem(artifact, elem)
+				if !is_matrix {
+					kind := array_element_kind(artifact, elem)
+					allowed = kind == .Integer || kind == .Boolean || kind == .Enum || kind == .Bit_Set
+				}
+				if !allowed {
 					emit_matrix_assign_integers(state, point, assign_op_text(op))
 					return .None
 				}
