@@ -200,6 +200,8 @@ Arrays with direct pointer, multi-pointer, raw-pointer, procedure, `cstring`,
 or `typeid` elements compare for equality with `nil` in either order; ordering
 reports the array type for both operands. Nested arrays reject `nil` conversion
 using the full array spelling.
+Arrays with direct nilable union elements report a mismatch against untyped
+`nil` in operand order, retaining the union element's declared name.
 An array with an `any` leaf likewise reports incomparability against an
 untyped string in either operand order.
 Boolean arrays apply the same binary rules to untyped boolean values,

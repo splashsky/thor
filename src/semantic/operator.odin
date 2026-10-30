@@ -4139,6 +4139,13 @@ check_nil_compare :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, boo
 			leaf, leaf_ok := array_leaf_type(artifact, element)
 			if leaf_ok && !is_array_side(artifact, Side{type = element}) {
 				kind, kind_ok := canonical_type_kind(artifact, leaf)
+				if kind_ok && kind == .Union && compare_nil_accepts(artifact, leaf) {
+					name := array_comparison_name(artifact, other, description, scratch)
+					left_name, right_name := name, "untyped nil"
+					if nil_left {left_name, right_name = right_name, left_name}
+					emit_compare_mismatch(state, whole_span, left_name, right_name)
+					return {}, drained(state)
+				}
 				if kind_ok && (kind == .Slice || kind == .Map || kind == .Any) {
 					name := array_comparison_name(artifact, other, description, scratch)
 					emit_incomparable(state, whole_span, name, op)

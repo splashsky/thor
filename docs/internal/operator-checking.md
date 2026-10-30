@@ -25,8 +25,9 @@ With an `any` array leaf or an `any` scalar against an array, comparability is
 checked in operand order even when their types differ.
 Array comparisons with `nil` report incomparability for direct slice, map, and
 `any` elements; direct pointer, procedure, `cstring`, and `typeid` elements allow
-equality and reject ordering. Nested arrays reject `nil` conversion. Enum,
-bit-set, and union elements remain separate.
+equality and reject ordering. Nested arrays reject `nil` conversion. Direct
+nilable union elements report mismatched array and untyped-nil types; enum,
+bit-set, and non-nilable union elements remain separate.
 Untyped string comparisons with `any` arrays similarly reject as incomparable;
 numeric and boolean conversions retain separate reference behavior.
 Mismatching slice-element array types retain their complete structural

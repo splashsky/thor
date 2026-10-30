@@ -42210,6 +42210,24 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Cannot convert untyped value 'nil' to '[2][3]any'"
+    },
+    {
+      "id": "array_union_nil_mismatch_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_union_nil_mismatch_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Mismatched types '[2]U' and 'untyped nil'"
+    },
+    {
+      "id": "array_union_nil_reverse_mismatch_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_union_nil_reverse_mismatch_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Mismatched types 'untyped nil' and '[2]U'"
     }
   ]
 }
