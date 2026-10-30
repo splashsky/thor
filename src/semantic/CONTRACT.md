@@ -192,6 +192,8 @@ variant types for comparisons; named unions retain nominal identity.
 Typed union values compare for equality with a matching typed variant in either
 order; incomparable operands report in source order, and ordered comparisons
 report both operand types.
+Comparison mismatches name declared unions nominally and anonymous unions
+structurally.
 An array on the left compared to a matching leaf scalar reports the array's incomparable type;
 with the scalar first, its own incomparable type is reported instead.
 Comparison mismatches render array types with composite elements structurally.

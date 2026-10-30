@@ -42439,6 +42439,33 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Type '[]int' is not simply comparable"
+    },
+    {
+      "id": "union_nominal_mismatch_compare_reject",
+      "category": "expression_rejection",
+      "path": "cases/union_nominal_mismatch_compare_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Mismatched types 'U' and 'V'"
+    },
+    {
+      "id": "union_nonvariant_compare_reject",
+      "category": "expression_rejection",
+      "path": "cases/union_nonvariant_compare_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Mismatched types 'U' and 'f64'"
+    },
+    {
+      "id": "union_nominal_anonymous_compare_reject",
+      "category": "expression_rejection",
+      "path": "cases/union_nominal_anonymous_compare_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Mismatched types 'U' and 'union {int, string}'"
     }
   ]
 }

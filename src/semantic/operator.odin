@@ -5312,7 +5312,11 @@ emit_mismatch :: proc(state: ^name_check_state, span: source.Span) {
 @(private="package")
 report_mismatch :: proc(state: ^name_check_state, style: Mismatch_Style, artifact: Artifact, op: Binary_Op, lhs, rhs: Side, span, whole_span, lhs_span: source.Span, lhs_spelling, rhs_spelling: string, description: target.Description, scratch: mem.Allocator) {
 	if style == .Compare {
-		emit_compare_mismatch(state, whole_span, assign_source_name(artifact, lhs, description, scratch), assign_source_name(artifact, rhs, description, scratch))
+		left_name := assign_source_name(artifact, lhs, description, scratch)
+		right_name := assign_source_name(artifact, rhs, description, scratch)
+		if kind, ok := canonical_type_kind(artifact, lhs.type); ok && kind == .Union {left_name = compare_pair_name(artifact, lhs, description, scratch)}
+		if kind, ok := canonical_type_kind(artifact, rhs.type); ok && kind == .Union {right_name = compare_pair_name(artifact, rhs, description, scratch)}
+		emit_compare_mismatch(state, whole_span, left_name, right_name)
 		return
 	}
 	emit_binary_mismatch(state, span, op, lhs_spelling, rhs_spelling, assign_source_name(artifact, lhs, description, scratch), assign_source_name(artifact, rhs, description, scratch))

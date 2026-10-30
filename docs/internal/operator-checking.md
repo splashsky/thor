@@ -25,6 +25,8 @@ as a pair. Anonymous, unadorned unions match by ordered identical variant
 types for direct comparison; named unions remain nominal.
 Typed union-to-variant equality is accepted when both operands are comparable;
 ordering and incomparability report the reference's operand-specific shapes.
+Union comparison mismatches retain declared names rather than expanding their
+variants; arithmetic mismatch names remain separate.
 Reference-backed package-mode regressions cover slices, maps, `any`, nested
 arrays, and a struct containing a slice, plus a comparable pointer case.
 An incomparable array and matching leaf scalar report the left operand's type.
