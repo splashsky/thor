@@ -42068,6 +42068,42 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Operator '<' not defined between the types 'P' and '[2]P'"
+    },
+    {
+      "id": "array_any_mismatch_left_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_any_mismatch_left_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Type '[2]any' is not simply comparable"
+    },
+    {
+      "id": "array_any_mismatch_right_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_any_mismatch_right_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Type '[3]any' is not simply comparable"
+    },
+    {
+      "id": "array_any_mismatch_incomparable_left_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_any_mismatch_incomparable_left_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Type '[2][]int' is not simply comparable"
+    },
+    {
+      "id": "array_any_scalar_incomparable_left_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_any_scalar_incomparable_left_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Type '[2][]int' is not simply comparable"
     }
   ]
 }

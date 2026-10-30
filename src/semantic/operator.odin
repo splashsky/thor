@@ -1290,6 +1290,22 @@ array_ordered_name :: proc(artifact: Artifact, id: Type_ID, description: target.
 	return string(out[:at]), true
 }
 
+@(private="package", require_results)
+array_has_any_leaf :: proc(artifact: Artifact, side: Side) -> bool {
+	_, element, ok := array_shape(artifact, side.type)
+	if !ok {return false}
+	leaf, leaf_ok := array_leaf_type(artifact, element)
+	if !leaf_ok {return false}
+	kind, kind_ok := canonical_type_kind(artifact, leaf)
+	return kind_ok && kind == .Any
+}
+
+@(private="package", require_results)
+side_is_any :: proc(artifact: Artifact, side: Side) -> bool {
+	kind, ok := canonical_type_kind(artifact, side.type)
+	return ok && kind == .Any
+}
+
 // Follows fixed-array elements and named wrappers to the scalar domain
 // without changing nominal identity of the outer array.
 @(private="package", require_results)
@@ -4695,6 +4711,24 @@ check_comparison :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, bool
 			return {}, state.diagnostics, same_error
 		}
 		return found, drained(state)
+	}
+	// An `any` leaf makes an array comparison check each operand's
+	// comparability before the ordinary mismatch, in source order.
+	if lhs.type != 0 && rhs.type != 0 && (array_has_any_leaf(artifact, lhs) || array_has_any_leaf(artifact, rhs) || ((is_array_side(artifact, lhs) || is_array_side(artifact, rhs)) && (side_is_any(artifact, lhs) || side_is_any(artifact, rhs)))) {
+		data, data_error := artifact_data(artifact)
+		if data_error != .None {return {}, state.diagnostics, data_error}
+		for side in ([2]Side{lhs, rhs}) {
+			comparable, comparable_error := map_key_type_rec(artifact, data, side.type, 0)
+			if comparable_error != .None {return {}, state.diagnostics, comparable_error}
+			if !comparable {
+				name := compare_pair_name(artifact, side, description, scratch)
+				if is_array_side(artifact, side) {
+					if rendered, ok := array_ordered_name(artifact, side.type, description, scratch, 0); ok {name = rendered}
+				}
+				emit_incomparable(state, whole_span, name, op)
+				return {}, drained(state)
+			}
+		}
 	}
 	// An array and a matching leaf scalar reject incomparable operands
 	// before broadcasting, naming the left operand's type.

@@ -19,6 +19,7 @@ array_comparison_requires_comparable_elements :: proc(t: ^testing.T) {
 	zero_slices, _ := artifact_array(artifact, slice, 0)
 	long_slices, _ := artifact_array(artifact, slice, 3)
 	anys, _ := artifact_array(artifact, any_type, 2)
+	long_anys, _ := artifact_array(artifact, any_type, 3)
 	nested, _ := artifact_array(artifact, slices, 2)
 	pointer, _ := artifact_pointer(artifact, slice)
 	pointers, _ := artifact_array(artifact, pointer, 2)
@@ -53,6 +54,16 @@ array_comparison_requires_comparable_elements :: proc(t: ^testing.T) {
 	testing.expect_value(t, any_error, Error.None)
 	testing.expect_value(t, any_count, 1)
 	testing.expect_value(t, any_scalar.messages[0].message, "Cannot compare expression. Type '[2]any' is not simply comparable, so operator '==' is not defined for it.")
+	any_mismatch: operator_case
+	_, any_mismatch_count, any_mismatch_error := check_binary_wide(artifact, .Eq, {type = slices}, {type = long_anys}, boolean, {1, 8, 10}, {1, 5, 12}, {1, 5, 6}, {1, 11, 12}, "a", "b", operator_description(), scratch, any_mismatch.messages[:], any_mismatch.labels[:], any_mismatch.text[:])
+	testing.expect_value(t, any_mismatch_error, Error.None)
+	testing.expect_value(t, any_mismatch_count, 1)
+	testing.expect_value(t, any_mismatch.messages[0].message, "Cannot compare expression. Type '[2][]int' is not simply comparable, so operator '==' is not defined for it.")
+	any_right: operator_case
+	_, any_right_count, any_right_error := check_binary_wide(artifact, .Eq, {type = integer}, {type = long_anys}, boolean, {1, 8, 10}, {1, 5, 12}, {1, 5, 6}, {1, 11, 12}, "a", "b", operator_description(), scratch, any_right.messages[:], any_right.labels[:], any_right.text[:])
+	testing.expect_value(t, any_right_error, Error.None)
+	testing.expect_value(t, any_right_count, 1)
+	testing.expect_value(t, any_right.messages[0].message, "Cannot compare expression. Type '[3]any' is not simply comparable, so operator '==' is not defined for it.")
 	mismatch: operator_case
 	_, mismatch_count, mismatch_error := check_binary_wide(artifact, .Eq, {type = slices}, {type = long_slices}, boolean, {1, 8, 10}, {1, 5, 12}, {1, 5, 6}, {1, 11, 12}, "a", "b", operator_description(), scratch, mismatch.messages[:], mismatch.labels[:], mismatch.text[:])
 	testing.expect_value(t, mismatch_error, Error.None)

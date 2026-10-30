@@ -21,7 +21,8 @@ do not bypass this check, and pointers do not recurse into their pointees.
 Reference-backed package-mode regressions cover slices, maps, `any`, nested
 arrays, and a struct containing a slice, plus a comparable pointer case.
 An incomparable array and matching leaf scalar report the left operand's type.
-Other unequal-array diagnostic precedence remains separate.
+With an `any` array leaf or an `any` scalar against an array, comparability is
+checked in operand order even when their types differ.
 Mismatching slice-element array types retain their complete structural
 spellings instead of the generic operand fallback.
 Comparable struct arrays accept equality with matching leaf scalars in either
