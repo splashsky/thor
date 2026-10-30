@@ -42582,6 +42582,33 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Cannot convert untyped value 'B' to 'i32' from 'untyped bool' - Did you want '{}'?"
+    },
+    {
+      "id": "union_compare_enum_zero_hint_reject",
+      "category": "expression_rejection",
+      "path": "cases/union_compare_enum_zero_hint_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "from 'untyped integer' - Did you want 'nil'?"
+    },
+    {
+      "id": "union_compare_enum_float_zero_hint_reject",
+      "category": "expression_rejection",
+      "path": "cases/union_compare_enum_float_zero_hint_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "from 'untyped float' - Did you want 'nil'?"
+    },
+    {
+      "id": "union_compare_enum_nonzero_reject",
+      "category": "expression_rejection",
+      "path": "cases/union_compare_enum_nonzero_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value '1' to 'U' from 'untyped integer'"
     }
   ]
 }

@@ -1398,6 +1398,25 @@ union_untyped_variant :: proc(artifact: Artifact, union_type: Type_ID, value: Si
 	return (0 if tied else best), .None
 }
 
+@(private="package", require_results)
+compare_union_notes :: proc(state: ^name_check_state, artifact: Artifact, goal: string, variants: []Type_ID, ambiguous: bool, description: target.Description, scratch: mem.Allocator) -> ([]string, bool) {
+	spellings := make([]string, len(variants), scratch)
+	if len(variants) > 0 && spellings == nil {return nil, false}
+	for variant, i in variants {
+		spellings[i] = target_spelling(artifact, variant, description)
+		if spellings[i] == "the operand type" {
+			spellings[i] = compare_pair_name(artifact, Side{type = variant}, description, scratch)
+		}
+	}
+	header, header_ok := compose_union_header(state, goal, ambiguous)
+	list, list_ok := compose_union_list(state, spellings)
+	if !header_ok || !list_ok {return nil, false}
+	notes := make([]string, 2, scratch)
+	if notes == nil {return nil, false}
+	notes[0], notes[1] = header, list
+	return notes, true
+}
+
 // Follows fixed-array elements and named wrappers to the scalar domain
 // without changing nominal identity of the outer array.
 @(private="package", require_results)
@@ -4896,7 +4915,15 @@ check_comparison :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, bool
 				shown, shown_ok := binary_shown(spelling, value_side, scratch)
 				goal := compare_pair_name(artifact, union_side, description, scratch)
 				head, head_ok := compose_convert(state, shown, goal, conversion.source)
-				notes, notes_ok := compose_union_notes(state, goal, conversion.list_variants, conversion.list_ambiguous, artifact, description, scratch)
+				if head_ok && !conversion.list_ambiguous && (value_side.class == .Untyped_Int || value_side.class == .Untyped_Float) && value_side.has_text && zero_constant_text(value_side.text) {
+					for listed_variant in conversion.list_variants {
+						if goal_is_enum(artifact, listed_variant) {
+							head, head_ok = compose_message(state, head, " - Did you want 'nil'?", "")
+							break
+						}
+					}
+				}
+				notes, notes_ok := compare_union_notes(state, artifact, goal, conversion.list_variants, conversion.list_ambiguous, description, scratch)
 				if !shown_ok || !head_ok || !notes_ok {state.exhausted = true; return {}, drained(state)}
 				append_message(state, diagnostic.Message{"SEM009", .Error, value_span, head, nil, notes, "Convert the value to the operand type explicitly."})
 				return {}, drained(state)
