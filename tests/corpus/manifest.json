@@ -42868,6 +42868,38 @@
       "mode": "check",
       "compile_exit": 0,
       "flags": []
+    },
+    {
+      "id": "array_zero_float_constant_clean",
+      "category": "expressions",
+      "path": "cases/array_zero_float_constant_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "array_zero_string_constant_clean",
+      "category": "expressions",
+      "path": "cases/array_zero_string_constant_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "default_array_bare_empty_float_clean",
+      "category": "expressions",
+      "path": "cases/default_array_bare_empty_float_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "default_array_bare_empty_string_clean",
+      "category": "expressions",
+      "path": "cases/default_array_bare_empty_string_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
     }
   ]
 }

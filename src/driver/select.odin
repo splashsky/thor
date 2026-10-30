@@ -2167,6 +2167,10 @@ composite_scalar_zero :: proc(state: ^Check_State, type: semantic.Type_ID) -> se
 			constant, err = semantic.artifact_constant_integer(state.artifact, type, "0")
 		case .Boolean:
 			constant, err = semantic.artifact_constant_boolean(state.artifact, type, "false")
+		case .Float:
+			constant, err = semantic.artifact_constant_bits(state.artifact, type, info.bits, 0)
+		case .String:
+			constant, err = semantic.artifact_constant_string(state.artifact, type, "")
 		case:
 			return 0
 		}
