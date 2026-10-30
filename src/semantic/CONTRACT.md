@@ -184,6 +184,9 @@ When a binary conversion takes an untyped numeric zero toward a typed
 boolean operand, its conversion diagnostic adds the `false` suggestion.
 Arithmetic, comparison, and logical conversions of untyped numeric operands toward
 distinct boolean types retain the nominal goal and the folded `got` value.
+Comparison of a distinct boolean with an untyped boolean retains its nominal
+type for ordered-operator diagnostics and produces a boolean comparison result
+for equality, including constant folding.
 `Operand.boolean_result` marks a comparison or logical-negation result
 that can be assigned to any boolean width; its `type` carries the default
 boolean identity, and its optional constant remains artifact-owned. The

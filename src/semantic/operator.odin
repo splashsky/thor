@@ -3509,6 +3509,16 @@ check_same_aggregate :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, 
 @(private="package", require_results)
 check_comparison :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, bool_type: Type_ID, span, whole_span, lhs_span, rhs_span: source.Span, lhs_spelling, rhs_spelling: string, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (Operand, int, Error) {
 	ordered := op == .Lt || op == .Le || op == .Gt || op == .Ge
+	if lhs.class == .Other && rhs.class == .Untyped_Bool && is_boolean_goal(artifact, lhs.type) {
+		boolean := lhs
+		boolean.class = .Bool
+		return check_comparison(artifact, op, boolean, rhs, bool_type, span, whole_span, lhs_span, rhs_span, lhs_spelling, rhs_spelling, description, scratch, state)
+	}
+	if rhs.class == .Other && lhs.class == .Untyped_Bool && is_boolean_goal(artifact, rhs.type) {
+		boolean := rhs
+		boolean.class = .Bool
+		return check_comparison(artifact, op, lhs, boolean, bool_type, span, whole_span, lhs_span, rhs_span, lhs_spelling, rhs_spelling, description, scratch, state)
+	}
 	if lhs.class == .Untyped_Nil || rhs.class == .Untyped_Nil {
 		return check_nil_compare(artifact, op, lhs, rhs, bool_type, whole_span, lhs_span, rhs_span, lhs_spelling, rhs_spelling, description, scratch, state)
 	}

@@ -37565,6 +37565,43 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "distinct_bool_literal_compare_clean",
+      "category": "operator_acceptance",
+      "path": "cases/distinct_bool_literal_compare_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "distinct_bool_literal_constant_compare_clean",
+      "category": "operator_acceptance",
+      "path": "cases/distinct_bool_literal_constant_compare_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "distinct_bool_literal_order_reject",
+      "category": "operator_rejection",
+      "path": "cases/distinct_bool_literal_order_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot compare expression. Operator '<' not defined between the types 'Flag' and 'Flag'.",
+      "diagnostic_position": {
+        "offset": 65,
+        "line": 3,
+        "column": 31
+      },
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "distinct_bool_logical_zero_reject",
       "category": "operator_rejection",
       "path": "cases/distinct_bool_logical_zero_reject",
