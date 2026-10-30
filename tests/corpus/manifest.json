@@ -37565,6 +37565,57 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "distinct_bool_equal_zero_reject",
+      "category": "operator_rejection",
+      "path": "cases/distinct_bool_equal_zero_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert '0' to 'Flag' from 'untyped integer', got 0 - Did you want 'false'?",
+      "diagnostic_position": {
+        "offset": 70,
+        "line": 3,
+        "column": 36
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "distinct_bool_add_one_reject",
+      "category": "operator_rejection",
+      "path": "cases/distinct_bool_add_one_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert '1' to 'Flag' from 'untyped integer', got 1",
+      "diagnostic_position": {
+        "offset": 65,
+        "line": 3,
+        "column": 31
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "distinct_bool_equal_fraction_reject",
+      "category": "operator_rejection",
+      "path": "cases/distinct_bool_equal_fraction_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot convert '0.5' to 'Flag' from 'untyped float', got 1.0/2",
+      "diagnostic_position": {
+        "offset": 70,
+        "line": 3,
+        "column": 36
+      },
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "binary_equal_zero_bool_reject",
       "category": "operator_rejection",
       "path": "cases/binary_equal_zero_bool_reject",

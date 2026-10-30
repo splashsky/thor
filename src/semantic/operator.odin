@@ -608,13 +608,15 @@ unify_other :: proc(artifact: Artifact, op: Binary_Op, mismatch: Mismatch_Style,
 			state.exhausted = true
 			return {}, false
 		}
-		// `any` goals take the binary got-shape for every untyped
-		// class: the reference reports `Cannot convert '1' to
+		// `any` and raw-pointer goals take the binary got-shape for
+		// every untyped class; distinct boolean goals take it for
+		// numeric constants. The reference reports `Cannot convert '1' to
 		// 'any' from 'untyped integer', got 1` at the literal span
 		// for equality, order, and arithmetic alike. Fractional
 		// rationals fold through the truncation renderer (`got
 		// 3.0/2`), matching the numeric conversion pair form.
-		if kind, kind_ok := canonical_type_kind(artifact, typed.type); kind_ok && (kind == .Any || kind == .Raw_Pointer) {
+		boolean_numeric := is_boolean_goal(artifact, typed.type) && (untyped.class == .Untyped_Int || untyped.class == .Untyped_Float)
+		if kind, kind_ok := canonical_type_kind(artifact, typed.type); boolean_numeric || (kind_ok && (kind == .Any || kind == .Raw_Pointer)) {
 			folded := untyped.text
 			if untyped.class == .Untyped_Float {
 				rendered, render_error := render_cast_truncation(untyped.text, scratch)
@@ -631,7 +633,7 @@ unify_other :: proc(artifact: Artifact, op: Binary_Op, mismatch: Mismatch_Style,
 				}
 				folded = value
 			}
-			emit_binary_convert(state, untyped_span, shown, assign_source_name(artifact, typed, description, scratch), untyped_name(untyped), folded)
+			emit_binary_convert_hint(state, untyped_span, shown, assign_source_name(artifact, typed, description, scratch), untyped_name(untyped), folded, boolean_numeric && untyped_zero_boolean_goal(artifact, typed.type, untyped))
 			return {}, false
 		}
 		emit_convert(state, untyped_span, shown, assign_source_name(artifact, typed, description, scratch), untyped_name(untyped))
