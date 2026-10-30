@@ -43217,6 +43217,51 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Undeclared name: Missing"
+    },
+    {
+      "id": "indexed_nil_bound_negative_reject",
+      "category": "expression_rejection",
+      "path": "cases/indexed_nil_bound_negative_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot address value 'B' as it has not got a determined type yet"
+    },
+    {
+      "id": "indexed_nil_bound_not_reject",
+      "category": "expression_rejection",
+      "path": "cases/indexed_nil_bound_not_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot address value 'B' as it has not got a determined type yet"
+    },
+    {
+      "id": "indexed_nil_bound_address_reject",
+      "category": "expression_rejection",
+      "path": "cases/indexed_nil_bound_address_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot address value '((B))' as it has not got a determined type yet"
+    },
+    {
+      "id": "indexed_nil_bound_unary_runtime_reject",
+      "category": "expression_rejection",
+      "path": "cases/indexed_nil_bound_unary_runtime_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot address value 'B' as it has not got a determined type yet"
+    },
+    {
+      "id": "indexed_nil_direct_unary_reject",
+      "category": "expression_rejection",
+      "path": "cases/indexed_nil_direct_unary_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Operator '-' is not allowed with 'A[1]'"
     }
   ]
 }

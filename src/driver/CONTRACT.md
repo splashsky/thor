@@ -1125,6 +1125,8 @@ nil-constant operand failure through nested binary expressions. Parenthesized
 declaration roots use the innermost expression's span and spelling. An earlier
 independent poisoned operand suppresses the later invalid-value finding.
 Ordinary variable and statement uses retain their existing expression behavior.
+Unary and address operations on an untyped nil constant report an
+undetermined-type finding over the unary expression.
 Zero-count arrays indexed inside a generic body walk are `$N`
 placeholders whose bound no instantiation has fixed, so indexing
 answers the element type without bounds findings; ordinary walks

@@ -2535,6 +2535,10 @@ check_apply_unary :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Nod
 			return Check_Value{spelling = spelling, deferred = true, ok = true}
 		}
 		if op_text == "&" {
+			if check_untyped_nil_constant(state, side.operand) {
+				if !check_report_addr_value(state, node.span, side.spelling) {return {ok = false}}
+				return Check_Value{spelling = spelling, poisoned = true, ok = true}
+			}
 			return check_address_operand(state, node, sides[0], operator, side, spelling, scratch)
 		}
 		return check_caret_operand(state, node, sides[0], side, spelling, scratch)
@@ -2585,6 +2589,10 @@ check_apply_unary :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Nod
 	}
 	if side.is_nil {
 		return check_nil_unary(state, op, spelling, scratch, operator.span, side)
+	}
+	if check_untyped_nil_constant(state, side.operand) {
+		if !check_report_addr_value(state, node.span, side.spelling) {return {ok = false}}
+		return Check_Value{spelling = spelling, poisoned = true, ok = true}
 	}
 	// Operands without a usable type name the undetermined shape
 	// at the whole expression: the operand already reported, so
