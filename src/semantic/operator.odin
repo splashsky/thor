@@ -1085,6 +1085,35 @@ unify_matrix :: proc(artifact: Artifact, op: Binary_Op, mismatch: Mismatch_Style
 	if ew_kind == .Array && scalar.type != 0 && !scalar.boolean_result {
 		leaf, leaf_ok := array_leaf_type(artifact, ew_elem)
 		kind := array_element_kind(artifact, ew_elem)
+		if leaf_ok && (kind == .String || kind == .Pointer || kind == .Struct) {
+			equal, equal_error := types_equal(artifact, leaf, scalar.type)
+			if equal_error == .None && equal {
+				point := source.Span{span.file, span.start, span.start}
+				#partial switch op {
+				case .Add:
+					if kind == .String {
+						if lhs.constant == 0 {
+							emit_nonconstant_concat(state, point, false)
+							return true, {}, false
+						}
+						return true, Domain{type = ew_side.type}, true
+					}
+					emit_numeric_only(state, point, op)
+					return true, {}, false
+				case .Sub, .Mul, .Quo:
+					emit_numeric_only(state, point, op)
+					return true, {}, false
+				case .Rem:
+					emit_integers_only(state, point, "%")
+					return true, {}, false
+				case .Bit_And, .Bit_Or, .Bit_Xor, .And_Not:
+					if op == .And_Not {emit_bitwise_domain(state, point, op)} else {emit_matrix_integers(state, point, op_text(op))}
+					return true, {}, false
+				case .Eq, .Ne:
+					if kind != .Struct {return true, Domain{type = ew_side.type}, true}
+				}
+			}
+		}
 		if leaf_ok && (kind == .Enum || kind == .Bit_Set) {
 			equal, equal_error := types_equal(artifact, leaf, scalar.type)
 			if equal_error == .None && equal {

@@ -71,3 +71,33 @@ string_array_add_checks_leading_constant :: proc(t: ^testing.T) {
 		testing.expect_value(t, count, 0)
 	}
 }
+
+@(test)
+array_string_and_pointer_scalar_domains :: proc(t: ^testing.T) {
+	arena: mem.Dynamic_Arena
+	mem.dynamic_arena_init(&arena, context.allocator, context.allocator)
+	defer mem.dynamic_arena_destroy(&arena)
+	scratch := mem.dynamic_arena_allocator(&arena)
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	boolean := operator_bool(t, artifact)
+	i32, _ := artifact_integer(artifact, true, 32)
+	word, _ := artifact_type(artifact, .String)
+	ptr, _ := artifact_pointer(artifact, i32)
+	words, _ := artifact_array(artifact, word, 2)
+	pointers, _ := artifact_array(artifact, ptr, 2)
+	if boolean == 0 || words == 0 || pointers == 0 {return}
+	for pair in ([2][2]Type_ID{{words, word}, {pointers, ptr}}) {
+		for op in ([3]Binary_Op{.Add, .Rem, .Bit_And}) {
+			diagnostics: operator_case
+			_, count, err := check_binary_wide(artifact, op, {type = pair[0]}, {type = pair[1]}, boolean, {1, 8, 9}, {1, 5, 10}, {1, 5, 6}, {1, 9, 10}, "a", "b", operator_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+			testing.expect_value(t, err, Error.None)
+			testing.expect_value(t, count, 1)
+		}
+		diagnostics: operator_case
+		result, count, err := check_binary_wide(artifact, .Eq, {type = pair[0]}, {type = pair[1]}, boolean, {1, 8, 9}, {1, 5, 10}, {1, 5, 6}, {1, 9, 10}, "a", "b", operator_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+		testing.expect_value(t, err, Error.None)
+		testing.expect_value(t, count, 0)
+		testing.expect_value(t, result.type, boolean)
+	}
+}

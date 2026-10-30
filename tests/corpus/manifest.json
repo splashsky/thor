@@ -41682,6 +41682,40 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Operator '*=' is not allowed with bit sets"
+    },
+    {
+      "id": "array_string_scalar_equal_clean",
+      "category": "expressions",
+      "path": "cases/array_string_scalar_equal_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "array_pointer_scalar_equal_clean",
+      "category": "expressions",
+      "path": "cases/array_pointer_scalar_equal_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "array_string_scalar_add_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_string_scalar_add_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "String concatenation is only allowed with constant strings"
+    },
+    {
+      "id": "array_pointer_scalar_rem_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_pointer_scalar_rem_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Operator '%' is only allowed with integers"
     }
   ]
 }
