@@ -613,7 +613,8 @@ and whether it had binding failures. Missing fixed-array parameters with
 scalar or union leaves render their structural array spelling and preserve
 nominal union and distinct leaves. Other missing nominal parameter types retain
 their declared names. Pointer chains to scalar or nominal leaves render their
-structural prefixes and leaf names. Typed arguments must equal the parameter
+structural prefixes and leaf names. Slices and maps with scalar components
+render structurally. Typed arguments must equal the parameter
 type; untyped constants convert
 with representability enforced and score exact defaults first, then
 same-domain, then cross-domain conversion, while untyped bools toward

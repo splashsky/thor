@@ -1540,7 +1540,22 @@ param_type_spelling :: proc(artifact: Artifact, data: ^Artifact_Data, param: Sym
 			if identity_error != .None {break}
 		}
 	}
+	if info, err := type_info(artifact, canonical); identity_error == .None && err == .None {
+		if info.kind == .Slice && missing_simple_type(artifact, info.elem_a) {
+			if rendered, ok := render_member_type(artifact, canonical, description, scratch); ok {return rendered}
+		}
+		if info.kind == .Map && missing_simple_type(artifact, info.elem_a) && missing_simple_type(artifact, info.elem_b) {
+			if rendered, ok := render_member_type(artifact, canonical, description, scratch); ok {return rendered}
+		}
+	}
 	return target_spelling(artifact, type, description)
+}
+
+@(private="package", require_results)
+missing_simple_type :: proc(artifact: Artifact, type: Type_ID) -> bool {
+	kind, ok := canonical_type_kind(artifact, type)
+	if !ok {return false}
+	return kind == .Integer || kind == .Boolean || kind == .Float || kind == .String
 }
 
 // First result type of a procedure, or 0 for void.
