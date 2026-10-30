@@ -47,4 +47,9 @@ boolean_array_broadcast :: proc(t: ^testing.T) {
 	_, count, err := check_binary_wide(artifact, .Bit_And, {type = array}, {type = sized}, boolean, {1, 8, 9}, {1, 5, 10}, {1, 5, 6}, {1, 9, 10}, "a", "b", operator_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
 	testing.expect_value(t, err, Error.None)
 	testing.expect_value(t, count, 1)
+	ordered: operator_case
+	_, ordered_count, ordered_error := check_binary_wide(artifact, .Lt, {type = array}, {type = boolean}, boolean, {1, 8, 9}, {1, 5, 10}, {1, 5, 6}, {1, 9, 10}, "a", "b", operator_description(), scratch, ordered.messages[:], ordered.labels[:], ordered.text[:])
+	testing.expect_value(t, ordered_error, Error.None)
+	testing.expect_value(t, ordered_count, 1)
+	testing.expect_value(t, ordered.messages[0].message, "Cannot compare expression. Operator '<' not defined between the types '[2]bool' and 'bool'.")
 }

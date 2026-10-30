@@ -1046,7 +1046,12 @@ unify_matrix :: proc(artifact: Artifact, op: Binary_Op, mismatch: Mismatch_Style
 				return true, {}, false
 			case .Lt, .Le, .Gt, .Ge:
 				name := assign_source_name(artifact, ew_side, description, scratch)
-				emit_compare_unordered(state, whole_span, op, name, name)
+				left_name, right_name := name, name
+				if scalar.type != 0 && !scalar.boolean_result {
+					left_name = assign_source_name(artifact, lhs, description, scratch)
+					right_name = assign_source_name(artifact, rhs, description, scratch)
+				}
+				emit_compare_unordered(state, whole_span, op, left_name, right_name)
 				return true, {}, false
 			case .Bit_And, .Bit_Or, .Bit_Xor, .Eq, .Ne:
 				return true, Domain{type = ew_side.type}, true

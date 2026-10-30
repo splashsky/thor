@@ -41153,6 +41153,24 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Mismatched types in binary expression 'a &= b' : '[2]bool' vs 'b32'"
+    },
+    {
+      "id": "array_boolean_broadcast_typed_order_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_boolean_broadcast_typed_order_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot compare expression. Operator '<' not defined between the types '[2]bool' and 'bool'."
+    },
+    {
+      "id": "array_boolean_broadcast_typed_reverse_order_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_boolean_broadcast_typed_reverse_order_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot compare expression. Operator '<' not defined between the types 'bool' and '[2]bool'."
     }
   ]
 }
