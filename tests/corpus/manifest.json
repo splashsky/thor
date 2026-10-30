@@ -37565,6 +37565,57 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "distinct_bool_logical_typed_int_reject",
+      "category": "operator_rejection",
+      "path": "cases/distinct_bool_logical_typed_int_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Mismatched types in binary expression 'x && y' : 'Flag' vs 'int'",
+      "diagnostic_position": {
+        "offset": 75,
+        "line": 3,
+        "column": 41
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "distinct_bool_logical_typed_float_reject",
+      "category": "operator_rejection",
+      "path": "cases/distinct_bool_logical_typed_float_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Mismatched types in binary expression 'y || x' : 'f32' vs 'Flag'",
+      "diagnostic_position": {
+        "offset": 75,
+        "line": 3,
+        "column": 41
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "distinct_bool_logical_typed_string_reject",
+      "category": "operator_rejection",
+      "path": "cases/distinct_bool_logical_typed_string_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Mismatched types in binary expression 'x && y' : 'Flag' vs 'string'",
+      "diagnostic_position": {
+        "offset": 78,
+        "line": 3,
+        "column": 44
+      },
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "distinct_bool_typed_logical_mixed_clean",
       "category": "operator_acceptance",
       "path": "cases/distinct_bool_typed_logical_mixed_clean",

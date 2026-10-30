@@ -192,6 +192,8 @@ distinct result type and fold constant operands.
 Logical operations also accept typed boolean operands through distinct wrappers,
 including differing boolean types; the first fixed typed operand determines the
 result type and constant operands fold.
+Logical operations between a distinct boolean and a typed integer, float, or
+string report the binary mismatch naming both operand types at the operator point.
 `Operand.boolean_result` marks a comparison or logical-negation result
 that can be assigned to any boolean width; its `type` carries the default
 boolean identity, and its optional constant remains artifact-owned. The

@@ -11,5 +11,10 @@ operations, including mixed widths and nominal types. The first fixed typed
 operand supplies the result type. A 224-case isolated typed-operator audit
 matched 192 versus 144 before; a 104-case result-type and constant truth-table
 audit matched all cases versus 4 before. A 384-case operator guard retained
-all 348 previous matches. None lost a prior match. Diagnostics for mixed
-distinct boolean and typed non-boolean operands remain separate.
+all 348 previous matches. None lost a prior match.
+
+Mixed distinct-boolean and typed integer, float, or string logical operands
+report a type mismatch at the operator point. A 48-case isolated typed outsider
+audit matched 12 versus none before; a 224-case operator audit matched 200
+versus 192, and a 104-case result-type guard retained all prior matches. None
+lost a prior match. Other typed outsider categories retain separate obligations.
