@@ -57,6 +57,12 @@ added with the uniform-array work were removed when this was discovered; the
 compact zero representation is restricted to direct parameter defaults until
 the indexed exact value is modeled. Full reference and candidate runs remain
 necessary after restoring those cases.
+The reference also distinguishes direct and named uses: `C :: A[0] + 1` and
+`C :: 1 / A[0]` are accepted, but with `B :: A[0]`, both `C :: B + 1` and
+`C :: 1 / B` report invalid declaration values. `#assert(B == 0)` reports a
+nonconstant boolean, unlike `#assert(A[0] == 0)`, which reports a failed
+assertion. Constant indexing, binding, operators, and diagnostics therefore
+need a shared model rather than a scalar-zero substitution.
 Untyped string comparisons with `any` arrays similarly reject as incomparable;
 numeric and boolean operands instead report conversion to `any`.
 The reference normalizes binary-expression spacing in these diagnostics (for
