@@ -2947,6 +2947,11 @@ typed_result_side :: proc(lhs, rhs: Side, result_type: Type_ID) -> Side {
 @(private="package", require_results)
 check_logical :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, bool_type: Type_ID, span, lhs_span, rhs_span: source.Span, lhs_spelling, rhs_spelling: string, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (Operand, int, Error) {
 	_ = scratch
+	if lhs.type != 0 && rhs.type != 0 && (lhs.class == .Other || rhs.class == .Other) && is_boolean_goal(artifact, lhs.type) && is_boolean_goal(artifact, rhs.type) {
+		left, right := lhs, rhs
+		left.class, right.class = .Bool, .Bool
+		return check_logical(artifact, op, left, right, bool_type, span, lhs_span, rhs_span, lhs_spelling, rhs_spelling, description, scratch, state)
+	}
 	if lhs.class == .Other && rhs.class == .Untyped_Bool && is_boolean_goal(artifact, lhs.type) {
 		boolean := lhs
 		boolean.class = .Bool

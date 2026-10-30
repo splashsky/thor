@@ -37565,6 +37565,63 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "distinct_bool_typed_logical_mixed_clean",
+      "category": "operator_acceptance",
+      "path": "cases/distinct_bool_typed_logical_mixed_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "distinct_bool_typed_logical_reverse_clean",
+      "category": "operator_acceptance",
+      "path": "cases/distinct_bool_typed_logical_reverse_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "distinct_bool_typed_logical_base_clean",
+      "category": "operator_acceptance",
+      "path": "cases/distinct_bool_typed_logical_base_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "distinct_bool_typed_logical_fold_clean",
+      "category": "operator_acceptance",
+      "path": "cases/distinct_bool_typed_logical_fold_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "distinct_bool_typed_logical_result_reject",
+      "category": "operator_rejection",
+      "path": "cases/distinct_bool_typed_logical_result_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Cannot assign value 'x && y' of type 'Flag' to 'Other' in a variable declaration",
+      "diagnostic_position": {
+        "offset": 105,
+        "line": 4,
+        "column": 48
+      },
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "distinct_bool_literal_logical_clean",
       "category": "operator_acceptance",
       "path": "cases/distinct_bool_literal_logical_clean",
