@@ -29,6 +29,10 @@ Untyped operands with a unique best variant follow that same comparison path.
 Ambiguous and unmatched operands report the conversion with ordered variant
 notes. A boolean with one close integer variant names that variant and suggests
 an empty literal for false; other close-match diagnostics remain separate.
+Constant boolean results use untyped variant ranking; runtime boolean results
+consider boolean widths equally. Right-hand parenthesized boolean results use
+the inner span and spelling for conversion errors, while left-hand parentheses
+are retained. Binary expression whitespace is not yet normalized in this path.
 Union comparison mismatches retain declared names rather than expanding their
 variants; arithmetic mismatches also preserve declared union names.
 Reference-backed package-mode regressions cover slices, maps, `any`, nested
@@ -42,6 +46,9 @@ equality and reject ordering. Nested arrays reject `nil` conversion. Direct
 nilable union elements report mismatched array and untyped-nil types;
 non-nilable union elements report a conversion naming the union on the right
 or the array on the left. Package entry still guards bit sets and `#no_nil`.
+Nine existing `#no_nil` cases match in explicit single-file comparisons, but
+the package-entry proof still rejects them; that evidence alone does not justify
+opening the guard for arbitrary files and directives.
 Untyped string comparisons with `any` arrays similarly reject as incomparable;
 numeric and boolean operands instead report conversion to `any`.
 The reference normalizes binary-expression spacing in these diagnostics (for
