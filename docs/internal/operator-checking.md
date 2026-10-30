@@ -22,7 +22,8 @@ also accepts boolean scalar broadcasting, which remains to be integrated.
 Same-shaped boolean array compound bitwise assignments are accepted and
 arithmetic compound assignments rejected. Float-array
 remainder rejects same-shaped arrays and untyped numeric scalar broadcasts;
-differently typed operands mismatch first. Same-shaped float-array compound
+differently typed operands mismatch first, and an overflowing untyped scalar
+fails conversion before the operator-domain check. Same-shaped float-array compound
 remainder is rejected; scalar compound remainder and other nonnumeric array
 element domains need their own audit.
 Six original corpus cases match byte-for-byte in both single-file and

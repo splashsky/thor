@@ -1027,6 +1027,13 @@ unify_matrix :: proc(artifact: Artifact, op: Binary_Op, mismatch: Mismatch_Style
 	}
 	if scalar.type == 0 && (scalar.class == .Untyped_Int || scalar.class == .Untyped_Float) && matrix_scalar_fits(artifact, ew_elem, scalar, description, scratch) {
 		if ew_kind == .Array && op == .Rem && array_element_kind(artifact, ew_elem) == .Float {
+			base, base_ok := unwrap_distinct(artifact, ew_elem)
+			if !base_ok {return false, {}, false}
+			info, info_error := type_info(artifact, base)
+			if info_error != .None {return false, {}, false}
+			if _, convert_error := const_to_float(scalar.text, info.bits, scratch); convert_error != .None {
+				return false, {}, false
+			}
 			point := source.Span{span.file, span.start, span.start}
 			emit_integers_only(state, point, "%")
 			return true, {}, false

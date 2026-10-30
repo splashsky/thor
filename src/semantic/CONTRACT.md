@@ -182,7 +182,8 @@ bitwise and/or/xor and complement, and reject bitwise and-not and unary
 signs; equality remains independent of these operator-domain rules.
 Remainder on same-shaped floating-point arrays, including nested arrays,
 and on a floating-point array with an untyped numeric scalar reports the
-integer-only operator error; differently typed operands still mismatch first.
+integer-only operator error when the scalar fits the element; an overflowing
+scalar reports conversion failure, and differently typed operands mismatch first.
 Type assertions check `v.(T)` and `v.?` under `SEM036`: unions
 answer matching variants (inferred assertions need exactly one)
 and `any` answers every asserted type, while constants, nil,
