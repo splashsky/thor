@@ -4877,6 +4877,19 @@ check_comparison :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, bool
 			if data_error != .None {return {}, state.diagnostics, data_error}
 			conversion, conversion_error := convert_union_argument(artifact, data, base, value_side, description, scratch)
 			if conversion_error != .None {return {}, state.diagnostics, conversion_error}
+			if conversion.close_variant != 0 && value_side.class == .Untyped_Bool && is_integer_goal(artifact, conversion.close_variant) {
+				value_span, spelling := rhs_span, rhs_spelling
+				if lhs.type == 0 {value_span, spelling = lhs_span, lhs_spelling}
+				shown, shown_ok := binary_shown(spelling, value_side, scratch)
+				goal := target_spelling(artifact, conversion.close_variant, description)
+				message, message_ok := compose_convert(state, shown, goal, conversion.source)
+				if message_ok && value_side.text == "false" {
+					message, message_ok = compose_message(state, message, " - Did you want '{}'?", "")
+				}
+				if !shown_ok || !message_ok {state.exhausted = true; return {}, drained(state)}
+				append_message(state, diagnostic.Message{"SEM009", .Error, value_span, message, nil, nil, "Convert the value to the operand type explicitly."})
+				return {}, drained(state)
+			}
 			if conversion.list_variants != nil {
 				value_span, spelling := rhs_span, rhs_spelling
 				if lhs.type == 0 {value_span, spelling = lhs_span, lhs_spelling}

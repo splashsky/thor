@@ -27,7 +27,8 @@ Typed union-to-variant equality is accepted when both operands are comparable;
 ordering and incomparability report the reference's operand-specific shapes.
 Untyped operands with a unique best variant follow that same comparison path.
 Ambiguous and unmatched operands report the conversion with ordered variant
-notes. Single close matches still need separate handling.
+notes. A boolean with one close integer variant names that variant and suggests
+an empty literal for false; other close-match diagnostics remain separate.
 Union comparison mismatches retain declared names rather than expanding their
 variants; arithmetic mismatches also preserve declared union names.
 Reference-backed package-mode regressions cover slices, maps, `any`, nested

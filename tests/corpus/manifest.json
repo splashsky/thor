@@ -42555,6 +42555,33 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "'union {i8, u8}' is a union which only accepts the following types:"
+    },
+    {
+      "id": "union_compare_close_false_reject",
+      "category": "expression_rejection",
+      "path": "cases/union_compare_close_false_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value 'false' to 'int' from 'untyped bool' - Did you want '{}'?"
+    },
+    {
+      "id": "union_compare_close_true_reject",
+      "category": "expression_rejection",
+      "path": "cases/union_compare_close_true_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value 'true' to 'int' from 'untyped bool'"
+    },
+    {
+      "id": "union_compare_close_named_false_reject",
+      "category": "expression_rejection",
+      "path": "cases/union_compare_close_named_false_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value 'B' to 'i32' from 'untyped bool' - Did you want '{}'?"
     }
   ]
 }

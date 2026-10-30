@@ -198,6 +198,8 @@ name for ordered diagnostics. An untyped boolean prefers plain `bool` over
 sized boolean variants.
 Ambiguous or unmatched untyped comparisons report the conversion at the
 untyped operand, with ordered variant notes and the declared union name.
+An untyped boolean with one close integer variant reports that variant; false
+adds the empty-literal suggestion.
 Comparison mismatches name declared unions nominally and anonymous unions
 structurally.
 Arithmetic mismatches likewise preserve declared union names.
