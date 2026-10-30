@@ -42644,6 +42644,32 @@
       "mode": "check",
       "compile_exit": 0,
       "flags": []
+    },
+    {
+      "id": "union_distinct_bool_variants_equal_clean",
+      "category": "expressions",
+      "path": "cases/union_distinct_bool_variants_equal_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "union_distinct_bool_variants_order_reject",
+      "category": "expression_rejection",
+      "path": "cases/union_distinct_bool_variants_order_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Operator '<' not defined between the types 'union {D8, D}' and 'D'"
+    },
+    {
+      "id": "union_distinct_bool_ambiguous_reject",
+      "category": "expression_rejection",
+      "path": "cases/union_distinct_bool_ambiguous_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Ambiguous type conversion to 'union {D, bool}'"
     }
   ]
 }

@@ -1385,7 +1385,9 @@ union_untyped_variant :: proc(artifact: Artifact, union_type: Type_ID, value: Si
 		if value.class == .Untyped_Bool {
 			candidate, candidate_error := type_identity(artifact, member.type)
 			if candidate_error != .None {return 0, candidate_error}
-			candidate_info, candidate_info_error := type_info(artifact, candidate)
+			base_candidate, candidate_ok := unwrap_distinct(artifact, candidate)
+			if !candidate_ok {return 0, .Invalid_Type}
+			candidate_info, candidate_info_error := type_info(artifact, base_candidate)
 			if candidate_info_error != .None {return 0, candidate_info_error}
 			if candidate_info.kind == .Boolean && candidate_info.bits != 0 {score += 1}
 		}

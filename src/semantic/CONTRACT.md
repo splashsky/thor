@@ -195,7 +195,8 @@ report both operand types.
 Untyped comparison operands use the unique best union-variant conversion;
 successful comparisons check union comparability and use the selected variant
 name for ordered diagnostics. An untyped boolean prefers plain `bool` over
-sized boolean variants.
+sized boolean variants, including through distinct wrappers; variants with
+equal underlying widths remain ambiguous.
 Ambiguous or unmatched untyped comparisons report the conversion at the
 untyped operand, with ordered variant notes and the declared union name.
 An untyped boolean with one close integer variant reports that variant; false
