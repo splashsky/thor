@@ -39,6 +39,8 @@ for equality, bitwise operators, and arithmetic allowed by their domains.
 Matching enum and bit-set scalars also broadcast in compound assignments.
 String and pointer arrays broadcast matching typed scalars for equality and
 retain the element-domain errors for arithmetic and bitwise operators.
+Untyped string scalars also broadcast; concatenation follows the reference's
+asymmetric constant rules, including rejection of an untyped leading scalar.
 Untyped numeric values broadcast through nested arrays as well; ordered
 comparisons reject after conversion, and float overflow takes conversion
 diagnostics before any operator-domain finding.

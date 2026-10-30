@@ -211,6 +211,10 @@ identity for equality, bitwise operations, and permitted arithmetic;
 remainder and bit-set multiplication/division retain their domain errors.
 Matching typed string and pointer scalars broadcast for equality; arithmetic
 and bitwise checks retain their respective element-domain diagnostics.
+Untyped string scalars broadcast for equality and use array-domain operator
+findings. String concatenation accepts a constant leading array, or a typed
+constant scalar followed by a constant array; an untyped leading scalar or
+nonconstant leading array reports nonconstant concatenation.
 Untyped numeric scalars convert against the leaf element of nested arrays;
 overflow fails before operator checks, and ordered comparisons name the
 array type on both sides after a successful conversion.

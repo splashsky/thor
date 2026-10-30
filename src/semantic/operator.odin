@@ -1092,7 +1092,7 @@ unify_matrix :: proc(artifact: Artifact, op: Binary_Op, mismatch: Mismatch_Style
 				#partial switch op {
 				case .Add:
 					if kind == .String {
-						if lhs.constant == 0 {
+						if lhs.constant == 0 || (rkind == .Array && rhs.constant == 0) {
 							emit_nonconstant_concat(state, point, false)
 							return true, {}, false
 						}
@@ -1161,6 +1161,32 @@ unify_matrix :: proc(artifact: Artifact, op: Binary_Op, mismatch: Mismatch_Style
 					return true, Domain{type = ew_side.type}, true
 				}
 			}
+		}
+	}
+	if ew_kind == .Array && scalar.class == .Untyped_String && array_element_kind(artifact, ew_elem) == .String {
+		point := source.Span{span.file, span.start, span.start}
+		#partial switch op {
+		case .Add:
+			if lkind != .Array || lhs.constant == 0 {
+				emit_nonconstant_concat(state, point, false)
+				return true, {}, false
+			}
+			return true, Domain{type = ew_side.type}, true
+		case .Sub, .Mul, .Quo:
+			emit_numeric_only(state, point, op)
+			return true, {}, false
+		case .Rem:
+			emit_integers_only(state, point, "%")
+			return true, {}, false
+		case .Bit_And, .Bit_Or, .Bit_Xor, .And_Not:
+			if op == .And_Not {emit_bitwise_domain(state, point, op)} else {emit_matrix_integers(state, point, op_text(op))}
+			return true, {}, false
+		case .Eq, .Ne:
+			return true, Domain{type = ew_side.type}, true
+		case .Lt, .Le, .Gt, .Ge:
+			name := assign_source_name(artifact, ew_side, description, scratch)
+			emit_compare_unordered(state, whole_span, op, name, name)
+			return true, {}, false
 		}
 	}
 	scalar_elem := ew_elem
