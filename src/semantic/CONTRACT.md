@@ -187,6 +187,8 @@ Same-typed structs and unions also check their fields and variants recursively
 for comparability before equality or ordering diagnostics.
 Structurally identical anonymous structs use the same check even when their
 type handles differ.
+Anonymous unions without attached aggregate policy match by their ordered
+variant types for comparisons; named unions retain nominal identity.
 An array on the left compared to a matching leaf scalar reports the array's incomparable type;
 with the scalar first, its own incomparable type is reported instead.
 Comparison mismatches render array types with composite elements structurally.

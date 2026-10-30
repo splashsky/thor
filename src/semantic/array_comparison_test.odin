@@ -189,3 +189,27 @@ aggregate_comparison_requires_comparable_members :: proc(t: ^testing.T) {
 		}
 	}
 }
+
+@(test)
+anonymous_union_comparisons_use_ordered_variants :: proc(t: ^testing.T) {
+	arena: mem.Dynamic_Arena
+	mem.dynamic_arena_init(&arena, context.allocator, context.allocator)
+	defer mem.dynamic_arena_destroy(&arena)
+	scratch := mem.dynamic_arena_allocator(&arena)
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	boolean := operator_bool(t, artifact)
+	integer, _ := artifact_integer(artifact, true, 0)
+	slice, _ := artifact_slice(artifact, integer)
+	left_scope, _ := artifact_scope(artifact, 0, .Block)
+	right_scope, _ := artifact_scope(artifact, 0, .Block)
+	_, _ = artifact_symbol(artifact, "", left_scope, .Variable, slice, false, {})
+	_, _ = artifact_symbol(artifact, "", right_scope, .Variable, slice, false, {})
+	left, _ := artifact_union(artifact, left_scope)
+	right, _ := artifact_union(artifact, right_scope)
+	diagnostics: operator_case
+	_, count, err := check_binary_wide(artifact, .Eq, {type = left}, {type = right}, boolean, {1, 8, 10}, {1, 5, 12}, {1, 5, 6}, {1, 11, 12}, "a", "b", operator_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, err, Error.None)
+	testing.expect_value(t, count, 1)
+	testing.expect_value(t, diagnostics.messages[0].message, "Cannot compare expression. Type 'union {[]int}' is not simply comparable, so operator '==' is not defined for it.")
+}

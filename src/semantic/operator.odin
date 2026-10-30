@@ -606,6 +606,32 @@ anon_structs_equal :: proc(artifact: Artifact, a, b: Type_ID, scratch: mem.Alloc
 	return struct_shapes_equal(artifact, acanon, bcanon, 0)
 }
 
+// Anonymous unions with unadorned layouts compare by their ordered variants.
+@(private="package", require_results)
+anon_unions_equal :: proc(artifact: Artifact, a, b: Type_ID, scratch: mem.Allocator) -> bool {
+	a_id, a_error := type_identity(artifact, a)
+	b_id, b_error := type_identity(artifact, b)
+	if a_error != .None || b_error != .None || a_id == 0 || b_id == 0 {return false}
+	a_info, ai_error := type_info(artifact, a_id)
+	b_info, bi_error := type_info(artifact, b_id)
+	if ai_error != .None || bi_error != .None || a_info.kind != .Union || b_info.kind != .Union {return false}
+	if _, ok := render_member_nominal(artifact, a_id, scratch); ok {return false}
+	if _, ok := render_member_nominal(artifact, b_id, scratch); ok {return false}
+	data, data_error := artifact_data(artifact)
+	if data_error != .None {return false}
+	if policy, ok := find_policy(data, a_id); ok && (policy.layout != .Plain || policy.nil_policy != .Tagged || policy.align != 0 || policy.min_field_align != 0 || policy.max_field_align != 0) {return false}
+	if policy, ok := find_policy(data, b_id); ok && (policy.layout != .Plain || policy.nil_policy != .Tagged || policy.align != 0 || policy.min_field_align != 0 || policy.max_field_align != 0) {return false}
+	for i in 0..<len(data.symbols) {
+		left, left_ok := nth_member(data, a_info.members, i)
+		right, right_ok := nth_member(data, b_info.members, i)
+		if !left_ok || !right_ok {return left_ok == right_ok}
+		if member_name(data, left) != "" || member_name(data, right) != "" {return false}
+		equal, equal_error := types_equal(artifact, left.type, right.type)
+		if equal_error != .None || !equal {return false}
+	}
+	return false
+}
+
 // Whether two canonical struct types hold the same field shape:
 // same field count with equal names in declaration order and
 // recursively equal field types, ignoring nominal identity.
@@ -4569,7 +4595,8 @@ check_same_aggregate :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, 
 	if same_error != .None {
 		return false, {}, .None
 	}
-	if !same && !anon_structs_equal(artifact, lhs.type, rhs.type, scratch) {return false, {}, .None}
+	structural_union := !same && anon_unions_equal(artifact, lhs.type, rhs.type, scratch)
+	if !same && !structural_union && !anon_structs_equal(artifact, lhs.type, rhs.type, scratch) {return false, {}, .None}
 	canonical, canonical_error := type_identity(artifact, lhs.type)
 	if canonical_error != .None {
 		return false, {}, .None
@@ -4611,6 +4638,7 @@ check_same_aggregate :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, 
 			emit_incomparable(state, whole_span, name, op)
 			return true, {}, .None
 		}
+		if structural_union {return true, Operand{type = bool_type}, .None}
 		if ordered {
 			emit_compare_unordered(state, whole_span, op, compare_pair_name(artifact, lhs, description, scratch), compare_pair_name(artifact, rhs, description, scratch))
 			return true, {}, .None
