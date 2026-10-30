@@ -4871,6 +4871,23 @@ check_comparison :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, bool
 				}
 				return Operand{type = bool_type}, drained(state)
 			}
+			base, base_ok := unwrap_distinct(artifact, union_side.type)
+			if !base_ok {return {}, state.diagnostics, .Invalid_Type}
+			data, data_error := artifact_data(artifact)
+			if data_error != .None {return {}, state.diagnostics, data_error}
+			conversion, conversion_error := convert_union_argument(artifact, data, base, value_side, description, scratch)
+			if conversion_error != .None {return {}, state.diagnostics, conversion_error}
+			if conversion.list_variants != nil {
+				value_span, spelling := rhs_span, rhs_spelling
+				if lhs.type == 0 {value_span, spelling = lhs_span, lhs_spelling}
+				shown, shown_ok := binary_shown(spelling, value_side, scratch)
+				goal := compare_pair_name(artifact, union_side, description, scratch)
+				head, head_ok := compose_convert(state, shown, goal, conversion.source)
+				notes, notes_ok := compose_union_notes(state, goal, conversion.list_variants, conversion.list_ambiguous, artifact, description, scratch)
+				if !shown_ok || !head_ok || !notes_ok {state.exhausted = true; return {}, drained(state)}
+				append_message(state, diagnostic.Message{"SEM009", .Error, value_span, head, nil, notes, "Convert the value to the operand type explicitly."})
+				return {}, drained(state)
+			}
 		}
 	}
 	if lhs.type != 0 && rhs.type != 0 {

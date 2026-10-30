@@ -196,6 +196,8 @@ Untyped comparison operands use the unique best union-variant conversion;
 successful comparisons check union comparability and use the selected variant
 name for ordered diagnostics. An untyped boolean prefers plain `bool` over
 sized boolean variants.
+Ambiguous or unmatched untyped comparisons report the conversion at the
+untyped operand, with ordered variant notes and the declared union name.
 Comparison mismatches name declared unions nominally and anonymous unions
 structurally.
 Arithmetic mismatches likewise preserve declared union names.

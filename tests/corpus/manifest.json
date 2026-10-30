@@ -42528,6 +42528,33 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Operator '<' not defined between the types 'union {b8, bool}' and 'bool'"
+    },
+    {
+      "id": "union_compare_ambiguous_bool_reject",
+      "category": "expression_rejection",
+      "path": "cases/union_compare_ambiguous_bool_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Ambiguous type conversion to 'union {b8, b16}'"
+    },
+    {
+      "id": "union_compare_unmatched_float_reject",
+      "category": "expression_rejection",
+      "path": "cases/union_compare_unmatched_float_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'U' is a union which only accepts the following types:"
+    },
+    {
+      "id": "union_compare_overflow_reject",
+      "category": "expression_rejection",
+      "path": "cases/union_compare_overflow_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'union {i8, u8}' is a union which only accepts the following types:"
     }
   ]
 }

@@ -256,3 +256,32 @@ union_untyped_boolean_prefers_plain_bool :: proc(t: ^testing.T) {
 	testing.expect_value(t, err, Error.None)
 	testing.expect_value(t, selected, boolean)
 }
+
+@(test)
+union_untyped_comparison_reports_ambiguous_variants :: proc(t: ^testing.T) {
+	arena: mem.Dynamic_Arena
+	mem.dynamic_arena_init(&arena, context.allocator, context.allocator)
+	defer mem.dynamic_arena_destroy(&arena)
+	scratch := mem.dynamic_arena_allocator(&arena)
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	boolean := operator_bool(t, artifact)
+	b8, _ := artifact_boolean(artifact, 8)
+	b16, _ := artifact_boolean(artifact, 16)
+	scope, _ := artifact_scope(artifact, 0, .Block)
+	_, _ = artifact_symbol(artifact, "", scope, .Variable, b8, false, {})
+	_, _ = artifact_symbol(artifact, "", scope, .Variable, b16, false, {})
+	union_type, _ := artifact_union(artifact, scope)
+	constant, _ := artifact_constant_boolean(artifact, 0, "true")
+	diagnostics: operator_case
+	_, count, err := check_binary_wide(artifact, .Eq, {type = union_type}, {constant = constant}, boolean, {1, 8, 10}, {1, 5, 15}, {1, 5, 6}, {1, 11, 15}, "u", "true", operator_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, err, Error.None)
+	testing.expect_value(t, count, 1)
+	if count == 1 {
+		testing.expect_value(t, diagnostics.messages[0].message, "Cannot convert untyped value 'true' to 'union {b8, b16}' from 'untyped bool'")
+		testing.expect_value(t, len(diagnostics.messages[0].notes), 2)
+		if len(diagnostics.messages[0].notes) == 2 {
+			testing.expect_value(t, diagnostics.messages[0].notes[1], "\t'b8' or 'b16'")
+		}
+	}
+}
