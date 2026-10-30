@@ -52,6 +52,9 @@ spellings contain only printable ASCII without backslashes.
 Call spans contain no non-ASCII bytes or line breaks; empty, named, and
 non-boolean calls contain only printable ASCII. Non-boolean literal condition
 spellings are at most 1024 bytes, and float conditions contain no exponent marker.
+The same body proof also accepts `==` or `!=` between single decimal digits,
+with exactly one space on each side of the operator and the same optional
+direct-message restriction.
 An ASCII-only source is also proven when its entry body consists of one
 unannotated single-name boolean literal constant and one direct `#assert` of
 that name, in either order. The name is at most 1024 bytes, cannot be `_`,
