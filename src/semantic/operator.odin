@@ -4638,7 +4638,8 @@ check_unary_pos :: proc(artifact: Artifact, side: Side, span: source.Span, spell
 		return Operand{type = side.type}, drained(state)
 	}
 	if _, elem, ok := array_shape(artifact, side.type); ok {
-		if array_boolean_element(artifact, elem) {
+		kind := array_element_kind(artifact, elem)
+		if kind == .Boolean || kind == .String || kind == .Pointer {
 			emit_unary_not_allowed(state, span, "+", spelling)
 			return {}, drained(state)
 		}
@@ -4683,7 +4684,8 @@ check_unary_neg :: proc(artifact: Artifact, side: Side, span: source.Span, spell
 		return Operand{type = side.type}, drained(state)
 	}
 	if _, elem, ok := array_shape(artifact, side.type); ok {
-		if array_boolean_element(artifact, elem) {
+		kind := array_element_kind(artifact, elem)
+		if kind == .Boolean || kind == .String || kind == .Pointer {
 			emit_unary_not_allowed(state, span, "-", spelling)
 			return {}, drained(state)
 		}

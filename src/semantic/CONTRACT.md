@@ -185,6 +185,8 @@ boolean-result expressions, and scalar values of their leaf element type;
 typed scalar identities that differ from that element still mismatch. Ordered
 comparisons name both written types for fixed scalars, and the array type on
 both sides for untyped or flexible boolean values.
+Unary signs on fixed arrays with string or pointer leaf elements are
+rejected, including through nested arrays; integer-array signs remain valid.
 Remainder on same-shaped floating-point arrays, including nested arrays,
 and on a floating-point array with an untyped numeric scalar reports the
 integer-only operator error when the scalar fits the element; an overflowing

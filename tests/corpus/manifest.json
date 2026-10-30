@@ -41353,6 +41353,42 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Operator '%' is only allowed with integers"
+    },
+    {
+      "id": "array_string_unary_plus_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_string_unary_plus_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Operator '+' is not allowed with 'a'"
+    },
+    {
+      "id": "array_string_unary_minus_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_string_unary_minus_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Operator '-' is not allowed with 'a'"
+    },
+    {
+      "id": "array_nested_string_unary_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_nested_string_unary_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Operator '+' is not allowed with 'a'"
+    },
+    {
+      "id": "array_pointer_unary_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_pointer_unary_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Operator '-' is not allowed with 'a'"
     }
   ]
 }
