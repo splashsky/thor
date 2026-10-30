@@ -189,7 +189,8 @@ Comparison mismatches render array types with composite elements structurally.
 Equality and inequality permit a comparable struct array and its matching leaf
 scalar in either order; ordered comparisons report the operand types.
 Comparable union and procedure arrays also permit equality and inequality with
-their matching leaf scalars in either order.
+their matching leaf scalars in either order; ordered comparisons report both
+operand types, preserving named union and procedure elements in array spellings.
 Boolean arrays apply the same binary rules to untyped boolean values,
 boolean-result expressions, and scalar values of their leaf element type;
 typed scalar identities that differ from that element still mismatch. Ordered

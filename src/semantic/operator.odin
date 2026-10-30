@@ -1263,6 +1263,33 @@ array_comparison_name :: proc(artifact: Artifact, side: Side, description: targe
 	return name
 }
 
+// Ordered array comparisons preserve a named union element instead of
+// expanding its variants. Nested arrays retain their structural dimensions.
+@(private="package", require_results)
+array_ordered_name :: proc(artifact: Artifact, id: Type_ID, description: target.Description, scratch: mem.Allocator, depth: int) -> (string, bool) {
+	if depth > 32 {return "", false}
+	canonical, identity_error := type_identity(artifact, id)
+	if identity_error != .None {return "", false}
+	info, info_error := type_info(artifact, canonical)
+	if info_error != .None {return "", false}
+	if info.kind == .Union {
+		if nominal, ok := render_member_nominal(artifact, canonical, scratch); ok {return nominal, true}
+	}
+	if info.kind != .Array {return render_member_type(artifact, canonical, description, scratch)}
+	element, element_ok := array_ordered_name(artifact, info.elem_a, description, scratch, depth + 1)
+	if !element_ok {return "", false}
+	digits: [24]u8
+	count := render_u64(info.count, digits[:])
+	if len(count) == 0 {return "", false}
+	out := make([]u8, 2 + len(count) + len(element), scratch)
+	if out == nil {return "", false}
+	at := copy(out, "[")
+	at += copy(out[at:], count)
+	at += copy(out[at:], "]")
+	at += copy(out[at:], element)
+	return string(out[:at]), true
+}
+
 // Follows fixed-array elements and named wrappers to the scalar domain
 // without changing nominal identity of the outer array.
 @(private="package", require_results)
@@ -4693,18 +4720,19 @@ check_comparison :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, bool
 						emit_incomparable(state, whole_span, name, op)
 						return {}, drained(state)
 					}
-					if kind, kind_ok := canonical_type_kind(artifact, leaf); kind_ok && kind == .Struct {
+					if kind, kind_ok := canonical_type_kind(artifact, leaf); kind_ok && (kind == .Struct || kind == .Union || kind == .Proc) {
 						if ordered {
 							left_name := compare_pair_name(artifact, lhs, description, scratch)
 							right_name := compare_pair_name(artifact, rhs, description, scratch)
-							if is_array_side(artifact, lhs) {left_name = array_comparison_name(artifact, lhs, description, scratch)}
-							if is_array_side(artifact, rhs) {right_name = array_comparison_name(artifact, rhs, description, scratch)}
+							if is_array_side(artifact, lhs) {
+								if rendered, ok := array_ordered_name(artifact, lhs.type, description, scratch, 0); ok {left_name = rendered}
+							}
+							if is_array_side(artifact, rhs) {
+								if rendered, ok := array_ordered_name(artifact, rhs.type, description, scratch, 0); ok {right_name = rendered}
+							}
 							emit_compare_unordered(state, whole_span, op, left_name, right_name)
 							return {}, drained(state)
 						}
-						return Operand{type = bool_type}, drained(state)
-					}
-					if kind, kind_ok := canonical_type_kind(artifact, leaf); kind_ok && (kind == .Union || kind == .Proc) && !ordered {
 						return Operand{type = bool_type}, drained(state)
 					}
 				}

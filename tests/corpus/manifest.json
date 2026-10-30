@@ -42032,6 +42032,42 @@
       "mode": "check",
       "compile_exit": 0,
       "flags": []
+    },
+    {
+      "id": "array_union_scalar_order_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_union_scalar_order_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Operator '<' not defined between the types '[2][3]U' and 'U'"
+    },
+    {
+      "id": "array_union_scalar_reverse_order_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_union_scalar_reverse_order_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Operator '<' not defined between the types 'U' and '[2]U'"
+    },
+    {
+      "id": "array_proc_scalar_order_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_proc_scalar_order_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Operator '<' not defined between the types '[2]P' and 'P'"
+    },
+    {
+      "id": "array_proc_scalar_reverse_order_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_proc_scalar_reverse_order_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Operator '<' not defined between the types 'P' and '[2]P'"
     }
   ]
 }

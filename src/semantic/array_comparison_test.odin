@@ -123,6 +123,10 @@ array_union_and_proc_scalar_equality :: proc(t: ^testing.T) {
 				testing.expect_value(t, count, 0)
 				testing.expect_value(t, result.type, boolean)
 			}
+			diagnostics: operator_case
+			_, count, err := check_binary_wide(artifact, .Lt, {type = left}, {type = right}, boolean, {1, 8, 9}, {1, 5, 12}, {1, 5, 6}, {1, 11, 12}, "a", "b", operator_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+			testing.expect_value(t, err, Error.None)
+			testing.expect_value(t, count, 1)
 		}
 	}
 }

@@ -26,7 +26,7 @@ Mismatching slice-element array types retain their complete structural
 spellings instead of the generic operand fallback.
 Comparable struct arrays accept equality with matching leaf scalars in either
 order; ordered comparisons reject with both operand types. Comparable union and
-procedure leaf scalars also permit equality; their ordered diagnostics remain separate.
+procedure leaf scalars also permit equality and reject ordering with both types.
 For `#assert`, binary conditions now use ordinary constant evaluation in
 single-file checking. The package-entry proof admits single-digit decimal
 equality and inequality with canonical spacing; broader binary assertions
