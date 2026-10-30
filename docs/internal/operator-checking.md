@@ -29,7 +29,7 @@ equality and reject ordering. Nested arrays reject `nil` conversion. Direct
 nilable union elements report mismatched array and untyped-nil types;
 non-nilable union elements remain separate. Package entry still guards bit sets.
 Untyped string comparisons with `any` arrays similarly reject as incomparable;
-numeric and boolean conversions retain separate reference behavior.
+numeric and boolean operands instead report conversion to `any`.
 Mismatching slice-element array types retain their complete structural
 spellings instead of the generic operand fallback; named union elements retain
 their names.

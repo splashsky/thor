@@ -42262,6 +42262,33 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Operator '<' not defined between the types '[2]bit_set[E]' and '[2]bit_set[E]'"
+    },
+    {
+      "id": "array_any_integer_convert_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_any_integer_convert_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value '1 + 2' to 'any' from 'untyped integer'"
+    },
+    {
+      "id": "array_any_boolean_reverse_convert_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_any_boolean_reverse_convert_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value 'false' to 'any' from 'untyped bool'"
+    },
+    {
+      "id": "array_any_float_order_convert_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_any_float_order_convert_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value '1.5' to 'any' from 'untyped float'"
     }
   ]
 }

@@ -4756,6 +4756,16 @@ check_comparison :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, bool
 		}
 		return found, drained(state)
 	}
+	if (array_has_any_leaf(artifact, lhs) && rhs.type == 0) || (array_has_any_leaf(artifact, rhs) && lhs.type == 0) {
+		untyped, untyped_span, spelling := rhs, rhs_span, rhs_spelling
+		if array_has_any_leaf(artifact, rhs) {untyped, untyped_span, spelling = lhs, lhs_span, lhs_spelling}
+		if untyped.class == .Untyped_Int || untyped.class == .Untyped_Float || untyped.class == .Untyped_Bool {
+			shown, shown_ok := binary_shown(spelling, untyped, scratch)
+			if !shown_ok {state.exhausted = true; return {}, drained(state)}
+			emit_convert(state, untyped_span, shown, "any", untyped_name(untyped))
+			return {}, drained(state)
+		}
+	}
 	if (array_has_any_leaf(artifact, lhs) && rhs.class == .Untyped_String) || (array_has_any_leaf(artifact, rhs) && lhs.class == .Untyped_String) {
 		array_side := lhs
 		if !array_has_any_leaf(artifact, lhs) {array_side = rhs}

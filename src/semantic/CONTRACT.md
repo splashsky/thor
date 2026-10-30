@@ -204,6 +204,8 @@ Arrays with direct nilable union elements report a mismatch against untyped
 `nil` in operand order, retaining the union element's declared name.
 An array with an `any` leaf likewise reports incomparability against an
 untyped string in either operand order.
+Untyped numeric and boolean comparisons with `any` arrays instead report
+conversion to `any` at the untyped operand, retaining its spelling.
 Boolean arrays apply the same binary rules to untyped boolean values,
 boolean-result expressions, and scalar values of their leaf element type;
 typed scalar identities that differ from that element still mismatch. Ordered
