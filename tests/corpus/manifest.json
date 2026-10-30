@@ -42351,6 +42351,33 @@
       "mode": "check",
       "compile_exit": 0,
       "flags": []
+    },
+    {
+      "id": "anonymous_struct_incomparable_equal_reject",
+      "category": "expression_rejection",
+      "path": "cases/anonymous_struct_incomparable_equal_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Type 'struct {xs: []int}' is not simply comparable"
+    },
+    {
+      "id": "anonymous_struct_incomparable_order_reject",
+      "category": "expression_rejection",
+      "path": "cases/anonymous_struct_incomparable_order_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Type 'struct {xs: []int}' is not simply comparable"
+    },
+    {
+      "id": "anonymous_struct_comparable_order_reject",
+      "category": "expression_rejection",
+      "path": "cases/anonymous_struct_comparable_order_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Operator '<' not defined between the types 'struct {xs: ^[]int}' and 'struct {xs: ^[]int}'"
     }
   ]
 }

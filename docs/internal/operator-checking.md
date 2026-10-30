@@ -20,6 +20,8 @@ recursing through arrays, struct fields, and union variants. Zero-length arrays
 do not bypass this check, and pointers do not recurse into their pointees.
 Same-typed structs and unions also require recursive comparability for equality
 and ordering, with mismatched types retaining their existing precedence.
+Distinct handles for structurally identical anonymous structs are also checked
+as a pair. Anonymous union type identity still needs separate investigation.
 Reference-backed package-mode regressions cover slices, maps, `any`, nested
 arrays, and a struct containing a slice, plus a comparable pointer case.
 An incomparable array and matching leaf scalar report the left operand's type.

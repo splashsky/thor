@@ -4566,9 +4566,10 @@ check_same_aggregate :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, 
 		return false, {}, .None
 	}
 	same, same_error := types_equal(artifact, lhs.type, rhs.type)
-	if same_error != .None || !same {
+	if same_error != .None {
 		return false, {}, .None
 	}
+	if !same && !anon_structs_equal(artifact, lhs.type, rhs.type, scratch) {return false, {}, .None}
 	canonical, canonical_error := type_identity(artifact, lhs.type)
 	if canonical_error != .None {
 		return false, {}, .None

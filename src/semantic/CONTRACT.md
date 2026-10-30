@@ -185,6 +185,8 @@ incomparable-type error for equality and ordering, including zero-length arrays;
 pointers remain comparable without examining their pointees.
 Same-typed structs and unions also check their fields and variants recursively
 for comparability before equality or ordering diagnostics.
+Structurally identical anonymous structs use the same check even when their
+type handles differ.
 An array on the left compared to a matching leaf scalar reports the array's incomparable type;
 with the scalar first, its own incomparable type is reported instead.
 Comparison mismatches render array types with composite elements structurally.
