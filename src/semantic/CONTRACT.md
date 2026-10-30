@@ -187,6 +187,8 @@ distinct boolean types retain the nominal goal and the folded `got` value.
 Comparison of a distinct boolean with an untyped boolean retains its nominal
 type for ordered-operator diagnostics and produces a boolean comparison result
 for equality, including constant folding.
+Logical operations on a distinct boolean and an untyped boolean retain the
+distinct result type and fold constant operands.
 `Operand.boolean_result` marks a comparison or logical-negation result
 that can be assigned to any boolean width; its `type` carries the default
 boolean identity, and its optional constant remains artifact-owned. The

@@ -37565,6 +37565,36 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "distinct_bool_literal_logical_clean",
+      "category": "operator_acceptance",
+      "path": "cases/distinct_bool_literal_logical_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "distinct_bool_literal_reverse_logical_clean",
+      "category": "operator_acceptance",
+      "path": "cases/distinct_bool_literal_reverse_logical_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
+      "id": "distinct_bool_literal_constant_logical_clean",
+      "category": "operator_acceptance",
+      "path": "cases/distinct_bool_literal_constant_logical_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-json-errors"
+      ]
+    },
+    {
       "id": "distinct_bool_literal_compare_clean",
       "category": "operator_acceptance",
       "path": "cases/distinct_bool_literal_compare_clean",
