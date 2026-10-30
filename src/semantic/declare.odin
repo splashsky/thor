@@ -789,6 +789,24 @@ check_compound_matrix :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Ty
 		emit_matrix_assign_operator(state, point, assign_op_text(op))
 		return .None
 	}
+	if !is_matrix {
+		elem, elem_ok := elementwise_elem(artifact, goal)
+		if !elem_ok {return .Invalid_Type}
+		if array_boolean_element(artifact, elem) {
+			leaf, leaf_ok := array_leaf_type(artifact, elem)
+			boolean_scalar := side.class == .Untyped_Bool || side.boolean_result
+			if !boolean_scalar && side.type != 0 && leaf_ok {
+				equal, equal_error := types_equal(artifact, leaf, side.type)
+				boolean_scalar = equal_error == .None && equal
+			}
+			if boolean_scalar {
+				if op == .Add || op == .Sub || op == .Mul || op == .Quo || op == .Rem {
+					emit_compound_domain(state, point, op)
+				}
+				return .None
+			}
+		}
+	}
 	if side.type != 0 {
 		if elementwise_shapes_equal(artifact, goal, side.type) {
 			boolean_array := false

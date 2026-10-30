@@ -22,7 +22,8 @@ also accepts boolean scalar broadcasting, including typed matching leaf
 values and flexible boolean results, through nested fixed arrays. Typed
 scalars with a different boolean identity still mismatch.
 Same-shaped boolean array compound bitwise assignments are accepted and
-arithmetic compound assignments rejected. Float-array
+arithmetic compound assignments rejected, including boolean scalar
+broadcasts with the same leaf-identity rules. Float-array
 remainder rejects same-shaped arrays and untyped numeric scalar broadcasts;
 differently typed operands mismatch first, and an overflowing untyped scalar
 fails conversion before the operator-domain check. Same-shaped float-array compound
