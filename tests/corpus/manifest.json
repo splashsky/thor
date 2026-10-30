@@ -42696,6 +42696,50 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Operator '<' not defined between the types 'D' and 'union {D, D8}'"
+    },
+    {
+      "id": "union_runtime_bool_ambiguous_reject",
+      "category": "expression_rejection",
+      "path": "cases/union_runtime_bool_ambiguous_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Ambiguous type conversion to 'union {bool, b8}'"
+    },
+    {
+      "id": "union_runtime_bool_ambiguous_reverse_reject",
+      "category": "expression_rejection",
+      "path": "cases/union_runtime_bool_ambiguous_reverse_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Ambiguous type conversion to 'union {D, D8}'"
+    },
+    {
+      "id": "union_runtime_bool_unmatched_reject",
+      "category": "expression_rejection",
+      "path": "cases/union_runtime_bool_unmatched_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'union {int, string}' is a union which only accepts the following types:"
+    },
+    {
+      "id": "union_runtime_bool_unique_clean",
+      "category": "expressions",
+      "path": "cases/union_runtime_bool_unique_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "union_runtime_bool_any_reject",
+      "category": "expression_rejection",
+      "path": "cases/union_runtime_bool_any_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value '!x' to 'any' from 'untyped bool'"
     }
   ]
 }

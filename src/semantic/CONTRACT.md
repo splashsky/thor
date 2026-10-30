@@ -198,6 +198,9 @@ name for ordered diagnostics. An untyped boolean prefers plain `bool` over
 sized boolean variants, including through distinct wrappers; variants with
 equal underlying widths remain ambiguous.
 Constant boolean comparison results use this same unique-variant ranking.
+Runtime boolean results match boolean variants without preferring a width;
+multiple matches are ambiguous. Without a boolean match, `any` receives a
+conversion diagnostic if present; otherwise the union variants are listed.
 Ambiguous or unmatched untyped comparisons report the conversion at the
 untyped operand, with ordered variant notes and the declared union name.
 An untyped boolean with one close integer variant reports that variant; false

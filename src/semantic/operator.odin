@@ -4874,6 +4874,61 @@ check_comparison :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, bool
 		}
 		return found, drained(state)
 	}
+	if (lhs.boolean_result && lhs.constant == 0) != (rhs.boolean_result && rhs.constant == 0) {
+		union_side, value_side := lhs, rhs
+		value_span, spelling := rhs_span, rhs_spelling
+		value_left := lhs.boolean_result && lhs.constant == 0
+		if value_left {union_side, value_side = rhs, lhs; value_span, spelling = lhs_span, lhs_spelling}
+		if kind, kind_ok := canonical_type_kind(artifact, union_side.type); kind_ok && kind == .Union {
+			base, base_ok := unwrap_distinct(artifact, union_side.type)
+			if !base_ok {return {}, state.diagnostics, .Invalid_Type}
+			info, info_error := type_info(artifact, base)
+			if info_error != .None {return {}, state.diagnostics, info_error}
+			variants := make([dynamic]Type_ID, 0, 4, scratch)
+			if variants == nil {return {}, state.diagnostics, .Allocation_Failed}
+			if collect_error := collect_union_variants(artifact, info.members, &variants); collect_error != .None {return {}, state.diagnostics, collect_error}
+			matches := make([dynamic]Type_ID, 0, len(variants), scratch)
+			if len(variants) > 0 && matches == nil {return {}, state.diagnostics, .Allocation_Failed}
+			has_any := false
+			for variant in variants {
+				if variant_kind, variant_ok := canonical_type_kind(artifact, variant); variant_ok && variant_kind == .Boolean {append(&matches, variant)}
+				if variant_kind, variant_ok := canonical_type_kind(artifact, variant); variant_ok && variant_kind == .Any {has_any = true}
+			}
+			if len(matches) == 1 {
+				data, data_error := artifact_data(artifact)
+				if data_error != .None {return {}, state.diagnostics, data_error}
+				comparable, compare_error := map_key_type_rec(artifact, data, union_side.type, 0)
+				if compare_error != .None {return {}, state.diagnostics, compare_error}
+				if !comparable {
+					emit_incomparable(state, whole_span, compare_pair_name(artifact, union_side, description, scratch), op)
+					return {}, drained(state)
+				}
+				if ordered {
+					union_name := compare_pair_name(artifact, union_side, description, scratch)
+					value_name := compare_pair_name(artifact, Side{type = matches[0]}, description, scratch)
+					left_name, right_name := union_name, value_name
+					if value_left {left_name, right_name = value_name, union_name}
+					emit_compare_unordered(state, whole_span, op, left_name, right_name)
+					return {}, drained(state)
+				}
+				return Operand{type = bool_type}, drained(state)
+			}
+			listed := variants[:]
+			if len(matches) > 1 {listed = matches[:]}
+			shown, shown_ok := binary_shown(spelling, value_side, scratch)
+			if len(matches) == 0 && has_any {
+				if !shown_ok {state.exhausted = true; return {}, drained(state)}
+				emit_convert(state, value_span, shown, "any", "untyped bool")
+				return {}, drained(state)
+			}
+			goal := compare_pair_name(artifact, union_side, description, scratch)
+			head, head_ok := compose_convert(state, shown, goal, "untyped bool")
+			notes, notes_ok := compare_union_notes(state, artifact, goal, listed, len(matches) > 1, description, scratch)
+			if !shown_ok || !head_ok || !notes_ok {state.exhausted = true; return {}, drained(state)}
+			append_message(state, diagnostic.Message{"SEM009", .Error, value_span, head, nil, notes, "Convert the value to the operand type explicitly."})
+			return {}, drained(state)
+		}
+	}
 	left_untyped := lhs.type == 0 || (lhs.boolean_result && lhs.constant != 0)
 	right_untyped := rhs.type == 0 || (rhs.boolean_result && rhs.constant != 0)
 	if (lhs.type != 0 && !left_untyped && right_untyped) || (rhs.type != 0 && !right_untyped && left_untyped) {
