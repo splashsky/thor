@@ -4223,7 +4223,10 @@ check_conversion_call :: proc(state: ^Check_State, node: syntax.Node, id: syntax
 		return {deferred = true, ok = true}
 	}
 	if !value.ok || value.poisoned {
-		return Check_Value{spelling = call_text, poisoned = true, ok = true}
+		return Check_Value{spelling = call_text, poisoned = true, invalid_nil_operand = !named && value.invalid_nil_operand, ok = true}
+	}
+	if check_untyped_nil_constant(state, value.operand) {
+		return Check_Value{spelling = call_text, poisoned = true, invalid_nil_operand = !named, ok = true}
 	}
 	// Void and multi-result calls gate at the value span: voids take
 	// the compound value-use shape here, not the call-argument one.
@@ -6716,4 +6719,3 @@ check_indirect_call :: proc(state: ^Check_State, node: syntax.Node, callee: synt
 	}
 	return {spelling = call_text, poisoned = true, ok = true}
 }
-

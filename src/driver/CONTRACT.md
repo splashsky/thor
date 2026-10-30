@@ -1133,6 +1133,9 @@ Indexing an untyped nil constant leaves an invalid value without evaluating
 the index expression; slicing similarly leaves its bounds unchecked. Selector,
 index, and slice chains preserve the invalid value; a constant declaration
 reports the enclosing expression.
+Single-positional type conversions propagate an untyped nil constant's invalid
+value without an internal failure. Named conversion diagnostics retain their
+precedence, while ordinary statement uses remain silent.
 Zero-count arrays indexed inside a generic body walk are `$N`
 placeholders whose bound no instantiation has fixed, so indexing
 answers the element type without bounds findings; ordinary walks

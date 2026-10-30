@@ -43359,6 +43359,41 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Invalid declaration value 'B.foo[Missing]'"
+    },
+    {
+      "id": "indexed_nil_bound_conversion_reject",
+      "category": "expression_rejection",
+      "path": "cases/indexed_nil_bound_conversion_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid declaration value 'int(B)'"
+    },
+    {
+      "id": "indexed_nil_bound_conversion_nested_reject",
+      "category": "expression_rejection",
+      "path": "cases/indexed_nil_bound_conversion_nested_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid declaration value 'int(B[Missing]) + 1'"
+    },
+    {
+      "id": "indexed_nil_bound_conversion_named_reject",
+      "category": "expression_rejection",
+      "path": "cases/indexed_nil_bound_conversion_named_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'field = value' cannot be used in a type conversion"
+    },
+    {
+      "id": "indexed_nil_bound_conversion_runtime_clean",
+      "category": "expressions",
+      "path": "cases/indexed_nil_bound_conversion_runtime_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
     }
   ]
 }
