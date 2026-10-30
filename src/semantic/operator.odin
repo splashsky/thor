@@ -1031,8 +1031,13 @@ unify_matrix :: proc(artifact: Artifact, op: Binary_Op, mismatch: Mismatch_Style
 			if !base_ok {return false, {}, false}
 			info, info_error := type_info(artifact, base)
 			if info_error != .None {return false, {}, false}
-			if _, convert_error := const_to_float(scalar.text, info.bits, scratch); convert_error != .None {
+			_, convert_error := const_to_float(scalar.text, info.bits, scratch)
+			if convert_error == .Overflow {
 				return false, {}, false
+			}
+			if convert_error != .None {
+				state.exhausted = true
+				return true, {}, false
 			}
 			point := source.Span{span.file, span.start, span.start}
 			emit_integers_only(state, point, "%")

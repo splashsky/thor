@@ -46,4 +46,12 @@ float_array_remainder_is_rejected :: proc(t: ^testing.T) {
 	testing.expect_value(t, overflow_error, Error.None)
 	testing.expect_value(t, overflow_count, 1)
 	testing.expect_value(t, overflow_diagnostics.messages[0].message, "Cannot convert untyped value '1e50' to '[2]f32' from 'untyped integer'")
+	limited_bytes: [1]u8
+	limited_arena: mem.Arena
+	mem.arena_init(&limited_arena, limited_bytes[:])
+	limited := mem.arena_allocator(&limited_arena)
+	limited_diagnostics: operator_case
+	_, limited_count, limited_error := check_binary_wide(artifact, .Rem, {type = floats}, huge, boolean, {1, 8, 9}, {1, 5, 14}, {1, 5, 6}, {1, 10, 14}, "a", "1e50", operator_description(), limited, limited_diagnostics.messages[:], limited_diagnostics.labels[:], limited_diagnostics.text[:])
+	testing.expect_value(t, limited_error, Error.Exhausted)
+	testing.expect_value(t, limited_count, 0)
 }
