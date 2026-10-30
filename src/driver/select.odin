@@ -1990,7 +1990,7 @@ check_array_composite :: proc(state: ^Check_State, node: syntax.Node, nodes: []s
 			keyed_structural := false
 			keyed_structural_only := false
 			keyed_value_failure := false
-			switch composite_check_array_keyed(state, &failed, nodes, elements[i], entry, elem, count, fixed, seen[:], &seen_count, scratch, &keyed_index, &keyed_value, &invalid_element, &keyed_structural, &keyed_structural_only, &keyed_value_failure, &unsafe_structure) {
+			switch composite_check_array_keyed(state, &failed, nodes, elements[i], entry, elem, count, fixed, seen[:], &seen_count, scratch, &keyed_index, &keyed_value, &invalid_element, &keyed_structural, &keyed_structural_only, &keyed_value_failure) {
 			case .Continue:
 				if keyed_value.type != 0 && keyed_value.constant == 0 { nonconstant_element = true }
 				if all_constant {
@@ -2246,7 +2246,7 @@ composite_parse_designator_index :: proc(text: string) -> (index: Designator_Ind
 // type. Unknown shapes stop the composite silently; deferred and
 // poisoned keys propagate without invoking the checker.
 @(private="package")
-composite_check_array_keyed :: proc(state: ^Check_State, failed: ^bool, nodes: []syntax.Node, id: syntax.Node_ID, entry: syntax.Node, elem: semantic.Type_ID, count: u64, fixed: bool, seen: []Designator_Index, seen_count: ^int, scratch: mem.Allocator, out_index: ^u64, out_value: ^semantic.Operand, invalid_element, structural_failure, structural_only, value_failure, unsafe_structure: ^bool) -> Composite_Step {
+composite_check_array_keyed :: proc(state: ^Check_State, failed: ^bool, nodes: []syntax.Node, id: syntax.Node_ID, entry: syntax.Node, elem: semantic.Type_ID, count: u64, fixed: bool, seen: []Designator_Index, seen_count: ^int, scratch: mem.Allocator, out_index: ^u64, out_value: ^semantic.Operand, invalid_element, structural_failure, structural_only, value_failure: ^bool) -> Composite_Step {
 	parts: [3]syntax.Node_ID
 	if check_children(nodes, id, parts[:]) != 3 {
 		return .Halt
@@ -2280,7 +2280,7 @@ composite_check_array_keyed :: proc(state: ^Check_State, failed: ^bool, nodes: [
 		return .Halt
 	}
 	if key.gated {
-		unsafe_structure^ = true
+		failed^ = true
 		return .Continue
 	}
 	if key.poisoned {

@@ -43148,6 +43148,33 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Undeclared name: Missing"
+    },
+    {
+      "id": "default_array_void_key_call_reject",
+      "category": "expression_rejection",
+      "path": "cases/default_array_void_key_call_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "call does not return a value"
+    },
+    {
+      "id": "default_array_multi_key_call_reject",
+      "category": "expression_rejection",
+      "path": "cases/default_array_multi_key_call_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "2-valued expression found where single value expected"
+    },
+    {
+      "id": "default_array_void_key_bad_value_call_reject",
+      "category": "expression_rejection",
+      "path": "cases/default_array_void_key_bad_value_call_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Parameter 'a' of type '[2]int' is missing in procedure call"
     }
   ]
 }
