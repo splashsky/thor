@@ -180,6 +180,8 @@ naming the head spelling for enumerations; every other goal
 answers unhandled.
 
 Operators check over classified operand sides borrowed for the call:
+When a binary conversion takes an untyped numeric zero toward a typed
+boolean operand, its conversion diagnostic adds the `false` suggestion.
 `Operand.boolean_result` marks a comparison or logical-negation result
 that can be assigned to any boolean width; its `type` carries the default
 boolean identity, and its optional constant remains artifact-owned. The

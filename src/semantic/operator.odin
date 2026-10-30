@@ -2578,7 +2578,7 @@ check_bitwise :: proc(artifact: Artifact, op: Binary_Op, left_input, right_input
 			state.exhausted = true
 			return {}, drained(state)
 		}
-		emit_binary_convert(state, bad_span, shown, assign_source_name(artifact, goal, description, scratch), untyped_name(bad), folded)
+		emit_binary_convert_hint(state, bad_span, shown, assign_source_name(artifact, goal, description, scratch), untyped_name(bad), folded, untyped_zero_boolean_goal(artifact, goal.type, bad))
 		return {}, drained(state)
 	}
 	if op == .And_Not && is_bool_side(lhs) && is_bool_side(rhs) {
@@ -2795,7 +2795,9 @@ convert_bool_mixed :: proc(artifact: Artifact, op: Binary_Op, mismatch: Mismatch
 			state.exhausted = true
 			return
 		}
-		emit_binary_convert(state, outsider_span, shown, assign_source_name(artifact, boolean, description, scratch), untyped_name(outsider), folded)
+		suggest_false := untyped_zero_boolean_goal(artifact, boolean.type, outsider)
+		if suggest_false && outsider.class == .Untyped_Float {folded = "0"}
+		emit_binary_convert_hint(state, outsider_span, shown, assign_source_name(artifact, boolean, description, scratch), untyped_name(outsider), folded, suggest_false)
 		return
 	}
 	if boolean.type == 0 {
@@ -4061,7 +4063,12 @@ emit_convert :: proc(state: ^name_check_state, span: source.Span, value, target,
 // the reference conversion shape in binary position.
 @(private="package")
 emit_binary_convert :: proc(state: ^name_check_state, span: source.Span, spelling, goal, source, folded: string) {
-	message, message_ok := compose_got_convert(state, spelling, goal, source, folded)
+	emit_binary_convert_hint(state, span, spelling, goal, source, folded, false)
+}
+
+@(private="package")
+emit_binary_convert_hint :: proc(state: ^name_check_state, span: source.Span, spelling, goal, source, folded: string, suggest_false: bool) {
+	message, message_ok := compose_got_convert_with_bool_hint(state, spelling, goal, source, folded, suggest_false)
 	if !message_ok {
 		state.exhausted = true
 		return

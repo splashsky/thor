@@ -17,7 +17,7 @@ matched 45 versus 21 before, with no lost matches.
 Return values use the same zero-to-boolean suggestion. A 48-case return audit
 matched 41 versus 20 before, with no lost matches; the broader 294-case audit
 matched 186 versus 174 before, with no lost matches. Other return recovery and
-alias spellings and binary expressions retain separate diagnostic
+alias spellings retain separate diagnostic
 obligations.
 
 Composite entry conversions use the same zero-to-boolean suggestion. A
@@ -29,3 +29,9 @@ recovery remain separate obligations.
 Signature defaults use the same zero-to-boolean suggestion. A 48-case audit
 matched 40 versus 10 before, with no lost matches; generic and procedure-type
 default checking remains a separate obligation.
+
+Binary conversion toward typed booleans uses the same suggestion, including
+zero float rendering. A 432-case goal, operator, value, and operand-order audit
+matched 286 versus 166 before. A 192-case expression and value guard audit
+matched 115 versus 99; neither lost a prior match. Distinct boolean operator
+conversion has independent remaining differences.
