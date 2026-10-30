@@ -41471,6 +41471,69 @@
       "mode": "check",
       "compile_exit": 0,
       "flags": []
+    },
+    {
+      "id": "array_pointer_arith_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_pointer_arith_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Operator '+' is only allowed with numeric expressions"
+    },
+    {
+      "id": "array_nested_pointer_arith_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_nested_pointer_arith_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Operator '-' is only allowed with numeric expressions"
+    },
+    {
+      "id": "array_string_sub_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_string_sub_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Operator '-' is only allowed with numeric expressions"
+    },
+    {
+      "id": "array_string_rem_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_string_rem_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Operator '%' is only allowed with integers"
+    },
+    {
+      "id": "array_enum_rem_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_enum_rem_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Operator '%' is only allowed with integers"
+    },
+    {
+      "id": "array_bitset_mul_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_bitset_mul_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Operator '*' is not allowed with bit sets"
+    },
+    {
+      "id": "array_struct_add_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_struct_add_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Operator '+' is only allowed with numeric expressions"
     }
   ]
 }

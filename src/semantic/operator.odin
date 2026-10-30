@@ -954,10 +954,21 @@ unify_matrix :: proc(artifact: Artifact, op: Binary_Op, mismatch: Mismatch_Style
 	// arrays keep nominal identity.
 	if lkind != .None && rkind != .None {
 		if elementwise_equal(artifact, lkind, lrows, lcols, lelem, rkind, rrows, rcols, relem, lhs.type, rhs.type) {
-			if lkind == .Array && op == .Rem && array_element_kind(artifact, lelem) == .Float {
+			if lkind == .Array {
+				kind := array_element_kind(artifact, lelem)
 				point := source.Span{span.file, span.start, span.start}
-				emit_integers_only(state, point, "%")
-				return true, {}, false
+				if op == .Rem && (kind == .Float || kind == .Enum || kind == .Bit_Set || kind == .String || kind == .Pointer || kind == .Struct) {
+					emit_integers_only(state, point, "%")
+					return true, {}, false
+				}
+				if (op == .Add || op == .Sub || op == .Mul || op == .Quo) && (kind == .Pointer || kind == .Struct || (kind == .String && op != .Add)) {
+					emit_numeric_only(state, point, op)
+					return true, {}, false
+				}
+				if kind == .Bit_Set && (op == .Mul || op == .Quo) {
+					emit_bit_set_operator(state, point, op)
+					return true, {}, false
+				}
 			}
 			boolean_array := lkind == .Array && array_boolean_element(artifact, lelem)
 			if boolean_array && mismatch != .Compare {

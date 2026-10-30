@@ -192,6 +192,10 @@ boolean, and bit-set leaf elements, including through nested arrays.
 Same-shaped fixed arrays with integer, enum, or bit-set leaf elements take
 binary bitwise operators, including through nested arrays. Boolean arrays
 exclude and-not; invalid float-array and-not uses its integer/bit-set message.
+Same-shaped string arrays reject subtraction, multiplication, division, and
+remainder; pointer and struct arrays reject arithmetic and remainder; enum
+and bit-set arrays reject remainder, while bit-set multiplication/division
+use the bit-set-specific diagnostic.
 Remainder on same-shaped floating-point arrays, including nested arrays,
 and on a floating-point array with an untyped numeric scalar reports the
 integer-only operator error when the scalar fits the element; an overflowing
