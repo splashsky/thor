@@ -4963,16 +4963,16 @@ check_comparison :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, bool
 				}
 				return Operand{type = bool_type}, drained(state)
 			}
-			if !value_side.boolean_result {
+			if variant == 0 {
 				base, base_ok := unwrap_distinct(artifact, union_side.type)
 				if !base_ok {return {}, state.diagnostics, .Invalid_Type}
 				data, data_error := artifact_data(artifact)
 				if data_error != .None {return {}, state.diagnostics, data_error}
-				conversion, conversion_error := convert_union_argument(artifact, data, base, value_side, description, scratch)
+				conversion, conversion_error := convert_union_argument(artifact, data, base, trial_side, description, scratch)
 				if conversion_error != .None {return {}, state.diagnostics, conversion_error}
-				if conversion.close_variant != 0 && value_side.class == .Untyped_Bool && is_integer_goal(artifact, conversion.close_variant) {
+				if conversion.close_variant != 0 && trial_side.class == .Untyped_Bool && is_integer_goal(artifact, conversion.close_variant) {
 					value_span, spelling := rhs_span, rhs_spelling
-					if lhs.type == 0 {value_span, spelling = lhs_span, lhs_spelling}
+					if left_untyped {value_span, spelling = lhs_span, lhs_spelling}
 					shown, shown_ok := binary_shown(spelling, value_side, scratch)
 					goal := target_spelling(artifact, conversion.close_variant, description)
 					message, message_ok := compose_convert(state, shown, goal, conversion.source)
@@ -4985,7 +4985,7 @@ check_comparison :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, bool
 				}
 				if conversion.list_variants != nil {
 					value_span, spelling := rhs_span, rhs_spelling
-					if lhs.type == 0 {value_span, spelling = lhs_span, lhs_spelling}
+					if left_untyped {value_span, spelling = lhs_span, lhs_spelling}
 					shown, shown_ok := binary_shown(spelling, value_side, scratch)
 					goal := compare_pair_name(artifact, union_side, description, scratch)
 					head, head_ok := compose_convert(state, shown, goal, conversion.source)

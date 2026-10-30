@@ -42767,6 +42767,33 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Cannot convert untyped value '!x' to 'union {bool, b8}'"
+    },
+    {
+      "id": "union_constant_bool_result_ambiguous_reject",
+      "category": "expression_rejection",
+      "path": "cases/union_constant_bool_result_ambiguous_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Ambiguous type conversion to 'union {b8, b16}'"
+    },
+    {
+      "id": "union_constant_bool_result_close_reject",
+      "category": "expression_rejection",
+      "path": "cases/union_constant_bool_result_close_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value '1 == 2' to 'int' from 'untyped bool' - Did you want '{}'?"
+    },
+    {
+      "id": "union_constant_bool_result_close_reverse_reject",
+      "category": "expression_rejection",
+      "path": "cases/union_constant_bool_result_close_reverse_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value '(1 == 2)' to 'int' from 'untyped bool' - Did you want '{}'?"
     }
   ]
 }

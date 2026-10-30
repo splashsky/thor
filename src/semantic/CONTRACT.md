@@ -197,7 +197,8 @@ successful comparisons check union comparability and use the selected variant
 name for ordered diagnostics. An untyped boolean prefers plain `bool` over
 sized boolean variants, including through distinct wrappers; variants with
 equal underlying widths remain ambiguous.
-Constant boolean comparison results use this same unique-variant ranking.
+Constant boolean comparison results use this same variant ranking and
+conversion diagnostics, including the false-value suggestion.
 Runtime boolean results match boolean variants without preferring a width;
 multiple matches are ambiguous. Without a boolean match, `any` receives a
 conversion diagnostic if present; otherwise the union variants are listed.
