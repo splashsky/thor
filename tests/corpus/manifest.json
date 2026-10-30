@@ -43049,6 +43049,24 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Parameter 'a' of type '[^]int' is missing in procedure call"
+    },
+    {
+      "id": "default_array_missing_value_call_reject",
+      "category": "expression_rejection",
+      "path": "cases/default_array_missing_value_call_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Parameter 'a' of type '[2]int' is missing in procedure call"
+    },
+    {
+      "id": "default_array_keyed_missing_call_reject",
+      "category": "expression_rejection",
+      "path": "cases/default_array_keyed_missing_call_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Parameter 'a' of type '[2]int' is missing in procedure call"
     }
   ]
 }
