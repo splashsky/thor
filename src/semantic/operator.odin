@@ -1256,6 +1256,18 @@ unify_matrix :: proc(artifact: Artifact, op: Binary_Op, mismatch: Mismatch_Style
 // source renderer cannot spell their composite element types.
 @(private="package", require_results)
 array_comparison_name :: proc(artifact: Artifact, side: Side, description: target.Description, scratch: mem.Allocator) -> string {
+	if is_array_side(artifact, side) {
+		_, element, shape_ok := array_shape(artifact, side.type)
+		if shape_ok {
+			leaf, leaf_ok := array_leaf_type(artifact, element)
+			if leaf_ok {
+				kind, kind_ok := canonical_type_kind(artifact, leaf)
+				if kind_ok && kind == .Union {
+					if rendered, ok := array_ordered_name(artifact, side.type, description, scratch, 0); ok {return rendered}
+				}
+			}
+		}
+	}
 	name := assign_source_name(artifact, side, description, scratch)
 	if name == "the operand type" && is_array_side(artifact, side) {
 		if rendered, ok := render_member_type(artifact, side.type, description, scratch); ok {return rendered}

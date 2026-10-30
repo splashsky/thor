@@ -186,6 +186,7 @@ pointers remain comparable without examining their pointees. An array on the
 left compared to a matching leaf scalar reports the array's incomparable type;
 with the scalar first, its own incomparable type is reported instead.
 Comparison mismatches render array types with composite elements structurally.
+Named union elements retain their names in comparison mismatches.
 Equality and inequality permit a comparable struct array and its matching leaf
 scalar in either order; ordered comparisons report the operand types.
 Comparable union and procedure arrays also permit equality and inequality with

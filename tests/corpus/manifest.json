@@ -42104,6 +42104,15 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Type '[2][]int' is not simply comparable"
+    },
+    {
+      "id": "array_union_length_comparison_mismatch_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_union_length_comparison_mismatch_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Mismatched types '[2]U' and '[3]U'"
     }
   ]
 }

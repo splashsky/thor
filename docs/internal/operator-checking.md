@@ -24,7 +24,8 @@ An incomparable array and matching leaf scalar report the left operand's type.
 With an `any` array leaf or an `any` scalar against an array, comparability is
 checked in operand order even when their types differ.
 Mismatching slice-element array types retain their complete structural
-spellings instead of the generic operand fallback.
+spellings instead of the generic operand fallback; named union elements retain
+their names.
 Comparable struct arrays accept equality with matching leaf scalars in either
 order; ordered comparisons reject with both operand types. Comparable union and
 procedure leaf scalars also permit equality and reject ordering with both types.
