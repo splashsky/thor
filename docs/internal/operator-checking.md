@@ -15,6 +15,17 @@ constant. Violations report `SEM009` (binary) and `SEM010` (unary).
 Typed operands never convert implicitly; untyped operands convert on
 use, never into enums.
 
+Same-shaped boolean arrays (including nested arrays) follow the boolean
+operator domain: bitwise and/or/xor and complement are valid; arithmetic,
+remainder, bitwise and-not, and unary signs are rejected. The reference
+also accepts boolean scalar broadcasting and compound bitwise assignment;
+those separate paths remain to be checked and integrated. Float-array
+remainder and nonnumeric array element domains need their own audit.
+Six original corpus cases match byte-for-byte in both single-file and
+package comparison; the expanded reference corpus passes 3006/3006.
+The measured reference binary is `dev-2026-10-nightly:84bc3fc`, SHA-256
+`19e23dbe5153cbb317e3efdac1a43951a524e775ac9054dcb937fec48b8f2d5b`.
+
 ## Binary numeric overflow
 
 An untyped number that does not fit the typed side fails with the

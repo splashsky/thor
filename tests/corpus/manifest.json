@@ -40883,6 +40883,58 @@
         "column": 6
       },
       "diagnostic_severity": "error"
+    },
+    {
+      "id": "array_boolean_bitwise_clean",
+      "category": "expressions",
+      "path": "cases/array_boolean_bitwise_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "array_boolean_nested_bitwise_clean",
+      "category": "expressions",
+      "path": "cases/array_boolean_nested_bitwise_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "array_boolean_add_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_boolean_add_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Operator '+' is only allowed with numeric expressions"
+    },
+    {
+      "id": "array_boolean_rem_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_boolean_rem_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Operator '%' is only allowed with integers"
+    },
+    {
+      "id": "array_boolean_sign_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_boolean_sign_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Operator '-' is not allowed with 'a'"
+    },
+    {
+      "id": "array_boolean_and_not_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_boolean_and_not_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Operator '&~' is only allowed with integers and bit sets"
     }
   ]
 }

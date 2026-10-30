@@ -176,7 +176,10 @@ names in order with recursively equal types, named sides never
 mixing â€” and compare cleanly for equality; same-shape struct
 mismatches suggest a direct cast. Fixed-array arithmetic takes
 same shapes with generic mismatch spellings while slices keep
-the numeric-only shape.
+the numeric-only shape. Same-shaped boolean arrays, including nested
+arrays and named element types, reject arithmetic and remainder, accept
+bitwise and/or/xor and complement, and reject bitwise and-not and unary
+signs; equality remains independent of these operator-domain rules.
 Type assertions check `v.(T)` and `v.?` under `SEM036`: unions
 answer matching variants (inferred assertions need exactly one)
 and `any` answers every asserted type, while constants, nil,
@@ -250,7 +253,7 @@ take element-wise arithmetic: same-shape `+ - * / %` (matrices
 reject `/` and `%`; matrix `*` additionally takes matching inner
 dimensions answering the outer shape), untyped numeric scalars
 that convert toward the element type, integer-only bitwise
-operators, and clean same-shape equality, with structural matrix
+operators (boolean arrays also accept and/or/xor), and clean same-shape equality, with structural matrix
 shapes through distinct bindings and nominal array identity.
 Typed operands never convert implicitly; untyped operands convert on use, never into enums.
 Finite typed-float results that overflow the width round to a signed

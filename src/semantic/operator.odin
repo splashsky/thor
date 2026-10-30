@@ -954,8 +954,23 @@ unify_matrix :: proc(artifact: Artifact, op: Binary_Op, mismatch: Mismatch_Style
 	// arrays keep nominal identity.
 	if lkind != .None && rkind != .None {
 		if elementwise_equal(artifact, lkind, lrows, lcols, lelem, rkind, rrows, rcols, relem, lhs.type, rhs.type) {
+			boolean_array := lkind == .Array && array_boolean_element(artifact, lelem)
+			if boolean_array && mismatch != .Compare {
+				point := source.Span{span.file, span.start, span.start}
+				#partial switch op {
+				case .Add, .Sub, .Mul, .Quo:
+					emit_numeric_only(state, point, op)
+					return true, {}, false
+				case .Rem:
+					emit_integers_only(state, point, "%")
+					return true, {}, false
+				case .And_Not:
+					emit_bitwise_domain(state, point, op)
+					return true, {}, false
+				}
+			}
 			if op == .Bit_And || op == .Bit_Or || op == .Bit_Xor || op == .And_Not {
-				if !matrix_integer_elem(artifact, lelem) {
+				if !boolean_array && !matrix_integer_elem(artifact, lelem) {
 					point := source.Span{span.file, span.start, span.start}
 					emit_matrix_integers(state, point, op_text(op))
 					return true, {}, false
@@ -1035,6 +1050,22 @@ unify_matrix :: proc(artifact: Artifact, op: Binary_Op, mismatch: Mismatch_Style
 		return true, {}, false
 	}
 	return false, {}, false
+}
+
+// Follows fixed-array elements and named wrappers to the scalar boolean
+// domain without changing nominal identity of the outer array.
+@(private="package", require_results)
+array_boolean_element :: proc(artifact: Artifact, elem: Type_ID) -> bool {
+	current := elem
+	for _ in 0..=64 {
+		base, ok := unwrap_distinct(artifact, current)
+		if !ok {return false}
+		info, err := type_info(artifact, base)
+		if err != .None {return false}
+		if info.kind != .Array {return info.kind == .Boolean}
+		current = info.elem_a
+	}
+	return false
 }
 
 // Whether one matrix element type is an integer, seeing
@@ -4492,7 +4523,11 @@ check_unary_pos :: proc(artifact: Artifact, side: Side, span: source.Span, spell
 	if _, _, _, ok := matrix_shape(artifact, side.type); ok {
 		return Operand{type = side.type}, drained(state)
 	}
-	if _, _, ok := array_shape(artifact, side.type); ok {
+	if _, elem, ok := array_shape(artifact, side.type); ok {
+		if array_boolean_element(artifact, elem) {
+			emit_unary_not_allowed(state, span, "+", spelling)
+			return {}, drained(state)
+		}
 		return Operand{type = side.type}, drained(state)
 	}
 	// Distinct bindings check through their numeric or enum base
@@ -4533,7 +4568,11 @@ check_unary_neg :: proc(artifact: Artifact, side: Side, span: source.Span, spell
 	if _, _, _, ok := matrix_shape(artifact, side.type); ok {
 		return Operand{type = side.type}, drained(state)
 	}
-	if _, _, ok := array_shape(artifact, side.type); ok {
+	if _, elem, ok := array_shape(artifact, side.type); ok {
+		if array_boolean_element(artifact, elem) {
+			emit_unary_not_allowed(state, span, "-", spelling)
+			return {}, drained(state)
+		}
 		return Operand{type = side.type}, drained(state)
 	}
 	// Distinct bindings check through their numeric or enum base
@@ -4754,7 +4793,7 @@ check_unary_complement :: proc(artifact: Artifact, side: Side, span: source.Span
 			}
 		}
 		if _, elem, ok := array_shape(artifact, side.type); ok {
-			if matrix_integer_elem(artifact, elem) {
+			if matrix_integer_elem(artifact, elem) || array_boolean_element(artifact, elem) {
 				return Operand{type = side.type}, drained(state)
 			}
 		}
