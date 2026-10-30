@@ -263,3 +263,27 @@ array_compound_enum_and_bitset_scalar_broadcast :: proc(t: ^testing.T) {
 	testing.expect_value(t, count, 1)
 	testing.expect_value(t, diagnostics.messages[0].message, "Operator '*=' is not allowed with bit sets")
 }
+
+@(test)
+array_compound_string_scalar_domains :: proc(t: ^testing.T) {
+	arena: mem.Dynamic_Arena
+	mem.dynamic_arena_init(&arena, context.allocator, context.allocator)
+	defer mem.dynamic_arena_destroy(&arena)
+	scratch := mem.dynamic_arena_allocator(&arena)
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	word, _ := artifact_type(artifact, .String)
+	array, _ := artifact_array(artifact, word, 2)
+	literal, _ := artifact_constant_string(artifact, 0, "x")
+	if word == 0 || array == 0 || literal == 0 {return}
+	targets := [?]Assign_Target{declare_target("a", array, true)}
+	for scalar in ([2]Operand{{type = word}, {constant = literal}}) {
+		values := [?]Declare_Value{{value = scalar, spelling = "b"}}
+		for op in ([3]Assign_Op{.Add, .Rem, .Bit_And}) {
+			diagnostics: declare_case
+			count, err := check_assign(artifact, targets[:], values[:], false, op, {1, 8, 10}, {}, declare_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+			testing.expect_value(t, err, Error.None)
+			testing.expect_value(t, count, 1)
+		}
+	}
+}

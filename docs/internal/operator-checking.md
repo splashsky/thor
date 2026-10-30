@@ -57,6 +57,8 @@ domains. String-array addition rejects a nonconstant left operand; a constant
 left operand is accepted, with constant-result folding still separate.
 Compound assignment also enforces those leaf domains; string-array `+=` is
 nonconstant concatenation because its target is mutable.
+Matching typed string/pointer/struct scalars and untyped string scalars take
+the corresponding compound-domain findings after conversion.
 Six original corpus cases match byte-for-byte in both single-file and
 package comparison; the expanded reference corpus passes 3006/3006.
 The measured reference binary is `dev-2026-10-nightly:84bc3fc`, SHA-256

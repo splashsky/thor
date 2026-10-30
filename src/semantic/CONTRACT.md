@@ -786,6 +786,9 @@ Same-shaped string arrays reject compound concatenation and other arithmetic,
 pointer and struct arrays reject arithmetic, and enum and bit-set arrays reject
 remainder; bit-set multiplication/division retain their specific diagnostic.
 Matching typed enum and bit-set leaf scalars use the same compound rules.
+Matching typed string, pointer, and struct scalars use their array's compound
+operator-domain findings; untyped strings use the string-array rules after
+conversion.
 Declaration and
 assignment violations report `SEM016`, with plain-assignment
 count mismatches located at the first target name.

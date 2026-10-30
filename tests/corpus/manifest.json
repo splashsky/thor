@@ -41777,6 +41777,51 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Operator '%' is only allowed with integers"
+    },
+    {
+      "id": "array_string_compound_untyped_add_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_string_compound_untyped_add_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "String concatenation is only allowed with constant strings"
+    },
+    {
+      "id": "array_string_compound_untyped_rem_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_string_compound_untyped_rem_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Operator '%=' is only allowed with integers"
+    },
+    {
+      "id": "array_string_compound_untyped_bitwise_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_string_compound_untyped_bitwise_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Operator '&=' is only allowed with integers, booleans, or bit sets"
+    },
+    {
+      "id": "array_string_compound_typed_add_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_string_compound_typed_add_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "String concatenation is only allowed with constant strings"
+    },
+    {
+      "id": "array_pointer_compound_scalar_add_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_pointer_compound_scalar_add_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Operator '+=' is only allowed with numeric expressions"
     }
   ]
 }

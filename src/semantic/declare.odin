@@ -807,6 +807,20 @@ check_compound_matrix :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Ty
 			}
 		}
 		kind := array_element_kind(artifact, elem)
+		if side.type != 0 && (kind == .String || kind == .Pointer || kind == .Struct) {
+			leaf, leaf_ok := array_leaf_type(artifact, elem)
+			if leaf_ok {
+				equal, equal_error := types_equal(artifact, leaf, side.type)
+				if equal_error == .None && equal {
+					if kind == .String && op == .Add {
+						emit_nonconstant_concat(state, point, false)
+					} else {
+						emit_compound_domain(state, point, op)
+					}
+					return .None
+				}
+			}
+		}
 		if side.type != 0 && (kind == .Integer || kind == .Float || kind == .Enum || kind == .Bit_Set) {
 			leaf, leaf_ok := array_leaf_type(artifact, elem)
 			if leaf_ok {
@@ -880,6 +894,18 @@ check_compound_matrix :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Ty
 	}
 	if !convert_declare_value(artifact, data, goal, goal_spelling, side, value, .Assignment, {}, true, description, scratch, state) {
 		return .None
+	}
+	if !is_matrix && side.class == .Untyped_String {
+		elem, elem_ok := elementwise_elem(artifact, goal)
+		if !elem_ok {return .Invalid_Type}
+		if array_element_kind(artifact, elem) == .String {
+			if op == .Add {
+				emit_nonconstant_concat(state, point, false)
+			} else {
+				emit_compound_domain(state, point, op)
+			}
+			return .None
+		}
 	}
 	if !is_matrix && op == .Rem {
 		elem, elem_ok := elementwise_elem(artifact, goal)
