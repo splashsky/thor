@@ -805,6 +805,8 @@ spellings contain no backslash and only printable ASCII. Call spans contain no
 non-ASCII bytes or line breaks; empty, named, and non-boolean calls additionally
 contain only printable ASCII. Non-boolean literal conditions have at most 1024
 bytes of spelling, and float conditions contain no exponent marker.
+It also admits a binary `==` or `!=` between single decimal digits separated
+from the operator by exactly one space, with the same direct-message restriction.
 
 Alternatively, an ASCII-only source with exactly one direct unannotated local
 boolean literal constant and exactly one direct `#assert` of that name, in either

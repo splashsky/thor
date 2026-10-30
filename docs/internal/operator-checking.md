@@ -28,9 +28,10 @@ Comparable struct arrays accept equality with matching leaf scalars in either
 order; ordered comparisons reject with both operand types. Comparable union and
 procedure leaf scalars exhibit similar reference behavior and remain separate.
 For `#assert`, binary conditions now use ordinary constant evaluation in
-single-file checking. The package-entry proof still rejects these forms before
-semantic checking; binary formatting and nonliteral message diagnostics also
-need further reference-backed handling.
+single-file checking. The package-entry proof admits single-digit decimal
+equality and inequality with canonical spacing; broader binary assertions
+remain guarded. Binary formatting and nonliteral message diagnostics also need
+further reference-backed handling.
 
 Same-shaped boolean arrays (including nested arrays) follow the boolean
 operator domain: bitwise and/or/xor and complement are valid; arithmetic,

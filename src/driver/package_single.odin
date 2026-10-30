@@ -191,6 +191,13 @@ single_file_assertion_body_proven :: proc(file: Package_File, text: string, star
 					if value.kind == .Float && (text[i] == 'e' || text[i] == 'E') {return false}
 				}
 			}
+			if value.kind == .Integer && len(word) == 1 && word[0] >= '0' && word[0] <= '9' && close + 2 < end - 1 && (tokens[close].kind == .Equal || tokens[close].kind == .Not_Equal) && tokens[close + 1].kind == .Integer && tokens[close + 2].kind == .Close_Paren {
+				operator, right := tokens[close].span, tokens[close + 1].span
+				if right.start > right.end || right.end > u64(len(text)) || right.end - right.start != 1 || text[right.start] < '0' || text[right.start] > '9' {return false}
+				if operator.start != value.span.end + 1 || right.start != operator.end + 1 || text[value.span.end] != ' ' || text[operator.end] != ' ' {return false}
+				nonboolean = false
+				close += 2
+			}
 		}
 		if !invalid_form && tokens[close].kind == .Comma {
 			if close + 2 >= end - 1 {return false}
