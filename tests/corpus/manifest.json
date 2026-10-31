@@ -44834,6 +44834,58 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "'or_else' expects an"
+    },
+    {
+      "id": "or_else_boolean_statement_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_boolean_statement_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'or_else' does not return a value"
+    },
+    {
+      "id": "or_else_boolean_statement_missing_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_boolean_statement_missing_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Expression is not used"
+    },
+    {
+      "id": "or_else_boolean_statement_void_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_boolean_statement_void_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "call does not return a value"
+    },
+    {
+      "id": "or_else_boolean_statement_panic_clean",
+      "category": "expressions",
+      "path": "cases/or_else_boolean_statement_panic_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "or_else_boolean_defer_panic_clean",
+      "category": "expressions",
+      "path": "cases/or_else_boolean_defer_panic_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "or_else_boolean_panic_value_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_boolean_panic_value_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "used as a value"
     }
   ]
 }

@@ -272,7 +272,7 @@ check_or_status_value :: proc(state: ^Check_State, status: Or_Operand_Status, sp
 // answer carries that type. Void-call fallbacks diverge, so the
 // answer notes the missing false value for statement checks.
 @(private="package")
-check_or_else :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node_ID, spelling: string, scratch: mem.Allocator) -> Check_Value {
+check_or_else :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node_ID, spelling: string, scratch: mem.Allocator, statement: bool) -> Check_Value {
 	operand, _, fallback, op, parts_ok := check_or_parts(state, id)
 	if !parts_ok || op != "or_else" {
 		return {ok = false}
@@ -298,7 +298,7 @@ check_or_else :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node_ID
 				if fallback_value.call_proc != 0 {
 					count, count_ok := check_call_result_count(state, fallback_value.call_proc)
 					if !count_ok {return {ok = false}}
-					if count == 0 && !(status == .Invalid_Optional && fallback_value.diverging) && !check_gate_call_value(state, &fallback_value, fallback_node.span) {return {ok = false}}
+					if count == 0 && !fallback_value.diverging && !check_gate_call_value(state, &fallback_value, fallback_node.span) {return {ok = false}}
 				}
 				if fallback_value.is_type {
 					message, message_ok := check_pool_compose(state, "'", fallback_value.spelling, "' is not an expression but a type")
@@ -308,6 +308,12 @@ check_or_else :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node_ID
 			if status == .Untyped_Boolean || status == .Single_Value {
 				if state.msg_used != before || fallback_value.poisoned || fallback_value.gated {
 					return Check_Value{spelling = spelling, poisoned = true, invalid_or_fallback = true, ok = true}
+				}
+				if fallback_value.diverging {
+					if statement {return Check_Value{spelling = spelling, single_or_statement = true, ok = true}}
+					message, message_ok := check_pool_compose(state, "'", spelling, "' used as a value")
+					if !message_ok || !check_report(state, node.span, "SEM034", message) {return {ok = false}}
+					return Check_Value{spelling = spelling, poisoned = true, leading_value_failure = true, leading_value_start = node.span.start, ok = true}
 				}
 				operand_node, operand_ok := check_at(state.active, operand)
 				if !operand_ok {return {ok = false}}
@@ -507,83 +513,30 @@ body_check_shadow_binding :: proc(walker: ^Body_Walker, name: string, span: sour
 	return true
 }
 
-// Statement-position `or_else` handling for bare-expression and
-// deferred-value checks. Lone boolean/pointer operands take the
-// statement form (both sides evaluate quietly, never unused);
-// anything else takes .Other so the caller runs its ordinary
-// path. .Quiet means fully concluded; .Stop means deferred or
-// tool failure, and the caller must stop.
-Or_Else_Stmt :: enum {
-	Other,
-	Quiet,
-	Stop,
-}
-
+// Checks an `or_else` statement with explicit statement context. Other
+// expressions take the normal evaluator path.
 @(private="package")
-body_check_or_else_statement :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.Node_ID) -> Or_Else_Stmt {
+body_eval_statement_value :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.Node_ID) -> Check_Value {
 	state := walker.state
 	root := body_unwrap_value(active, id)
 	node, node_ok := check_at(active, root)
-	if !node_ok || node.kind != .Or_Else_Expression {
-		return .Other
-	}
-	kids: [4]syntax.Node_ID
-	count := body_child_ids(active, root, kids[:])
-	operand, fallback: syntax.Node_ID
-	for i := 0; i < count; i += 1 {
-		child, child_ok := check_at(active, kids[i])
-		if !child_ok {
-			return .Other
-		}
-		if child.kind == .Operator {
-			continue
-		}
-		if operand == 0 {
-			operand = kids[i]
-		} else if fallback == 0 {
-			fallback = kids[i]
-		} else {
-			return .Other
-		}
-	}
-	if operand == 0 || fallback == 0 {
-		return .Other
-	}
-	before := state.msg_used
-	value := check_eval(state, operand, walker.scratch)
-	if state.error != .None {
-		return .Stop
-	}
-	if !value.ok || value.deferred || value.poisoned || value.gated || state.msg_used != before {
-		return .Other
-	}
-	if value.call_proc != 0 || value.operand.type == 0 {
-		return .Other
-	}
-	canonical, canonical_error := semantic.type_identity(state.artifact, value.operand.type)
-	if canonical_error != .None || canonical == 0 {
-		return .Other
-	}
-	single := false
-	if info, info_error := semantic.type_info(state.artifact, canonical); info_error == .None {
-		#partial switch info.kind {
-		case .Boolean, .Pointer, .Multi_Pointer:
-			single = true
-		}
-	} else {
-		return .Other
-	}
-	if !single {
-		return .Other
-	}
-	fb := check_eval(state, fallback, walker.scratch)
-	if state.error != .None {
-		return .Stop
-	}
-	if !body_fold_value(walker, fb) {
-		return .Stop
-	}
-	return .Quiet
+	if !node_ok || node.kind != .Or_Else_Expression {return check_eval(state, id, walker.scratch)}
+	spelling, spelling_ok := check_node_text(state, node)
+	if !spelling_ok {return {ok = false}}
+	return check_or_else(state, node, root, spelling, walker.scratch, true)
+}
+
+// Reports an unused single-value `or_else` whose fallback failed.
+@(private="package", require_results)
+body_report_or_else_unused :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.Node_ID) -> bool {
+	state := walker.state
+	node, node_ok := check_at(active, id)
+	if !node_ok {return false}
+	spelling, spelling_ok := check_node_text(state, node)
+	if !spelling_ok {return false}
+	found, unused_error := semantic.check_or_else_unused(node.span, spelling, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	if !body_fold_report(walker, found, unused_error) {return false}
+	return check_drain(state, found)
 }
 
 // Answers whether one statement value is an `or_else` root,

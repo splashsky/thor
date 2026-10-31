@@ -469,10 +469,10 @@ A failed fallback in a constant initializer retains its invalid-declaration find
 Literal `nil` reports the untyped-nil optional-result diagnostic. For local
 constants, a leading optional-result diagnostic suppresses the follow-on
 invalid-declaration finding while nested failures retain it.
-Lone boolean/pointer `or_else` operands take the statement form
-(both sides evaluate quietly, never unused), while valued pair
-forms always report unused in statement position, even when the
-fallback diverges. Assertion builtins check `or_else` fallbacks
+Single-value `or_else` statements with a clean diverging fallback conclude
+without an unused-value finding; nondiverging fallbacks report no-value, and
+failed fallbacks also report the unused expression. Valued pair forms report
+unused in statement position, even when the fallback diverges. Assertion builtins check `or_else` fallbacks
 through their own checker, so erroneous calls poison like any
 other fallback while clean diverging calls answer the first
 result type in value positions. These forms never diverge the

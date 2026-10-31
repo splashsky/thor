@@ -128,6 +128,7 @@ Check_Value :: struct {
 	invalid_nil_operand: bool,
 	invalid_cast_type: bool,
 	invalid_or_fallback: bool,
+	single_or_statement: bool,
 	// An already-reported leading value failure at this source start.
 	// Local constants suppress their follow-on only when it leads the value.
 	leading_value_failure: bool,
@@ -3103,7 +3104,7 @@ check_eval :: proc(state: ^Check_State, id: syntax.Node_ID, scratch: mem.Allocat
 	case .Cast_Expression:
 		return check_cast_expr(state, node, id, spelling, scratch)
 	case .Or_Else_Expression:
-		return check_or_else(state, node, id, spelling, scratch)
+		return check_or_else(state, node, id, spelling, scratch, false)
 	case .Or_Return_Expression:
 		return check_or_return(state, node, id, spelling, scratch)
 	case .Or_Branch_Expression:

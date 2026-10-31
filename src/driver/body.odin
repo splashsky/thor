@@ -3829,18 +3829,7 @@ body_check_expr :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.
 	}
 	diverged := false
 	for i := 0; i < value_count; i += 1 {
-		// Statement-position `or_else` on lone boolean/pointer
-		// operands takes the statement form and concludes here.
-		if body_is_or_else(active, values[i]) {
-			form := body_check_or_else_statement(walker, active, values[i])
-			if state.error != .None || walker.deferred {
-				return false
-			}
-			if form != .Other {
-				continue
-			}
-		}
-		value := check_eval(state, values[i], walker.scratch)
+		value := body_eval_statement_value(walker, active, values[i])
 		if state.error != .None {
 			return false
 		}
@@ -3859,6 +3848,7 @@ body_check_expr :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.
 			}
 			walker.reported = true
 		}
+		if value.invalid_or_fallback && !body_report_or_else_unused(walker, active, values[i]) {return false}
 		if !body_fold_value(walker, value) {
 			return false
 		}
@@ -3906,7 +3896,7 @@ body_check_expr :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.
 		// Statement-position `or_else` must use its value, even
 		// when the fallback diverges: pair-operand forms always
 		// report unused, while lone boolean/pointer operands took
-		// the quiet statement form above and never arrive here.
+		// single-value failures are reported before folding above.
 		if body_is_or_else(active, values[i]) && value.operand.type != 0 {
 			target, target_ok := check_at(active, values[i])
 			if !target_ok {
@@ -4094,17 +4084,6 @@ body_check_deferred_value :: proc(walker: ^Body_Walker, active: []syntax.Node, d
 	if value_count == 0 {
 		return
 	}
-	// Statement-position `or_else` on lone boolean/pointer
-	// operands concludes quietly here, like bare statements.
-	if value_count == 1 && body_is_or_else(active, values[0]) {
-		form := body_check_or_else_statement(walker, active, values[0])
-		if state.error != .None || walker.deferred {
-			return
-		}
-		if form != .Other {
-			return
-		}
-	}
 	if value_count == 1 && body_unwrap_call(active, values[0]) {
 		body_check_expr(walker, active, id)
 		if walker.reported || walker.deferred || state.error != .None {
@@ -4116,10 +4095,12 @@ body_check_deferred_value :: proc(walker: ^Body_Walker, active: []syntax.Node, d
 	spelling := ""
 	span := source.Span{}
 	for i := 0; i < value_count; i += 1 {
-		value := check_eval(state, values[i], walker.scratch)
+		value := body_eval_statement_value(walker, active, values[i])
+		if value.invalid_or_fallback && !body_report_or_else_unused(walker, active, values[i]) {return}
 		if !body_fold_value(walker, value) {
 			return
 		}
+		if value.single_or_statement {return}
 		target, target_ok := check_at(active, values[i])
 		if !target_ok {
 			return
@@ -4133,9 +4114,7 @@ body_check_deferred_value :: proc(walker: ^Body_Walker, active: []syntax.Node, d
 			span = target.span
 		}
 	}
-	// Lone boolean/pointer `or_else` operands concluded quietly
-	// through the statement form above; every other deferred
-	// value reports unused, even when the fallback diverges.
+	// Other deferred values report unused, even when the fallback diverges.
 	found, defer_error := semantic.check_defer(true, spelling, span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
 	if !body_fold_report(walker, found, defer_error) {
 		return
