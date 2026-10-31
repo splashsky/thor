@@ -159,14 +159,19 @@ check_or_operand :: proc(state: ^Check_State, operand: syntax.Node_ID, op: strin
 		if op == "or_else" && value.operand.type != 0 {
 			canonical, canonical_error := semantic.type_identity(state.artifact, value.operand.type)
 			if canonical_error == .None && canonical != 0 {
-				if info, info_error := semantic.type_info(state.artifact, canonical); info_error == .None {
+				for canonical != 0 {
+					info, info_error := semantic.type_info(state.artifact, canonical)
+					if info_error != .None {state.error = .Artifact_Failure; return 0, 0, .Failed}
+					if info.kind == .Distinct {
+						canonical, canonical_error = semantic.type_identity(state.artifact, info.elem_a)
+						if canonical_error != .None {state.error = .Artifact_Failure; return 0, 0, .Failed}
+						continue
+					}
 					#partial switch info.kind {
 					case .Boolean, .Pointer, .Multi_Pointer, .Raw_Pointer, .CString, .Slice, .Map, .Proc, .Any, .Typeid:
 						return value.operand.type, 0, .Single_Value
 					}
-				} else {
-					state.error = .Artifact_Failure
-					return 0, 0, .Failed
+					break
 				}
 			} else if canonical_error != .None {
 				state.error = .Artifact_Failure

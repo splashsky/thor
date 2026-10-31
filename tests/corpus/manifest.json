@@ -44762,6 +44762,42 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "value is of type typeid"
+    },
+    {
+      "id": "or_else_distinct_boolean_no_value_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_distinct_boolean_no_value_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "value is of type D"
+    },
+    {
+      "id": "or_else_distinct_pointer_no_value_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_distinct_pointer_no_value_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "value is of type D"
+    },
+    {
+      "id": "or_else_distinct_slice_missing_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_distinct_slice_missing_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Undeclared name: Missing"
+    },
+    {
+      "id": "or_else_distinct_integer_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_distinct_integer_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "got D"
     }
   ]
 }
