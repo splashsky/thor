@@ -89,8 +89,8 @@ For `or_else` with a single boolean or pointer operand, the reference checks
 the fallback before emitting the no-value finding. Untyped literal booleans and
 typed boolean/pointer values follow this order in value positions and preserve
 invalid constant declarations. Statement positions distinguish clean diverging
-fallbacks from no-value and failed-fallback findings. Folded comparisons and
-chained uses of a failed boolean fallback still need the reference's types and
+fallbacks from no-value and failed-fallback findings. Chained uses of a failed
+boolean fallback still need the reference's types and
 invalid-type diagnostics. Some pair fallbacks still need their own type and
 diagnostic-order handling.
 

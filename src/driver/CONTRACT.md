@@ -464,6 +464,8 @@ result type. A diverging fallback does not produce a void-value finding.
 An untyped boolean or typed boolean, pointer, raw pointer, cstring, slice, map,
 procedure, any, typeid, enum, or bit-set operand checks that fallback before a
 no-value finding.
+Comparison and logical-negation results retain their flexible untyped-boolean
+spelling in the no-value finding, including for runtime operands.
 A distinct wrapper over those supported types preserves its declared name.
 A failed fallback in a constant initializer retains its invalid-declaration finding.
 Literal `nil` reports the untyped-nil optional-result diagnostic. For local

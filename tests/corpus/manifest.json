@@ -45002,6 +45002,33 @@
       "mode": "check",
       "compile_exit": 0,
       "flags": []
+    },
+    {
+      "id": "or_else_boolean_comparison_no_value_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_boolean_comparison_no_value_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "value is of type untyped bool"
+    },
+    {
+      "id": "or_else_boolean_runtime_comparison_no_value_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_boolean_runtime_comparison_no_value_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "value is of type untyped bool"
+    },
+    {
+      "id": "or_else_boolean_runtime_not_no_value_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_boolean_runtime_not_no_value_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "value is of type untyped bool"
     }
   ]
 }

@@ -147,6 +147,9 @@ check_or_operand :: proc(state: ^Check_State, operand: syntax.Node_ID, op: strin
 		return 0, 0, .Invalid_Optional
 	}
 	if value.call_proc == 0 {
+		if op == "or_else" && value.operand.boolean_result {
+			return 0, 0, .Untyped_Boolean
+		}
 		if op == "or_else" && value.operand.type == 0 && value.operand.constant != 0 {
 			if info, info_error := semantic.constant_info(state.artifact, value.operand.constant); info_error == .None && info.kind == .Boolean {
 				return 0, 0, .Untyped_Boolean
