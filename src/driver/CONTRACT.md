@@ -1394,6 +1394,9 @@ source span, including grouping; remainder uses its operator-specific wording.
 For constant declarations, a leading zero-divisor failure also retains the
 invalid-declaration finding. Bounded operator spelling is normalized for that
 finding; an earlier independently poisoned operand suppresses the follow-on.
+When a unary operation's typeless operand contains a zero-divisor finding,
+the undetermined-type diagnostic renders bounded operator spelling and remains
+the leading failure for constant-declaration recovery.
 The driver checks addressability in the parameter scope and passes it only
 for bare non-parameter names, enabling address suggestions without treating
 parameters or constants as addressable.

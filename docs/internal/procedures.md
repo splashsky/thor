@@ -408,6 +408,9 @@ leading zero-divisor failure, with bounded operator spelling normalization. A
 195-case audit gained 69 matches without losses (177 matched). The renderer now
 also handles one positional call argument: a 621-case audit gained 42 matches
 without losses (567 matched). Other call and enclosing shapes remain separate.
+Unary operands containing zero-divisor errors now normalize the undetermined
+type finding and suppress an extra local constant follow-on. A 395-case audit
+gained 68 matches without losses (366 matched).
 Constant-only division and remainder defaults now enter the bounded
 procedure-type path; a 546-case audit gained 90 matches without losses
 (396 matched). Runtime-dependent division and type-valued operator operands

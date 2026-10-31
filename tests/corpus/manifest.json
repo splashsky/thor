@@ -49914,6 +49914,42 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Cannot assign value 'int(1) + int(2)' of type 'int' to 'bool' in parameter value"
+    },
+    {
+      "id": "file_constant_unary_divisor_reject",
+      "category": "expression_rejection",
+      "path": "cases/file_constant_unary_divisor_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot address value '(1 / 0)' as it has not got a determined type yet"
+    },
+    {
+      "id": "file_variable_unary_divisor_reject",
+      "category": "expression_rejection",
+      "path": "cases/file_variable_unary_divisor_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot address value '(1 / 0)' as it has not got a determined type yet"
+    },
+    {
+      "id": "file_constant_unary_divisor_sibling_reject",
+      "category": "expression_rejection",
+      "path": "cases/file_constant_unary_divisor_sibling_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot address value '(missing + (1 / 0))' as it has not got a determined type yet"
+    },
+    {
+      "id": "local_constant_unary_divisor_reject",
+      "category": "expression_rejection",
+      "path": "cases/local_constant_unary_divisor_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot address value '(1 / 0)' as it has not got a determined type yet"
     }
   ]
 }

@@ -2718,6 +2718,7 @@ check_apply_unary :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Nod
 	if !op_mapped {
 		return {ok = false}
 	}
+	before := state.msg_used
 	side := check_eval(state, sides[0], scratch)
 	if state.error != .None {
 		return {ok = false}
@@ -2770,10 +2771,16 @@ check_apply_unary :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Nod
 	// only its typelessness reports here. Anything typed keeps
 	// the silent poisoned path below.
 	if side.poisoned && side.operand.type == 0 && side.operand.constant == 0 && side.call_proc == 0 && !side.is_nil && !side.is_type && len(side.invalid_text) == 0 && !side.caret_misuse {
-		if !check_report_addr_value(state, node.span, side.spelling) {
+		zero_divisor := semantic.reported_zero_divisor(state.messages[before:state.msg_used])
+		operand_spelling := side.spelling
+		if zero_divisor {
+			if rendered, rendered_ok := default_expression_spelling(state, state.active, sides[0], scratch); rendered_ok {operand_spelling = rendered}
+			if state.error != .None {return {ok = false}}
+		}
+		if !check_report_addr_value(state, node.span, operand_spelling) {
 			return {ok = false}
 		}
-		return Check_Value{spelling = spelling, poisoned = true, leading_value_failure = side.invalid_nil_operand || side.invalid_cast_type || side.leading_value_failure, leading_value_start = node.span.start, ok = true}
+		return Check_Value{spelling = spelling, poisoned = true, leading_value_failure = zero_divisor || side.invalid_nil_operand || side.invalid_cast_type || side.leading_value_failure, leading_value_start = node.span.start, ok = true}
 	}
 	if side.poisoned {
 		return Check_Value{spelling = spelling, poisoned = true, ok = true}
