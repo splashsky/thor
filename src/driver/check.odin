@@ -129,6 +129,7 @@ Check_Value :: struct {
 	invalid_cast_type: bool,
 	invalid_or_fallback: bool,
 	single_or_statement: bool,
+	or_statement_failed: bool,
 	// An already-reported leading value failure at this source start.
 	// Local constants suppress their follow-on only when it leads the value.
 	leading_value_failure: bool,

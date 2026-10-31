@@ -44958,6 +44958,50 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Undeclared name: Missing"
+    },
+    {
+      "id": "or_else_pair_missing_statement_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_pair_missing_statement_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Expression is not used"
+    },
+    {
+      "id": "or_else_pair_missing_defer_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_pair_missing_defer_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Expression is not used"
+    },
+    {
+      "id": "or_else_pair_void_statement_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_pair_void_statement_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "call does not return a value"
+    },
+    {
+      "id": "or_else_pair_void_value_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_pair_void_value_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "call does not return a value"
+    },
+    {
+      "id": "or_else_pair_panic_value_clean",
+      "category": "expressions",
+      "path": "cases/or_else_pair_panic_value_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
     }
   ]
 }

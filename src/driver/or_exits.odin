@@ -352,7 +352,7 @@ check_or_else :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node_ID
 		return Check_Value{spelling = spelling, deferred = true, ok = true}
 	}
 	if fallback_value.poisoned || fallback_value.gated {
-		return Check_Value{spelling = spelling, poisoned = true, ok = true}
+		return Check_Value{spelling = spelling, poisoned = true, or_statement_failed = statement, ok = true}
 	}
 	void_fallback := false
 	if fallback_value.call_proc != 0 {
@@ -361,6 +361,10 @@ check_or_else :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node_ID
 			return {ok = false}
 		}
 		if count == 0 {
+			if !fallback_value.diverging {
+				if !check_gate_call_value(state, &fallback_value, fallback_node.span) {return {ok = false}}
+				return Check_Value{spelling = spelling, poisoned = true, or_statement_failed = statement, ok = true}
+			}
 			void_fallback = true
 		} else if count > 1 {
 			if !check_gate_call_value(state, &fallback_value, fallback_node.span) {
