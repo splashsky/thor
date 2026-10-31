@@ -46032,6 +46032,42 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "'#no_alias' can only be applied to pointer-like type parameters"
+    },
+    {
+      "id": "procedure_dynamic_missing_element_reject",
+      "category": "parameter_rejection",
+      "path": "cases/procedure_dynamic_missing_element_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Undeclared name: Missing"
+    },
+    {
+      "id": "procedure_dynamic_forward_value_reject",
+      "category": "parameter_rejection",
+      "path": "cases/procedure_dynamic_forward_value_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'T' used as a type when not a type"
+    },
+    {
+      "id": "procedure_dynamic_context_reject",
+      "category": "parameter_rejection",
+      "path": "cases/procedure_dynamic_context_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'context' is not a type"
+    },
+    {
+      "id": "procedure_dynamic_no_alias_missing_reject",
+      "category": "parameter_rejection",
+      "path": "cases/procedure_dynamic_no_alias_missing_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Undeclared name: Missing"
     }
   ]
 }

@@ -63,7 +63,10 @@ A 96-case dynamic-array audit improved by 48 matches with no lost matches,
 matching all 96 combinations tested.
 A further 120-case audit of unprefixed and other prefixed dynamic-array
 parameters improved by 48 matches with no lost matches (96 total); unresolved
-non-self element names still need recovery in some of those cases.
+non-self element names now use signature recovery as well. Independent body or
+sibling-parameter findings can still be missed after dynamic-type recovery.
+Repeating that 120-case audit matched all cases, with 24 improvements and no
+lost matches.
 
 Focused tests cover signature layouts, missing/recovered children, default and
 variadic rules, newline contexts, explicit body/marker roles, independent region

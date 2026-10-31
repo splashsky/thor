@@ -1966,11 +1966,11 @@ body_declare_param :: proc(walker: ^Body_Walker, nodes: []syntax.Node, id: synta
 		if type_node_ok && type_node.kind == .Dynamic_Array_Type {
 			missing, found := recovery_find_missing(state, nodes, var.types, 0)
 			if state.error != .None { return false }
-			if var.any_int && found && check_defer_name(state, walker.procedure_name, missing.missing_name) {
+			if found && check_defer_name(state, walker.procedure_name, missing.missing_name) && !recovery_failed_symbol(state, missing.missing_name) {
 				walker.deferred = true
 				return false
 			}
-			if found && walker.procedure_name != "" && missing.missing_name == walker.procedure_name {
+			if found {
 				item, item_ok := check_at(nodes, id)
 				if item_ok {
 					list, list_ok := check_at(nodes, item.parent)
@@ -1978,7 +1978,7 @@ body_declare_param :: proc(walker: ^Body_Walker, nodes: []syntax.Node, id: synta
 						check_type_conventions(state, nodes, id)
 						if var.any_int {
 							if !check_any_int_unresolved(state, var, nodes, list.parent, missing) { return false }
-						} else if !check_proc_report_signature_type(state, walker.scope, walker.procedure_name, missing.missing_name, missing.missing_span) { return false }
+						} else if !recovery_report_missing(state, nodes, list.parent, missing) { return false }
 					}
 				}
 			}
