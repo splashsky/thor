@@ -645,7 +645,9 @@ root creation, or default DCE removal.
 Procedure signatures can publish a nonzero expression/type handle with counted
 token-only body regions. The driver retains signature findings and every body
 obligation; only statement/body grammar can discharge those regions. A clean
-signature never authorizes compilation of its body. Calling-convention strings
+signature never authorizes compilation of its body. Type-name resolution checks
+visible declarations before falling back to builtin types; pending and non-type
+bindings retain their ordinary retry and diagnostic obligations. Calling-convention strings
 and parameter defaults retain raw origins for separate literal decoding into
 caller-owned storage. Convention vocabulary validates at procedure-type
 construction quoting the written literal at its token; bodies with the

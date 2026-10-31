@@ -159,6 +159,31 @@ resolve_builtin_integers :: proc(t: ^testing.T) {
 }
 
 @(test)
+resolve_visible_type_shadows_builtin :: proc(t: ^testing.T) {
+	fixture: Resolve_Fixture
+	defer destroy_resolve_fixture(&fixture)
+	if !make_resolve_fixture(t, "int", &fixture) { return }
+	artifact: semantic.Artifact
+	scope: semantic.Scope_ID
+	defer semantic.destroy_artifact(&artifact)
+	if !make_resolve_artifact(t, &artifact, &scope) { return }
+	boolean, type_error := semantic.artifact_type(artifact, .Boolean)
+	if !testing.expect_value(t, type_error, semantic.Error.None) { return }
+	_, symbol_error := semantic.artifact_symbol(artifact, "int", scope, .Type_Name, boolean, false, {})
+	if !testing.expect_value(t, symbol_error, semantic.Error.None) { return }
+	made, err := resolve_type(artifact, scope, fixture.snapshot, fixture.nodes, fixture.root, default_check_description(), context.allocator, nil)
+	testing.expect_value(t, err, Resolve_Error.None)
+	testing.expect_value(t, made.pattern, boolean)
+	inner, scope_error := semantic.artifact_scope(artifact, scope, .Block)
+	if !testing.expect_value(t, scope_error, semantic.Error.None) { return }
+	_, value_error := semantic.artifact_symbol(artifact, "int", inner, .Variable, boolean, false, {})
+	if !testing.expect_value(t, value_error, semantic.Error.None) { return }
+	missing, missing_error := resolve_type(artifact, inner, fixture.snapshot, fixture.nodes, fixture.root, default_check_description(), context.allocator, nil)
+	testing.expect_value(t, missing_error, Resolve_Error.Undeclared_Name)
+	testing.expect_value(t, missing.missing_name, "int")
+}
+
+@(test)
 resolve_default_int_spelling :: proc(t: ^testing.T) {
 	fixture: Resolve_Fixture
 	defer destroy_resolve_fixture(&fixture)

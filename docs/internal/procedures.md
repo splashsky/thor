@@ -68,6 +68,12 @@ sibling-parameter findings can still be missed after dynamic-type recovery.
 Repeating that 120-case audit matched all cases, with 24 improvements and no
 lost matches.
 
+Type resolution now checks a visible declaration before builtin fallback. A
+216-case single-file audit covering builtin-name shadows, declaration order,
+procedure signatures, and typed variables gained 98 exact matches without
+losing any, for 144 total. Remaining cases include value-used-as-type and
+self-referential type-declaration recovery.
+
 Focused tests cover signature layouts, missing/recovered children, default and
 variadic rules, newline contexts, explicit body/marker roles, independent region
 counts, inherited errors, whole-selection handoff, output failure atomicity,

@@ -410,11 +410,15 @@ resolve_node :: proc(resolver: ^Resolver, id: syntax.Node_ID, depth: int) -> (pa
 		if !text_ok {
 			return resolve_fail(resolver)
 		}
-		if builtin, builtin_ok := resolve_builtin(resolver, text); builtin_ok {
-			return builtin, 0
-		}
 		found, lookup_error := semantic.lookup_name(resolver.artifact, resolver.scope, text)
 		if lookup_error != .None || found == 0 {
+			if lookup_error != .None && lookup_error != .Unresolved {
+				resolver.error = .Artifact_Failure
+				return 0, 0
+			}
+			if builtin, builtin_ok := resolve_builtin(resolver, text); builtin_ok {
+				return builtin, 0
+			}
 			if resolver.poly_fallback {
 				if variable, variable_ok := resolve_poly_ref(resolver, text); variable_ok {
 					return variable, 0

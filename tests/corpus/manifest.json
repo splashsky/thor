@@ -46086,6 +46086,23 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "A parameter with '#any_int' must be an integer, got []invalid type"
+    },
+    {
+      "id": "local_builtin_type_alias_shadow_clean",
+      "category": "type_acceptance",
+      "path": "cases/local_builtin_type_alias_shadow_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-json-errors"]
+    },
+    {
+      "id": "procedure_builtin_self_type_reject",
+      "category": "parameter_rejection",
+      "path": "cases/procedure_builtin_self_type_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'u8' used as a type when not a type"
     }
   ]
 }
