@@ -896,6 +896,38 @@ matrix_single_index_answers_rows :: proc(t: ^testing.T) {
 }
 
 @(test)
+matrix_index_shape_crosses_distinct_pointer :: proc(t: ^testing.T) {
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	f32, _ := artifact_float(artifact, 32)
+	made, _ := artifact_matrix(artifact, f32, 2, 2)
+	distinct_matrix, _ := artifact_distinct(artifact, made)
+	pointer, _ := artifact_pointer(artifact, distinct_matrix)
+	distinct_pointer, _ := artifact_distinct(artifact, pointer)
+	elem, through, err := matrix_index_base_type(artifact, distinct_pointer)
+	testing.expect_value(t, err, Error.None)
+	testing.expect_value(t, elem, f32)
+	testing.expect(t, through)
+	double, _ := artifact_pointer(artifact, pointer)
+	invalid, _, invalid_err := matrix_index_base_type(artifact, double)
+	testing.expect_value(t, invalid_err, Error.None)
+	testing.expect_value(t, invalid, Type_ID(0))
+	_, _, missing_err := matrix_index_base_type(artifact, 0)
+	testing.expect_value(t, missing_err, Error.Invalid_Type)
+}
+
+@(test)
+matrix_index_untyped_base_remains_source_error :: proc(t: ^testing.T) {
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	value := operator_const(t, artifact, 0, "1")
+	diagnostics: select_case
+	_, found, err := check_matrix_index(artifact, Operand{constant = value}, {}, {}, {}, {}, {}, {}, "", "", "x", "", select_description(), context.allocator, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, err, Error.None)
+	testing.expect_value(t, found, 1)
+}
+
+@(test)
 matrix_scalar_constant_base_reports_domain :: proc(t: ^testing.T) {
 	scratch := context.allocator
 	artifact, _ := create_artifact(context.allocator)

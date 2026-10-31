@@ -48007,6 +48007,48 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Cannot use matrix indexing on 'm' of type '^int'"
+    },
+    {
+      "id": "matrix_distinct_pointer_cell_clean",
+      "category": "index_rejection",
+      "path": "cases/matrix_distinct_pointer_cell_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-json-errors"]
+    },
+    {
+      "id": "matrix_distinct_pointer_address_clean",
+      "category": "index_rejection",
+      "path": "cases/matrix_distinct_pointer_address_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-json-errors"]
+    },
+    {
+      "id": "matrix_distinct_pointer_assign_clean",
+      "category": "index_rejection",
+      "path": "cases/matrix_distinct_pointer_assign_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-json-errors"]
+    },
+    {
+      "id": "matrix_distinct_pointer_missing_nil_reject",
+      "category": "index_rejection",
+      "path": "cases/matrix_distinct_pointer_missing_nil_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value 'nil' to 'int'"
+    },
+    {
+      "id": "matrix_distinct_pointee_missing_nil_reject",
+      "category": "index_rejection",
+      "path": "cases/matrix_distinct_pointee_missing_nil_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value 'nil' to 'int'"
     }
   ]
 }

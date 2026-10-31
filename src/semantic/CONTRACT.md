@@ -543,7 +543,13 @@ invalid bases retain their own diagnostic instead.
 ignores a flagged operand, and checks both coordinates independently after a
 valid matrix base is established. It retains the element type on findings.
 The base may also be a pointer to a matrix (including a distinct matrix
-pointee); its coordinates use the pointee's matrix dimensions.
+pointee and distinct pointer wrappers); its coordinates use the pointee's
+matrix dimensions.
+`matrix_index_base_type` borrows a valid type handle and artifact for the call,
+follows up to 17 alias/distinct/pointer steps and at most one pointer, and
+returns the element handle and pointer-crossing flag for a matrix, or zero
+element for another or deeper type. It allocates and retains nothing; invalid
+handles return an error. Results are deterministic for the artifact snapshot.
 An invalid nonconstant matrix-index base reports the matrix-index-specific
 `SEM012` at the base span before coordinate checking.
 `check_matrix_type_base` reports `SEM012` at the supplied span for a type used

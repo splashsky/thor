@@ -3278,8 +3278,11 @@ check_matrix_index_expr :: proc(state: ^Check_State, node: syntax.Node, id: synt
 	matrix_invalid := false
 	canonical, canonical_error := semantic.type_identity(state.artifact, base.operand.type)
 	if canonical_error == .None && canonical != 0 {
+		elem, through_pointer, shape_error := semantic.matrix_index_base_type(state.artifact, canonical)
+		if shape_error != .None { state.error = .Artifact_Failure; return {ok = false} }
+		matrix_recovery = elem != 0
+		matrix_pointer = through_pointer && matrix_recovery
 		info, info_error := semantic.type_info(state.artifact, canonical)
-		matrix_recovery = info_error == .None && info.kind == .Matrix
 		if info_error == .None && base.operand.constant == 0 && !base.is_type {
 			#partial switch info.kind {
 			case .Boolean, .Integer, .Float, .Array, .Slice, .Map, .String, .Struct, .Union, .Any, .CString, .Raw_Pointer, .Typeid, .Proc, .Multi_Pointer:
@@ -3287,11 +3290,9 @@ check_matrix_index_expr :: proc(state: ^Check_State, node: syntax.Node, id: synt
 			}
 		}
 		if info_error == .None && info.kind == .Pointer {
-			matrix_pointer = true
 			pointee, pointee_error := semantic.type_identity(state.artifact, info.elem_a)
 			if pointee_error == .None && pointee != 0 {
 				pointee_info, pointee_info_error := semantic.type_info(state.artifact, pointee)
-				matrix_recovery = pointee_info_error == .None && pointee_info.kind == .Matrix
 				if pointee_info_error == .None && base.operand.constant == 0 && !base.is_type {
 					#partial switch pointee_info.kind {
 					case .Boolean, .Integer, .Float, .Array, .Slice, .Map, .String, .Struct, .Union, .Any, .CString, .Raw_Pointer, .Typeid, .Proc, .Pointer, .Multi_Pointer:

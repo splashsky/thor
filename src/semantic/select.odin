@@ -506,6 +506,37 @@ check_matrix_constant_base :: proc(artifact: Artifact, base: Operand, spelling: 
 	return drained(&state)
 }
 
+// Resolves matrix shape through distinct types and at most one pointer.
+@(private="package", require_results)
+matrix_cell_shape :: proc(artifact: Artifact, id: Type_ID) -> (rows, cols: u64, elem: Type_ID, through_pointer: bool, error: Error) {
+	current, err := type_identity(artifact, id)
+	if err != .None || current == 0 { return 0, 0, 0, false, err }
+	through := false
+	for _ in 0..=16 {
+		info, info_error := type_info(artifact, current)
+		if info_error != .None { return 0, 0, 0, through, info_error }
+		if info.kind == .Alias || info.kind == .Distinct {
+			current = info.elem_a
+			continue
+		}
+		if info.kind == .Pointer && !through {
+			through = true
+			current = info.elem_a
+			continue
+		}
+		if info.kind == .Matrix { return info.rows, info.cols, info.elem_a, through, .None }
+		return 0, 0, 0, through, .None
+	}
+	return 0, 0, 0, through, .None
+}
+
+// Resolves a matrix cell's element type and whether indexing crosses a pointer.
+@(require_results)
+matrix_index_base_type :: proc(artifact: Artifact, id: Type_ID) -> (elem: Type_ID, through_pointer: bool, error: Error) {
+	_, _, elem, through_pointer, error = matrix_cell_shape(artifact, id)
+	return
+}
+
 // Indexes one matrix cell with row and column indices: each bound
 // converts like an array index against its own dimension, with
 // negativity and out-of-bounds findings at its own span. Clean
@@ -517,17 +548,14 @@ check_matrix_index :: proc(artifact: Artifact, base, row, col: Operand, span, ro
 	if base_error != .None {
 		return {}, state.diagnostics, base_error
 	}
-	rows, cols, elem, ok := matrix_shape(artifact, base_side.type)
-	if !ok {
-		canonical, canonical_error := type_identity(artifact, base_side.type)
-		if canonical_error == .None && canonical != 0 {
-			info, info_error := type_info(artifact, canonical)
-			if info_error == .None && info.kind == .Pointer {
-				rows, cols, elem, ok = matrix_shape(artifact, info.elem_a)
-			}
-		}
+	rows, cols: u64
+	elem: Type_ID
+	if base_side.type != 0 {
+		shape_error: Error
+		rows, cols, elem, _, shape_error = matrix_cell_shape(artifact, base_side.type)
+		if shape_error != .None { return {}, state.diagnostics, shape_error }
 	}
-	if !ok {
+	if elem == 0 {
 		base_domain := type_spelling_or(base_type_spelling, artifact, base_side.type, description)
 		message, message_ok := compose_index_target(&state, "Cannot use matrix indexing on '", base_spelling, base_domain)
 		if !message_ok { return {}, state.diagnostics, .Exhausted }

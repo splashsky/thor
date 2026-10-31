@@ -249,9 +249,9 @@ regressed four pointer-to-matrix probes, so that change retained their earlier p
 Checking one direct pointer to a matrix, including a distinct matrix pointee,
 gained 40 matches without losses in 126 pointer-form probes (50 matched).
 The earlier 648-case matrix audit gained 78 matches without losses (163 matched).
-Distinct pointer wrappers and poisoned coordinates on distinct matrix pointees
-still need separate recovery; assignment after poisoned coordinates can omit
-value-conversion findings.
+That change left distinct pointer wrappers and poisoned coordinates on distinct
+matrix pointees needing separate recovery; assignment after poisoned coordinates
+can omit value-conversion findings.
 Checking nonconstant scalar, array, slice, map, and string matrix bases before
 their coordinates gained 324 matches without losses in 648 probes (487 matched).
 That change alone left type-valued, constant, untyped-nil, and other invalid
@@ -271,6 +271,8 @@ matches without losses in 150 probes (96 matched), with valid-matrix controls.
 Checking proven non-matrix pointer bases before their coordinates gained 24
 matches without losses in 120 probes (76 matched), including double pointers
 and valid matrix-pointer controls.
+Resolving matrix cells through distinct pointer and matrix wrappers gained 15
+matches without losses in 351 pointer and literal controls (194 matched).
 
 Focused tests cover signature layouts, missing/recovered children, default and
 variadic rules, newline contexts, explicit body/marker roles, independent region
