@@ -1153,6 +1153,9 @@ both file and local constant-declaration diagnostics.
 Indexing, slicing, dereference, and type assertion chains carry it without
 evaluating bounds or asserted types. Constant declarations use the same
 caret and assertion-end span rules as other invalid values.
+Indirect calls of invalid nil or missing-cast-type values check their argument
+expressions without binding them; a mixed named/positional argument list
+reports the first mixture instead. The call carries the invalid callee value.
 Postfix dereferences propagate that value as well. Constant-declaration
 diagnostics retain the full expression spelling but locate a leading postfix
 dereference at its caret; parentheses inside an enclosing expression stop

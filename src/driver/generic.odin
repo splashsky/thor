@@ -6671,6 +6671,9 @@ check_indirect_call :: proc(state: ^Check_State, node: syntax.Node, callee: synt
 	if value.deferred {
 		return {deferred = true, ok = true}
 	}
+	if value.invalid_nil_operand || value.invalid_cast_type || check_untyped_nil_constant(state, value.operand) {
+		return check_invalid_indirect_call(state, node, callee_node.parent, value, scratch)
+	}
 	if value.poisoned {
 		text, text_ok := check_node_text(state, node)
 		if !text_ok {
@@ -6718,4 +6721,44 @@ check_indirect_call :: proc(state: ^Check_State, node: syntax.Node, callee: synt
 		return {ok = false}
 	}
 	return {spelling = call_text, poisoned = true, ok = true}
+}
+
+// An invalid callee still checks argument expressions, unless mixed named and
+// positional arguments take precedence. It cannot bind or convert arguments.
+@(private="package")
+check_invalid_indirect_call :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node_ID, value: Check_Value, scratch: mem.Allocator) -> Check_Value {
+	kids: [2]syntax.Node_ID
+	count := check_children(state.active, id, kids[:])
+	if count < 1 || count > 2 {return {ok = false}}
+	args: [GENERIC_CALL_ARGS]syntax.Node_ID
+	n := 0
+	if count == 2 {
+		list, list_ok := check_at(state.active, kids[1])
+		if !list_ok || list.kind != .Argument_List {return {ok = false}}
+		n = check_children(state.active, kids[1], args[:])
+		if n < 0 {return {ok = false}}
+	}
+	targets: [GENERIC_CALL_ARGS]syntax.Node_ID
+	named := false
+	for i in 0..<n {
+		name := ""
+		if !generic_read_argument(state, state.active, args[i], &name, &targets[i]) {return {ok = false}}
+		if i == 0 {named = len(name) > 0; continue}
+		if named != (len(name) > 0) {
+			arg, arg_ok := check_at(state.active, args[i])
+			if !arg_ok {return {ok = false}}
+			if !check_report(state, arg.span, "SEM010", "Mixture of 'field = value' and value elements in a procedure call is not allowed") {return {ok = false}}
+			text, text_ok := check_node_text(state, node)
+			if !text_ok {return {ok = false}}
+			return {spelling = text, poisoned = true, invalid_nil_operand = value.invalid_nil_operand || check_untyped_nil_constant(state, value.operand), invalid_cast_type = value.invalid_cast_type, ok = true}
+		}
+	}
+	for target in targets[:n] {
+		argument := check_eval(state, target, scratch)
+		if state.error != .None {return {ok = false}}
+		if argument.deferred {return {deferred = true, ok = true}}
+	}
+	text, text_ok := check_node_text(state, node)
+	if !text_ok {return {ok = false}}
+	return {spelling = text, poisoned = true, invalid_nil_operand = value.invalid_nil_operand || check_untyped_nil_constant(state, value.operand), invalid_cast_type = value.invalid_cast_type, ok = true}
 }

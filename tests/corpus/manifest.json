@@ -43949,6 +43949,69 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Undeclared name: Missing"
+    },
+    {
+      "id": "cast_missing_type_indirect_call_reject",
+      "category": "expression_rejection",
+      "path": "cases/cast_missing_type_indirect_call_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid declaration value '(cast(Missing)1)()'"
+    },
+    {
+      "id": "cast_missing_type_indirect_arg_reject",
+      "category": "expression_rejection",
+      "path": "cases/cast_missing_type_indirect_arg_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Undeclared name: Missing2"
+    },
+    {
+      "id": "cast_missing_type_indirect_named_reject",
+      "category": "expression_rejection",
+      "path": "cases/cast_missing_type_indirect_named_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Undeclared name: Missing2"
+    },
+    {
+      "id": "cast_missing_type_indirect_mixed_reject",
+      "category": "expression_rejection",
+      "path": "cases/cast_missing_type_indirect_mixed_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Mixture of 'field = value' and value elements in a procedure call is not allowed"
+    },
+    {
+      "id": "cast_missing_type_indirect_runtime_reject",
+      "category": "expression_rejection",
+      "path": "cases/cast_missing_type_indirect_runtime_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Undeclared name: Missing2"
+    },
+    {
+      "id": "nil_deref_indirect_call_reject",
+      "category": "expression_rejection",
+      "path": "cases/nil_deref_indirect_call_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid declaration value '(nil^)(Missing2)'"
+    },
+    {
+      "id": "indexed_nil_bound_indirect_call_reject",
+      "category": "expression_rejection",
+      "path": "cases/indexed_nil_bound_indirect_call_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid declaration value '(B)(Missing2)'"
     }
   ]
 }
