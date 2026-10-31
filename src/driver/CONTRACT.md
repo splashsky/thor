@@ -158,6 +158,8 @@ the message and the parameter name in the suggestion. The rendered selector
 uses walk-owned scratch and is copied into the diagnostic before that scratch
 is released; allocation failure aborts checking.
 Selection through pointers follows ordinary assignment checking.
+For a direct struct-parameter field compound assignment, the parameter finding
+is retained only when the compound operation itself checks cleanly.
 For a single direct compound assignment, the parameter finding follows only
 when ordinary compound checking succeeds and the value is usable.
 Each body identifier use resolves a visible `true`, `false`, or `nil` binding before

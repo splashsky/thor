@@ -3913,12 +3913,20 @@ body_check_assign :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 		return
 	}
 	if assign_op != .None && target_count == 1 && value_count == 1 && total == 1 && found == 0 && assign_error == .None && !entries[0].poisoned && !evaluated[0].gated {
-		if target, target_ok := check_at(active, target_kids[0]); target_ok && target.kind == .Identifier_Expression {
-			if name, name_ok := check_node_text(state, target); name_ok {
-				if symbol, lookup_error := semantic.lookup_name(state.artifact, walker.scope, name); lookup_error == .None && symbol != 0 {
-					if mark, marked := state.unaddressable[symbol]; marked && mark == .Parameter {
-						_, _ = body_report_parameter_assignment(walker, targets[0].type, name, name, target.span)
+		if target, target_ok := check_at(active, target_kids[0]); target_ok {
+			if target.kind == .Identifier_Expression {
+				if name, name_ok := check_node_text(state, target); name_ok {
+					if symbol, lookup_error := semantic.lookup_name(state.artifact, walker.scope, name); lookup_error == .None && symbol != 0 {
+						if mark, marked := state.unaddressable[symbol]; marked && mark == .Parameter {
+							_, _ = body_report_parameter_assignment(walker, targets[0].type, name, name, target.span)
+						}
 					}
+				}
+			} else if target.kind == .Selector_Expression {
+				parameter_type, parameter_name, parameter_target, parameter_ok := body_direct_parameter_field(walker, active, target_kids[0])
+				if state.error != .None { return }
+				if parameter_ok {
+					_, _ = body_report_parameter_assignment(walker, parameter_type, parameter_name, parameter_target, target.span)
 				}
 			}
 		}

@@ -193,6 +193,8 @@ nested selectors, and compound field assignments remain separate cases.
 Rendering the direct selector without source trivia gained 18 matches without
 losses in 200 probes (84 matched), including UTF-8 names, comments, line
 breaks, alias and pointer controls, and invalid values.
+Direct compound field assignments gained 24 matches without losses in a
+450-case audit (328 matched), retaining operation and conversion errors first.
 
 Focused tests cover signature layouts, missing/recovered children, default and
 variadic rules, newline contexts, explicit body/marker roles, independent region

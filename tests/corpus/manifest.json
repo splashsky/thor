@@ -47054,6 +47054,32 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Cannot assign to 'café.a' which is a procedure parameter"
+    },
+    {
+      "id": "procedure_parameter_field_compound_reject",
+      "category": "parameter_rejection",
+      "path": "cases/procedure_parameter_field_compound_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot assign to 'x.a' which is a procedure parameter"
+    },
+    {
+      "id": "procedure_parameter_field_compound_bad_reject",
+      "category": "parameter_rejection",
+      "path": "cases/procedure_parameter_field_compound_bad_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value 'nil'"
+    },
+    {
+      "id": "procedure_pointer_field_compound_clean",
+      "category": "parameter_rejection",
+      "path": "cases/procedure_pointer_field_compound_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-json-errors"]
     }
   ]
 }
