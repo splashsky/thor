@@ -203,6 +203,9 @@ Direct fixed-array parameter indices with a single digit gained 30 matches
 without losses in 168 probes (132 matched), including pointer and slice
 controls, poisoned values, compound operations, and index errors. Nontrivial
 index rendering, count mismatches, and invalid index recovery remain separate.
+Recognizing direct literal and identifier indices gained 54 matches without
+losses in 264 probes (222 matched), including hexadecimal, binary, runtime
+indices, aliases, distinct arrays, pointer and slice controls, and bad values.
 
 Focused tests cover signature layouts, missing/recovered children, default and
 variadic rules, newline contexts, explicit body/marker roles, independent region

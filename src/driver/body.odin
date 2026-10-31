@@ -3938,7 +3938,7 @@ body_check_assign :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 	}
 }
 
-// Finds an array-parameter index with an already-normalized single-digit index.
+// Finds an array-parameter index with an already-normalized literal or name.
 @(private="package", require_results)
 body_direct_parameter_array_index :: proc(walker: ^Body_Walker, nodes: []syntax.Node, id: syntax.Node_ID, spelling: string) -> bool {
 	state := walker.state
@@ -3948,9 +3948,14 @@ body_direct_parameter_array_index :: proc(walker: ^Body_Walker, nodes: []syntax.
 	if check_children(nodes, id, kids[:]) != 2 { return false }
 	base, base_ok := check_at(nodes, kids[0])
 	if !base_ok || base.kind != .Identifier_Expression { return false }
+	indexes: [1]syntax.Node_ID
+	if check_children(nodes, kids[1], indexes[:]) != 1 { return false }
+	index, index_ok := check_at(nodes, indexes[0])
+	if !index_ok || (index.kind != .Literal_Expression && index.kind != .Identifier_Expression) { return false }
 	name, name_ok := check_node_text(state, base)
-	if !name_ok || len(name) == 0 || len(spelling) != len(name) + 3 { return false }
-	if spelling[:len(name)] != name || spelling[len(name)] != '[' || spelling[len(name)+2] != ']' || spelling[len(name)+1] < '0' || spelling[len(name)+1] > '9' { return false }
+	index_text, index_text_ok := check_node_text(state, index)
+	if !name_ok || !index_text_ok || len(name) == 0 || len(index_text) == 0 || len(spelling) != len(name) + len(index_text) + 2 { return false }
+	if spelling[:len(name)] != name || spelling[len(name)] != '[' || spelling[len(spelling)-1] != ']' || spelling[len(name)+1:len(spelling)-1] != index_text { return false }
 	symbol, lookup_error := semantic.lookup_name(state.artifact, walker.scope, name)
 	if lookup_error == .Unresolved || (lookup_error == .None && symbol == 0) { return false }
 	if lookup_error != .None { state.error = .Artifact_Failure; return false }

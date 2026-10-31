@@ -47141,6 +47141,24 @@
       "mode": "check",
       "compile_exit": 0,
       "flags": ["-json-errors"]
+    },
+    {
+      "id": "procedure_array_parameter_index_hex_reject",
+      "category": "parameter_rejection",
+      "path": "cases/procedure_array_parameter_index_hex_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot assign to 'x[0x01]'"
+    },
+    {
+      "id": "procedure_array_parameter_index_name_reject",
+      "category": "parameter_rejection",
+      "path": "cases/procedure_array_parameter_index_name_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot assign to 'x[i]'"
     }
   ]
 }
