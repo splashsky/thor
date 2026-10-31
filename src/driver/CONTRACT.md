@@ -1178,6 +1178,8 @@ reports the first mixture instead. The call carries the invalid callee value.
 Calls directly naming a bound indexed-nil constant follow the same rules.
 Spread arguments check their inner expressions and locate mixture findings at
 the inner value.
+An implicit selector argument without a contextual type reports at its name,
+including when parenthesized or spread, while other arguments still check.
 Optional-result exit expressions propagate an invalid nil or missing-cast-type
 operand without evaluating an `or_else` fallback. Constant declarations keep
 the corresponding caret and assertion-end span rules.

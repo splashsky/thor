@@ -44456,6 +44456,51 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "'item != 0' is not a constant boolean"
+    },
+    {
+      "id": "indexed_nil_bound_implicit_arg_reject",
+      "category": "expression_rejection",
+      "path": "cases/indexed_nil_bound_implicit_arg_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot determine type for implicit selector expression '.Missing'"
+    },
+    {
+      "id": "indexed_nil_bound_implicit_arg_local_reject",
+      "category": "expression_rejection",
+      "path": "cases/indexed_nil_bound_implicit_arg_local_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot determine type for implicit selector expression '.Missing'"
+    },
+    {
+      "id": "indexed_nil_bound_implicit_arg_runtime_reject",
+      "category": "expression_rejection",
+      "path": "cases/indexed_nil_bound_implicit_arg_runtime_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Undeclared name: Missing2"
+    },
+    {
+      "id": "indexed_nil_bound_implicit_spread_reject",
+      "category": "expression_rejection",
+      "path": "cases/indexed_nil_bound_implicit_spread_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot determine type for implicit selector expression '.Missing'"
+    },
+    {
+      "id": "cast_missing_type_implicit_arg_reject",
+      "category": "expression_rejection",
+      "path": "cases/cast_missing_type_implicit_arg_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot determine type for implicit selector expression '.Foo'"
     }
   ]
 }

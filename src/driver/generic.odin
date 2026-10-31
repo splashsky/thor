@@ -6771,6 +6771,23 @@ check_invalid_indirect_call :: proc(state: ^Check_State, node: syntax.Node, id: 
 		}
 	}
 	for target in targets[:n] {
+		inner := offset_strip_parens(state, target)
+		if target_node, target_ok := check_at(state.active, inner); target_ok && target_node.kind == .Implicit_Selector_Expression {
+			parts: [2]syntax.Node_ID
+			if check_children(state.active, inner, parts[:]) != 2 {return {ok = false}}
+			name, name_ok := check_at(state.active, parts[1])
+			text, text_ok := check_node_text(state, target_node)
+			if !name_ok || !text_ok {return {ok = false}}
+			before, after := "Cannot determine type for implicit selector expression '", "'"
+			buffer: [1024]u8
+			need := len(before) + len(text) + len(after)
+			if need > len(buffer) {state.error = .Capacity; return {ok = false}}
+			at := copy(buffer[:], before)
+			at += copy(buffer[at:], text)
+			at += copy(buffer[at:], after)
+			if !check_report(state, name.span, "SEM010", string(buffer[:at])) {return {ok = false}}
+			continue
+		}
 		argument := check_eval(state, target, scratch)
 		if state.error != .None {return {ok = false}}
 		if argument.deferred {return {deferred = true, ok = true}}
