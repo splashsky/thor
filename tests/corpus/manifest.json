@@ -46103,6 +46103,33 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "'u8' used as a type when not a type"
+    },
+    {
+      "id": "procedure_forward_value_type_reject",
+      "category": "parameter_rejection",
+      "path": "cases/procedure_forward_value_type_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'T' used as a type when not a type"
+    },
+    {
+      "id": "procedure_value_pointer_type_reject",
+      "category": "parameter_rejection",
+      "path": "cases/procedure_value_pointer_type_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'T' used as a type when not a type"
+    },
+    {
+      "id": "procedure_builtin_shadow_value_type_reject",
+      "category": "parameter_rejection",
+      "path": "cases/procedure_builtin_shadow_value_type_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'int' used as a type when not a type"
     }
   ]
 }

@@ -182,7 +182,9 @@ declarations keep their annotation and generics stay untyped.
 Truly absent
 signature names report once and stub to type 0 so the procedure
 still records and its body still checks; declared-but-untyped
-dependencies defer for retry. A procedure value used as its own signature
+dependencies defer for retry. A resolved value used as a signature type reports
+the value-used-as-type finding rather than being treated as an absent name.
+A procedure value used as its own signature
 type reports the value-used-as-type finding at the name, including through
 supported pointer and slice wrappers. A bare self type also retains a
 `#no_capture` finding, and `#any_int` on renderable self-containing parameter

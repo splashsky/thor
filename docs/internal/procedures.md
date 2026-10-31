@@ -73,6 +73,9 @@ Type resolution now checks a visible declaration before builtin fallback. A
 procedure signatures, and typed variables gained 98 exact matches without
 losing any, for 144 total. Remaining cases include value-used-as-type and
 self-referential type-declaration recovery.
+Reporting resolved values as signature types raised the same audit to 168/216,
+with 24 gains and no losses. Failed type aliases and some invalid result-type
+follow-on diagnostics remain distinct recovery gaps.
 
 Focused tests cover signature layouts, missing/recovered children, default and
 variadic rules, newline contexts, explicit body/marker roles, independent region

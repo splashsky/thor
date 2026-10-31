@@ -813,7 +813,7 @@ check_proc_report_undeclared :: proc(state: ^Check_State, scope: semantic.Scope_
 	if name == "context" {
 		return check_report_context(state, span, true)
 	}
-	_, use_diagnostics, use_error := semantic.check_use(state.artifact, scope, name, span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	symbol, use_diagnostics, use_error := semantic.check_use(state.artifact, scope, name, span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
 	if use_error == .Exhausted {
 		state.error = .Capacity
 		return false
@@ -822,7 +822,15 @@ check_proc_report_undeclared :: proc(state: ^Check_State, scope: semantic.Scope_
 		state.error = .Artifact_Failure
 		return false
 	}
-	return check_drain(state, use_diagnostics)
+	if use_diagnostics != 0 || symbol == 0 { return check_drain(state, use_diagnostics) }
+	if state.stubbed != nil {
+		if _, marked := state.stubbed[symbol]; marked {
+			found, err := semantic.check_failed_type_name(name, span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+			return check_reported(state, found, err)
+		}
+	}
+	found, err := semantic.check_parameter_value_type(name, span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	return check_reported(state, found, err)
 }
 
 // Validates one procedure type's calling convention against the
