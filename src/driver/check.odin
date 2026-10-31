@@ -4075,17 +4075,35 @@ check_type_alias :: proc(state: ^Check_State, index: int, root: syntax.Node_ID, 
 	if node, ok := check_at(state.active, root); ok && node.kind == .Procedure_Type {
 		info: Sig_Info
 		if generic_read_signature(state, state.active, root, &info) {
-			all_zero_parameters := info.param_count > 1 && info.result_count == 0
+			zero_parameters: [32]bool
+			any_zero_parameter := false
 			for i in 0..<info.param_count {
 				parameter := info.params[i]
 				zero := check_pointer_annotation_zero(state, state.active, parameter.types, scratch)
+				zero_parameters[i] = zero
+				any_zero_parameter = any_zero_parameter || zero
 				if zero && info.param_count == 1 && info.result_count == 0 && parameter.name_count == 1 && parameter.default == 0 && !parameter.no_alias && !parameter.by_ptr && !parameter.no_capture && !parameter.any_int {zero_signature = true}
-				if !zero || parameter.name_count != 1 || parameter.default != 0 || parameter.no_alias || parameter.by_ptr || parameter.no_capture || parameter.any_int {all_zero_parameters = false; continue}
-				name := parameter.names[0].text
-				if name == "" || name == "_" {all_zero_parameters = false}
-				for j in 0..<i {if info.params[j].name_count != 1 || info.params[j].names[0].text == name {all_zero_parameters = false}}
 			}
-			if all_zero_parameters {zero_signature = true}
+			if any_zero_parameter && info.param_count > 1 && info.result_count == 0 {
+				all_checked, any_plain := true, false
+				for i in 0..<info.param_count {
+					parameter := info.params[i]
+					if parameter.name_count != 1 || parameter.default != 0 || parameter.no_alias || parameter.by_ptr || parameter.no_capture || parameter.any_int {all_checked = false; continue}
+					name := parameter.names[0].text
+					if name == "" || name == "_" {all_checked = false}
+					for j in 0..<i {if info.params[j].name_count != 1 || info.params[j].names[0].text == name {all_checked = false}}
+					if zero_parameters[i] {continue}
+					any_plain = true
+					if !check_simple_proctype_part(state, state.active, parameter.types) {all_checked = false; continue}
+					part, part_error := resolve_type(state.artifact, state.scope, state.snapshot, state.active, parameter.types, state.description, scratch, &state.matrix_dims)
+					if part_error == .Artifact_Failure {state.error = .Artifact_Failure; return true, .Skipped}
+					if part_error != .None || part.pattern == 0 || part.spec != 0 {all_checked = false}
+				}
+				if any_plain {
+					for i in 0..<info.param_count {if info.params[i].name_count == 1 && (info.params[i].names[0].text == "int" || info.params[i].names[0].text == "bool") {all_checked = false}}
+				}
+				if all_checked {zero_signature = true}
+			}
 			for i in 0..<info.result_count {
 				zero := check_pointer_annotation_zero(state, state.active, info.results[i].types, scratch)
 				if zero && info.param_count == 0 && info.result_count == 1 && info.results[i].name_count <= 1 && info.results[i].default == 0 {zero_signature = true}

@@ -50265,6 +50265,33 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Undeclared name: missing"
+    },
+    {
+      "id": "package_proctype_mixed_pointer_divisor_reject",
+      "category": "parameter_rejection",
+      "path": "cases/package_proctype_mixed_pointer_divisor_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Division by zero not allowed"
+    },
+    {
+      "id": "package_proctype_mixed_pointer_divisor_order_reject",
+      "category": "parameter_rejection",
+      "path": "cases/package_proctype_mixed_pointer_divisor_order_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Division by zero through '%' not allowed"
+    },
+    {
+      "id": "package_proctype_mixed_pointer_divisor_sibling_reject",
+      "category": "parameter_rejection",
+      "path": "cases/package_proctype_mixed_pointer_divisor_sibling_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Undeclared name: missing"
     }
   ]
 }

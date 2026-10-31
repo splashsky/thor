@@ -1423,6 +1423,9 @@ concludes without a type when its sole part has this diagnosed shape and no defa
 signature parts and defaults retain their existing handling.
 The same conclusion applies to multiple distinctly named, unprefixed
 parameters without defaults or results when every parameter has this shape.
+It also applies when the remaining parts are directly written `int`, `bool`,
+or `^int` types that resolve successfully, provided no parameter is named
+`int` or `bool` and at least one part has the diagnosed shape.
 The driver checks addressability in the parameter scope and passes it only
 for bare non-parameter names, enabling address suggestions without treating
 parameters or constants as addressable.

@@ -444,6 +444,13 @@ Multiple distinct unprefixed parameters are now accepted on this recovery path
 when every parameter has a diagnosed zero divisor. A 567-case package audit
 gained 21 matches without losses (65 matched); mixed signatures, defaults,
 duplicate names, and uses requiring the invalid type remain guarded.
+Mixed signatures now conclude when the remaining parts are directly written
+resolved `int`, `bool`, or `^int` types. The 1,171-case package audit gained
+90 matches with no previously matching cases lost (451 matched). Shadowed
+builtins, duplicates, defaults, and other parameter types remain guarded or
+retain pre-existing diagnostic mismatches. The final build matched the audited
+prototype across 1,161 package cases, and no changed structured output in the
+audit introduced a new mismatch.
 Constant-only division and remainder defaults now enter the bounded
 procedure-type path; a 546-case audit gained 90 matches without losses
 (396 matched). Runtime-dependent division and type-valued operator operands
