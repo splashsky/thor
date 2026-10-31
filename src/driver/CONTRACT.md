@@ -830,6 +830,14 @@ order, is proven. The name is not `_`, `true`, or `false`, is at most
 1024 bytes, and the call spelling is printable ASCII. This proof allocates
 nothing.
 
+A further ASCII-only proof accepts one direct local variable initialized by a
+single decimal digit followed by one `#assert` comparing that same name to a
+single decimal digit with `==` or `!=`, separated by single spaces. An optional
+message is a single identifier, integer, string, or raw-string token of at most
+1024 bytes. The local name is at most 64 bytes, is not reserved, `main`, or
+`assert`, and the assertion spelling is printable ASCII without backslashes.
+Only semicolons may surround the two statements. This proof allocates nothing.
+
 A separate ASCII-only proof accepts exactly two file declarations: an empty
 ordinary `main :: proc() {}` and one single-name constant procedure literal
 with an empty body and one named parameter. The parameter name is at most 64 bytes

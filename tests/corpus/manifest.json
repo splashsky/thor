@@ -44438,6 +44438,24 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Invalid declaration value '1 + (nil or_else 1)'"
+    },
+    {
+      "id": "compile_assert_runtime_no_message_reject",
+      "category": "expression_rejection",
+      "path": "cases/compile_assert_runtime_no_message_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'item == 0' is not a constant boolean"
+    },
+    {
+      "id": "compile_assert_runtime_message_reject",
+      "category": "expression_rejection",
+      "path": "cases/compile_assert_runtime_message_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'item != 0' is not a constant boolean"
     }
   ]
 }

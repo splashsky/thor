@@ -157,6 +157,7 @@ single_file_assertion_body_proven :: proc(file: Package_File, text: string, star
 		if token.kind == .Hash && (i < start + 4 || i >= end - 1) {return false}
 	}
 	if single_file_local_boolean_assertion_proven(file, text, start, end) {return true}
+	if single_file_local_runtime_assertion_proven(file, text, start, end) {return true}
 	at := start + 4
 	count := 0
 	for at < end - 1 {
@@ -222,6 +223,51 @@ single_file_assertion_body_proven :: proc(file: Package_File, text: string, star
 		if at < end - 1 && tokens[at].kind != .Semicolon {return false}
 	}
 	return count > 0
+}
+
+// One local integer variable followed by a comparison assertion has no
+// package-level name dependencies. Its ignored message is a single token.
+@(private="package", require_results)
+single_file_local_runtime_assertion_proven :: proc(file: Package_File, text: string, start, end: int) -> bool {
+	for i in 0..<len(text) {
+		if text[i] >= 0x7f {return false}
+	}
+	tokens := file.tokens
+	at := start + 4
+	if at + 4 >= end - 1 || tokens[at].kind != .Identifier || tokens[at + 1].kind != .Colon || tokens[at + 2].kind != .Assign || tokens[at + 3].kind != .Integer {return false}
+	name, initial := tokens[at].span, tokens[at + 3].span
+	if name.start > name.end || name.end > u64(len(text)) || initial.start > initial.end || initial.end > u64(len(text)) {return false}
+	word := text[name.start:name.end]
+	if len(word) > 64 || single_file_prefix_reserved_name(word) || word == "main" || word == "assert" {return false}
+	if initial.end - initial.start != 1 || text[initial.start] < '0' || text[initial.start] > '9' {return false}
+	at += 4
+	if tokens[at].kind != .Semicolon {return false}
+	for at < end - 1 && tokens[at].kind == .Semicolon {at += 1}
+	if at + 6 >= end - 1 || tokens[at].kind != .Hash || tokens[at + 1].kind != .Identifier || tokens[at + 2].kind != .Open_Paren || tokens[at + 3].kind != .Identifier {return false}
+	directive, left := tokens[at + 1].span, tokens[at + 3].span
+	if directive.start > directive.end || directive.end > u64(len(text)) || left.start > left.end || left.end > u64(len(text)) {return false}
+	if text[directive.start:directive.end] != "assert" || text[left.start:left.end] != word {return false}
+	operator, right := tokens[at + 4], tokens[at + 5]
+	if (operator.kind != .Equal && operator.kind != .Not_Equal) || right.kind != .Integer {return false}
+	if right.span.start > right.span.end || right.span.end > u64(len(text)) || right.span.end - right.span.start != 1 || text[right.span.start] < '0' || text[right.span.start] > '9' {return false}
+	if operator.span.start != left.end + 1 || right.span.start != operator.span.end + 1 || text[left.end] != ' ' || text[operator.span.end] != ' ' {return false}
+	close := at + 6
+	if tokens[close].kind == .Comma {
+		if close + 2 >= end - 1 {return false}
+		message := tokens[close + 1]
+		if message.kind != .Identifier && message.kind != .Integer && message.kind != .String && message.kind != .Raw_String {return false}
+		if message.span.start > message.span.end || message.span.end > u64(len(text)) || message.span.end - message.span.start > 1024 {return false}
+		close += 2
+	}
+	if tokens[close].kind != .Close_Paren {return false}
+	call_start, call_end := tokens[at].span.start, tokens[close].span.end
+	if call_start > call_end || call_end > u64(len(text)) {return false}
+	for i in int(call_start)..<int(call_end) {
+		if text[i] < 0x20 || text[i] > 0x7e || text[i] == '\\' {return false}
+	}
+	at = close + 1
+	for at < end - 1 && tokens[at].kind == .Semicolon {at += 1}
+	return at == end - 1
 }
 
 @(private="package", require_results)
