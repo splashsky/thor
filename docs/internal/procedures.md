@@ -290,6 +290,9 @@ the same audit (111 matched).
 Integer signature defaults now preserve the reference's false-to-empty-literal
 suggestion, gaining 9 matches without losses in 112 probes (38 matched).
 Grouped/default-expression spelling and array-conversion wording still differ.
+Untyped numeric zero defaults toward pointers, slices, maps, and procedures now
+suggest nil: a 182-case audit gained 42 matches without losses (132 matched),
+and a separate 55-case expression audit gained 30 without losses (50 matched).
 
 Focused tests cover signature layouts, missing/recovered children, default and
 variadic rules, newline contexts, explicit body/marker roles, independent region

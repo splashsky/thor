@@ -123,16 +123,21 @@ check_signature_binding :: proc(artifact: Artifact, binding: Signature_Binding, 
 			emit_default_numeric(state, binding.default_span, binding.default_spelling, binding.default_folded, spelling, signed, bits, scratch)
 			return .None
 		}
+		if (side.class == .Untyped_Int || side.class == .Untyped_Float) && side.has_text && zero_constant_text(side.text) && or_else_nil_hint_goal(artifact, goal) {
+			emit_default_untyped(state, binding.default_span, binding.default_spelling, spelling, conversion.source, "nil")
+			return .None
+		}
 		if side.type == 0 && side.constant != 0 && goal_takes_untyped_head(artifact, goal) {
-			suggest_false := side.class == .Untyped_Bool && side.text == "false" && is_integer_goal(artifact, goal)
-			emit_default_untyped(state, binding.default_span, binding.default_spelling, spelling, conversion.source, suggest_false)
+			suggestion := ""
+			if side.class == .Untyped_Bool && side.text == "false" && is_integer_goal(artifact, goal) {suggestion = "{}"}
+			emit_default_untyped(state, binding.default_span, binding.default_spelling, spelling, conversion.source, suggestion)
 			return .None
 		}
 		emit_default_convert(state, binding.default_span, binding.default_spelling, spelling, conversion.source, fold_or_spelling(binding.default_folded, binding.default_spelling), untyped_zero_boolean_goal(artifact, goal, side))
 		return .None
 	case .Close:
 		if side.class == .Untyped_Bool && side.text == "false" && is_integer_goal(artifact, goal) {
-			emit_default_untyped(state, binding.default_span, binding.default_spelling, spelling, conversion.source, true)
+			emit_default_untyped(state, binding.default_span, binding.default_spelling, spelling, conversion.source, "{}")
 		} else {
 			emit_default_enum(state, binding.default_span, binding.default_spelling, spelling, conversion.source)
 		}
@@ -209,9 +214,10 @@ emit_default_convert :: proc(state: ^name_check_state, span: source.Span, spelli
 }
 
 @(private="package")
-emit_default_untyped :: proc(state: ^name_check_state, span: source.Span, spelling, goal, source: string, suggest_false: bool) {
+emit_default_untyped :: proc(state: ^name_check_state, span: source.Span, spelling, goal, source, suggestion: string) {
 	message, message_ok := compose_convert(state, spelling, goal, source)
-	if message_ok && suggest_false { message, message_ok = compose_message(state, message, " - Did you want '{}'?", "") }
+	if message_ok && len(suggestion) > 0 { message, message_ok = compose_message(state, message, " - Did you want '", suggestion) }
+	if message_ok && len(suggestion) > 0 { message, message_ok = compose_message(state, message, "'?", "") }
 	if !message_ok {
 		state.exhausted = true
 		return
