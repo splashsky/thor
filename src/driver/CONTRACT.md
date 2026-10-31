@@ -481,6 +481,8 @@ other fallback while clean diverging calls answer the first
 result type in value positions. These forms never diverge the
 walk: the false branch exits while the true edge carries on, so
 completion sees them as plain code.
+A type-valued fallback reports that it is not an expression; a multi-result
+fallback reports its arity, and statement forms also report the unused exit.
 Parenthesized failed `or_else` statements report the whole grouped expression as
 unused, including in deferred statements.
 Invalid nil or missing-cast operands in `or_else` statements also report unused;

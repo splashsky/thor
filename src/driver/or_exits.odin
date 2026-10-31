@@ -357,6 +357,11 @@ check_or_else :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node_ID
 	if fallback_value.poisoned || fallback_value.gated {
 		return Check_Value{spelling = spelling, poisoned = true, or_statement_failed = statement, ok = true}
 	}
+	if fallback_value.is_type {
+		message, message_ok := check_pool_compose(state, "'", fallback_value.spelling, "' is not an expression but a type")
+		if !message_ok || !check_report(state, fallback_node.span, "SEM010", message) {return {ok = false}}
+		return Check_Value{spelling = spelling, poisoned = true, or_statement_failed = statement, ok = true}
+	}
 	void_fallback := false
 	if fallback_value.call_proc != 0 {
 		count, count_ok := check_call_result_count(state, fallback_value.call_proc)
@@ -373,7 +378,7 @@ check_or_else :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node_ID
 			if !check_gate_call_value(state, &fallback_value, fallback_node.span) {
 				return {ok = false}
 			}
-			return Check_Value{spelling = spelling, poisoned = true, ok = true}
+			return Check_Value{spelling = spelling, poisoned = true, or_statement_failed = statement, ok = true}
 		}
 	}
 	// A diverging void-call fallback never yields: the answer

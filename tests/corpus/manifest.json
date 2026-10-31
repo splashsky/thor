@@ -45029,6 +45029,33 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "value is of type untyped bool"
+    },
+    {
+      "id": "or_else_pair_type_fallback_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_pair_type_fallback_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'int' is not an expression but a type"
+    },
+    {
+      "id": "or_else_pair_type_statement_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_pair_type_statement_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Expression is not used"
+    },
+    {
+      "id": "or_else_pair_multi_statement_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_pair_multi_statement_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "2-valued expression found where single value expected"
     }
   ]
 }
