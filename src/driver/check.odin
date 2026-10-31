@@ -3141,6 +3141,33 @@ check_clean_parse :: proc(state: ^Check_State, range: syntax.Token_Range) -> (ro
 	return parsed.expression, true
 }
 
+// Render a parenthesized type name without source trivia.
+@(private="package", require_results)
+check_parenthesized_type_name :: proc(state: ^Check_State, root: syntax.Node_ID, out: []u8) -> (string, bool) {
+	bare := signature_bare_type_name(state.active, root)
+	name, ok := check_at(state.active, bare)
+	if !ok { return "", false }
+	text, text_ok := check_node_text(state, name)
+	if !text_ok { return "", false }
+	depth := 0
+	current := bare
+	for current != root {
+		node, node_ok := check_at(state.active, current)
+		if !node_ok || node.parent == 0 { return "", false }
+		current = node.parent
+		parent, parent_ok := check_at(state.active, current)
+		if !parent_ok { return "", false }
+		if parent.kind == .Parenthesized_Expression { depth += 1 }
+		if depth > 32 { return "", false }
+	}
+	if len(text) + 2 * depth > len(out) { return "", false }
+	used := 0
+	for _ in 0..<depth { out[used] = '('; used += 1 }
+	used += copy(out[used:], text)
+	for _ in 0..<depth { out[used] = ')'; used += 1 }
+	return string(out[:used]), true
+}
+
 // Reports whether an undeclared type name may still resolve: a
 // declared-but-untyped name (other than the dependent itself)
 // defers to a later fixpoint pass instead of reporting. Anything
@@ -4052,7 +4079,10 @@ check_one :: proc(state: ^Check_State, index: int) -> Check_Step {
 				if state.error != .None || !value.ok { return .Skipped }
 				if value.deferred { return .Deferred }
 				if !is_const && value.is_type && !value.poisoned {
-					found, err := semantic.check_ambiguous_type_value(value.spelling, decl.value_span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+					spelling := value.spelling
+					buffer: [2048]u8
+					if rendered, ok := check_parenthesized_type_name(state, value_root, buffer[:]); ok { spelling = rendered }
+					found, err := semantic.check_ambiguous_type_value(spelling, decl.value_span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
 					if !check_reported(state, found, err) { return .Skipped }
 				} else if is_const && value.is_type && !value.poisoned {
 					bare := signature_bare_type_name(state.active, value_root)

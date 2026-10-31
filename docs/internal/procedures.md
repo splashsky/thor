@@ -87,9 +87,9 @@ follow-on diagnostics remain distinct recovery gaps.
 File and local annotations also report visible value names as types. File
 initializers with unresolved annotations now evaluate without a
 conversion goal. Direct type-valued variable initializers also report the
-ambiguous expression finding; comments and whitespace inside parenthesized
-spellings, non-name type-valued constants, global calls, and composite
-conversions still differ from the reference. Bare and parenthesized type names
+ambiguous expression finding; parenthesized type names now render without
+comments and whitespace. Multiline spans, non-name type-valued constants,
+global calls, and composite conversions still differ from the reference. Bare and parenthesized type names
 in constant initializers now report their resolved type at the name.
 The 216-case shadowing audit now matches 192 cases, with 24 additional gains
 and no losses.
@@ -99,6 +99,8 @@ For type-valued initializers, a 192-case audit gained 48 matches without
 losses, for 96 matches overall.
 The constant-name follow-up gained 48 further matches with no losses, for
 144/192 overall.
+An audit of parenthesized type names with comments and spacing matched all 192
+cases, gaining 128 without losses.
 
 Focused tests cover signature layouts, missing/recovered children, default and
 variadic rules, newline contexts, explicit body/marker roles, independent region

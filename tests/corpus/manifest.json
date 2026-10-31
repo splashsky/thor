@@ -46300,6 +46300,15 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Cannot assign 'int', a type, to a constant declaration"
+    },
+    {
+      "id": "decl_invalid_type_commented_type_value_reject",
+      "category": "type_rejection",
+      "path": "cases/decl_invalid_type_commented_type_value_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'(T)' is not an expression but a type, in this context it is ambiguous"
     }
   ]
 }
