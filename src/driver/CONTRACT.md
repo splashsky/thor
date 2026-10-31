@@ -142,6 +142,8 @@ Distinct wrappers follow their underlying type for this suggestion without
 changing the declared type used by ordinary assignment checking.
 In a one-to-one assignment list without expanded values, the same rule applies
 independently to each parameter target and its paired value.
+An expanded single value with exactly as many results as targets follows the
+same rule for each result.
 For a single direct compound assignment, the parameter finding follows only
 when ordinary compound checking succeeds and the value is usable.
 Each body identifier use resolves a visible `true`, `false`, or `nil` binding before

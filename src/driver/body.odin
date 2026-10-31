@@ -3850,7 +3850,9 @@ body_check_assign :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 				walker.deferred = true
 				return
 			}
-			if assign_op == .None && value_count == target_count && total == target_count && !entries[i].poisoned && !evaluated[i].gated {
+			paired := value_count == target_count || (value_count == 1 && target_count > 1)
+			value_index := i if value_count == target_count else 0
+			if assign_op == .None && paired && total == target_count && !entries[i].poisoned && !evaluated[value_index].gated {
 				if mark, marked := state.unaddressable[found]; marked && mark == .Parameter {
 					if !body_report_parameter_assignment(walker, symbol_type, name, target.span) { return }
 				}

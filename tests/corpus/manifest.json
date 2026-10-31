@@ -46875,6 +46875,33 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Cannot assign to 'x' which is a procedure parameter"
+    },
+    {
+      "id": "procedure_parameter_expanded_assign_reject",
+      "category": "parameter_rejection",
+      "path": "cases/procedure_parameter_expanded_assign_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot assign to 'x' which is a procedure parameter"
+    },
+    {
+      "id": "procedure_parameter_expanded_conversion_reject",
+      "category": "parameter_rejection",
+      "path": "cases/procedure_parameter_expanded_conversion_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot assign value 'pair()'"
+    },
+    {
+      "id": "procedure_parameter_expanded_void_reject",
+      "category": "parameter_rejection",
+      "path": "cases/procedure_parameter_expanded_void_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "call does not return a value"
     }
   ]
 }
