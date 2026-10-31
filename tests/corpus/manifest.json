@@ -48579,6 +48579,42 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Suggestion: The expression may be directly casted to type B"
+    },
+    {
+      "id": "default_global_pointer_deref_hint_reject",
+      "category": "parameter_rejection",
+      "path": "cases/default_global_pointer_deref_hint_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Suggestion: Did you mean `x^`"
+    },
+    {
+      "id": "default_global_grouped_pointer_deref_hint_reject",
+      "category": "parameter_rejection",
+      "path": "cases/default_global_grouped_pointer_deref_hint_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Suggestion: Did you mean `x^`"
+    },
+    {
+      "id": "default_global_distinct_cast_hint_reject",
+      "category": "parameter_rejection",
+      "path": "cases/default_global_distinct_cast_hint_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Suggestion: The expression may be directly casted to type I"
+    },
+    {
+      "id": "default_global_pointer_wrong_pointee_reject",
+      "category": "parameter_rejection",
+      "path": "cases/default_global_pointer_wrong_pointee_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot assign value 'x' of type '^int' to 'bool' in parameter value"
     }
   ]
 }

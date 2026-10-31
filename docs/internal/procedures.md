@@ -310,11 +310,14 @@ parameter-reference error and locate grouped names at the inner name. A
 260-case audit gained 97 matches without losses (233 matched). Direct-pointer
 parameter-default dereference suggestions gained another 7 matches without
 losses in 125 probes (117 matched). Distinct-pointer parameter defaults gain
-6 matches without losses across 249 probes (235 matched); non-parameter
-suggestions remain separate.
+6 matches without losses across 249 probes (235 matched).
 Cast suggestions for mismatched parameter defaults gained 15 matches without
 losses across 256 probes (250 matched), including distinct types and matching
 struct shapes.
+Dereference and cast notes for bare non-parameter runtime names, with grouped
+names located at their inner span, gained 50 matches without losses across
+447 probes (387 matched). A typed-constant audit gained 8 matches without
+losses across 84 probes (84 matched). Address-of suggestions remain separate.
 Grouped unary scalar default findings now use the inner expression, gaining
 14 matches without losses across 581 probes (403 matched). Unary spellings
 containing trivia and grouped binary or runtime expressions still differ from

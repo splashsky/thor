@@ -170,7 +170,7 @@ check_signature_binding :: proc(artifact: Artifact, binding: Signature_Binding, 
 		return .None
 	case .Assign:
 		note := ""
-		if binding.default_bare && binding.default_bare_param {
+		if binding.default_bare {
 			note_ok: bool
 			hint_side := side
 			if base, base_ok := unwrap_distinct(artifact, side.type); base_ok {hint_side.type = base}

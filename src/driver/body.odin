@@ -419,7 +419,7 @@ check_proc_default_value :: proc(state: ^Check_State, nodes: []syntax.Node, para
 	}
 	default_span := default_node.span
 	default_spelling := default_text
-	if composite_inner != default && names_param {
+	if composite_inner != default && is_bare && (names_param || (value.operand.type != 0 && value.operand.constant == 0)) {
 		inner_node, inner_ok := check_at(nodes, composite_inner)
 		if !inner_ok { return value, .Drop }
 		inner_text, inner_text_ok := check_node_text(state, inner_node)
