@@ -2133,13 +2133,16 @@ check_invalid_constant_pointer_name :: proc(state: ^Check_State, root: syntax.No
 	name, text_ok := check_node_text(state, name_node)
 	if !text_ok || name == "context" || name == "nil" || name == "_" { return false }
 	symbol, lookup_error := semantic.lookup_name(state.artifact, state.scope, name)
-	if lookup_error == .Unresolved || (lookup_error == .None && symbol == 0) { return false }
-	if lookup_error != .None { state.error = .Artifact_Failure; return true }
-	kind, kind_error := semantic.symbol_kind(state.artifact, symbol)
-	type, type_error := semantic.symbol_type(state.artifact, symbol)
-	if kind_error != .None || type_error != .None { state.error = .Artifact_Failure; return true }
-	if type == 0 || (kind != .Constant && kind != .Procedure) { return false }
-	if recovery_failed_symbol(state, name) { return false }
+	if lookup_error == .Unresolved || (lookup_error == .None && symbol == 0) {
+		if (name != "true" && name != "false") || check_select_pending(state, name) { return false }
+	} else {
+		if lookup_error != .None { state.error = .Artifact_Failure; return true }
+		kind, kind_error := semantic.symbol_kind(state.artifact, symbol)
+		type, type_error := semantic.symbol_type(state.artifact, symbol)
+		if kind_error != .None || type_error != .None { state.error = .Artifact_Failure; return true }
+		if type == 0 || (kind != .Constant && kind != .Procedure) { return false }
+		if recovery_failed_symbol(state, name) { return false }
+	}
 	spelling: [64]u8
 	for i in 0..<depth { spelling[i] = '^' }
 	end := depth + copy(spelling[depth:], "invalid type")

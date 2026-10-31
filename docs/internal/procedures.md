@@ -121,6 +121,8 @@ audit, for 40 matches overall.
 An audit of constant, procedure, variable, alias, and failed-name pointer
 elements matched 192/288 cases, gaining 128 without losses after resolved
 constant and procedure names received type-use findings.
+Unshadowed boolean name recovery gained 64 matches without losses in a
+256-case audit including shadowing, for 224 matches overall.
 
 Focused tests cover signature layouts, missing/recovered children, default and
 variadic rules, newline contexts, explicit body/marker roles, independent region
