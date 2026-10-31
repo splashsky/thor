@@ -48552,6 +48552,33 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Default parameter cannot be another parameter"
+    },
+    {
+      "id": "default_parameter_distinct_integer_cast_hint_reject",
+      "category": "parameter_rejection",
+      "path": "cases/default_parameter_distinct_integer_cast_hint_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Suggestion: The expression may be directly casted to type I"
+    },
+    {
+      "id": "default_parameter_distinct_pointer_cast_hint_reject",
+      "category": "parameter_rejection",
+      "path": "cases/default_parameter_distinct_pointer_cast_hint_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Suggestion: The expression may be directly casted to type ^int"
+    },
+    {
+      "id": "default_parameter_struct_cast_hint_reject",
+      "category": "parameter_rejection",
+      "path": "cases/default_parameter_struct_cast_hint_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Suggestion: The expression may be directly casted to type B"
     }
   ]
 }

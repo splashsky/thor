@@ -968,7 +968,8 @@ identifier naming another parameter reports the conversion mismatch first
 if its type does not fit, otherwise it reports the parameter-reference error.
 When that parameter has a pointer type, including through distinct wrappers,
 and its exact pointee is the goal, the mismatch includes a dereference
-suggestion. Compound defaults must be constant, nil converts toward the binding, and
+suggestion; otherwise compatible distinct types or matching struct shapes
+suggest an explicit cast. Compound defaults must be constant, nil converts toward the binding, and
 every default converts toward its binding type with the shared
 conversion rules, inferring the type when the binding leaves it
 out. Untyped numeric zero toward a boolean binding adds the `false`
