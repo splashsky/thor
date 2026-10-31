@@ -3852,24 +3852,7 @@ body_check_assign :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 			}
 			if assign_op == .None && value_count == target_count && total == target_count && !entries[i].poisoned && !evaluated[i].gated {
 				if mark, marked := state.unaddressable[found]; marked && mark == .Parameter {
-					canonical, canonical_error := semantic.type_identity(state.artifact, symbol_type)
-					if canonical_error != .None { state.error = .Artifact_Failure; return }
-					info, info_error := semantic.type_info(state.artifact, canonical)
-					if info_error != .None { state.error = .Artifact_Failure; return }
-					for info.kind == .Distinct {
-						canonical, canonical_error = semantic.type_identity(state.artifact, info.elem_a)
-						if canonical_error != .None { state.error = .Artifact_Failure; return }
-						info, info_error = semantic.type_info(state.artifact, canonical)
-						if info_error != .None { state.error = .Artifact_Failure; return }
-					}
-					#partial switch info.kind {
-					case .Integer, .Boolean, .Float, .String, .Slice, .Array, .Map,
-					     .Struct, .Union, .Enum, .Any, .CString, .Typeid, .Multi_Pointer, .Proc,
-					     .Pointer, .Raw_Pointer:
-						shadow := info.kind == .Pointer || info.kind == .Raw_Pointer
-						reported, report_error := semantic.check_assign_parameter(name, target.span, shadow, walker.scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
-						if !body_fold_report(walker, reported, report_error) || !check_drain(state, reported) { return }
-					}
+					if !body_report_parameter_assignment(walker, symbol_type, name, target.span) { return }
 				}
 			}
 			kind, kind_error := semantic.symbol_kind(state.artifact, found)
@@ -3902,6 +3885,41 @@ body_check_assign :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 	if !check_drain(state, found) {
 		return
 	}
+	if assign_op != .None && target_count == 1 && value_count == 1 && total == 1 && found == 0 && assign_error == .None && !entries[0].poisoned && !evaluated[0].gated {
+		if target, target_ok := check_at(active, target_kids[0]); target_ok && target.kind == .Identifier_Expression {
+			if name, name_ok := check_node_text(state, target); name_ok {
+				if symbol, lookup_error := semantic.lookup_name(state.artifact, walker.scope, name); lookup_error == .None && symbol != 0 {
+					if mark, marked := state.unaddressable[symbol]; marked && mark == .Parameter {
+						_ = body_report_parameter_assignment(walker, targets[0].type, name, target.span)
+					}
+				}
+			}
+		}
+	}
+}
+
+@(private="package", require_results)
+body_report_parameter_assignment :: proc(walker: ^Body_Walker, symbol_type: semantic.Type_ID, name: string, span: source.Span) -> bool {
+	state := walker.state
+	canonical, canonical_error := semantic.type_identity(state.artifact, symbol_type)
+	if canonical_error != .None { state.error = .Artifact_Failure; return false }
+	info, info_error := semantic.type_info(state.artifact, canonical)
+	if info_error != .None { state.error = .Artifact_Failure; return false }
+	for info.kind == .Distinct {
+		canonical, canonical_error = semantic.type_identity(state.artifact, info.elem_a)
+		if canonical_error != .None { state.error = .Artifact_Failure; return false }
+		info, info_error = semantic.type_info(state.artifact, canonical)
+		if info_error != .None { state.error = .Artifact_Failure; return false }
+	}
+	#partial switch info.kind {
+	case .Integer, .Boolean, .Float, .String, .Slice, .Array, .Map,
+	     .Struct, .Union, .Enum, .Any, .CString, .Typeid, .Multi_Pointer, .Proc,
+	     .Pointer, .Raw_Pointer:
+		shadow := info.kind == .Pointer || info.kind == .Raw_Pointer
+		reported, report_error := semantic.check_assign_parameter(name, span, shadow, walker.scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		return body_fold_report(walker, reported, report_error) && check_drain(state, reported)
+	}
+	return true
 }
 
 // Checks one expression statement for findings, discarding the

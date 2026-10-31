@@ -46839,6 +46839,42 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Cannot assign 'int', a type, to assignment"
+    },
+    {
+      "id": "procedure_parameter_compound_assign_reject",
+      "category": "parameter_rejection",
+      "path": "cases/procedure_parameter_compound_assign_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot assign to 'x' which is a procedure parameter"
+    },
+    {
+      "id": "procedure_parameter_compound_type_reject",
+      "category": "parameter_rejection",
+      "path": "cases/procedure_parameter_compound_type_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "is not an expression but a type"
+    },
+    {
+      "id": "procedure_parameter_compound_nil_reject",
+      "category": "parameter_rejection",
+      "path": "cases/procedure_parameter_compound_nil_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value 'nil'"
+    },
+    {
+      "id": "procedure_parameter_compound_array_reject",
+      "category": "parameter_rejection",
+      "path": "cases/procedure_parameter_compound_array_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot assign to 'x' which is a procedure parameter"
     }
   ]
 }

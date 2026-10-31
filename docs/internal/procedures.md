@@ -170,6 +170,9 @@ distinct types, poisoned values, and compound-assignment controls.
 One-to-one assignment lists gained 116 exact matches without losses in a
 234-case audit (130 matched), including mixed targets, poisoned operands,
 type values, mismatched counts, and expanded-result controls.
+Checking successful single-target compound assignments gained 44 matches
+without losses in 288 probes (200 matched); invalid compound operations keep
+their own findings rather than reporting the parameter assignment.
 
 Focused tests cover signature layouts, missing/recovered children, default and
 variadic rules, newline contexts, explicit body/marker roles, independent region
