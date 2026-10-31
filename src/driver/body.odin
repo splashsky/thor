@@ -339,6 +339,16 @@ check_proc_default_value :: proc(state: ^Check_State, nodes: []syntax.Node, para
 	if !text_ok {
 		return value, .Drop
 	}
+	default_span := default_node.span
+	default_spelling := default_text
+	if composite_inner != default && value.operand.constant == 0 && !value.is_nil {
+		inner_node, inner_ok := check_at(nodes, composite_inner)
+		if inner_ok && (inner_node.kind == .Unary_Expression || inner_node.kind == .Binary_Expression || inner_node.kind == .Call_Expression) {
+			inner_text, inner_text_ok := check_node_text(state, inner_node)
+			if !inner_text_ok {return value, .Drop}
+			default_span, default_spelling = inner_node.span, inner_text
+		}
+	}
 	// Void and multi-result calls report their gates at the default.
 	if value.call_proc != 0 {
 		yielded, yield_ok := check_call_result_count(state, value.call_proc)
@@ -346,14 +356,14 @@ check_proc_default_value :: proc(state: ^Check_State, nodes: []syntax.Node, para
 			return value, .Drop
 		}
 		if yielded == 0 {
-			gate_found, gate_error := semantic.check_void_compound_use(state.artifact, default_node.span, default_text, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+			gate_found, gate_error := semantic.check_void_compound_use(state.artifact, default_span, default_spelling, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
 			if !check_reported(state, gate_found, gate_error) {
 				return value, .Drop
 			}
 			return value, .Drop
 		}
 		if yielded > 1 {
-			gate_found, gate_error := semantic.check_call_result_use(state.artifact, default_node.span, default_text, yielded, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+			gate_found, gate_error := semantic.check_call_result_use(state.artifact, default_span, default_spelling, yielded, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
 			if !check_reported(state, gate_found, gate_error) {
 				return value, .Drop
 			}
@@ -421,8 +431,6 @@ check_proc_default_value :: proc(state: ^Check_State, nodes: []syntax.Node, para
 			}
 		}
 	}
-	default_span := default_node.span
-	default_spelling := default_text
 	if composite_inner != default && is_bare && (names_param || (value.operand.type != 0 && value.operand.constant == 0)) {
 		inner_node, inner_ok := check_at(nodes, composite_inner)
 		if !inner_ok { return value, .Drop }

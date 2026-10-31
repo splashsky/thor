@@ -48678,6 +48678,51 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Default parameter must be a constant, got q + 1"
+    },
+    {
+      "id": "default_grouped_runtime_binary_conversion_reject",
+      "category": "parameter_rejection",
+      "path": "cases/default_grouped_runtime_binary_conversion_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot assign value 'q + 1' of type 'int' to 'bool' in parameter value"
+    },
+    {
+      "id": "default_grouped_runtime_compare_nonconstant_reject",
+      "category": "parameter_rejection",
+      "path": "cases/default_grouped_runtime_compare_nonconstant_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Default parameter must be a constant, got q == 1"
+    },
+    {
+      "id": "default_grouped_runtime_call_conversion_reject",
+      "category": "parameter_rejection",
+      "path": "cases/default_grouped_runtime_call_conversion_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot assign value 'g()' of type 'int' to 'bool' in parameter value"
+    },
+    {
+      "id": "default_grouped_void_call_reject",
+      "category": "parameter_rejection",
+      "path": "cases/default_grouped_void_call_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'g()' used as a value"
+    },
+    {
+      "id": "default_grouped_multi_call_reject",
+      "category": "parameter_rejection",
+      "path": "cases/default_grouped_multi_call_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "2-valued expression found where single value expected"
     }
   ]
 }

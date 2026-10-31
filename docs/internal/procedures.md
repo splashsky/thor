@@ -324,7 +324,9 @@ Runtime compound-default conversion errors now precede the nonconstant
 requirement, gaining 25 matches without losses across 445 probes (292 matched).
 An aggregate and union audit gained 35 matches without losses in 112 probes
 (52 matched).
-Grouped runtime expression spans and nonconstant dereference spans remain gaps.
+Grouped runtime unary, binary, and call diagnostics now locate the inner
+expression, gaining 97 matches without losses across 613 probes (450 matched).
+Nonconstant dereference spans and normalized trivia remain gaps.
 Grouped unary scalar default findings now use the inner expression, gaining
 14 matches without losses across 581 probes (403 matched). Unary spellings
 containing trivia and grouped binary or runtime expressions still differ from
