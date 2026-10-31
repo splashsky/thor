@@ -333,6 +333,8 @@ Grouped scalar constant binary and call defaults now use the inner expression,
 gaining 82 matches without losses across 682 probes (541 matched).
 Simple prefix-unary default diagnostics now normalize intervening trivia,
 gaining 17 matches without losses across 472 probes (416 matched).
+Simple binary defaults normalize operator spacing and trivia, gaining 44
+matches without losses across 454 probes (426 matched).
 Grouped unary scalar default findings now use the inner expression, gaining
 14 matches without losses across 581 probes (403 matched). Unary spellings
 containing trivia and grouped binary or runtime expressions still differ from

@@ -488,6 +488,12 @@ check_proc_default_value :: proc(state: ^Check_State, nodes: []syntax.Node, para
 		}
 		if state.error != .None {return value, .Drop}
 	}
+	if inner_node, inner_ok := check_at(nodes, composite_inner); inner_ok && inner_node.kind == .Binary_Expression {
+		if rendered, rendered_ok := default_binary_leaf_spelling(state, nodes, composite_inner, scratch); rendered_ok {
+			default_spelling = rendered
+		}
+		if state.error != .None {return value, .Drop}
+	}
 	default_operand := value.operand
 	if !typed_nil { default_operand.known_nil = false }
 	binding := semantic.Signature_Binding{
@@ -541,6 +547,33 @@ default_unary_leaf_spelling :: proc(state: ^Check_State, nodes: []syntax.Node, i
 	if out == nil {state.error = .Capacity; return "", false}
 	at := copy(out, op_text)
 	copy(out[at:], operand_text)
+	return string(out), true
+}
+
+// Render a binary operation on direct literals or names with spaced operator.
+// Other expressions keep their existing spelling.
+@(private="package")
+default_binary_leaf_spelling :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax.Node_ID, scratch: mem.Allocator) -> (string, bool) {
+	kids: [3]syntax.Node_ID
+	if check_children(nodes, id, kids[:]) != 3 {return "", false}
+	lhs, lhs_ok := check_at(nodes, kids[0])
+	op, op_ok := check_at(nodes, kids[1])
+	rhs, rhs_ok := check_at(nodes, kids[2])
+	if !lhs_ok || !op_ok || !rhs_ok || op.kind != .Operator {return "", false}
+	if (lhs.kind != .Identifier_Expression && lhs.kind != .Literal_Expression) || (rhs.kind != .Identifier_Expression && rhs.kind != .Literal_Expression) {return "", false}
+	lhs_text, lhs_text_ok := check_node_text(state, lhs)
+	op_text, op_text_ok := check_node_text(state, op)
+	rhs_text, rhs_text_ok := check_node_text(state, rhs)
+	if !lhs_text_ok || !op_text_ok || !rhs_text_ok {return "", false}
+	_, mapped := check_binary_op(op_text)
+	if !mapped {return "", false}
+	out := make([]u8, len(lhs_text) + len(op_text) + len(rhs_text) + 2, scratch)
+	if out == nil {state.error = .Capacity; return "", false}
+	at := copy(out, lhs_text)
+	at += copy(out[at:], " ")
+	at += copy(out[at:], op_text)
+	at += copy(out[at:], " ")
+	copy(out[at:], rhs_text)
 	return string(out), true
 }
 

@@ -1330,6 +1330,8 @@ expressions continue through their existing path.
 For prefix `+`, `-`, and `!` directly on a literal or name, default
 diagnostic spelling omits trivia between the operator and its operand;
 the reported span remains the original source span.
+For supported binary operators on direct literals or names, default diagnostic
+spelling uses one space on each side of the operator without source trivia.
 For grouped runtime unary, binary, and call expressions, signature findings
 and void or multi-result call gates use the innermost expression's span and
 spelling; recording still uses the original written default.
