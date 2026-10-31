@@ -4165,13 +4165,19 @@ check_simple_proctype_default :: proc(state: ^Check_State, nodes: []syntax.Node,
 		if parameter.default == 0 {continue}
 		has_default = true
 		visited := 0
-		if !check_simple_proctype_expr(state, nodes, offset_strip_parens(state, parameter.default), &info, i, self, &pending, &visited, 0) {return false, false}
+		has_division := false
+		default_id := offset_strip_parens(state, parameter.default)
+		if !check_simple_proctype_expr(state, nodes, default_id, &info, i, self, &pending, &visited, &has_division, false, 0) {return false, false}
+		if has_division {
+			visited = 0
+			if !check_simple_proctype_expr(state, nodes, default_id, &info, i, self, &pending, &visited, &has_division, true, 0) {return false, false}
+		}
 	}
 	return has_default && !pending, pending
 }
 
 @(private="package")
-check_simple_proctype_expr :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax.Node_ID, info: ^Sig_Info, index: int, self: string, pending: ^bool, visited: ^int, depth: int) -> bool {
+check_simple_proctype_expr :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax.Node_ID, info: ^Sig_Info, index: int, self: string, pending: ^bool, visited: ^int, has_division: ^bool, constant_only: bool, depth: int) -> bool {
 	if depth > 64 || visited^ >= 128 {return false}
 	visited^ += 1
 	node, node_ok := check_at(nodes, id)
@@ -4189,14 +4195,14 @@ check_simple_proctype_expr :: proc(state: ^Check_State, nodes: []syntax.Node, id
 			if inner != 0 {return false}
 			inner = kids[i]
 		}
-		return inner != 0 && check_simple_proctype_expr(state, nodes, inner, info, index, self, pending, visited, depth + 1)
+		return inner != 0 && check_simple_proctype_expr(state, nodes, inner, info, index, self, pending, visited, has_division, constant_only, depth + 1)
 	case .Unary_Expression:
 		kids: [2]syntax.Node_ID
 		if check_children(nodes, id, kids[:]) != 2 {return false}
 		op, ok := check_at(nodes, kids[0])
 		if !ok || op.kind != .Operator {return false}
 		text, text_ok := check_node_text(state, op)
-		return text_ok && (text == "+" || text == "-" || text == "!") && check_simple_proctype_expr(state, nodes, kids[1], info, index, self, pending, visited, depth + 1)
+		return text_ok && (text == "+" || text == "-" || text == "!") && check_simple_proctype_expr(state, nodes, kids[1], info, index, self, pending, visited, has_division, constant_only, depth + 1)
 	case .Binary_Expression:
 		kids: [3]syntax.Node_ID
 		if check_children(nodes, id, kids[:]) != 3 {return false}
@@ -4204,9 +4210,9 @@ check_simple_proctype_expr :: proc(state: ^Check_State, nodes: []syntax.Node, id
 		if !ok || op.kind != .Operator {return false}
 		text, text_ok := check_node_text(state, op)
 		if !text_ok {return false}
-		if text == "/" || text == "%" {return false}
+		if text == "/" || text == "%" {has_division^ = true}
 		_, mapped := check_binary_op(text)
-		return mapped && check_simple_proctype_expr(state, nodes, kids[0], info, index, self, pending, visited, depth + 1) && check_simple_proctype_expr(state, nodes, kids[2], info, index, self, pending, visited, depth + 1)
+		return mapped && check_simple_proctype_expr(state, nodes, kids[0], info, index, self, pending, visited, has_division, constant_only, depth + 1) && check_simple_proctype_expr(state, nodes, kids[2], info, index, self, pending, visited, has_division, constant_only, depth + 1)
 	case .Identifier_Expression, .Literal_Expression:
 		text, text_ok := check_node_text(state, node)
 		if !text_ok || len(text) == 0 {return false}
@@ -4214,19 +4220,20 @@ check_simple_proctype_expr :: proc(state: ^Check_State, nodes: []syntax.Node, id
 			for i in 0..<len(text) {if text[i] < '0' || text[i] > '9' {return false}}
 			return true
 		}
-		for previous in info.params[:index] {if previous.names[0].text == text {return true}}
+		for previous in info.params[:index] {if previous.names[0].text == text {return !constant_only}}
 		for later in info.params[index:info.param_count] {if later.name_count > 0 && later.names[0].text == text {return false}}
 		if text == "context" {return false}
 		symbol, err := semantic.lookup_name(state.artifact, state.scope, text)
 		if err != .None && err != .Unresolved {state.error = .Artifact_Failure; return false}
 		if symbol == 0 {
 			if check_select_pending(state, text) {pending^ = true; return true}
-			if text == "nil" || text == "true" || text == "false" {return true}
+			if text == "nil" {return !constant_only}
+			if text == "true" || text == "false" {return true}
 			resolver := Resolver{artifact = state.artifact}
 			_, builtin := resolve_builtin(&resolver, text)
 			return builtin && depth == 0
 		}
-		_, constant := state.const_values[symbol]
+		constant_value, constant := state.const_values[symbol]
 		type_id, type_error := semantic.symbol_type(state.artifact, symbol)
 		if type_error != .None {state.error = .Artifact_Failure; return false}
 		kind, kind_error := semantic.symbol_kind(state.artifact, symbol)
@@ -4236,6 +4243,7 @@ check_simple_proctype_expr :: proc(state: ^Check_State, nodes: []syntax.Node, id
 			if text != self && !recovery_failed_symbol(state, text) {pending^ = true; return true}
 			return false
 		}
+		if constant_only && (!constant || constant_value.constant == 0) {return false}
 		return true
 	}
 	return false

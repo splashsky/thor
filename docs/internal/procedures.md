@@ -399,11 +399,14 @@ gained 46 matches without losses (321 matched). Declaration cycles and truly
 unresolved default names retain separate gaps.
 Bounded operator defaults and false boolean-result suggestions now match in
 more procedure signatures: a 620-case audit gained 65 matches without losses
-(560 matched). Division, remainder, and type-valued operator operands remain
-outside the bounded procedure-type path.
+(560 matched).
 Constant division and remainder now report at the divisor span with distinct
 remainder wording. The 505-case audit gained 90 matches without losses (399
 matched); runtime dividends and file-constant recovery remain separate gaps.
+Constant-only division and remainder defaults now enter the bounded
+procedure-type path; a 546-case audit gained 90 matches without losses
+(396 matched). Runtime-dependent division and type-valued operator operands
+remain outside that path.
 Grouped unary scalar default findings now use the inner expression, gaining
 14 matches without losses across 581 probes (403 matched). Unary spellings
 containing trivia and grouped binary or runtime expressions still differ from

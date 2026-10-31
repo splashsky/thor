@@ -49773,6 +49773,48 @@
       "mode": "check",
       "compile_exit": 0,
       "flags": ["-json-errors"]
+    },
+    {
+      "id": "proctype_default_divisor_zero_reject",
+      "category": "parameter_rejection",
+      "path": "cases/proctype_default_divisor_zero_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Division by zero not allowed"
+    },
+    {
+      "id": "proctype_default_remainder_zero_reject",
+      "category": "parameter_rejection",
+      "path": "cases/proctype_default_remainder_zero_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Division by zero through '%' not allowed"
+    },
+    {
+      "id": "proctype_default_division_call_clean",
+      "category": "parameter_acceptance",
+      "path": "cases/proctype_default_division_call_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-json-errors"]
+    },
+    {
+      "id": "proctype_default_division_forward_clean",
+      "category": "parameter_acceptance",
+      "path": "cases/proctype_default_division_forward_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-json-errors"]
+    },
+    {
+      "id": "proctype_default_division_runtime_zero_clean",
+      "category": "parameter_acceptance",
+      "path": "cases/proctype_default_division_runtime_zero_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-json-errors"]
     }
   ]
 }
