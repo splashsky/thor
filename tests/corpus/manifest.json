@@ -48178,6 +48178,41 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Cannot determine parameter type from a nil"
+    },
+    {
+      "id": "package_prefix_default_boolean_alias_reject",
+      "category": "parameter_rejection",
+      "path": "cases/package_prefix_default_boolean_alias_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'#no_alias' can only be applied to pointer-like type parameters"
+    },
+    {
+      "id": "package_prefix_default_boolean_byptr_clean",
+      "category": "parameter_acceptance",
+      "path": "cases/package_prefix_default_boolean_byptr_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-json-errors"]
+    },
+    {
+      "id": "package_prefix_default_boolean_any_int_reject",
+      "category": "parameter_rejection",
+      "path": "cases/package_prefix_default_boolean_any_int_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "A parameter with '#any_int' must be an integer, got bool"
+    },
+    {
+      "id": "package_prefix_default_boolean_capture_reject",
+      "category": "parameter_rejection",
+      "path": "cases/package_prefix_default_boolean_capture_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'#no_capture' can only be applied to pointer-like types"
     }
   ]
 }
