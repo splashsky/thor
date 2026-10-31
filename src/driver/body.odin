@@ -3452,7 +3452,9 @@ body_local_type :: proc(walker: ^Body_Walker, active: []syntax.Node, type_node: 
 		if resolved.missing_name == "context" {
 			check_report_context(state, resolved.missing_span, true)
 		} else {
-			_ = check_proc_report_undeclared(state, walker.scope, resolved.missing_name, resolved.missing_span)
+			if check_proc_report_undeclared(state, walker.scope, resolved.missing_name, resolved.missing_span) {
+				walker.reported = true
+			}
 		}
 	}
 	return 0, ""
