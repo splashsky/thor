@@ -4075,11 +4075,17 @@ check_type_alias :: proc(state: ^Check_State, index: int, root: syntax.Node_ID, 
 	if node, ok := check_at(state.active, root); ok && node.kind == .Procedure_Type {
 		info: Sig_Info
 		if generic_read_signature(state, state.active, root, &info) {
+			all_zero_parameters := info.param_count > 1 && info.result_count == 0
 			for i in 0..<info.param_count {
 				parameter := info.params[i]
 				zero := check_pointer_annotation_zero(state, state.active, parameter.types, scratch)
 				if zero && info.param_count == 1 && info.result_count == 0 && parameter.name_count == 1 && parameter.default == 0 && !parameter.no_alias && !parameter.by_ptr && !parameter.no_capture && !parameter.any_int {zero_signature = true}
+				if !zero || parameter.name_count != 1 || parameter.default != 0 || parameter.no_alias || parameter.by_ptr || parameter.no_capture || parameter.any_int {all_zero_parameters = false; continue}
+				name := parameter.names[0].text
+				if name == "" || name == "_" {all_zero_parameters = false}
+				for j in 0..<i {if info.params[j].name_count != 1 || info.params[j].names[0].text == name {all_zero_parameters = false}}
 			}
+			if all_zero_parameters {zero_signature = true}
 			for i in 0..<info.result_count {
 				zero := check_pointer_annotation_zero(state, state.active, info.results[i].types, scratch)
 				if zero && info.param_count == 0 && info.result_count == 1 && info.results[i].name_count <= 1 && info.results[i].default == 0 {zero_signature = true}

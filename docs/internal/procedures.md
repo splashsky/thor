@@ -440,6 +440,10 @@ initializers and uses requiring the invalid type remain guarded.
 Single-part direct procedure-type aliases now conclude after this finding. The
 237-case package prototype audit gained 19 matches without losses (90 matched);
 multiple-part signatures and uses requiring the invalid type remain guarded.
+Multiple distinct unprefixed parameters are now accepted on this recovery path
+when every parameter has a diagnosed zero divisor. A 567-case package audit
+gained 21 matches without losses (65 matched); mixed signatures, defaults,
+duplicate names, and uses requiring the invalid type remain guarded.
 Constant-only division and remainder defaults now enter the bounded
 procedure-type path; a 546-case audit gained 90 matches without losses
 (396 matched). Runtime-dependent division and type-valued operator operands
