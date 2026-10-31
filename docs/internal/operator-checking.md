@@ -86,13 +86,12 @@ remain guarded. Binary formatting and nonliteral message diagnostics also need
 further reference-backed handling.
 
 For `or_else` with a single boolean or pointer operand, the reference checks
-the fallback before emitting the no-value finding. For example, `_ = true
-or_else Missing` reports only the missing name, while `_ = true or_else 1`
-reports that the expression does not return a value of type `untyped bool`.
-File and local constants with a failing fallback also report an invalid
-declaration value. Typed boolean and pointer operands use unquoted type names
-in the no-value finding. This requires preserving fallback failure and value
-context separately from ordinary invalid optional-result operands.
+the fallback before emitting the no-value finding. Untyped literal booleans now
+follow this order in value positions and preserve invalid constant declarations.
+Typed boolean and pointer operands need the same ordering and use unquoted type
+names in the no-value finding. Folded comparisons and statement positions need
+separate handling; chained uses of a failed boolean fallback also need the
+reference's invalid-type diagnostics.
 
 Same-shaped boolean arrays (including nested arrays) follow the boolean
 operator domain: bitwise and/or/xor and complement are valid; arithmetic,

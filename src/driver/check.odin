@@ -127,6 +127,7 @@ Check_Value :: struct {
 	contains_value_failure: bool,
 	invalid_nil_operand: bool,
 	invalid_cast_type: bool,
+	invalid_or_fallback: bool,
 	// An already-reported leading value failure at this source start.
 	// Local constants suppress their follow-on only when it leads the value.
 	leading_value_failure: bool,
@@ -1661,7 +1662,8 @@ check_apply_binary :: proc(state: ^Check_State, node: syntax.Node, id: syntax.No
 	if lhs.poisoned || rhs.poisoned {
 		invalid_nil := lhs.invalid_nil_operand || (!lhs.poisoned && rhs.invalid_nil_operand)
 		invalid_cast := lhs.invalid_cast_type || (!lhs.poisoned && rhs.invalid_cast_type)
-		return Check_Value{spelling = spelling, poisoned = true, invalid_nil_operand = invalid_nil, invalid_cast_type = invalid_cast, leading_value_failure = lhs.leading_value_failure, leading_value_start = lhs.leading_value_start, ok = true}
+		invalid_or := lhs.invalid_or_fallback || (!lhs.poisoned && rhs.invalid_or_fallback)
+		return Check_Value{spelling = spelling, poisoned = true, invalid_nil_operand = invalid_nil, invalid_cast_type = invalid_cast, invalid_or_fallback = invalid_or, leading_value_failure = lhs.leading_value_failure, leading_value_start = lhs.leading_value_start, ok = true}
 	}
 	if state.bool_type == 0 {
 		boolean, boolean_error := semantic.artifact_type(state.artifact, .Boolean)
@@ -4183,7 +4185,7 @@ check_one :: proc(state: ^Check_State, index: int) -> Check_Step {
 			}
 		}
 	}
-	if value.poisoned && len(value.invalid_text) == 0 && !(is_const && (value.invalid_nil_operand || value.invalid_cast_type)) {
+	if value.poisoned && len(value.invalid_text) == 0 && !(is_const && (value.invalid_nil_operand || value.invalid_cast_type || value.invalid_or_fallback)) {
 		return .Checked
 	}
 	if !check_gate_call_value(state, &value, decl.value_span) {
@@ -4193,7 +4195,7 @@ check_one :: proc(state: ^Check_State, index: int) -> Check_Step {
 		return .Checked
 	}
 	value_span, value_spelling := decl.value_span, value.spelling
-	if is_const && (value.invalid_nil_operand || value.invalid_cast_type) {
+	if is_const && (value.invalid_nil_operand || value.invalid_cast_type || value.invalid_or_fallback) {
 		inner := offset_strip_parens(state, root)
 		if inner_node, inner_ok := check_at(state.active, inner); inner_ok {
 			if inner_text, text_ok := check_node_text(state, inner_node); text_ok {

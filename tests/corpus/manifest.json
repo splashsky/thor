@@ -44582,6 +44582,60 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Cannot determine type for implicit selector expression '.Missing'"
+    },
+    {
+      "id": "or_else_boolean_no_value_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_boolean_no_value_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'or_else' does not return a value, value is of type untyped bool"
+    },
+    {
+      "id": "or_else_boolean_missing_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_boolean_missing_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Undeclared name: Missing"
+    },
+    {
+      "id": "or_else_boolean_missing_const_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_boolean_missing_const_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid declaration value 'true or_else Missing'"
+    },
+    {
+      "id": "or_else_boolean_missing_local_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_boolean_missing_local_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid declaration value 'true or_else Missing'"
+    },
+    {
+      "id": "or_else_boolean_missing_binary_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_boolean_missing_binary_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid declaration value '1 + (true or_else Missing)'"
+    },
+    {
+      "id": "or_else_boolean_implicit_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_boolean_implicit_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot determine type for implicit selector expression '.Missing'"
     }
   ]
 }

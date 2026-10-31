@@ -461,6 +461,8 @@ An invalid optional-result type in `or_else` also checks its fallback, reporting
 a void call, uncontextualized implicit selector, or a type used as a value but
 not gating multi-result calls, without attempting conversion to an unavailable
 result type.
+An untyped boolean operand checks that fallback before a no-value finding. A
+failed fallback in a constant initializer retains its invalid-declaration finding.
 Literal `nil` reports the untyped-nil optional-result diagnostic. For local
 constants, a leading optional-result diagnostic suppresses the follow-on
 invalid-declaration finding while nested failures retain it.
