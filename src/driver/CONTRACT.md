@@ -1441,8 +1441,9 @@ Negative counts in that expression subset report once and recover as a
 zero-length array when the element is the unshadowed direct name `int` or
 `bool`, no other identifier token in the file spells that name, and the array
 has no enclosing composite type. Other negative-count shapes retain their
-existing behavior. For written arrays and pointer-wrapped arrays containing
-cached counts, type diagnostic spellings use the resolved semantic type.
+existing behavior. For written arrays and pointer-, slice-, or map-wrapped
+arrays containing cached counts, type diagnostic spellings use the resolved
+semantic type.
 For a file-scope zero-form declaration with such a diagnosed unsupported
 annotation, the declaration concludes without assigning a type to its symbol.
 The same applies to a variable initialized with unshadowed, possibly grouped

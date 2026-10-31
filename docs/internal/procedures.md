@@ -467,6 +467,9 @@ resolved type in conversion diagnostics. A 304-case guarded audit gained 75
 file-mode and 70 package-mode matches without losses or new partial findings
 (154 and 139 matched). Other negative element and enclosing composite shapes
 remain incomplete.
+Slice- and map-wrapped evaluated arrays now also render their resolved counts
+in type diagnostics. A 170-case audit gained 29 matches in each mode without
+losses or new partial findings (100 file-mode, 99 package-mode matched).
 Independent signature parts and local annotations now use the same
 literal check; a 182-case file-mode audit gained 39 matches without losses
 (137 matched). Recovery of unrelated errors after an invalid parameter remains

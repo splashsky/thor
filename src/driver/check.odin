@@ -4075,7 +4075,7 @@ check_alias_goal :: proc(state: ^Check_State, scope: semantic.Scope_ID, nodes: [
 	}
 }
 
-// Finds cached array lengths through written array and pointer wrappers.
+// Finds cached array lengths through written array, pointer, slice, and map wrappers.
 @(private="package")
 check_type_has_evaluated_array :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax.Node_ID, depth: int) -> bool {
 	if state.matrix_dims == nil || depth >= 32 {return false}
@@ -4083,14 +4083,14 @@ check_type_has_evaluated_array :: proc(state: ^Check_State, nodes: []syntax.Node
 	if !ok {return false}
 	if node.kind == .Array_Type {
 		if entry, found := state.matrix_dims[node.span]; found && entry.status == .Array_Count {return true}
-	} else if node.kind != .Pointer_Type && node.kind != .Parenthesized_Expression {return false}
+	} else if node.kind != .Pointer_Type && node.kind != .Slice_Type && node.kind != .Map_Type && node.kind != .Type_Parameters && node.kind != .Parenthesized_Expression {return false}
 	kids: [8]syntax.Node_ID
 	count := check_children(nodes, id, kids[:])
 	if count < 0 {return false}
 	for i in 0..<count {
 		child, child_ok := check_at(nodes, kids[i])
 		if !child_ok {return false}
-		if child.kind == .Operator || child.kind == .Type_Parameters {continue}
+		if child.kind == .Operator || (child.kind == .Type_Parameters && node.kind == .Array_Type) {continue}
 		if check_type_has_evaluated_array(state, nodes, kids[i], depth + 1) {return true}
 	}
 	return false
