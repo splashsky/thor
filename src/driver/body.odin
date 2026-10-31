@@ -671,10 +671,10 @@ check_proc_type :: proc(state: ^Check_State, self: string, scope: semantic.Scope
 		state.context_available = saved_context_available
 	}
 	for i in 0..<info.param_count {
-		check_pointer_annotation_zero(state, nodes, info.params[i].types, scratch)
+		_ = check_pointer_annotation_zero(state, nodes, info.params[i].types, scratch)
 	}
 	for i in 0..<info.result_count {
-		check_pointer_annotation_zero(state, nodes, info.results[i].types, scratch)
+		_ = check_pointer_annotation_zero(state, nodes, info.results[i].types, scratch)
 	}
 	if state.error != .None {return 0, false}
 	patterns: [32]semantic.Type_ID
@@ -1290,7 +1290,7 @@ TYPE_CONVENTION_DEPTH :: 64
 // Checks proven zero divisors inside pointer annotations without resolving
 // unrelated type or value syntax. Repeated signature visits report once.
 @(private="package")
-check_pointer_annotation_zero :: proc(state: ^Check_State, nodes: []syntax.Node, root: syntax.Node_ID, scratch: mem.Allocator) {
+check_pointer_annotation_zero :: proc(state: ^Check_State, nodes: []syntax.Node, root: syntax.Node_ID, scratch: mem.Allocator) -> bool {
 	saved := state.active
 	state.active = nodes
 	defer state.active = saved
@@ -1302,31 +1302,33 @@ check_pointer_annotation_zero :: proc(state: ^Check_State, nodes: []syntax.Node,
 		if !ok || node.kind != .Pointer_Type {break}
 		pointer_seen = true
 		kids: [2]syntax.Node_ID
-		if check_children(nodes, current, kids[:]) != 2 {return}
+		if check_children(nodes, current, kids[:]) != 2 {return false}
 		current = kids[1]
 	}
-	if !pointer_seen {return}
+	if !pointer_seen {return false}
 	current = offset_strip_parens(state, current)
 	node, ok := check_at(nodes, current)
-	if !ok || node.kind != .Binary_Expression {return}
+	if !ok || node.kind != .Binary_Expression {return false}
 	op, op_ok := check_operator_child(state, current)
-	if !op_ok {return}
+	if !op_ok {return false}
 	op_text, text_ok := check_node_text(state, op)
-	if !text_ok || (op_text != "/" && op_text != "%") {return}
+	if !text_ok || (op_text != "/" && op_text != "%") {return false}
 	sides: [2]syntax.Node_ID
-	if check_operands(state, current, sides[:]) != 2 {return}
+	if check_operands(state, current, sides[:]) != 2 {return false}
 	left, left_ok := check_at(nodes, offset_strip_parens(state, sides[0]))
-	if !left_ok || left.kind != .Literal_Expression {return}
+	if !left_ok || left.kind != .Literal_Expression {return false}
 	left_text, left_text_ok := check_node_text(state, left)
-	if !left_text_ok || len(left_text) == 0 || !check_pointer_annotation_zero_expr(state, nodes, sides[1]) {return}
-	for i in 0..<len(left_text) {if left_text[i] < '0' || left_text[i] > '9' {return}}
+	if !left_text_ok || len(left_text) == 0 || !check_pointer_annotation_zero_expr(state, nodes, sides[1]) {return false}
+	for i in 0..<len(left_text) {if left_text[i] < '0' || left_text[i] > '9' {return false}}
 	right_node, span_ok := check_at(nodes, sides[1])
-	if !span_ok {return}
+	if !span_ok {return false}
 	for i in 0..<state.msg_used {
 		message := state.messages[i]
-		if message.primary == right_node.span && semantic.reported_zero_divisor(state.messages[i:i+1]) {return}
+		if message.primary == right_node.span && semantic.reported_zero_divisor(state.messages[i:i+1]) {return true}
 	}
+	before := state.msg_used
 	_ = check_eval(state, current, scratch)
+	return state.error == .None && semantic.reported_zero_divisor(state.messages[before:state.msg_used])
 }
 
 // Recognizes zero or a subtraction of identical decimal literals.
@@ -3724,7 +3726,7 @@ body_local_type :: proc(walker: ^Body_Walker, active: []syntax.Node, type_node: 
 		walker.deferred = true
 		return 0, ""
 	}
-	check_pointer_annotation_zero(state, active, type_node, walker.scratch)
+	_ = check_pointer_annotation_zero(state, active, type_node, walker.scratch)
 	check_type_conventions(state, active, type_node)
 	resolved, resolve_error := resolve_type(state.artifact, walker.scope, state.snapshot, active, type_node, walker.state.description, walker.scratch, &walker.state.matrix_dims)
 	if resolve_error == .None && resolved.spec == 0 && resolved.pattern != 0 {
