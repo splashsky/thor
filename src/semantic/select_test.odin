@@ -896,6 +896,19 @@ matrix_single_index_answers_rows :: proc(t: ^testing.T) {
 }
 
 @(test)
+matrix_scalar_constant_base_reports_domain :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	value := operator_const(t, artifact, 0, "15")
+	diagnostics: select_case
+	found, err := check_matrix_constant_base(artifact, Operand{constant = value}, "0x0F", source.Span{1, 2, 6}, select_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, err, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].message, "Cannot use matrix indexing on constant '0x0F' of type 'untyped integer'")
+}
+
+@(test)
 matrix_nil_base_reports_domain :: proc(t: ^testing.T) {
 	diagnostics: select_case
 	found, err := check_matrix_nil_base("(nil)", source.Span{1, 2, 7}, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])

@@ -260,6 +260,9 @@ Checking type-valued matrix bases before their coordinates gained 50 matches
 without losses in 150 probes (86 matched), including grouping and controls.
 Checking untyped-nil matrix bases before their coordinates gained 20 matches
 without losses in 300 probes (156 matched), including name-shadowing controls.
+Checking direct numeric and string literal matrix bases gained 60 matches
+without losses in 225 probes (85 matched). Rune, boolean, named, grouped, and
+composite constant bases retain distinct representation or spelling gaps.
 
 Focused tests cover signature layouts, missing/recovered children, default and
 variadic rules, newline contexts, explicit body/marker roles, independent region

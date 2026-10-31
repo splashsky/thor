@@ -47836,6 +47836,51 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Cannot use matrix indexing on 'nil' of type 'int'"
+    },
+    {
+      "id": "matrix_integer_literal_base_reject",
+      "category": "index_rejection",
+      "path": "cases/matrix_integer_literal_base_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot use matrix indexing on constant '1' of type 'untyped integer'"
+    },
+    {
+      "id": "matrix_hex_literal_missing_reject",
+      "category": "index_rejection",
+      "path": "cases/matrix_hex_literal_missing_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot use matrix indexing on constant '0x0F' of type 'untyped integer'"
+    },
+    {
+      "id": "matrix_float_literal_base_reject",
+      "category": "index_rejection",
+      "path": "cases/matrix_float_literal_base_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot use matrix indexing on constant '1.50' of type 'untyped float'"
+    },
+    {
+      "id": "matrix_string_literal_base_reject",
+      "category": "index_rejection",
+      "path": "cases/matrix_string_literal_base_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "of type 'untyped string'"
+    },
+    {
+      "id": "matrix_literal_base_address_reject",
+      "category": "index_rejection",
+      "path": "cases/matrix_literal_base_address_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot use matrix indexing on constant '1' of type 'untyped integer'"
     }
   ]
 }

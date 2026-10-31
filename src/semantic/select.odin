@@ -493,6 +493,19 @@ check_matrix_nil_base :: proc(spelling: string, span: source.Span, messages: []d
 	return drained(&state)
 }
 
+// Reports a scalar constant used as the base of matrix indexing.
+@(require_results)
+check_matrix_constant_base :: proc(artifact: Artifact, base: Operand, spelling: string, span: source.Span, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	side, err := classify(artifact, base, description)
+	if err != .None { return state.diagnostics, err }
+	domain := assign_source_name(artifact, side, description, scratch)
+	message, ok := compose_index_target(&state, "Cannot use matrix indexing on constant '", spelling, domain)
+	if !ok { return state.diagnostics, .Exhausted }
+	append_message(&state, diagnostic.Message{"SEM012", .Error, span, message, nil, nil, "Use a matrix value instead of a scalar constant."})
+	return drained(&state)
+}
+
 // Indexes one matrix cell with row and column indices: each bound
 // converts like an array index against its own dimension, with
 // negativity and out-of-bounds findings at its own span. Clean

@@ -3249,6 +3249,18 @@ check_matrix_index_expr :: proc(state: ^Check_State, node: syntax.Node, id: synt
 		if err != .None || !check_drain(state, found) { return {ok = false} }
 		return {spelling = text, poisoned = true, ok = true}
 	}
+	if index_base_node.kind == .Literal_Expression && base.operand.constant != 0 {
+		base_spelling, base_text_ok := check_node_text(state, index_base_node)
+		if !base_text_ok { return {ok = false} }
+		if len(base_spelling) > 0 && base_spelling[0] != '\'' {
+			text, text_ok := check_node_text(state, node)
+			if !text_ok { return {ok = false} }
+			found, err := semantic.check_matrix_constant_base(state.artifact, base.operand, base_spelling, index_base_node.span, state.description, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+			if err == .Exhausted { state.error = .Capacity; return {ok = false} }
+			if err != .None || !check_drain(state, found) { return {ok = false} }
+			return {spelling = text, poisoned = true, ok = true}
+		}
+	}
 	matrix_recovery := false
 	matrix_pointer := false
 	matrix_invalid := false

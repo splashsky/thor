@@ -552,6 +552,11 @@ diagnostic buffers for the call, copies its message into the text buffer,
 allocates nothing, and returns `.Exhausted` if the buffers cannot hold the finding.
 `check_matrix_nil_base` has the same buffer and failure contract for an
 untyped-nil base; it reports the written spelling and `untyped nil` domain.
+`check_matrix_constant_base` classifies a caller-proven scalar constant and
+reports the written spelling and its type at the supplied span. It borrows the
+artifact and caller buffers for the call, allocates type-rendering text from
+scratch, and copies the finding into the diagnostic text buffer. Invalid
+operands and exhausted buffers return errors; it retains no input.
 `check_slice` accepts explicit `low_is_nil` and `high_is_nil` flags for
 untyped `nil` bounds; each flagged bound reports conversion to `int`, and
 the corresponding operand is ignored. Absent bounds remain distinct from nil.
