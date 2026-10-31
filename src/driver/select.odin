@@ -3292,6 +3292,12 @@ check_matrix_index_expr :: proc(state: ^Check_State, node: syntax.Node, id: synt
 			if pointee_error == .None && pointee != 0 {
 				pointee_info, pointee_info_error := semantic.type_info(state.artifact, pointee)
 				matrix_recovery = pointee_info_error == .None && pointee_info.kind == .Matrix
+				if pointee_info_error == .None && base.operand.constant == 0 && !base.is_type {
+					#partial switch pointee_info.kind {
+					case .Boolean, .Integer, .Float, .Array, .Slice, .Map, .String, .Struct, .Union, .Any, .CString, .Raw_Pointer, .Typeid, .Proc, .Pointer, .Multi_Pointer:
+						matrix_invalid = true
+					}
+				}
 			}
 		}
 	}

@@ -268,6 +268,9 @@ matches without losses in 195 probes (105 matched); named integers and runes,
 grouped expressions, and composite constants keep their separate obligations.
 Checking other nonconstant matrix bases before their coordinates gained 32
 matches without losses in 150 probes (96 matched), with valid-matrix controls.
+Checking proven non-matrix pointer bases before their coordinates gained 24
+matches without losses in 120 probes (76 matched), including double pointers
+and valid matrix-pointer controls.
 
 Focused tests cover signature layouts, missing/recovered children, default and
 variadic rules, newline contexts, explicit body/marker roles, independent region

@@ -47971,6 +47971,42 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Cannot use matrix indexing on 'm' of type '[^]int'"
+    },
+    {
+      "id": "matrix_invalid_pointer_missing_reject",
+      "category": "index_rejection",
+      "path": "cases/matrix_invalid_pointer_missing_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot use matrix indexing on 'm' of type '^int'"
+    },
+    {
+      "id": "matrix_invalid_array_pointer_missing_reject",
+      "category": "index_rejection",
+      "path": "cases/matrix_invalid_array_pointer_missing_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot use matrix indexing on 'm' of type '^[2]int'"
+    },
+    {
+      "id": "matrix_invalid_double_pointer_missing_reject",
+      "category": "index_rejection",
+      "path": "cases/matrix_invalid_double_pointer_missing_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot use matrix indexing on 'm' of type '^^matrix[2, 2]f32'"
+    },
+    {
+      "id": "matrix_invalid_pointer_address_reject",
+      "category": "index_rejection",
+      "path": "cases/matrix_invalid_pointer_address_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot use matrix indexing on 'm' of type '^int'"
     }
   ]
 }

@@ -174,6 +174,8 @@ addressability hop.
 For nonconstant boolean, integer, float, array, slice, map, string, struct,
 union, any, cstring, raw pointer, typeid, procedure, or multi-pointer bases,
 matrix cell checking reports the invalid base before evaluating coordinates.
+Pointers directly to those types or another pointer follow the same rule;
+pointer-to-matrix bases retain matrix checking.
 Type-valued matrix bases report at the base span before either coordinate is
 evaluated, including parenthesized type spellings.
 An untyped nil matrix base reports before either coordinate is evaluated;
