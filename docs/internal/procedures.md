@@ -176,6 +176,10 @@ their own findings rather than reporting the parameter assignment.
 Matching multi-result expansions gained 46 matches without losses in 160
 probes (104 matched); count mismatches and invalid or void calls remain on
 their earlier paths.
+For a single parameter target, suppressing the count mismatch only when its
+first expanded value can report the parameter finding gained 72 matches
+without losses in 312 probes (287 matched), including locals, blank targets,
+bad values, conversion failures, and extra expression findings.
 
 Focused tests cover signature layouts, missing/recovered children, default and
 variadic rules, newline contexts, explicit body/marker roles, independent region
