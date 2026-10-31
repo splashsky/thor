@@ -655,7 +655,7 @@ check_proc_type :: proc(state: ^Check_State, self: string, scope: semantic.Scope
 				default_node, default_ok := check_at(nodes, info.params[i].default)
 				if !span_ok || !default_ok { return 0, false }
 				span.end = default_node.span.end
-				found, err := semantic.check_parameter_nil_inference(span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+				found, err := semantic.check_parameter_nil_inference(span, info.params[i].no_capture, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
 				_ = check_reported(state, found, err)
 				return 0, false
 			}

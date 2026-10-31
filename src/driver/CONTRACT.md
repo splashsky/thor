@@ -1046,7 +1046,7 @@ Declarations may appear in any order.
 The named parameter of an empty procedure literal may instead infer its type
 from a single decimal digit `0` through `9` or an unshadowed direct boolean
 literal; no other default expression is covered by this proof, except unshadowed direct `nil` for `#no_alias`, `#by_ptr`,
-and `#any_int`. The `#no_capture` nil-default form remains outside the proof.
+`#no_capture`, and `#any_int`.
 An explicitly typed named parameter of the same procedure literal may have
 a direct single-digit integer, boolean, or nil default for any of the four
 prefixes. The only proven type spellings for this form are `int`, `bool`,

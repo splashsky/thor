@@ -284,7 +284,7 @@ procedure gained 8 matches without losses in 136 probes (100 matched). Nil and
 unresolved defaults exposed independent `#no_capture` and `#any_int` gaps and
 remain guarded.
 Direct nil defaults for the other three prefixes gained 3 matches without
-losses in the same 136-probe audit (103 matched); `#no_capture` remains guarded.
+losses in the same 136-probe audit (103 matched).
 Direct unshadowed boolean defaults gained another 8 matches without losses in
 the same audit (111 matched).
 Integer signature defaults now preserve the reference's false-to-empty-literal
@@ -346,6 +346,9 @@ for direct digits, booleans, and nil across nine explicit type forms. A
 defaults and other type forms remain guarded. A separate 288-case audit of
 digits `2` through `9` matched every case, with no losses; a 192-case audit
 of declaration layouts and parameter-name shadowing also matched every case.
+Inferred nil defaults carrying `#no_capture` now include the reference note;
+an audit gained 8 matches without losses across 54 probes (53 matched), and
+the direct literal form is included in the constrained package proof.
 Grouped unary scalar default findings now use the inner expression, gaining
 14 matches without losses across 581 probes (403 matched). Unary spellings
 containing trivia and grouped binary or runtime expressions still differ from

@@ -1152,7 +1152,9 @@ for the call, allocate nothing, and use ordinary artifact or diagnostic errors.
 `infer_parameter_default_type` infers a non-nil operand's type using the usual
 untyped defaults and can append the inferred builtin type to the writable
 artifact. `check_parameter_nil_inference` reports an untyped nil default at its
-caller-supplied declaration span.
+caller-supplied declaration span and adds the no-capture note when requested.
+It borrows its inputs for the call, uses caller scratch for note storage, and
+returns allocation failure without publishing a partial finding.
 
 `Operand.known_nil` identifies a typed nil result without asserting it is a
 compile-time constant. `artifact_param_default_nil` records an explicit typed

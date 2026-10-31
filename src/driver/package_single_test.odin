@@ -210,7 +210,7 @@ single_file_package_proof_parameter_prefix :: proc(t: ^testing.T) {
 		{"package main\nf :: proc(#no_alias p := nil) {}\nmain :: proc() {}\n", true},
 		{"package main\nf :: proc(#by_ptr p := nil) {}\nmain :: proc() {}\n", true},
 		{"package main\nf :: proc(#any_int p := nil) {}\nmain :: proc() {}\n", true},
-		{"package main\nf :: proc(#no_capture p := nil) {}\nmain :: proc() {}\n", false},
+		{"package main\nf :: proc(#no_capture p := nil) {}\nmain :: proc() {}\n", true},
 		{"package main\nnil :: ^int\nf :: proc(#no_alias p := nil) {}\nmain :: proc() {}\n", false},
 		{"package main\nf :: proc(#no_alias p := (nil)) {}\nmain :: proc() {}\n", false},
 		{"package main\nf :: proc(#no_alias p := 1) { _ = missing }\nmain :: proc() {}\n", false},

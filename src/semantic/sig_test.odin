@@ -143,6 +143,23 @@ signatures_check_nil_and_aggregate_defaults :: proc(t: ^testing.T) {
 }
 
 @(test)
+signature_nil_inference_reports_capture_note :: proc(t: ^testing.T) {
+	diagnostics: sig_case
+	found, err := check_parameter_nil_inference({}, true, context.allocator, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	if diagnostics.messages[0].notes != nil {defer delete(diagnostics.messages[0].notes, context.allocator)}
+	testing.expect_value(t, err, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].message, "Cannot determine parameter type from a nil")
+	testing.expect_value(t, len(diagnostics.messages[0].notes), 1)
+	if len(diagnostics.messages[0].notes) == 1 {testing.expect_value(t, diagnostics.messages[0].notes[0], "\t'#no_capture' does not currently do anything useful")}
+	plain: sig_case
+	plain_found, plain_err := check_parameter_nil_inference({}, false, context.allocator, plain.messages[:], plain.labels[:], plain.text[:])
+	testing.expect_value(t, plain_err, Error.None)
+	testing.expect_value(t, plain_found, 1)
+	testing.expect_value(t, len(plain.messages[0].notes), 0)
+}
+
+@(test)
 signature_untyped_default_names_multi_pointer :: proc(t: ^testing.T) {
 	artifact, _ := create_artifact(context.allocator)
 	defer destroy_artifact(&artifact)

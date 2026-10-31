@@ -346,9 +346,15 @@ infer_parameter_default_type :: proc(artifact: Artifact, value: Operand, descrip
 }
 
 @(require_results)
-check_parameter_nil_inference :: proc(span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+check_parameter_nil_inference :: proc(span: source.Span, no_capture: bool, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
 	state := name_check_state{messages = messages, labels = labels, text = text}
-	append_message(&state, diagnostic.Message{"SEM017", .Error, span, "Cannot determine parameter type from a nil", nil, nil, "Give the parameter an explicit type."})
+	notes: []string
+	if no_capture {
+		owned, own_ok := own_note("\t'#no_capture' does not currently do anything useful", scratch)
+		if !own_ok {return 0, .Allocation_Failed}
+		notes = owned
+	}
+	append_message(&state, diagnostic.Message{"SEM017", .Error, span, "Cannot determine parameter type from a nil", nil, notes, "Give the parameter an explicit type."})
 	return drained(&state)
 }
 

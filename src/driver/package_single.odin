@@ -139,7 +139,7 @@ single_file_prefix_signature_proven :: proc(file: Package_File, text: string, en
 			if value.span.start >= value.span.end || value.span.end > u64(len(text)) {return false}
 			literal := text[value.span.start:value.span.end]
 			digit := value.kind == .Integer && len(literal) == 1 && literal[0] >= '0' && literal[0] <= '9'
-			nil_default := value.kind == .Identifier && literal == "nil" && directive != "no_capture"
+			nil_default := value.kind == .Identifier && literal == "nil"
 			boolean_default := value.kind == .Identifier && (literal == "true" || literal == "false")
 			if !digit && !nil_default && !boolean_default {return false}
 		} else if !single_file_prefix_parameter_type(file, text, word, type_start, end, named) {return false}

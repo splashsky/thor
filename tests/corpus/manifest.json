@@ -48988,6 +48988,15 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Cannot convert untyped value '1' to '[]int' from 'untyped integer'"
+    },
+    {
+      "id": "package_prefix_capture_inferred_nil_reject",
+      "category": "parameter_rejection",
+      "path": "cases/package_prefix_capture_inferred_nil_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot determine parameter type from a nil"
     }
   ]
 }
