@@ -450,6 +450,13 @@ convert_declare_value :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Ty
 	}
 	if conversion.close_variant != 0 {
 		close_spelling := target_spelling(artifact, conversion.close_variant, description)
+		if site == .Or_Else && !side.boolean_result && side.class == .Untyped_Bool && side.text == "false" && is_integer_goal(artifact, conversion.close_variant) {
+			message, message_ok := compose_convert(state, value.spelling, close_spelling, conversion.source)
+			if message_ok {message, message_ok = compose_message(state, message, " - Did you want '{}'?", "")}
+			if !message_ok {state.exhausted = true; return false}
+			append_message(state, diagnostic.Message{"SEM016", .Error, value.span, message, nil, nil, "Convert the value to the target type explicitly."})
+			return false
+		}
 		close_notes, close_notes_ok := compose_enum_suggest_notes(state, artifact, conversion.close_variant, side.class == .Untyped_String, scratch)
 		if !close_notes_ok {
 			state.exhausted = true

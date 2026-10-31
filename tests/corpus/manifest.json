@@ -45485,6 +45485,33 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Cannot convert untyped value '1' to 'D'"
+    },
+    {
+      "id": "or_else_pair_union_false_hint_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_pair_union_false_hint_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Did you want '{}'?"
+    },
+    {
+      "id": "or_else_pair_union_true_no_hint_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_pair_union_true_no_hint_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value 'true' to 'int'"
+    },
+    {
+      "id": "or_else_pair_union_false_statement_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_pair_union_false_statement_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Did you want '{}'?"
     }
   ]
 }
