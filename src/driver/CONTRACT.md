@@ -164,9 +164,10 @@ Unparenthesized chains of direct struct fields follow the same rules when
 every intermediate field belongs directly to its struct and none crosses a
 pointer. Their diagnostic spelling omits trivia and uses the root parameter
 in the suggestion. Other chains retain their ordinary checking paths.
-An in-bounds direct literal or identifier index of a fixed-array parameter,
-written without bracket trivia, is an immutable assignment target when the
-value count matches the target count.
+An in-bounds direct literal or identifier index of a fixed-array parameter is
+an immutable assignment target when the value count matches the target count.
+Its diagnostic spelling omits bracket trivia, using walk-owned scratch; its
+source span remains unchanged and allocation failure aborts checking.
 Slice and pointer indexing follow ordinary mutable-place checking.
 For a single direct compound assignment, the parameter finding follows only
 when ordinary compound checking succeeds and the value is usable.

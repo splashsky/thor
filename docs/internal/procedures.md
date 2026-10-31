@@ -206,6 +206,9 @@ index rendering, count mismatches, and invalid index recovery remain separate.
 Recognizing direct literal and identifier indices gained 54 matches without
 losses in 264 probes (222 matched), including hexadecimal, binary, runtime
 indices, aliases, distinct arrays, pointer and slice controls, and bad values.
+Rendering the index without bracket trivia gained 48 matches without losses
+in 245 probes (233 matched), including comments, compound operations, and
+pointer, slice, and parenthesized-index controls.
 
 Focused tests cover signature layouts, missing/recovered children, default and
 variadic rules, newline contexts, explicit body/marker roles, independent region

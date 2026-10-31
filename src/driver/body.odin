@@ -3892,8 +3892,12 @@ body_check_assign :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 			}
 		}
 		mutable := place.operand.constant == 0
-		if mutable && total == target_count && body_direct_parameter_array_index(walker, active, target_kids[i], spelling) {
-			mutable = false
+		if mutable && total == target_count {
+			index_spelling := body_direct_parameter_array_index(walker, active, target_kids[i])
+			if len(index_spelling) > 0 {
+				mutable = false
+				spelling = index_spelling
+			}
 		}
 		if state.error != .None { return }
 		targets[i] = semantic.Assign_Target{name = spelling, span = target.span, type = place.operand.type, mutable = mutable}
@@ -3938,39 +3942,46 @@ body_check_assign :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 	}
 }
 
-// Finds an array-parameter index with an already-normalized literal or name.
+// Finds an array-parameter literal or name index and renders it without bracket trivia.
 @(private="package", require_results)
-body_direct_parameter_array_index :: proc(walker: ^Body_Walker, nodes: []syntax.Node, id: syntax.Node_ID, spelling: string) -> bool {
+body_direct_parameter_array_index :: proc(walker: ^Body_Walker, nodes: []syntax.Node, id: syntax.Node_ID) -> string {
 	state := walker.state
 	node, node_ok := check_at(nodes, id)
-	if !node_ok || node.kind != .Index_Expression { return false }
+	if !node_ok || node.kind != .Index_Expression { return "" }
 	kids: [2]syntax.Node_ID
-	if check_children(nodes, id, kids[:]) != 2 { return false }
+	if check_children(nodes, id, kids[:]) != 2 { return "" }
 	base, base_ok := check_at(nodes, kids[0])
-	if !base_ok || base.kind != .Identifier_Expression { return false }
+	if !base_ok || base.kind != .Identifier_Expression { return "" }
 	indexes: [1]syntax.Node_ID
-	if check_children(nodes, kids[1], indexes[:]) != 1 { return false }
+	if check_children(nodes, kids[1], indexes[:]) != 1 { return "" }
 	index, index_ok := check_at(nodes, indexes[0])
-	if !index_ok || (index.kind != .Literal_Expression && index.kind != .Identifier_Expression) { return false }
+	if !index_ok || (index.kind != .Literal_Expression && index.kind != .Identifier_Expression) { return "" }
 	name, name_ok := check_node_text(state, base)
 	index_text, index_text_ok := check_node_text(state, index)
-	if !name_ok || !index_text_ok || len(name) == 0 || len(index_text) == 0 || len(spelling) != len(name) + len(index_text) + 2 { return false }
-	if spelling[:len(name)] != name || spelling[len(name)] != '[' || spelling[len(spelling)-1] != ']' || spelling[len(name)+1:len(spelling)-1] != index_text { return false }
+	if !name_ok || !index_text_ok || len(name) == 0 || len(index_text) == 0 { return "" }
 	symbol, lookup_error := semantic.lookup_name(state.artifact, walker.scope, name)
-	if lookup_error == .Unresolved || (lookup_error == .None && symbol == 0) { return false }
-	if lookup_error != .None { state.error = .Artifact_Failure; return false }
+	if lookup_error == .Unresolved || (lookup_error == .None && symbol == 0) { return "" }
+	if lookup_error != .None { state.error = .Artifact_Failure; return "" }
 	mark, marked := state.unaddressable[symbol]
-	if !marked || mark != .Parameter { return false }
+	if !marked || mark != .Parameter { return "" }
 	current, type_error := semantic.symbol_type(state.artifact, symbol)
-	if type_error != .None { state.error = .Artifact_Failure; return false }
-	if current == 0 { return false }
+	if type_error != .None { state.error = .Artifact_Failure; return "" }
+	if current == 0 { return "" }
 	for {
 		canonical, canonical_error := semantic.type_identity(state.artifact, current)
-		if canonical_error != .None { state.error = .Artifact_Failure; return false }
+		if canonical_error != .None { state.error = .Artifact_Failure; return "" }
 		info, info_error := semantic.type_info(state.artifact, canonical)
-		if info_error != .None { state.error = .Artifact_Failure; return false }
-		if info.kind == .Array { return true }
-		if info.kind != .Distinct { return false }
+		if info_error != .None { state.error = .Artifact_Failure; return "" }
+		if info.kind == .Array {
+			rendered := make([]u8, len(name) + len(index_text) + 2, walker.scratch)
+			if rendered == nil { state.error = .Capacity; return "" }
+			copy(rendered, name)
+			rendered[len(name)] = '['
+			copy(rendered[len(name)+1:], index_text)
+			rendered[len(rendered)-1] = ']'
+			return string(rendered)
+		}
+		if info.kind != .Distinct { return "" }
 		current = info.elem_a
 	}
 }

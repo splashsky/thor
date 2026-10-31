@@ -47159,6 +47159,24 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Cannot assign to 'x[i]'"
+    },
+    {
+      "id": "procedure_array_parameter_index_trivia_reject",
+      "category": "parameter_rejection",
+      "path": "cases/procedure_array_parameter_index_trivia_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot assign to 'x[0]'"
+    },
+    {
+      "id": "procedure_array_parameter_index_name_trivia_reject",
+      "category": "parameter_rejection",
+      "path": "cases/procedure_array_parameter_index_name_trivia_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot assign to 'x[i]'"
     }
   ]
 }
