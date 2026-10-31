@@ -1327,6 +1327,9 @@ recorded defaults retain their original written spelling. Grouped bare runtime
 names also report at the innermost name, with conversion mismatches taking
 priority over the parameter-reference error for parameters. Composite
 expressions continue through their existing path.
+For prefix `+`, `-`, and `!` directly on a literal or name, default
+diagnostic spelling omits trivia between the operator and its operand;
+the reported span remains the original source span.
 For grouped runtime unary, binary, and call expressions, signature findings
 and void or multi-result call gates use the innermost expression's span and
 spelling; recording still uses the original written default.

@@ -482,6 +482,12 @@ check_proc_default_value :: proc(state: ^Check_State, nodes: []syntax.Node, para
 		default_span = nil_span
 		default_spelling = nil_spelling
 	}
+	if inner_node, inner_ok := check_at(nodes, composite_inner); inner_ok && inner_node.kind == .Unary_Expression {
+		if rendered, rendered_ok := default_unary_leaf_spelling(state, nodes, composite_inner, scratch); rendered_ok {
+			default_spelling = rendered
+		}
+		if state.error != .None {return value, .Drop}
+	}
 	default_operand := value.operand
 	if !typed_nil { default_operand.known_nil = false }
 	binding := semantic.Signature_Binding{
@@ -517,6 +523,25 @@ check_proc_default_value :: proc(state: ^Check_State, nodes: []syntax.Node, para
 		return value, .Tombstone
 	}
 	return value, .Clean
+}
+
+// Render a prefix unary operator and a direct literal or name without trivia.
+// Other expressions keep their existing spelling.
+@(private="package")
+default_unary_leaf_spelling :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax.Node_ID, scratch: mem.Allocator) -> (string, bool) {
+	kids: [2]syntax.Node_ID
+	if check_children(nodes, id, kids[:]) != 2 {return "", false}
+	op, op_ok := check_at(nodes, kids[0])
+	operand, operand_ok := check_at(nodes, kids[1])
+	if !op_ok || !operand_ok || op.kind != .Operator || (operand.kind != .Identifier_Expression && operand.kind != .Literal_Expression) {return "", false}
+	op_text, op_text_ok := check_node_text(state, op)
+	operand_text, operand_text_ok := check_node_text(state, operand)
+	if !op_text_ok || !operand_text_ok || (op_text != "+" && op_text != "-" && op_text != "!") {return "", false}
+	out := make([]u8, len(op_text) + len(operand_text), scratch)
+	if out == nil {state.error = .Capacity; return "", false}
+	at := copy(out, op_text)
+	copy(out[at:], operand_text)
+	return string(out), true
 }
 
 // Builds the procedure type for one non-generic signature: resolved

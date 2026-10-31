@@ -48785,6 +48785,42 @@
       "mode": "check",
       "compile_exit": 0,
       "flags": ["-json-errors"]
+    },
+    {
+      "id": "default_unary_spaced_integer_reject",
+      "category": "parameter_rejection",
+      "path": "cases/default_unary_spaced_integer_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert '-0x1' to 'bool' from 'untyped integer', got -1"
+    },
+    {
+      "id": "default_unary_comment_integer_reject",
+      "category": "parameter_rejection",
+      "path": "cases/default_unary_comment_integer_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert '-1' to 'bool' from 'untyped integer', got -1"
+    },
+    {
+      "id": "default_grouped_unary_spaced_runtime_reject",
+      "category": "parameter_rejection",
+      "path": "cases/default_grouped_unary_spaced_runtime_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value '!q' to 'int' from 'untyped bool'"
+    },
+    {
+      "id": "default_grouped_unary_spaced_named_reject",
+      "category": "parameter_rejection",
+      "path": "cases/default_grouped_unary_spaced_named_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value '!B' to 'int' from 'untyped bool' - Did you want '{}'?"
     }
   ]
 }
