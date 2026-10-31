@@ -45118,6 +45118,33 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Cannot determine type for implicit selector expression '.Missing'"
+    },
+    {
+      "id": "or_else_pair_implicit_array_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_pair_implicit_array_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid type '[2]int' for implicit selector expression '.Missing'"
+    },
+    {
+      "id": "or_else_pair_implicit_struct_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_pair_implicit_struct_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid type 'S' for implicit selector expression '.Missing'"
+    },
+    {
+      "id": "or_else_pair_implicit_any_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_pair_implicit_any_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid type 'any' for implicit selector expression '.Missing'"
     }
   ]
 }

@@ -484,7 +484,8 @@ completion sees them as plain code.
 A type-valued fallback reports that it is not an expression; a multi-result
 fallback reports its arity, and statement forms also report the unused exit.
 An implicit selector directly used as a fallback for an integer, float, boolean,
-string, or pointer first result reports the invalid contextual type at its name.
+string, pointer, slice, map, array, struct, union, any, typeid, or procedure first
+result reports the invalid contextual type at its name.
 Its diagnostic spelling joins the dot and name even when whitespace separates them.
 Uncontextualized selectors in invalid calls and fallbacks use the same dot/name
 spelling while preserving the name's original source span.
