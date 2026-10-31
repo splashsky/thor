@@ -18,6 +18,7 @@ import "../semantic"
 Or_Operand_Status :: enum {
 	Ok,
 	Reported,
+	Invalid_Optional,
 	Deferred,
 	Poisoned,
 	Invalid_Nil,
@@ -179,7 +180,7 @@ check_or_operand :: proc(state: ^Check_State, operand: syntax.Node_ID, op: strin
 		if !check_reported(state, found, optional_error) {
 			return 0, 0, .Failed
 		}
-		return 0, 0, .Reported
+		return 0, 0, .Invalid_Optional
 	}
 	count, count_ok := check_call_result_count(state, value.call_proc)
 	if !count_ok {
@@ -208,7 +209,7 @@ check_or_operand :: proc(state: ^Check_State, operand: syntax.Node_ID, op: strin
 		if !check_reported(state, found, optional_error) {
 			return 0, 0, .Failed
 		}
-		return 0, 0, .Reported
+		return 0, 0, .Invalid_Optional
 	}
 	if count != 2 {
 		return 0, 0, .Failed
@@ -236,7 +237,7 @@ check_or_operand :: proc(state: ^Check_State, operand: syntax.Node_ID, op: strin
 		if !check_reported(state, found, optional_error) {
 			return 0, 0, .Failed
 		}
-		return 0, 0, .Reported
+		return 0, 0, .Invalid_Optional
 	}
 	return pair_first, pair_last, .Ok
 }
@@ -248,7 +249,7 @@ check_or_status_value :: proc(state: ^Check_State, status: Or_Operand_Status, sp
 	#partial switch status {
 	case .Deferred:
 		return Check_Value{spelling = spelling, deferred = true, ok = true}, true
-	case .Poisoned, .Reported:
+	case .Poisoned, .Reported, .Invalid_Optional:
 		return Check_Value{spelling = spelling, poisoned = true, ok = true}, true
 	case .Invalid_Nil:
 		return Check_Value{spelling = spelling, poisoned = true, invalid_nil_operand = true, ok = true}, true
@@ -772,7 +773,7 @@ check_or_branch :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node_
 	if state.error != .None {
 		return {ok = false}
 	}
-	if status != .Ok && !(state.or_defers > 0 && status == .Reported) {
+	if status != .Ok && status != .Invalid_Optional {
 		value, value_ok := check_or_status_value(state, status, spelling)
 		if !value_ok {
 			return {ok = false}
@@ -817,6 +818,7 @@ check_or_branch :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node_
 			}
 			return Check_Value{spelling = spelling, poisoned = true, ok = true}
 		}
+		if status == .Invalid_Optional {return Check_Value{spelling = spelling, poisoned = true, ok = true}}
 		return Check_Value{operand = semantic.Operand{type = first}, spelling = spelling, ok = true}
 	}
 	operator_node, operator_ok := check_at(state.active, operator)
@@ -832,7 +834,7 @@ check_or_branch :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node_
 		}
 		return Check_Value{spelling = spelling, poisoned = true, ok = true}
 	}
-	if state.or_defers > 0 || status == .Reported {
+	if state.or_defers > 0 || status == .Invalid_Optional {
 		return Check_Value{spelling = spelling, poisoned = true, ok = true}
 	}
 	return Check_Value{operand = semantic.Operand{type = first}, spelling = spelling, ok = true}

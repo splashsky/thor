@@ -44312,6 +44312,60 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "A labelled 'or_break' cannot be used within a 'defer'"
+    },
+    {
+      "id": "or_break_bad_operand_context_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_break_bad_operand_context_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'or_break' only allowed in non-inline loops or 'switch' statements"
+    },
+    {
+      "id": "or_continue_bad_operand_context_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_continue_bad_operand_context_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'or_continue' only allowed in non-inline loops"
+    },
+    {
+      "id": "or_break_bad_operand_missing_label_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_break_bad_operand_missing_label_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Undeclared name: MissingLabel"
+    },
+    {
+      "id": "or_break_bad_operand_nonlabel_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_break_bad_operand_nonlabel_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'x' is not a label"
+    },
+    {
+      "id": "or_break_void_operand_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_break_void_operand_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'f()' call does not return a value"
+    },
+    {
+      "id": "or_continue_bad_operand_block_label_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_continue_bad_operand_block_label_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Label 'L' can only be used with 'or_break'"
     }
   ]
 }
