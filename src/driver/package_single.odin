@@ -142,7 +142,7 @@ single_file_prefix_signature_proven :: proc(file: Package_File, text: string, en
 			nil_default := value.kind == .Identifier && literal == "nil" && directive != "no_capture"
 			boolean_default := value.kind == .Identifier && (literal == "true" || literal == "false")
 			if !digit && !nil_default && !boolean_default {return false}
-		} else if !single_file_prefix_parameter_type(file, text, word, type_start, end) {return false}
+		} else if !single_file_prefix_parameter_type(file, text, word, type_start, end, named) {return false}
 		span := value.span
 		if span.start > span.end || span.end > u64(len(text)) {return false}
 		for b in int(span.start)..<int(span.end) {
@@ -154,7 +154,7 @@ single_file_prefix_signature_proven :: proc(file: Package_File, text: string, en
 
 // Proves one complete parameter type and an empty procedure body or type tail.
 @(private="package", require_results)
-single_file_prefix_parameter_type :: proc(file: Package_File, text, procedure_name: string, start, end: int) -> bool {
+single_file_prefix_parameter_type :: proc(file: Package_File, text, procedure_name: string, start, end: int, named: bool) -> bool {
 	tokens := file.tokens
 	if start < 0 || start >= end || end > len(tokens) {return false}
 	at := start
@@ -194,8 +194,33 @@ single_file_prefix_parameter_type :: proc(file: Package_File, text, procedure_na
 		}
 		at += 1
 	}
+	if at < end && tokens[at].kind == .Assign {
+		if !named || at + 5 != end || tokens[at + 2].kind != .Close_Paren || tokens[at + 3].kind != .Open_Brace || tokens[at + 4].kind != .Close_Brace {return false}
+		if !single_file_prefix_typed_default_type(file, text, start, at) {return false}
+		value := tokens[at + 1]
+		if value.span.start >= value.span.end || value.span.end > u64(len(text)) {return false}
+		literal := text[value.span.start:value.span.end]
+		return (value.kind == .Integer && len(literal) == 1 && literal[0] >= '0' && literal[0] <= '9') || (value.kind == .Identifier && (literal == "nil" || literal == "true" || literal == "false"))
+	}
 	if at + 1 == end {return tokens[at].kind == .Close_Paren}
 	return at + 3 == end && tokens[at].kind == .Close_Paren && tokens[at + 1].kind == .Open_Brace && tokens[at + 2].kind == .Close_Brace
+}
+
+// Recognizes the bounded literal-default type syntax.
+@(private="package", require_results)
+single_file_prefix_typed_default_type :: proc(file: Package_File, text: string, start, end: int) -> bool {
+	tokens := file.tokens
+	if end == start + 1 {
+		return single_file_prefix_token_word(file, text, start, "int") || single_file_prefix_token_word(file, text, start, "bool") || single_file_prefix_token_word(file, text, start, "rawptr") || single_file_prefix_token_word(file, text, start, "string")
+	}
+	if end == start + 2 && tokens[start].kind == .Pointer {return single_file_prefix_token_word(file, text, start + 1, "int")}
+	if end == start + 3 && tokens[start].kind == .Open_Bracket && tokens[start + 1].kind == .Close_Bracket {return single_file_prefix_token_word(file, text, start + 2, "int")}
+	if end == start + 4 && tokens[start].kind == .Open_Bracket && tokens[start + 2].kind == .Close_Bracket {
+		bound := tokens[start + 1]
+		two := bound.kind == .Integer && bound.span.start < bound.span.end && bound.span.end <= u64(len(text)) && text[bound.span.start:bound.span.end] == "2"
+		return (bound.kind == .Pointer || two) && single_file_prefix_token_word(file, text, start + 3, "int")
+	}
+	return end == start + 3 && tokens[start].kind == .Kw_Proc && tokens[start + 1].kind == .Open_Paren && tokens[start + 2].kind == .Close_Paren
 }
 
 // Resolves only names of independently proven pointer-type definitions.

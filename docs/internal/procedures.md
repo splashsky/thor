@@ -340,6 +340,12 @@ the 518-case audit gained 97 matches without losses (487 matched), and the
 bounded two-pass renderer matched the initial prototype on all 518 cases.
 Untyped multi-pointer defaults now use the reference conversion head, gaining
 60 matches without losses across 304 probes (296 matched).
+The constrained single-file package proof now includes typed prefixed defaults
+for direct digits, booleans, and nil across nine explicit type forms. A
+216-case package audit gained 180 matches without losses (180 matched); float
+defaults and other type forms remain guarded. A separate 288-case audit of
+digits `2` through `9` matched every case, with no losses; a 192-case audit
+of declaration layouts and parameter-name shadowing also matched every case.
 Grouped unary scalar default findings now use the inner expression, gaining
 14 matches without losses across 581 probes (403 matched). Unary spellings
 containing trivia and grouped binary or runtime expressions still differ from

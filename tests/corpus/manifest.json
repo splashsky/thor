@@ -48935,6 +48935,59 @@
       "mode": "check",
       "compile_exit": 0,
       "flags": ["-json-errors"]
+    },
+    {
+      "id": "package_prefix_typed_default_byptr_clean",
+      "category": "parameter_acceptance",
+      "path": "cases/package_prefix_typed_default_byptr_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-json-errors"]
+    },
+    {
+      "id": "package_prefix_typed_default_alias_false_reject",
+      "category": "parameter_rejection",
+      "path": "cases/package_prefix_typed_default_alias_false_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'#no_alias' can only be applied to pointer-like type parameters"
+    },
+    {
+      "id": "package_prefix_typed_default_capture_nil_reject",
+      "category": "parameter_rejection",
+      "path": "cases/package_prefix_typed_default_capture_nil_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'#no_capture' is currently reserved for future use"
+    },
+    {
+      "id": "package_prefix_typed_default_multi_bool_reject",
+      "category": "parameter_rejection",
+      "path": "cases/package_prefix_typed_default_multi_bool_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value 'false' to '[^]int' from 'untyped bool'"
+    },
+    {
+      "id": "package_prefix_typed_default_array_bool_reject",
+      "category": "parameter_rejection",
+      "path": "cases/package_prefix_typed_default_array_bool_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "A parameter with '#any_int' must be an integer, got [2]int"
+    },
+    {
+      "id": "package_prefix_typed_default_slice_one_reject",
+      "category": "parameter_rejection",
+      "path": "cases/package_prefix_typed_default_slice_one_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value '1' to '[]int' from 'untyped integer'"
     }
   ]
 }

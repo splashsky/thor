@@ -1047,6 +1047,10 @@ The named parameter of an empty procedure literal may instead infer its type
 from a single decimal digit `0` through `9` or an unshadowed direct boolean
 literal; no other default expression is covered by this proof, except unshadowed direct `nil` for `#no_alias`, `#by_ptr`,
 and `#any_int`. The `#no_capture` nil-default form remains outside the proof.
+An explicitly typed named parameter of the same procedure literal may have
+a direct single-digit integer, boolean, or nil default for any of the four
+prefixes. The only proven type spellings for this form are `int`, `bool`,
+`rawptr`, `string`, `^int`, `[]int`, `[^]int`, `[2]int`, and `proc()`.
 The proof borrows its inputs, allocates nothing, and does not discharge later checking.
 
 These proofs return false for an
