@@ -45907,6 +45907,50 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "A parameter with '#any_int' must be an integer, got [dynamic]T"
+    },
+    {
+      "id": "procedure_self_parameter_type_reject",
+      "category": "parameter_rejection",
+      "path": "cases/procedure_self_parameter_type_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'f' used as a type when not a type"
+    },
+    {
+      "id": "procedure_self_pointer_type_reject",
+      "category": "parameter_rejection",
+      "path": "cases/procedure_self_pointer_type_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'f' used as a type when not a type"
+    },
+    {
+      "id": "procedure_self_parameter_result_reject",
+      "category": "parameter_rejection",
+      "path": "cases/procedure_self_parameter_result_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'f' used as a type when not a type"
+    },
+    {
+      "id": "procedure_recursive_type_alias_clean",
+      "category": "parameter_acceptance",
+      "path": "cases/procedure_recursive_type_alias_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-json-errors"]
+    },
+    {
+      "id": "procedure_self_shadowed_result_reject",
+      "category": "parameter_rejection",
+      "path": "cases/procedure_self_shadowed_result_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'f' is not a type"
     }
   ]
 }

@@ -48,6 +48,13 @@ mapping remain semantic/driver obligations.
 
 ## Evidence
 
+Procedure values used as their own parameter or result types now report the
+type-use finding; recursive procedure type aliases remain distinct. An initial
+80-case single-file audit improved from 0 to 60 exact matches without lost
+matches. Follow-up handling distinguishes a same-named poisoned parameter in
+result position. Prefix-specific recovery, including `#any_int` on composite
+self types and `#no_capture` on bare self types, still needs additional findings.
+
 Focused tests cover signature layouts, missing/recovered children, default and
 variadic rules, newline contexts, explicit body/marker roles, independent region
 counts, inherited errors, whole-selection handoff, output failure atomicity,

@@ -181,7 +181,9 @@ declarations keep their annotation and generics stay untyped.
 Truly absent
 signature names report once and stub to type 0 so the procedure
 still records and its body still checks; declared-but-untyped
-dependencies defer for retry while anything else stays silent. Nested procedure literals walk through the same entry with a
+dependencies defer for retry. A procedure value used as its own signature
+type reports the value-used-as-type finding at the name, including through
+supported pointer and slice wrappers. Nested procedure literals walk through the same entry with a
 boundary walker parented to the enclosing body scope: labels, loops,
 results, and declarations start empty so branches and returns bind
 inside; lookup past the nested members scope hides outer variables

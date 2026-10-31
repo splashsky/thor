@@ -562,7 +562,7 @@ check_proc_type :: proc(state: ^Check_State, self: string, scope: semantic.Scope
 				if info.params[i].no_capture { check_no_capture_shape(state, info.params[i], nodes, false) }
 				check_any_int_invalid(state, info.params[i], nodes)
 			}
-			if !check_proc_report_undeclared(state, scope, resolved.missing_name, resolved.missing_span) {
+			if !check_proc_report_signature_type(state, scope, self, resolved.missing_name, resolved.missing_span) {
 				return 0, false
 			}
 			patterns[i] = 0
@@ -650,7 +650,7 @@ check_proc_type :: proc(state: ^Check_State, self: string, scope: semantic.Scope
 			return 0, false
 		}
 		if resolve_error == .Undeclared_Name {
-			if !check_proc_report_undeclared(state, params_scope, resolved.missing_name, resolved.missing_span) {
+			if !check_proc_report_signature_type(state, params_scope, self, resolved.missing_name, resolved.missing_span) {
 				return 0, false
 			}
 			resolved.pattern = 0
@@ -704,7 +704,7 @@ check_proc_type :: proc(state: ^Check_State, self: string, scope: semantic.Scope
 				return 0, false
 			}
 			if resolve_error == .Undeclared_Name {
-				if !check_proc_report_undeclared(state, params_scope, resolved.missing_name, resolved.missing_span) {
+				if !check_proc_report_signature_type(state, params_scope, self, resolved.missing_name, resolved.missing_span) {
 					return 0, false
 				}
 				resolved.pattern = 0
@@ -765,6 +765,25 @@ check_proc_type :: proc(state: ^Check_State, self: string, scope: semantic.Scope
 	}
 	check_note_optional_tag(state, nodes, proc_type, made)
 	return made, true
+}
+
+// A procedure value cannot serve as its own signature type.
+@(private="package", require_results)
+check_proc_report_signature_type :: proc(state: ^Check_State, scope: semantic.Scope_ID, self, name: string, span: source.Span) -> bool {
+	if self == "" || name != self { return check_proc_report_undeclared(state, scope, name, span) }
+	for i in 0..<state.msg_used {
+		if state.messages[i].code == "SEM025" && state.messages[i].primary == span { return true }
+	}
+	symbol, lookup_error := semantic.lookup_name(state.artifact, scope, name)
+	if lookup_error != .None && lookup_error != .Unresolved { state.error = .Artifact_Failure; return false }
+	if symbol != 0 && state.stubbed != nil {
+		if _, marked := state.stubbed[symbol]; marked {
+			found, err := semantic.check_failed_type_name(name, span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+			return check_reported(state, found, err)
+		}
+	}
+	found, err := semantic.check_parameter_value_type(name, span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	return check_reported(state, found, err)
 }
 
 // Reports one truly absent signature name at its site outside
