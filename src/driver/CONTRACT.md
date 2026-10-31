@@ -475,7 +475,8 @@ Single-value `or_else` statements with a clean diverging fallback conclude
 without an unused-value finding; nondiverging fallbacks report no-value, and
 failed fallbacks also report the unused expression. Valued pair forms report
 unused in statement position, including when a fallback fails or diverges. A
-nondiverging void fallback also reports its invalid value use. Assertion builtins check `or_else` fallbacks
+nondiverging void fallback also reports its invalid value use, and failed
+fallback conversions retain both findings. Assertion builtins check `or_else` fallbacks
 through their own checker, so erroneous calls poison like any
 other fallback while clean diverging calls answer the first
 result type in value positions. These forms never diverge the

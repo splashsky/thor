@@ -467,7 +467,7 @@ check_or_else :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node_ID
 			return {ok = false}
 		}
 		if failed {
-			return Check_Value{spelling = spelling, poisoned = true, ok = true}
+			return Check_Value{spelling = spelling, poisoned = true, or_statement_failed = statement, ok = true}
 		}
 	}
 	return Check_Value{operand = semantic.Operand{type = first}, spelling = spelling, ok = true}
