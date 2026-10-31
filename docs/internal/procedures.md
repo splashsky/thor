@@ -88,7 +88,7 @@ File and local annotations also report visible value names as types. File
 initializers with unresolved annotations now evaluate without a
 conversion goal. Direct type-valued variable initializers also report the
 ambiguous expression finding; parenthesized type names now render without
-comments and whitespace. Multiline spans, non-name type-valued constants,
+comments and whitespace. Non-name type-valued constants,
 global calls, and composite conversions still differ from the reference. Bare and parenthesized type names
 in constant initializers now report their resolved type at the name.
 The 216-case shadowing audit now matches 192 cases, with 24 additional gains

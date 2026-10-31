@@ -569,7 +569,7 @@ json_finding :: proc(buffer: ^Json_Buffer, message: diagnostic.Message, snapshot
 	json_write(buffer, ",\n\t\t\t\t\"column\": ")
 	json_number(buffer, start.column)
 	json_write(buffer, ",\n\t\t\t\t\"end_column\": ")
-	end_column := end.column
+	end_column := start.column
 	if end.line == start.line { end_column = start.column + message.primary.end - message.primary.start }
 	json_number(buffer, end_column)
 	json_write(buffer, "\n\t\t\t},\n\t\t\t\"msgs\": [\n")

@@ -139,6 +139,19 @@ json_stream_matches_reference_shape :: proc(t: ^testing.T) {
 }
 
 @(test)
+json_multiline_span_uses_start_column :: proc(t: ^testing.T) {
+	bundle := check_text("main.odin", "package main\nx: Missing = (\nint\n)\nmain :: proc() {}\n", context.allocator)
+	defer check_free(&bundle)
+	testing.expect_value(t, bundle.tool_failure, "")
+	testing.expect_value(t, bundle.finding_count, 2)
+	encoded, encode_ok := encode_json_errors(&bundle, context.allocator)
+	defer if encoded != nil { delete(encoded, context.allocator) }
+	testing.expect_value(t, encode_ok, true)
+	expected := "{\n\t\"error_count\": 2,\n\t\"errors\": [\n\t\t{\n\t\t\t\"type\": \"error\",\n\t\t\t\"pos\": {\n\t\t\t\t\"file\": \"main.odin\",\n\t\t\t\t\"offset\": 16,\n\t\t\t\t\"line\": 2,\n\t\t\t\t\"column\": 4,\n\t\t\t\t\"end_column\": 11\n\t\t\t},\n\t\t\t\"msgs\": [\n\t\t\t\t\"Undeclared name: Missing\"\n\t\t\t]\n\t\t},\n\t\t{\n\t\t\t\"type\": \"error\",\n\t\t\t\"pos\": {\n\t\t\t\t\"file\": \"main.odin\",\n\t\t\t\t\"offset\": 26,\n\t\t\t\t\"line\": 2,\n\t\t\t\t\"column\": 14,\n\t\t\t\t\"end_column\": 14\n\t\t\t},\n\t\t\t\"msgs\": [\n\t\t\t\t\"'(int)' is not an expression but a type, in this context it is ambiguous\"\n\t\t\t]\n\t\t}\n\t]\n}\n"
+	testing.expect_value(t, string(encoded), expected)
+}
+
+@(test)
 json_stream_is_empty_when_clean :: proc(t: ^testing.T) {
 	bundle := check_text("main.odin", "package main\nmain :: proc() {\n}\n", context.allocator)
 	defer check_free(&bundle)
