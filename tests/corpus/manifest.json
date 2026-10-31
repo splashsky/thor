@@ -46408,6 +46408,15 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Cannot assign '^^^invalid type', a type, to a constant declaration"
+    },
+    {
+      "id": "decl_unknown_type_constant_nested_pointer_blank_reject",
+      "category": "type_rejection",
+      "path": "cases/decl_unknown_type_constant_nested_pointer_blank_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'_' cannot be used as a value"
     }
   ]
 }

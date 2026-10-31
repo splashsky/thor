@@ -4130,7 +4130,7 @@ check_one :: proc(state: ^Check_State, index: int) -> Check_Step {
 							if leaf_ok {
 								for i in 0..<state.msg_used {
 									message := state.messages[i]
-									if message.code == "SEM025" && message.primary == leaf_node.span && (message.message == "'nil' used as a type when not a type" || message.message == "'context' is only allowed within procedures" || (len(message.message) >= 17 && message.message[:17] == "Undeclared name: ")) { reported = true; break }
+									if message.code == "SEM025" && message.primary == leaf_node.span && (message.message == "'nil' used as a type when not a type" || message.message == "'context' is only allowed within procedures" || message.message == "'_' cannot be used as a value" || (len(message.message) >= 17 && message.message[:17] == "Undeclared name: ")) { reported = true; break }
 								}
 							}
 							if reported {

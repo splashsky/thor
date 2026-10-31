@@ -203,7 +203,7 @@ pointer expression.
 If that pointer expression has already produced an invalid pointer-type
 spelling and its terminal name has an error, its constant-type finding is also
 reported at the outer pointer expression for undeclared names and the file-scope
-`nil` and `context` findings.
+`nil`, `context`, and blank-name findings.
 A procedure value used as its own signature
 type reports the value-used-as-type finding at the name, including through
 supported pointer and slice wrappers. A bare self type also retains a

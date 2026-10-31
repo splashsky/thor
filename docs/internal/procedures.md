@@ -116,6 +116,8 @@ A nested-pointer audit matched 128/256 cases, gaining 128 without losses.
 Recognizing already-reported undeclared, `nil`, and `context` terminal names
 gained 96 further matches without losses (224/256). The original pointer audit
 retained all 104 previously matched cases.
+Blank-name pointer recovery gained 24 matches without losses in an 80-case
+audit, for 40 matches overall.
 
 Focused tests cover signature layouts, missing/recovered children, default and
 variadic rules, newline contexts, explicit body/marker roles, independent region
