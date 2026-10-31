@@ -143,6 +143,23 @@ signatures_check_nil_and_aggregate_defaults :: proc(t: ^testing.T) {
 }
 
 @(test)
+signature_parameter_distinct_pointer_default_suggests_dereference :: proc(t: ^testing.T) {
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	integer := operator_int(t, artifact, true, 0)
+	pointer, _ := artifact_pointer(artifact, integer)
+	wrapped, _ := artifact_distinct(artifact, pointer)
+	params := [?]Signature_Binding{{type = integer, has_default = true, default = {type = wrapped}, default_bare = true, default_bare_param = true, default_spelling = "q"}}
+	diagnostics: sig_case
+	types_out: [1]Type_ID
+	found, err := check_signature(artifact, params[:], nil, sig_description(), context.allocator, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:], types_out[:])
+	testing.expect_value(t, err, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, len(diagnostics.messages[0].notes), 1)
+	if len(diagnostics.messages[0].notes) == 1 {testing.expect_value(t, diagnostics.messages[0].notes[0], "\tSuggestion: Did you mean `q^`")}
+}
+
+@(test)
 signature_parameter_pointer_default_suggests_dereference :: proc(t: ^testing.T) {
 	artifact, _ := create_artifact(context.allocator)
 	defer destroy_artifact(&artifact)

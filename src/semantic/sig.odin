@@ -172,7 +172,9 @@ check_signature_binding :: proc(artifact: Artifact, binding: Signature_Binding, 
 		note := ""
 		if binding.default_bare && binding.default_bare_param {
 			note_ok: bool
-			note, note_ok = pointer_strip_note(artifact, goal, side, binding.default_spelling, state)
+			hint_side := side
+			if base, base_ok := unwrap_distinct(artifact, side.type); base_ok {hint_side.type = base}
+			note, note_ok = pointer_strip_note(artifact, goal, hint_side, binding.default_spelling, state)
 			if !note_ok {state.exhausted = true; return .None}
 		}
 		emit_default_assign(state, binding.default_span, binding.default_spelling, assign_source_name(artifact, side, description, scratch), spelling, note, scratch)

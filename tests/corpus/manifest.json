@@ -48516,6 +48516,42 @@
       "mode": "check",
       "compile_exit": 0,
       "flags": ["-json-errors"]
+    },
+    {
+      "id": "default_parameter_distinct_pointer_hint_reject",
+      "category": "parameter_rejection",
+      "path": "cases/default_parameter_distinct_pointer_hint_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Suggestion: Did you mean `q^`"
+    },
+    {
+      "id": "default_parameter_distinct_pointer_grouped_hint_reject",
+      "category": "parameter_rejection",
+      "path": "cases/default_parameter_distinct_pointer_grouped_hint_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Suggestion: Did you mean `q^`"
+    },
+    {
+      "id": "default_parameter_distinct_pointer_wrong_pointee_reject",
+      "category": "parameter_rejection",
+      "path": "cases/default_parameter_distinct_pointer_wrong_pointee_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot assign value 'q' of type 'P' to 'I' in parameter value"
+    },
+    {
+      "id": "default_parameter_distinct_pointer_same_type_reject",
+      "category": "parameter_rejection",
+      "path": "cases/default_parameter_distinct_pointer_same_type_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Default parameter cannot be another parameter"
     }
   ]
 }

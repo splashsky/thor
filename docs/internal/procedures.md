@@ -309,7 +309,8 @@ Parameter-reference defaults now report incompatible types before the
 parameter-reference error and locate grouped names at the inner name. A
 260-case audit gained 97 matches without losses (233 matched). Direct-pointer
 parameter-default dereference suggestions gained another 7 matches without
-losses in 125 probes (117 matched); distinct-pointer and non-parameter
+losses in 125 probes (117 matched). Distinct-pointer parameter defaults gain
+6 matches without losses across 249 probes (235 matched); non-parameter
 suggestions remain separate.
 Grouped unary scalar default findings now use the inner expression, gaining
 14 matches without losses across 581 probes (403 matched). Unary spellings
