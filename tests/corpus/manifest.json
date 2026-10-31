@@ -49360,6 +49360,51 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Cannot assign value 'false' of type 'untyped bool' to 'invalid type' in parameter value"
+    },
+    {
+      "id": "proctype_invalid_default_name_missing_reject",
+      "category": "parameter_rejection",
+      "path": "cases/proctype_invalid_default_name_missing_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Undeclared name: bad"
+    },
+    {
+      "id": "proctype_invalid_default_name_constant_reject",
+      "category": "parameter_rejection",
+      "path": "cases/proctype_invalid_default_name_constant_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot assign value 'bad' of type 'untyped integer' to 'invalid type' in parameter value"
+    },
+    {
+      "id": "proctype_invalid_default_name_variable_reject",
+      "category": "parameter_rejection",
+      "path": "cases/proctype_invalid_default_name_variable_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot assign value 'bad' of type 'int' to 'invalid type' in parameter value"
+    },
+    {
+      "id": "proctype_invalid_default_name_type_reject",
+      "category": "parameter_rejection",
+      "path": "cases/proctype_invalid_default_name_type_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'bad' is not an expression but a type"
+    },
+    {
+      "id": "proctype_invalid_default_name_self_reject",
+      "category": "parameter_rejection",
+      "path": "cases/proctype_invalid_default_name_self_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Undeclared name: p"
     }
   ]
 }
