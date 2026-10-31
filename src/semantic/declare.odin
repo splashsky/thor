@@ -496,6 +496,19 @@ convert_declare_value :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Ty
 			return false
 		}
 		if side.type == 0 && side.constant != 0 && goal_takes_untyped_head(artifact, goal) {
+			if site == .Or_Else && (side.class == .Untyped_Int || side.class == .Untyped_Float) && side.has_text && zero_constant_text(side.text) {
+				base, base_ok := unwrap_distinct(artifact, goal)
+				if base_ok {
+					info, info_error := type_info(artifact, base)
+					if info_error == .None && info.kind == .Struct {
+						message, message_ok := compose_convert(state, value.spelling, spelling, conversion.source)
+						if message_ok {message, message_ok = compose_message(state, message, " - Did you want '{}'?", "")}
+						if !message_ok {state.exhausted = true; return false}
+						append_message(state, diagnostic.Message{"SEM016", .Error, value.span, message, nil, nil, "Convert the value to the target type explicitly."})
+						return false
+					}
+				}
+			}
 			emit_declare_untyped(state, value.span, value.spelling, spelling, conversion.source)
 			return false
 		}

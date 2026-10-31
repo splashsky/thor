@@ -779,6 +779,7 @@ Untyped numeric zero toward pointer, multi-pointer, slice, map, or procedure
 results suggests `nil`; other untyped failures retain the untyped-value head.
 Zero toward raw pointers and type identifiers suggests `nil`, while zero toward
 `string` or `cstring` suggests an empty string, retaining the conversion's folded value.
+Numeric zero toward a struct or distinct struct suggests an empty composite literal.
 It borrows the artifact, value, target, scratch allocator, and diagnostic buffers;
 note storage lives in scratch until consumed. Invalid operands or exhausted
 buffers return errors, not success.
