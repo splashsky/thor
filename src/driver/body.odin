@@ -558,9 +558,12 @@ check_proc_type :: proc(state: ^Check_State, self: string, scope: semantic.Scope
 			return 0, false
 		}
 		if resolve_error == .Undeclared_Name {
-			if info.params[i].any_int && signature_bare_type_name(nodes, info.params[i].types) != 0 {
+			bare_type := signature_bare_type_name(nodes, info.params[i].types)
+			if bare_type != 0 && (info.params[i].any_int || resolved.missing_name == self) {
 				if info.params[i].no_capture { check_no_capture_shape(state, info.params[i], nodes, false) }
-				check_any_int_invalid(state, info.params[i], nodes)
+				if info.params[i].any_int { check_any_int_invalid(state, info.params[i], nodes) }
+			} else if info.params[i].any_int && resolved.missing_name == self {
+				if !check_any_int_unresolved(state, info.params[i], nodes, proc_type, resolved) { return 0, false }
 			}
 			if !check_proc_report_signature_type(state, scope, self, resolved.missing_name, resolved.missing_span) {
 				return 0, false

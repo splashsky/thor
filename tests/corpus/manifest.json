@@ -45951,6 +45951,33 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "'f' is not a type"
+    },
+    {
+      "id": "procedure_self_any_int_pointer_reject",
+      "category": "parameter_rejection",
+      "path": "cases/procedure_self_any_int_pointer_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "A parameter with '#any_int' must be an integer, got ^invalid type"
+    },
+    {
+      "id": "procedure_self_any_int_array_reject",
+      "category": "parameter_rejection",
+      "path": "cases/procedure_self_any_int_array_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "A parameter with '#any_int' must be an integer, got [2]invalid type"
+    },
+    {
+      "id": "procedure_self_no_capture_reject",
+      "category": "parameter_rejection",
+      "path": "cases/procedure_self_no_capture_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'#no_capture' can only be applied to pointer-like types"
     }
   ]
 }
