@@ -44886,6 +44886,42 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "used as a value"
+    },
+    {
+      "id": "or_else_boolean_group_statement_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_boolean_group_statement_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Expression is not used"
+    },
+    {
+      "id": "or_else_bad_group_statement_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_bad_group_statement_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Undeclared name: Missing"
+    },
+    {
+      "id": "or_else_missing_group_defer_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_missing_group_defer_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Expression is not used"
+    },
+    {
+      "id": "or_else_indexed_nil_group_statement_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_indexed_nil_group_statement_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Expression is not used"
     }
   ]
 }

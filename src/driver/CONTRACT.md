@@ -478,6 +478,8 @@ other fallback while clean diverging calls answer the first
 result type in value positions. These forms never diverge the
 walk: the false branch exits while the true edge carries on, so
 completion sees them as plain code.
+Parenthesized failed `or_else` statements report the whole grouped expression as
+unused, including in deferred statements.
 The first statement outside the checked shapes aborts the walk with
 no findings, so deeper control flow never misreports. Checking-policy
 wrappers (`#bounds_check`, `#no_bounds_check`, `#type_assert`,

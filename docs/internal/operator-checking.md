@@ -91,7 +91,8 @@ typed boolean/pointer values follow this order in value positions and preserve
 invalid constant declarations. Statement positions distinguish clean diverging
 fallbacks from no-value and failed-fallback findings. Folded comparisons and
 chained uses of a failed boolean fallback still need the reference's types and
-invalid-type diagnostics; grouped statements can also need an unused finding.
+invalid-type diagnostics. Some ungrouped failed pair expressions also need an
+unused finding.
 
 Same-shaped boolean arrays (including nested arrays) follow the boolean
 operator domain: bitwise and/or/xor and complement are valid; arithmetic,
