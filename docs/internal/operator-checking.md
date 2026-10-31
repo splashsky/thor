@@ -94,6 +94,13 @@ boolean fallback still need the reference's types and
 invalid-type diagnostics. Some pair fallbacks still need their own type and
 diagnostic-order handling.
 
+Enum-valued optional fallbacks resolve direct implicit selectors and report
+missing members with close-name suggestions. The current edit-distance ranking
+does not match the reference for transpositions, ties, or the exact ten-item
+limit: with members `Alpha, Alpho, Alphe, Alphab, Alphaa, Alph, Alpa, Alphi,
+Alphaab, Alphoab` and selector `.Alphad`, the reference uses a different order
+and emits `... and 0 more ...`. These remain diagnostic mismatches.
+
 Same-shaped boolean arrays (including nested arrays) follow the boolean
 operator domain: bitwise and/or/xor and complement are valid; arithmetic,
 remainder, bitwise and-not, and unary signs are rejected. The reference
