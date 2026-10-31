@@ -143,6 +143,23 @@ signatures_check_nil_and_aggregate_defaults :: proc(t: ^testing.T) {
 }
 
 @(test)
+signature_addressable_default_suggests_address :: proc(t: ^testing.T) {
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	integer := operator_int(t, artifact, true, 0)
+	pointer, _ := artifact_pointer(artifact, integer)
+	wrapped, _ := artifact_distinct(artifact, pointer)
+	params := [?]Signature_Binding{{type = wrapped, type_spelling = "P", has_default = true, default = {type = integer}, default_bare = true, default_addressable = true, default_spelling = "x"}}
+	diagnostics: sig_case
+	types_out: [1]Type_ID
+	found, err := check_signature(artifact, params[:], nil, sig_description(), context.allocator, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:], types_out[:])
+	testing.expect_value(t, err, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, len(diagnostics.messages[0].notes), 1)
+	if len(diagnostics.messages[0].notes) == 1 {testing.expect_value(t, diagnostics.messages[0].notes[0], "\tSuggestion: Did you mean `&x`")}
+}
+
+@(test)
 signature_global_pointer_default_suggests_dereference :: proc(t: ^testing.T) {
 	artifact, _ := create_artifact(context.allocator)
 	defer destroy_artifact(&artifact)

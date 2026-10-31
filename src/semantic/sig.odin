@@ -18,8 +18,9 @@ import "core:mem"
 
 // One parameter or result binding. A zero type infers from the
 // default; default_name carries the bare identifier text and is empty
-// unless default_bare holds. A nil default carries no operand and
-// converts as untyped nil instead.
+// unless default_bare holds. default_addressable is true only when the caller
+// has proven the bare default name denotes an addressable value. A nil
+// default carries no operand and converts as untyped nil instead.
 Signature_Binding :: struct {
 	name:               string,
 	type:               Type_ID,
@@ -31,6 +32,7 @@ Signature_Binding :: struct {
 	default_name:       string,
 	default_bare:       bool,
 	default_bare_param: bool,
+	default_addressable: bool,
 	default_spelling:   string,
 	default_folded:     string,
 }
@@ -171,10 +173,15 @@ check_signature_binding :: proc(artifact: Artifact, binding: Signature_Binding, 
 	case .Assign:
 		note := ""
 		if binding.default_bare {
-			note_ok: bool
+			note_ok := true
+			if !binding.default_bare_param {
+				hint_goal := goal
+				if base, base_ok := unwrap_distinct(artifact, goal); base_ok {hint_goal = base}
+				note, note_ok = pointer_hint_note(artifact, hint_goal, side, binding.default_spelling, binding.default_addressable, state)
+			}
 			hint_side := side
 			if base, base_ok := unwrap_distinct(artifact, side.type); base_ok {hint_side.type = base}
-			note, note_ok = pointer_strip_note(artifact, goal, hint_side, binding.default_spelling, state)
+			if note_ok && len(note) == 0 {note, note_ok = pointer_strip_note(artifact, goal, hint_side, binding.default_spelling, state)}
 			if note_ok && len(note) == 0 {note, note_ok = assign_cast_note(artifact, goal, side.type, state, spelling)}
 			if !note_ok {state.exhausted = true; return .None}
 		}

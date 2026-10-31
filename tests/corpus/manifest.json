@@ -48615,6 +48615,33 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Cannot assign value 'x' of type '^int' to 'bool' in parameter value"
+    },
+    {
+      "id": "default_global_address_hint_reject",
+      "category": "parameter_rejection",
+      "path": "cases/default_global_address_hint_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Suggestion: Did you mean `&x`"
+    },
+    {
+      "id": "default_global_distinct_address_hint_reject",
+      "category": "parameter_rejection",
+      "path": "cases/default_global_distinct_address_hint_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Suggestion: Did you mean `&x`"
+    },
+    {
+      "id": "default_global_constant_no_address_hint_reject",
+      "category": "parameter_rejection",
+      "path": "cases/default_global_constant_no_address_hint_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot assign value 'x' of type 'int' to '^int' in parameter value"
     }
   ]
 }

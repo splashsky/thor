@@ -319,6 +319,10 @@ check_proc_default_value :: proc(state: ^Check_State, nodes: []syntax.Node, para
 		value = check_eval_goal(state, nodes, default, pattern, scratch)
 	}
 	state.default_zero_span = saved_zero_span
+	default_addressable := false
+	if inner_node, inner_ok := check_at(nodes, composite_inner); inner_ok && inner_node.kind == .Identifier_Expression {
+		default_addressable = check_declare_addressable(state, nodes, composite_inner, value)
+	}
 	state.scope = saved
 	if state.error != .None || !value.ok {
 		return value, .Drop
@@ -471,6 +475,7 @@ check_proc_default_value :: proc(state: ^Check_State, nodes: []syntax.Node, para
 		default_name = bare_name,
 		default_bare = is_bare,
 		default_bare_param = names_param,
+		default_addressable = is_bare && !names_param && default_addressable,
 		default_spelling = default_spelling,
 		default_folded = value.folded,
 	}

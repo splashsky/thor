@@ -968,7 +968,10 @@ identifier naming another parameter reports the conversion mismatch first
 if its type does not fit, otherwise it reports the parameter-reference error.
 For a mismatched bare name with a pointer type, including through distinct
 wrappers, whose exact pointee is the goal, the finding includes a dereference
-suggestion; otherwise compatible distinct types or matching struct shapes
+suggestion. A caller-proven addressable non-parameter bare name whose type
+is the exact pointee of the goal receives an address suggestion first. The
+caller supplies `default_addressable` for this borrowed binding only; it is
+false unless addressability was established. Otherwise compatible distinct types or matching struct shapes
 suggest an explicit cast. Compound defaults must be constant, nil converts
 toward the binding, and every default converts toward its binding type with the shared
 conversion rules, inferring the type when the binding leaves it

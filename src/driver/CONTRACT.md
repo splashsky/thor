@@ -1327,6 +1327,9 @@ recorded defaults retain their original written spelling. Grouped bare runtime
 names also report at the innermost name, with conversion mismatches taking
 priority over the parameter-reference error for parameters. Composite
 expressions continue through their existing path.
+The driver checks addressability in the parameter scope and passes it only
+for bare non-parameter names, enabling address suggestions without treating
+parameters or constants as addressable.
 The goal is scoped to the expression and restored before checking siblings.
 An array default failing solely on literal structure retains a failed default
 record, preventing a second missing-parameter error at calls; independent value

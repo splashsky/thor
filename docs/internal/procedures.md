@@ -317,7 +317,9 @@ struct shapes.
 Dereference and cast notes for bare non-parameter runtime names, with grouped
 names located at their inner span, gained 50 matches without losses across
 447 probes (387 matched). A typed-constant audit gained 8 matches without
-losses across 84 probes (84 matched). Address-of suggestions remain separate.
+losses across 84 probes (84 matched). Address-of suggestions for proven
+addressable bare non-parameter defaults gained 5 matches without losses in
+435 probes (428 matched).
 Grouped unary scalar default findings now use the inner expression, gaining
 14 matches without losses across 581 probes (403 matched). Unary spellings
 containing trivia and grouped binary or runtime expressions still differ from
