@@ -788,7 +788,8 @@ Union fallback diagnostics name the nominal union where one exists and render
 its variant types in the conversion notes. Numeric zero that cannot resolve a
 variant suggests `nil`, or an empty composite for a no-nil union.
 For an untyped boolean fallback against an integer-element array, including
-nested and distinct arrays, the failed conversion names the scalar element.
+nested and distinct arrays, or a close union variant of that shape, the failed
+conversion names the scalar element.
 Nonconstant boolean-result fallbacks instead name the complete array type.
 Runtime boolean-result fallbacks to unions select a unique boolean variant,
 preferring scalar booleans over boolean arrays; equal candidates are ambiguous.
