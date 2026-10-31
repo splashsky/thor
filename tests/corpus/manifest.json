@@ -48374,6 +48374,50 @@
       "mode": "check",
       "compile_exit": 0,
       "flags": ["-json-errors"]
+    },
+    {
+      "id": "default_grouped_false_integer_reject",
+      "category": "parameter_rejection",
+      "path": "cases/default_grouped_false_integer_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value 'false' to 'int' from 'untyped bool' - Did you want '{}'?"
+    },
+    {
+      "id": "default_grouped_zero_pointer_reject",
+      "category": "parameter_rejection",
+      "path": "cases/default_grouped_zero_pointer_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value '0' to '^int' from 'untyped integer' - Did you want 'nil'?"
+    },
+    {
+      "id": "default_grouped_nil_integer_reject",
+      "category": "parameter_rejection",
+      "path": "cases/default_grouped_nil_integer_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value 'nil' to 'int' from 'untyped nil'"
+    },
+    {
+      "id": "default_grouped_named_boolean_reject",
+      "category": "parameter_rejection",
+      "path": "cases/default_grouped_named_boolean_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value 'B' to 'int' from 'untyped bool'"
+    },
+    {
+      "id": "default_grouped_valid_integer_clean",
+      "category": "parameter_acceptance",
+      "path": "cases/default_grouped_valid_integer_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-json-errors"]
     }
   ]
 }

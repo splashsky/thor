@@ -300,6 +300,11 @@ gaining 60 matches without losses in 176 probes (138 matched); grouped spelling
 and other array defaults retain separate gaps.
 A 42-case audit of typed boolean values and comparisons gained 12 matches
 without losses (39 matched).
+Using the innermost scalar or nil expression for grouped signature-default
+diagnostics gained 71 matches without losses in 328 probes (287 matched).
+Grouped compound expressions and parameter-reference recovery remain separate.
+A separate typed and result-default audit gained 37 matches without losses in
+96 probes (47 matched).
 
 Focused tests cover signature layouts, missing/recovered children, default and
 variadic rules, newline contexts, explicit body/marker roles, independent region

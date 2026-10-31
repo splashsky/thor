@@ -419,6 +419,25 @@ check_proc_default_value :: proc(state: ^Check_State, nodes: []syntax.Node, para
 	}
 	default_span := default_node.span
 	default_spelling := default_text
+	if composite_inner != default && !names_param {
+		inner_node, inner_ok := check_at(nodes, composite_inner)
+		if inner_ok && (inner_node.kind == .Identifier_Expression || inner_node.kind == .Literal_Expression) {
+			scalar := value.is_nil
+			if value.operand.constant != 0 {
+				constant, constant_error := semantic.constant_info(state.artifact, value.operand.constant)
+				if constant_error == .None {
+					#partial switch constant.kind {
+					case .Integer, .Rational, .Float_Bits, .Boolean, .String: scalar = true
+					}
+				}
+			}
+			if scalar {
+				inner_text, inner_text_ok := check_node_text(state, inner_node)
+				if !inner_text_ok { return value, .Drop }
+				default_span, default_spelling = inner_node.span, inner_text
+			}
+		}
+	}
 	if bare && composite_inner != default && value.operand.constant == 0 {
 		if inner_node, inner_ok := check_at(nodes, composite_inner); inner_ok {
 			if inner_text, inner_text_ok := check_node_text(state, inner_node); inner_text_ok {
