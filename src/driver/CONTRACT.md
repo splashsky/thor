@@ -1429,7 +1429,7 @@ An unused file-scope variable or constant with a bare empty composite
 initializer, optionally parenthesized, also follows this conclusion. Nonempty
 or typed composites and other initializers keep their existing handling.
 For fixed-array lengths containing only decimal literals of at most nine
-digits, grouping, and binary `+`, `-`, `*`, `/`, or `%`, the type walk
+digits, grouping, unary `+` or `-`, and binary `+`, `-`, `*`, `/`, or `%`, the type walk
 evaluates the bounded expression through the semantic constant checker. Successful counts
 within semantic array limits are cached by source span for that check run and
 used to construct the array type. Division and remainder require a divisor

@@ -738,6 +738,15 @@ array_count_pure_literal :: proc(state: ^Check_State, nodes: []syntax.Node, id: 
 		for i in 0..<len(text) {if text[i] < '0' || text[i] > '9' {return false}}
 		return true
 	}
+	if node.kind == .Unary_Expression {
+		op, op_ok := check_operator_child(state, inner)
+		if !op_ok {return false}
+		text, text_ok := check_node_text(state, op)
+		if !text_ok || (text != "+" && text != "-") {return false}
+		side: [1]syntax.Node_ID
+		if check_operands(state, inner, side[:]) != 1 {return false}
+		return array_count_pure_literal(state, nodes, side[0], scratch, depth + 1)
+	}
 	if node.kind != .Binary_Expression {return false}
 	op, op_ok := check_operator_child(state, inner)
 	if !op_ok {return false}
@@ -783,7 +792,7 @@ check_array_pure_count :: proc(state: ^Check_State, nodes: []syntax.Node, id: sy
 	state.active = nodes
 	defer state.active = saved
 	bound_node, bound_ok := check_at(nodes, offset_strip_parens(state, bound[0]))
-	if !bound_ok || bound_node.kind != .Binary_Expression {return}
+	if !bound_ok || (bound_node.kind != .Binary_Expression && bound_node.kind != .Unary_Expression) {return}
 	arena: mem.Dynamic_Arena
 	mem.dynamic_arena_init(&arena, state.allocator, state.allocator)
 	defer mem.dynamic_arena_destroy(&arena)
