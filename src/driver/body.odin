@@ -3891,7 +3891,12 @@ body_check_assign :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 				if i == 0 && total != target_count && emitted { suppress_count = true }
 			}
 		}
-		targets[i] = semantic.Assign_Target{name = spelling, span = target.span, type = place.operand.type, mutable = place.operand.constant == 0}
+		mutable := place.operand.constant == 0
+		if mutable && total == target_count && body_direct_parameter_array_index(walker, active, target_kids[i], spelling) {
+			mutable = false
+		}
+		if state.error != .None { return }
+		targets[i] = semantic.Assign_Target{name = spelling, span = target.span, type = place.operand.type, mutable = mutable}
 	}
 	for i := 0; i < total; i += 1 {
 		invalid_text := entries[i].invalid_text
@@ -3930,6 +3935,38 @@ body_check_assign :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 				}
 			}
 		}
+	}
+}
+
+// Finds an array-parameter index with an already-normalized single-digit index.
+@(private="package", require_results)
+body_direct_parameter_array_index :: proc(walker: ^Body_Walker, nodes: []syntax.Node, id: syntax.Node_ID, spelling: string) -> bool {
+	state := walker.state
+	node, node_ok := check_at(nodes, id)
+	if !node_ok || node.kind != .Index_Expression { return false }
+	kids: [2]syntax.Node_ID
+	if check_children(nodes, id, kids[:]) != 2 { return false }
+	base, base_ok := check_at(nodes, kids[0])
+	if !base_ok || base.kind != .Identifier_Expression { return false }
+	name, name_ok := check_node_text(state, base)
+	if !name_ok || len(name) == 0 || len(spelling) != len(name) + 3 { return false }
+	if spelling[:len(name)] != name || spelling[len(name)] != '[' || spelling[len(name)+2] != ']' || spelling[len(name)+1] < '0' || spelling[len(name)+1] > '9' { return false }
+	symbol, lookup_error := semantic.lookup_name(state.artifact, walker.scope, name)
+	if lookup_error == .Unresolved || (lookup_error == .None && symbol == 0) { return false }
+	if lookup_error != .None { state.error = .Artifact_Failure; return false }
+	mark, marked := state.unaddressable[symbol]
+	if !marked || mark != .Parameter { return false }
+	current, type_error := semantic.symbol_type(state.artifact, symbol)
+	if type_error != .None { state.error = .Artifact_Failure; return false }
+	if current == 0 { return false }
+	for {
+		canonical, canonical_error := semantic.type_identity(state.artifact, current)
+		if canonical_error != .None { state.error = .Artifact_Failure; return false }
+		info, info_error := semantic.type_info(state.artifact, canonical)
+		if info_error != .None { state.error = .Artifact_Failure; return false }
+		if info.kind == .Array { return true }
+		if info.kind != .Distinct { return false }
+		current = info.elem_a
 	}
 }
 

@@ -199,6 +199,10 @@ Unparenthesized chains of direct struct fields gained 30 matches without losses
 in 280 probes (213 matched), with pointer crossings, distinct wrappers, bad
 values, compound operations, and parenthesized controls. Recursive struct
 resolution and promoted fields retain separate checking obligations.
+Direct fixed-array parameter indices with a single digit gained 30 matches
+without losses in 168 probes (132 matched), including pointer and slice
+controls, poisoned values, compound operations, and index errors. Nontrivial
+index rendering, count mismatches, and invalid index recovery remain separate.
 
 Focused tests cover signature layouts, missing/recovered children, default and
 variadic rules, newline contexts, explicit body/marker roles, independent region

@@ -164,6 +164,9 @@ Unparenthesized chains of direct struct fields follow the same rules when
 every intermediate field belongs directly to its struct and none crosses a
 pointer. Their diagnostic spelling omits trivia and uses the root parameter
 in the suggestion. Other chains retain their ordinary checking paths.
+An in-bounds, single-digit direct index of a fixed-array parameter is an
+immutable assignment target when the value count matches the target count.
+Slice and pointer indexing follow ordinary mutable-place checking.
 For a single direct compound assignment, the parameter finding follows only
 when ordinary compound checking succeeds and the value is usable.
 Each body identifier use resolves a visible `true`, `false`, or `nil` binding before

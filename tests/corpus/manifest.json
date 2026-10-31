@@ -47106,6 +47106,41 @@
       "mode": "check",
       "compile_exit": 0,
       "flags": ["-json-errors"]
+    },
+    {
+      "id": "procedure_array_parameter_index_reject",
+      "category": "parameter_rejection",
+      "path": "cases/procedure_array_parameter_index_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot assign to 'x[0]'"
+    },
+    {
+      "id": "procedure_array_parameter_index_compound_reject",
+      "category": "parameter_rejection",
+      "path": "cases/procedure_array_parameter_index_compound_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot assign to 'x[0]'"
+    },
+    {
+      "id": "procedure_array_parameter_index_nil_reject",
+      "category": "parameter_rejection",
+      "path": "cases/procedure_array_parameter_index_nil_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value 'nil'"
+    },
+    {
+      "id": "procedure_slice_parameter_index_clean",
+      "category": "parameter_rejection",
+      "path": "cases/procedure_slice_parameter_index_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-json-errors"]
     }
   ]
 }
