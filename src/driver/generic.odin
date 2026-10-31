@@ -6749,12 +6749,22 @@ check_invalid_indirect_call :: proc(state: ^Check_State, node: syntax.Node, id: 
 	named := false
 	for i in 0..<n {
 		name := ""
-		if !generic_read_argument(state, state.active, args[i], &name, &targets[i]) {return {ok = false}}
+		arg, arg_ok := check_at(state.active, args[i])
+		if !arg_ok {return {ok = false}}
+		if arg.kind == .Spread_Argument {
+			spread: [2]syntax.Node_ID
+			if check_children(state.active, args[i], spread[:]) != 2 {return {ok = false}}
+			targets[i] = spread[1]
+		} else if !generic_read_argument(state, state.active, args[i], &name, &targets[i]) {
+			return {ok = false}
+		}
 		if i == 0 {named = len(name) > 0; continue}
 		if named != (len(name) > 0) {
-			arg, arg_ok := check_at(state.active, args[i])
-			if !arg_ok {return {ok = false}}
-			if !check_report(state, arg.span, "SEM010", "Mixture of 'field = value' and value elements in a procedure call is not allowed") {return {ok = false}}
+			span := arg.span
+			if arg.kind == .Spread_Argument {
+				if target, target_ok := check_at(state.active, targets[i]); target_ok {span = target.span}
+			}
+			if !check_report(state, span, "SEM010", "Mixture of 'field = value' and value elements in a procedure call is not allowed") {return {ok = false}}
 			text, text_ok := check_node_text(state, node)
 			if !text_ok {return {ok = false}}
 			return {spelling = text, poisoned = true, invalid_nil_operand = value.invalid_nil_operand || check_untyped_nil_constant(state, value.operand), invalid_cast_type = value.invalid_cast_type, ok = true}

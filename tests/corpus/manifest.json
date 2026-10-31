@@ -44118,6 +44118,41 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Invalid declaration value '(nil^) or_else Missing2'"
+    },
+    {
+      "id": "indexed_nil_bound_spread_runtime_reject",
+      "category": "expression_rejection",
+      "path": "cases/indexed_nil_bound_spread_runtime_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Undeclared name: Missing2"
+    },
+    {
+      "id": "indexed_nil_bound_spread_runtime_clean",
+      "category": "expressions",
+      "path": "cases/indexed_nil_bound_spread_runtime_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "indexed_nil_bound_spread_mixed_reject",
+      "category": "expression_rejection",
+      "path": "cases/indexed_nil_bound_spread_mixed_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Mixture of 'field = value' and value elements in a procedure call is not allowed"
+    },
+    {
+      "id": "cast_missing_type_indirect_spread_reject",
+      "category": "expression_rejection",
+      "path": "cases/cast_missing_type_indirect_spread_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Undeclared name: Missing2"
     }
   ]
 }

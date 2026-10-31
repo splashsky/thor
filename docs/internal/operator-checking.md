@@ -589,3 +589,7 @@ assertion as `B.( int )` or includes a comment before `)`. Its diagnostic span
 ends at the type, excluding trailing trivia. Expression diagnostic spellings
 currently retain this trivia; assertion-specific canonical spelling needs to be
 modeled before these forms can match.
+
+For invalid callees the reference also prints `B(..Missing)` as `B(Missing)`
+in an invalid-declaration message. The operand and diagnostics are checked,
+but declaration spellings still retain the written spread marker.

@@ -1157,6 +1157,8 @@ Indirect calls of invalid nil or missing-cast-type values check their argument
 expressions without binding them; a mixed named/positional argument list
 reports the first mixture instead. The call carries the invalid callee value.
 Calls directly naming a bound indexed-nil constant follow the same rules.
+Spread arguments check their inner expressions and locate mixture findings at
+the inner value.
 Optional-result exit expressions propagate an invalid nil or missing-cast-type
 operand without evaluating an `or_else` fallback. Constant declarations keep
 the corresponding caret and assertion-end span rules.
