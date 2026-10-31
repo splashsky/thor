@@ -44012,6 +44012,50 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Invalid declaration value '(B)(Missing2)'"
+    },
+    {
+      "id": "indexed_nil_bound_call_reject",
+      "category": "expression_rejection",
+      "path": "cases/indexed_nil_bound_call_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid declaration value 'B()'"
+    },
+    {
+      "id": "indexed_nil_bound_call_args_reject",
+      "category": "expression_rejection",
+      "path": "cases/indexed_nil_bound_call_args_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Undeclared name: Missing3"
+    },
+    {
+      "id": "indexed_nil_bound_call_mixed_reject",
+      "category": "expression_rejection",
+      "path": "cases/indexed_nil_bound_call_mixed_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Mixture of 'field = value' and value elements in a procedure call is not allowed"
+    },
+    {
+      "id": "indexed_nil_bound_call_local_reject",
+      "category": "expression_rejection",
+      "path": "cases/indexed_nil_bound_call_local_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid declaration value 'B(Missing2)'"
+    },
+    {
+      "id": "indexed_nil_bound_call_runtime_clean",
+      "category": "expressions",
+      "path": "cases/indexed_nil_bound_call_runtime_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
     }
   ]
 }

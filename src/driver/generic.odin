@@ -4106,6 +4106,13 @@ check_non_proc_call :: proc(state: ^Check_State, node: syntax.Node, id: syntax.N
 	if check_children(state.active, id, kids[:]) >= 1 {
 		if callee_node, callee_ok := check_at(state.active, kids[0]); callee_ok {
 			span = callee_node.span
+			if kind == .Constant {
+				value := check_eval(state, kids[0], scratch)
+				if state.error != .None {return {ok = false}}
+				if value.ok && check_untyped_nil_constant(state, value.operand) {
+					return check_invalid_indirect_call(state, node, id, value, scratch)
+				}
+			}
 		}
 	}
 	constant: semantic.Constant_ID = 0
