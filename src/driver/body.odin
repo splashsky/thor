@@ -3856,7 +3856,7 @@ body_check_assign :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 					if canonical_error != .None { state.error = .Artifact_Failure; return }
 					info, info_error := semantic.type_info(state.artifact, canonical)
 					if info_error != .None { state.error = .Artifact_Failure; return }
-					if info.kind == .Integer {
+					if info.kind == .Integer || info.kind == .Boolean || info.kind == .Float {
 						reported, report_error := semantic.check_assign_parameter(name, target.span, walker.scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
 						if !body_fold_report(walker, reported, report_error) || !check_drain(state, reported) { return }
 					}

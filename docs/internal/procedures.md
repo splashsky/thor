@@ -147,6 +147,8 @@ finding before ordinary conversion checking. An audit across parameter types,
 assignment forms, invalid values, and nested blocks gained 64 matches without
 losses (120/240). Compound assignments, multi-result assignments, and other
 parameter types need their own checking and suggestion rules.
+Including boolean and float parameters gained 32 matches without losses on the
+same audit, for 152/240 overall.
 
 Focused tests cover signature layouts, missing/recovered children, default and
 variadic rules, newline contexts, explicit body/marker roles, independent region
