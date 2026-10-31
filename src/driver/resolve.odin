@@ -724,8 +724,8 @@ Matrix_Dim_Value :: struct {
 	name:     string,
 }
 
-// Accepts only decimal literals and arithmetic without names or division.
-// The bounded tree keeps speculative constant evaluation local and predictable.
+// Accepts decimal literal arithmetic without names. Division and remainder
+// require a proven nonzero literal divisor.
 @(private="package")
 array_count_pure_literal :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax.Node_ID, depth: int) -> bool {
 	if depth >= 8 {return false}
@@ -742,9 +742,21 @@ array_count_pure_literal :: proc(state: ^Check_State, nodes: []syntax.Node, id: 
 	op, op_ok := check_operator_child(state, inner)
 	if !op_ok {return false}
 	text, text_ok := check_node_text(state, op)
-	if !text_ok || (text != "+" && text != "-" && text != "*") {return false}
+	if !text_ok || (text != "+" && text != "-" && text != "*" && text != "/" && text != "%") {return false}
 	sides: [2]syntax.Node_ID
 	if check_operands(state, inner, sides[:]) != 2 {return false}
+	if text == "/" || text == "%" {
+		divisor, divisor_ok := check_at(nodes, offset_strip_parens(state, sides[1]))
+		if !divisor_ok || divisor.kind != .Literal_Expression {return false}
+		divisor_text, divisor_text_ok := check_node_text(state, divisor)
+		if !divisor_text_ok || len(divisor_text) == 0 || len(divisor_text) > 9 {return false}
+		nonzero := false
+		for i in 0..<len(divisor_text) {
+			if divisor_text[i] < '0' || divisor_text[i] > '9' {return false}
+			if divisor_text[i] != '0' {nonzero = true}
+		}
+		if !nonzero {return false}
+	}
 	return array_count_pure_literal(state, nodes, sides[0], depth + 1) && array_count_pure_literal(state, nodes, sides[1], depth + 1)
 }
 

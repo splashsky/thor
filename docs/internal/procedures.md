@@ -445,10 +445,14 @@ Pure decimal `+`, `-`, and `*` array bounds now use the semantic constant
 checker and cache successful counts for ordinary type construction. A
 241-case prototype audit gained 50 file-mode and 102 package-mode matches
 without losses or new partial findings (150 and 137 matched respectively).
-Names, division, invalid counts, and deeper or larger literal expressions
-retain their existing paths. The final candidate produced identical outputs
+Names, invalid counts, and deeper or larger literal expressions retain their
+existing paths. The final candidate produced identical outputs
 across the 241 audited cases in both modes; assertion-bearing package entry
 proofs remain independently guarded.
+Division and remainder with nonzero decimal literal divisors now use that same
+semantic path. A 470-case audit gained 108 file-mode and 148 package-mode
+matches without losses or new partial findings (316 and 300 matched). Zero or
+nonliteral divisors retain their existing handling.
 Independent signature parts and local annotations now use the same
 literal check; a 182-case file-mode audit gained 39 matches without losses
 (137 matched). Recovery of unrelated errors after an invalid parameter remains

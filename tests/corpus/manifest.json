@@ -50524,6 +50524,33 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Compile time assertion"
+    },
+    {
+      "id": "local_array_division_bound_index_reject",
+      "category": "type_checking",
+      "path": "cases/local_array_division_bound_index_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "out of bounds range 0..<1"
+    },
+    {
+      "id": "procedure_array_remainder_bound_index_reject",
+      "category": "type_checking",
+      "path": "cases/procedure_array_remainder_bound_index_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "out of bounds range 0..<1"
+    },
+    {
+      "id": "file_array_division_bound_assignment_reject",
+      "category": "type_checking",
+      "path": "cases/file_array_division_bound_assignment_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot assign value"
     }
   ]
 }
