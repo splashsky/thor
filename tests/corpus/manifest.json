@@ -50803,6 +50803,24 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Suggestion: Did you mean"
+    },
+    {
+      "id": "zero_array_extra_hex_not_reject",
+      "category": "type_checking",
+      "path": "cases/zero_array_extra_hex_not_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Suggestion: Did you mean"
+    },
+    {
+      "id": "default_zero_array_rune_not_reject",
+      "category": "parameter_rejection",
+      "path": "cases/default_zero_array_rune_not_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Suggestion: Did you mean"
     }
   ]
 }

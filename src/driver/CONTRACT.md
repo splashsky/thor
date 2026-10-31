@@ -493,8 +493,8 @@ comparisons, and other shapes retain their existing handling. The precedence sco
 each entry; a previously emitted competing error is retained on retry rather
 than publishing both. Single-element bare composite defaults in this subset
 render their expression without source trivia in signature diagnostics.
-Outside procedure defaults, a direct unary `!` of a decimal literal also uses
-the bounds finding and attaches any same-site unary suggestion notes to it.
+Outside procedure defaults, a direct unary `!` of an integer or rune
+literal also uses the bounds finding and attaches any same-site unary suggestion notes to it.
 A direct singleton integer-array procedure default follows the same rule and
 retains the invalid entry's constant classification; other defaults do not.
 Nested and other unary forms retain their existing handling; notes are copied

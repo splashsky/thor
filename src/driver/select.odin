@@ -1992,10 +1992,11 @@ array_extra_expression_safe :: proc(state: ^Check_State, nodes: []syntax.Node, i
 		if text_ok && text == "!" && depth == 0 {
 			operand, operand_ok := check_at(nodes, kids[1])
 			if !operand_ok || operand.kind != .Literal_Expression {return false}
-			literal, literal_ok := check_node_text(state, operand)
-			if !literal_ok || len(literal) == 0 {return false}
-			for i in 0..<len(literal) {if literal[i] < '0' || literal[i] > '9' {return false}}
-			return true
+			if int(operand.tokens.start) >= len(state.tokens) {return false}
+			#partial switch state.tokens[int(operand.tokens.start)].kind {
+			case .Integer, .Rune: return true
+			}
+			return false
 		}
 		return text_ok && (text == "+" || text == "-") && array_extra_expression_safe(state, nodes, kids[1], depth + 1)
 	case .Call_Expression:

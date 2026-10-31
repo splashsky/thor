@@ -487,6 +487,10 @@ Singleton integer-array procedure defaults now use the same path; a 299-case
 audit gained 26 matches in each mode without losses or new partial findings
 (51 matched). Other default element types and non-singleton values retain
 their existing handling.
+The unary-not bounds path now covers integer and rune literals beyond decimal
+digits. A 428-case audit gained 86 matches in each mode without losses or new
+partial findings (110 matched). Floating-point forms remain guarded because
+their suggestion notes are not yet consistently reproduced.
 Independent signature parts and local annotations now use the same
 literal check; a 182-case file-mode audit gained 39 matches without losses
 (137 matched). Recovery of unrelated errors after an invalid parameter remains
