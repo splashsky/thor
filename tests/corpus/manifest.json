@@ -46417,6 +46417,33 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "'_' cannot be used as a value"
+    },
+    {
+      "id": "decl_unknown_type_constant_pointer_value_reject",
+      "category": "type_rejection",
+      "path": "cases/decl_unknown_type_constant_pointer_value_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'N' used as a type when not a type"
+    },
+    {
+      "id": "decl_unknown_type_constant_nested_pointer_procedure_reject",
+      "category": "type_rejection",
+      "path": "cases/decl_unknown_type_constant_nested_pointer_procedure_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'f' used as a type when not a type"
+    },
+    {
+      "id": "decl_unknown_type_constant_pointer_variable_reject",
+      "category": "type_rejection",
+      "path": "cases/decl_unknown_type_constant_pointer_variable_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "^ is used for pointer types"
     }
   ]
 }

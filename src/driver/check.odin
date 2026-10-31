@@ -2121,6 +2121,35 @@ check_pointer_type_name_chain :: proc(state: ^Check_State, id: syntax.Node_ID) -
 	return 0, 0
 }
 
+// Reports a resolved value name used as a pointer type in a constant initializer.
+@(private="package", require_results)
+check_invalid_constant_pointer_name :: proc(state: ^Check_State, root: syntax.Node_ID) -> bool {
+	inner := offset_strip_parens(state, root)
+	node, ok := check_at(state.active, inner)
+	if !ok || node.kind != .Pointer_Type { return false }
+	leaf, depth := check_pointer_type_name_chain(state, inner)
+	name_node, name_ok := check_at(state.active, leaf)
+	if !name_ok || depth < 1 { return false }
+	name, text_ok := check_node_text(state, name_node)
+	if !text_ok || name == "context" || name == "nil" || name == "_" { return false }
+	symbol, lookup_error := semantic.lookup_name(state.artifact, state.scope, name)
+	if lookup_error == .Unresolved || (lookup_error == .None && symbol == 0) { return false }
+	if lookup_error != .None { state.error = .Artifact_Failure; return true }
+	kind, kind_error := semantic.symbol_kind(state.artifact, symbol)
+	type, type_error := semantic.symbol_type(state.artifact, symbol)
+	if kind_error != .None || type_error != .None { state.error = .Artifact_Failure; return true }
+	if type == 0 || (kind != .Constant && kind != .Procedure) { return false }
+	if recovery_failed_symbol(state, name) { return false }
+	spelling: [64]u8
+	for i in 0..<depth { spelling[i] = '^' }
+	end := depth + copy(spelling[depth:], "invalid type")
+	found, err := semantic.check_constant_type_value(string(spelling[:end]), node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	if !check_reported(state, found, err) { return true }
+	found, err = semantic.check_parameter_value_type(name, name_node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	_ = check_reported(state, found, err)
+	return true
+}
+
 // Evaluates one prefix-`^` expression. Values report the misuse
 // shape suggesting `&`; nil reports the used-as-a-type shape;
 // failed operands propagate an invalid type silently for later
@@ -4091,6 +4120,10 @@ check_one :: proc(state: ^Check_State, index: int) -> Check_Step {
 			if decl.form != .Zero {
 				value_root, value_ok := check_clean_parse(state, decl.value_range)
 				if !value_ok { return .Skipped }
+				if is_const && check_invalid_constant_pointer_name(state, value_root) {
+					if state.error != .None { return .Skipped }
+					return .Checked
+				}
 				value := check_eval(state, value_root, decl_scratch)
 				if state.error != .None || !value.ok { return .Skipped }
 				if value.deferred { return .Deferred }

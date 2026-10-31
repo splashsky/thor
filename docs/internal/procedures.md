@@ -110,14 +110,17 @@ Multiline JSON positions matched the reference in 180/180 probes after the
 renderer changed its end-column calculation; none of those probes matched before.
 An invalid-annotation pointer initializer audit matched 72/240 cases, gaining
 72 matches without losses. Invalid pointer-type follow-on findings gained 24
-more matches without losses, for 96/240 overall. Value-used-as-type, failed
-alias, and nested pointer operands remain gaps.
+more matches without losses, for 96/240 overall. Failed aliases and some
+value-used-as-type operands remain gaps.
 A nested-pointer audit matched 128/256 cases, gaining 128 without losses.
 Recognizing already-reported undeclared, `nil`, and `context` terminal names
 gained 96 further matches without losses (224/256). The original pointer audit
 retained all 104 previously matched cases.
 Blank-name pointer recovery gained 24 matches without losses in an 80-case
 audit, for 40 matches overall.
+An audit of constant, procedure, variable, alias, and failed-name pointer
+elements matched 192/288 cases, gaining 128 without losses after resolved
+constant and procedure names received type-use findings.
 
 Focused tests cover signature layouts, missing/recovered children, default and
 variadic rules, newline contexts, explicit body/marker roles, independent region
