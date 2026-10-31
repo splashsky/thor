@@ -127,10 +127,10 @@ Check_Value :: struct {
 	contains_value_failure: bool,
 	invalid_nil_operand: bool,
 	invalid_cast_type: bool,
-	// An undetermined unary operand reported at this source start.
+	// An already-reported leading value failure at this source start.
 	// Local constants suppress their follow-on only when it leads the value.
-	invalid_unary_failure: bool,
-	invalid_unary_start: u64,
+	leading_value_failure: bool,
+	leading_value_start: u64,
 	deferred:  bool,
 	is_nil:    bool,
 	ok:        bool,
@@ -1661,7 +1661,7 @@ check_apply_binary :: proc(state: ^Check_State, node: syntax.Node, id: syntax.No
 	if lhs.poisoned || rhs.poisoned {
 		invalid_nil := lhs.invalid_nil_operand || (!lhs.poisoned && rhs.invalid_nil_operand)
 		invalid_cast := lhs.invalid_cast_type || (!lhs.poisoned && rhs.invalid_cast_type)
-		return Check_Value{spelling = spelling, poisoned = true, invalid_nil_operand = invalid_nil, invalid_cast_type = invalid_cast, invalid_unary_failure = lhs.invalid_unary_failure, invalid_unary_start = lhs.invalid_unary_start, ok = true}
+		return Check_Value{spelling = spelling, poisoned = true, invalid_nil_operand = invalid_nil, invalid_cast_type = invalid_cast, leading_value_failure = lhs.leading_value_failure, leading_value_start = lhs.leading_value_start, ok = true}
 	}
 	if state.bool_type == 0 {
 		boolean, boolean_error := semantic.artifact_type(state.artifact, .Boolean)
@@ -1955,7 +1955,7 @@ check_address_operand :: proc(state: ^Check_State, node: syntax.Node, operand_id
 		if !check_report_addr_value(state, node.span, operand_text) {
 			return {ok = false}
 		}
-		return Check_Value{spelling = spelling, poisoned = true, invalid_unary_failure = side.invalid_nil_operand || side.invalid_cast_type || side.invalid_unary_failure, invalid_unary_start = node.span.start, ok = true}
+		return Check_Value{spelling = spelling, poisoned = true, leading_value_failure = side.invalid_nil_operand || side.invalid_cast_type || side.leading_value_failure, leading_value_start = node.span.start, ok = true}
 	}
 	if side.operand.constant != 0 {
 		if !check_report_taken(state, point, operand_text, " which is a constant") {
@@ -2551,7 +2551,7 @@ check_apply_unary :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Nod
 		if op_text == "&" {
 			if check_untyped_nil_constant(state, side.operand) {
 				if !check_report_addr_value(state, node.span, side.spelling) {return {ok = false}}
-				return Check_Value{spelling = spelling, poisoned = true, invalid_unary_failure = true, invalid_unary_start = node.span.start, ok = true}
+				return Check_Value{spelling = spelling, poisoned = true, leading_value_failure = true, leading_value_start = node.span.start, ok = true}
 			}
 			return check_address_operand(state, node, sides[0], operator, side, spelling, scratch)
 		}
@@ -2606,7 +2606,7 @@ check_apply_unary :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Nod
 	}
 	if check_untyped_nil_constant(state, side.operand) {
 		if !check_report_addr_value(state, node.span, side.spelling) {return {ok = false}}
-		return Check_Value{spelling = spelling, poisoned = true, invalid_unary_failure = true, invalid_unary_start = node.span.start, ok = true}
+		return Check_Value{spelling = spelling, poisoned = true, leading_value_failure = true, leading_value_start = node.span.start, ok = true}
 	}
 	// Operands without a usable type name the undetermined shape
 	// at the whole expression: the operand already reported, so
@@ -2616,7 +2616,7 @@ check_apply_unary :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Nod
 		if !check_report_addr_value(state, node.span, side.spelling) {
 			return {ok = false}
 		}
-		return Check_Value{spelling = spelling, poisoned = true, invalid_unary_failure = side.invalid_nil_operand || side.invalid_cast_type || side.invalid_unary_failure, invalid_unary_start = node.span.start, ok = true}
+		return Check_Value{spelling = spelling, poisoned = true, leading_value_failure = side.invalid_nil_operand || side.invalid_cast_type || side.leading_value_failure, leading_value_start = node.span.start, ok = true}
 	}
 	if side.poisoned {
 		return Check_Value{spelling = spelling, poisoned = true, ok = true}

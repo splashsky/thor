@@ -44366,6 +44366,78 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Label 'L' can only be used with 'or_break'"
+    },
+    {
+      "id": "or_else_literal_nil_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_literal_nil_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "got untyped nil"
+    },
+    {
+      "id": "or_return_literal_nil_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_return_literal_nil_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "got untyped nil"
+    },
+    {
+      "id": "or_break_literal_nil_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_break_literal_nil_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "got untyped nil"
+    },
+    {
+      "id": "or_continue_literal_nil_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_continue_literal_nil_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "got untyped nil"
+    },
+    {
+      "id": "or_else_literal_nil_local_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_literal_nil_local_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "got untyped nil"
+    },
+    {
+      "id": "or_return_literal_nil_local_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_return_literal_nil_local_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "got untyped nil"
+    },
+    {
+      "id": "or_break_literal_nil_local_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_break_literal_nil_local_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Undeclared name: MissingLabel"
+    },
+    {
+      "id": "or_else_bad_operand_nested_local_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_bad_operand_nested_local_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid declaration value '1 + (nil or_else 1)'"
     }
   ]
 }

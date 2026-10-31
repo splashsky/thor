@@ -140,7 +140,9 @@ check_or_operand :: proc(state: ^Check_State, operand: syntax.Node_ID, op: strin
 		return 0, 0, .Poisoned
 	}
 	if value.is_nil {
-		return 0, 0, .Failed
+		found, optional_error := semantic.check_or_optional(op, node.span, "untyped nil", state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if !check_reported(state, found, optional_error) {return 0, 0, .Failed}
+		return 0, 0, .Invalid_Optional
 	}
 	if value.call_proc == 0 {
 		// Lone boolean/pointer `or_else` operands take the
@@ -279,6 +281,9 @@ check_or_else :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node_ID
 		value, value_ok := check_or_status_value(state, status, spelling)
 		if !value_ok {
 			return {ok = false}
+		}
+		if status == .Invalid_Optional {
+			value.leading_value_failure, value.leading_value_start = true, node.span.start
 		}
 		return value
 	}
@@ -689,6 +694,9 @@ check_or_return :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node_
 		if !value_ok {
 			return {ok = false}
 		}
+		if status == .Invalid_Optional {
+			value.leading_value_failure, value.leading_value_start = true, node.span.start
+		}
 		return value
 	}
 	results := state.or_results
@@ -785,7 +793,7 @@ check_or_branch :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node_
 		if !label_ok {return {ok = false}}
 		found, defer_error := semantic.check_or_branch_defer(op, true, label_node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
 		if !check_reported(state, found, defer_error) {return {ok = false}}
-		return Check_Value{spelling = spelling, poisoned = true, ok = true}
+		return Check_Value{spelling = spelling, poisoned = true, leading_value_failure = status == .Invalid_Optional, leading_value_start = node.span.start, ok = true}
 	}
 	if state.or_defers > 0 && status == .Ok {
 		found, defer_error := semantic.check_or_branch_defer(op, false, node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
@@ -800,6 +808,9 @@ check_or_branch :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node_
 			value, value_ok := check_or_status_value(state, label_status, spelling)
 			if !value_ok {
 				return {ok = false}
+			}
+			if status == .Invalid_Optional {
+				value.leading_value_failure, value.leading_value_start = true, node.span.start
 			}
 			return value
 		}
@@ -816,9 +827,9 @@ check_or_branch :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node_
 			if !check_reported(state, found, switch_error) {
 				return {ok = false}
 			}
-			return Check_Value{spelling = spelling, poisoned = true, ok = true}
+			return Check_Value{spelling = spelling, poisoned = true, leading_value_failure = status == .Invalid_Optional, leading_value_start = node.span.start, ok = true}
 		}
-		if status == .Invalid_Optional {return Check_Value{spelling = spelling, poisoned = true, ok = true}}
+		if status == .Invalid_Optional {return Check_Value{spelling = spelling, poisoned = true, leading_value_failure = true, leading_value_start = node.span.start, ok = true}}
 		return Check_Value{operand = semantic.Operand{type = first}, spelling = spelling, ok = true}
 	}
 	operator_node, operator_ok := check_at(state.active, operator)
@@ -832,10 +843,10 @@ check_or_branch :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node_
 		if !check_reported(state, found, contain_error) {
 			return {ok = false}
 		}
-		return Check_Value{spelling = spelling, poisoned = true, ok = true}
+		return Check_Value{spelling = spelling, poisoned = true, leading_value_failure = status == .Invalid_Optional, leading_value_start = node.span.start, ok = true}
 	}
 	if state.or_defers > 0 || status == .Invalid_Optional {
-		return Check_Value{spelling = spelling, poisoned = true, ok = true}
+		return Check_Value{spelling = spelling, poisoned = true, leading_value_failure = status == .Invalid_Optional, leading_value_start = node.span.start, ok = true}
 	}
 	return Check_Value{operand = semantic.Operand{type = first}, spelling = spelling, ok = true}
 }
