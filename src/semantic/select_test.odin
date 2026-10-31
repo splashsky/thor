@@ -3,6 +3,7 @@ package semantic
 import "../diagnostic"
 import "../source"
 import "../target"
+import "core:mem"
 import "core:testing"
 
 @(private="package")
@@ -148,6 +149,36 @@ selects_enum_members_through_types :: proc(t: ^testing.T) {
 	testing.expect_value(t, missing_found, 1)
 	testing.expect_value(t, missing_diagnostics.messages[0].code, "SEM011")
 	testing.expect_value(t, missing_diagnostics.messages[0].message, "Type 'C' has no field 'Nope'")
+	implicit_diagnostics: select_case
+	implicit_scratch_buf: [8192]u8
+	implicit_arena: mem.Arena
+	mem.arena_init(&implicit_arena, implicit_scratch_buf[:])
+	implicit_scratch := mem.arena_allocator(&implicit_arena)
+	implicit, implicit_found, implicit_error := check_implicit_enum_selector(artifact, enumeration, "C", "Green", {}, implicit_scratch, implicit_diagnostics.messages[:], implicit_diagnostics.labels[:], implicit_diagnostics.text[:])
+	testing.expect_value(t, implicit_error, Error.None)
+	testing.expect_value(t, implicit_found, 0)
+	testing.expect_value(t, implicit.type, enumeration)
+	testing.expect(t, implicit.constant != 0)
+	distinct_enum, distinct_error := artifact_distinct(artifact, enumeration)
+	testing.expect_value(t, distinct_error, Error.None)
+	distinct_value, distinct_found, distinct_select_error := check_implicit_enum_selector(artifact, distinct_enum, "D", "Green", {}, implicit_scratch, implicit_diagnostics.messages[:], implicit_diagnostics.labels[:], implicit_diagnostics.text[:])
+	testing.expect_value(t, distinct_select_error, Error.None)
+	testing.expect_value(t, distinct_found, 0)
+	testing.expect_value(t, distinct_value.type, distinct_enum)
+	testing.expect_value(t, distinct_value.constant, implicit.constant)
+	_, invalid_found, invalid_error := check_implicit_enum_selector(artifact, base, "int", "Green", {}, implicit_scratch, implicit_diagnostics.messages[:], implicit_diagnostics.labels[:], implicit_diagnostics.text[:])
+	testing.expect_value(t, invalid_found, 0)
+	testing.expect_value(t, invalid_error, Error.Invalid_Type)
+	miss: select_case
+	_, miss_count, miss_error := check_implicit_enum_selector(artifact, enumeration, "C", "Gree", {}, implicit_scratch, miss.messages[:], miss.labels[:], miss.text[:])
+	testing.expect_value(t, miss_error, Error.None)
+	testing.expect_value(t, miss_count, 1)
+	testing.expect_value(t, miss.messages[0].message, "Undeclared name 'Gree' for type 'C'")
+	testing.expect_value(t, len(miss.messages[0].notes), 3)
+	if len(miss.messages[0].notes) == 3 {
+		testing.expect_value(t, miss.messages[0].notes[1], "\t\tGreen")
+		testing.expect_value(t, miss.messages[0].notes[2], "\t\tRed")
+	}
 	node, _, _ := select_struct_fixture(t, artifact)
 	if node == 0 {
 		return

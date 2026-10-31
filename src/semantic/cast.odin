@@ -2053,9 +2053,10 @@ OFFSET_SUGGEST_SHOWN :: 10
 // failing, so those shapes keep the exact head-only diagnostic;
 // unreadable artifacts and exhausted buffers answer false. Member
 // text composes into the caller's text and the list is
-// scratch-owned, living as long as the diagnostics.
-@(require_results)
-compose_offset_suggest_notes :: proc(state: ^name_check_state, artifact: Artifact, suggest: Type_ID, query: string, scratch: mem.Allocator) -> (notes: []string, ok: bool) {
+// scratch-owned, living as long as the diagnostics. When requested by enum
+// selection, the same search uses enum members instead of struct fields.
+@(private="package", require_results)
+compose_offset_suggest_notes :: proc(state: ^name_check_state, artifact: Artifact, suggest: Type_ID, query: string, scratch: mem.Allocator, include_enum := false) -> (notes: []string, ok: bool) {
 	if suggest == 0 {
 		return nil, true
 	}
@@ -2067,7 +2068,8 @@ compose_offset_suggest_notes :: proc(state: ^name_check_state, artifact: Artifac
 	if !unwrap_ok || unwrapped == 0 || u64(unwrapped) > u64(len(data.types)) {
 		return nil, true
 	}
-	if data.types[int(unwrapped) - 1].kind != .Struct {
+	kind := data.types[int(unwrapped) - 1].kind
+	if kind != .Struct && !(include_enum && kind == .Enum) {
 		return nil, true
 	}
 	members := data.types[int(unwrapped) - 1].members

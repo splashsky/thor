@@ -45162,6 +45162,33 @@
       "mode": "check",
       "compile_exit": 0,
       "flags": []
+    },
+    {
+      "id": "or_else_pair_enum_unknown_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_pair_enum_unknown_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Undeclared name 'Missing' for type 'E'"
+    },
+    {
+      "id": "or_else_pair_enum_suggestion_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_pair_enum_suggestion_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Undeclared name 'Gama' for type 'E'"
+    },
+    {
+      "id": "or_else_pair_distinct_enum_suggestion_statement_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_pair_distinct_enum_suggestion_statement_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Undeclared name 'Gama' for type 'D'"
     }
   ]
 }

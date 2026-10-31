@@ -110,6 +110,35 @@ check_select_type :: proc(artifact: Artifact, type: Type_ID, type_spelling, fiel
 	return {}, drained(&state)
 }
 
+// Resolves a contextual enum selector, retaining the requested type's identity.
+// Missing members report their name and close-member suggestions.
+@(require_results)
+check_implicit_enum_selector :: proc(artifact: Artifact, type: Type_ID, type_spelling, field: string, span: source.Span, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (result: Operand, diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	base, base_ok := unwrap_distinct(artifact, type)
+	if !base_ok || base == 0 {return {}, 0, .Dangling_Reference}
+	info, info_error := type_info(artifact, base)
+	if info_error != .None {return {}, 0, info_error}
+	if info.kind != .Enum {return {}, 0, .Invalid_Type}
+	data, data_error := artifact_data(artifact)
+	if data_error != .None {return {}, 0, data_error}
+	member := find_field(data, info.members, field, false)
+	if member != 0 {
+		answer := Operand{type = type}
+		for row in data.enum_values {
+			if row.owner == base && row.symbol == member {answer.constant = row.value; break}
+		}
+		return answer, drained(&state)
+	}
+	message, message_ok := compose_message(&state, "Undeclared name '", field, "' for type '")
+	if message_ok {message, message_ok = compose_message(&state, message, type_spelling, "'")}
+	if !message_ok {return {}, 0, .Exhausted}
+	notes, notes_ok := compose_offset_suggest_notes(&state, artifact, base, field, scratch, true)
+	if !notes_ok {return {}, 0, .Exhausted}
+	append_message(&state, diagnostic.Message{"SEM011", .Error, span, message, nil, notes, "Select a declared enum member."})
+	return {}, drained(&state)
+}
+
 // Resolves an array base for swizzles with the same one-pointer
 // dereference as struct selection. Anything else is not a swizzle.
 @(private="package", require_results)

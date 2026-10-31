@@ -347,6 +347,8 @@ check_or_else :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node_ID
 	selector_id := offset_strip_parens(state, fallback)
 	selector_node, selector_ok := check_at(state.active, selector_id)
 	if !selector_ok {return {ok = false}}
+	contextual_value: Check_Value
+	contextual := false
 	if selector_node.kind == .Implicit_Selector_Expression {
 		canonical, type_error := semantic.type_identity(state.artifact, first)
 		if type_error != .None || canonical == 0 {return {ok = false}}
@@ -384,8 +386,23 @@ check_or_else :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node_ID
 			if !message_ok || !check_report(state, name.span, "SEM010", message) {return {ok = false}}
 			return Check_Value{spelling = spelling, poisoned = true, or_statement_failed = statement, ok = true}
 		}
+		if info.kind == .Enum {
+			parts: [2]syntax.Node_ID
+			if check_children(state.active, selector_id, parts[:]) != 2 {return {ok = false}}
+			name, name_ok := check_at(state.active, parts[1])
+			name_text, text_ok := check_node_text(state, name)
+			got, got_ok := semantic.render_member_type(state.artifact, first, state.description, scratch)
+			if !name_ok || !text_ok || !got_ok {return {ok = false}}
+			selected, found, select_error := semantic.check_implicit_enum_selector(state.artifact, first, got, name_text, name.span, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+			if !check_reported(state, found, select_error) {return {ok = false}}
+			if found > 0 {return Check_Value{spelling = spelling, poisoned = true, or_statement_failed = statement, ok = true}}
+			fallback_text, fallback_text_ok := check_node_text(state, fallback_node)
+			if !fallback_text_ok {return {ok = false}}
+			contextual_value = Check_Value{operand = selected, spelling = fallback_text, ok = true}
+			contextual = true
+		}
 	}
-	fallback_value := check_eval(state, fallback, scratch)
+	fallback_value := contextual_value if contextual else check_eval(state, fallback, scratch)
 	if state.error != .None {
 		return {ok = false}
 	}

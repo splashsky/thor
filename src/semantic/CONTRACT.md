@@ -484,7 +484,13 @@ the whole-selector span. Selection through a named type answers enum
 members with the member's enum type and its recorded integer
 constant, and reports `Type 'T' has no field 'f'` for any other
 type or an unknown member, never answering struct or union
-members. External selection hides private fields. Void calls as
+members. External selection hides private fields.
+`check_implicit_enum_selector` instead resolves an enum member in an explicit
+enum or distinct-enum context, returning the requested type and recorded constant.
+An absent member reports `SEM011` at the caller's span, with close-name notes.
+It borrows the artifact and caller buffers for the call; notes borrow scratch
+until consumed. Invalid types and exhausted buffers return errors, not findings.
+Void calls as
 selection bases report the 0-value shape, and multi-result calls
 the missing-field shape with the driver-joined result types.
 Anonymous structs render structurally (`struct {x: int}`) wherever

@@ -488,6 +488,9 @@ string, pointer, slice, map, array, struct, union, any, typeid, or procedure fir
 result reports the invalid contextual type at its name.
 Distinct wrappers preserve their own spelling for these findings, including
 distinct bit sets, while distinct enums keep enum selector behavior.
+An enum-valued optional result resolves direct implicit fallback members in that
+enum, retaining their type and constant; unknown members report at the name with
+close-name notes and an unused finding in statement context.
 Its diagnostic spelling joins the dot and name even when whitespace separates them.
 Uncontextualized selectors in invalid calls and fallbacks use the same dot/name
 spelling while preserving the name's original source span.
