@@ -4165,6 +4165,19 @@ check_invalid_proctype_default :: proc(state: ^Check_State, parameters: []Sig_Pa
 				resolved, resolve_error := resolve_type(state.artifact, state.scope, state.snapshot, state.active, other.types, state.description, scratch, &state.matrix_dims)
 				if resolve_error == .Artifact_Failure {state.error = .Artifact_Failure; return false}
 				if resolve_error == .Undeclared_Name && check_defer_name(state, "", resolved.missing_name) {return true}
+				if resolve_error == .Undeclared_Name {
+					bare, bare_ok := check_at(state.active, signature_bare_type_name(state.active, other.types))
+					if bare_ok && bare.span == resolved.missing_span {
+						found, err := semantic.check_parameter_default_reference(default_node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+						if err != .None { _ = check_reported(state, found, err); return false }
+						for j in 0..<state.msg_used {
+							message := state.messages[j]
+							if found > 0 && message.code == state.wire_messages[0].code && message.primary == default_node.span && message.message == state.wire_messages[0].message {return false}
+						}
+						_ = check_reported(state, found, err)
+					}
+					return false
+				}
 				if resolve_error != .None || resolved.spec != 0 || resolved.pattern == 0 {return false}
 				previous_type = resolved.pattern
 			}

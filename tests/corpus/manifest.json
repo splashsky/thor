@@ -49441,6 +49441,42 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Cannot assign value 'q' of type 'int' to 'invalid type' in parameter value"
+    },
+    {
+      "id": "proctype_invalid_default_failed_param_reject",
+      "category": "parameter_rejection",
+      "path": "cases/proctype_invalid_default_failed_param_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Default parameter cannot be another parameter"
+    },
+    {
+      "id": "proctype_invalid_default_failed_param_grouped_reject",
+      "category": "parameter_rejection",
+      "path": "cases/proctype_invalid_default_failed_param_grouped_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Default parameter cannot be another parameter"
+    },
+    {
+      "id": "proctype_invalid_default_failed_param_same_reject",
+      "category": "parameter_rejection",
+      "path": "cases/proctype_invalid_default_failed_param_same_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Default parameter cannot be another parameter"
+    },
+    {
+      "id": "proctype_invalid_default_failed_param_value_reject",
+      "category": "parameter_rejection",
+      "path": "cases/proctype_invalid_default_failed_param_value_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Default parameter cannot be another parameter"
     }
   ]
 }

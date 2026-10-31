@@ -78,6 +78,14 @@ check_invalid_parameter_default :: proc(artifact: Artifact, value: Operand, unty
 	return drained(&state)
 }
 
+// Reports a bare default reference to another parameter.
+@(require_results)
+check_parameter_default_reference :: proc(span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	emit_default_param(&state, span)
+	return drained(&state)
+}
+
 // Checks one binding's default, answering its resolved type. Errors
 // reading the artifact abort the signature; anything else reports and
 // continues with the next binding.

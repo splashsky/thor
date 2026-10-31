@@ -381,6 +381,8 @@ findings on that path. The 296-case audit gained 69 matches without losses
 (155 matched). Earlier-parameter defaults with resolved types gained 56 matches
 without losses in 228 probes (152 matched); unresolved earlier parameters and
 composite-type defaults remain separate gaps.
+Earlier parameters whose bare types failed now retain the parameter-reference
+finding: 22 matches gained without losses in 252 probes (176 matched).
 Grouped unary scalar default findings now use the inner expression, gaining
 14 matches without losses across 581 probes (403 matched). Unary spellings
 containing trivia and grouped binary or runtime expressions still differ from

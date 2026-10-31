@@ -1160,6 +1160,9 @@ untyped nil to an already-invalid parameter type at the supplied span, using
 its supplied spelling and target description. The artifact and spelling are
 borrowed for the call; diagnostic buffers and scratch obey the signature
 checking lifetime. Invalid handles and exhausted buffers return ordinary errors.
+`check_parameter_default_reference` reports a bare default reference to another
+parameter at the caller-supplied span. It borrows caller buffers for the call,
+allocates nothing, and returns ordinary diagnostic capacity errors.
 
 `Operand.known_nil` identifies a typed nil result without asserting it is a
 compile-time constant. `artifact_param_default_nil` records an explicit typed

@@ -143,6 +143,15 @@ signatures_check_nil_and_aggregate_defaults :: proc(t: ^testing.T) {
 }
 
 @(test)
+signature_parameter_default_reference_reports :: proc(t: ^testing.T) {
+	diagnostics: sig_case
+	found, err := check_parameter_default_reference({}, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, err, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].message, "Default parameter cannot be another parameter")
+}
+
+@(test)
 signature_invalid_parameter_default_reports_operand :: proc(t: ^testing.T) {
 	artifact, _ := create_artifact(context.allocator)
 	defer destroy_artifact(&artifact)
