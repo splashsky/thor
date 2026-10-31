@@ -77,7 +77,7 @@ Reporting resolved values as signature types raised the same audit to 168/216,
 with 24 gains and no losses. Failed type aliases and some invalid result-type
 follow-on diagnostics remain distinct recovery gaps.
 File and local annotations also report visible value names as types. File
-initializers with unresolved non-context annotations now evaluate without a
+initializers with unresolved annotations now evaluate without a
 conversion goal. Some type-valued, global-call, and composite-conversion
 recovery still differs from the reference.
 The 216-case shadowing audit now matches 192 cases, with 24 additional gains

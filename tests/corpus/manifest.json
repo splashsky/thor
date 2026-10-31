@@ -46184,6 +46184,24 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Cannot convert untyped value 'true' to 'untyped integer'"
+    },
+    {
+      "id": "decl_context_type_missing_value_reject",
+      "category": "type_rejection",
+      "path": "cases/decl_context_type_missing_value_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Undeclared name: missing"
+    },
+    {
+      "id": "decl_context_pointer_missing_value_reject",
+      "category": "type_rejection",
+      "path": "cases/decl_context_pointer_missing_value_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Undeclared name: missing"
     }
   ]
 }

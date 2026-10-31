@@ -4042,9 +4042,7 @@ check_one :: proc(state: ^Check_State, index: int) -> Check_Step {
 					state.error = .Capacity
 					return .Skipped
 				}
-				return .Checked
-			}
-			if !check_proc_report_undeclared(state, state.scope, resolved.missing_name, resolved.missing_span) {
+			} else if !check_proc_report_undeclared(state, state.scope, resolved.missing_name, resolved.missing_span) {
 				return .Skipped
 			}
 			if decl.form != .Zero {

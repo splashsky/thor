@@ -185,8 +185,8 @@ still records and its body still checks; declared-but-untyped
 dependencies defer for retry. A resolved value used as a signature type reports
 the value-used-as-type finding rather than being treated as an absent name.
 A resolved value used as a file or local declaration annotation reports the
-same finding at the type name. A file initializer with an unresolved non-context
-annotation still evaluates without a conversion goal, retaining independent
+same finding at the type name. A file initializer with an unresolved annotation
+still evaluates without a conversion goal, retaining independent
 findings and deferring unresolved value dependencies.
 A procedure value used as its own signature
 type reports the value-used-as-type finding at the name, including through
