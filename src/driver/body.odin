@@ -3861,7 +3861,7 @@ body_check_assign :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 			}
 			if assign_op == .None && i < total && !entries[i].poisoned && !evaluated[entry_sources[i]].gated {
 				if mark, marked := state.unaddressable[found]; marked && mark == .Parameter {
-					emitted, report_ok := body_report_parameter_assignment(walker, symbol_type, name, target.span)
+					emitted, report_ok := body_report_parameter_assignment(walker, symbol_type, name, name, target.span)
 					if !report_ok { return }
 					if i == 0 && total != target_count && emitted { suppress_count = true }
 				}
@@ -3881,6 +3881,15 @@ body_check_assign :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 		spelling, spelling_ok := check_node_text(state, target)
 		if !spelling_ok {
 			return
+		}
+		if assign_op == .None && i < total && !entries[i].poisoned && !evaluated[entry_sources[i]].gated {
+			parameter_type, parameter_name, parameter_ok := body_direct_parameter_field(walker, active, target_kids[i], spelling)
+			if state.error != .None { return }
+			if parameter_ok {
+				emitted, report_ok := body_report_parameter_assignment(walker, parameter_type, parameter_name, spelling, target.span)
+				if !report_ok { return }
+				if i == 0 && total != target_count && emitted { suppress_count = true }
+			}
 		}
 		targets[i] = semantic.Assign_Target{name = spelling, span = target.span, type = place.operand.type, mutable = place.operand.constant == 0}
 	}
@@ -3908,7 +3917,7 @@ body_check_assign :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 			if name, name_ok := check_node_text(state, target); name_ok {
 				if symbol, lookup_error := semantic.lookup_name(state.artifact, walker.scope, name); lookup_error == .None && symbol != 0 {
 					if mark, marked := state.unaddressable[symbol]; marked && mark == .Parameter {
-						_, _ = body_report_parameter_assignment(walker, targets[0].type, name, target.span)
+						_, _ = body_report_parameter_assignment(walker, targets[0].type, name, name, target.span)
 					}
 				}
 			}
@@ -3916,8 +3925,43 @@ body_check_assign :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 	}
 }
 
+// Finds a direct struct-parameter selector whose source needs no re-rendering.
 @(private="package", require_results)
-body_report_parameter_assignment :: proc(walker: ^Body_Walker, symbol_type: semantic.Type_ID, name: string, span: source.Span) -> (emitted, ok: bool) {
+body_direct_parameter_field :: proc(walker: ^Body_Walker, nodes: []syntax.Node, id: syntax.Node_ID, spelling: string) -> (semantic.Type_ID, string, bool) {
+	state := walker.state
+	node, node_ok := check_at(nodes, id)
+	if !node_ok || node.kind != .Selector_Expression { return 0, "", false }
+	kids: [3]syntax.Node_ID
+	if check_children(nodes, id, kids[:]) != 3 { return 0, "", false }
+	base, base_ok := check_at(nodes, kids[0])
+	field, field_ok := check_at(nodes, kids[2])
+	if !base_ok || base.kind != .Identifier_Expression || !field_ok { return 0, "", false }
+	name, name_ok := check_node_text(state, base)
+	field_name, field_name_ok := check_node_text(state, field)
+	if !name_ok || !field_name_ok || len(name) == 0 || len(field_name) == 0 || len(spelling) != len(name) + 1 + len(field_name) { return 0, "", false }
+	if spelling[:len(name)] != name || spelling[len(name)] != '.' || spelling[len(name)+1:] != field_name { return 0, "", false }
+	symbol, lookup_error := semantic.lookup_name(state.artifact, walker.scope, name)
+	if lookup_error == .Unresolved || (lookup_error == .None && symbol == 0) { return 0, "", false }
+	if lookup_error != .None { state.error = .Artifact_Failure; return 0, "", false }
+	mark, marked := state.unaddressable[symbol]
+	if !marked || mark != .Parameter { return 0, "", false }
+	type, type_error := semantic.symbol_type(state.artifact, symbol)
+	if type_error != .None { state.error = .Artifact_Failure; return 0, "", false }
+	if type == 0 { return 0, "", false }
+	current := type
+	for {
+		canonical, canonical_error := semantic.type_identity(state.artifact, current)
+		if canonical_error != .None { state.error = .Artifact_Failure; return 0, "", false }
+		info, info_error := semantic.type_info(state.artifact, canonical)
+		if info_error != .None { state.error = .Artifact_Failure; return 0, "", false }
+		if info.kind == .Struct { return type, name, true }
+		if info.kind != .Distinct { return 0, "", false }
+		current = info.elem_a
+	}
+}
+
+@(private="package", require_results)
+body_report_parameter_assignment :: proc(walker: ^Body_Walker, symbol_type: semantic.Type_ID, name, target: string, span: source.Span) -> (emitted, ok: bool) {
 	state := walker.state
 	canonical, canonical_error := semantic.type_identity(state.artifact, symbol_type)
 	if canonical_error != .None { state.error = .Artifact_Failure; return false, false }
@@ -3934,7 +3978,7 @@ body_report_parameter_assignment :: proc(walker: ^Body_Walker, symbol_type: sema
 	     .Struct, .Union, .Enum, .Any, .CString, .Typeid, .Multi_Pointer, .Proc,
 	     .Pointer, .Raw_Pointer:
 		shadow := info.kind == .Pointer || info.kind == .Raw_Pointer
-		reported, report_error := semantic.check_assign_parameter(name, span, shadow, walker.scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		reported, report_error := semantic.check_assign_parameter(name, target, span, shadow, walker.scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
 		return reported > 0, body_fold_report(walker, reported, report_error) && check_drain(state, reported)
 	}
 	return false, true

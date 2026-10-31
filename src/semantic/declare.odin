@@ -1981,9 +1981,9 @@ check_constant_type_value :: proc(spelling: string, span: source.Span, messages:
 
 // Reports assignment to a procedure parameter with the selected suggestion.
 @(require_results)
-check_assign_parameter :: proc(name: string, span: source.Span, shadow: bool, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+check_assign_parameter :: proc(name, target: string, span: source.Span, shadow: bool, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
 	state := name_check_state{messages = messages, labels = labels, text = text}
-	message, message_ok := compose_message(&state, "Cannot assign to '", name, "' which is a procedure parameter")
+	message, message_ok := compose_message(&state, "Cannot assign to '", target, "' which is a procedure parameter")
 	note: string
 	note_ok: bool
 	if shadow {

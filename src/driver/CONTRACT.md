@@ -152,6 +152,10 @@ For multi-target assignments, each present usable expanded value checks its
 target, retaining the gating status of its original expression.
 If the first target reports the parameter finding, a count mismatch is
 suppressed and the bound target/value pairs continue ordinary checking.
+For a direct `name.field` selector on a resolved struct parameter, with no
+intervening source trivia, a usable paired value reports the parameter finding
+using the selector in the message and the parameter name in the suggestion.
+Selection through pointers follows ordinary assignment checking.
 For a single direct compound assignment, the parameter finding follows only
 when ordinary compound checking succeeds and the value is usable.
 Each body identifier use resolves a visible `true`, `false`, or `nil` binding before

@@ -186,6 +186,10 @@ containing expanded and ordinary values still need separate pairing evidence.
 Recording each expanded result's source-expression gate gained 154 matches
 without losses in a 192-case mixed-list audit (172 matched), including bad
 values, void calls, conversions, locals, blanks, and count mismatches.
+Direct struct-parameter field assignments gained 32 matches without losses in
+210 probes (158 matched), including aliases, distinct wrappers, pointer bases,
+bad values, multiple targets, and nested controls. Selectors with trivia,
+nested selectors, and compound field assignments remain separate cases.
 
 Focused tests cover signature layouts, missing/recovered children, default and
 variadic rules, newline contexts, explicit body/marker roles, independent region
