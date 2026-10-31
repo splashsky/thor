@@ -341,6 +341,18 @@ check_proc_default_value :: proc(state: ^Check_State, nodes: []syntax.Node, para
 	}
 	default_span := default_node.span
 	default_spelling := default_text
+	if value.operand.constant == 0 && !value.is_nil && !value.operand.known_nil {
+		inner_node, inner_ok := check_at(nodes, composite_inner)
+		if inner_ok && inner_node.kind == .Dereference_Expression {
+			kids: [2]syntax.Node_ID
+			if check_children(nodes, composite_inner, kids[:]) == 2 {
+				operator, operator_ok := check_at(nodes, kids[1])
+				inner_text, inner_text_ok := check_node_text(state, inner_node)
+				if !inner_text_ok {return value, .Drop}
+				if operator_ok && operator.kind == .Operator {default_span, default_spelling = operator.span, inner_text}
+			}
+		}
+	}
 	if composite_inner != default && value.operand.constant == 0 && !value.is_nil {
 		inner_node, inner_ok := check_at(nodes, composite_inner)
 		if inner_ok && (inner_node.kind == .Unary_Expression || inner_node.kind == .Binary_Expression || inner_node.kind == .Call_Expression) {

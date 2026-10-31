@@ -1330,6 +1330,8 @@ expressions continue through their existing path.
 For grouped runtime unary, binary, and call expressions, signature findings
 and void or multi-result call gates use the innermost expression's span and
 spelling; recording still uses the original written default.
+Runtime dereference defaults report at the outermost dereference operator,
+using the innermost ungrouped dereference expression as the spelling.
 The driver checks addressability in the parameter scope and passes it only
 for bare non-parameter names, enabling address suggestions without treating
 parameters or constants as addressable.

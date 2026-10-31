@@ -326,7 +326,9 @@ An aggregate and union audit gained 35 matches without losses in 112 probes
 (52 matched).
 Grouped runtime unary, binary, and call diagnostics now locate the inner
 expression, gaining 97 matches without losses across 613 probes (450 matched).
-Nonconstant dereference spans and normalized trivia remain gaps.
+Runtime dereference default spans now point to the outermost operator, gaining
+20 matches without losses across 387 probes (297 matched). Nested invalid
+dereference recovery and normalized expression trivia remain gaps.
 Grouped unary scalar default findings now use the inner expression, gaining
 14 matches without losses across 581 probes (403 matched). Unary spellings
 containing trivia and grouped binary or runtime expressions still differ from

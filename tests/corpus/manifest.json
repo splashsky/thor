@@ -48723,6 +48723,33 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "2-valued expression found where single value expected"
+    },
+    {
+      "id": "default_runtime_deref_nonconstant_reject",
+      "category": "parameter_rejection",
+      "path": "cases/default_runtime_deref_nonconstant_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Default parameter must be a constant, got p^"
+    },
+    {
+      "id": "default_grouped_runtime_deref_conversion_reject",
+      "category": "parameter_rejection",
+      "path": "cases/default_grouped_runtime_deref_conversion_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot assign value 'p^' of type 'int' to 'bool' in parameter value"
+    },
+    {
+      "id": "default_runtime_nested_deref_nonconstant_reject",
+      "category": "parameter_rejection",
+      "path": "cases/default_runtime_nested_deref_nonconstant_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Default parameter must be a constant, got p^^"
     }
   ]
 }
