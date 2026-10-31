@@ -161,7 +161,7 @@ check_or_operand :: proc(state: ^Check_State, operand: syntax.Node_ID, op: strin
 			if canonical_error == .None && canonical != 0 {
 				if info, info_error := semantic.type_info(state.artifact, canonical); info_error == .None {
 					#partial switch info.kind {
-					case .Boolean, .Pointer, .Multi_Pointer:
+					case .Boolean, .Pointer, .Multi_Pointer, .Raw_Pointer, .CString, .Slice, .Map, .Proc, .Any, .Typeid:
 						return value.operand.type, 0, .Single_Value
 					}
 				} else {
