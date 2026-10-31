@@ -338,6 +338,8 @@ matches without losses across 454 probes (426 matched).
 Nested parenthesized unary and binary operator defaults now normalize spelling;
 the 518-case audit gained 97 matches without losses (487 matched), and the
 bounded two-pass renderer matched the initial prototype on all 518 cases.
+Untyped multi-pointer defaults now use the reference conversion head, gaining
+60 matches without losses across 304 probes (296 matched).
 Grouped unary scalar default findings now use the inner expression, gaining
 14 matches without losses across 581 probes (403 matched). Unary spellings
 containing trivia and grouped binary or runtime expressions still differ from

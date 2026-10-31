@@ -48900,6 +48900,41 @@
       "mode": "check",
       "compile_exit": 0,
       "flags": ["-json-errors"]
+    },
+    {
+      "id": "default_multipointer_one_reject",
+      "category": "parameter_rejection",
+      "path": "cases/default_multipointer_one_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value '1' to '[^]int' from 'untyped integer'"
+    },
+    {
+      "id": "default_multipointer_false_reject",
+      "category": "parameter_rejection",
+      "path": "cases/default_multipointer_false_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value 'false' to '[^]int' from 'untyped bool'"
+    },
+    {
+      "id": "default_distinct_multipointer_true_reject",
+      "category": "parameter_rejection",
+      "path": "cases/default_distinct_multipointer_true_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value 'true' to 'P' from 'untyped bool'"
+    },
+    {
+      "id": "default_multipointer_nil_clean",
+      "category": "parameter_acceptance",
+      "path": "cases/default_multipointer_nil_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-json-errors"]
     }
   ]
 }

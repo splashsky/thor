@@ -144,7 +144,7 @@ check_signature_binding :: proc(artifact: Artifact, binding: Signature_Binding, 
 			emit_default_untyped(state, binding.default_span, binding.default_spelling, spelling, conversion.source, "nil")
 			return .None
 		}
-		if side.type == 0 && side.constant != 0 && goal_takes_untyped_head(artifact, goal) {
+		if side.type == 0 && side.constant != 0 && (goal_takes_untyped_head(artifact, goal) || or_else_nil_hint_goal(artifact, goal)) {
 			suggestion := ""
 			if side.class == .Untyped_Bool && side.text == "false" && is_integer_goal(artifact, goal) {suggestion = "{}"}
 			emit_default_untyped(state, binding.default_span, binding.default_spelling, spelling, conversion.source, suggestion)

@@ -143,6 +143,22 @@ signatures_check_nil_and_aggregate_defaults :: proc(t: ^testing.T) {
 }
 
 @(test)
+signature_untyped_default_names_multi_pointer :: proc(t: ^testing.T) {
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	integer := operator_int(t, artifact, true, 0)
+	pointer, _ := artifact_multi_pointer(artifact, integer)
+	one := operator_const(t, artifact, 0, "1")
+	params := [?]Signature_Binding{{type = pointer, type_spelling = "[^]int", has_default = true, default = {constant = one}, default_spelling = "1"}}
+	diagnostics: sig_case
+	types_out: [1]Type_ID
+	found, err := check_signature(artifact, params[:], nil, sig_description(), context.allocator, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:], types_out[:])
+	testing.expect_value(t, err, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].message, "Cannot convert untyped value '1' to '[^]int' from 'untyped integer'")
+}
+
+@(test)
 signature_runtime_default_checks_conversion_first :: proc(t: ^testing.T) {
 	artifact, _ := create_artifact(context.allocator)
 	defer destroy_artifact(&artifact)

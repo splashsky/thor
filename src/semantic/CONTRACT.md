@@ -987,7 +987,7 @@ multi-pointer, slice, map, or procedure binding adds the `nil` suggestion,
 including through distinct wrappers. Untyped numeric zero toward raw pointers
 suggests `nil`; toward strings and cstrings it suggests the empty string.
 Untyped failures toward aggregate goals
-take the reference head with no `got` tail. Recorded parameter defaults carry
+and multi-pointers take the reference head with no `got` tail. Recorded parameter defaults carry
 the written spelling as pool text alongside the constant for
 candidate signatures. A zero value marks an invalid default
 callers skip silently. Calling conventions are
