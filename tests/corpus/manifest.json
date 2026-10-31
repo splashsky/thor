@@ -47881,6 +47881,51 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Cannot use matrix indexing on constant '1' of type 'untyped integer'"
+    },
+    {
+      "id": "matrix_boolean_base_reject",
+      "category": "index_rejection",
+      "path": "cases/matrix_boolean_base_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot use matrix indexing on constant 'false' of type 'untyped bool'"
+    },
+    {
+      "id": "matrix_named_boolean_base_reject",
+      "category": "index_rejection",
+      "path": "cases/matrix_named_boolean_base_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot use matrix indexing on constant 'B' of type 'bool'"
+    },
+    {
+      "id": "matrix_named_string_base_reject",
+      "category": "index_rejection",
+      "path": "cases/matrix_named_string_base_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot use matrix indexing on constant 'S' of type 'untyped string'"
+    },
+    {
+      "id": "matrix_named_float_base_reject",
+      "category": "index_rejection",
+      "path": "cases/matrix_named_float_base_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot use matrix indexing on constant 'F' of type 'f32'"
+    },
+    {
+      "id": "matrix_boolean_shadow_base_reject",
+      "category": "index_rejection",
+      "path": "cases/matrix_boolean_shadow_base_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot use matrix indexing on 'true' of type 'int'"
     }
   ]
 }

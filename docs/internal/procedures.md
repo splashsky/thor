@@ -263,6 +263,9 @@ without losses in 300 probes (156 matched), including name-shadowing controls.
 Checking direct numeric and string literal matrix bases gained 60 matches
 without losses in 225 probes (85 matched). Rune, boolean, named, grouped, and
 composite constant bases retain distinct representation or spelling gaps.
+Checking identifier-bound boolean, string, and floating constants gained 70
+matches without losses in 195 probes (105 matched); named integers and runes,
+grouped expressions, and composite constants keep their separate obligations.
 
 Focused tests cover signature layouts, missing/recovered children, default and
 variadic rules, newline contexts, explicit body/marker roles, independent region
