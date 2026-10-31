@@ -45611,6 +45611,32 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Cannot convert untyped value '1 == 2' to 'int'"
+    },
+    {
+      "id": "or_else_pair_int_array_runtime_comparison_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_pair_int_array_runtime_comparison_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value 'b == true' to '[2]int'"
+    },
+    {
+      "id": "or_else_pair_distinct_array_runtime_not_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_pair_distinct_array_runtime_not_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value '!b' to 'A'"
+    },
+    {
+      "id": "or_else_pair_bool_array_runtime_comparison_clean",
+      "category": "expressions",
+      "path": "cases/or_else_pair_bool_array_runtime_comparison_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
     }
   ]
 }

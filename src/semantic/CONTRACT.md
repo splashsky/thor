@@ -789,6 +789,7 @@ its variant types in the conversion notes. Numeric zero that cannot resolve a
 variant suggests `nil`, or an empty composite for a no-nil union.
 For an untyped boolean fallback against an integer-element array, including
 nested and distinct arrays, the failed conversion names the scalar element.
+Nonconstant boolean-result fallbacks instead name the complete array type.
 It borrows the artifact, value, target, scratch allocator, and diagnostic buffers;
 note storage lives in scratch until consumed. Invalid operands or exhausted
 buffers return errors, not success.

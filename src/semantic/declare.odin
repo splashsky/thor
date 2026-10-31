@@ -486,6 +486,16 @@ convert_declare_value :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Ty
 		emit_declare_union(state, value.span, value.spelling, spelling, conversion.source, conversion.list_variants, conversion.list_ambiguous, artifact, description, scratch)
 		return false
 	}
+	if site == .Or_Else && side.boolean_result && side.constant == 0 {
+		base, base_ok := unwrap_distinct(artifact, goal)
+		if base_ok {
+			info, info_error := type_info(artifact, base)
+			if info_error == .None && info.kind == .Array {
+				emit_declare_untyped(state, value.span, value.spelling, spelling, "untyped bool")
+				return false
+			}
+		}
+	}
 	if site == .Or_Else && ((side.class == .Untyped_Bool && side.type == 0) || (side.boolean_result && side.constant != 0)) {
 		base, base_ok := unwrap_distinct(artifact, goal)
 		if base_ok {
