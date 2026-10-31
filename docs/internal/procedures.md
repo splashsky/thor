@@ -209,6 +209,8 @@ indices, aliases, distinct arrays, pointer and slice controls, and bad values.
 Rendering the index without bracket trivia gained 48 matches without losses
 in 245 probes (233 matched), including comments, compound operations, and
 pointer, slice, and parenthesized-index controls.
+Parenthesized literal and named indices gained 84 matches without losses in
+330 probes (285 matched), retaining parentheses and omitting trivia.
 
 Focused tests cover signature layouts, missing/recovered children, default and
 variadic rules, newline contexts, explicit body/marker roles, independent region

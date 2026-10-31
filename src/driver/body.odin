@@ -3942,7 +3942,7 @@ body_check_assign :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 	}
 }
 
-// Finds an array-parameter literal or name index and renders it without bracket trivia.
+// Finds an array-parameter literal or name index, preserving groups but omitting trivia.
 @(private="package", require_results)
 body_direct_parameter_array_index :: proc(walker: ^Body_Walker, nodes: []syntax.Node, id: syntax.Node_ID) -> string {
 	state := walker.state
@@ -3954,7 +3954,16 @@ body_direct_parameter_array_index :: proc(walker: ^Body_Walker, nodes: []syntax.
 	if !base_ok || base.kind != .Identifier_Expression { return "" }
 	indexes: [1]syntax.Node_ID
 	if check_children(nodes, kids[1], indexes[:]) != 1 { return "" }
-	index, index_ok := check_at(nodes, indexes[0])
+	index_id := indexes[0]
+	groups := 0
+	index, index_ok := check_at(nodes, index_id)
+	for index_ok && index.kind == .Parenthesized_Expression && groups < 32 {
+		child: [1]syntax.Node_ID
+		if check_children(nodes, index_id, child[:]) != 1 { return "" }
+		index_id = child[0]
+		index, index_ok = check_at(nodes, index_id)
+		groups += 1
+	}
 	if !index_ok || (index.kind != .Literal_Expression && index.kind != .Identifier_Expression) { return "" }
 	name, name_ok := check_node_text(state, base)
 	index_text, index_text_ok := check_node_text(state, index)
@@ -3973,11 +3982,15 @@ body_direct_parameter_array_index :: proc(walker: ^Body_Walker, nodes: []syntax.
 		info, info_error := semantic.type_info(state.artifact, canonical)
 		if info_error != .None { state.error = .Artifact_Failure; return "" }
 		if info.kind == .Array {
-			rendered := make([]u8, len(name) + len(index_text) + 2, walker.scratch)
+			rendered := make([]u8, len(name) + len(index_text) + 2 + 2 * groups, walker.scratch)
 			if rendered == nil { state.error = .Capacity; return "" }
 			copy(rendered, name)
 			rendered[len(name)] = '['
-			copy(rendered[len(name)+1:], index_text)
+			at := len(name) + 1
+			for _ in 0..<groups { rendered[at] = '('; at += 1 }
+			copy(rendered[at:], index_text)
+			at += len(index_text)
+			for _ in 0..<groups { rendered[at] = ')'; at += 1 }
 			rendered[len(rendered)-1] = ']'
 			return string(rendered)
 		}
