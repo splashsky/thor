@@ -197,6 +197,8 @@ Parenthesized type-name spellings omit trivia while the diagnostic span retains
 the complete original expression.
 For a constant initializer that is a bare or parenthesized type name, the
 resolved type is rendered and its type-value finding is reported at that name.
+When a constant initializer is a pointer to a resolvable bare or parenthesized
+type name, its resolved pointer type is reported at the pointer expression.
 A procedure value used as its own signature
 type reports the value-used-as-type finding at the name, including through
 supported pointer and slice wrappers. A bare self type also retains a

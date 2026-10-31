@@ -4094,6 +4094,20 @@ check_one :: proc(state: ^Check_State, index: int) -> Check_Step {
 							if !check_reported(state, found, err) { return .Skipped }
 						}
 					}
+				} else if is_const && value.poisoned && len(value.invalid_text) > 0 {
+					inner := offset_strip_parens(state, value_root)
+					node, node_ok := check_at(state.active, inner)
+					kids: [2]syntax.Node_ID
+					if node_ok && node.kind == .Pointer_Type && check_children(state.active, inner, kids[:]) == 2 && signature_bare_type_name(state.active, kids[1]) != 0 {
+						resolved_value, value_resolve_error := resolve_type(state.artifact, state.scope, state.snapshot, state.active, inner, state.description, decl_scratch, &state.matrix_dims)
+						if value_resolve_error == .None && resolved_value.pattern != 0 && resolved_value.spec == 0 {
+							rendered, rendered_ok := semantic.render_deref_type(state.artifact, resolved_value.pattern, state.description, decl_scratch)
+							if rendered_ok {
+								found, err := semantic.check_constant_type_value(rendered, node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+								if !check_reported(state, found, err) { return .Skipped }
+							}
+						}
+					}
 				}
 			}
 			return .Checked

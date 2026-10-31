@@ -91,9 +91,11 @@ File and local annotations also report visible value names as types. File
 initializers with unresolved annotations now evaluate without a
 conversion goal. Direct type-valued variable initializers also report the
 ambiguous expression finding; parenthesized type names now render without
-comments and whitespace. Non-name type-valued constants,
-global calls, and composite conversions still differ from the reference. Bare and parenthesized type names
-in constant initializers now report their resolved type at the name.
+comments and whitespace. Bare and parenthesized type names in constant
+initializers report their resolved type at the name. Pointer types with a
+resolvable type-name element report their resolved pointer type at the pointer
+expression. Other type-valued constants, global calls, and composite conversions
+still differ from the reference.
 The 216-case shadowing audit now matches 192 cases, with 24 additional gains
 and no losses.
 An invalid-annotation initializer audit gained 84 exact matches without losses
@@ -106,6 +108,8 @@ An audit of parenthesized type names with comments and spacing matched all 192
 cases, gaining 128 without losses.
 Multiline JSON positions matched the reference in 180/180 probes after the
 renderer changed its end-column calculation; none of those probes matched before.
+An invalid-annotation pointer initializer audit matched 72/240 cases, gaining
+72 matches without losses. Unresolved and nested pointer operands remain gaps.
 
 Focused tests cover signature layouts, missing/recovered children, default and
 variadic rules, newline contexts, explicit body/marker roles, independent region
