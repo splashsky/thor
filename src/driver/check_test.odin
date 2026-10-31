@@ -76,12 +76,14 @@ clean_declarations_check_without_findings :: proc(t: ^testing.T) {
 }
 
 @(test)
-dynamic_missing_recovery_requires_reported_element :: proc(t: ^testing.T) {
+dynamic_missing_recovery_checks_body :: proc(t: ^testing.T) {
 	c: check_case
-	result, ok := check_source(t, &c, "package main\nf :: proc(#any_int x: [dynamic]struct {x: Missing}) { _ = bad }\nmain :: proc() {}\n")
+	result, ok := check_source(t, &c, "package main\nf :: proc(x: [dynamic]Missing) { _ = bad }\nmain :: proc() {}\n")
 	if !ok { return }
 	testing.expect_value(t, result.error, Check_Error.None)
-	testing.expect_value(t, result.diagnostics, 0)
+	testing.expect_value(t, result.diagnostics, 2)
+	testing.expect_value(t, c.messages[0].message, "Undeclared name: Missing")
+	testing.expect_value(t, c.messages[1].message, "Undeclared name: bad")
 }
 
 @(test)
