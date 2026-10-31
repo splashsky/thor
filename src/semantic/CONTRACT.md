@@ -975,7 +975,9 @@ false unless addressability was established. Otherwise compatible distinct types
 suggest an explicit cast. Compound defaults must be constant, nil converts
 toward the binding, and every default converts toward its binding type with the shared
 conversion rules, inferring the type when the binding leaves it
-out. Untyped numeric zero toward a boolean binding adds the `false`
+out. A nonconstant compound reports a conversion mismatch before its
+constant requirement when conversion fails; otherwise it reports the constant
+requirement. Untyped numeric zero toward a boolean binding adds the `false`
 suggestion to its conversion diagnostic. An untyped constant false toward
 an integer binding adds the empty-literal suggestion. Failed constant boolean
 conversion to an integer array reports the leaf integer type without that

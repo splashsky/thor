@@ -320,6 +320,11 @@ names located at their inner span, gained 50 matches without losses across
 losses across 84 probes (84 matched). Address-of suggestions for proven
 addressable bare non-parameter defaults gained 5 matches without losses in
 435 probes (428 matched).
+Runtime compound-default conversion errors now precede the nonconstant
+requirement, gaining 25 matches without losses across 445 probes (292 matched).
+An aggregate and union audit gained 35 matches without losses in 112 probes
+(52 matched).
+Grouped runtime expression spans and nonconstant dereference spans remain gaps.
 Grouped unary scalar default findings now use the inner expression, gaining
 14 matches without losses across 581 probes (403 matched). Unary spellings
 containing trivia and grouped binary or runtime expressions still differ from

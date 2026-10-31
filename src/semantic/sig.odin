@@ -90,10 +90,6 @@ check_signature_binding :: proc(artifact: Artifact, binding: Signature_Binding, 
 		goal = inferred
 	}
 	type_out[0] = goal
-	if !binding.default_bare && !binding.default_nil && !binding.default.known_nil && side.constant == 0 {
-		emit_default_const(state, binding.default_span, binding.default_spelling)
-		return .None
-	}
 	data, data_error := artifact_data(artifact)
 	if data_error != .None {
 		return data_error
@@ -124,12 +120,18 @@ check_signature_binding :: proc(artifact: Artifact, binding: Signature_Binding, 
 	case .Fits:
 		if binding.default_bare && binding.default_bare_param {
 			emit_default_param(state, binding.default_span)
+		} else if !binding.default_bare && !binding.default_nil && !binding.default.known_nil && side.constant == 0 {
+			emit_default_const(state, binding.default_span, binding.default_spelling)
 		}
 		return .None
 	case .Truncates:
 		emit_default_truncated(state, binding.default_span, binding.default_spelling, spelling, conversion.shown)
 		return .None
 	case .Convert:
+		if side.boolean_result && side.constant == 0 {
+			emit_default_untyped(state, binding.default_span, binding.default_spelling, spelling, "untyped bool", "")
+			return .None
+		}
 		if goal_is_enum(artifact, goal) {
 			emit_default_enum(state, binding.default_span, binding.default_spelling, spelling, conversion.source)
 			return .None
