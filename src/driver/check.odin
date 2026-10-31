@@ -2169,10 +2169,13 @@ check_invalid_pointer_literal :: proc(state: ^Check_State, root: syntax.Node_ID,
 	literal_node, leaf_ok := check_at(state.active, leaf)
 	if !leaf_ok || literal_node.kind != .Literal_Expression || depth < 1 { return false }
 	text, text_ok := check_node_text(state, literal_node)
-	if !text_ok || len(text) == 0 || len(text) > 18 { return false }
+	if !text_ok || len(text) == 0 { return false }
 	if int(literal_node.tokens.start) >= len(state.tokens) { return false }
 	#partial switch state.tokens[int(literal_node.tokens.start)].kind {
-	case .Integer, .Float, .String, .Raw_String, .Rune:
+	case .Integer, .String, .Raw_String, .Rune:
+		if len(text) > 128 { return false }
+	case .Float:
+		if len(text) > 18 { return false }
 	case: return false
 	}
 	value := check_eval(state, leaf, scratch)
