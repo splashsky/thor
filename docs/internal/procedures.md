@@ -86,12 +86,16 @@ with 24 gains and no losses. Failed type aliases and some invalid result-type
 follow-on diagnostics remain distinct recovery gaps.
 File and local annotations also report visible value names as types. File
 initializers with unresolved annotations now evaluate without a
-conversion goal. Some type-valued, global-call, and composite-conversion
-recovery still differs from the reference.
+conversion goal. Direct type-valued variable initializers also report the
+ambiguous expression finding; comments and whitespace inside parenthesized
+spellings, type-valued constants, global calls, and composite conversions
+still differ from the reference.
 The 216-case shadowing audit now matches 192 cases, with 24 additional gains
 and no losses.
 An invalid-annotation initializer audit gained 84 exact matches without losses
 across 168 cases, with 102 matches overall.
+For type-valued initializers, a 192-case audit gained 48 matches without
+losses, for 96 matches overall.
 
 Focused tests cover signature layouts, missing/recovered children, default and
 variadic rules, newline contexts, explicit body/marker roles, independent region

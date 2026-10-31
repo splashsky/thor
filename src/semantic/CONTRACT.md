@@ -4,6 +4,11 @@
 
 Zero IDs are invalid. IDs are scoped to the semantic artifact and must not be compared across sessions. Type identity is semantic, not a pointer/address or host layout. The artifact owns symbol/type storage. Its published values are immutable. Static errors emit diagnostics and prevent lowering of erroneous expressions. Constant evaluation must reproduce reference behavior and target widths.
 
+`check_ambiguous_type_value` reports a type expression used where its value
+interpretation is ambiguous. It borrows the spelling and caller diagnostic
+buffers for the call, copies its message into those buffers, retains and
+allocates nothing, and reports buffer exhaustion through the ordinary error.
+
 Reachability and dead-code elimination are default, first-class compiler capabilities. Semantic artifacts must expose stable symbol dependencies, root reasons, conditional dependencies, and address escapes while preserving the reference's checking and compile-time evaluation rules.
 
 One checked package owns one `Artifact`: an opaque handle over

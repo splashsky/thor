@@ -1961,6 +1961,14 @@ emit_compound_type_value :: proc(state: ^name_check_state, span: source.Span, sp
 	append_message(state, diagnostic.Message{"SEM016", .Error, span, message, nil, nil, "Use a value instead of a type."})
 }
 
+// Reports a type used as an expression where its interpretation is ambiguous.
+@(require_results)
+check_ambiguous_type_value :: proc(spelling: string, span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	emit_compound_type_value(&state, span, spelling)
+	return drained(&state)
+}
+
 @(private="package")
 emit_immutable :: proc(state: ^name_check_state, span: source.Span, name: string) {
 	message, message_ok := compose_message(state, "Cannot assign to '", name, "'")

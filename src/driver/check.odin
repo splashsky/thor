@@ -4051,6 +4051,10 @@ check_one :: proc(state: ^Check_State, index: int) -> Check_Step {
 				value := check_eval(state, value_root, decl_scratch)
 				if state.error != .None || !value.ok { return .Skipped }
 				if value.deferred { return .Deferred }
+				if !is_const && value.is_type && !value.poisoned {
+					found, err := semantic.check_ambiguous_type_value(value.spelling, decl.value_span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+					if !check_reported(state, found, err) { return .Skipped }
+				}
 			}
 			return .Checked
 		}
