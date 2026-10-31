@@ -143,6 +143,28 @@ signatures_check_nil_and_aggregate_defaults :: proc(t: ^testing.T) {
 }
 
 @(test)
+signature_invalid_parameter_default_reports_operand :: proc(t: ^testing.T) {
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	diagnostics: sig_case
+	found, err := check_invalid_parameter_default(artifact, {}, true, {}, "nil", sig_description(), context.allocator, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, err, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].message, "Cannot assign value 'nil' of type 'untyped nil' to 'invalid type' in parameter value")
+	one := operator_const(t, artifact, 0, "1")
+	integer_diagnostics: sig_case
+	integer_found, integer_err := check_invalid_parameter_default(artifact, {constant = one}, false, {}, "1", sig_description(), context.allocator, integer_diagnostics.messages[:], integer_diagnostics.labels[:], integer_diagnostics.text[:])
+	testing.expect_value(t, integer_err, Error.None)
+	testing.expect_value(t, integer_found, 1)
+	testing.expect_value(t, integer_diagnostics.messages[0].message, "Cannot assign value '1' of type 'untyped integer' to 'invalid type' in parameter value")
+	empty: Artifact
+	bad: sig_case
+	bad_found, bad_error := check_invalid_parameter_default(empty, {}, true, {}, "nil", sig_description(), context.allocator, bad.messages[:], bad.labels[:], bad.text[:])
+	testing.expect_value(t, bad_error, Error.Invalid_Artifact)
+	testing.expect_value(t, bad_found, 0)
+}
+
+@(test)
 signature_nil_inference_reports_capture_note :: proc(t: ^testing.T) {
 	diagnostics: sig_case
 	found, err := check_parameter_nil_inference({}, true, context.allocator, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])

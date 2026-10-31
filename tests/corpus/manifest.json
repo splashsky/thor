@@ -49315,6 +49315,51 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "'context' is not a type"
+    },
+    {
+      "id": "proctype_invalid_default_nil_reject",
+      "category": "parameter_rejection",
+      "path": "cases/proctype_invalid_default_nil_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot assign value 'nil' of type 'untyped nil' to 'invalid type' in parameter value"
+    },
+    {
+      "id": "proctype_invalid_default_bool_reject",
+      "category": "parameter_rejection",
+      "path": "cases/proctype_invalid_default_bool_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot assign value 'false' of type 'untyped bool' to 'invalid type' in parameter value"
+    },
+    {
+      "id": "proctype_invalid_default_integer_reject",
+      "category": "parameter_rejection",
+      "path": "cases/proctype_invalid_default_integer_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot assign value '123' of type 'untyped integer' to 'invalid type' in parameter value"
+    },
+    {
+      "id": "proctype_invalid_default_pointer_reject",
+      "category": "parameter_rejection",
+      "path": "cases/proctype_invalid_default_pointer_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Undeclared name: Missing"
+    },
+    {
+      "id": "proctype_invalid_default_two_reject",
+      "category": "parameter_rejection",
+      "path": "cases/proctype_invalid_default_two_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot assign value 'false' of type 'untyped bool' to 'invalid type' in parameter value"
     }
   ]
 }

@@ -275,6 +275,10 @@ each independently resolvable parameter. A named dependency still awaiting
 resolution defers; a recursive reference to the declaration keeps its existing
 path. For the implicit context name, the enclosing procedure type's convention
 chooses the context-specific finding.
+For a parameter whose entire type is an unresolved bare name, directly written
+nil, boolean, or decimal integer defaults are evaluated in file scope and, when
+valid, report their assignment to the invalid type at the ungrouped value span.
+Pointer and other composite type failures do not use that invalid-type rule.
 A resolved value used as a file or local declaration annotation reports the
 same finding at the type name. A file initializer with an unresolved annotation
 still evaluates without a conversion goal, retaining independent

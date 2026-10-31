@@ -62,6 +62,22 @@ check_signature :: proc(artifact: Artifact, params: []Signature_Binding, results
 	return drained(&state)
 }
 
+// Reports a value assigned to a parameter whose type is already invalid.
+@(require_results)
+check_invalid_parameter_default :: proc(artifact: Artifact, value: Operand, untyped_nil: bool, span: source.Span, spelling: string, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	_, artifact_error := artifact_data(artifact)
+	if artifact_error != .None {return 0, artifact_error}
+	side := Side{class = .Untyped_Nil}
+	if !untyped_nil {
+		classified, err := classify(artifact, value, description)
+		if err != .None {return 0, err}
+		side = classified
+	}
+	emit_default_assign(&state, span, spelling, assign_source_name(artifact, side, description, scratch), "invalid type", "", scratch)
+	return drained(&state)
+}
+
 // Checks one binding's default, answering its resolved type. Errors
 // reading the artifact abort the signature; anything else reports and
 // continues with the next binding.

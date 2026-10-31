@@ -1155,6 +1155,11 @@ artifact. `check_parameter_nil_inference` reports an untyped nil default at its
 caller-supplied declaration span and adds the no-capture note when requested.
 It borrows its inputs for the call, uses caller scratch for note storage, and
 returns allocation failure without publishing a partial finding.
+`check_invalid_parameter_default` reports assignment of a supplied operand or
+untyped nil to an already-invalid parameter type at the supplied span, using
+its supplied spelling and target description. The artifact and spelling are
+borrowed for the call; diagnostic buffers and scratch obey the signature
+checking lifetime. Invalid handles and exhausted buffers return ordinary errors.
 
 `Operand.known_nil` identifies a typed nil result without asserting it is a
 compile-time constant. `artifact_param_default_nil` records an explicit typed

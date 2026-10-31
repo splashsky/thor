@@ -4083,6 +4083,8 @@ check_type_alias :: proc(state: ^Check_State, index: int, root: syntax.Node_ID, 
 					if part.missing_name == "context" {
 						if !recovery_report_missing(state, state.active, root, part) {return true, .Skipped}
 					} else if !check_proc_report_undeclared(state, state.scope, part.missing_name, part.missing_span) {return true, .Skipped}
+					if check_invalid_proctype_default(state, info.params[i], part, scratch) {return true, .Deferred}
+					if state.error != .None {return true, .Skipped}
 				}
 			}
 			return true, .Checked
@@ -4136,6 +4138,36 @@ check_type_alias :: proc(state: ^Check_State, index: int, root: syntax.Node_ID, 
 		}
 	}
 	return true, .Checked
+}
+
+// Checks simple defaults only when the entire parameter type is invalid.
+@(private="package")
+check_invalid_proctype_default :: proc(state: ^Check_State, parameter: Sig_Param, missing: Resolve_Result, scratch: mem.Allocator) -> bool {
+	if parameter.default == 0 {return false}
+	type_id := signature_bare_type_name(state.active, parameter.types)
+	type_node, type_ok := check_at(state.active, type_id)
+	if !type_ok || type_node.span != missing.missing_span {return false}
+	default_id := offset_strip_parens(state, parameter.default)
+	default_node, default_ok := check_at(state.active, default_id)
+	if !default_ok {return false}
+	spelling, spelling_ok := check_node_text(state, default_node)
+	if !spelling_ok || len(spelling) == 0 {return false}
+	if default_node.kind == .Identifier_Expression {
+		if spelling != "nil" && spelling != "true" && spelling != "false" {return false}
+	} else if default_node.kind == .Literal_Expression {
+		for i in 0..<len(spelling) {if spelling[i] < '0' || spelling[i] > '9' {return false}}
+	} else {return false}
+	value := check_eval(state, default_id, scratch)
+	if value.deferred {return true}
+	if state.error != .None || !value.ok || value.poisoned || value.is_type {return false}
+	found, err := semantic.check_invalid_parameter_default(state.artifact, value.operand, value.is_nil, default_node.span, spelling, state.description, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	if err != .None { _ = check_reported(state, found, err); return false }
+	for i in 0..<state.msg_used {
+		message := state.messages[i]
+		if found > 0 && message.code == state.wire_messages[0].code && message.primary == default_node.span && message.message == state.wire_messages[0].message {return false}
+	}
+	_ = check_reported(state, found, err)
+	return false
 }
 
 // Checks one collected declaration: resolves an explicit type,
