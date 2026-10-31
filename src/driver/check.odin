@@ -107,6 +107,21 @@ Check_Decl :: struct {
 	foreign_body: source.Span,
 }
 
+// Proves that no other identifier token spells this declaration's name.
+// Conservatively counts shadowed names and unrelated selectors as uses.
+@(private="package")
+check_decl_name_unreferenced :: proc(state: ^Check_State, decl: Check_Decl) -> bool {
+	if decl.name == "" || decl.name == "_" {return false}
+	view, err := source.view(state.snapshot)
+	if err != .None {return false}
+	for token in state.tokens {
+		if token.kind != .Identifier || token.span == decl.name_span {continue}
+		if token.span.start > token.span.end || token.span.end > u64(len(view.text)) {return false}
+		if view.text[token.span.start:token.span.end] == decl.name {return false}
+	}
+	return true
+}
+
 // One evaluated initializer: the operand with driver-rendered source
 // spelling and folded constant. Deferred values name a declared but
 // not yet typed symbol and retry on a later pass; poisoned values
@@ -4493,7 +4508,8 @@ check_one :: proc(state: ^Check_State, index: int) -> Check_Step {
 			return .Skipped
 		}
 		if check_pending_map_key(state, state.scope, state.nodes[:parsed.node_count], parsed.type_node, decl.name, decl_scratch, 0) { return .Deferred }
-		if decl.form == .Zero { _ = check_array_annotation_zero(state, state.nodes[:parsed.node_count], parsed.type_node, decl_scratch) }
+		zero_array := false
+		if decl.form == .Zero { zero_array = check_array_annotation_zero(state, state.nodes[:parsed.node_count], parsed.type_node, decl_scratch) }
 		zero_divisor := check_pointer_annotation_zero(state, state.nodes[:parsed.node_count], parsed.type_node, decl_scratch)
 		if state.error != .None {return .Skipped}
 		check_type_conventions(state, state.nodes[:parsed.node_count], parsed.type_node)
@@ -4586,6 +4602,7 @@ check_one :: proc(state: ^Check_State, index: int) -> Check_Step {
 			return .Checked
 		}
 		if resolve_error != .None || resolved.spec != 0 {
+			if resolve_error == .Unsupported_Shape && zero_array && check_decl_name_unreferenced(state, decl) {return .Checked}
 			if resolve_error == .Unsupported_Shape && zero_divisor {
 				if decl.form == .Zero {return .Checked}
 				if decl.form == .Typed {

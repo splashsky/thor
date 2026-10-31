@@ -1419,6 +1419,10 @@ File-scope zero-form annotations and direct array aliases check the same
 bounded divisor in a fixed-array length when the element is the unshadowed
 name `int` or `bool`. Other elements and initialized declarations retain their
 existing handling; repeated visits report the divisor once.
+A diagnosed zero-form fixed-array declaration concludes without assigning a
+type only when no other identifier token in the file spells its name. This
+conservative proof counts shadowed names and selectors as uses; uses continue
+to take the existing incomplete-package path.
 For a file-scope zero-form declaration with such a diagnosed unsupported
 annotation, the declaration concludes without assigning a type to its symbol.
 The same applies to a variable initialized with unshadowed, possibly grouped

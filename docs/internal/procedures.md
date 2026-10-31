@@ -427,8 +427,13 @@ outside this path, and file-level struct cases remain guarded in package mode.
 Fixed-array bounds with unshadowed `int` or `bool` elements now report bounded
 zero divisors in zero-form file declarations and direct aliases. A 210-case
 file-mode audit gained 56 exact matches without losses or new partial findings
-(86 matched). Package mode remains guarded; initialized declarations, other
-element types, procedure signatures, and local annotations remain incomplete.
+(86 matched). Initialized declarations, other element types, procedure
+signatures, and local annotations remain incomplete.
+Unused diagnosed zero-form arrays now conclude in package mode after a
+conservative identifier-token proof. A 471-case package audit gained 84
+matches without losses or new partial findings (84 matched). References to the
+invalid name remain guarded, including assignments whose compound literals
+would otherwise produce an extraneous diagnostic.
 Independent signature parts and local annotations now use the same
 literal check; a 182-case file-mode audit gained 39 matches without losses
 (137 matched). Recovery of unrelated errors after an invalid parameter remains

@@ -1,0 +1,34 @@
+package driver
+
+import "core:testing"
+
+@(test)
+array_bound_recovery_requires_unreferenced_name :: proc(t: ^testing.T) {
+	cases := [?]struct {text: string, unreferenced: bool}{
+		{"package main\nx: [1/0]int\nmain :: proc() {}\n", true},
+		{"package main\nx: [1/0]int\nmain :: proc() {x = {}}\n", false},
+		{"package main\nx: [1/0]int\nmain :: proc() {_ = x}\n", false},
+		{"package main\nx: [1/0]int\nmain :: proc() {x := 1; _ = x}\n", false},
+		{"package main\nx: [1/0]int\nmain :: proc() {_ = p.x}\n", false},
+		{"package main\nx: [1/0]int // x\nmain :: proc() {_ = \"x\"}\n", true},
+	}
+	for item in cases {
+		c: Package_Case
+		if package_add_file(t, &c, "pkg/main.odin", item.text) {
+			file := c.files[0]
+			state := Check_State{snapshot = file.snapshot, tokens = file.tokens}
+			decl := Check_Decl{name = "x"}
+			found := false
+			for token in file.tokens {
+				if token.kind == .Identifier && token.span.start == 13 {
+					decl.name_span = token.span
+					found = true
+					break
+				}
+			}
+			testing.expect(t, found, item.text)
+			if found {testing.expect(t, check_decl_name_unreferenced(&state, decl) == item.unreferenced, item.text)}
+		}
+		package_destroy_case(&c)
+	}
+}
