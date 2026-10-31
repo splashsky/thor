@@ -57,6 +57,8 @@ types and `#no_capture` findings on bare self types. Direct dynamic-array
 parameters also recover self-type findings through the signature walker.
 A 112-case follow-up across prefixes, self-type wrappers, parameter names, and
 result forms improved by 23 exact matches with no lost matches (91 total).
+A subsequent result-shadowing correction matched all 112, improving the
+remaining 21 cases without lost matches.
 A 96-case dynamic-array audit improved by 48 matches with no lost matches,
 matching all 96 combinations tested.
 

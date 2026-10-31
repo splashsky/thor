@@ -643,6 +643,18 @@ check_proc_type :: proc(state: ^Check_State, self: string, scope: semantic.Scope
 			return 0, false
 		}
 	}
+	self_stubbed_bare := false
+	for i in 0..<info.param_count {
+		if patterns[i] != 0 { continue }
+		bare := signature_bare_type_name(nodes, info.params[i].types)
+		bare_node, bare_ok := check_at(nodes, bare)
+		if !bare_ok { continue }
+		bare_name, name_ok := check_node_text(state, bare_node)
+		if !name_ok || bare_name != self { continue }
+		for j in 0..<info.params[i].name_count {
+			if info.params[i].names[j].text == self { self_stubbed_bare = true }
+		}
+	}
 	if info.result_count == 1 {
 		if info.result.types == 0 {
 			return 0, false
@@ -653,7 +665,7 @@ check_proc_type :: proc(state: ^Check_State, self: string, scope: semantic.Scope
 			return 0, false
 		}
 		if resolve_error == .Undeclared_Name {
-			if !check_proc_report_signature_type(state, params_scope, self, resolved.missing_name, resolved.missing_span) {
+			if !check_proc_report_signature_type(state, params_scope, self, resolved.missing_name, resolved.missing_span, self_stubbed_bare) {
 				return 0, false
 			}
 			resolved.pattern = 0
@@ -707,7 +719,7 @@ check_proc_type :: proc(state: ^Check_State, self: string, scope: semantic.Scope
 				return 0, false
 			}
 			if resolve_error == .Undeclared_Name {
-				if !check_proc_report_signature_type(state, params_scope, self, resolved.missing_name, resolved.missing_span) {
+				if !check_proc_report_signature_type(state, params_scope, self, resolved.missing_name, resolved.missing_span, self_stubbed_bare) {
 					return 0, false
 				}
 				resolved.pattern = 0
@@ -772,14 +784,14 @@ check_proc_type :: proc(state: ^Check_State, self: string, scope: semantic.Scope
 
 // A procedure value cannot serve as its own signature type.
 @(private="package", require_results)
-check_proc_report_signature_type :: proc(state: ^Check_State, scope: semantic.Scope_ID, self, name: string, span: source.Span) -> bool {
+check_proc_report_signature_type :: proc(state: ^Check_State, scope: semantic.Scope_ID, self, name: string, span: source.Span, self_stubbed_bare := false) -> bool {
 	if self == "" || name != self { return check_proc_report_undeclared(state, scope, name, span) }
 	for i in 0..<state.msg_used {
 		if state.messages[i].code == "SEM025" && state.messages[i].primary == span { return true }
 	}
 	symbol, lookup_error := semantic.lookup_name(state.artifact, scope, name)
 	if lookup_error != .None && lookup_error != .Unresolved { state.error = .Artifact_Failure; return false }
-	if symbol != 0 && state.stubbed != nil {
+	if self_stubbed_bare && symbol != 0 && state.stubbed != nil {
 		if _, marked := state.stubbed[symbol]; marked {
 			found, err := semantic.check_failed_type_name(name, span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
 			return check_reported(state, found, err)

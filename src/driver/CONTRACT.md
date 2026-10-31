@@ -186,7 +186,9 @@ type reports the value-used-as-type finding at the name, including through
 supported pointer and slice wrappers. A bare self type also retains a
 `#no_capture` finding, and `#any_int` on renderable self-containing parameter
 types retains its invalid-type finding, including direct dynamic arrays whose
-element names the enclosing procedure. Nested procedure literals walk through the same entry with a
+element names the enclosing procedure. A result type shadowed by a failed bare
+self-typed parameter reports the failed-type shape, while a parameter whose
+composite type contains self retains the value-used-as-type shape. Nested procedure literals walk through the same entry with a
 boundary walker parented to the enclosing body scope: labels, loops,
 results, and declarations start empty so branches and returns bind
 inside; lookup past the nested members scope hides outer variables
