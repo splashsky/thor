@@ -352,12 +352,22 @@ check_or_else :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node_ID
 		if type_error != .None || canonical == 0 {return {ok = false}}
 		info, info_error := semantic.type_info(state.artifact, canonical)
 		if info_error != .None {return {ok = false}}
+		is_distinct := false
+		for info.kind == .Distinct {
+			is_distinct = true
+			canonical, type_error = semantic.type_identity(state.artifact, info.elem_a)
+			if type_error != .None || canonical == 0 {return {ok = false}}
+			info, info_error = semantic.type_info(state.artifact, canonical)
+			if info_error != .None {return {ok = false}}
+		}
 		invalid := false
 		#partial switch info.kind {
 		case .Integer, .Float, .Boolean, .String, .Pointer, .Multi_Pointer,
 		     .Raw_Pointer, .CString, .Slice, .Map, .Array, .Struct, .Union,
 		     .Any, .Typeid, .Proc:
 			invalid = true
+		case .Bit_Set:
+			invalid = is_distinct
 		}
 		if invalid {
 			parts: [2]syntax.Node_ID

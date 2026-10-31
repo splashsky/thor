@@ -45145,6 +45145,23 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Invalid type 'any' for implicit selector expression '.Missing'"
+    },
+    {
+      "id": "or_else_pair_implicit_distinct_int_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_pair_implicit_distinct_int_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid type 'D' for implicit selector expression '.Missing'"
+    },
+    {
+      "id": "or_else_pair_implicit_distinct_enum_clean",
+      "category": "expressions",
+      "path": "cases/or_else_pair_implicit_distinct_enum_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
     }
   ]
 }
