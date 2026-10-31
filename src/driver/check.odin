@@ -4044,16 +4044,7 @@ check_one :: proc(state: ^Check_State, index: int) -> Check_Step {
 				}
 				return .Checked
 			}
-			_, use_diagnostics, use_error := semantic.check_use(state.artifact, state.scope, resolved.missing_name, resolved.missing_span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
-			if use_error == .Exhausted {
-				state.error = .Capacity
-				return .Skipped
-			}
-			if use_error != .None {
-				state.error = .Artifact_Failure
-				return .Skipped
-			}
-			if !check_drain(state, use_diagnostics) {
+			if !check_proc_report_undeclared(state, state.scope, resolved.missing_name, resolved.missing_span) {
 				return .Skipped
 			}
 			return .Checked

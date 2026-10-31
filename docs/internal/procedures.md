@@ -76,6 +76,11 @@ self-referential type-declaration recovery.
 Reporting resolved values as signature types raised the same audit to 168/216,
 with 24 gains and no losses. Failed type aliases and some invalid result-type
 follow-on diagnostics remain distinct recovery gaps.
+File and local annotations also report visible value names as types. A file
+initializer with an invalid annotation can still omit its own independent
+findings; local initializers continue checking through their body walk.
+The 216-case shadowing audit now matches 192 cases, with 24 additional gains
+and no losses.
 
 Focused tests cover signature layouts, missing/recovered children, default and
 variadic rules, newline contexts, explicit body/marker roles, independent region

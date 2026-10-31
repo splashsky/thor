@@ -46130,6 +46130,33 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "'int' used as a type when not a type"
+    },
+    {
+      "id": "decl_forward_value_type_reject",
+      "category": "type_rejection",
+      "path": "cases/decl_forward_value_type_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'T' used as a type when not a type"
+    },
+    {
+      "id": "decl_builtin_shadow_value_type_reject",
+      "category": "type_rejection",
+      "path": "cases/decl_builtin_shadow_value_type_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'int' used as a type when not a type"
+    },
+    {
+      "id": "local_builtin_shadow_value_type_reject",
+      "category": "type_rejection",
+      "path": "cases/local_builtin_shadow_value_type_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'int' used as a type when not a type"
     }
   ]
 }
