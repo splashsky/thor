@@ -234,6 +234,9 @@ alone did not preserve the nil finding alongside a poisoned sibling bound.
 Continuing after poisoned bounds with zero recovery gained 44 matches without
 losses in 182 probes (90 matched), including two poisoned bounds, mixed nil
 and boolean bounds, ordering checks, and invalid-base controls.
+Checking type-valued slice bounds gained 86 matches without losses in 182
+probes (146 matched), including aliases, nil and poisoned siblings, order
+recovery, and invalid-base controls.
 
 Focused tests cover signature layouts, missing/recovered children, default and
 variadic rules, newline contexts, explicit body/marker roles, independent region

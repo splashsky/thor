@@ -539,6 +539,9 @@ the indexed element type after conversion failure.
 `check_slice` accepts explicit `low_is_nil` and `high_is_nil` flags for
 untyped `nil` bounds; each flagged bound reports conversion to `int`, and
 the corresponding operand is ignored. Absent bounds remain distinct from nil.
+Its `low_is_type` and `high_is_type` flags report ambiguous type-as-value use
+for a sliceable base and use zero for subsequent bounds-order recovery; flagged
+operands are ignored. Invalid slice bases retain their own diagnostic instead.
 
 Casts convert values into a resolved target type with constant
 representability enforced: integers check range, floats round once

@@ -166,6 +166,8 @@ absent bounds remain absent and semantic checking reports their conversions.
 For a poisoned slice bound, evaluation retains its existing finding, substitutes
 a zero bound for recovery, and continues checking the other bound and slice.
 The resulting expression remains poisoned even if slice checking succeeds.
+Type-valued slice bounds pass their role and source spelling to semantic
+checking, which reports the ambiguous value use and performs order recovery.
 For a direct struct-parameter field compound assignment, the parameter finding
 is retained only when the compound operation itself checks cleanly.
 Unparenthesized chains of direct struct fields follow the same rules when

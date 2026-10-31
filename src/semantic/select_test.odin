@@ -311,6 +311,22 @@ select_respects_external_privacy :: proc(t: ^testing.T) {
 }
 
 @(test)
+slice_type_bound_reports_and_checks_order :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	integer := operator_int(t, artifact, true, 0)
+	slice, _ := artifact_slice(artifact, integer)
+	two := operator_const(t, artifact, 0, "2")
+	diagnostics: select_case
+	_, found, err := check_slice(artifact, Operand{type = slice}, Operand{constant = two}, nil, source.Span{1, 0, 10}, {}, source.Span{1, 5, 8}, {}, "2", "int", "s", "", select_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:], true, false, false, false, true)
+	testing.expect_value(t, err, Error.None)
+	testing.expect_value(t, found, 2)
+	testing.expect_value(t, diagnostics.messages[0].message, "'int' is not an expression but a type, in this context it is ambiguous")
+	testing.expect_value(t, diagnostics.messages[1].message, "Invalid slice indices: [2 > 0]")
+}
+
+@(test)
 slice_untyped_nil_bounds_report_independently :: proc(t: ^testing.T) {
 	scratch := context.allocator
 	artifact, _ := create_artifact(context.allocator)

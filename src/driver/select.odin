@@ -2916,6 +2916,7 @@ check_slice_expr :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node
 	}
 	low: Maybe(semantic.Operand)
 	low_is_nil := false
+	low_is_type := false
 	bound_poisoned := false
 	low_spelling := ""
 	low_span := node.span
@@ -2944,6 +2945,7 @@ check_slice_expr :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node
 		} else {
 			low = evaluated.operand
 			low_is_nil = evaluated.is_nil
+			low_is_type = evaluated.is_type
 		}
 		text, text_ok := check_node_text(state, low_node)
 		if !text_ok {
@@ -2954,6 +2956,7 @@ check_slice_expr :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node
 	}
 	high: Maybe(semantic.Operand)
 	high_is_nil := false
+	high_is_type := false
 	high_spelling := ""
 	high_span := node.span
 	if high_id != 0 {
@@ -2981,6 +2984,7 @@ check_slice_expr :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node
 		} else {
 			high = evaluated.operand
 			high_is_nil = evaluated.is_nil
+			high_is_type = evaluated.is_type
 		}
 		text, text_ok := check_node_text(state, high_node)
 		if !text_ok {
@@ -2997,7 +3001,7 @@ check_slice_expr :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node
 	if !text_ok {
 		return {ok = false}
 	}
-	answer, answer_diagnostics, answer_error := semantic.check_slice(state.artifact, base.operand, low, high, node.span, low_span, high_span, slice_base_node.span, low_spelling, high_spelling, base_spelling, index_base_domain(state, base, scratch), state.description, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:], state.bounds_checks, low_is_nil, high_is_nil)
+	answer, answer_diagnostics, answer_error := semantic.check_slice(state.artifact, base.operand, low, high, node.span, low_span, high_span, slice_base_node.span, low_spelling, high_spelling, base_spelling, index_base_domain(state, base, scratch), state.description, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:], state.bounds_checks, low_is_nil, high_is_nil, low_is_type, high_is_type)
 	if answer_error == .Exhausted {
 		state.error = .Capacity
 		return {ok = false}

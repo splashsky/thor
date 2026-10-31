@@ -534,7 +534,7 @@ slice_failed_type :: proc(artifact: Artifact, indexed: Index_Target, base: Type_
 }
 
 @(require_results)
-check_slice :: proc(artifact: Artifact, base: Operand, low, high: Maybe(Operand), span, low_span, high_span, base_span: source.Span, low_spelling, high_spelling, base_spelling, base_type_spelling: string, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8, check_bounds := true, low_is_nil := false, high_is_nil := false) -> (result: Operand, diagnostics: int, error: Error) {
+check_slice :: proc(artifact: Artifact, base: Operand, low, high: Maybe(Operand), span, low_span, high_span, base_span: source.Span, low_spelling, high_spelling, base_spelling, base_type_spelling: string, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8, check_bounds := true, low_is_nil := false, high_is_nil := false, low_is_type := false, high_is_type := false) -> (result: Operand, diagnostics: int, error: Error) {
 	state := name_check_state{messages = messages, labels = labels, text = text}
 	base_side, base_error := classify(artifact, base, description)
 	if base_error != .None {
@@ -554,8 +554,8 @@ check_slice :: proc(artifact: Artifact, base: Operand, low, high: Maybe(Operand)
 		emit_cannot_slice(&state, base_span, base_spelling, base_domain)
 		return {}, drained(&state)
 	}
-	low_text, low_ok := check_slice_bound(artifact, indexed, low, low_span, low_spelling, description, scratch, check_bounds, &state, low_is_nil)
-	high_text, high_ok := check_slice_bound(artifact, indexed, high, high_span, high_spelling, description, scratch, check_bounds, &state, high_is_nil)
+	low_text, low_ok := check_slice_bound(artifact, indexed, low, low_span, low_spelling, description, scratch, check_bounds, &state, low_is_nil, low_is_type)
+	high_text, high_ok := check_slice_bound(artifact, indexed, high, high_span, high_spelling, description, scratch, check_bounds, &state, high_is_nil, high_is_type)
 	if !low_ok || !high_ok {
 		failed_type, failed_error := slice_failed_type(artifact, indexed, base_side.type)
 		if failed_error != .None {
@@ -613,7 +613,11 @@ check_slice :: proc(artifact: Artifact, base: Operand, low, high: Maybe(Operand)
 // known array lengths. Returns the canonical text of constant bounds
 // and "" for runtime bounds.
 @(private="package", require_results)
-check_slice_bound :: proc(artifact: Artifact, indexed: Index_Target, bound: Maybe(Operand), span: source.Span, bound_spelling: string, description: target.Description, scratch: mem.Allocator, check_bounds: bool, state: ^name_check_state, bound_is_nil: bool) -> (string, bool) {
+check_slice_bound :: proc(artifact: Artifact, indexed: Index_Target, bound: Maybe(Operand), span: source.Span, bound_spelling: string, description: target.Description, scratch: mem.Allocator, check_bounds: bool, state: ^name_check_state, bound_is_nil, bound_is_type: bool) -> (string, bool) {
+	if bound_is_type {
+		emit_compound_type_value(state, span, bound_spelling)
+		return "0", true
+	}
 	if bound_is_nil {
 		return check_bound_value(Side{class = .Untyped_Nil}, span, bound_spelling, description, scratch, check_bounds, state)
 	}
