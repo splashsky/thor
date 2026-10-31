@@ -1607,7 +1607,7 @@ check_unused_dynamic_any_int :: proc(state: ^Check_State, index: int, proc_type,
 	type_node, type_ok := check_at(nodes, param.types)
 	if !type_ok || type_node.kind != .Dynamic_Array_Type {return false}
 	spelling, spelling_ok := check_node_text(state, type_node)
-	if !spelling_ok || spelling != "[dynamic]int" || check_select_pending(state, "int") {return false}
+	if !spelling_ok || (spelling != "[dynamic]int" && spelling != "[dynamic]^int" && spelling != "[dynamic][dynamic]int") || check_select_pending(state, "int") {return false}
 	symbol, err := semantic.lookup_name(state.artifact, state.scope, "int")
 	if err != .None && err != .Unresolved {state.error = .Artifact_Failure; return false}
 	if symbol != 0 {return false}

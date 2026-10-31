@@ -165,6 +165,7 @@ single_file_prefix_parameter_type :: proc(file: Package_File, text, procedure_na
 		at += 1
 	} else {
 		wrapped := false
+		dynamic_array := false
 		if tokens[at].kind == .Pointer {
 			wrapped = true
 			at += 1
@@ -173,6 +174,7 @@ single_file_prefix_parameter_type :: proc(file: Package_File, text, procedure_na
 			if at + 2 >= end {return false}
 			if dynamic_any_int && tokens[at + 1].kind == .Kw_Dynamic && tokens[at + 2].kind == .Close_Bracket {
 				at += 3
+				dynamic_array = true
 			} else if tokens[at + 1].kind == .Close_Bracket {
 				at += 2
 			} else if tokens[at + 2].kind == .Close_Bracket && tokens[at + 1].kind == .Pointer {
@@ -183,10 +185,16 @@ single_file_prefix_parameter_type :: proc(file: Package_File, text, procedure_na
 				at += 3
 			} else {return false}
 		}
+		if dynamic_array && at < end && tokens[at].kind == .Pointer {
+			at += 1
+		} else if dynamic_array && at + 2 < end && tokens[at].kind == .Open_Bracket && tokens[at + 1].kind == .Kw_Dynamic && tokens[at + 2].kind == .Close_Bracket {
+			at += 3
+		}
 		if at >= end || tokens[at].kind != .Identifier {return false}
 		span := tokens[at].span
 		if span.start > span.end || span.end > u64(len(text)) {return false}
 		type_name := text[span.start:span.end]
+		if dynamic_array && type_name != "int" {return false}
 		self_type := type_name == procedure_name
 		if self_type && tokens[end - 1].kind != .Close_Brace {return false}
 		if wrapped {

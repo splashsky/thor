@@ -50830,6 +50830,15 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "A parameter with '#any_int' must be an integer, got [dynamic]int"
+    },
+    {
+      "id": "package_dynamic_nested_any_int_empty_reject",
+      "category": "parameter_rejection",
+      "path": "cases/package_dynamic_nested_any_int_empty_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "A parameter with '#any_int' must be an integer, got [dynamic][dynamic]int"
     }
   ]
 }

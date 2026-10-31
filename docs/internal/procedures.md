@@ -503,6 +503,9 @@ existing signature diagnostic. A 270-case audit gained four package-mode
 matches without losses or new partial findings; file mode was unchanged.
 Dynamic-array type construction, referenced procedures and nonempty bodies
 remain incomplete.
+The same bounded proof now accepts one pointer or one additional dynamic-array
+layer around `int`. The 270-case audit gained four further package-mode
+matches without losses or new partial findings; file mode was unchanged.
 Independent signature parts and local annotations now use the same
 literal check; a 182-case file-mode audit gained 39 matches without losses
 (137 matched). Recovery of unrelated errors after an invalid parameter remains
