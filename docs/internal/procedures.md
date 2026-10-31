@@ -242,7 +242,10 @@ Checking type-valued indices gained 57 matches without losses in 224 probes
 invalid bases, and assignment controls.
 Passing nil and type roles to matrix cell checking and examining both
 coordinates gained 76 matches without losses in 484 probes (108 matched).
-Poisoned coordinates and unsupported matrix bases retain separate gaps.
+Unsupported matrix bases retain separate gaps in wording and checking order.
+Recovery after a poisoned coordinate on directly resolved matrices gained 28
+matches without losses in 648 probes (85 matched). An unrestricted version
+regressed four pointer-to-matrix probes, so those bases retain the earlier path.
 
 Focused tests cover signature layouts, missing/recovered children, default and
 variadic rules, newline contexts, explicit body/marker roles, independent region

@@ -3231,6 +3231,12 @@ check_matrix_index_expr :: proc(state: ^Check_State, node: syntax.Node, id: synt
 	if base.poisoned {
 		return {poisoned = true, ok = true}
 	}
+	matrix_recovery := false
+	canonical, canonical_error := semantic.type_identity(state.artifact, base.operand.type)
+	if canonical_error == .None && canonical != 0 {
+		info, info_error := semantic.type_info(state.artifact, canonical)
+		matrix_recovery = info_error == .None && info.kind == .Matrix
+	}
 	row := check_eval(state, parts[0], scratch)
 	if !row.ok {
 		return {ok = false}
@@ -3252,8 +3258,12 @@ check_matrix_index_expr :: proc(state: ^Check_State, node: syntax.Node, id: synt
 		}
 		return {spelling = text, poisoned = true, ok = true}
 	}
-	if row.poisoned {
-		return {poisoned = true, ok = true}
+	row_poisoned := row.poisoned
+	if row_poisoned {
+		if !matrix_recovery { return {poisoned = true, ok = true} }
+		zero, zero_ok := check_zero_bound(state)
+		if !zero_ok { return {poisoned = true, ok = true} }
+		row.operand = zero
 	}
 	col := check_eval(state, parts[2], scratch)
 	if !col.ok {
@@ -3276,8 +3286,12 @@ check_matrix_index_expr :: proc(state: ^Check_State, node: syntax.Node, id: synt
 		}
 		return {spelling = text, poisoned = true, ok = true}
 	}
-	if col.poisoned {
-		return {poisoned = true, ok = true}
+	col_poisoned := col.poisoned
+	if col_poisoned {
+		if !matrix_recovery { return {poisoned = true, ok = true} }
+		zero, zero_ok := check_zero_bound(state)
+		if !zero_ok { return {poisoned = true, ok = true} }
+		col.operand = zero
 	}
 	base_spelling, base_text_ok := check_node_text(state, index_base_node)
 	if !base_text_ok {
@@ -3300,7 +3314,7 @@ check_matrix_index_expr :: proc(state: ^Check_State, node: syntax.Node, id: synt
 		state.error = .Capacity
 		return {ok = false}
 	}
-	failed := answer_error != .None || check_error_reported(state, answer_diagnostics)
+	failed := row_poisoned || col_poisoned || answer_error != .None || check_error_reported(state, answer_diagnostics)
 	if !check_drain(state, answer_diagnostics) {
 		return {ok = false}
 	}

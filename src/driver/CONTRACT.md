@@ -165,6 +165,10 @@ Type-valued indices pass their role and source spelling to semantic checking,
 which reports the ambiguous value use for indexable bases.
 Matrix cell indices pass nil and type roles independently for row and column;
 the semantic checker retains both coordinate findings.
+For a poisoned coordinate whose base resolves directly to a matrix type, the
+driver preserves its finding, substitutes zero for recovery, and checks the
+other coordinate. The cell remains poisoned. Other bases keep their existing
+recovery path.
 Slice evaluation similarly passes untyped-`nil` markers for present bounds;
 absent bounds remain absent and semantic checking reports their conversions.
 For a poisoned slice bound, evaluation retains its existing finding, substitutes
