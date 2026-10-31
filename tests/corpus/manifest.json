@@ -47195,6 +47195,24 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Cannot assign to 'x[(i)]'"
+    },
+    {
+      "id": "procedure_array_parameter_index_unary_reject",
+      "category": "parameter_rejection",
+      "path": "cases/procedure_array_parameter_index_unary_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot assign to 'x[+1]'"
+    },
+    {
+      "id": "procedure_array_parameter_index_unary_group_reject",
+      "category": "parameter_rejection",
+      "path": "cases/procedure_array_parameter_index_unary_group_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot assign to 'x[-(-i)]'"
     }
   ]
 }

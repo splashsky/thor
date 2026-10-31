@@ -3942,7 +3942,7 @@ body_check_assign :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 	}
 }
 
-// Finds an array-parameter literal or name index, preserving groups but omitting trivia.
+// Finds an array-parameter literal or name index, preserving groups and signs without trivia.
 @(private="package", require_results)
 body_direct_parameter_array_index :: proc(walker: ^Body_Walker, nodes: []syntax.Node, id: syntax.Node_ID) -> string {
 	state := walker.state
@@ -3956,13 +3956,28 @@ body_direct_parameter_array_index :: proc(walker: ^Body_Walker, nodes: []syntax.
 	if check_children(nodes, kids[1], indexes[:]) != 1 { return "" }
 	index_id := indexes[0]
 	groups := 0
+	prefixes: [32]u8
+	prefix_count := 0
 	index, index_ok := check_at(nodes, index_id)
-	for index_ok && index.kind == .Parenthesized_Expression && groups < 32 {
-		child: [1]syntax.Node_ID
-		if check_children(nodes, index_id, child[:]) != 1 { return "" }
-		index_id = child[0]
+	for index_ok && (index.kind == .Parenthesized_Expression || index.kind == .Unary_Expression) && prefix_count < len(prefixes) {
+		if index.kind == .Parenthesized_Expression {
+			child: [1]syntax.Node_ID
+			if check_children(nodes, index_id, child[:]) != 1 { return "" }
+			index_id = child[0]
+			prefixes[prefix_count] = '('
+			groups += 1
+		} else {
+			children: [2]syntax.Node_ID
+			if check_children(nodes, index_id, children[:]) != 2 { return "" }
+			op, op_ok := check_at(nodes, children[0])
+			if !op_ok { return "" }
+			op_text, op_text_ok := check_node_text(state, op)
+			if !op_text_ok || (op_text != "+" && op_text != "-" && op_text != "~") { return "" }
+			prefixes[prefix_count] = op_text[0]
+			index_id = children[1]
+		}
 		index, index_ok = check_at(nodes, index_id)
-		groups += 1
+		prefix_count += 1
 	}
 	if !index_ok || (index.kind != .Literal_Expression && index.kind != .Identifier_Expression) { return "" }
 	name, name_ok := check_node_text(state, base)
@@ -3982,12 +3997,13 @@ body_direct_parameter_array_index :: proc(walker: ^Body_Walker, nodes: []syntax.
 		info, info_error := semantic.type_info(state.artifact, canonical)
 		if info_error != .None { state.error = .Artifact_Failure; return "" }
 		if info.kind == .Array {
-			rendered := make([]u8, len(name) + len(index_text) + 2 + 2 * groups, walker.scratch)
+			rendered := make([]u8, len(name) + len(index_text) + 2 + prefix_count + groups, walker.scratch)
 			if rendered == nil { state.error = .Capacity; return "" }
 			copy(rendered, name)
 			rendered[len(name)] = '['
 			at := len(name) + 1
-			for _ in 0..<groups { rendered[at] = '('; at += 1 }
+			copy(rendered[at:], prefixes[:prefix_count])
+			at += prefix_count
 			copy(rendered[at:], index_text)
 			at += len(index_text)
 			for _ in 0..<groups { rendered[at] = ')'; at += 1 }

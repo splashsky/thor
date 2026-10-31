@@ -211,6 +211,9 @@ in 245 probes (233 matched), including comments, compound operations, and
 pointer, slice, and parenthesized-index controls.
 Parenthesized literal and named indices gained 84 matches without losses in
 330 probes (285 matched), retaining parentheses and omitting trivia.
+Unary `+`, `-`, and `~` around literal or named indices gained 120 matches
+without losses in 390 probes (357 matched), including grouped forms and
+pointer, slice, invalid-index, and invalid-value controls.
 
 Focused tests cover signature layouts, missing/recovered children, default and
 variadic rules, newline contexts, explicit body/marker roles, independent region
