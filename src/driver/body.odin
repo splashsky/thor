@@ -492,7 +492,7 @@ check_proc_default_value :: proc(state: ^Check_State, nodes: []syntax.Node, para
 		default_span = nil_span
 		default_spelling = nil_spelling
 	}
-	if inner_node, inner_ok := check_at(nodes, composite_inner); inner_ok && (inner_node.kind == .Unary_Expression || inner_node.kind == .Binary_Expression) {
+	if inner_node, inner_ok := check_at(nodes, composite_inner); inner_ok && (inner_node.kind == .Unary_Expression || inner_node.kind == .Binary_Expression || inner_node.kind == .Composite_Expression) {
 		if rendered, rendered_ok := default_expression_spelling(state, nodes, composite_inner, scratch); rendered_ok {
 			default_spelling = rendered
 		}
@@ -559,6 +559,15 @@ default_render_expression :: proc(state: ^Check_State, nodes: []syntax.Node, id:
 	case .Identifier_Expression, .Literal_Expression:
 		text, text_ok := check_node_text(state, node)
 		return text_ok && default_render_piece(out, at, text)
+	case .Composite_Expression:
+		kids: [1]syntax.Node_ID
+		if check_children(nodes, id, kids[:]) != 1 {return false}
+		list, list_ok := check_at(nodes, kids[0])
+		if !list_ok || list.kind != .Element_List {return false}
+		entries: [1]syntax.Node_ID
+		if check_children(nodes, kids[0], entries[:]) != 1 {return false}
+		if !array_extra_expression_safe(state, nodes, entries[0], 0) {return false}
+		return default_render_piece(out, at, "{") && default_render_expression(state, nodes, entries[0], out, at, visited, depth + 1) && default_render_piece(out, at, "}")
 	case .Parenthesized_Expression:
 		kids: [4]syntax.Node_ID
 		count := check_children(nodes, id, kids[:])

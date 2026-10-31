@@ -470,6 +470,12 @@ remain incomplete.
 Slice- and map-wrapped evaluated arrays now also render their resolved counts
 in type diagnostics. A 170-case audit gained 29 matches in each mode without
 losses or new partial findings (100 file-mode, 99 package-mode matched).
+Zero-length array positional scalar entries now preserve bounds precedence
+while retaining later-position errors; singleton default expressions render
+their arithmetic spelling. A 701-case audit gained 154 matches in each mode
+without losses or new partial findings (422 file-mode and 408 package-mode
+matched). Calls, type-valued operands, and other unproven forms still need
+separate recovery, including when a negative bound led to a zero-length array.
 Independent signature parts and local annotations now use the same
 literal check; a 182-case file-mode audit gained 39 matches without losses
 (137 matched). Recovery of unrelated errors after an invalid parameter remains

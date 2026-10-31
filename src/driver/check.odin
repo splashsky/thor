@@ -291,6 +291,9 @@ Check_State :: struct {
 	// wrapper disabled it. Saved and restored around each wrapper
 	// walk, so siblings and outer scopes keep their own policy.
 	bounds_checks: bool,
+	// The current out-of-bounds array entry's first byte, scoped to
+	// evaluation of that entry. A zero file disables precedence.
+	array_extra_site: source.Span,
 	dynamic_literals: bool,
 	// Walk context: true while a called generic's body walks, so
 	// `$N` placeholders skip instantiation-dependent findings.
@@ -808,6 +811,7 @@ check_folded :: proc(state: ^Check_State, id: semantic.Constant_ID) -> string {
 check_drain :: proc(state: ^Check_State, count: int) -> bool {
 	for i in 0..<count {
 		wire := state.wire_messages[i]
+		if wire.severity == .Error && check_array_extra_same_start(state, wire.primary) {continue}
 		if state.generic_record != nil && generic_span_reported(state.generic_record, wire.primary) {
 			continue
 		}
@@ -3390,6 +3394,7 @@ Enum_Step :: enum {
 // failures latch on the state error.
 @(private="package")
 check_report :: proc(state: ^Check_State, span: source.Span, code, message: string) -> bool {
+	if check_array_extra_same_start(state, span) {return true}
 	if state.msg_used >= len(state.messages) {
 		state.error = .Capacity
 		return false
@@ -3402,6 +3407,11 @@ check_report :: proc(state: ^Check_State, span: source.Span, code, message: stri
 	state.messages[state.msg_used] = diagnostic.Message{code = code, severity = .Error, primary = span, message = text}
 	state.msg_used += 1
 	return true
+}
+
+@(private="package")
+check_array_extra_same_start :: proc(state: ^Check_State, span: source.Span) -> bool {
+	return state.array_extra_site.file != 0 && span.file == state.array_extra_site.file && span.start == state.array_extra_site.start
 }
 
 // Reports one implicit-`context` name finding for `span`,

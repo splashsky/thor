@@ -1944,6 +1944,64 @@ check_array_element_goal :: proc(state: ^Check_State, nodes: []syntax.Node, id: 
 }
 
 
+// Recognizes bounded scalar entry syntax for zero-array bounds precedence.
+@(private="package")
+array_extra_expression_safe :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax.Node_ID, depth: int) -> bool {
+	if depth >= 16 {return false}
+	node, ok := check_at(nodes, id)
+	if !ok {return false}
+	#partial switch node.kind {
+	case .Literal_Expression:
+		return true
+	case .Identifier_Expression:
+		name, name_ok := check_node_text(state, node)
+		if !name_ok {return false}
+		symbol, err := semantic.lookup_name(state.artifact, state.scope, name)
+		if err != .None && err != .Unresolved {state.error = .Artifact_Failure; return false}
+		if symbol != 0 {
+			kind, kind_error := semantic.symbol_kind(state.artifact, symbol)
+			if kind_error != .None {state.error = .Artifact_Failure; return false}
+			if kind == .Type_Name {return false}
+			type, type_error := semantic.symbol_type(state.artifact, symbol)
+			if type_error != .None {state.error = .Artifact_Failure; return false}
+			return type != 0
+		}
+		if check_select_pending(state, name) {return false}
+		builtin_resolver := Resolver{artifact = state.artifact}
+		_, builtin := resolve_builtin(&builtin_resolver, name)
+		return !builtin
+	case .Parenthesized_Expression:
+		kids: [4]syntax.Node_ID
+		count := check_children(nodes, id, kids[:])
+		if count < 0 {return false}
+		inner: syntax.Node_ID
+		for i in 0..<count {
+			child, child_ok := check_at(nodes, kids[i])
+			if !child_ok {return false}
+			if child.kind == .Operator {continue}
+			if inner != 0 {return false}
+			inner = kids[i]
+		}
+		return inner != 0 && array_extra_expression_safe(state, nodes, inner, depth + 1)
+	case .Unary_Expression:
+		kids: [2]syntax.Node_ID
+		if check_children(nodes, id, kids[:]) != 2 {return false}
+		op, op_ok := check_at(nodes, kids[0])
+		if !op_ok || op.kind != .Operator {return false}
+		text, text_ok := check_node_text(state, op)
+		return text_ok && (text == "+" || text == "-") && array_extra_expression_safe(state, nodes, kids[1], depth + 1)
+	case .Binary_Expression:
+		kids: [3]syntax.Node_ID
+		if check_children(nodes, id, kids[:]) != 3 {return false}
+		op, op_ok := check_at(nodes, kids[1])
+		if !op_ok || op.kind != .Operator {return false}
+		text, text_ok := check_node_text(state, op)
+		if !text_ok || (text != "+" && text != "-" && text != "*" && text != "/" && text != "%") {return false}
+		return array_extra_expression_safe(state, nodes, kids[0], depth + 1) && array_extra_expression_safe(state, nodes, kids[2], depth + 1)
+	}
+	return false
+}
+
 // Checks one array or slice literal: positional entries convert
 // toward the element type with per-entry bounds past a fixed
 // count, short counts report at the whole literal, and keyed
@@ -2030,7 +2088,31 @@ check_array_composite :: proc(state: ^Check_State, node: syntax.Node, nodes: []s
 				continue
 			}
 		}
+		bounds_reported := false
+		if fixed && count == 0 && u64(positional_count) >= count && array_extra_expression_safe(state, nodes, elements[i], 0) {
+			#partial switch entry.kind {
+			case .Identifier_Expression, .Binary_Expression, .Unary_Expression, .Parenthesized_Expression:
+				extra_found, extra_error := semantic.check_array_extra(u64(positional_count), count, entry.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+				if extra_error != .None {if !composite_drain(state, &failed, extra_found, extra_error) {return {ok = false}}}
+				already_bounds, other_error := false, false
+				for j in 0..<state.msg_used {
+					message := state.messages[j]
+					if message.severity != .Error || message.primary.file != entry.span.file || message.primary.start != entry.span.start {continue}
+					if extra_found > 0 && message.code == state.wire_messages[0].code && message.primary == entry.span && message.message == state.wire_messages[0].message {
+						already_bounds = true
+					} else {other_error = true}
+				}
+				if !other_error {
+					if already_bounds {failed = true} else if !composite_drain(state, &failed, extra_found, extra_error) {return {ok = false}}
+					bounds_reported = true
+				}
+			}
+		}
+		if state.error != .None {return {ok = false}}
+		saved_extra_site := state.array_extra_site
+		if bounds_reported {state.array_extra_site = entry.span}
 		value := check_array_element_goal(state, nodes, elements[i], elem, scratch)
+		state.array_extra_site = saved_extra_site
 		if !value.ok {
 			return {ok = false}
 		}
@@ -2107,9 +2189,11 @@ check_array_composite :: proc(state: ^Check_State, node: syntax.Node, nodes: []s
 			// A discrete entry past the count reports bounds
 			// without converting; spliced call results below
 			// always convert per result, matching the reference.
-			extra_found, extra_error := semantic.check_array_extra(u64(positional_count), count, entry_node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
-			if !composite_drain(state, &failed, extra_found, extra_error) {
-				return {ok = false}
+			if !bounds_reported {
+				extra_found, extra_error := semantic.check_array_extra(u64(positional_count), count, entry_node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+				if !composite_drain(state, &failed, extra_found, extra_error) {
+					return {ok = false}
+				}
 			}
 			positional_count += 1
 			continue

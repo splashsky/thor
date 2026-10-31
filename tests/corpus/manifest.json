@@ -50668,6 +50668,60 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Cannot convert untyped value '1' to 'map[int][2]int'"
+    },
+    {
+      "id": "zero_array_extra_missing_reject",
+      "category": "type_checking",
+      "path": "cases/zero_array_extra_missing_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Index 0 is out of bounds"
+    },
+    {
+      "id": "zero_array_extra_leading_missing_reject",
+      "category": "type_checking",
+      "path": "cases/zero_array_extra_leading_missing_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Index 0 is out of bounds"
+    },
+    {
+      "id": "zero_array_extra_later_missing_reject",
+      "category": "type_checking",
+      "path": "cases/zero_array_extra_later_missing_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Undeclared name: missing"
+    },
+    {
+      "id": "negative_array_extra_divisor_reject",
+      "category": "type_checking",
+      "path": "cases/negative_array_extra_divisor_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Index 0 is out of bounds"
+    },
+    {
+      "id": "default_zero_array_extra_divisor_reject",
+      "category": "type_checking",
+      "path": "cases/default_zero_array_extra_divisor_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Default parameter must be a constant"
+    },
+    {
+      "id": "negative_array_extra_missing_reject",
+      "category": "type_checking",
+      "path": "cases/negative_array_extra_missing_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Index 0 is out of bounds"
     }
   ]
 }

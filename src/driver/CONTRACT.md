@@ -481,6 +481,15 @@ arrays convert positional values toward the element type with
 per-entry bounds, whole-literal short counts, constant-integer
 designators with entry-span bounds and repeats, and poisoned
 entries filling their slots while later entries keep checking;
+sized-zero arrays check positional scalar identifier, grouping, unary sign,
+and arithmetic entries with literal or identifier leaves within a depth of 16.
+For those shapes the bounds finding precedes evaluation: an error at the same first byte is
+replaced by the bounds finding, but later-position findings and warnings remain.
+Type-valued, declared-but-untyped, or conditionally pending identifiers,
+calls, comparisons, and other shapes retain their existing handling. The precedence scope is restored after
+each entry; a previously emitted competing error is retained on retry rather
+than publishing both. Single-element bare composite defaults in this subset
+render their expression without source trivia in signature diagnostics.
 slices check the same without counts; maps convert keys and
 values with positional entries rejected. Bit-set literals check
 entries toward the element type with keyed/range/nil entry shapes
