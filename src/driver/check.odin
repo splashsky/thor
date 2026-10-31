@@ -4066,6 +4066,13 @@ check_type_alias :: proc(state: ^Check_State, index: int, root: syntax.Node_ID, 
 	if resolve_error == .Undeclared_Name && check_defer_name(state, state.decls[index].name, resolved.missing_name) {
 		return true, .Deferred
 	}
+	if resolve_error == .Undeclared_Name && resolved.missing_name != state.decls[index].name && resolved.missing_name != "context" {
+		root_node, root_ok := check_at(state.active, root)
+		if root_ok && root_node.kind == .Procedure_Type {
+			if !check_proc_report_undeclared(state, state.scope, resolved.missing_name, resolved.missing_span) {return true, .Skipped}
+			return true, .Checked
+		}
+	}
 	if resolve_error != .None || resolved.spec != 0 || resolved.pattern == 0 {
 		return false, .Checked
 	}

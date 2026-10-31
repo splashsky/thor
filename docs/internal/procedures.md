@@ -363,6 +363,10 @@ Recovery of independent missing types and polymorphic type syntax remains
 separate; the final build matched the audited prototype across all 420 cases.
 The prefixed procedure-type `typeid` default package proof gained 156 matches
 without losses across 364 probes (all matched).
+File-scope procedure-type aliases now report the first unresolved or non-type
+signature name, preserving forward and recursive references. The 256-case
+file-mode audit gained 91 matches without losses (225 matched); multiple
+independent missing names, nested aliases, and `context` retain separate gaps.
 Grouped unary scalar default findings now use the inner expression, gaining
 14 matches without losses across 581 probes (403 matched). Unary spellings
 containing trivia and grouped binary or runtime expressions still differ from

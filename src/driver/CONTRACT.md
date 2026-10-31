@@ -269,6 +269,10 @@ signature names report once and stub to type 0 so the procedure
 still records and its body still checks; declared-but-untyped
 dependencies defer for retry. A resolved value used as a signature type reports
 the value-used-as-type finding rather than being treated as an absent name.
+For a file-scope procedure-type declaration, the first absent or non-type
+signature name also reports at its type-use span. A named dependency still
+awaiting resolution defers; a recursive reference to the declaration keeps
+its existing path, as does the implicit context name.
 A resolved value used as a file or local declaration annotation reports the
 same finding at the type name. A file initializer with an unresolved annotation
 still evaluates without a conversion goal, retaining independent
