@@ -307,8 +307,10 @@ A separate typed and result-default audit gained 37 matches without losses in
 96 probes (47 matched).
 Parameter-reference defaults now report incompatible types before the
 parameter-reference error and locate grouped names at the inner name. A
-260-case audit gained 97 matches without losses (233 matched); pointer
-dereference suggestions on mismatched defaults remain separate.
+260-case audit gained 97 matches without losses (233 matched). Direct-pointer
+parameter-default dereference suggestions gained another 7 matches without
+losses in 125 probes (117 matched); distinct-pointer and non-parameter
+suggestions remain separate.
 
 Focused tests cover signature layouts, missing/recovered children, default and
 variadic rules, newline contexts, explicit body/marker roles, independent region

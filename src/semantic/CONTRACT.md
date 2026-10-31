@@ -965,8 +965,10 @@ type per name, and retains nothing.
 
 Signatures check parameter and result bindings with defaults: a bare
 identifier naming another parameter reports the conversion mismatch first
-if its type does not fit, otherwise it reports the parameter-reference error; compound
-defaults must be constant, nil converts toward the binding, and
+if its type does not fit, otherwise it reports the parameter-reference error.
+When that parameter has a direct pointer type and its exact pointee is the
+goal, the mismatch includes a dereference suggestion. Compound defaults must
+be constant, nil converts toward the binding, and
 every default converts toward its binding type with the shared
 conversion rules, inferring the type when the binding leaves it
 out. Untyped numeric zero toward a boolean binding adds the `false`

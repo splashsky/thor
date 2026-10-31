@@ -169,7 +169,13 @@ check_signature_binding :: proc(artifact: Artifact, binding: Signature_Binding, 
 		}
 		return .None
 	case .Assign:
-		emit_default_assign(state, binding.default_span, binding.default_spelling, assign_source_name(artifact, side, description, scratch), spelling)
+		note := ""
+		if binding.default_bare && binding.default_bare_param {
+			note_ok: bool
+			note, note_ok = pointer_strip_note(artifact, goal, side, binding.default_spelling, state)
+			if !note_ok {state.exhausted = true; return .None}
+		}
+		emit_default_assign(state, binding.default_span, binding.default_spelling, assign_source_name(artifact, side, description, scratch), spelling, note, scratch)
 		return .None
 	}
 	return .None
@@ -210,13 +216,19 @@ emit_default_const :: proc(state: ^name_check_state, span: source.Span, spelling
 }
 
 @(private="package")
-emit_default_assign :: proc(state: ^name_check_state, span: source.Span, spelling, source, goal: string) {
+emit_default_assign :: proc(state: ^name_check_state, span: source.Span, spelling, source, goal, note: string, scratch: mem.Allocator) {
 	message, message_ok := compose_assign_value(state, spelling, source, goal, " in parameter value")
 	if !message_ok {
 		state.exhausted = true
 		return
 	}
-	append_message(state, diagnostic.Message{"SEM017", .Error, span, message, nil, nil, "Convert the default to the binding type explicitly."})
+	notes: []string
+	if len(note) > 0 {
+		owned, own_ok := own_note(note, scratch)
+		if !own_ok {state.exhausted = true; return}
+		notes = owned
+	}
+	append_message(state, diagnostic.Message{"SEM017", .Error, span, message, nil, notes, "Convert the default to the binding type explicitly."})
 }
 
 @(private="package")

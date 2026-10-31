@@ -48454,6 +48454,42 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Cannot assign value 'q' of type 'int' to '^int' in parameter value"
+    },
+    {
+      "id": "default_parameter_pointer_deref_hint_reject",
+      "category": "parameter_rejection",
+      "path": "cases/default_parameter_pointer_deref_hint_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Suggestion: Did you mean `q^`"
+    },
+    {
+      "id": "default_parameter_grouped_deref_hint_reject",
+      "category": "parameter_rejection",
+      "path": "cases/default_parameter_grouped_deref_hint_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Suggestion: Did you mean `q^`"
+    },
+    {
+      "id": "default_parameter_nested_pointer_hint_reject",
+      "category": "parameter_rejection",
+      "path": "cases/default_parameter_nested_pointer_hint_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Suggestion: Did you mean `q^`"
+    },
+    {
+      "id": "default_parameter_pointer_no_deref_hint_reject",
+      "category": "parameter_rejection",
+      "path": "cases/default_parameter_pointer_no_deref_hint_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot assign value 'q' of type '^int' to 'bool' in parameter value"
     }
   ]
 }
