@@ -214,6 +214,8 @@ Parenthesized literal and named indices gained 84 matches without losses in
 Unary `+`, `-`, and `~` around literal or named indices gained 120 matches
 without losses in 390 probes (357 matched), including grouped forms and
 pointer, slice, invalid-index, and invalid-value controls.
+Handling count mismatches for direct array parameter indices gained 69 matches
+without losses in 275 probes, matching all cases in that audit.
 
 Focused tests cover signature layouts, missing/recovered children, default and
 variadic rules, newline contexts, explicit body/marker roles, independent region

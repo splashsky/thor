@@ -3892,11 +3892,14 @@ body_check_assign :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 			}
 		}
 		mutable := place.operand.constant == 0
-		if mutable && total == target_count {
+		if mutable {
 			index_spelling := body_direct_parameter_array_index(walker, active, target_kids[i])
 			if len(index_spelling) > 0 {
 				mutable = false
 				spelling = index_spelling
+				if assign_op == .None && i == 0 && total != target_count && total > 0 && !entries[0].poisoned && !evaluated[entry_sources[0]].gated {
+					suppress_count = true
+				}
 			}
 		}
 		if state.error != .None { return }
