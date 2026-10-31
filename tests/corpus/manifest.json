@@ -45100,6 +45100,24 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Invalid type 'int' for implicit selector expression '.Missing'"
+    },
+    {
+      "id": "or_else_bad_implicit_spacing_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_bad_implicit_spacing_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot determine type for implicit selector expression '.Missing'"
+    },
+    {
+      "id": "indexed_nil_implicit_spacing_reject",
+      "category": "expression_rejection",
+      "path": "cases/indexed_nil_implicit_spacing_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot determine type for implicit selector expression '.Missing'"
     }
   ]
 }

@@ -6740,9 +6740,9 @@ check_uncontextualized_selector :: proc(state: ^Check_State, id: syntax.Node_ID)
 	parts: [2]syntax.Node_ID
 	if check_children(state.active, inner, parts[:]) != 2 {return true, false}
 	name, name_ok := check_at(state.active, parts[1])
-	text, text_ok := check_node_text(state, node)
+	text, text_ok := check_node_text(state, name)
 	if !name_ok || !text_ok {return true, false}
-	before, after := "Cannot determine type for implicit selector expression '", "'"
+	before, after := "Cannot determine type for implicit selector expression '.", "'"
 	buffer: [1024]u8
 	need := len(before) + len(text) + len(after)
 	if need > len(buffer) {state.error = .Capacity; return true, false}
