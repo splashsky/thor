@@ -102,12 +102,11 @@ Alphaab, Alphoab` and selector `.Alphad`, the reference uses a different order
 and emits `... and 0 more ...`. These remain diagnostic mismatches.
 Union-valued optional fallbacks resolve direct implicit selectors against a
 unique enum variant; no match or multiple matching variants reject.
-Runtime boolean results now resolve union variants independently of their
-stored boolean type. Constant boolean expressions still need contextual
-checking: `DB :: distinct bool; U :: union {bool, DB}` rejects `true == false` as ambiguous,
-while `!true` and logical operators can produce findings at their operands
-instead of the whole fallback. An integer-array union variant also reports its
-scalar element type for an incompatible boolean constant.
+Runtime boolean results and constant equality results resolve union variants
+independently of their stored boolean type. Other constant boolean expressions
+still need contextual checking: `!true` and logical operators can produce
+findings at their operands instead of the whole fallback. An integer-array union
+variant also reports its scalar element type for an incompatible boolean constant.
 
 Same-shaped boolean arrays (including nested arrays) follow the boolean
 operator domain: bitwise and/or/xor and complement are valid; arithmetic,

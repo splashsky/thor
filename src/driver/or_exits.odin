@@ -471,6 +471,21 @@ check_or_else :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node_ID
 			return {ok = false}
 		}
 		value := semantic.Declare_Value{span = fallback_node.span, value = fallback_value.operand, spelling = fallback_value.spelling, folded = fallback_value.folded, name = fallback_value.name, is_nil = fallback_value.is_nil, addressable = check_declare_addressable(state, state.active, fallback, fallback_value)}
+		// Equality results are checked as untyped constants when a union
+		// supplies the context, including through enclosing parentheses.
+		if fallback_value.operand.boolean_result && fallback_value.operand.constant != 0 && check_union_operand_type(state, first) && selector_node.kind == .Binary_Expression {
+			operator, operator_ok := check_operator_child(state, selector_id)
+			if operator_ok {
+				operator_text, text_ok := check_node_text(state, operator)
+				op, op_ok := check_binary_op(operator_text)
+				if text_ok && op_ok && (op == .Eq || op == .Ne) {
+					inner_text, inner_ok := check_node_text(state, selector_node)
+					if !inner_ok {return {ok = false}}
+					value.span, value.spelling = selector_node.span, inner_text
+					value.value.type, value.value.boolean_result = 0, false
+				}
+			}
+		}
 		found, declare_error := semantic.check_or_else_value(state.artifact, first, goal_spelling, value, state.description, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
 		if declare_error == .Exhausted {
 			state.error = .Capacity

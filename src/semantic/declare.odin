@@ -442,6 +442,13 @@ convert_declare_value :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Ty
 	if site == .Or_Else && side.boolean_result && side.constant == 0 {
 		if handled, fits := or_else_runtime_boolean_union(artifact, goal, goal_spelling, value, description, scratch, state); handled {return fits}
 	}
+	if site == .Or_Else && side.class == .Untyped_Bool && side.type == 0 {
+		if kind, kind_ok := canonical_type_kind(artifact, goal); kind_ok && kind == .Union {
+			variant, variant_error := union_untyped_variant(artifact, goal, side, description, scratch)
+			if variant_error != .None {state.exhausted = true; return false}
+			if variant != 0 {return true}
+		}
+	}
 	conversion, conversion_error := convert_argument(artifact, data, goal, side, description, scratch, strict_any)
 	if conversion_error != .None {
 		if conversion_error == .Allocation_Failed {

@@ -794,6 +794,8 @@ Runtime boolean-result fallbacks to unions select a unique boolean variant,
 preferring scalar booleans over boolean arrays; equal candidates are ambiguous.
 Without a matching variant, an `any` variant receives the conversion finding,
 otherwise the union's alternatives are listed.
+Untyped boolean constants prefer the best matching boolean variant, including
+the default boolean over a sized boolean when both are otherwise eligible.
 It borrows the artifact, value, target, scratch allocator, and diagnostic buffers;
 note storage lives in scratch until consumed. Invalid operands or exhausted
 buffers return errors, not success.

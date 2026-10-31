@@ -45697,6 +45697,40 @@
       "mode": "check",
       "compile_exit": 0,
       "flags": []
+    },
+    {
+      "id": "or_else_pair_union_const_compare_ambiguous_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_pair_union_const_compare_ambiguous_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Ambiguous type conversion to 'U'"
+    },
+    {
+      "id": "or_else_pair_union_const_compare_close_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_pair_union_const_compare_close_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Did you want '{}'?"
+    },
+    {
+      "id": "or_else_pair_union_const_compare_sized_clean",
+      "category": "expressions",
+      "path": "cases/or_else_pair_union_const_compare_sized_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "or_else_pair_union_literal_bool_sized_clean",
+      "category": "expressions",
+      "path": "cases/or_else_pair_union_literal_bool_sized_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
     }
   ]
 }
