@@ -131,10 +131,11 @@ are stubbed without a type so subsequent parameters and the body can be
 checked independently. The same stub is used after a reported `#any_int`,
 `#no_alias`, or `#no_capture` finding for a resolved dynamic-array element.
 The walker borrows its procedure name for the walk.
-For a single direct assignment to a resolved integer, boolean, or float
-parameter, a usable single value retains the parameter-assignment finding and
-then undergoes the ordinary assignment check. Poisoned or gated values do not
-produce that finding.
+For a single direct assignment to a resolved integer, boolean, float, string,
+slice, array, map, struct, union, enum, any, cstring, typeid, multi-pointer,
+or procedure parameter, a usable single value retains the parameter-assignment
+finding and then undergoes the ordinary assignment check. Transparent aliases
+follow their underlying type; poisoned or gated values do not produce that finding.
 Each body identifier use resolves a visible `true`, `false`, or `nil` binding before
 falling back to the corresponding untyped builtin; constant evaluation skips
 same-scope variables as for other names. A uniquely declared direct-body constant using one of these

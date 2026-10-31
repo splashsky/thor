@@ -46687,6 +46687,68 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Cannot assign to 'x' which is a procedure parameter"
+    },
+    {
+      "id": "procedure_slice_parameter_assign_reject",
+      "category": "parameter_rejection",
+      "path": "cases/procedure_slice_parameter_assign_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot assign to 'x' which is a procedure parameter"
+    },
+    {
+      "id": "procedure_map_parameter_assign_reject",
+      "category": "parameter_rejection",
+      "path": "cases/procedure_map_parameter_assign_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot assign to 'x' which is a procedure parameter"
+    },
+    {
+      "id": "procedure_struct_parameter_assign_reject",
+      "category": "parameter_rejection",
+      "path": "cases/procedure_struct_parameter_assign_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot assign to 'x' which is a procedure parameter"
+    },
+    {
+      "id": "procedure_multi_pointer_parameter_assign_reject",
+      "category": "parameter_rejection",
+      "path": "cases/procedure_multi_pointer_parameter_assign_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot assign to 'x' which is a procedure parameter"
+    },
+    {
+      "id": "procedure_proc_parameter_assign_reject",
+      "category": "parameter_rejection",
+      "path": "cases/procedure_proc_parameter_assign_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot assign to 'x' which is a procedure parameter"
+    },
+    {
+      "id": "procedure_slice_parameter_poison_reject",
+      "category": "parameter_rejection",
+      "path": "cases/procedure_slice_parameter_poison_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Undeclared name: missing"
+    },
+    {
+      "id": "procedure_slice_parameter_shadow_clean",
+      "category": "parameter_rejection",
+      "path": "cases/procedure_slice_parameter_shadow_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-json-errors"]
     }
   ]
 }

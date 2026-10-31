@@ -149,6 +149,10 @@ losses (120/240). Compound assignments, multi-result assignments, and other
 parameter types need their own checking and suggestion rules.
 Including boolean and float parameters gained 32 matches without losses on the
 same audit, for 152/240 overall.
+Extending direct assignments to the resolved non-pointer composite and other
+pointer-suggestion types gained 128 matches without losses in an audit of 340
+cases (198 matched), including aliases, pointer controls, poisoned values,
+compound assignments, and nested blocks. Distinct types remain separate.
 
 Focused tests cover signature layouts, missing/recovered children, default and
 variadic rules, newline contexts, explicit body/marker roles, independent region
