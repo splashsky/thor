@@ -47036,6 +47036,24 @@
       "mode": "check",
       "compile_exit": 0,
       "flags": ["-json-errors"]
+    },
+    {
+      "id": "procedure_parameter_field_trivia_reject",
+      "category": "parameter_rejection",
+      "path": "cases/procedure_parameter_field_trivia_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot assign to 'x.a' which is a procedure parameter"
+    },
+    {
+      "id": "procedure_parameter_field_unicode_reject",
+      "category": "parameter_rejection",
+      "path": "cases/procedure_parameter_field_unicode_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot assign to 'café.a' which is a procedure parameter"
     }
   ]
 }

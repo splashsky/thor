@@ -190,6 +190,9 @@ Direct struct-parameter field assignments gained 32 matches without losses in
 210 probes (158 matched), including aliases, distinct wrappers, pointer bases,
 bad values, multiple targets, and nested controls. Selectors with trivia,
 nested selectors, and compound field assignments remain separate cases.
+Rendering the direct selector without source trivia gained 18 matches without
+losses in 200 probes (84 matched), including UTF-8 names, comments, line
+breaks, alias and pointer controls, and invalid values.
 
 Focused tests cover signature layouts, missing/recovered children, default and
 variadic rules, newline contexts, explicit body/marker roles, independent region

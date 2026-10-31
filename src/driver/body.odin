@@ -3883,10 +3883,10 @@ body_check_assign :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 			return
 		}
 		if assign_op == .None && i < total && !entries[i].poisoned && !evaluated[entry_sources[i]].gated {
-			parameter_type, parameter_name, parameter_ok := body_direct_parameter_field(walker, active, target_kids[i], spelling)
+			parameter_type, parameter_name, parameter_target, parameter_ok := body_direct_parameter_field(walker, active, target_kids[i])
 			if state.error != .None { return }
 			if parameter_ok {
-				emitted, report_ok := body_report_parameter_assignment(walker, parameter_type, parameter_name, spelling, target.span)
+				emitted, report_ok := body_report_parameter_assignment(walker, parameter_type, parameter_name, parameter_target, target.span)
 				if !report_ok { return }
 				if i == 0 && total != target_count && emitted { suppress_count = true }
 			}
@@ -3925,37 +3925,43 @@ body_check_assign :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 	}
 }
 
-// Finds a direct struct-parameter selector whose source needs no re-rendering.
+// Finds a direct struct-parameter selector and renders its name without trivia.
 @(private="package", require_results)
-body_direct_parameter_field :: proc(walker: ^Body_Walker, nodes: []syntax.Node, id: syntax.Node_ID, spelling: string) -> (semantic.Type_ID, string, bool) {
+body_direct_parameter_field :: proc(walker: ^Body_Walker, nodes: []syntax.Node, id: syntax.Node_ID) -> (semantic.Type_ID, string, string, bool) {
 	state := walker.state
 	node, node_ok := check_at(nodes, id)
-	if !node_ok || node.kind != .Selector_Expression { return 0, "", false }
+	if !node_ok || node.kind != .Selector_Expression { return 0, "", "", false }
 	kids: [3]syntax.Node_ID
-	if check_children(nodes, id, kids[:]) != 3 { return 0, "", false }
+	if check_children(nodes, id, kids[:]) != 3 { return 0, "", "", false }
 	base, base_ok := check_at(nodes, kids[0])
 	field, field_ok := check_at(nodes, kids[2])
-	if !base_ok || base.kind != .Identifier_Expression || !field_ok { return 0, "", false }
+	if !base_ok || base.kind != .Identifier_Expression || !field_ok { return 0, "", "", false }
 	name, name_ok := check_node_text(state, base)
 	field_name, field_name_ok := check_node_text(state, field)
-	if !name_ok || !field_name_ok || len(name) == 0 || len(field_name) == 0 || len(spelling) != len(name) + 1 + len(field_name) { return 0, "", false }
-	if spelling[:len(name)] != name || spelling[len(name)] != '.' || spelling[len(name)+1:] != field_name { return 0, "", false }
+	if !name_ok || !field_name_ok || len(name) == 0 || len(field_name) == 0 { return 0, "", "", false }
 	symbol, lookup_error := semantic.lookup_name(state.artifact, walker.scope, name)
-	if lookup_error == .Unresolved || (lookup_error == .None && symbol == 0) { return 0, "", false }
-	if lookup_error != .None { state.error = .Artifact_Failure; return 0, "", false }
+	if lookup_error == .Unresolved || (lookup_error == .None && symbol == 0) { return 0, "", "", false }
+	if lookup_error != .None { state.error = .Artifact_Failure; return 0, "", "", false }
 	mark, marked := state.unaddressable[symbol]
-	if !marked || mark != .Parameter { return 0, "", false }
+	if !marked || mark != .Parameter { return 0, "", "", false }
 	type, type_error := semantic.symbol_type(state.artifact, symbol)
-	if type_error != .None { state.error = .Artifact_Failure; return 0, "", false }
-	if type == 0 { return 0, "", false }
+	if type_error != .None { state.error = .Artifact_Failure; return 0, "", "", false }
+	if type == 0 { return 0, "", "", false }
 	current := type
 	for {
 		canonical, canonical_error := semantic.type_identity(state.artifact, current)
-		if canonical_error != .None { state.error = .Artifact_Failure; return 0, "", false }
+		if canonical_error != .None { state.error = .Artifact_Failure; return 0, "", "", false }
 		info, info_error := semantic.type_info(state.artifact, canonical)
-		if info_error != .None { state.error = .Artifact_Failure; return 0, "", false }
-		if info.kind == .Struct { return type, name, true }
-		if info.kind != .Distinct { return 0, "", false }
+		if info_error != .None { state.error = .Artifact_Failure; return 0, "", "", false }
+		if info.kind == .Struct {
+			rendered := make([]u8, len(name) + 1 + len(field_name), walker.scratch)
+			if rendered == nil { state.error = .Capacity; return 0, "", "", false }
+			copy(rendered, name)
+			rendered[len(name)] = '.'
+			copy(rendered[len(name)+1:], field_name)
+			return type, name, string(rendered), true
+		}
+		if info.kind != .Distinct { return 0, "", "", false }
 		current = info.elem_a
 	}
 }
