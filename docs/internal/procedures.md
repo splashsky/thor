@@ -483,7 +483,10 @@ arguments or declared callees retain their prior handling.
 Direct unary-not decimal entries outside procedure defaults preserve unary
 suggestion notes on the zero-array bounds finding. A 136-case audit gained
 30 matches in each mode without losses or new partial findings (44 matched).
-Procedure defaults remain guarded because their constant-check recovery differs.
+Singleton integer-array procedure defaults now use the same path; a 299-case
+audit gained 26 matches in each mode without losses or new partial findings
+(51 matched). Other default element types and non-singleton values retain
+their existing handling.
 Independent signature parts and local annotations now use the same
 literal check; a 182-case file-mode audit gained 39 matches without losses
 (137 matched). Recovery of unrelated errors after an invalid parameter remains

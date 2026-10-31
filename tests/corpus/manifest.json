@@ -50785,6 +50785,24 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Suggestion: Did you mean"
+    },
+    {
+      "id": "default_zero_array_unary_not_reject",
+      "category": "parameter_rejection",
+      "path": "cases/default_zero_array_unary_not_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Suggestion: Did you mean"
+    },
+    {
+      "id": "default_negative_array_unary_not_reject",
+      "category": "parameter_rejection",
+      "path": "cases/default_negative_array_unary_not_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Suggestion: Did you mean"
     }
   ]
 }

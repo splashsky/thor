@@ -2114,9 +2114,18 @@ check_array_composite :: proc(state: ^Check_State, node: syntax.Node, nodes: []s
 		}
 		bounds_reported := false
 		unary_not_default := false
+		unary_not_constant_default := false
 		if state.default_zero_span.file != 0 && entry.kind == .Unary_Expression {
 			if op, op_ok := check_operator_child(state, elements[i]); op_ok {
-				if text, text_ok := check_node_text(state, op); text_ok && text == "!" {unary_not_default = true}
+				if text, text_ok := check_node_text(state, op); text_ok && text == "!" {
+					builtin_resolver := Resolver{artifact = state.artifact}
+					integer_type, integer_ok := resolve_builtin(&builtin_resolver, "int")
+					if !integer_ok {state.error = .Artifact_Failure; return {ok = false}}
+					equal, equal_err := semantic.types_equal(state.artifact, elem, integer_type)
+					if equal_err != .None {state.error = .Artifact_Failure; return {ok = false}}
+					unary_not_constant_default = equal && element_count == 1 && node.span == state.default_zero_span
+					unary_not_default = !unary_not_constant_default
+				}
 			}
 		}
 		if fixed && count == 0 && u64(positional_count) >= count && !unary_not_default && array_extra_expression_safe(state, nodes, elements[i], 0) {
@@ -2161,7 +2170,7 @@ check_array_composite :: proc(state: ^Check_State, node: syntax.Node, nodes: []s
 				failed = true
 				if value.contains_value_failure { nested_value_failure = true }
 				if !value.structural_only { unsafe_structure = true }
-			} else { nonconstant_element = true }
+			} else if !unary_not_constant_default || !bounds_reported { nonconstant_element = true }
 			all_constant = false
 			// A poisoned entry already reported at its own
 			// site: it still fills its slot while later
