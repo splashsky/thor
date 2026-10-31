@@ -2121,6 +2121,43 @@ check_pointer_type_name_chain :: proc(state: ^Check_State, id: syntax.Node_ID) -
 	return 0, 0
 }
 
+// Renders pointer and parenthesized name syntax without source trivia.
+@(private="package", require_results)
+check_render_pointer_name :: proc(state: ^Check_State, id: syntax.Node_ID, out: []u8, used: ^int, depth: int) -> bool {
+	if depth > 32 { return false }
+	node, ok := check_at(state.active, id)
+	if !ok { return false }
+	if node.kind == .Identifier_Expression {
+		name, name_ok := check_node_text(state, node)
+		if !name_ok || len(name) > len(out) - used^ { return false }
+		used^ += copy(out[used^:], name)
+		return true
+	}
+	if node.kind == .Parenthesized_Expression {
+		// Walk one pair at a time to retain each written grouping.
+		kids: [4]syntax.Node_ID
+		count := check_children(state.active, id, kids[:])
+		child: syntax.Node_ID
+		for i in 0..<count {
+			part, part_ok := check_at(state.active, kids[i])
+			if !part_ok { return false }
+			if part.kind == .Operator { continue }
+			if child != 0 { return false }
+			child = kids[i]
+		}
+		if child == 0 || used^ >= len(out) { return false }
+		out[used^] = '('; used^ += 1
+		if !check_render_pointer_name(state, child, out, used, depth + 1) || used^ >= len(out) { return false }
+		out[used^] = ')'; used^ += 1
+		return true
+	}
+	if node.kind != .Pointer_Type || used^ >= len(out) { return false }
+	kids: [2]syntax.Node_ID
+	if check_children(state.active, id, kids[:]) != 2 { return false }
+	out[used^] = '^'; used^ += 1
+	return check_render_pointer_name(state, kids[1], out, used, depth + 1)
+}
+
 // Reports a resolved value name used as a pointer type in a constant initializer.
 @(private="package", require_results)
 check_invalid_constant_pointer_name :: proc(state: ^Check_State, root: syntax.Node_ID) -> bool {
@@ -4137,16 +4174,13 @@ check_one :: proc(state: ^Check_State, index: int) -> Check_Step {
 					found, err := semantic.check_ambiguous_type_value(spelling, decl.value_span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
 					if !check_reported(state, found, err) { return .Skipped }
 				} else if !is_const && value.poisoned && len(value.invalid_text) > 0 {
-					node, node_ok := check_at(state.active, value_root)
-					kids: [2]syntax.Node_ID
-					if node_ok && node.kind == .Pointer_Type && check_children(state.active, value_root, kids[:]) == 2 {
-						leaf, leaf_ok := check_at(state.active, kids[1])
-						if leaf_ok && leaf.kind == .Identifier_Expression {
-							name, name_ok := check_node_text(state, leaf)
-							if name_ok && len(value.spelling) == len(name) + 1 && value.spelling[0] == '^' && value.spelling[1:] == name {
-								found, err := semantic.check_ambiguous_type_value(value.spelling, node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
-								if !check_reported(state, found, err) { return .Skipped }
-							}
+					leaf, pointer_depth := check_pointer_type_name_chain(state, value_root)
+					if leaf != 0 && pointer_depth > 0 {
+						buffer: [2048]u8
+						used := 0
+						if check_render_pointer_name(state, value_root, buffer[:], &used, 0) {
+							found, err := semantic.check_ambiguous_type_value(string(buffer[:used]), decl.value_span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+							if !check_reported(state, found, err) { return .Skipped }
 						}
 					}
 				} else if is_const && value.is_type && !value.poisoned {

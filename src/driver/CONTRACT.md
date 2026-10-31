@@ -195,8 +195,9 @@ findings and deferring unresolved value dependencies. If a variable initializer
 evaluates directly to a type, its ambiguous-type expression finding is retained.
 Parenthesized type-name spellings omit trivia while the diagnostic span retains
 the complete original expression.
-An adjacent pointer and bare identifier initializer also retains the ambiguous
-type-expression finding when the expression evaluation produces a type shape.
+Pointer chains ending in a name retain the ambiguous type-expression finding
+when expression evaluation produces a type shape. Their rendered spellings omit
+trivia and preserve written parentheses; the primary span retains the expression.
 For a constant initializer that is a bare or parenthesized type name, the
 resolved type is rendered and its type-value finding is reported at that name.
 When a constant initializer is a pointer chain to a resolvable bare or
