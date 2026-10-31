@@ -1376,7 +1376,7 @@ names also report at the innermost name, with conversion mismatches taking
 priority over the parameter-reference error for parameters. Composite
 expressions continue through their existing path.
 For bounded expression trees of literal or name leaves, parentheses, single
-positional-argument calls with identifier callees, prefix `+`, `-`, or `!`,
+positional-argument calls with identifier callees, pointer type prefixes, `+`, `-`, or `!`,
 and supported binary operators, default diagnostic spelling
 omits trivia around prefix operators and parentheses and uses one space on each
 side of binary operators. Calls omit trivia around their callee and argument.
@@ -1401,6 +1401,9 @@ An ordinary single-argument type conversion preserves a zero-divisor finding
 from its argument for constant-declaration recovery, even when another argument
 subexpression failed first. Named and excess conversion arguments retain their
 own arity behavior.
+File-scope pointer-type expressions containing a zero-divisor finding suppress
+the additional ambiguous-type finding in constant declarations. Variable
+declarations retain that finding and normalize the bounded pointer expression.
 The driver checks addressability in the parameter scope and passes it only
 for bare non-parameter names, enabling address suggestions without treating
 parameters or constants as addressable.

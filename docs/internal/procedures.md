@@ -413,6 +413,10 @@ type finding and suppress an extra local constant follow-on. A 395-case audit
 gained 68 matches without losses (366 matched).
 Single-argument type conversions now retain zero-divisor recovery through the
 argument; a 371-case audit gained 34 matches without losses (338 matched).
+File-scope caret expressions preserve zero-divisor recovery without spurious
+constant-declaration ambiguity and normalize variable diagnostics. A 313-case
+file-mode audit gained 21 matches without losses (264 matched). Zero divisors
+in type annotations remain unchecked.
 Constant-only division and remainder defaults now enter the bounded
 procedure-type path; a 546-case audit gained 90 matches without losses
 (396 matched). Runtime-dependent division and type-valued operator operands

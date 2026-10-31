@@ -49995,6 +49995,42 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "'field = value' cannot be used in a type conversion"
+    },
+    {
+      "id": "file_constant_caret_divisor_reject",
+      "category": "expression_rejection",
+      "path": "cases/file_constant_caret_divisor_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Division by zero not allowed"
+    },
+    {
+      "id": "file_constant_nested_caret_divisor_reject",
+      "category": "expression_rejection",
+      "path": "cases/file_constant_nested_caret_divisor_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Division by zero not allowed"
+    },
+    {
+      "id": "file_constant_caret_divisor_sibling_reject",
+      "category": "expression_rejection",
+      "path": "cases/file_constant_caret_divisor_sibling_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Undeclared name: missing"
+    },
+    {
+      "id": "file_variable_caret_divisor_reject",
+      "category": "expression_rejection",
+      "path": "cases/file_variable_caret_divisor_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'^(1 / 0)' is not an expression but a type"
     }
   ]
 }

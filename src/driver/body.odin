@@ -580,6 +580,13 @@ default_render_expression :: proc(state: ^Check_State, nodes: []syntax.Node, id:
 		op_text, op_text_ok := check_node_text(state, op)
 		if !op_text_ok || (op_text != "+" && op_text != "-" && op_text != "!") {return false}
 		return default_render_piece(out, at, op_text) && default_render_expression(state, nodes, kids[1], out, at, visited, depth + 1)
+	case .Pointer_Type:
+		kids: [2]syntax.Node_ID
+		if check_children(nodes, id, kids[:]) != 2 {return false}
+		op, op_ok := check_at(nodes, kids[0])
+		if !op_ok || op.kind != .Operator {return false}
+		op_text, op_text_ok := check_node_text(state, op)
+		return op_text_ok && op_text == "^" && default_render_piece(out, at, op_text) && default_render_expression(state, nodes, kids[1], out, at, visited, depth + 1)
 	case .Call_Expression:
 		kids: [2]syntax.Node_ID
 		if check_children(nodes, id, kids[:]) != 2 {return false}

@@ -4615,6 +4615,7 @@ check_one :: proc(state: ^Check_State, index: int) -> Check_Step {
 			return alias_status
 		}
 	}
+	before_value := state.msg_used
 	value := check_array_element_goal(state, state.active, root, declared, scratch)
 	if state.error != .None {
 		return .Skipped
@@ -4638,7 +4639,13 @@ check_one :: proc(state: ^Check_State, index: int) -> Check_Step {
 	// Other roots keep their existing invalid handling.
 	if value.poisoned && len(value.invalid_text) > 0 {
 		if root_node, root_ok := check_at(state.active, root); root_ok && root_node.kind == .Pointer_Type {
+			zero_divisor := semantic.reported_zero_divisor(state.messages[before_value:state.msg_used])
+			if is_const && zero_divisor {return .Checked}
 			if root_text, text_ok := check_node_text(state, root_node); text_ok {
+				if zero_divisor {
+					if rendered, rendered_ok := default_expression_spelling(state, state.active, root, scratch); rendered_ok {root_text = rendered}
+					if state.error != .None {return .Skipped}
+				}
 				buffer: [1024]u8
 				message, message_ok := check_compose_ambiguous(buffer[:], root_text)
 				if !message_ok {
