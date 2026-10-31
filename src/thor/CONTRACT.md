@@ -63,7 +63,8 @@ A separate ASCII-only form accepts an empty entry and one empty procedure
 literal with a single named parameter of at most 64 bytes using one of `#no_alias`,
 `#by_ptr`, `#no_capture`, or `#any_int`, over a driver-proven builtin,
 `^int`, or `[]int` type. Up to 16 additional independent pointer-type
-definitions are accepted under the driver's constrained proof. Name, declaration, and spelling restrictions are
+definitions are accepted under the driver's constrained proof and may be named
+as parameter types. Name, declaration, and spelling restrictions are
 specified by the driver package proof; semantic checking remains required.
 A failed proof, missing build
   suffix, multiple files, or a skipped semantic declaration fails as a

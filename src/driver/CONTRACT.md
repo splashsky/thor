@@ -897,7 +897,9 @@ its type is one of `int`, `i32`, `bool`, `b32`, `f32`, `string`, `rawptr`,
 printable ASCII. Up to 16 further single-name constant type definitions may use
 `^int`, `distinct ^int`, `distinct rawptr`, or `union {^int, rawptr}`. All
 file declaration names must be distinct and the additional names obey the same
-reserved-name and length restrictions. Declarations may appear in any order.
+reserved-name and length restrictions. An unwrapped parameter type may also
+name one of those definitions, provided the parameter name differs from the
+type name. Declarations may appear in any order.
 The proof borrows its inputs, allocates nothing, and does not discharge later checking.
 
 These proofs return false for an

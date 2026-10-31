@@ -134,7 +134,11 @@ single_file_prefix_signature_proven :: proc(file: Package_File, text: string, en
 		type_span := tokens[type_at].span
 		if type_span.start > type_span.end || type_span.end > u64(len(text)) {return false}
 		type_name := text[type_span.start:type_span.end]
-		if !single_file_prefix_builtin_type(type_name) || (wrapped && type_name != "int") {return false}
+		if wrapped {
+			if type_name != "int" {return false}
+		} else if !single_file_prefix_builtin_type(type_name) {
+			if param_name == type_name || !single_file_prefix_support_name(file, text, type_name) {return false}
+		}
 		span := value.span
 		if span.start > span.end || span.end > u64(len(text)) {return false}
 		for b in int(span.start)..<int(span.end) {
@@ -142,6 +146,35 @@ single_file_prefix_signature_proven :: proc(file: Package_File, text: string, en
 		}
 	}
 	return declarations >= 2 && clauses == 1 && procedures == 1
+}
+
+// Resolves only names of independently proven pointer-type definitions.
+@(private="package", require_results)
+single_file_prefix_support_name :: proc(file: Package_File, text, name: string) -> bool {
+	nodes := file.nodes[:file.outline.node_count]
+	for node, i in nodes {
+		if node.parent != 1 || node.kind != .Value_Declaration {continue}
+		binding, value: syntax.Node
+		names, values := 0, 0
+		for child in nodes {
+			if child.parent != syntax.Node_ID(i + 1) {continue}
+			#partial switch child.kind {
+			case .Name:
+				binding = child
+				names += 1
+			case .Value_Region:
+				value = child
+				values += 1
+			}
+		}
+		if names != 1 || values != 1 || binding.span.start > binding.span.end || binding.span.end > u64(len(text)) {continue}
+		if text[binding.span.start:binding.span.end] != name {continue}
+		at, start, end := int(binding.tokens.end), int(value.tokens.start), int(value.tokens.end)
+		if at < 0 || at + 2 != start || start >= end || end > len(file.tokens) {return false}
+		if file.tokens[at].kind != .Colon || file.tokens[at + 1].kind != .Colon {return false}
+		return single_file_prefix_support_type(file, text, start, end)
+	}
+	return false
 }
 
 // Additional declarations are independent pointer-type definitions: they
