@@ -72,7 +72,8 @@ The procedure can instead be a bodyless procedure type with a single named or
 unnamed parameter and the same type restrictions, excluding references to its
 own declaration name.
 For the empty procedure literal, the named parameter may instead infer its type
-from a single decimal digit; other defaults remain outside this proof.
+from a single decimal digit, or use direct unshadowed `nil` with `#no_alias`,
+`#by_ptr`, or `#any_int`; other defaults remain outside this proof.
 A failed proof, missing build
   suffix, multiple files, or a skipped semantic declaration fails as a
   tool failure rather than authorizing success.

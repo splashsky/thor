@@ -283,6 +283,8 @@ Admitting a single-digit inferred default on an otherwise empty prefixed
 procedure gained 8 matches without losses in 136 probes (100 matched). Nil and
 unresolved defaults exposed independent `#no_capture` and `#any_int` gaps and
 remain guarded.
+Direct nil defaults for the other three prefixes gained 3 matches without
+losses in the same 136-probe audit (103 matched); `#no_capture` remains guarded.
 
 Focused tests cover signature layouts, missing/recovered children, default and
 variadic rules, newline contexts, explicit body/marker roles, independent region

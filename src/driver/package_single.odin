@@ -134,9 +134,13 @@ single_file_prefix_signature_proven :: proc(file: Package_File, text: string, en
 		}
 		if type_start >= end {return false}
 		if tokens[type_start].kind == .Assign {
-			if !named || type_start + 5 != end || tokens[type_start + 1].kind != .Integer || tokens[type_start + 2].kind != .Close_Paren || tokens[type_start + 3].kind != .Open_Brace || tokens[type_start + 4].kind != .Close_Brace {return false}
-			digit := tokens[type_start + 1].span
-			if digit.start >= digit.end || digit.end > u64(len(text)) || digit.end - digit.start != 1 || text[digit.start] < '0' || text[digit.start] > '9' {return false}
+			if !named || type_start + 5 != end || tokens[type_start + 2].kind != .Close_Paren || tokens[type_start + 3].kind != .Open_Brace || tokens[type_start + 4].kind != .Close_Brace {return false}
+			value := tokens[type_start + 1]
+			if value.span.start >= value.span.end || value.span.end > u64(len(text)) {return false}
+			literal := text[value.span.start:value.span.end]
+			digit := value.kind == .Integer && len(literal) == 1 && literal[0] >= '0' && literal[0] <= '9'
+			nil_default := value.kind == .Identifier && literal == "nil" && directive != "no_capture"
+			if !digit && !nil_default {return false}
 		} else if !single_file_prefix_parameter_type(file, text, word, type_start, end) {return false}
 		span := value.span
 		if span.start > span.end || span.end > u64(len(text)) {return false}

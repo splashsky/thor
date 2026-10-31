@@ -1045,7 +1045,8 @@ parameter type under this proof; recursive type obligations remain separate.
 Declarations may appear in any order.
 The named parameter of an empty procedure literal may instead infer its type
 from a single decimal digit `0` through `9`; no other default expression is
-covered by this proof.
+covered by this proof, except unshadowed direct `nil` for `#no_alias`, `#by_ptr`,
+and `#any_int`. The `#no_capture` nil-default form remains outside the proof.
 The proof borrows its inputs, allocates nothing, and does not discharge later checking.
 
 These proofs return false for an

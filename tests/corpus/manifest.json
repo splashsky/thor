@@ -48151,6 +48151,33 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "'#no_capture' can only be applied to pointer-like types"
+    },
+    {
+      "id": "package_prefix_default_nil_alias_reject",
+      "category": "parameter_rejection",
+      "path": "cases/package_prefix_default_nil_alias_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot determine parameter type from a nil"
+    },
+    {
+      "id": "package_prefix_default_nil_byptr_reject",
+      "category": "parameter_rejection",
+      "path": "cases/package_prefix_default_nil_byptr_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot determine parameter type from a nil"
+    },
+    {
+      "id": "package_prefix_default_nil_any_int_reject",
+      "category": "parameter_rejection",
+      "path": "cases/package_prefix_default_nil_any_int_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot determine parameter type from a nil"
     }
   ]
 }
