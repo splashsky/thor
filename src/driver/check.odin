@@ -4071,6 +4071,14 @@ check_type_alias :: proc(state: ^Check_State, index: int, root: syntax.Node_ID, 
 		}
 	}
 	if check_pending_map_key(state, state.scope, state.active, root, state.decls[index].name, scratch, 0) { return true, .Deferred }
+	if node, ok := check_at(state.active, root); ok && node.kind == .Procedure_Type {
+		info: Sig_Info
+		if generic_read_signature(state, state.active, root, &info) {
+			for i in 0..<info.param_count { _ = check_pointer_annotation_zero(state, state.active, info.params[i].types, scratch) }
+			for i in 0..<info.result_count { _ = check_pointer_annotation_zero(state, state.active, info.results[i].types, scratch) }
+			if state.error != .None {return true, .Skipped}
+		}
+	}
 	check_type_conventions(state, state.active, root)
 	resolved, resolve_error := resolve_type(state.artifact, state.scope, state.snapshot, state.active, root, state.description, scratch, &state.matrix_dims)
 	if resolve_error == .Undeclared_Name && check_defer_name(state, state.decls[index].name, resolved.missing_name) {
