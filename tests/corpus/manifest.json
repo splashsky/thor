@@ -44519,6 +44519,51 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "#assert"
+    },
+    {
+      "id": "or_else_bad_operand_missing_fallback_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_bad_operand_missing_fallback_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Undeclared name: Missing"
+    },
+    {
+      "id": "or_else_nil_missing_fallback_local_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_nil_missing_fallback_local_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Undeclared name: Missing"
+    },
+    {
+      "id": "or_else_bad_operand_void_fallback_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_bad_operand_void_fallback_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'g()' call does not return a value"
+    },
+    {
+      "id": "or_else_bad_operand_type_fallback_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_bad_operand_type_fallback_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'int' is not an expression but a type"
+    },
+    {
+      "id": "or_else_bad_pair_missing_fallback_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_bad_pair_missing_fallback_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Undeclared name: Missing"
     }
   ]
 }
