@@ -46570,6 +46570,24 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "'12' is not a type"
+    },
+    {
+      "id": "decl_unknown_type_constant_pointer_hex_reject",
+      "category": "type_rejection",
+      "path": "cases/decl_unknown_type_constant_pointer_hex_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'0xff' is not a type"
+    },
+    {
+      "id": "decl_unknown_type_variable_pointer_binary_reject",
+      "category": "type_rejection",
+      "path": "cases/decl_unknown_type_variable_pointer_binary_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'0b1010' is not a type"
     }
   ]
 }

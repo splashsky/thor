@@ -2159,7 +2159,7 @@ check_render_pointer_name :: proc(state: ^Check_State, id: syntax.Node_ID, out: 
 	return check_render_pointer_name(state, kids[1], out, used, depth + 1)
 }
 
-// Checks a decimal literal at the end of a pointer initializer chain.
+// Checks an integer literal at the end of a pointer initializer chain.
 @(private="package", require_results)
 check_invalid_pointer_literal :: proc(state: ^Check_State, root: syntax.Node_ID, is_const: bool, scratch: mem.Allocator) -> bool {
 	inner := offset_strip_parens(state, root)
@@ -2170,7 +2170,7 @@ check_invalid_pointer_literal :: proc(state: ^Check_State, root: syntax.Node_ID,
 	if !leaf_ok || literal_node.kind != .Literal_Expression || depth < 1 { return false }
 	text, text_ok := check_node_text(state, literal_node)
 	if !text_ok || len(text) == 0 || len(text) > 18 { return false }
-	for c in text { if c < '0' || c > '9' { return false } }
+	if int(literal_node.tokens.start) >= len(state.tokens) || state.tokens[int(literal_node.tokens.start)].kind != .Integer { return false }
 	value := check_eval(state, leaf, scratch)
 	if state.error != .None { return true }
 	if !value.ok || value.deferred { state.error = .Artifact_Failure; return true }
