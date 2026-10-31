@@ -47,6 +47,10 @@ scope-first resolution removed that issue. The original shape/order audit
 matched 56/56 and the restricted name audit matched all 108 admitted cases.
 The expanded proof matched 200 builtin-shadowing cases and 288 spelling,
 name-length, and cross-name combinations in package mode.
+The parameter may share the procedure name: 120 cases spanning four prefixes,
+15 supported builtin, self, and named types, and both declaration orders matched.
+Another 168 same-name cases matched across builtin-shadowing, digit, underscore,
+and ordinary procedure names and six parameter type shapes.
 
 Direct `#any_int` dynamic-array parameters now report the invalid type when
 their element is already independently resolved. Forward-declared element

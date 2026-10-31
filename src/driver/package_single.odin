@@ -120,7 +120,7 @@ single_file_prefix_signature_proven :: proc(file: Package_File, text: string, en
 		if prefix.start > prefix.end || prefix.end > u64(len(text)) || param.start > param.end || param.end > u64(len(text)) {return false}
 		directive, param_name := text[prefix.start:prefix.end], text[param.start:param.end]
 		if directive != "no_alias" && directive != "by_ptr" && directive != "no_capture" && directive != "any_int" {return false}
-		if single_file_prefix_reserved_name(param_name) || param_name == word || len(param_name) > 64 {return false}
+		if single_file_prefix_reserved_name(param_name) || len(param_name) > 64 {return false}
 		if !single_file_prefix_parameter_type(file, text, word, start + 6, end) {return false}
 		span := value.span
 		if span.start > span.end || span.end > u64(len(text)) {return false}

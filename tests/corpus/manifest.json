@@ -46202,6 +46202,23 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Undeclared name: missing"
+    },
+    {
+      "id": "package_prefix_parameter_procedure_name_reject",
+      "category": "parameter_rejection",
+      "path": "cases/package_prefix_parameter_procedure_name_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "A parameter with '#any_int' must be an integer, got ^invalid type"
+    },
+    {
+      "id": "package_prefix_parameter_procedure_name_clean",
+      "category": "parameter_acceptance",
+      "path": "cases/package_prefix_parameter_procedure_name_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-json-errors"]
     }
   ]
 }

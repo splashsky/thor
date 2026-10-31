@@ -218,7 +218,7 @@ single_file_package_proof_parameter_prefix :: proc(t: ^testing.T) {
 		{"package main\nf :: proc(#no_alias p: []f) {}\nmain :: proc() {}\n", true},
 		{"package main\nf :: proc(#by_ptr p: [^]f) {}\nmain :: proc() {}\n", true},
 		{"package main\nf :: proc(#any_int p: [2]f) {}\nmain :: proc() {}\n", true},
-		{"package main\nf :: proc(#any_int f: f) {}\nmain :: proc() {}\n", false},
+		{"package main\nf :: proc(#any_int f: f) {}\nmain :: proc() {}\n", true},
 		{"package main\nu8 :: proc(#any_int x: u8) {}\nmain :: proc() {}\n", true},
 		{"package main\nuint :: proc(#any_int x: uint) {}\nmain :: proc() {}\n", true},
 		{"package main\nf1 :: proc(#any_int x: f1) {}\nmain :: proc() {}\n", true},

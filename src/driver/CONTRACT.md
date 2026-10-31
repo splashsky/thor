@@ -917,7 +917,7 @@ and exactly one `#no_alias`, `#by_ptr`, `#no_capture`, or `#any_int` prefix;
 its type is one of `int`, `i32`, `bool`, `b32`, `f32`, `string`, `rawptr`,
 `uintptr`, `cstring`, `any`, `typeid`, `^int`, `[^]int`, `[]int`,
 `[N]int` with a single decimal digit `N`, or `proc()`. The procedure name is at most
-64 bytes, the names are distinct and cannot be `_`, `true`, `false`, `nil`,
+64 bytes; either name may match the other but neither may be `_`, `true`, `false`, `nil`,
 `context`, or a listed builtin type, and the procedure spelling contains only
 printable ASCII. Up to 16 further single-name constant type definitions may use
 `^int`, `distinct ^int`, `distinct rawptr`, or `union {^int, rawptr}`. All
