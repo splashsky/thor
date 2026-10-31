@@ -229,8 +229,11 @@ Explicit untyped-nil index handling gained 75 matches without losses in 264
 probes (159 matched), covering arrays, slices, strings, pointer indices,
 nilable and non-nilable map keys, invalid bases, and assignment recovery.
 Explicit nil slice bounds gained 64 matches without losses in 196 probes
-(144 matched), including both bounds, grouping, and invalid bases. A poisoned
-sibling bound can still prevent the nil conversion finding from being emitted.
+(144 matched), including both bounds, grouping, and invalid bases. That change
+alone did not preserve the nil finding alongside a poisoned sibling bound.
+Continuing after poisoned bounds with zero recovery gained 44 matches without
+losses in 182 probes (90 matched), including two poisoned bounds, mixed nil
+and boolean bounds, ordering checks, and invalid-base controls.
 
 Focused tests cover signature layouts, missing/recovered children, default and
 variadic rules, newline contexts, explicit body/marker roles, independent region

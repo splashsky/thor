@@ -163,6 +163,9 @@ of treating its empty operand as an internal value. Map-key nilability and
 index conversion findings remain with the semantic checker.
 Slice evaluation similarly passes untyped-`nil` markers for present bounds;
 absent bounds remain absent and semantic checking reports their conversions.
+For a poisoned slice bound, evaluation retains its existing finding, substitutes
+a zero bound for recovery, and continues checking the other bound and slice.
+The resulting expression remains poisoned even if slice checking succeeds.
 For a direct struct-parameter field compound assignment, the parameter finding
 is retained only when the compound operation itself checks cleanly.
 Unparenthesized chains of direct struct fields follow the same rules when

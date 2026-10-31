@@ -47445,6 +47445,42 @@
       "mode": "check",
       "compile_exit": 0,
       "flags": ["-json-errors"]
+    },
+    {
+      "id": "slice_nil_missing_high_reject",
+      "category": "index_rejection",
+      "path": "cases/slice_nil_missing_high_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value 'nil' to 'int'"
+    },
+    {
+      "id": "slice_missing_low_nil_reject",
+      "category": "index_rejection",
+      "path": "cases/slice_missing_low_nil_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value 'nil' to 'int'"
+    },
+    {
+      "id": "slice_both_missing_reject",
+      "category": "index_rejection",
+      "path": "cases/slice_both_missing_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Undeclared name: other"
+    },
+    {
+      "id": "slice_missing_high_order_reject",
+      "category": "index_rejection",
+      "path": "cases/slice_missing_high_order_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid slice indices"
     }
   ]
 }

@@ -2916,6 +2916,7 @@ check_slice_expr :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node
 	}
 	low: Maybe(semantic.Operand)
 	low_is_nil := false
+	bound_poisoned := false
 	low_spelling := ""
 	low_span := node.span
 	if low_id != 0 {
@@ -2933,16 +2934,14 @@ check_slice_expr :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node
 		if !check_gate_compound_value(state, &evaluated, low_node.span) {
 			return {ok = false}
 		}
-		if evaluated.gated {
+		if evaluated.gated || evaluated.poisoned {
 			zero, zero_ok := check_zero_bound(state)
 			if !zero_ok {
 				return {poisoned = true, ok = true}
 			}
 			low = zero
+			bound_poisoned = evaluated.poisoned
 		} else {
-			if evaluated.poisoned {
-				return {poisoned = true, ok = true}
-			}
 			low = evaluated.operand
 			low_is_nil = evaluated.is_nil
 		}
@@ -2972,16 +2971,14 @@ check_slice_expr :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node
 		if !check_gate_compound_value(state, &evaluated, high_node.span) {
 			return {ok = false}
 		}
-		if evaluated.gated {
+		if evaluated.gated || evaluated.poisoned {
 			zero, zero_ok := check_zero_bound(state)
 			if !zero_ok {
 				return {poisoned = true, ok = true}
 			}
 			high = zero
+			bound_poisoned = bound_poisoned || evaluated.poisoned
 		} else {
-			if evaluated.poisoned {
-				return {poisoned = true, ok = true}
-			}
 			high = evaluated.operand
 			high_is_nil = evaluated.is_nil
 		}
@@ -3005,7 +3002,7 @@ check_slice_expr :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node
 		state.error = .Capacity
 		return {ok = false}
 	}
-	failed := answer_error != .None || check_error_reported(state, answer_diagnostics)
+	failed := bound_poisoned || answer_error != .None || check_error_reported(state, answer_diagnostics)
 	if !check_drain(state, answer_diagnostics) {
 		return {ok = false}
 	}
