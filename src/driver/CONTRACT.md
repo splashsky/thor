@@ -1406,7 +1406,8 @@ the additional ambiguous-type finding in constant declarations. Variable
 declarations retain that finding and normalize the bounded pointer expression.
 File-scope and local annotations and non-generic procedure parameters and
 results also evaluate a pointer chain whose grouped element is a decimal
-integer divided or reduced by the literal zero. Independent signature parts
+integer divided or reduced by literal zero or the subtraction of identical
+decimal literals. Independent signature parts
 are checked before resolution, and repeated visits report the divisor once;
 other annotation expressions keep their existing resolution behavior.
 The driver checks addressability in the parameter scope and passes it only

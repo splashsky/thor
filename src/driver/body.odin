@@ -1287,7 +1287,7 @@ check_type_conventions :: proc(state: ^Check_State, nodes: []syntax.Node, root: 
 // pathological input.
 TYPE_CONVENTION_DEPTH :: 64
 
-// Checks literal zero divisors inside pointer annotations without resolving
+// Checks proven zero divisors inside pointer annotations without resolving
 // unrelated type or value syntax. Repeated signature visits report once.
 @(private="package")
 check_pointer_annotation_zero :: proc(state: ^Check_State, nodes: []syntax.Node, root: syntax.Node_ID, scratch: mem.Allocator) {
@@ -1316,11 +1316,9 @@ check_pointer_annotation_zero :: proc(state: ^Check_State, nodes: []syntax.Node,
 	sides: [2]syntax.Node_ID
 	if check_operands(state, current, sides[:]) != 2 {return}
 	left, left_ok := check_at(nodes, offset_strip_parens(state, sides[0]))
-	right, right_ok := check_at(nodes, offset_strip_parens(state, sides[1]))
-	if !left_ok || !right_ok || left.kind != .Literal_Expression || right.kind != .Literal_Expression {return}
+	if !left_ok || left.kind != .Literal_Expression {return}
 	left_text, left_text_ok := check_node_text(state, left)
-	right_text, right_text_ok := check_node_text(state, right)
-	if !left_text_ok || !right_text_ok || len(left_text) == 0 || right_text != "0" {return}
+	if !left_text_ok || len(left_text) == 0 || !check_pointer_annotation_zero_expr(state, nodes, sides[1]) {return}
 	for i in 0..<len(left_text) {if left_text[i] < '0' || left_text[i] > '9' {return}}
 	right_node, span_ok := check_at(nodes, sides[1])
 	if !span_ok {return}
@@ -1329,6 +1327,33 @@ check_pointer_annotation_zero :: proc(state: ^Check_State, nodes: []syntax.Node,
 		if message.primary == right_node.span && semantic.reported_zero_divisor(state.messages[i:i+1]) {return}
 	}
 	_ = check_eval(state, current, scratch)
+}
+
+// Recognizes zero or a subtraction of identical decimal literals.
+@(private="package")
+check_pointer_annotation_zero_expr :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax.Node_ID) -> bool {
+	inner := offset_strip_parens(state, id)
+	node, ok := check_at(nodes, inner)
+	if !ok {return false}
+	if node.kind == .Literal_Expression {
+		text, text_ok := check_node_text(state, node)
+		return text_ok && text == "0"
+	}
+	if node.kind != .Binary_Expression {return false}
+	op, op_ok := check_operator_child(state, inner)
+	if !op_ok {return false}
+	op_text, text_ok := check_node_text(state, op)
+	if !text_ok || op_text != "-" {return false}
+	sides: [2]syntax.Node_ID
+	if check_operands(state, inner, sides[:]) != 2 {return false}
+	left, left_ok := check_at(nodes, offset_strip_parens(state, sides[0]))
+	right, right_ok := check_at(nodes, offset_strip_parens(state, sides[1]))
+	if !left_ok || !right_ok || left.kind != .Literal_Expression || right.kind != .Literal_Expression {return false}
+	left_text, left_text_ok := check_node_text(state, left)
+	right_text, right_text_ok := check_node_text(state, right)
+	if !left_text_ok || !right_text_ok || len(left_text) == 0 || left_text != right_text {return false}
+	for i in 0..<len(left_text) {if left_text[i] < '0' || left_text[i] > '9' {return false}}
+	return true
 }
 
 @(private="package")

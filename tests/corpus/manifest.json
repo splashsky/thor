@@ -50121,6 +50121,51 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Division by zero not allowed"
+    },
+    {
+      "id": "file_pointer_annotation_computed_divisor_reject",
+      "category": "expression_rejection",
+      "path": "cases/file_pointer_annotation_computed_divisor_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Division by zero not allowed"
+    },
+    {
+      "id": "file_pointer_annotation_computed_remainder_reject",
+      "category": "expression_rejection",
+      "path": "cases/file_pointer_annotation_computed_remainder_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Division by zero through '%' not allowed"
+    },
+    {
+      "id": "procedure_pointer_annotation_computed_divisor_reject",
+      "category": "parameter_rejection",
+      "path": "cases/procedure_pointer_annotation_computed_divisor_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Division by zero not allowed"
+    },
+    {
+      "id": "local_pointer_annotation_computed_divisor_reject",
+      "category": "expression_rejection",
+      "path": "cases/local_pointer_annotation_computed_divisor_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Division by zero not allowed"
+    },
+    {
+      "id": "procedure_pointer_annotation_computed_two_reject",
+      "category": "parameter_rejection",
+      "path": "cases/procedure_pointer_annotation_computed_two_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Division by zero through '%' not allowed"
     }
   ]
 }
