@@ -2,10 +2,11 @@
 
 The package proof admits an empty entry and one empty procedure literal with
 a single parameter name of at most 64 bytes and one direct recognized prefix.
-Only explicitly checked builtin, pointer-to-int, and int-slice types pass the
-proof. Extra declarations, nonempty bodies, unresolved types, generic markers,
-longer parameter names and non-ASCII input remain outside it. Single named
-parameters now retain their full source span for prefix diagnostics.
+Only explicitly checked builtin, pointer, slice, small fixed-array, and empty
+procedure types pass the proof, along with independently proven named pointer
+types described below. Other declarations, nonempty bodies, unresolved types,
+generic markers, longer parameter names and non-ASCII input remain outside it.
+Single named parameters retain their full source span for prefix diagnostics.
 
 A 112-case directive/type/order audit accepted 96 cases, all matching the
 reference; the remaining array and typeid cases stayed guarded. A 100-case
@@ -31,3 +32,10 @@ package audit across prefixes, supported named types, declaration orders, and
 cross-name shadowing matched the reference. Parameter names matching their
 forward-declared types now defer until the type resolves; a 32-case audit of
 same-name signatures matched the reference in both declaration orders.
+
+A package audit of the four prefixes against `[^]int`, `proc()`, `typeid`, and
+single-decimal-digit fixed arrays `[N]int` matched 104/104 reference results
+across both declaration orders. Dynamic arrays and more complex bounds remain
+guarded; an `#any_int` dynamic-array probe was incorrectly accepted in file mode.
+Another 96-case audit of spacing, inline comments, and declaration order across
+the four new type shapes also matched.

@@ -121,24 +121,7 @@ single_file_prefix_signature_proven :: proc(file: Package_File, text: string, en
 		directive, param_name := text[prefix.start:prefix.end], text[param.start:param.end]
 		if directive != "no_alias" && directive != "by_ptr" && directive != "no_capture" && directive != "any_int" {return false}
 		if single_file_prefix_reserved_name(param_name) || param_name == word || len(param_name) > 64 {return false}
-		type_at := start + 6
-		wrapped := false
-		if tokens[type_at].kind == .Pointer {
-			wrapped = true
-			type_at += 1
-		} else if tokens[type_at].kind == .Open_Bracket && type_at + 1 < end && tokens[type_at + 1].kind == .Close_Bracket {
-			wrapped = true
-			type_at += 2
-		}
-		if type_at + 4 != end || tokens[type_at].kind != .Identifier || tokens[type_at + 1].kind != .Close_Paren || tokens[type_at + 2].kind != .Open_Brace || tokens[type_at + 3].kind != .Close_Brace {return false}
-		type_span := tokens[type_at].span
-		if type_span.start > type_span.end || type_span.end > u64(len(text)) {return false}
-		type_name := text[type_span.start:type_span.end]
-		if wrapped {
-			if type_name != "int" {return false}
-		} else if !single_file_prefix_builtin_type(type_name) {
-			if !single_file_prefix_support_name(file, text, type_name) {return false}
-		}
+		if !single_file_prefix_parameter_type(file, text, start + 6, end) {return false}
 		span := value.span
 		if span.start > span.end || span.end > u64(len(text)) {return false}
 		for b in int(span.start)..<int(span.end) {
@@ -146,6 +129,49 @@ single_file_prefix_signature_proven :: proc(file: Package_File, text: string, en
 		}
 	}
 	return declarations >= 2 && clauses == 1 && procedures == 1
+}
+
+// Proves one complete parameter type and the enclosing empty procedure tail.
+@(private="package", require_results)
+single_file_prefix_parameter_type :: proc(file: Package_File, text: string, start, end: int) -> bool {
+	tokens := file.tokens
+	if start < 0 || start >= end || end > len(tokens) {return false}
+	at := start
+	if tokens[at].kind == .Kw_Proc {
+		if at + 3 > end || tokens[at + 1].kind != .Open_Paren || tokens[at + 2].kind != .Close_Paren {return false}
+		at += 3
+	} else if tokens[at].kind == .Kw_Typeid {
+		at += 1
+	} else {
+		wrapped := false
+		if tokens[at].kind == .Pointer {
+			wrapped = true
+			at += 1
+		} else if tokens[at].kind == .Open_Bracket {
+			wrapped = true
+			if at + 2 >= end {return false}
+			if tokens[at + 1].kind == .Close_Bracket {
+				at += 2
+			} else if tokens[at + 2].kind == .Close_Bracket && tokens[at + 1].kind == .Pointer {
+				at += 3
+			} else if tokens[at + 2].kind == .Close_Bracket && tokens[at + 1].kind == .Integer {
+				span := tokens[at + 1].span
+				if span.start >= span.end || span.end > u64(len(text)) || span.end - span.start != 1 || text[span.start] < '0' || text[span.start] > '9' {return false}
+				at += 3
+			} else {return false}
+		}
+		if at >= end || tokens[at].kind != .Identifier {return false}
+		span := tokens[at].span
+		if span.start > span.end || span.end > u64(len(text)) {return false}
+		type_name := text[span.start:span.end]
+		if wrapped {
+			if type_name != "int" {return false}
+		} else if !single_file_prefix_builtin_type(type_name) && !single_file_prefix_support_name(file, text, type_name) {
+			return false
+		}
+		at += 1
+	}
+	return at + 3 == end && tokens[at].kind == .Close_Paren && tokens[at + 1].kind == .Open_Brace && tokens[at + 2].kind == .Close_Brace
 }
 
 // Resolves only names of independently proven pointer-type definitions.

@@ -45800,6 +45800,41 @@
       "mode": "check",
       "compile_exit": 0,
       "flags": ["-json-errors"]
+    },
+    {
+      "id": "package_prefix_multi_pointer_clean",
+      "category": "parameter_acceptance",
+      "path": "cases/package_prefix_multi_pointer_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-json-errors"]
+    },
+    {
+      "id": "package_prefix_proc_type_reject",
+      "category": "parameter_rejection",
+      "path": "cases/package_prefix_proc_type_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'#by_ptr' can only be applied to non-pointer-like parameters"
+    },
+    {
+      "id": "package_prefix_array_type_reject",
+      "category": "parameter_rejection",
+      "path": "cases/package_prefix_array_type_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "A parameter with '#any_int' must be an integer"
+    },
+    {
+      "id": "package_prefix_typeid_reject",
+      "category": "parameter_rejection",
+      "path": "cases/package_prefix_typeid_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'#no_alias' can only be applied to pointer-like type parameters"
     }
   ]
 }
