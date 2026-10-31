@@ -768,6 +768,13 @@ diagnostics keep the call slice's codes. Poly checking borrows operands and
 caller buffers and retains nothing except scratch-owned note
 storage living as long as the diagnostics.
 
+`check_or_else_value` checks one evaluated, non-poisoned fallback against a
+nonzero result type using declaration conversion rules. Typed mismatches use
+`in or_else`; untyped false-to-integer failures include the empty-literal hint.
+It borrows the artifact, value, target, scratch allocator, and diagnostic buffers;
+note storage lives in scratch until consumed. Invalid operands or exhausted
+buffers return errors, not success.
+
 Declarations match names against expanded values with optional
 declared types, per-value default inference, zero initialization, and
 constant requirements. Values carry the driver-rendered source and

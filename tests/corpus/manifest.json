@@ -45224,6 +45224,42 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "truncated to 'int'"
+    },
+    {
+      "id": "or_else_pair_typed_fallback_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_pair_typed_fallback_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot assign value 'b' of type 'bool' to 'int' in or_else"
+    },
+    {
+      "id": "or_else_pair_typed_statement_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_pair_typed_statement_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot assign value 'b' of type 'bool' to 'int' in or_else"
+    },
+    {
+      "id": "or_else_pair_false_hint_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_pair_false_hint_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Did you want '{}'?"
+    },
+    {
+      "id": "or_else_pair_true_no_hint_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_pair_true_no_hint_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value 'true' to 'int'"
     }
   ]
 }

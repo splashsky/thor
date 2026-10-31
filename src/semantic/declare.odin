@@ -65,6 +65,7 @@ Declare_Site :: enum {
 	Variable,   // `in a variable declaration`.
 	Constant,   // `in a constant declaration`, plus the name-site note.
 	Assignment, // `in assignment`.
+	Or_Else,    // `in or_else`.
 }
 
 // One assignment target: its type must already be resolved, and only
@@ -217,6 +218,28 @@ check_declare :: proc(artifact: Artifact, names: []Declare_Name, declared: Type_
 	for i in bound..<len(names) {
 		types_out[i] = 0
 	}
+	return drained(&state)
+}
+
+// Converts one fallback value to an optional exit's first result type.
+@(require_results)
+check_or_else_value :: proc(artifact: Artifact, goal: Type_ID, goal_spelling: string, value: Declare_Value, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	data, data_error := artifact_data(artifact)
+	if data_error != .None {return 0, data_error}
+	if goal == 0 {return 0, .Invalid_Type}
+	if _, type_error := type_info(artifact, goal); type_error != .None {return 0, type_error}
+	if value.poisoned || len(value.invalid_text) > 0 {return 0, .Invalid_Value}
+	side: Side
+	if value.is_nil {
+		side = Side{class = .Untyped_Nil, text = value.spelling, has_text = true}
+	} else {
+		classified, side_error := classify(artifact, value.value, description)
+		if side_error != .None {return 0, side_error}
+		side = classified
+	}
+	rendered := assign_goal_spelling(artifact, goal, goal_spelling, description, scratch)
+	_ = convert_declare_value(artifact, data, goal, rendered, side, value, .Or_Else, value.span, false, description, scratch, &state)
 	return drained(&state)
 }
 
@@ -471,6 +494,13 @@ convert_declare_value :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Ty
 		emit_declare_convert(state, value.span, value.spelling, spelling, conversion.source, declare_folded(value), suggest_false)
 		return false
 	case .Close:
+		if site == .Or_Else && side.class == .Untyped_Bool && side.text == "false" && is_integer_goal(artifact, goal) {
+			message, message_ok := compose_convert(state, value.spelling, spelling, conversion.source)
+			if message_ok {message, message_ok = compose_message(state, message, " - Did you want '{}'?", "")}
+			if !message_ok {state.exhausted = true; return false}
+			append_message(state, diagnostic.Message{"SEM016", .Error, value.span, message, nil, nil, "Convert the value to the target type explicitly."})
+			return false
+		}
 		close_notes, close_notes_ok := compose_enum_suggest_notes(state, artifact, goal, side.class == .Untyped_String, scratch)
 		if !close_notes_ok {
 			state.exhausted = true
@@ -1207,6 +1237,8 @@ emit_assign_value :: proc(state: ^name_check_state, span: source.Span, spelling,
 		tail = " in a constant declaration"
 	case .Assignment:
 		tail = " in assignment"
+	case .Or_Else:
+		tail = " in or_else"
 	}
 	message, message_ok := compose_assign_value(state, spelling, source, goal, tail)
 	if !message_ok {

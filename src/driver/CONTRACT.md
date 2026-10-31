@@ -482,6 +482,8 @@ other fallback while clean diverging calls answer the first
 result type in value positions. These forms never diverge the
 walk: the false branch exits while the true edge carries on, so
 completion sees them as plain code.
+Fallback conversions use `or_else`-specific typed mismatch wording and retain
+the reference hint for an untyped false value converted to an integer.
 A type-valued fallback reports that it is not an expression; a multi-result
 fallback reports its arity, and statement forms also report the unused exit.
 An implicit selector directly used as a fallback for an integer, float, boolean,

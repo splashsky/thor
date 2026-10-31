@@ -450,10 +450,8 @@ check_or_else :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node_ID
 		if !goal_ok {
 			return {ok = false}
 		}
-		names := [1]semantic.Declare_Name{{name = "", span = fallback_node.span}}
-		types: [1]semantic.Type_ID
-		one := [1]semantic.Declare_Value{{span = fallback_node.span, value = fallback_value.operand, spelling = fallback_value.spelling, folded = fallback_value.folded, name = fallback_value.name, poisoned = false, is_nil = fallback_value.is_nil}}
-		found, declare_error := semantic.check_declare(state.artifact, names[:], first, goal_spelling, one[:], false, false, fallback_node.span, state.description, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:], types[:])
+		value := semantic.Declare_Value{span = fallback_node.span, value = fallback_value.operand, spelling = fallback_value.spelling, folded = fallback_value.folded, name = fallback_value.name, is_nil = fallback_value.is_nil}
+		found, declare_error := semantic.check_or_else_value(state.artifact, first, goal_spelling, value, state.description, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
 		if declare_error == .Exhausted {
 			state.error = .Capacity
 			return {ok = false}
