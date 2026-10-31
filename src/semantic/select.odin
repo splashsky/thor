@@ -473,6 +473,16 @@ check_matrix_row :: proc(artifact: Artifact, base_side: Side, index_side: Side, 
 	return Operand{type = row}, drained(state)
 }
 
+// Reports a type used as the base of matrix indexing.
+@(require_results)
+check_matrix_type_base :: proc(spelling: string, span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	message, ok := compose_message(&state, "'", spelling, "' is not an expression but a type")
+	if !ok { return state.diagnostics, .Exhausted }
+	append_message(&state, diagnostic.Message{"SEM012", .Error, span, message, nil, nil, "Use a matrix value instead of a type."})
+	return drained(&state)
+}
+
 // Indexes one matrix cell with row and column indices: each bound
 // converts like an array index against its own dimension, with
 // negativity and out-of-bounds findings at its own span. Clean

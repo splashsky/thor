@@ -546,6 +546,10 @@ The base may also be a pointer to a matrix (including a distinct matrix
 pointee); its coordinates use the pointee's matrix dimensions.
 An invalid nonconstant matrix-index base reports the matrix-index-specific
 `SEM012` at the base span before coordinate checking.
+`check_matrix_type_base` reports `SEM012` at the supplied span for a type used
+as a matrix-index expression base. It borrows the spelling and caller-owned
+diagnostic buffers for the call, copies its message into the text buffer,
+allocates nothing, and returns `.Exhausted` if the buffers cannot hold the finding.
 `check_slice` accepts explicit `low_is_nil` and `high_is_nil` flags for
 untyped `nil` bounds; each flagged bound reports conversion to `int`, and
 the corresponding operand is ignored. Absent bounds remain distinct from nil.

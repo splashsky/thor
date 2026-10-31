@@ -254,8 +254,10 @@ still need separate recovery; assignment after poisoned coordinates can omit
 value-conversion findings.
 Checking nonconstant scalar, array, slice, map, and string matrix bases before
 their coordinates gained 324 matches without losses in 648 probes (487 matched).
-Type-valued, constant, untyped-nil, and other invalid bases retain separate
-diagnostic and checking-order gaps.
+That change alone left type-valued, constant, untyped-nil, and other invalid
+bases with diagnostic and checking-order gaps.
+Checking type-valued matrix bases before their coordinates gained 50 matches
+without losses in 150 probes (86 matched), including grouping and controls.
 
 Focused tests cover signature layouts, missing/recovered children, default and
 variadic rules, newline contexts, explicit body/marker roles, independent region

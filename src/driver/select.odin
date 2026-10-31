@@ -3231,6 +3231,15 @@ check_matrix_index_expr :: proc(state: ^Check_State, node: syntax.Node, id: synt
 	if base.poisoned {
 		return {poisoned = true, ok = true}
 	}
+	if base.is_type {
+		base_spelling, base_text_ok := check_node_text(state, index_base_node)
+		text, text_ok := check_node_text(state, node)
+		if !base_text_ok || !text_ok { return {ok = false} }
+		found, err := semantic.check_matrix_type_base(base_spelling, index_base_node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if err == .Exhausted { state.error = .Capacity; return {ok = false} }
+		if err != .None || !check_drain(state, found) { return {ok = false} }
+		return {spelling = text, poisoned = true, ok = true}
+	}
 	matrix_recovery := false
 	matrix_pointer := false
 	matrix_invalid := false
