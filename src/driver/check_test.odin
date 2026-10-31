@@ -76,6 +76,15 @@ clean_declarations_check_without_findings :: proc(t: ^testing.T) {
 }
 
 @(test)
+dynamic_missing_recovery_requires_reported_element :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nf :: proc(#any_int x: [dynamic]struct {x: Missing}) { _ = bad }\nmain :: proc() {}\n")
+	if !ok { return }
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
 typed_mismatch_reports_conversion :: proc(t: ^testing.T) {
 	c: check_case
 	result, ok := check_source(t, &c, "package main\nx : int = \"s\"\n")

@@ -1988,7 +1988,12 @@ body_declare_param :: proc(walker: ^Body_Walker, nodes: []syntax.Node, id: synta
 						if var.any_int {
 							if !check_any_int_unresolved(state, var, nodes, list.parent, missing) { return false }
 						} else if !recovery_report_missing(state, nodes, list.parent, missing) { return false }
-						dynamic_missing_reported = true
+						for i in 0..<state.msg_used {
+							if state.messages[i].severity == .Error && state.messages[i].primary == missing.missing_span {
+								dynamic_missing_reported = true
+								break
+							}
+						}
 					}
 				}
 			}
