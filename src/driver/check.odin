@@ -4434,6 +4434,7 @@ check_one :: proc(state: ^Check_State, index: int) -> Check_Step {
 			return .Skipped
 		}
 		if check_pending_map_key(state, state.scope, state.nodes[:parsed.node_count], parsed.type_node, decl.name, decl_scratch, 0) { return .Deferred }
+		check_pointer_annotation_zero(state, state.nodes[:parsed.node_count], parsed.type_node, decl_scratch)
 		check_type_conventions(state, state.nodes[:parsed.node_count], parsed.type_node)
 		resolved, resolve_error := resolve_type(state.artifact, state.scope, state.snapshot, state.nodes[:parsed.node_count], parsed.type_node, state.description, decl_scratch, &state.matrix_dims)
 		if resolve_error == .Undeclared_Name {

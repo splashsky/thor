@@ -700,6 +700,7 @@ check_proc_type :: proc(state: ^Check_State, self: string, scope: semantic.Scope
 			if state.error != .None { return 0, false }
 			continue
 		}
+		check_pointer_annotation_zero(state, nodes, info.params[i].types, scratch)
 		check_type_conventions(state, nodes, info.params[i].types)
 		resolved, resolve_error := resolve_type(state.artifact, scope, state.snapshot, nodes, info.params[i].types, state.description, scratch, &state.matrix_dims)
 		if resolve_error == .None && resolved.spec == 0 && resolved.pattern != 0 {
@@ -1279,6 +1280,50 @@ check_type_conventions :: proc(state: ^Check_State, nodes: []syntax.Node, root: 
 // stay silent; recovered trees are finite so the cap only guards
 // pathological input.
 TYPE_CONVENTION_DEPTH :: 64
+
+// Checks literal zero divisors inside pointer annotations without resolving
+// unrelated type or value syntax. Repeated signature visits report once.
+@(private="package")
+check_pointer_annotation_zero :: proc(state: ^Check_State, nodes: []syntax.Node, root: syntax.Node_ID, scratch: mem.Allocator) {
+	saved := state.active
+	state.active = nodes
+	defer state.active = saved
+	current := root
+	pointer_seen := false
+	for _ in 0..<32 {
+		current = offset_strip_parens(state, current)
+		node, ok := check_at(nodes, current)
+		if !ok || node.kind != .Pointer_Type {break}
+		pointer_seen = true
+		kids: [2]syntax.Node_ID
+		if check_children(nodes, current, kids[:]) != 2 {return}
+		current = kids[1]
+	}
+	if !pointer_seen {return}
+	current = offset_strip_parens(state, current)
+	node, ok := check_at(nodes, current)
+	if !ok || node.kind != .Binary_Expression {return}
+	op, op_ok := check_operator_child(state, current)
+	if !op_ok {return}
+	op_text, text_ok := check_node_text(state, op)
+	if !text_ok || (op_text != "/" && op_text != "%") {return}
+	sides: [2]syntax.Node_ID
+	if check_operands(state, current, sides[:]) != 2 {return}
+	left, left_ok := check_at(nodes, offset_strip_parens(state, sides[0]))
+	right, right_ok := check_at(nodes, offset_strip_parens(state, sides[1]))
+	if !left_ok || !right_ok || left.kind != .Literal_Expression || right.kind != .Literal_Expression {return}
+	left_text, left_text_ok := check_node_text(state, left)
+	right_text, right_text_ok := check_node_text(state, right)
+	if !left_text_ok || !right_text_ok || len(left_text) == 0 || right_text != "0" {return}
+	for i in 0..<len(left_text) {if left_text[i] < '0' || left_text[i] > '9' {return}}
+	right_node, span_ok := check_at(nodes, sides[1])
+	if !span_ok {return}
+	for i in 0..<state.msg_used {
+		message := state.messages[i]
+		if message.primary == right_node.span && semantic.reported_zero_divisor(state.messages[i:i+1]) {return}
+	}
+	_ = check_eval(state, current, scratch)
+}
 
 @(private="package")
 check_type_conventions_depth :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax.Node_ID, depth: int) -> bool {

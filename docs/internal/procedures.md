@@ -415,8 +415,13 @@ Single-argument type conversions now retain zero-divisor recovery through the
 argument; a 371-case audit gained 34 matches without losses (338 matched).
 File-scope caret expressions preserve zero-divisor recovery without spurious
 constant-declaration ambiguity and normalize variable diagnostics. A 313-case
-file-mode audit gained 21 matches without losses (264 matched). Zero divisors
-in type annotations remain unchecked.
+file-mode audit gained 21 matches without losses (264 matched).
+Bare decimal integer division or remainder by literal zero inside pointer
+annotations is now checked for file declarations and non-generic procedure
+parameters. The 189-case file-mode audit gained 46 matches without losses
+(127 matched). Three file-declaration fixtures remain guarded in package mode;
+computed divisors, nested fields, procedure-type aliases, and multiple invalid
+parameters retain separate gaps.
 Constant-only division and remainder defaults now enter the bounded
 procedure-type path; a 546-case audit gained 90 matches without losses
 (396 matched). Runtime-dependent division and type-valued operator operands
