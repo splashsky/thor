@@ -266,6 +266,8 @@ composite constant bases retain distinct representation or spelling gaps.
 Checking identifier-bound boolean, string, and floating constants gained 70
 matches without losses in 195 probes (105 matched); named integers and runes,
 grouped expressions, and composite constants keep their separate obligations.
+Checking other nonconstant matrix bases before their coordinates gained 32
+matches without losses in 150 probes (96 matched), with valid-matrix controls.
 
 Focused tests cover signature layouts, missing/recovered children, default and
 variadic rules, newline contexts, explicit body/marker roles, independent region

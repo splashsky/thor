@@ -171,7 +171,8 @@ other coordinate. The cell remains poisoned. Other bases keep their existing
 recovery path, except that direct pointers to matrix types use the same
 coordinate recovery. Matrix cells reached through a pointer retain the pointer
 addressability hop.
-For nonconstant boolean, integer, float, array, slice, map, or string bases,
+For nonconstant boolean, integer, float, array, slice, map, string, struct,
+union, any, cstring, raw pointer, typeid, procedure, or multi-pointer bases,
 matrix cell checking reports the invalid base before evaluating coordinates.
 Type-valued matrix bases report at the base span before either coordinate is
 evaluated, including parenthesized type spellings.

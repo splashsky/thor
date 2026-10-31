@@ -3282,7 +3282,7 @@ check_matrix_index_expr :: proc(state: ^Check_State, node: syntax.Node, id: synt
 		matrix_recovery = info_error == .None && info.kind == .Matrix
 		if info_error == .None && base.operand.constant == 0 && !base.is_type {
 			#partial switch info.kind {
-			case .Boolean, .Integer, .Float, .Array, .Slice, .Map, .String:
+			case .Boolean, .Integer, .Float, .Array, .Slice, .Map, .String, .Struct, .Union, .Any, .CString, .Raw_Pointer, .Typeid, .Proc, .Multi_Pointer:
 				matrix_invalid = true
 			}
 		}

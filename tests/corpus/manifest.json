@@ -47926,6 +47926,51 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Cannot use matrix indexing on 'true' of type 'int'"
+    },
+    {
+      "id": "matrix_invalid_struct_missing_reject",
+      "category": "index_rejection",
+      "path": "cases/matrix_invalid_struct_missing_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot use matrix indexing on 'm' of type 'struct {x: int}'"
+    },
+    {
+      "id": "matrix_invalid_union_missing_reject",
+      "category": "index_rejection",
+      "path": "cases/matrix_invalid_union_missing_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot use matrix indexing on 'm' of type 'union {int, string}'"
+    },
+    {
+      "id": "matrix_invalid_any_missing_reject",
+      "category": "index_rejection",
+      "path": "cases/matrix_invalid_any_missing_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot use matrix indexing on 'm' of type 'any'"
+    },
+    {
+      "id": "matrix_invalid_proc_missing_reject",
+      "category": "index_rejection",
+      "path": "cases/matrix_invalid_proc_missing_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot use matrix indexing on 'm' of type 'proc()'"
+    },
+    {
+      "id": "matrix_invalid_multipointer_missing_reject",
+      "category": "index_rejection",
+      "path": "cases/matrix_invalid_multipointer_missing_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot use matrix indexing on 'm' of type '[^]int'"
     }
   ]
 }
