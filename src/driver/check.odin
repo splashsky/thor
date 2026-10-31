@@ -114,12 +114,16 @@ check_decl_name_unreferenced :: proc(state: ^Check_State, decl: Check_Decl) -> b
 	if decl.name == "" || decl.name == "_" {return false}
 	view, err := source.view(state.snapshot)
 	if err != .None {return false}
+	found := false
 	for token in state.tokens {
-		if token.kind != .Identifier || token.span == decl.name_span {continue}
+		if token.kind != .Identifier {continue}
 		if token.span.start > token.span.end || token.span.end > u64(len(view.text)) {return false}
-		if view.text[token.span.start:token.span.end] == decl.name {return false}
+		if token.span == decl.name_span {
+			if view.text[token.span.start:token.span.end] != decl.name || found {return false}
+			found = true
+		} else if view.text[token.span.start:token.span.end] == decl.name {return false}
 	}
-	return true
+	return found
 }
 
 // One evaluated initializer: the operand with driver-rendered source
@@ -4086,8 +4090,9 @@ check_type_alias :: proc(state: ^Check_State, index: int, root: syntax.Node_ID, 
 		}
 	}
 	if check_pending_map_key(state, state.scope, state.active, root, state.decls[index].name, scratch, 0) { return true, .Deferred }
+	zero_array_alias := false
 	if node, ok := check_at(state.active, root); ok && node.kind == .Array_Type {
-		_ = check_array_annotation_zero(state, state.active, root, scratch)
+		zero_array_alias = check_array_annotation_zero(state, state.active, root, scratch)
 		if state.error != .None {return true, .Skipped}
 	}
 	zero_signature := false
@@ -4174,6 +4179,7 @@ check_type_alias :: proc(state: ^Check_State, index: int, root: syntax.Node_ID, 
 		}
 	}
 	if resolve_error != .None || resolved.spec != 0 || resolved.pattern == 0 {
+		if resolve_error == .Unsupported_Shape && zero_array_alias && check_decl_name_unreferenced(state, state.decls[index]) {return true, .Checked}
 		if resolve_error == .Unsupported_Shape && zero_signature {return true, .Checked}
 		return false, .Checked
 	}

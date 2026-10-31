@@ -1423,6 +1423,8 @@ A diagnosed zero-form fixed-array declaration concludes without assigning a
 type only when no other identifier token in the file spells its name. This
 conservative proof counts shadowed names and selectors as uses; uses continue
 to take the existing incomplete-package path.
+An unused direct array alias with a diagnosed unsupported bound follows the
+same proof and conclusion without assigning a type to its symbol.
 For a file-scope zero-form declaration with such a diagnosed unsupported
 annotation, the declaration concludes without assigning a type to its symbol.
 The same applies to a variable initialized with unshadowed, possibly grouped

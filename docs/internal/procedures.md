@@ -434,6 +434,9 @@ conservative identifier-token proof. A 471-case package audit gained 84
 matches without losses or new partial findings (84 matched). References to the
 invalid name remain guarded, including assignments whose compound literals
 would otherwise produce an extraneous diagnostic.
+Unused direct array aliases now follow the same proof. A 471-case package
+prototype audit gained 20 matches without losses or new partial findings
+(56 matched); the final build produced identical output for all 471 cases.
 Independent signature parts and local annotations now use the same
 literal check; a 182-case file-mode audit gained 39 matches without losses
 (137 matched). Recovery of unrelated errors after an invalid parameter remains

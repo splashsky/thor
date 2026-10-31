@@ -27,7 +27,11 @@ array_bound_recovery_requires_unreferenced_name :: proc(t: ^testing.T) {
 				}
 			}
 			testing.expect(t, found, item.text)
-			if found {testing.expect(t, check_decl_name_unreferenced(&state, decl) == item.unreferenced, item.text)}
+			if found {
+				testing.expect(t, check_decl_name_unreferenced(&state, decl) == item.unreferenced, item.text)
+				decl.name = "not_declared"
+				testing.expect(t, !check_decl_name_unreferenced(&state, decl), item.text)
+			}
 		}
 		package_destroy_case(&c)
 	}

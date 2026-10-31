@@ -50444,6 +50444,15 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Division by zero through '%' not allowed"
+    },
+    {
+      "id": "package_array_alias_divisor_sibling_reject",
+      "category": "expression_rejection",
+      "path": "cases/package_array_alias_divisor_sibling_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Undeclared name: missing"
     }
   ]
 }
