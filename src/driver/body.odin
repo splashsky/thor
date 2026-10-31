@@ -3745,13 +3745,17 @@ body_check_assign :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 	}
 	entries := make([]Expanded_Entry, total, state.allocator)
 	entry_spans := make([]source.Span, total, state.allocator)
-	if total > 0 && (entries == nil || entry_spans == nil) {
+	entry_sources := make([]int, total, state.allocator)
+	if total > 0 && (entries == nil || entry_spans == nil || entry_sources == nil) {
 		state.error = .Capacity
 		if entries != nil {
 			delete(entries, state.allocator)
 		}
 		if entry_spans != nil {
 			delete(entry_spans, state.allocator)
+		}
+		if entry_sources != nil {
+			delete(entry_sources, state.allocator)
 		}
 		return
 	}
@@ -3760,6 +3764,9 @@ body_check_assign :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 	}
 	defer if entry_spans != nil {
 		delete(entry_spans, state.allocator)
+	}
+	defer if entry_sources != nil {
+		delete(entry_sources, state.allocator)
 	}
 	at := 0
 	for i := 0; i < value_count; i += 1 {
@@ -3773,6 +3780,7 @@ body_check_assign :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 		}
 		for j := 0; j < filled; j += 1 {
 			entry_spans[at] = evaluated_spans[i]
+			entry_sources[at] = i
 			at += 1
 		}
 	}
@@ -3851,9 +3859,7 @@ body_check_assign :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 				walker.deferred = true
 				return
 			}
-			paired := i < total && (value_count == total || value_count == 1)
-			value_index := i if value_count == total else 0
-			if assign_op == .None && paired && !entries[i].poisoned && !evaluated[value_index].gated {
+			if assign_op == .None && i < total && !entries[i].poisoned && !evaluated[entry_sources[i]].gated {
 				if mark, marked := state.unaddressable[found]; marked && mark == .Parameter {
 					emitted, report_ok := body_report_parameter_assignment(walker, symbol_type, name, target.span)
 					if !report_ok { return }

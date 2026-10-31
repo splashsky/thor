@@ -183,6 +183,9 @@ bad values, conversion failures, and extra expression findings.
 Generalizing this to unambiguous multi-target/value pairing gained 60 matches
 without losses across the combined 706-case audits (607 matched). Mixed lists
 containing expanded and ordinary values still need separate pairing evidence.
+Recording each expanded result's source-expression gate gained 154 matches
+without losses in a 192-case mixed-list audit (172 matched), including bad
+values, void calls, conversions, locals, blanks, and count mismatches.
 
 Focused tests cover signature layouts, missing/recovered children, default and
 variadic rules, newline contexts, explicit body/marker roles, independent region
