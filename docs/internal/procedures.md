@@ -361,6 +361,8 @@ Direct `typeid` defaults in procedure types now report during the type walk;
 the 420-case file-mode audit gained 135 matches without losses (339 matched).
 Recovery of independent missing types and polymorphic type syntax remains
 separate; the final build matched the audited prototype across all 420 cases.
+The prefixed procedure-type `typeid` default package proof gained 156 matches
+without losses across 364 probes (all matched).
 Grouped unary scalar default findings now use the inner expression, gaining
 14 matches without losses across 581 probes (403 matched). Unary spellings
 containing trivia and grouped binary or runtime expressions still differ from

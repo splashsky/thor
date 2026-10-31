@@ -195,7 +195,10 @@ single_file_prefix_parameter_type :: proc(file: Package_File, text, procedure_na
 		at += 1
 	}
 	if at < end && tokens[at].kind == .Assign {
-		if !named || at + 5 != end || tokens[at + 2].kind != .Close_Paren || tokens[at + 3].kind != .Open_Brace || tokens[at + 4].kind != .Close_Brace {return false}
+		if !named || at + 3 > end || tokens[at + 2].kind != .Close_Paren {return false}
+		literal_body := at + 5 == end && tokens[at + 3].kind == .Open_Brace && tokens[at + 4].kind == .Close_Brace
+		type_only := at + 3 == end && start + 1 == at && tokens[start].kind == .Kw_Typeid
+		if !literal_body && !type_only {return false}
 		if !single_file_prefix_typed_default_type(file, text, start, at) {return false}
 		value := tokens[at + 1]
 		if value.span.start >= value.span.end || value.span.end > u64(len(text)) {return false}
