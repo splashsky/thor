@@ -136,6 +136,8 @@ Pointer chains ending in up to 18 decimal digits gained 128 matches without
 losses in 352 probes (248 matched); other literal forms remain separate gaps.
 Recognizing other integer-token spellings of at most 18 bytes gained 192
 matches without losses in 448 probes (376 matched).
+Float, single-line string, raw-string, and rune tokens gained 256 matches
+without losses in 416 probes (408 matched).
 
 Focused tests cover signature layouts, missing/recovered children, default and
 variadic rules, newline contexts, explicit body/marker roles, independent region

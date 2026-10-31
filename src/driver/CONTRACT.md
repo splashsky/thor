@@ -211,8 +211,9 @@ For a pointer chain ending in a resolved constant or procedure value name, the
 initializer's type-value and value-used-as-type findings are reported without
 first treating the pointer expression as a value. Variables retain expression
 checking. Unshadowed boolean names follow the same recovery.
-Pointer chains ending in an integer literal of at most 18 source bytes check
-the literal and report its type-use finding alongside the initializer finding.
+Pointer chains ending in an integer, float, single-line string, raw string, or
+rune literal of at most 18 source bytes check the literal and report its
+type-use finding alongside the initializer finding.
 An unshadowed parenthesized `nil` used as a pointer element reports its
 type-use finding on the inner name, without changing the enclosing type span.
 A procedure value used as its own signature
