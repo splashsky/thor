@@ -49528,6 +49528,58 @@
       "mode": "check",
       "compile_exit": 0,
       "flags": ["-json-errors"]
+    },
+    {
+      "id": "proctype_multi_default_conversion_reject",
+      "category": "parameter_rejection",
+      "path": "cases/proctype_multi_default_conversion_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot assign value 'q' of type 'int' to 'bool' in parameter value"
+    },
+    {
+      "id": "proctype_multi_default_parameter_reject",
+      "category": "parameter_rejection",
+      "path": "cases/proctype_multi_default_parameter_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Default parameter cannot be another parameter"
+    },
+    {
+      "id": "proctype_multi_default_errors_reject",
+      "category": "parameter_rejection",
+      "path": "cases/proctype_multi_default_errors_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value 'false' to 'int' from 'untyped bool'"
+    },
+    {
+      "id": "proctype_default_result_reject",
+      "category": "parameter_rejection",
+      "path": "cases/proctype_default_result_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value 'false' to 'int' from 'untyped bool'"
+    },
+    {
+      "id": "proctype_multi_default_call_clean",
+      "category": "parameter_acceptance",
+      "path": "cases/proctype_multi_default_call_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-json-errors"]
+    },
+    {
+      "id": "proctype_multi_defaults_call_clean",
+      "category": "parameter_acceptance",
+      "path": "cases/proctype_multi_defaults_call_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-json-errors"]
     }
   ]
 }

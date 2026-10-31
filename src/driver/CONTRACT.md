@@ -1338,11 +1338,11 @@ single at the declaration; gate, bare-parameter, and non-constant
 failures record nothing and calls report the missing argument.
 Untyped nil defaults on nilable parameters are recorded as nil defaults after
 successful conversion, so omitted arguments fill them as well.
-For a file-scope procedure type with one named `int`, `bool`, or `^int`
-parameter and no results, a direct or grouped decimal integer, unshadowed
-boolean, or unshadowed nil default is checked and recorded by the same signature
-path. Calls through the resulting type use that recorded default. Other type
-and default shapes retain their existing handling.
+For a file-scope procedure type whose named parameters and optional single
+result are `int`, `bool`, or `^int`, direct or grouped decimal integer,
+unshadowed boolean, unshadowed nil, and earlier-parameter defaults are checked
+and recorded by the same signature path. Calls through the resulting type use
+recorded defaults. Other type and default shapes retain their existing handling.
 Parameter and result defaults check against their binding types at
 declaration with the signature rules, including void and
 multi-result gates, bare-parameter and constant requirements, nil

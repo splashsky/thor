@@ -4145,31 +4145,49 @@ check_type_alias :: proc(state: ^Check_State, index: int, root: syntax.Node_ID, 
 	return true, .Checked
 }
 
-// Selects one plain, literal-default procedure type for signature checking.
+// Selects plain procedure types with bounded defaults for signature checking.
 @(private="package")
 check_simple_proctype_default :: proc(state: ^Check_State, nodes: []syntax.Node, root: syntax.Node_ID) -> bool {
 	node, node_ok := check_at(nodes, root)
 	if !node_ok || node.kind != .Procedure_Type {return false}
 	info: Sig_Info
-	if !generic_read_signature(state, nodes, root, &info) || info.param_count != 1 || info.result_count != 0 {return false}
-	parameter := info.params[0]
-	if parameter.name_count != 1 || parameter.default == 0 || parameter.no_alias || parameter.by_ptr || parameter.no_capture || parameter.any_int {return false}
-	type_node, type_ok := check_at(nodes, parameter.types)
-	if !type_ok {return false}
-	type_text, type_text_ok := check_node_text(state, type_node)
-	if !type_text_ok || (type_text != "int" && type_text != "bool" && type_text != "^int") {return false}
-	default_id := offset_strip_parens(state, parameter.default)
-	default_node, default_ok := check_at(nodes, default_id)
-	if !default_ok {return false}
-	text, text_ok := check_node_text(state, default_node)
-	if !text_ok || len(text) == 0 {return false}
-	if default_node.kind == .Literal_Expression {
-		for i in 0..<len(text) {if text[i] < '0' || text[i] > '9' {return false}}
-		return true
+	if !generic_read_signature(state, nodes, root, &info) || info.param_count == 0 || info.result_count > 1 {return false}
+	if info.result_count == 1 {
+		if info.result.default != 0 || !check_simple_proctype_part(state, nodes, info.result.types) {return false}
 	}
-	if default_node.kind != .Identifier_Expression || (text != "nil" && text != "true" && text != "false") || parameter.names[0].text == text {return false}
-	symbol, err := semantic.lookup_name(state.artifact, state.scope, text)
-	return (err == .None || err == .Unresolved) && symbol == 0
+	has_default := false
+	for i in 0..<info.param_count {
+		parameter := info.params[i]
+		if parameter.name_count != 1 || parameter.names[0].text == "" || parameter.no_alias || parameter.by_ptr || parameter.no_capture || parameter.any_int || !check_simple_proctype_part(state, nodes, parameter.types) {return false}
+		if parameter.default == 0 {continue}
+		has_default = true
+		default_id := offset_strip_parens(state, parameter.default)
+		default_node, default_ok := check_at(nodes, default_id)
+		if !default_ok {return false}
+		text, text_ok := check_node_text(state, default_node)
+		if !text_ok || len(text) == 0 {return false}
+		if default_node.kind == .Literal_Expression {
+			for j in 0..<len(text) {if text[j] < '0' || text[j] > '9' {return false}}
+			continue
+		}
+		if default_node.kind != .Identifier_Expression {return false}
+		earlier := false
+		for previous in info.params[:i] {if previous.names[0].text == text {earlier = true}}
+		for later in info.params[i:info.param_count] {if later.name_count > 0 && later.names[0].text == text {return false}}
+		if earlier {continue}
+		if text != "nil" && text != "true" && text != "false" {return false}
+		symbol, err := semantic.lookup_name(state.artifact, state.scope, text)
+		if (err != .None && err != .Unresolved) || symbol != 0 {return false}
+	}
+	return has_default
+}
+
+@(private="package")
+check_simple_proctype_part :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax.Node_ID) -> bool {
+	node, node_ok := check_at(nodes, id)
+	if !node_ok {return false}
+	text, text_ok := check_node_text(state, node)
+	return text_ok && (text == "int" || text == "bool" || text == "^int")
 }
 
 // Checks simple defaults only when the entire parameter type is invalid.
