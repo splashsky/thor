@@ -1320,9 +1320,9 @@ multi-result gates, bare-parameter and constant requirements, nil
 conversion, and the aggregate-goal head.
 Bare compound defaults evaluate with their binding type as the composite goal;
 nonconstant-default diagnostics use the innermost compound's span and spelling.
-For grouped scalar literal, scalar constant name, unary scalar constant, and
-untyped nil defaults, signature conversion findings use the innermost
-expression's span and spelling;
+For grouped scalar literal, scalar constant name, scalar constant unary,
+binary or call expression, and untyped nil defaults, signature conversion
+findings use the innermost expression's span and spelling;
 recorded defaults retain their original written spelling. Grouped bare runtime
 names also report at the innermost name, with conversion mismatches taking
 priority over the parameter-reference error for parameters. Composite

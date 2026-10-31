@@ -48750,6 +48750,41 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Default parameter must be a constant, got p^^"
+    },
+    {
+      "id": "default_grouped_constant_binary_reject",
+      "category": "parameter_rejection",
+      "path": "cases/default_grouped_constant_binary_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert '1 + 2' to 'string' from 'untyped integer', got 3"
+    },
+    {
+      "id": "default_grouped_constant_compare_reject",
+      "category": "parameter_rejection",
+      "path": "cases/default_grouped_constant_compare_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert '1 == 2' to 'string' from 'untyped bool', got false"
+    },
+    {
+      "id": "default_grouped_constant_call_reject",
+      "category": "parameter_rejection",
+      "path": "cases/default_grouped_constant_call_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot assign value 'int(1)' of type 'int' to 'bool' in parameter value"
+    },
+    {
+      "id": "default_grouped_constant_binary_clean",
+      "category": "parameter_acceptance",
+      "path": "cases/default_grouped_constant_binary_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-json-errors"]
     }
   ]
 }

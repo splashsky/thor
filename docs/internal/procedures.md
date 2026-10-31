@@ -329,6 +329,8 @@ expression, gaining 97 matches without losses across 613 probes (450 matched).
 Runtime dereference default spans now point to the outermost operator, gaining
 20 matches without losses across 387 probes (297 matched). Nested invalid
 dereference recovery and normalized expression trivia remain gaps.
+Grouped scalar constant binary and call defaults now use the inner expression,
+gaining 82 matches without losses across 682 probes (541 matched).
 Grouped unary scalar default findings now use the inner expression, gaining
 14 matches without losses across 581 probes (403 matched). Unary spellings
 containing trivia and grouped binary or runtime expressions still differ from
