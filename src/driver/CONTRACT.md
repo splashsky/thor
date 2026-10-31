@@ -484,7 +484,8 @@ walk: the false branch exits while the true edge carries on, so
 completion sees them as plain code.
 Fallback conversions use `or_else`-specific typed mismatch wording and retain
 the reference hint for an untyped false value converted to an integer. Eligible
-addressable fallback values retain the address-taking suggestion.
+addressable fallback values retain the address-taking suggestion. Numeric zero
+fallbacks for pointer-like results suggest `nil`.
 A type-valued fallback reports that it is not an expression; a multi-result
 fallback reports its arity, and statement forms also report the unused exit.
 An implicit selector directly used as a fallback for an integer, float, boolean,

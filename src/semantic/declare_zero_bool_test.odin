@@ -96,3 +96,24 @@ or_else_conversion_reports_context_and_false_hint :: proc(t: ^testing.T) {
 		if found == 1 {testing.expect_value(t, diagnostics.messages[0].message, item.expected)}
 	}
 }
+
+@(test)
+or_else_pointer_zero_reports_nil_hint :: proc(t: ^testing.T) {
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	integer := operator_int(t, artifact, true, 0)
+	pointer, _ := artifact_pointer(artifact, integer)
+	zero := operator_const(t, artifact, 0, "0")
+	one := operator_const(t, artifact, 0, "1")
+	cases := [?]struct {value: Declare_Value, expected: string}{
+		{{value = {constant = zero}, spelling = "0"}, "Cannot convert untyped value '0' to '^int' from 'untyped integer' - Did you want 'nil'?"},
+		{{value = {constant = one}, spelling = "1"}, "Cannot convert untyped value '1' to '^int' from 'untyped integer'"},
+	}
+	for item in cases {
+		diagnostics: declare_case
+		found, err := check_or_else_value(artifact, pointer, "^int", item.value, declare_description(), context.allocator, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+		testing.expect_value(t, err, Error.None)
+		testing.expect_value(t, found, 1)
+		if found == 1 {testing.expect_value(t, diagnostics.messages[0].message, item.expected)}
+	}
+}

@@ -486,6 +486,15 @@ convert_declare_value :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Ty
 			emit_numeric_overflow(state, value.span, value, spelling, signed, bits, scratch)
 			return false
 		}
+		if site == .Or_Else && side.type == 0 && side.constant != 0 && or_else_nil_hint_goal(artifact, goal) {
+			message, message_ok := compose_convert(state, value.spelling, spelling, conversion.source)
+			if message_ok && (side.class == .Untyped_Int || side.class == .Untyped_Float) && side.has_text && zero_constant_text(side.text) {
+				message, message_ok = compose_message(state, message, " - Did you want 'nil'?", "")
+			}
+			if !message_ok {state.exhausted = true; return false}
+			append_message(state, diagnostic.Message{"SEM016", .Error, value.span, message, nil, nil, "Convert the value to the target type explicitly."})
+			return false
+		}
 		if side.type == 0 && side.constant != 0 && goal_takes_untyped_head(artifact, goal) {
 			emit_declare_untyped(state, value.span, value.spelling, spelling, conversion.source)
 			return false
@@ -522,6 +531,19 @@ convert_declare_value :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Ty
 		}
 		emit_assign_value(state, value.span, value.spelling, assign_source_name(artifact, side, description, scratch), spelling, site, note, scratch)
 		return false
+	}
+	return false
+}
+
+@(private="package", require_results)
+or_else_nil_hint_goal :: proc(artifact: Artifact, goal: Type_ID) -> bool {
+	base, base_ok := unwrap_distinct(artifact, goal)
+	if !base_ok {return false}
+	info, info_error := type_info(artifact, base)
+	if info_error != .None {return false}
+	#partial switch info.kind {
+	case .Pointer, .Multi_Pointer, .Slice, .Map, .Proc:
+		return true
 	}
 	return false
 }

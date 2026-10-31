@@ -775,6 +775,8 @@ storage living as long as the diagnostics.
 `check_or_else_value` checks one evaluated, non-poisoned fallback against a
 nonzero result type using declaration conversion rules. Typed mismatches use
 `in or_else`; untyped false-to-integer failures include the empty-literal hint.
+Untyped numeric zero toward pointer, multi-pointer, slice, map, or procedure
+results suggests `nil`; other untyped failures retain the untyped-value head.
 It borrows the artifact, value, target, scratch allocator, and diagnostic buffers;
 note storage lives in scratch until consumed. Invalid operands or exhausted
 buffers return errors, not success.
