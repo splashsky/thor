@@ -194,10 +194,10 @@ single_file_prefix_parameter_type :: proc(file: Package_File, text, procedure_na
 		span := tokens[at].span
 		if span.start > span.end || span.end > u64(len(text)) {return false}
 		type_name := text[span.start:span.end]
-		if dynamic_array && type_name != "int" {return false}
+		if dynamic_array && !single_file_prefix_builtin_type(type_name) {return false}
 		self_type := type_name == procedure_name
 		if self_type && tokens[end - 1].kind != .Close_Brace {return false}
-		if wrapped {
+		if wrapped && !dynamic_array {
 			if type_name != "int" && !self_type {return false}
 		} else if !self_type && !single_file_prefix_builtin_type(type_name) && !single_file_prefix_support_name(file, text, type_name) {
 			return false

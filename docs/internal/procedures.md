@@ -506,6 +506,9 @@ remain incomplete.
 The same bounded proof now accepts one pointer or one additional dynamic-array
 layer around `int`. The 270-case audit gained four further package-mode
 matches without losses or new partial findings; file mode was unchanged.
+That proof now covers the other independently recognized builtin element
+names. A 432-case audit gained 27 package-mode matches without losses or new
+partial findings; file mode was unchanged.
 Independent signature parts and local annotations now use the same
 literal check; a 182-case file-mode audit gained 39 matches without losses
 (137 matched). Recovery of unrelated errors after an invalid parameter remains

@@ -1607,8 +1607,12 @@ check_unused_dynamic_any_int :: proc(state: ^Check_State, index: int, proc_type,
 	type_node, type_ok := check_at(nodes, param.types)
 	if !type_ok || type_node.kind != .Dynamic_Array_Type {return false}
 	spelling, spelling_ok := check_node_text(state, type_node)
-	if !spelling_ok || (spelling != "[dynamic]int" && spelling != "[dynamic]^int" && spelling != "[dynamic][dynamic]int") || check_select_pending(state, "int") {return false}
-	symbol, err := semantic.lookup_name(state.artifact, state.scope, "int")
+	prefix := "[dynamic]"
+	if !spelling_ok || len(spelling) <= len(prefix) || spelling[:len(prefix)] != prefix {return false}
+	element := spelling[len(prefix):]
+	if len(element) > 0 && element[0] == '^' {element = element[1:]} else if len(element) > len(prefix) && element[:len(prefix)] == prefix {element = element[len(prefix):]}
+	if !single_file_prefix_builtin_type(element) || check_select_pending(state, element) {return false}
+	symbol, err := semantic.lookup_name(state.artifact, state.scope, element)
 	if err != .None && err != .Unresolved {state.error = .Artifact_Failure; return false}
 	if symbol != 0 {return false}
 	span, span_ok := signature_parameter_span(state, param, nodes)

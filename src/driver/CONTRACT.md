@@ -1718,13 +1718,13 @@ An unresolved direct parameter type name with `#any_int` reports the invalid
 type finding and the name finding at their respective spans, with no-capture
 precedence; repeated walks do not duplicate either finding.
 
-A single-file package entry proof accepts `[dynamic]int`, `[dynamic]^int`,
-and `[dynamic][dynamic]int` parameters under `#any_int`. After its diagnostic
-is published, an unreferenced, unattributed procedure with exactly one such
-named parameter, no default, other parameter prefixes, results or calling
-convention, and an exact `{}` body may conclude without constructing a
-procedure type. The element name must be the unshadowed builtin; other shapes
-retain their existing handling.
+A single-file package entry proof accepts `[dynamic]T`, `[dynamic]^T`, and
+`[dynamic][dynamic]T` parameters under `#any_int`, where `T` is an unshadowed
+`int`, `i32`, `bool`, `b32`, `f32`, `string`, `rawptr`, `uintptr`, `cstring`,
+or `any`. After its diagnostic is published, an unreferenced, unattributed
+procedure with exactly one such named parameter, no default, other parameter
+prefixes, results or calling convention, and an exact `{}` body may conclude
+without constructing a procedure type. Other shapes retain their existing handling.
 
 For unresolved pointer, multi-pointer, slice, dynamic-array, decimal-bound
 array, and map shapes, the driver renders the resolved structure around the
