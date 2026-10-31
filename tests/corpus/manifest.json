@@ -45303,6 +45303,24 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Invalid type 'U' for implicit selector expression '.Missing'"
+    },
+    {
+      "id": "or_else_pair_pointer_address_hint_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_pair_pointer_address_hint_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot assign value 'i' of type 'int' to '^int' in or_else"
+    },
+    {
+      "id": "or_else_pair_pointer_unaddressable_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_pair_pointer_unaddressable_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot assign value 'int(1)'"
     }
   ]
 }

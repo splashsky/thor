@@ -470,7 +470,7 @@ check_or_else :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node_ID
 		if !goal_ok {
 			return {ok = false}
 		}
-		value := semantic.Declare_Value{span = fallback_node.span, value = fallback_value.operand, spelling = fallback_value.spelling, folded = fallback_value.folded, name = fallback_value.name, is_nil = fallback_value.is_nil}
+		value := semantic.Declare_Value{span = fallback_node.span, value = fallback_value.operand, spelling = fallback_value.spelling, folded = fallback_value.folded, name = fallback_value.name, is_nil = fallback_value.is_nil, addressable = check_declare_addressable(state, state.active, fallback, fallback_value)}
 		found, declare_error := semantic.check_or_else_value(state.artifact, first, goal_spelling, value, state.description, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
 		if declare_error == .Exhausted {
 			state.error = .Capacity
