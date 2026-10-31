@@ -344,6 +344,35 @@ check_or_else :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node_ID
 	if !fallback_ok {
 		return {ok = false}
 	}
+	selector_id := offset_strip_parens(state, fallback)
+	selector_node, selector_ok := check_at(state.active, selector_id)
+	if !selector_ok {return {ok = false}}
+	if selector_node.kind == .Implicit_Selector_Expression {
+		canonical, type_error := semantic.type_identity(state.artifact, first)
+		if type_error != .None || canonical == 0 {return {ok = false}}
+		info, info_error := semantic.type_info(state.artifact, canonical)
+		if info_error != .None {return {ok = false}}
+		invalid := false
+		#partial switch info.kind {
+		case .Integer, .Float, .Boolean, .String, .Pointer, .Multi_Pointer:
+			invalid = true
+		}
+		if invalid {
+			parts: [2]syntax.Node_ID
+			if check_children(state.active, selector_id, parts[:]) != 2 {return {ok = false}}
+			name, name_ok := check_at(state.active, parts[1])
+			name_text, text_ok := check_node_text(state, name)
+			got, got_ok := semantic.render_member_type(state.artifact, first, state.description, scratch)
+			if !name_ok || !text_ok || !got_ok {return {ok = false}}
+			selector_text, selector_text_ok := check_pool_compose(state, ".", name_text, "")
+			if !selector_text_ok {return {ok = false}}
+			prefix, prefix_ok := check_pool_compose(state, "Invalid type '", got, "' for implicit selector expression '")
+			if !prefix_ok {return {ok = false}}
+			message, message_ok := check_pool_compose(state, prefix, selector_text, "'")
+			if !message_ok || !check_report(state, name.span, "SEM010", message) {return {ok = false}}
+			return Check_Value{spelling = spelling, poisoned = true, or_statement_failed = statement, ok = true}
+		}
+	}
 	fallback_value := check_eval(state, fallback, scratch)
 	if state.error != .None {
 		return {ok = false}

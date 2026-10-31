@@ -45056,6 +45056,50 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "2-valued expression found where single value expected"
+    },
+    {
+      "id": "or_else_pair_implicit_int_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_pair_implicit_int_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid type 'int' for implicit selector expression '.Missing'"
+    },
+    {
+      "id": "or_else_pair_implicit_bool_group_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_pair_implicit_bool_group_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid type 'bool' for implicit selector expression '.Missing'"
+    },
+    {
+      "id": "or_else_pair_implicit_statement_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_pair_implicit_statement_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Expression is not used"
+    },
+    {
+      "id": "or_else_pair_implicit_enum_clean",
+      "category": "expressions",
+      "path": "cases/or_else_pair_implicit_enum_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "or_else_pair_implicit_spacing_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_pair_implicit_spacing_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid type 'int' for implicit selector expression '.Missing'"
     }
   ]
 }
