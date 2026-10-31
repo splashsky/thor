@@ -4047,6 +4047,13 @@ check_one :: proc(state: ^Check_State, index: int) -> Check_Step {
 			if !check_proc_report_undeclared(state, state.scope, resolved.missing_name, resolved.missing_span) {
 				return .Skipped
 			}
+			if decl.form != .Zero {
+				value_root, value_ok := check_clean_parse(state, decl.value_range)
+				if !value_ok { return .Skipped }
+				value := check_eval(state, value_root, decl_scratch)
+				if state.error != .None || !value.ok { return .Skipped }
+				if value.deferred { return .Deferred }
+			}
 			return .Checked
 		}
 		if resolve_error != .None || resolved.spec != 0 {

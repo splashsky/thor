@@ -46157,6 +46157,33 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "'int' used as a type when not a type"
+    },
+    {
+      "id": "decl_invalid_type_missing_value_reject",
+      "category": "type_rejection",
+      "path": "cases/decl_invalid_type_missing_value_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Undeclared name: missing"
+    },
+    {
+      "id": "decl_unknown_type_missing_value_reject",
+      "category": "type_rejection",
+      "path": "cases/decl_unknown_type_missing_value_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Undeclared name: missing"
+    },
+    {
+      "id": "decl_invalid_type_bad_expression_reject",
+      "category": "type_rejection",
+      "path": "cases/decl_invalid_type_bad_expression_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value 'true' to 'untyped integer'"
     }
   ]
 }
