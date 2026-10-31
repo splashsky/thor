@@ -46642,6 +46642,33 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "'1.0j' is not a type"
+    },
+    {
+      "id": "procedure_integer_parameter_assign_reject",
+      "category": "parameter_rejection",
+      "path": "cases/procedure_integer_parameter_assign_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot assign to 'x' which is a procedure parameter"
+    },
+    {
+      "id": "procedure_integer_parameter_bad_value_reject",
+      "category": "parameter_rejection",
+      "path": "cases/procedure_integer_parameter_bad_value_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Undeclared name: missing"
+    },
+    {
+      "id": "procedure_integer_parameter_nil_assign_reject",
+      "category": "parameter_rejection",
+      "path": "cases/procedure_integer_parameter_nil_assign_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot assign to 'x' which is a procedure parameter"
     }
   ]
 }

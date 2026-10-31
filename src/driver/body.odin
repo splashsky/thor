@@ -3850,6 +3850,18 @@ body_check_assign :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 				walker.deferred = true
 				return
 			}
+			if assign_op == .None && target_count == 1 && total == 1 && !entries[0].poisoned && !evaluated[0].gated {
+				if mark, marked := state.unaddressable[found]; marked && mark == .Parameter {
+					canonical, canonical_error := semantic.type_identity(state.artifact, symbol_type)
+					if canonical_error != .None { state.error = .Artifact_Failure; return }
+					info, info_error := semantic.type_info(state.artifact, canonical)
+					if info_error != .None { state.error = .Artifact_Failure; return }
+					if info.kind == .Integer {
+						reported, report_error := semantic.check_assign_parameter(name, target.span, walker.scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+						if !body_fold_report(walker, reported, report_error) || !check_drain(state, reported) { return }
+					}
+				}
+			}
 			kind, kind_error := semantic.symbol_kind(state.artifact, found)
 			if kind_error != .None {
 				state.error = .Artifact_Failure

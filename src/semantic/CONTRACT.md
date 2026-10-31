@@ -12,6 +12,11 @@ allocates nothing, and reports buffer exhaustion through the ordinary error.
 type used as a constant initializer with an invalid annotation.
 `check_literal_not_type` has the same ownership and failure behavior for a
 literal used where a type is required.
+`check_assign_parameter` reports assignment to a parameter with a pointer
+suggestion. It borrows the name and caller diagnostic buffers for the call,
+copies text into those buffers, allocates a note slice in caller scratch, and
+returns ordinary exhaustion on insufficient capacity or allocation failure.
+The caller keeps scratch alive until the diagnostic is copied or discarded.
 
 Reachability and dead-code elimination are default, first-class compiler capabilities. Semantic artifacts must expose stable symbol dependencies, root reasons, conditional dependencies, and address escapes while preserving the reference's checking and compile-time evaluation rules.
 

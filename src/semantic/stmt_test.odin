@@ -1492,6 +1492,22 @@ loops_check_unroll_amounts :: proc(t: ^testing.T) {
 }
 
 @(test)
+assignment_parameter_reports_suggestion :: proc(t: ^testing.T) {
+	diagnostics: stmt_case
+	span := source.Span{1, 4, 5}
+	found, err := check_assign_parameter("x", span, context.allocator, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, err, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].primary, source.Span{span.file, span.start, span.start})
+	testing.expect_value(t, diagnostics.messages[0].message, "Cannot assign to 'x' which is a procedure parameter")
+	testing.expect_value(t, len(diagnostics.messages[0].notes), 1)
+	if len(diagnostics.messages[0].notes) == 1 {
+		testing.expect_value(t, diagnostics.messages[0].notes[0], "\tSuggestion: Did you mean to pass 'x' by pointer?")
+		delete(diagnostics.messages[0].notes, context.allocator)
+	}
+}
+
+@(test)
 ambiguous_type_value_reports_and_checks_capacity :: proc(t: ^testing.T) {
 	diagnostics: stmt_case
 	span := source.Span{1, 4, 7}

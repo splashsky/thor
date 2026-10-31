@@ -1979,6 +1979,20 @@ check_constant_type_value :: proc(spelling: string, span: source.Span, messages:
 	return drained(&state)
 }
 
+// Reports assignment to a procedure parameter with a pointer suggestion.
+@(require_results)
+check_assign_parameter :: proc(name: string, span: source.Span, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	message, message_ok := compose_message(&state, "Cannot assign to '", name, "' which is a procedure parameter")
+	note, note_ok := compose_message(&state, "\tSuggestion: Did you mean to pass '", name, "' by pointer?")
+	if !message_ok || !note_ok { state.exhausted = true; return drained(&state) }
+	notes, own_ok := own_note(note, scratch)
+	if !own_ok { state.exhausted = true; return drained(&state) }
+	point := source.Span{span.file, span.start, span.start}
+	append_message(&state, diagnostic.Message{"SEM016", .Error, point, message, nil, notes, "Pass the parameter by pointer or introduce a local variable."})
+	return drained(&state)
+}
+
 @(private="package")
 emit_immutable :: proc(state: ^name_check_state, span: source.Span, name: string) {
 	message, message_ok := compose_message(state, "Cannot assign to '", name, "'")

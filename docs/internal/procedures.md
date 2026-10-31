@@ -142,6 +142,11 @@ Increasing the integer and text bound to 128 source bytes gained 224 matches
 without losses in 480 probes (440 matched); longer tokens remain a gap.
 Decoding imaginary pointer operands gained 224 matches without losses in 448
 probes (408 matched); imaginary literals longer than 18 bytes remain a gap.
+Single direct assignments to integer parameters now report the parameter
+finding before ordinary conversion checking. An audit across parameter types,
+assignment forms, invalid values, and nested blocks gained 64 matches without
+losses (120/240). Compound assignments, multi-result assignments, and other
+parameter types need their own checking and suggestion rules.
 
 Focused tests cover signature layouts, missing/recovered children, default and
 variadic rules, newline contexts, explicit body/marker roles, independent region
