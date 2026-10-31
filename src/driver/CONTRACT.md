@@ -1148,6 +1148,8 @@ Binary expressions carry that invalid value from either operand unless an
 earlier poisoned left operand takes precedence; sibling findings remain visible.
 Single-positional conversions and resolved casts or transmutes carry the same
 invalid value, while named conversion diagnostics keep their precedence.
+Dot selectors carry the invalid value and retain their complete spelling in
+both file and local constant-declaration diagnostics.
 Postfix dereferences propagate that value as well. Constant-declaration
 diagnostics retain the full expression spelling but locate a leading postfix
 dereference at its caret; parentheses inside an enclosing expression stop

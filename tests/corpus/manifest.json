@@ -43850,6 +43850,42 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Invalid declaration value 'int(cast(Missing)1)'"
+    },
+    {
+      "id": "cast_missing_type_selector_reject",
+      "category": "expression_rejection",
+      "path": "cases/cast_missing_type_selector_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid declaration value '(cast(Missing)1).field'"
+    },
+    {
+      "id": "cast_missing_type_selector_nested_reject",
+      "category": "expression_rejection",
+      "path": "cases/cast_missing_type_selector_nested_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid declaration value '(cast(Missing)1).field.foo + 1'"
+    },
+    {
+      "id": "cast_missing_type_selector_local_reject",
+      "category": "expression_rejection",
+      "path": "cases/cast_missing_type_selector_local_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid declaration value '(cast(Missing)1).field'"
+    },
+    {
+      "id": "cast_missing_type_selector_runtime_reject",
+      "category": "expression_rejection",
+      "path": "cases/cast_missing_type_selector_runtime_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Undeclared name: Missing"
     }
   ]
 }

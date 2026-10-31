@@ -195,6 +195,11 @@ check_select_expr :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Nod
 	if base.invalid_nil_operand || check_untyped_nil_constant(state, base.operand) {
 		return check_invalid_nil_projection(state, node)
 	}
+	if base.invalid_cast_type {
+		text, text_ok := check_node_text(state, node)
+		if !text_ok {return {ok = false}}
+		return {spelling = text, poisoned = true, invalid_cast_type = true, ok = true}
+	}
 	// Poisoned bases stay silent without a usable type, or when
 	// the poison came from call binding failures: the binding
 	// error stands alone. Conversion-failed calls keep checking
