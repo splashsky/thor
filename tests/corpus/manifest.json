@@ -50767,6 +50767,24 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Undeclared name: missing"
+    },
+    {
+      "id": "zero_array_extra_unary_not_reject",
+      "category": "type_checking",
+      "path": "cases/zero_array_extra_unary_not_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Suggestion: Did you mean"
+    },
+    {
+      "id": "negative_array_extra_unary_not_reject",
+      "category": "type_checking",
+      "path": "cases/negative_array_extra_unary_not_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Suggestion: Did you mean"
     }
   ]
 }

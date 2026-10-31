@@ -62,3 +62,16 @@ array_bound_recovery_empty_initializer_proof :: proc(t: ^testing.T) {
 		package_destroy_case(&c)
 	}
 }
+
+@(test)
+zero_array_unary_suggestion_attaches_to_bounds :: proc(t: ^testing.T) {
+	c: check_case
+	result, ok := check_source(t, &c, "package main\nx: [0]int = {!1}\nmain :: proc() {}\n")
+	if !ok {return}
+	testing.expect_value(t, result.error, Check_Error.None)
+	testing.expect_value(t, result.diagnostics, 1)
+	if result.diagnostics == 1 {
+		testing.expect_value(t, c.messages[0].message, "Index 0 is out of bounds (>= 0) for array literal")
+		testing.expect_value(t, len(c.messages[0].notes), 3)
+	}
+}

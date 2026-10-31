@@ -480,6 +480,10 @@ Unbound no-argument calls, including unshadowed builtin calls, now follow the
 same bounds precedence. A 755-case audit gained 152 matches in each mode
 without losses or new partial findings (455 matched in each mode). Calls with
 arguments or declared callees retain their prior handling.
+Direct unary-not decimal entries outside procedure defaults preserve unary
+suggestion notes on the zero-array bounds finding. A 136-case audit gained
+30 matches in each mode without losses or new partial findings (44 matched).
+Procedure defaults remain guarded because their constant-check recovery differs.
 Independent signature parts and local annotations now use the same
 literal check; a 182-case file-mode audit gained 39 matches without losses
 (137 matched). Recovery of unrelated errors after an invalid parameter remains

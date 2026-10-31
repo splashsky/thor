@@ -493,6 +493,10 @@ comparisons, and other shapes retain their existing handling. The precedence sco
 each entry; a previously emitted competing error is retained on retry rather
 than publishing both. Single-element bare composite defaults in this subset
 render their expression without source trivia in signature diagnostics.
+Outside procedure defaults, a direct unary `!` of a decimal literal also uses
+the bounds finding and attaches any same-site unary suggestion notes to it.
+Nested and other unary forms retain their existing handling; notes are copied
+into the check-owned diagnostic pool and do not duplicate on retries.
 slices check the same without counts; maps convert keys and
 values with positional entries rejected. Bit-set literals check
 entries toward the element type with keyed/range/nil entry shapes

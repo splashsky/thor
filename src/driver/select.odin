@@ -1989,6 +1989,14 @@ array_extra_expression_safe :: proc(state: ^Check_State, nodes: []syntax.Node, i
 		op, op_ok := check_at(nodes, kids[0])
 		if !op_ok || op.kind != .Operator {return false}
 		text, text_ok := check_node_text(state, op)
+		if text_ok && text == "!" && depth == 0 {
+			operand, operand_ok := check_at(nodes, kids[1])
+			if !operand_ok || operand.kind != .Literal_Expression {return false}
+			literal, literal_ok := check_node_text(state, operand)
+			if !literal_ok || len(literal) == 0 {return false}
+			for i in 0..<len(literal) {if literal[i] < '0' || literal[i] > '9' {return false}}
+			return true
+		}
 		return text_ok && (text == "+" || text == "-") && array_extra_expression_safe(state, nodes, kids[1], depth + 1)
 	case .Call_Expression:
 		kids: [2]syntax.Node_ID
@@ -2105,7 +2113,13 @@ check_array_composite :: proc(state: ^Check_State, node: syntax.Node, nodes: []s
 			}
 		}
 		bounds_reported := false
-		if fixed && count == 0 && u64(positional_count) >= count && array_extra_expression_safe(state, nodes, elements[i], 0) {
+		unary_not_default := false
+		if state.default_zero_span.file != 0 && entry.kind == .Unary_Expression {
+			if op, op_ok := check_operator_child(state, elements[i]); op_ok {
+				if text, text_ok := check_node_text(state, op); text_ok && text == "!" {unary_not_default = true}
+			}
+		}
+		if fixed && count == 0 && u64(positional_count) >= count && !unary_not_default && array_extra_expression_safe(state, nodes, elements[i], 0) {
 			#partial switch entry.kind {
 			case .Identifier_Expression, .Binary_Expression, .Unary_Expression, .Parenthesized_Expression, .Call_Expression:
 				extra_found, extra_error := semantic.check_array_extra(u64(positional_count), count, entry.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
@@ -2126,9 +2140,16 @@ check_array_composite :: proc(state: ^Check_State, node: syntax.Node, nodes: []s
 		}
 		if state.error != .None {return {ok = false}}
 		saved_extra_site := state.array_extra_site
+		saved_merge_notes := state.array_extra_merge_notes
 		if bounds_reported {state.array_extra_site = entry.span}
+		state.array_extra_merge_notes = false
+		if bounds_reported && entry.kind == .Unary_Expression {
+			op, op_ok := check_operator_child(state, elements[i])
+			if op_ok {if text, text_ok := check_node_text(state, op); text_ok && text == "!" {state.array_extra_merge_notes = true}}
+		}
 		value := check_array_element_goal(state, nodes, elements[i], elem, scratch)
 		state.array_extra_site = saved_extra_site
+		state.array_extra_merge_notes = saved_merge_notes
 		if !value.ok {
 			return {ok = false}
 		}

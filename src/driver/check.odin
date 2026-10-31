@@ -294,6 +294,7 @@ Check_State :: struct {
 	// The current out-of-bounds array entry's first byte, scoped to
 	// evaluation of that entry. A zero file disables precedence.
 	array_extra_site: source.Span,
+	array_extra_merge_notes: bool,
 	dynamic_literals: bool,
 	// Walk context: true while a called generic's body walks, so
 	// `$N` placeholders skip instantiation-dependent findings.
@@ -811,7 +812,10 @@ check_folded :: proc(state: ^Check_State, id: semantic.Constant_ID) -> string {
 check_drain :: proc(state: ^Check_State, count: int) -> bool {
 	for i in 0..<count {
 		wire := state.wire_messages[i]
-		if wire.severity == .Error && check_array_extra_same_start(state, wire.primary) {continue}
+		if wire.severity == .Error && check_array_extra_same_start(state, wire.primary) {
+			if state.array_extra_merge_notes && !check_array_extra_append_notes(state, wire.notes) {return false}
+			continue
+		}
 		if state.generic_record != nil && generic_span_reported(state.generic_record, wire.primary) {
 			continue
 		}
@@ -3412,6 +3416,28 @@ check_report :: proc(state: ^Check_State, span: source.Span, code, message: stri
 @(private="package")
 check_array_extra_same_start :: proc(state: ^Check_State, span: source.Span) -> bool {
 	return state.array_extra_site.file != 0 && span.file == state.array_extra_site.file && span.start == state.array_extra_site.start
+}
+
+// Copies same-site notes onto the already selected array-bounds finding.
+@(private="package")
+check_array_extra_append_notes :: proc(state: ^Check_State, notes: []string) -> bool {
+	if len(notes) == 0 {return true}
+	for i in 0..<state.msg_used {
+		message := &state.messages[i]
+		if message.code != "SEM027" || message.primary != state.array_extra_site {continue}
+		if len(message.notes) > 0 {return true}
+		if state.note_used + len(notes) > len(state.notes) {state.error = .Capacity; return false}
+		first := state.note_used
+		for note in notes {
+			pooled, ok := check_pool_copy(state, note)
+			if !ok {state.error = .Capacity; return false}
+			state.notes[state.note_used] = pooled
+			state.note_used += 1
+		}
+		message.notes = state.notes[first:state.note_used]
+		return true
+	}
+	return true
 }
 
 // Reports one implicit-`context` name finding for `span`,
