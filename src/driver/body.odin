@@ -1126,6 +1126,8 @@ check_type_conventions_depth :: proc(state: ^Check_State, nodes: []syntax.Node, 
 						_ = check_any_int_type(state, parameter, nodes, resolved.pattern, 0, state.allocator)
 					} else if resolve_error == .Undeclared_Name && parameter.any_int && type_ok && (!check_defer_name(state, "", resolved.missing_name) || recovery_failed_symbol(state, resolved.missing_name)) {
 						if !check_any_int_unresolved(state, parameter, nodes, parent.parent, resolved) { return false }
+					} else if resolve_error == .Unsupported_Shape && parameter.any_int && type_ok && type_node.kind == .Dynamic_Array_Type && !has_poly {
+						if !check_any_int_dynamic_array(state, parameter, nodes, type_node.span) { return false }
 					} else if resolve_error == .Artifact_Failure { state.error = .Artifact_Failure; return false }
 				}
 			}

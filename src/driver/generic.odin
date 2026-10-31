@@ -1905,6 +1905,26 @@ check_any_int_unresolved :: proc(state: ^Check_State, param: Sig_Param, nodes: [
 	return true
 }
 
+// Render a dynamic-array parameter only when its element resolves independently.
+@(private="package", require_results)
+check_any_int_dynamic_array :: proc(state: ^Check_State, param: Sig_Param, nodes: []syntax.Node, span: source.Span) -> bool {
+	out: [2048]u8
+	used := 0
+	arena: mem.Dynamic_Arena
+	mem.dynamic_arena_init(&arena, state.allocator, state.allocator)
+	defer mem.dynamic_arena_destroy(&arena)
+	scratch := mem.dynamic_arena_allocator(&arena)
+	extra := make([dynamic]Resolve_Result, 0, 4, scratch)
+	if extra == nil { state.error = .Capacity; return false }
+	defer delete(extra)
+	if !recovery_type_append(state, nodes, param.types, span, out[:], &used, scratch, &extra, false, 0) {
+		if used < 0 { state.error = .Capacity }
+		return state.error == .None
+	}
+	check_any_int_invalid(state, param, nodes, string(out[:used]))
+	return state.error == .None
+}
+
 // A declaration that settled without a type has a distinct type-use finding.
 @(private="package")
 recovery_failed_symbol :: proc(state: ^Check_State, name: string) -> bool {

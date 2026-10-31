@@ -664,7 +664,9 @@ Parameter prefix entries retain written order, names/hash origins, and declarati
 association across nested procedure types. 'using' is an entry in that same ordered
 list; structure-field prefixes keep their separate field layout. The driver keeps
 prefix diagnostics, literal defaults, body regions, and semantic obligations
-independent. A prefix diagnostic on a single explicitly named parameter whose
+independent. A direct dynamic-array `#any_int` parameter whose element is
+already independently resolved reports its rendered type at the parameter name; other
+resolution failures retain their separate recovery path. A prefix diagnostic on a single explicitly named parameter whose
 name is not polymorphic spans its full name token in source bytes; shared, unnamed, and
 polymorphic parameters retain the first UTF-8 scalar span. Source policy
 controls 'using'; semantic checking establishes pointer/

@@ -45835,6 +45835,42 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "'#no_alias' can only be applied to pointer-like type parameters"
+    },
+    {
+      "id": "any_int_dynamic_resolved_reject",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_dynamic_resolved_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "A parameter with '#any_int' must be an integer, got [dynamic]int"
+    },
+    {
+      "id": "any_int_dynamic_nested_reject",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_dynamic_nested_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "A parameter with '#any_int' must be an integer, got [dynamic]^int"
+    },
+    {
+      "id": "any_int_dynamic_alias_reject",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_dynamic_alias_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "A parameter with '#any_int' must be an integer, got [dynamic]int"
+    },
+    {
+      "id": "any_int_dynamic_byptr_reject",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_dynamic_byptr_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "A parameter with '#any_int' must be an integer, got [dynamic]int"
     }
   ]
 }
