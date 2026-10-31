@@ -491,6 +491,12 @@ The unary-not bounds path now covers integer and rune literals beyond decimal
 digits. A 428-case audit gained 86 matches in each mode without losses or new
 partial findings (110 matched). Floating-point forms remain guarded because
 their suggestion notes are not yet consistently reproduced.
+A prototype classified whole-valued decimals containing a trailing point as
+floating constants. In a 359-case differential audit it gained no exact
+matches and introduced 44 partial diagnostic changes per mode, including
+unary, remainder, and zero-array cases. The prototype was not retained;
+`build/trailing-dot-float-audit/` holds the reproducer. Correct handling
+requires coordinated float-domain and diagnostic recovery.
 Independent signature parts and local annotations now use the same
 literal check; a 182-case file-mode audit gained 39 matches without losses
 (137 matched). Recovery of unrelated errors after an invalid parameter remains
