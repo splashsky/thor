@@ -94,3 +94,13 @@ check_failed_type_name :: proc(name: string, span: source.Span, messages: []diag
 	append_message(&state, diagnostic.Message{"SEM025", .Error, span, message, nil, nil, "Use a type name."})
 	return drained(&state)
 }
+
+// Reports a literal used where a type is required.
+@(require_results)
+check_literal_not_type :: proc(spelling: string, span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	message, ok := compose_message(&state, "'", spelling, "' is not a type")
+	if !ok { return 0, .Exhausted }
+	append_message(&state, diagnostic.Message{"SEM025", .Error, span, message, nil, nil, "Use a type name."})
+	return drained(&state)
+}

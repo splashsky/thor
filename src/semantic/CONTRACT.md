@@ -10,6 +10,8 @@ buffers for the call, copies its message into those buffers, retains and
 allocates nothing, and reports buffer exhaustion through the ordinary error.
 `check_constant_type_value` has the same ownership and failure behavior for a
 type used as a constant initializer with an invalid annotation.
+`check_literal_not_type` has the same ownership and failure behavior for a
+literal used where a type is required.
 
 Reachability and dead-code elimination are default, first-class compiler capabilities. Semantic artifacts must expose stable symbol dependencies, root reasons, conditional dependencies, and address escapes while preserving the reference's checking and compile-time evaluation rules.
 

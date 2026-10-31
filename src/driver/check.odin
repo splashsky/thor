@@ -2107,12 +2107,13 @@ check_caret_type_expr :: proc(state: ^Check_State, node: syntax.Node, id: syntax
 
 // Recognizes pointer chains ending in a bare type-name expression.
 @(private="package", require_results)
-check_pointer_type_name_chain :: proc(state: ^Check_State, id: syntax.Node_ID) -> (syntax.Node_ID, int) {
+check_pointer_type_name_chain :: proc(state: ^Check_State, id: syntax.Node_ID, allow_literal := false) -> (syntax.Node_ID, int) {
 	current := id
 	for depth in 0..<32 {
 		if bare := signature_bare_type_name(state.active, current); bare != 0 { return bare, depth }
 		current = offset_strip_parens(state, current)
 		node, ok := check_at(state.active, current)
+		if ok && allow_literal && node.kind == .Literal_Expression { return current, depth }
 		if !ok || node.kind != .Pointer_Type { return 0, 0 }
 		kids: [2]syntax.Node_ID
 		if check_children(state.active, current, kids[:]) != 2 { return 0, 0 }
@@ -2127,7 +2128,7 @@ check_render_pointer_name :: proc(state: ^Check_State, id: syntax.Node_ID, out: 
 	if depth > 32 { return false }
 	node, ok := check_at(state.active, id)
 	if !ok { return false }
-	if node.kind == .Identifier_Expression {
+	if node.kind == .Identifier_Expression || node.kind == .Literal_Expression {
 		name, name_ok := check_node_text(state, node)
 		if !name_ok || len(name) > len(out) - used^ { return false }
 		used^ += copy(out[used^:], name)
@@ -2156,6 +2157,41 @@ check_render_pointer_name :: proc(state: ^Check_State, id: syntax.Node_ID, out: 
 	if check_children(state.active, id, kids[:]) != 2 { return false }
 	out[used^] = '^'; used^ += 1
 	return check_render_pointer_name(state, kids[1], out, used, depth + 1)
+}
+
+// Checks a decimal literal at the end of a pointer initializer chain.
+@(private="package", require_results)
+check_invalid_pointer_literal :: proc(state: ^Check_State, root: syntax.Node_ID, is_const: bool, scratch: mem.Allocator) -> bool {
+	inner := offset_strip_parens(state, root)
+	node, node_ok := check_at(state.active, inner)
+	if !node_ok || node.kind != .Pointer_Type { return false }
+	leaf, depth := check_pointer_type_name_chain(state, inner, true)
+	literal_node, leaf_ok := check_at(state.active, leaf)
+	if !leaf_ok || literal_node.kind != .Literal_Expression || depth < 1 { return false }
+	text, text_ok := check_node_text(state, literal_node)
+	if !text_ok || len(text) == 0 || len(text) > 18 { return false }
+	for c in text { if c < '0' || c > '9' { return false } }
+	value := check_eval(state, leaf, scratch)
+	if state.error != .None { return true }
+	if !value.ok || value.deferred { state.error = .Artifact_Failure; return true }
+	if value.poisoned { return true }
+	spelling: [2048]u8
+	found: int
+	err: semantic.Error
+	if is_const {
+		for i in 0..<depth { spelling[i] = '^' }
+		end := depth + copy(spelling[depth:], "invalid type")
+		found, err = semantic.check_constant_type_value(string(spelling[:end]), node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	} else {
+		root_node, root_ok := check_at(state.active, root)
+		used := 0
+		if !root_ok || !check_render_pointer_name(state, root, spelling[:], &used, 0) { return false }
+		found, err = semantic.check_ambiguous_type_value(string(spelling[:used]), root_node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	}
+	if !check_reported(state, found, err) { return true }
+	found, err = semantic.check_literal_not_type(text, literal_node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	_ = check_reported(state, found, err)
+	return true
 }
 
 // Reports a resolved value name used as a pointer type in an initializer.
@@ -4175,6 +4211,10 @@ check_one :: proc(state: ^Check_State, index: int) -> Check_Step {
 				value_root, value_ok := check_clean_parse(state, decl.value_range)
 				if !value_ok { return .Skipped }
 				if check_invalid_pointer_value_name(state, value_root, is_const) {
+					if state.error != .None { return .Skipped }
+					return .Checked
+				}
+				if check_invalid_pointer_literal(state, value_root, is_const, decl_scratch) {
 					if state.error != .None { return .Skipped }
 					return .Checked
 				}

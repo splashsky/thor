@@ -63,6 +63,21 @@ failed_type_name_reports_span_and_buffer_exhaustion :: proc(t: ^testing.T) {
 }
 
 @(test)
+literal_not_type_reports_span_and_buffer_exhaustion :: proc(t: ^testing.T) {
+	messages: [1]diagnostic.Message
+	labels: [1]diagnostic.Label
+	text: [128]u8
+	span := source.Span{1, 4, 5}
+	found, err := check_literal_not_type("1", span, messages[:], labels[:], text[:])
+	testing.expect_value(t, err, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, messages[0].message, "'1' is not a type")
+	testing.expect_value(t, messages[0].primary, span)
+	_, exhausted := check_literal_not_type("1", span, messages[:0], labels[:], text[:])
+	testing.expect_value(t, exhausted, Error.Exhausted)
+}
+
+@(test)
 map_keys_reject_structural_zero_size :: proc(t: ^testing.T) {
 	artifact, _ := create_artifact(context.allocator)
 	defer destroy_artifact(&artifact)
