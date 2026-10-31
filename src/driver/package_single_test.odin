@@ -211,6 +211,14 @@ single_file_package_proof_parameter_prefix :: proc(t: ^testing.T) {
 		{"package main\nf :: proc(#no_alias p: int) { _ = missing }\nmain :: proc() {}\n", false},
 		{"package main\nf :: proc(#no_alias p: int) {}\nmain :: proc() { _ = missing }\n", false},
 		{"package main\nf :: proc(#no_alias p: int) {}\nx :: 1\nmain :: proc() {}\n", false},
+		{"package main\nD :: distinct rawptr\nP :: distinct ^int\nU :: union {^int, rawptr}\nT :: ^int\nf :: proc(#no_alias p: string) {}\nmain :: proc() {}\n", true},
+		{"package main\nmain :: proc() {}\nf :: proc(#by_ptr p: ^int) {}\nT :: ^int\n", true},
+		{"package main\nT :: ^int\nT :: ^int\nf :: proc(#no_alias p: int) {}\nmain :: proc() {}\n", false},
+		{"package main\nstring :: ^int\nf :: proc(#no_alias p: string) {}\nmain :: proc() {}\n", false},
+		{"package main\nT :: ^Missing\nf :: proc(#no_alias p: int) {}\nmain :: proc() {}\n", false},
+		{"package main\nT :: distinct any\nf :: proc(#no_alias p: int) {}\nmain :: proc() {}\n", false},
+		{"package main\nT :: union {^int, string}\nf :: proc(#no_alias p: int) {}\nmain :: proc() {}\n", false},
+		{"package main\nT :: ^int\nf :: proc(#no_alias p: T) {}\nmain :: proc() {}\n", false},
 		{"package main\nint :: proc(#no_alias p: int) {}\nmain :: proc() {}\n", false},
 		{"package main\nf :: proc(#no_alias int: int) {}\nmain :: proc() {}\n", false},
 		{"package main\nf :: proc(#no_alias arg: int) {}\nmain :: proc() {}\n", true},
@@ -240,6 +248,26 @@ single_file_package_proof_parameter_prefix_name_limit :: proc(t: ^testing.T) {
 		c: Package_Case
 		if package_add_file(t, &c, "pkg/main.odin", string(text[:at])) {
 			testing.expect(t, single_file_package_proven(c.files[0], ".odin") == (length == 64))
+		}
+		package_destroy_case(&c)
+	}
+}
+
+@(test)
+single_file_package_proof_parameter_prefix_support_limit :: proc(t: ^testing.T) {
+	counts := [?]int{16, 17}
+	for count in counts {
+		text: [512]u8
+		at := copy(text[:], "package main\n")
+		for i in 0..<count {
+			text[at] = 'A' + u8(i)
+			at += 1
+			at += copy(text[at:], " :: ^int\n")
+		}
+		at += copy(text[at:], "f :: proc(#no_alias p: int) {}\nmain :: proc() {}\n")
+		c: Package_Case
+		if package_add_file(t, &c, "pkg/main.odin", string(text[:at])) {
+			testing.expect(t, single_file_package_proven(c.files[0], ".odin") == (count == 16))
 		}
 		package_destroy_case(&c)
 	}

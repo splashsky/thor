@@ -886,7 +886,7 @@ assertion proof. No other statements are accepted; the proof allocates nothing.
 A single blank assignment of the bare `#assert` directive is also proven for
 ASCII-only source, with optional trailing semicolons and no other statements.
 
-A separate ASCII-only proof accepts exactly two file declarations: an empty
+A separate ASCII-only proof accepts an empty
 ordinary `main :: proc() {}` and one single-name constant procedure literal
 with an empty body and one named parameter. The parameter name is at most 64 bytes
 and exactly one `#no_alias`, `#by_ptr`, `#no_capture`, or `#any_int` prefix;
@@ -894,8 +894,11 @@ its type is one of `int`, `i32`, `bool`, `b32`, `f32`, `string`, `rawptr`,
 `uintptr`, `cstring`, `any`, `^int`, or `[]int`. The procedure name is at most
 64 bytes, the names are distinct and cannot be `_`, `true`, `false`, `nil`,
 `context`, or a listed builtin type, and the procedure spelling contains only
-printable ASCII. Declarations may appear in either order. The proof borrows its
-inputs, allocates nothing, and does not discharge later checking.
+printable ASCII. Up to 16 further single-name constant type definitions may use
+`^int`, `distinct ^int`, `distinct rawptr`, or `union {^int, rawptr}`. All
+file declaration names must be distinct and the additional names obey the same
+reserved-name and length restrictions. Declarations may appear in any order.
+The proof borrows its inputs, allocates nothing, and does not discharge later checking.
 
 These proofs return false for an
 invalid stream, incomplete outline, or any unproven shape; false does not

@@ -18,3 +18,9 @@ A 192-case single-name span audit improved from 126 to 192 matches with no
 regressions. A 72-case mixed signature and recovery audit improved from 26 to
 61 matches without lost matches. A 128-case package length audit admitted 112
 cases, all matching; the 65-byte names stayed guarded.
+
+The proof also accepts up to 16 independent, distinct-named pointer-type
+definitions of the four documented shapes. A 96-case audit covering the four
+prefixes, twelve proven parameter types, and two mixes of such definitions
+matched the reference in package mode. Duplicate names, shadowed signature
+types, unknown aliases, and other declaration shapes remain guarded.

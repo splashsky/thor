@@ -70,7 +70,8 @@ single_file_prefix_signature_proven :: proc(file: Package_File, text: string, en
 		if text[i] >= 0x7f {return false}
 	}
 	nodes := file.nodes[:file.outline.node_count]
-	declarations, clauses, hashes := 0, 0, 0
+	declarations, clauses, hashes, procedures := 0, 0, 0, 0
+	names_seen: [18]string
 	for token in tokens {
 		if token.kind == .Hash {hashes += 1}
 	}
@@ -80,6 +81,7 @@ single_file_prefix_signature_proven :: proc(file: Package_File, text: string, en
 		if node.kind == .Package_Clause {clauses += 1; continue}
 		if node.kind != .Value_Declaration {return false}
 		declarations += 1
+		if declarations > len(names_seen) {return false}
 		name, value: syntax.Node
 		names, values := 0, 0
 		for child in nodes {
@@ -95,14 +97,25 @@ single_file_prefix_signature_proven :: proc(file: Package_File, text: string, en
 		}
 		if names != 1 || values != 1 || name.span.start > name.span.end || name.span.end > u64(len(text)) {return false}
 		word := text[name.span.start:name.span.end]
+		for previous in names_seen[:declarations - 1] {
+			if previous == word {return false}
+		}
+		names_seen[declarations - 1] = word
 		if word == "main" {
 			if int(value.tokens.start) != entry_start || int(value.tokens.end) != entry_end {return false}
 			continue
 		}
 		if single_file_prefix_reserved_name(word) || len(word) > 64 {return false}
 		at, start, end := int(name.tokens.end), int(value.tokens.start), int(value.tokens.end)
-		if at < 0 || start < 0 || end > len(tokens) || at + 2 != start || start + 10 > end {return false}
-		if tokens[at].kind != .Colon || tokens[at + 1].kind != .Colon || tokens[start].kind != .Kw_Proc || tokens[start + 1].kind != .Open_Paren || tokens[start + 2].kind != .Hash || tokens[start + 3].kind != .Identifier || tokens[start + 4].kind != .Identifier || tokens[start + 5].kind != .Colon {return false}
+		if at < 0 || start < 0 || end > len(tokens) || at + 2 != start || start >= end {return false}
+		if tokens[at].kind != .Colon || tokens[at + 1].kind != .Colon {return false}
+		if tokens[start].kind != .Kw_Proc {
+			if !single_file_prefix_support_type(file, text, start, end) {return false}
+			continue
+		}
+		procedures += 1
+		if procedures != 1 || start + 10 > end {return false}
+		if tokens[start + 1].kind != .Open_Paren || tokens[start + 2].kind != .Hash || tokens[start + 3].kind != .Identifier || tokens[start + 4].kind != .Identifier || tokens[start + 5].kind != .Colon {return false}
 		prefix, param := tokens[start + 3].span, tokens[start + 4].span
 		if prefix.start > prefix.end || prefix.end > u64(len(text)) || param.start > param.end || param.end > u64(len(text)) {return false}
 		directive, param_name := text[prefix.start:prefix.end], text[param.start:param.end]
@@ -128,7 +141,34 @@ single_file_prefix_signature_proven :: proc(file: Package_File, text: string, en
 			if text[b] < 0x20 || text[b] > 0x7e {return false}
 		}
 	}
-	return declarations == 2 && clauses == 1
+	return declarations >= 2 && clauses == 1 && procedures == 1
+}
+
+// Additional declarations are independent pointer-type definitions: they
+// cannot change any type named by the proven signature.
+@(private="package", require_results)
+single_file_prefix_support_type :: proc(file: Package_File, text: string, start, end: int) -> bool {
+	tokens := file.tokens
+	if start < 0 || start >= end || end > len(tokens) {return false}
+	if end == start + 2 && tokens[start].kind == .Pointer {
+		return single_file_prefix_token_word(file, text, start + 1, "int")
+	}
+	if tokens[start].kind == .Kw_Distinct {
+		if end == start + 2 {return single_file_prefix_token_word(file, text, start + 1, "rawptr")}
+		if end == start + 3 && tokens[start + 1].kind == .Pointer {return single_file_prefix_token_word(file, text, start + 2, "int")}
+		return false
+	}
+	if end == start + 7 && tokens[start].kind == .Kw_Union && tokens[start + 1].kind == .Open_Brace && tokens[start + 2].kind == .Pointer && tokens[start + 4].kind == .Comma && tokens[start + 6].kind == .Close_Brace {
+		return single_file_prefix_token_word(file, text, start + 3, "int") && single_file_prefix_token_word(file, text, start + 5, "rawptr")
+	}
+	return false
+}
+
+@(private="package", require_results)
+single_file_prefix_token_word :: proc(file: Package_File, text: string, index: int, word: string) -> bool {
+	if index < 0 || index >= len(file.tokens) || file.tokens[index].kind != .Identifier {return false}
+	span := file.tokens[index].span
+	return span.start <= span.end && span.end <= u64(len(text)) && text[span.start:span.end] == word
 }
 
 @(private="package", require_results)
