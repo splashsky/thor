@@ -46372,6 +46372,24 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "'nil' used as a type when not a type"
+    },
+    {
+      "id": "decl_unknown_type_constant_nested_pointer_reject",
+      "category": "type_rejection",
+      "path": "cases/decl_unknown_type_constant_nested_pointer_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot assign '^^int', a type, to a constant declaration"
+    },
+    {
+      "id": "decl_unknown_type_constant_grouped_pointer_reject",
+      "category": "type_rejection",
+      "path": "cases/decl_unknown_type_constant_grouped_pointer_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot assign '^^int', a type, to a constant declaration"
     }
   ]
 }

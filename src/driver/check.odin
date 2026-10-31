@@ -2105,6 +2105,22 @@ check_caret_type_expr :: proc(state: ^Check_State, node: syntax.Node, id: syntax
 	return check_caret_operand(state, node, kids[1], side, spelling, scratch)
 }
 
+// Recognizes pointer chains ending in a bare type-name expression.
+@(private="package", require_results)
+check_pointer_type_name_chain :: proc(state: ^Check_State, id: syntax.Node_ID) -> bool {
+	current := id
+	for _ in 0..<32 {
+		if signature_bare_type_name(state.active, current) != 0 { return true }
+		current = offset_strip_parens(state, current)
+		node, ok := check_at(state.active, current)
+		if !ok || node.kind != .Pointer_Type { return false }
+		kids: [2]syntax.Node_ID
+		if check_children(state.active, current, kids[:]) != 2 { return false }
+		current = kids[1]
+	}
+	return false
+}
+
 // Evaluates one prefix-`^` expression. Values report the misuse
 // shape suggesting `&`; nil reports the used-as-a-type shape;
 // failed operands propagate an invalid type silently for later
@@ -4098,7 +4114,7 @@ check_one :: proc(state: ^Check_State, index: int) -> Check_Step {
 					inner := offset_strip_parens(state, value_root)
 					node, node_ok := check_at(state.active, inner)
 					kids: [2]syntax.Node_ID
-					if node_ok && node.kind == .Pointer_Type && check_children(state.active, inner, kids[:]) == 2 && signature_bare_type_name(state.active, kids[1]) != 0 {
+					if node_ok && node.kind == .Pointer_Type && check_children(state.active, inner, kids[:]) == 2 && check_pointer_type_name_chain(state, kids[1]) {
 						resolved_value, value_resolve_error := resolve_type(state.artifact, state.scope, state.snapshot, state.active, inner, state.description, decl_scratch, &state.matrix_dims)
 						if value_resolve_error == .None && resolved_value.pattern != 0 && resolved_value.spec == 0 {
 							rendered, rendered_ok := semantic.render_deref_type(state.artifact, resolved_value.pattern, state.description, decl_scratch)
@@ -4106,7 +4122,7 @@ check_one :: proc(state: ^Check_State, index: int) -> Check_Step {
 								found, err := semantic.check_constant_type_value(rendered, node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
 								if !check_reported(state, found, err) { return .Skipped }
 							}
-						} else if value.invalid_text == "^invalid type" {
+						} else if value.invalid_text == "^invalid type" && signature_bare_type_name(state.active, kids[1]) != 0 {
 							found, err := semantic.check_constant_type_value(value.invalid_text, node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
 							if !check_reported(state, found, err) { return .Skipped }
 						}

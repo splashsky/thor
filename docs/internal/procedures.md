@@ -92,9 +92,9 @@ initializers with unresolved annotations now evaluate without a
 conversion goal. Direct type-valued variable initializers also report the
 ambiguous expression finding; parenthesized type names now render without
 comments and whitespace. Bare and parenthesized type names in constant
-initializers report their resolved type at the name. Pointer types with a
-resolvable type-name element report their resolved pointer type at the pointer
-expression. Other type-valued constants, global calls, and composite conversions
+initializers report their resolved type at the name. Pointer chains with a
+resolvable type-name element report their resolved pointer type at the outer
+pointer expression. Other type-valued constants, global calls, and composite conversions
 still differ from the reference.
 The 216-case shadowing audit now matches 192 cases, with 24 additional gains
 and no losses.
@@ -112,6 +112,8 @@ An invalid-annotation pointer initializer audit matched 72/240 cases, gaining
 72 matches without losses. Invalid pointer-type follow-on findings gained 24
 more matches without losses, for 96/240 overall. Value-used-as-type, failed
 alias, and nested pointer operands remain gaps.
+A nested-pointer audit matched 128/256 cases, gaining 128 without losses;
+invalid nested elements remain a separate recovery gap.
 
 Focused tests cover signature layouts, missing/recovered children, default and
 variadic rules, newline contexts, explicit body/marker roles, independent region
