@@ -780,6 +780,8 @@ results suggests `nil`; other untyped failures retain the untyped-value head.
 Zero toward raw pointers and type identifiers suggests `nil`, while zero toward
 `string` or `cstring` suggests an empty string, retaining the conversion's folded value.
 Numeric zero toward a struct or distinct struct suggests an empty composite literal.
+Untyped enum and distinct-enum fallback failures use the untyped conversion head;
+numeric zero suggests `nil` and string values include enum-member notes.
 It borrows the artifact, value, target, scratch allocator, and diagnostic buffers;
 note storage lives in scratch until consumed. Invalid operands or exhausted
 buffers return errors, not success.

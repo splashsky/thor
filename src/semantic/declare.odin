@@ -473,6 +473,23 @@ convert_declare_value :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Ty
 		emit_truncated_value(state, value.span, value.spelling, spelling, conversion.shown)
 		return false
 	case .Convert:
+		if site == .Or_Else && side.type == 0 && side.constant != 0 {
+			base, base_ok := unwrap_distinct(artifact, goal)
+			if base_ok {
+				info, info_error := type_info(artifact, base)
+				if info_error == .None && info.kind == .Enum {
+					notes, notes_ok := compose_enum_suggest_notes(state, artifact, base, side.class == .Untyped_String, scratch)
+					if !notes_ok {state.exhausted = true; return false}
+					message, message_ok := compose_convert(state, value.spelling, spelling, conversion.source)
+					if message_ok && (side.class == .Untyped_Int || side.class == .Untyped_Float) && side.has_text && zero_constant_text(side.text) {
+						message, message_ok = compose_message(state, message, " - Did you want 'nil'?", "")
+					}
+					if !message_ok {state.exhausted = true; return false}
+					append_message(state, diagnostic.Message{"SEM016", .Error, value.span, message, nil, notes, "Convert the value to the target type explicitly."})
+					return false
+				}
+			}
+		}
 		if goal_is_enum(artifact, goal) {
 			notes, notes_ok := compose_enum_suggest_notes(state, artifact, goal, side.class == .Untyped_String, scratch)
 			if !notes_ok {

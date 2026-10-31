@@ -45449,6 +45449,42 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Cannot convert untyped value '1' to 'S'"
+    },
+    {
+      "id": "or_else_pair_enum_zero_hint_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_pair_enum_zero_hint_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Did you want 'nil'?"
+    },
+    {
+      "id": "or_else_pair_distinct_enum_zero_hint_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_pair_distinct_enum_zero_hint_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Did you want 'nil'?"
+    },
+    {
+      "id": "or_else_pair_distinct_enum_string_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_pair_distinct_enum_string_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Suggestion: Did you mean?"
+    },
+    {
+      "id": "or_else_pair_distinct_enum_one_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_pair_distinct_enum_one_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value '1' to 'D'"
     }
   ]
 }
