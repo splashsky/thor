@@ -127,9 +127,11 @@ For variable initializers, retaining the ambiguous-type finding on adjacent
 pointer/name expressions gained 64 matches without losses in 440 probes (88
 matched overall). Trivia-free syntax rendering for spaced, parenthesized, and
 nested pointers gained 264 more without losses (352/440). Parenthesized `nil`
-inner spans now point at the name; value-used-as-type names remain a separate
-gap. A nil-pointer audit across file and local contexts matched 96/168 cases,
+inner spans now point at the name. A nil-pointer audit across file and local contexts matched 96/168 cases,
 gaining 27 without losses.
+Checking resolved constant and procedure names as pointer type elements in
+variable initializers gained 128 matches without losses (224/288); failed
+aliases and cycles remain distinct gaps.
 
 Focused tests cover signature layouts, missing/recovered children, default and
 variadic rules, newline contexts, explicit body/marker roles, independent region

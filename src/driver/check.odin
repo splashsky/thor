@@ -2158,9 +2158,9 @@ check_render_pointer_name :: proc(state: ^Check_State, id: syntax.Node_ID, out: 
 	return check_render_pointer_name(state, kids[1], out, used, depth + 1)
 }
 
-// Reports a resolved value name used as a pointer type in a constant initializer.
+// Reports a resolved value name used as a pointer type in an initializer.
 @(private="package", require_results)
-check_invalid_constant_pointer_name :: proc(state: ^Check_State, root: syntax.Node_ID) -> bool {
+check_invalid_pointer_value_name :: proc(state: ^Check_State, root: syntax.Node_ID, is_const: bool) -> bool {
 	inner := offset_strip_parens(state, root)
 	node, ok := check_at(state.active, inner)
 	if !ok || node.kind != .Pointer_Type { return false }
@@ -2180,10 +2180,19 @@ check_invalid_constant_pointer_name :: proc(state: ^Check_State, root: syntax.No
 		if type == 0 || (kind != .Constant && kind != .Procedure) { return false }
 		if recovery_failed_symbol(state, name) { return false }
 	}
-	spelling: [64]u8
-	for i in 0..<depth { spelling[i] = '^' }
-	end := depth + copy(spelling[depth:], "invalid type")
-	found, err := semantic.check_constant_type_value(string(spelling[:end]), node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	spelling: [2048]u8
+	found: int
+	err: semantic.Error
+	if is_const {
+		for i in 0..<depth { spelling[i] = '^' }
+		end := depth + copy(spelling[depth:], "invalid type")
+		found, err = semantic.check_constant_type_value(string(spelling[:end]), node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	} else {
+		root_node, root_ok := check_at(state.active, root)
+		used := 0
+		if !root_ok || !check_render_pointer_name(state, root, spelling[:], &used, 0) { return false }
+		found, err = semantic.check_ambiguous_type_value(string(spelling[:used]), root_node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	}
 	if !check_reported(state, found, err) { return true }
 	found, err = semantic.check_parameter_value_type(name, name_node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
 	_ = check_reported(state, found, err)
@@ -4165,7 +4174,7 @@ check_one :: proc(state: ^Check_State, index: int) -> Check_Step {
 			if decl.form != .Zero {
 				value_root, value_ok := check_clean_parse(state, decl.value_range)
 				if !value_ok { return .Skipped }
-				if is_const && check_invalid_constant_pointer_name(state, value_root) {
+				if check_invalid_pointer_value_name(state, value_root, is_const) {
 					if state.error != .None { return .Skipped }
 					return .Checked
 				}
