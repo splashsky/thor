@@ -790,6 +790,10 @@ variant suggests `nil`, or an empty composite for a no-nil union.
 For an untyped boolean fallback against an integer-element array, including
 nested and distinct arrays, the failed conversion names the scalar element.
 Nonconstant boolean-result fallbacks instead name the complete array type.
+Runtime boolean-result fallbacks to unions select a unique boolean variant,
+preferring scalar booleans over boolean arrays; equal candidates are ambiguous.
+Without a matching variant, an `any` variant receives the conversion finding,
+otherwise the union's alternatives are listed.
 It borrows the artifact, value, target, scratch allocator, and diagnostic buffers;
 note storage lives in scratch until consumed. Invalid operands or exhausted
 buffers return errors, not success.

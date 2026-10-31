@@ -439,6 +439,9 @@ check_arity :: proc(state: ^name_check_state, span: source.Span, names: []Declar
 // goal takes the numeric shape with the violated bound.
 @(private="package", require_results)
 convert_declare_value :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Type_ID, goal_spelling: string, side: Side, value: Declare_Value, site: Declare_Site, name_span: source.Span, strict_any: bool, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> bool {
+	if site == .Or_Else && side.boolean_result && side.constant == 0 {
+		if handled, fits := or_else_runtime_boolean_union(artifact, goal, goal_spelling, value, description, scratch, state); handled {return fits}
+	}
 	conversion, conversion_error := convert_argument(artifact, data, goal, side, description, scratch, strict_any)
 	if conversion_error != .None {
 		if conversion_error == .Allocation_Failed {
@@ -626,6 +629,46 @@ convert_declare_value :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Ty
 		return false
 	}
 	return false
+}
+
+// Selects a runtime boolean result against union variants, preferring scalar
+// booleans over boolean arrays and retaining ambiguity among equal candidates.
+@(private="package", require_results)
+or_else_runtime_boolean_union :: proc(artifact: Artifact, goal: Type_ID, goal_spelling: string, value: Declare_Value, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (handled, fits: bool) {
+	base, base_ok := unwrap_distinct(artifact, goal)
+	if !base_ok {return false, false}
+	info, info_error := type_info(artifact, base)
+	if info_error != .None || info.kind != .Union {return false, false}
+	variants := make([dynamic]Type_ID, 0, 4, scratch)
+	scalars := make([dynamic]Type_ID, 0, 4, scratch)
+	arrays := make([dynamic]Type_ID, 0, 4, scratch)
+	if variants == nil || scalars == nil || arrays == nil {state.exhausted = true; return true, false}
+	if collect_union_variants(artifact, info.members, &variants) != .None {state.exhausted = true; return true, false}
+	has_any := false
+	for variant in variants {
+		kind, kind_ok := canonical_type_kind(artifact, variant)
+		if !kind_ok {state.exhausted = true; return true, false}
+		if kind == .Boolean && append(&scalars, variant) != 1 {state.exhausted = true; return true, false}
+		if kind == .Any {has_any = true}
+		if kind == .Array {
+			leaf, leaf_ok := array_leaf_type(artifact, variant)
+			if leaf_ok && is_boolean_goal(artifact, leaf) && append(&arrays, variant) != 1 {state.exhausted = true; return true, false}
+		}
+	}
+	matches := scalars[:]
+	if len(matches) == 0 {matches = arrays[:]}
+	if len(matches) == 1 {return true, true}
+	if len(matches) == 0 && has_any {
+		emit_declare_untyped(state, value.span, value.spelling, "any", "untyped bool")
+		return true, false
+	}
+	listed := variants[:]
+	if len(matches) > 1 {listed = matches}
+	head, head_ok := compose_convert(state, value.spelling, goal_spelling, "untyped bool")
+	notes, notes_ok := compare_union_notes(state, artifact, goal_spelling, listed, len(matches) > 1, description, scratch)
+	if !head_ok || !notes_ok {state.exhausted = true; return true, false}
+	append_message(state, diagnostic.Message{"SEM016", .Error, value.span, head, nil, notes, "Convert the value to the target type explicitly."})
+	return true, false
 }
 
 @(private="package", require_results)
