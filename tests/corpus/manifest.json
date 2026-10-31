@@ -45880,6 +45880,33 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "A parameter with '#any_int' must be an integer, got [dynamic][dynamic]int"
+    },
+    {
+      "id": "any_int_dynamic_forward_type_reject",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_dynamic_forward_type_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "A parameter with '#any_int' must be an integer, got [dynamic]int"
+    },
+    {
+      "id": "any_int_dynamic_forward_value_reject",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_dynamic_forward_value_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'T' used as a type when not a type"
+    },
+    {
+      "id": "any_int_dynamic_forward_self_named_reject",
+      "category": "parameter_rejection",
+      "path": "cases/any_int_dynamic_forward_self_named_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "A parameter with '#any_int' must be an integer, got [dynamic]T"
     }
   ]
 }

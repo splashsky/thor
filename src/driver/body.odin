@@ -1927,6 +1927,17 @@ body_declare_param :: proc(walker: ^Body_Walker, nodes: []syntax.Node, id: synta
 			walker.result_name_count += 1
 		}
 	}
+	if var.any_int {
+		type_node, type_node_ok := check_at(nodes, var.types)
+		if type_node_ok && type_node.kind == .Dynamic_Array_Type {
+			missing, found := recovery_find_missing(state, nodes, var.types, 0)
+			if state.error != .None { return false }
+			if found && check_defer_name(state, walker.procedure_name, missing.missing_name) {
+				walker.deferred = true
+				return false
+			}
+		}
+	}
 	type, type_ok, type_reported := body_resolve_type(walker, nodes, var.types, walker.procedure_name)
 	if !type_ok {
 		if !type_reported {

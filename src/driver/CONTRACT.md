@@ -124,7 +124,8 @@ initializer effects, labels, defer order, traps, and roots before default DCE.
 Procedure bodies check statement by statement through the driver. Each
 parameter type defers on a pending outer declaration even when the parameter
 uses the same name; only the enclosing procedure itself is excluded from that
-dependency. The walker borrows its procedure name for the walk.
+dependency. An `#any_int` dynamic-array parameter likewise defers for a
+pending element declaration. The walker borrows its procedure name for the walk.
 Each body identifier use resolves a visible `true`, `false`, or `nil` binding before
 falling back to the corresponding untyped builtin; constant evaluation skips
 same-scope variables as for other names. A uniquely declared direct-body constant using one of these
