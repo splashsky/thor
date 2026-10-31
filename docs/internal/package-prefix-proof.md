@@ -40,12 +40,13 @@ guarded; an `#any_int` dynamic-array probe was incorrectly accepted in file mode
 Another 96-case audit of spacing, inline comments, and declaration order across
 the four new type shapes also matched.
 
-Self-referential parameter types are admitted only when the procedure name
-contains ASCII letters and is neither `uint` nor an already reserved name.
-That restriction prevents builtin-type shadowing from reaching the resolver's
-builtin-first path; names with digits or underscores remain guarded. The
-initial shape/order audit matched 56/56; a name audit matched all 108 admitted
-cases while 72 builtin or spelling-restricted cases stayed guarded.
+Self-referential parameter types retain the existing declaration-name and
+spelling restrictions. An earlier proof excluded digits, underscores, and
+`uint` because builtin-first resolution could incorrectly accept shadowing;
+scope-first resolution removed that issue. The original shape/order audit
+matched 56/56 and the restricted name audit matched all 108 admitted cases.
+The expanded proof matched 200 builtin-shadowing cases and 288 spelling,
+name-length, and cross-name combinations in package mode.
 
 Direct `#any_int` dynamic-array parameters now report the invalid type when
 their element is already independently resolved. Forward-declared element

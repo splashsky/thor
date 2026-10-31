@@ -164,7 +164,7 @@ single_file_prefix_parameter_type :: proc(file: Package_File, text, procedure_na
 		span := tokens[at].span
 		if span.start > span.end || span.end > u64(len(text)) {return false}
 		type_name := text[span.start:span.end]
-		self_type := type_name == procedure_name && single_file_prefix_self_name(procedure_name)
+		self_type := type_name == procedure_name
 		if wrapped {
 			if type_name != "int" && !self_type {return false}
 		} else if !self_type && !single_file_prefix_builtin_type(type_name) && !single_file_prefix_support_name(file, text, type_name) {
@@ -173,16 +173,6 @@ single_file_prefix_parameter_type :: proc(file: Package_File, text, procedure_na
 		at += 1
 	}
 	return at + 3 == end && tokens[at].kind == .Close_Paren && tokens[at + 1].kind == .Open_Brace && tokens[at + 2].kind == .Close_Brace
-}
-
-// The resolver's additional builtin type names contain digits, except uint.
-@(private="package", require_results)
-single_file_prefix_self_name :: proc "contextless" (name: string) -> bool {
-	if name == "" || name == "uint" || single_file_prefix_reserved_name(name) {return false}
-	for c in name {
-		if (c < 'a' || c > 'z') && (c < 'A' || c > 'Z') {return false}
-	}
-	return true
 }
 
 // Resolves only names of independently proven pointer-type definitions.

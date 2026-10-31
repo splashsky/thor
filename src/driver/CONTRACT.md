@@ -925,8 +925,8 @@ file declaration names must be distinct and the additional names obey the same
 reserved-name and length restrictions. An unwrapped parameter type may also
 name one of those definitions. A parameter type may instead name the enclosing
 procedure directly or as the element of one of the listed pointer, slice, or
-single-digit array forms. For this self-name proof, the procedure name contains
-only ASCII letters and excludes `uint` and the existing reserved names.
+single-digit array forms. Its procedure name obeys the existing reserved-name
+and length restrictions.
 Declarations may appear in any order.
 The proof borrows its inputs, allocates nothing, and does not discharge later checking.
 
