@@ -420,8 +420,11 @@ Bare decimal integer division or remainder by literal zero inside pointer
 annotations is now checked for file declarations and non-generic procedure
 parameters. The 189-case file-mode audit gained 46 matches without losses
 (127 matched). Three file-declaration fixtures remain guarded in package mode;
-computed divisors, nested fields, procedure-type aliases, and multiple invalid
-parameters retain separate gaps.
+computed divisors, nested fields, and procedure-type aliases retain separate
+gaps. Independent signature parts and local annotations now use the same
+literal check; a 182-case file-mode audit gained 39 matches without losses
+(137 matched). Recovery of unrelated errors after an invalid parameter remains
+incomplete.
 Constant-only division and remainder defaults now enter the bounded
 procedure-type path; a 546-case audit gained 90 matches without losses
 (396 matched). Runtime-dependent division and type-valued operator operands

@@ -670,6 +670,13 @@ check_proc_type :: proc(state: ^Check_State, self: string, scope: semantic.Scope
 		state.proc_depth = saved_proc_depth
 		state.context_available = saved_context_available
 	}
+	for i in 0..<info.param_count {
+		check_pointer_annotation_zero(state, nodes, info.params[i].types, scratch)
+	}
+	for i in 0..<info.result_count {
+		check_pointer_annotation_zero(state, nodes, info.results[i].types, scratch)
+	}
+	if state.error != .None {return 0, false}
 	patterns: [32]semantic.Type_ID
 	spellings: [32]string
 	no_alias_valid: [32]bool
@@ -700,7 +707,6 @@ check_proc_type :: proc(state: ^Check_State, self: string, scope: semantic.Scope
 			if state.error != .None { return 0, false }
 			continue
 		}
-		check_pointer_annotation_zero(state, nodes, info.params[i].types, scratch)
 		check_type_conventions(state, nodes, info.params[i].types)
 		resolved, resolve_error := resolve_type(state.artifact, scope, state.snapshot, nodes, info.params[i].types, state.description, scratch, &state.matrix_dims)
 		if resolve_error == .None && resolved.spec == 0 && resolved.pattern != 0 {
@@ -3693,6 +3699,7 @@ body_local_type :: proc(walker: ^Body_Walker, active: []syntax.Node, type_node: 
 		walker.deferred = true
 		return 0, ""
 	}
+	check_pointer_annotation_zero(state, active, type_node, walker.scratch)
 	check_type_conventions(state, active, type_node)
 	resolved, resolve_error := resolve_type(state.artifact, walker.scope, state.snapshot, active, type_node, walker.state.description, walker.scratch, &walker.state.matrix_dims)
 	if resolve_error == .None && resolved.spec == 0 && resolved.pattern != 0 {
