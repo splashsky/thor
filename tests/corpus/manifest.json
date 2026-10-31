@@ -45393,6 +45393,35 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "got 1"
+    },
+    {
+      "id": "or_else_pair_string_zero_hint_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_pair_string_zero_hint_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Did you want '\"\"'?",
+      "diagnostic_position": {"offset": 96, "line": 3, "column": 34}
+    },
+    {
+      "id": "or_else_pair_distinct_string_zero_hint_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_pair_distinct_string_zero_hint_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Did you want '\"\"'?",
+      "diagnostic_position": {"offset": 117, "line": 4, "column": 34}
+    },
+    {
+      "id": "or_else_pair_string_one_no_hint_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_pair_string_one_no_hint_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "got 1"
     }
   ]
 }
