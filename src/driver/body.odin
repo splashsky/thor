@@ -1969,6 +1969,7 @@ body_declare_param :: proc(walker: ^Body_Walker, nodes: []syntax.Node, id: synta
 			walker.result_name_count += 1
 		}
 	}
+	dynamic_missing_reported := false
 	if mark == .Parameter {
 		type_node, type_node_ok := check_at(nodes, var.types)
 		if type_node_ok && type_node.kind == .Dynamic_Array_Type {
@@ -1987,12 +1988,14 @@ body_declare_param :: proc(walker: ^Body_Walker, nodes: []syntax.Node, id: synta
 						if var.any_int {
 							if !check_any_int_unresolved(state, var, nodes, list.parent, missing) { return false }
 						} else if !recovery_report_missing(state, nodes, list.parent, missing) { return false }
+						dynamic_missing_reported = true
 					}
 				}
 			}
 		}
 	}
 	type, type_ok, type_reported := body_resolve_type(walker, nodes, var.types, walker.procedure_name)
+	if !type_ok && dynamic_missing_reported && !walker.deferred { type_reported = true; walker.reported = true }
 	if !type_ok {
 		if !type_reported {
 			return false

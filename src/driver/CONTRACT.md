@@ -126,7 +126,9 @@ parameter type defers on a pending outer declaration even when the parameter
 uses the same name; only the enclosing procedure itself is excluded from that
 dependency. A direct dynamic-array parameter likewise defers for a pending
 element declaration, and reports unresolved element names through signature
-recovery. The walker borrows its procedure name for the walk.
+recovery. When that recovery reports a missing element, its parameter names
+are stubbed without a type so subsequent parameters and the body can be
+checked independently. The walker borrows its procedure name for the walk.
 Each body identifier use resolves a visible `true`, `false`, or `nil` binding before
 falling back to the corresponding untyped builtin; constant evaluation skips
 same-scope variables as for other names. A uniquely declared direct-body constant using one of these
