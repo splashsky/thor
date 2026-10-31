@@ -44153,6 +44153,59 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Undeclared name: Missing2"
+    },
+    {
+      "id": "or_return_defer_void_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_return_defer_void_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'or_return' requires the current procedure to have at least one return value"
+    },
+    {
+      "id": "or_return_defer_result_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_return_defer_result_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot assign end value of type 'bool' to 'int' in 'or_return'"
+    },
+    {
+      "id": "or_return_defer_valid_operand_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_return_defer_valid_operand_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'or_return' cannot be used within a defer statement"
+    },
+    {
+      "id": "or_return_defer_bad_operand_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_return_defer_bad_operand_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'or_return' expects an"
+    },
+    {
+      "id": "or_return_defer_nil_operand_clean",
+      "category": "expressions",
+      "path": "cases/or_return_defer_nil_operand_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "or_return_defer_missing_cast_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_return_defer_missing_cast_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Undeclared name: Missing"
     }
   ]
 }

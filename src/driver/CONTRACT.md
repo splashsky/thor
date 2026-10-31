@@ -449,7 +449,9 @@ with a boolean (or, for `or_else`, nilable) last result,
 `or_break`/`or_continue` resolve against enclosing labels then
 scope names. The walk mirrors loop, switch, defer, and inline
 depths plus the result snapshot per procedure for containment;
-lone boolean/pointer `or_else` operands take the statement form
+`or_return` checks its operand and enclosing result shape before reporting
+that it occurs in a defer statement.
+Lone boolean/pointer `or_else` operands take the statement form
 (both sides evaluate quietly, never unused), while valued pair
 forms always report unused in statement position, even when the
 fallback diverges. Assertion builtins check `or_else` fallbacks

@@ -679,13 +679,6 @@ check_or_return :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node_
 	if !parts_ok || op != "or_return" || extra != 0 {
 		return {ok = false}
 	}
-	if state.or_defers > 0 {
-		found, defer_error := semantic.check_or_return_defer(node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
-		if !check_reported(state, found, defer_error) {
-			return {ok = false}
-		}
-		return Check_Value{spelling = spelling, poisoned = true, ok = true}
-	}
 	first, last, status := check_or_operand(state, operand, op, true, scratch)
 	if state.error != .None {
 		return {ok = false}
@@ -749,6 +742,13 @@ check_or_return :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node_
 			}
 			return Check_Value{spelling = spelling, poisoned = true, ok = true}
 		}
+	}
+	if state.or_defers > 0 {
+		found, defer_error := semantic.check_or_return_defer(node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if !check_reported(state, found, defer_error) {
+			return {ok = false}
+		}
+		return Check_Value{spelling = spelling, poisoned = true, ok = true}
 	}
 	return Check_Value{operand = semantic.Operand{type = first}, spelling = spelling, ok = true}
 }
