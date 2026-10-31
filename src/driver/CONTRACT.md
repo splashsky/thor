@@ -160,6 +160,10 @@ is released; allocation failure aborts checking.
 Selection through pointers follows ordinary assignment checking.
 For a direct struct-parameter field compound assignment, the parameter finding
 is retained only when the compound operation itself checks cleanly.
+Unparenthesized chains of direct struct fields follow the same rules when
+every intermediate field belongs directly to its struct and none crosses a
+pointer. Their diagnostic spelling omits trivia and uses the root parameter
+in the suggestion. Other chains retain their ordinary checking paths.
 For a single direct compound assignment, the parameter finding follows only
 when ordinary compound checking succeeds and the value is usable.
 Each body identifier use resolves a visible `true`, `false`, or `nil` binding before

@@ -195,6 +195,10 @@ losses in 200 probes (84 matched), including UTF-8 names, comments, line
 breaks, alias and pointer controls, and invalid values.
 Direct compound field assignments gained 24 matches without losses in a
 450-case audit (328 matched), retaining operation and conversion errors first.
+Unparenthesized chains of direct struct fields gained 30 matches without losses
+in 280 probes (213 matched), with pointer crossings, distinct wrappers, bad
+values, compound operations, and parenthesized controls. Recursive struct
+resolution and promoted fields retain separate checking obligations.
 
 Focused tests cover signature layouts, missing/recovered children, default and
 variadic rules, newline contexts, explicit body/marker roles, independent region

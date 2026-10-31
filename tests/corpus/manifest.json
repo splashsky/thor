@@ -47080,6 +47080,32 @@
       "mode": "check",
       "compile_exit": 0,
       "flags": ["-json-errors"]
+    },
+    {
+      "id": "procedure_parameter_nested_field_reject",
+      "category": "parameter_rejection",
+      "path": "cases/procedure_parameter_nested_field_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot assign to 'x.b.a' which is a procedure parameter"
+    },
+    {
+      "id": "procedure_parameter_nested_field_compound_reject",
+      "category": "parameter_rejection",
+      "path": "cases/procedure_parameter_nested_field_compound_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot assign to 'x.b.a' which is a procedure parameter"
+    },
+    {
+      "id": "procedure_parameter_nested_pointer_clean",
+      "category": "parameter_rejection",
+      "path": "cases/procedure_parameter_nested_pointer_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-json-errors"]
     }
   ]
 }
