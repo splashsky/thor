@@ -156,6 +156,10 @@ check_signature_binding :: proc(artifact: Artifact, binding: Signature_Binding, 
 			emit_default_untyped(state, binding.default_span, binding.default_spelling, spelling, "untyped bool", "")
 			return .None
 		}
+		if side.boolean_result && side.constant != 0 && side.has_text && side.text == "false" && is_integer_goal(artifact, goal) {
+			emit_default_untyped(state, binding.default_span, binding.default_spelling, spelling, "untyped bool", "{}")
+			return .None
+		}
 		if goal_is_enum(artifact, goal) {
 			emit_default_enum(state, binding.default_span, binding.default_spelling, spelling, conversion.source)
 			return .None
@@ -190,7 +194,7 @@ check_signature_binding :: proc(artifact: Artifact, binding: Signature_Binding, 
 		emit_default_convert(state, binding.default_span, binding.default_spelling, spelling, conversion.source, fold_or_spelling(binding.default_folded, binding.default_spelling), untyped_zero_boolean_goal(artifact, goal, side), zero_suggestion)
 		return .None
 	case .Close:
-		if side.class == .Untyped_Bool && side.text == "false" && is_integer_goal(artifact, goal) {
+		if (side.class == .Untyped_Bool || (side.boolean_result && side.constant != 0)) && side.text == "false" && is_integer_goal(artifact, goal) {
 			emit_default_untyped(state, binding.default_span, binding.default_spelling, spelling, conversion.source, "{}")
 		} else {
 			emit_default_enum(state, binding.default_span, binding.default_spelling, spelling, conversion.source)

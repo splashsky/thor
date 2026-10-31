@@ -384,6 +384,23 @@ signature_false_default_suggests_empty_literal_for_integer :: proc(t: ^testing.T
 }
 
 @(test)
+signature_false_result_default_suggests_empty_literal :: proc(t: ^testing.T) {
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	integer := operator_int(t, artifact, true, 0)
+	boolean, _ := artifact_type(artifact, .Boolean)
+	false_value, _ := artifact_constant_boolean(artifact, 0, "false")
+	params := [?]Signature_Binding{{type = integer, has_default = true, default = {type = boolean, constant = false_value, boolean_result = true}, default_spelling = "1 == 2"}}
+	diagnostics: sig_case
+	types_out: [1]Type_ID
+	found, err := check_signature(artifact, params[:], nil, sig_description(), context.allocator, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:], types_out[:])
+	testing.expect_value(t, err, Error.None)
+	testing.expect_value(t, found, 1)
+	expected := "Cannot convert untyped value '1 == 2' to 'int' from 'untyped bool' - Did you want '{}'?"
+	testing.expect_value(t, diagnostics.messages[0].message, expected)
+}
+
+@(test)
 signatures_reject_parameter_defaults :: proc(t: ^testing.T) {
 	scratch := context.allocator
 	artifact, _ := create_artifact(context.allocator)

@@ -1348,6 +1348,11 @@ defaults report the ambiguous-expression finding at the innermost name.
 Declared names awaiting evaluation and names pending file selection defer the
 type declaration until they settle; invalid and self-referential dependencies
 retain their existing handling.
+The supported defaults also include bounded unary `+`, `-`, and `!`, and
+supported binary expressions other than division and remainder. Their leaves
+use decimal integers, parameter names, unshadowed literals, or resolved value
+names; type-valued leaves within operators and unresolved names remain outside
+this path. Expression traversal accepts at most 128 nodes and depth 64.
 Parameter and result defaults check against their binding types at
 declaration with the signature rules, including void and
 multi-result gates, bare-parameter and constant requirements, nil

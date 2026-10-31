@@ -978,8 +978,9 @@ conversion rules, inferring the type when the binding leaves it
 out. A nonconstant compound reports a conversion mismatch before its
 constant requirement when conversion fails; otherwise it reports the constant
 requirement. Untyped numeric zero toward a boolean binding adds the `false`
-suggestion to its conversion diagnostic. An untyped constant false toward
-an integer binding adds the empty-literal suggestion. Failed constant boolean
+suggestion to its conversion diagnostic. An untyped constant false or a
+constant-false boolean result toward an integer binding adds the empty-literal
+suggestion. Failed constant boolean
 conversion to an integer array reports the leaf integer type without that
 suggestion, including nested and distinct arrays; enum and other array bindings
 retain their own conversion wording. Untyped numeric zero toward a pointer,

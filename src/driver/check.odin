@@ -4164,39 +4164,81 @@ check_simple_proctype_default :: proc(state: ^Check_State, nodes: []syntax.Node,
 		if parameter.name_count != 1 || parameter.names[0].text == "" || parameter.no_alias || parameter.by_ptr || parameter.no_capture || parameter.any_int || !check_simple_proctype_part(state, nodes, parameter.types) {return false, false}
 		if parameter.default == 0 {continue}
 		has_default = true
-		default_id := offset_strip_parens(state, parameter.default)
-		default_node, default_ok := check_at(nodes, default_id)
-		if !default_ok {return false, false}
-		text, text_ok := check_node_text(state, default_node)
-		if !text_ok || len(text) == 0 {return false, false}
-		if default_node.kind == .Literal_Expression {
-			for j in 0..<len(text) {if text[j] < '0' || text[j] > '9' {return false, false}}
-			continue
-		}
-		if default_node.kind != .Identifier_Expression {return false, false}
-		earlier := false
-		for previous in info.params[:i] {if previous.names[0].text == text {earlier = true}}
-		for later in info.params[i:info.param_count] {if later.name_count > 0 && later.names[0].text == text {return false, false}}
-		if earlier {continue}
-		if text == "context" {return false, false}
-		symbol, err := semantic.lookup_name(state.artifact, state.scope, text)
-		if err != .None && err != .Unresolved {state.error = .Artifact_Failure; return false, false}
-		if symbol == 0 {
-			if check_select_pending(state, text) {pending = true; continue}
-			if text == "nil" || text == "true" || text == "false" {continue}
-			resolver := Resolver{artifact = state.artifact}
-			if _, builtin := resolve_builtin(&resolver, text); !builtin {return false, false}
-		} else {
-			_, constant := state.const_values[symbol]
-			type_id, type_error := semantic.symbol_type(state.artifact, symbol)
-			if type_error != .None {state.error = .Artifact_Failure; return false, false}
-			if !constant && type_id == 0 {
-				if text != self && !recovery_failed_symbol(state, text) {pending = true; continue}
-				return false, false
-			}
-		}
+		visited := 0
+		if !check_simple_proctype_expr(state, nodes, offset_strip_parens(state, parameter.default), &info, i, self, &pending, &visited, 0) {return false, false}
 	}
 	return has_default && !pending, pending
+}
+
+@(private="package")
+check_simple_proctype_expr :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax.Node_ID, info: ^Sig_Info, index: int, self: string, pending: ^bool, visited: ^int, depth: int) -> bool {
+	if depth > 64 || visited^ >= 128 {return false}
+	visited^ += 1
+	node, node_ok := check_at(nodes, id)
+	if !node_ok {return false}
+	#partial switch node.kind {
+	case .Parenthesized_Expression:
+		kids: [4]syntax.Node_ID
+		count := check_children(nodes, id, kids[:])
+		if count < 0 {return false}
+		inner: syntax.Node_ID
+		for i in 0..<count {
+			child, ok := check_at(nodes, kids[i])
+			if !ok {return false}
+			if child.kind == .Operator {continue}
+			if inner != 0 {return false}
+			inner = kids[i]
+		}
+		return inner != 0 && check_simple_proctype_expr(state, nodes, inner, info, index, self, pending, visited, depth + 1)
+	case .Unary_Expression:
+		kids: [2]syntax.Node_ID
+		if check_children(nodes, id, kids[:]) != 2 {return false}
+		op, ok := check_at(nodes, kids[0])
+		if !ok || op.kind != .Operator {return false}
+		text, text_ok := check_node_text(state, op)
+		return text_ok && (text == "+" || text == "-" || text == "!") && check_simple_proctype_expr(state, nodes, kids[1], info, index, self, pending, visited, depth + 1)
+	case .Binary_Expression:
+		kids: [3]syntax.Node_ID
+		if check_children(nodes, id, kids[:]) != 3 {return false}
+		op, ok := check_at(nodes, kids[1])
+		if !ok || op.kind != .Operator {return false}
+		text, text_ok := check_node_text(state, op)
+		if !text_ok {return false}
+		if text == "/" || text == "%" {return false}
+		_, mapped := check_binary_op(text)
+		return mapped && check_simple_proctype_expr(state, nodes, kids[0], info, index, self, pending, visited, depth + 1) && check_simple_proctype_expr(state, nodes, kids[2], info, index, self, pending, visited, depth + 1)
+	case .Identifier_Expression, .Literal_Expression:
+		text, text_ok := check_node_text(state, node)
+		if !text_ok || len(text) == 0 {return false}
+		if node.kind == .Literal_Expression {
+			for i in 0..<len(text) {if text[i] < '0' || text[i] > '9' {return false}}
+			return true
+		}
+		for previous in info.params[:index] {if previous.names[0].text == text {return true}}
+		for later in info.params[index:info.param_count] {if later.name_count > 0 && later.names[0].text == text {return false}}
+		if text == "context" {return false}
+		symbol, err := semantic.lookup_name(state.artifact, state.scope, text)
+		if err != .None && err != .Unresolved {state.error = .Artifact_Failure; return false}
+		if symbol == 0 {
+			if check_select_pending(state, text) {pending^ = true; return true}
+			if text == "nil" || text == "true" || text == "false" {return true}
+			resolver := Resolver{artifact = state.artifact}
+			_, builtin := resolve_builtin(&resolver, text)
+			return builtin && depth == 0
+		}
+		_, constant := state.const_values[symbol]
+		type_id, type_error := semantic.symbol_type(state.artifact, symbol)
+		if type_error != .None {state.error = .Artifact_Failure; return false}
+		kind, kind_error := semantic.symbol_kind(state.artifact, symbol)
+		if kind_error != .None {state.error = .Artifact_Failure; return false}
+		if depth > 0 && kind == .Type_Name {return false}
+		if !constant && type_id == 0 {
+			if text != self && !recovery_failed_symbol(state, text) {pending^ = true; return true}
+			return false
+		}
+		return true
+	}
+	return false
 }
 
 @(private="package")

@@ -49668,6 +49668,58 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "'nil' is not a compile-time known constant"
+    },
+    {
+      "id": "proctype_operator_default_call_clean",
+      "category": "parameter_acceptance",
+      "path": "cases/proctype_operator_default_call_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-json-errors"]
+    },
+    {
+      "id": "proctype_operator_default_bool_reject",
+      "category": "parameter_rejection",
+      "path": "cases/proctype_operator_default_bool_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert '1 + 2' to 'bool' from 'untyped integer', got 3"
+    },
+    {
+      "id": "proctype_operator_default_false_hint_reject",
+      "category": "parameter_rejection",
+      "path": "cases/proctype_operator_default_false_hint_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value '1 == 2' to 'int' from 'untyped bool' - Did you want '{}'?"
+    },
+    {
+      "id": "procedure_operator_default_false_hint_reject",
+      "category": "parameter_rejection",
+      "path": "cases/procedure_operator_default_false_hint_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value '1 == 2' to 'int' from 'untyped bool' - Did you want '{}'?"
+    },
+    {
+      "id": "proctype_operator_default_runtime_reject",
+      "category": "parameter_rejection",
+      "path": "cases/proctype_operator_default_runtime_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Default parameter must be a constant, got q + 1"
+    },
+    {
+      "id": "proctype_operator_default_forward_call_clean",
+      "category": "parameter_acceptance",
+      "path": "cases/proctype_operator_default_forward_call_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-json-errors"]
     }
   ]
 }

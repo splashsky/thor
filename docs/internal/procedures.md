@@ -397,6 +397,10 @@ audit gained 70 matches without losses (455 matched). Forward default names now
 defer signature checking until their declarations settle: the 359-case audit
 gained 46 matches without losses (321 matched). Declaration cycles and truly
 unresolved default names retain separate gaps.
+Bounded operator defaults and false boolean-result suggestions now match in
+more procedure signatures: a 620-case audit gained 65 matches without losses
+(560 matched). Division, remainder, and type-valued operator operands remain
+outside the bounded procedure-type path.
 Grouped unary scalar default findings now use the inner expression, gaining
 14 matches without losses across 581 probes (403 matched). Unary spellings
 containing trivia and grouped binary or runtime expressions still differ from
