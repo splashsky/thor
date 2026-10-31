@@ -460,6 +460,13 @@ divisors retain their prior recovery paths.
 Unary plus and minus now use the same path. A 524-case audit gained 75
 file-mode and 116 package-mode matches without losses or new partial findings
 (271 matched in each mode). Invalid negative counts remain separate.
+Negative pure counts now report and recover as zero for direct unshadowed
+`int` or `bool` elements when the element spelling is unique in the file.
+Evaluated array counts within array and pointer wrappers render from the
+resolved type in conversion diagnostics. A 304-case guarded audit gained 75
+file-mode and 70 package-mode matches without losses or new partial findings
+(154 and 139 matched). Other negative element and enclosing composite shapes
+remain incomplete.
 Independent signature parts and local annotations now use the same
 literal check; a 182-case file-mode audit gained 39 matches without losses
 (137 matched). Recovery of unrelated errors after an invalid parameter remains

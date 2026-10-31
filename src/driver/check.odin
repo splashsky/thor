@@ -4015,6 +4015,10 @@ check_alias_goal :: proc(state: ^Check_State, scope: semantic.Scope_ID, nodes: [
 		if !node_ok {
 			return written
 		}
+		if check_type_has_evaluated_array(state, nodes, current, 0) {
+			rendered, rendered_ok := semantic.render_member_type(state.artifact, pattern, state.description, scratch)
+			if rendered_ok {return rendered}
+		}
 		if node.kind == .Identifier_Expression {
 			name, name_ok := check_node_text(state, node)
 			if !name_ok {
@@ -4069,6 +4073,27 @@ check_alias_goal :: proc(state: ^Check_State, scope: semantic.Scope_ID, nodes: [
 		}
 		current = inner
 	}
+}
+
+// Finds cached array lengths through written array and pointer wrappers.
+@(private="package")
+check_type_has_evaluated_array :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax.Node_ID, depth: int) -> bool {
+	if state.matrix_dims == nil || depth >= 32 {return false}
+	node, ok := check_at(nodes, id)
+	if !ok {return false}
+	if node.kind == .Array_Type {
+		if entry, found := state.matrix_dims[node.span]; found && entry.status == .Array_Count {return true}
+	} else if node.kind != .Pointer_Type && node.kind != .Parenthesized_Expression {return false}
+	kids: [8]syntax.Node_ID
+	count := check_children(nodes, id, kids[:])
+	if count < 0 {return false}
+	for i in 0..<count {
+		child, child_ok := check_at(nodes, kids[i])
+		if !child_ok {return false}
+		if child.kind == .Operator || child.kind == .Type_Parameters {continue}
+		if check_type_has_evaluated_array(state, nodes, kids[i], depth + 1) {return true}
+	}
+	return false
 }
 
 // Tries one `::` value as a named type: a value resolving cleanly

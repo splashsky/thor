@@ -50605,6 +50605,51 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Cannot assign value"
+    },
+    {
+      "id": "file_array_negative_bound_reject",
+      "category": "type_checking",
+      "path": "cases/file_array_negative_bound_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid negative array count, -1"
+    },
+    {
+      "id": "local_array_negative_bound_index_reject",
+      "category": "type_checking",
+      "path": "cases/local_array_negative_bound_index_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "out of bounds range 0..<0"
+    },
+    {
+      "id": "procedure_array_negative_bound_default_reject",
+      "category": "type_checking",
+      "path": "cases/procedure_array_negative_bound_default_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value 'nil' to '[0]int'"
+    },
+    {
+      "id": "array_expression_bound_nil_reject",
+      "category": "type_checking",
+      "path": "cases/array_expression_bound_nil_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value 'nil' to '[2]int'"
+    },
+    {
+      "id": "nested_array_expression_bound_nil_reject",
+      "category": "type_checking",
+      "path": "cases/nested_array_expression_bound_nil_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value 'nil' to '[2][2]int'"
     }
   ]
 }

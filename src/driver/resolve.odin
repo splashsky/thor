@@ -768,8 +768,8 @@ array_count_pure_literal :: proc(state: ^Check_State, nodes: []syntax.Node, id: 
 }
 
 // Evaluates a proven pure array count through the ordinary constant checker.
-// Only successful counts are cached; rejected and deferred shapes keep their
-// existing resolution path and do not publish speculative findings.
+// Successful counts and diagnosed negative counts are cached; other rejected
+// or deferred shapes retain their existing resolution path.
 @(private="package")
 check_array_pure_count :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax.Node_ID) {
 	node, ok := check_at(nodes, id)
@@ -777,13 +777,16 @@ check_array_pure_count :: proc(state: ^Check_State, nodes: []syntax.Node, id: sy
 	kids: [8]syntax.Node_ID
 	count := check_children(nodes, id, kids[:])
 	if count < 0 {return}
-	parameters: syntax.Node_ID
+	parameters, element: syntax.Node_ID
 	for i in 0..<count {
 		child, child_ok := check_at(nodes, kids[i])
 		if !child_ok {return}
 		if child.kind == .Type_Parameters {
 			if parameters != 0 {return}
 			parameters = kids[i]
+		} else if child.kind != .Operator {
+			if element != 0 {return}
+			element = kids[i]
 		}
 	}
 	bound: [1]syntax.Node_ID
@@ -792,7 +795,8 @@ check_array_pure_count :: proc(state: ^Check_State, nodes: []syntax.Node, id: sy
 	state.active = nodes
 	defer state.active = saved
 	bound_node, bound_ok := check_at(nodes, offset_strip_parens(state, bound[0]))
-	if !bound_ok || (bound_node.kind != .Binary_Expression && bound_node.kind != .Unary_Expression) {return}
+	written, written_ok := check_at(nodes, bound[0])
+	if !bound_ok || !written_ok || (bound_node.kind != .Binary_Expression && bound_node.kind != .Unary_Expression) {return}
 	arena: mem.Dynamic_Arena
 	mem.dynamic_arena_init(&arena, state.allocator, state.allocator)
 	defer mem.dynamic_arena_destroy(&arena)
@@ -802,14 +806,54 @@ check_array_pure_count :: proc(state: ^Check_State, nodes: []syntax.Node, id: sy
 	value := check_eval(state, bound[0], scratch)
 	if state.error != .None || !value.ok || value.poisoned || value.deferred || value.operand.constant == 0 || state.msg_used != before {return}
 	folded := check_folded(state, value.operand.constant)
-	array_count, findings, err := semantic.check_recovery_array_count(folded, bound_node.span, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	array_count, findings, err := semantic.check_recovery_array_count(folded, written.span, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
 	if err == .Exhausted {state.error = .Capacity; return}
-	if err != .None || findings != 0 {return}
+	if err == .Negative_Count {
+		if !array_negative_safe_element(state, nodes, node, element) {return}
+		already_reported := false
+		for i in 0..<state.msg_used {
+			message := state.messages[i]
+			if message.code == "SEM008" && message.primary == written.span && findings > 0 && message.message == state.wire_messages[0].message {already_reported = true; break}
+		}
+		if !already_reported && !check_drain(state, findings) {return}
+		array_count = 0
+	} else if err != .None || findings != 0 {return}
 	if state.matrix_dims == nil {
 		state.matrix_dims = make(Matrix_Dim_Cache, 8, state.allocator)
 		if state.matrix_dims == nil {state.error = .Capacity; return}
 	}
 	state.matrix_dims[node.span] = Matrix_Dim_Entry{status = .Array_Count, count = array_count}
+}
+
+// Requires a direct, unshadowed builtin element and no enclosing composite.
+@(private="package")
+array_negative_safe_element :: proc(state: ^Check_State, nodes: []syntax.Node, array: syntax.Node, element: syntax.Node_ID) -> bool {
+	elem, ok := check_at(nodes, element)
+	if !ok || elem.kind != .Identifier_Expression {return false}
+	name, name_ok := check_node_text(state, elem)
+	if !name_ok || (name != "int" && name != "bool") || check_select_pending(state, name) {return false}
+	symbol, err := semantic.lookup_name(state.artifact, state.scope, name)
+	if err != .None && err != .Unresolved {state.error = .Artifact_Failure; return false}
+	if symbol != 0 {return false}
+	view, view_error := source.view(state.snapshot)
+	if view_error != .None {return false}
+	for token in state.tokens {
+		if token.kind != .Identifier || token.span == elem.span {continue}
+		if token.span.start > token.span.end || token.span.end > u64(len(view.text)) {return false}
+		if view.text[token.span.start:token.span.end] == name {return false}
+	}
+	parent := array.parent
+	for _ in 0..<64 {
+		if parent == 0 {return true}
+		ancestor, ancestor_ok := check_at(nodes, parent)
+		if !ancestor_ok {return false}
+		#partial switch ancestor.kind {
+		case .Array_Type, .Pointer_Type, .Multi_Pointer_Type, .Slice_Type, .Map_Type, .Struct_Type, .Union_Type:
+			return false
+		}
+		parent = ancestor.parent
+	}
+	return false
 }
 
 // Evaluates one matrix dimension expression, classifying the
