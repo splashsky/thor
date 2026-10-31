@@ -2251,7 +2251,12 @@ check_caret_operand :: proc(state: ^Check_State, node: syntax.Node, operand_id: 
 		return Check_Value{operand = side.operand, spelling = spelling, ok = true, call_proc = side.call_proc, gated = true}
 	}
 	if side.is_nil {
-		if !check_report(state, operand_node.span, "SEM025", "'nil' used as a type when not a type") {
+		span := operand_node.span
+		bare := signature_bare_type_name(state.active, operand_id)
+		if name_node, name_ok := check_at(state.active, bare); name_ok {
+			if name, name_text_ok := check_node_text(state, name_node); name_text_ok && name == "nil" { span = name_node.span }
+		}
+		if !check_report(state, span, "SEM025", "'nil' used as a type when not a type") {
 			return {ok = false}
 		}
 		pooled, pooled_ok := check_pool_copy(state, "^invalid type")

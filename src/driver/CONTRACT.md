@@ -211,6 +211,8 @@ For a pointer chain ending in a resolved constant or procedure value name, the
 invalid pointer-type and value-used-as-type findings are reported without first
 treating the pointer expression as a value. Variables retain expression checking.
 Unshadowed boolean value names follow the same constant-type recovery.
+An unshadowed parenthesized `nil` used as a pointer element reports its
+type-use finding on the inner name, without changing the enclosing type span.
 A procedure value used as its own signature
 type reports the value-used-as-type finding at the name, including through
 supported pointer and slice wrappers. A bare self type also retains a
