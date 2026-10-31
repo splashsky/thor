@@ -44564,6 +44564,15 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Undeclared name: Missing"
+    },
+    {
+      "id": "or_else_bad_operand_multi_fallback_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_bad_operand_multi_fallback_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'or_else' expects an"
     }
   ]
 }

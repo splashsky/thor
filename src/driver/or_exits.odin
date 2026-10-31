@@ -284,7 +284,11 @@ check_or_else :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node_ID
 			fallback_value := check_eval(state, fallback, scratch)
 			if !fallback_value.ok || state.error != .None {return {ok = false}}
 			if !fallback_value.deferred && !fallback_value.poisoned && !fallback_value.gated {
-				if !check_gate_call_value(state, &fallback_value, fallback_node.span) {return {ok = false}}
+				if fallback_value.call_proc != 0 {
+					count, count_ok := check_call_result_count(state, fallback_value.call_proc)
+					if !count_ok {return {ok = false}}
+					if count == 0 && !check_gate_call_value(state, &fallback_value, fallback_node.span) {return {ok = false}}
+				}
 				if fallback_value.is_type {
 					message, message_ok := check_pool_compose(state, "'", fallback_value.spelling, "' is not an expression but a type")
 					if !message_ok || !check_report(state, fallback_node.span, "SEM010", message) {return {ok = false}}

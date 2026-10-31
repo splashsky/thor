@@ -457,8 +457,9 @@ Labeled exits in defer report at the label after operand checking; poisoned
 operands keep their own findings without a label finding.
 An invalid optional-result type still checks branch containment or label
 resolution; a void or poisoned operand stops before those checks.
-An invalid optional-result type in `or_else` also checks its fallback as an
-independent value, without attempting conversion to an unavailable result type.
+An invalid optional-result type in `or_else` also checks its fallback, reporting
+a void call or a type used as a value but not gating multi-result calls, without
+attempting conversion to an unavailable result type.
 Literal `nil` reports the untyped-nil optional-result diagnostic. For local
 constants, a leading optional-result diagnostic suppresses the follow-on
 invalid-declaration finding while nested failures retain it.
