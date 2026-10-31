@@ -143,6 +143,24 @@ signatures_check_nil_and_aggregate_defaults :: proc(t: ^testing.T) {
 }
 
 @(test)
+signature_boolean_default_names_integer_array_leaf :: proc(t: ^testing.T) {
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	integer := operator_int(t, artifact, true, 0)
+	inner, _ := artifact_array(artifact, integer, 3)
+	outer, _ := artifact_array(artifact, inner, 2)
+	wrapped, _ := artifact_distinct(artifact, outer)
+	value, _ := artifact_constant_boolean(artifact, 0, "false")
+	params := [?]Signature_Binding{{type = wrapped, type_spelling = "D", has_default = true, default = {constant = value}, default_spelling = "false"}}
+	diagnostics: sig_case
+	types_out: [1]Type_ID
+	found, err := check_signature(artifact, params[:], nil, sig_description(), context.allocator, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:], types_out[:])
+	testing.expect_value(t, err, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].message, "Cannot convert untyped value 'false' to 'int' from 'untyped bool'")
+}
+
+@(test)
 signature_zero_default_suggests_empty_string :: proc(t: ^testing.T) {
 	artifact, _ := create_artifact(context.allocator)
 	defer destroy_artifact(&artifact)

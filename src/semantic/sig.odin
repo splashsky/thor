@@ -108,6 +108,20 @@ check_signature_binding :: proc(artifact: Artifact, binding: Signature_Binding, 
 		return .None
 	}
 	spelling := type_spelling_or(binding.type_spelling, artifact, goal, description)
+	if conversion.kind != .Fits && ((side.class == .Untyped_Bool && side.type == 0) || (side.boolean_result && side.constant != 0)) {
+		base, base_ok := unwrap_distinct(artifact, goal)
+		if base_ok {
+			info, info_error := type_info(artifact, base)
+			if info_error == .None && info.kind == .Array {
+				leaf, leaf_ok := array_leaf_type(artifact, goal)
+				if leaf_ok && is_integer_goal(artifact, leaf) {
+					leaf_spelling := assign_goal_spelling(artifact, leaf, "", description, scratch)
+					emit_default_untyped(state, binding.default_span, binding.default_spelling, leaf_spelling, "untyped bool", "")
+					return .None
+				}
+			}
+		}
+	}
 	switch conversion.kind {
 	case .Fits:
 		return .None

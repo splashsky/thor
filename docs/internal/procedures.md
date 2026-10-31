@@ -295,6 +295,11 @@ suggest nil: a 182-case audit gained 42 matches without losses (132 matched),
 and a separate 55-case expression audit gained 30 without losses (50 matched).
 Zero-default suggestions for raw pointers, strings, and cstrings gained another
 24 exact matches without losses in the same 182-case audit (156 matched).
+Integer-array boolean defaults now name the leaf type on conversion failure,
+gaining 60 matches without losses in 176 probes (138 matched); grouped spelling
+and other array defaults retain separate gaps.
+A 42-case audit of typed boolean values and comparisons gained 12 matches
+without losses (39 matched).
 
 Focused tests cover signature layouts, missing/recovered children, default and
 variadic rules, newline contexts, explicit body/marker roles, independent region

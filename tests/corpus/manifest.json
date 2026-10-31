@@ -48330,6 +48330,50 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Cannot convert '1' to 'string' from 'untyped integer', got 1"
+    },
+    {
+      "id": "default_array_integer_false_reject",
+      "category": "parameter_rejection",
+      "path": "cases/default_array_integer_false_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value 'false' to 'int' from 'untyped bool'"
+    },
+    {
+      "id": "default_array_nested_integer_true_reject",
+      "category": "parameter_rejection",
+      "path": "cases/default_array_nested_integer_true_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value 'true' to 'int' from 'untyped bool'"
+    },
+    {
+      "id": "default_array_distinct_integer_false_reject",
+      "category": "parameter_rejection",
+      "path": "cases/default_array_distinct_integer_false_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value 'false' to 'int' from 'untyped bool'"
+    },
+    {
+      "id": "default_array_float_boolean_reject",
+      "category": "parameter_rejection",
+      "path": "cases/default_array_float_boolean_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value 'false' to '[2]f32' from 'untyped bool'"
+    },
+    {
+      "id": "default_array_boolean_true_clean",
+      "category": "parameter_acceptance",
+      "path": "cases/default_array_boolean_true_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-json-errors"]
     }
   ]
 }
