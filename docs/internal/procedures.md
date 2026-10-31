@@ -53,10 +53,12 @@ type-use finding; recursive procedure type aliases remain distinct. An initial
 80-case single-file audit improved from 0 to 60 exact matches without lost
 matches. Follow-up handling distinguishes a same-named poisoned parameter in
 result position and preserves `#any_int` findings on renderable composite self
-types and `#no_capture` findings on bare self types. Dynamic-array self types
-still need separate unresolved-name recovery.
+types and `#no_capture` findings on bare self types. Direct dynamic-array
+parameters also recover self-type findings through the signature walker.
 A 112-case follow-up across prefixes, self-type wrappers, parameter names, and
 result forms improved by 23 exact matches with no lost matches (91 total).
+A 96-case dynamic-array audit improved by 48 matches with no lost matches,
+matching all 96 combinations tested.
 
 Focused tests cover signature layouts, missing/recovered children, default and
 variadic rules, newline contexts, explicit body/marker roles, independent region

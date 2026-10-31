@@ -185,7 +185,8 @@ dependencies defer for retry. A procedure value used as its own signature
 type reports the value-used-as-type finding at the name, including through
 supported pointer and slice wrappers. A bare self type also retains a
 `#no_capture` finding, and `#any_int` on renderable self-containing parameter
-types retains its invalid-type finding. Nested procedure literals walk through the same entry with a
+types retains its invalid-type finding, including direct dynamic arrays whose
+element names the enclosing procedure. Nested procedure literals walk through the same entry with a
 boundary walker parented to the enclosing body scope: labels, loops,
 results, and declarations start empty so branches and returns bind
 inside; lookup past the nested members scope hides outer variables

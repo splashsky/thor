@@ -1958,6 +1958,16 @@ body_declare_param :: proc(walker: ^Body_Walker, nodes: []syntax.Node, id: synta
 				walker.deferred = true
 				return false
 			}
+			if found && walker.procedure_name != "" && missing.missing_name == walker.procedure_name {
+				item, item_ok := check_at(nodes, id)
+				if item_ok {
+					list, list_ok := check_at(nodes, item.parent)
+					if list_ok && list.kind == .Parameter_List {
+						check_type_conventions(state, nodes, id)
+						if !check_any_int_unresolved(state, var, nodes, list.parent, missing) { return false }
+					}
+				}
+			}
 		}
 	}
 	type, type_ok, type_reported := body_resolve_type(walker, nodes, var.types, walker.procedure_name)

@@ -43,8 +43,9 @@ the four new type shapes also matched.
 Direct `#any_int` dynamic-array parameters now report the invalid type when
 their element is already independently resolved. Forward-declared element
 names defer the procedure walk until they resolve; a procedure's own name as
-the element still has a separate unresolved type-use gap. Dynamic arrays
-remain guarded in package mode until the remaining obligations are proven.
+the direct dynamic-array element now reports the type-use finding and the
+corresponding prefix diagnostic. Dynamic arrays remain guarded in package
+mode until the remaining obligations are proven.
 Independent errors in a sibling parameter or procedure body can still be missed
 after a resolved dynamic-array diagnostic. A 128-case forward-name audit of
 empty bodies matched across prefix combinations, both parameter-name forms,

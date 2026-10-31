@@ -45978,6 +45978,24 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "'#no_capture' can only be applied to pointer-like types"
+    },
+    {
+      "id": "procedure_self_any_int_dynamic_reject",
+      "category": "parameter_rejection",
+      "path": "cases/procedure_self_any_int_dynamic_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "A parameter with '#any_int' must be an integer, got [dynamic]invalid type"
+    },
+    {
+      "id": "procedure_self_any_int_dynamic_nested_reject",
+      "category": "parameter_rejection",
+      "path": "cases/procedure_self_any_int_dynamic_nested_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "A parameter with '#any_int' must be an integer, got [dynamic][dynamic]invalid type"
     }
   ]
 }
