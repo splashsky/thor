@@ -428,7 +428,7 @@ check_proc_default_value :: proc(state: ^Check_State, nodes: []syntax.Node, para
 	}
 	if composite_inner != default && !names_param {
 		inner_node, inner_ok := check_at(nodes, composite_inner)
-		if inner_ok && (inner_node.kind == .Identifier_Expression || inner_node.kind == .Literal_Expression) {
+		if inner_ok && (inner_node.kind == .Identifier_Expression || inner_node.kind == .Literal_Expression || inner_node.kind == .Unary_Expression) {
 			scalar := value.is_nil
 			if value.operand.constant != 0 {
 				constant, constant_error := semantic.constant_info(state.artifact, value.operand.constant)

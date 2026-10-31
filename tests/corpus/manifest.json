@@ -48490,6 +48490,32 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Cannot assign value 'q' of type '^int' to 'bool' in parameter value"
+    },
+    {
+      "id": "default_grouped_unary_integer_bool_reject",
+      "category": "parameter_rejection",
+      "path": "cases/default_grouped_unary_integer_bool_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert '-1' to 'bool' from 'untyped integer', got -1"
+    },
+    {
+      "id": "default_grouped_unary_bool_string_reject",
+      "category": "parameter_rejection",
+      "path": "cases/default_grouped_unary_bool_string_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert '!true' to 'string' from 'untyped bool', got false"
+    },
+    {
+      "id": "default_grouped_unary_valid_clean",
+      "category": "parameter_acceptance",
+      "path": "cases/default_grouped_unary_valid_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-json-errors"]
     }
   ]
 }
