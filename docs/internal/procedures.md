@@ -335,6 +335,9 @@ Simple prefix-unary default diagnostics now normalize intervening trivia,
 gaining 17 matches without losses across 472 probes (416 matched).
 Simple binary defaults normalize operator spacing and trivia, gaining 44
 matches without losses across 454 probes (426 matched).
+Nested parenthesized unary and binary operator defaults now normalize spelling;
+the 518-case audit gained 97 matches without losses (487 matched), and the
+bounded two-pass renderer matched the initial prototype on all 518 cases.
 Grouped unary scalar default findings now use the inner expression, gaining
 14 matches without losses across 581 probes (403 matched). Unary spellings
 containing trivia and grouped binary or runtime expressions still differ from

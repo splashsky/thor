@@ -482,14 +482,8 @@ check_proc_default_value :: proc(state: ^Check_State, nodes: []syntax.Node, para
 		default_span = nil_span
 		default_spelling = nil_spelling
 	}
-	if inner_node, inner_ok := check_at(nodes, composite_inner); inner_ok && inner_node.kind == .Unary_Expression {
-		if rendered, rendered_ok := default_unary_leaf_spelling(state, nodes, composite_inner, scratch); rendered_ok {
-			default_spelling = rendered
-		}
-		if state.error != .None {return value, .Drop}
-	}
-	if inner_node, inner_ok := check_at(nodes, composite_inner); inner_ok && inner_node.kind == .Binary_Expression {
-		if rendered, rendered_ok := default_binary_leaf_spelling(state, nodes, composite_inner, scratch); rendered_ok {
+	if inner_node, inner_ok := check_at(nodes, composite_inner); inner_ok && (inner_node.kind == .Unary_Expression || inner_node.kind == .Binary_Expression) {
+		if rendered, rendered_ok := default_expression_spelling(state, nodes, composite_inner, scratch); rendered_ok {
 			default_spelling = rendered
 		}
 		if state.error != .None {return value, .Drop}
@@ -531,50 +525,74 @@ check_proc_default_value :: proc(state: ^Check_State, nodes: []syntax.Node, para
 	return value, .Clean
 }
 
-// Render a prefix unary operator and a direct literal or name without trivia.
-// Other expressions keep their existing spelling.
+// Render a bounded operator expression from syntax without source trivia.
+// Unrecognized shapes keep their existing spelling.
 @(private="package")
-default_unary_leaf_spelling :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax.Node_ID, scratch: mem.Allocator) -> (string, bool) {
-	kids: [2]syntax.Node_ID
-	if check_children(nodes, id, kids[:]) != 2 {return "", false}
-	op, op_ok := check_at(nodes, kids[0])
-	operand, operand_ok := check_at(nodes, kids[1])
-	if !op_ok || !operand_ok || op.kind != .Operator || (operand.kind != .Identifier_Expression && operand.kind != .Literal_Expression) {return "", false}
-	op_text, op_text_ok := check_node_text(state, op)
-	operand_text, operand_text_ok := check_node_text(state, operand)
-	if !op_text_ok || !operand_text_ok || (op_text != "+" && op_text != "-" && op_text != "!") {return "", false}
-	out := make([]u8, len(op_text) + len(operand_text), scratch)
+default_expression_spelling :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax.Node_ID, scratch: mem.Allocator) -> (string, bool) {
+	needed, visited := 0, 0
+	if !default_render_expression(state, nodes, id, nil, &needed, &visited, 0) {return "", false}
+	out := make([]u8, needed, scratch)
 	if out == nil {state.error = .Capacity; return "", false}
-	at := copy(out, op_text)
-	copy(out[at:], operand_text)
-	return string(out), true
+	at := 0
+	visited = 0
+	if !default_render_expression(state, nodes, id, out, &at, &visited, 0) {return "", false}
+	return string(out[:at]), true
 }
 
-// Render a binary operation on direct literals or names with spaced operator.
-// Other expressions keep their existing spelling.
 @(private="package")
-default_binary_leaf_spelling :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax.Node_ID, scratch: mem.Allocator) -> (string, bool) {
-	kids: [3]syntax.Node_ID
-	if check_children(nodes, id, kids[:]) != 3 {return "", false}
-	lhs, lhs_ok := check_at(nodes, kids[0])
-	op, op_ok := check_at(nodes, kids[1])
-	rhs, rhs_ok := check_at(nodes, kids[2])
-	if !lhs_ok || !op_ok || !rhs_ok || op.kind != .Operator {return "", false}
-	if (lhs.kind != .Identifier_Expression && lhs.kind != .Literal_Expression) || (rhs.kind != .Identifier_Expression && rhs.kind != .Literal_Expression) {return "", false}
-	lhs_text, lhs_text_ok := check_node_text(state, lhs)
-	op_text, op_text_ok := check_node_text(state, op)
-	rhs_text, rhs_text_ok := check_node_text(state, rhs)
-	if !lhs_text_ok || !op_text_ok || !rhs_text_ok {return "", false}
-	_, mapped := check_binary_op(op_text)
-	if !mapped {return "", false}
-	out := make([]u8, len(lhs_text) + len(op_text) + len(rhs_text) + 2, scratch)
-	if out == nil {state.error = .Capacity; return "", false}
-	at := copy(out, lhs_text)
-	at += copy(out[at:], " ")
-	at += copy(out[at:], op_text)
-	at += copy(out[at:], " ")
-	copy(out[at:], rhs_text)
-	return string(out), true
+default_render_expression :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax.Node_ID, out: []u8, at, visited: ^int, depth: int) -> bool {
+	if depth > 64 || visited^ >= 128 {return false}
+	visited^ += 1
+	node, node_ok := check_at(nodes, id)
+	if !node_ok {return false}
+	#partial switch node.kind {
+	case .Identifier_Expression, .Literal_Expression:
+		text, text_ok := check_node_text(state, node)
+		return text_ok && default_render_piece(out, at, text)
+	case .Parenthesized_Expression:
+		kids: [4]syntax.Node_ID
+		count := check_children(nodes, id, kids[:])
+		if count < 0 {return false}
+		inner: syntax.Node_ID
+		for i in 0..<count {
+			child, child_ok := check_at(nodes, kids[i])
+			if !child_ok {return false}
+			if child.kind == .Operator {continue}
+			if inner != 0 {return false}
+			inner = kids[i]
+		}
+		return inner != 0 && default_render_piece(out, at, "(") && default_render_expression(state, nodes, inner, out, at, visited, depth + 1) && default_render_piece(out, at, ")")
+	case .Unary_Expression:
+		kids: [2]syntax.Node_ID
+		if check_children(nodes, id, kids[:]) != 2 {return false}
+		op, op_ok := check_at(nodes, kids[0])
+		if !op_ok || op.kind != .Operator {return false}
+		op_text, op_text_ok := check_node_text(state, op)
+		if !op_text_ok || (op_text != "+" && op_text != "-" && op_text != "!") {return false}
+		return default_render_piece(out, at, op_text) && default_render_expression(state, nodes, kids[1], out, at, visited, depth + 1)
+	case .Binary_Expression:
+		kids: [3]syntax.Node_ID
+		if check_children(nodes, id, kids[:]) != 3 {return false}
+		op, op_ok := check_at(nodes, kids[1])
+		if !op_ok || op.kind != .Operator {return false}
+		op_text, op_text_ok := check_node_text(state, op)
+		if !op_text_ok {return false}
+		_, mapped := check_binary_op(op_text)
+		return mapped && default_render_expression(state, nodes, kids[0], out, at, visited, depth + 1) && default_render_piece(out, at, " ") && default_render_piece(out, at, op_text) && default_render_piece(out, at, " ") && default_render_expression(state, nodes, kids[2], out, at, visited, depth + 1)
+	}
+	return false
+}
+
+@(private="package")
+default_render_piece :: proc(out: []u8, at: ^int, text: string) -> bool {
+	if out == nil {
+		if len(text) > max(int) - at^ {return false}
+		at^ += len(text)
+		return true
+	}
+	if len(text) > len(out) - at^ {return false}
+	at^ += copy(out[at^:], text)
+	return true
 }
 
 // Builds the procedure type for one non-generic signature: resolved

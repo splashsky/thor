@@ -1327,11 +1327,13 @@ recorded defaults retain their original written spelling. Grouped bare runtime
 names also report at the innermost name, with conversion mismatches taking
 priority over the parameter-reference error for parameters. Composite
 expressions continue through their existing path.
-For prefix `+`, `-`, and `!` directly on a literal or name, default
-diagnostic spelling omits trivia between the operator and its operand;
-the reported span remains the original source span.
-For supported binary operators on direct literals or names, default diagnostic
-spelling uses one space on each side of the operator without source trivia.
+For bounded expression trees of literal or name leaves, parentheses, prefix
+`+`, `-`, or `!`, and supported binary operators, default diagnostic spelling
+omits trivia around prefix operators and parentheses and uses one space on each
+side of binary operators. Traversal accepts at most 128 expression nodes and
+depth 64 from the root; unsupported or over-limit shapes keep their source
+spelling. Rendering uses call-scoped scratch storage, retains nothing, and
+reports allocation exhaustion; the reported span remains the original source span.
 For grouped runtime unary, binary, and call expressions, signature findings
 and void or multi-result call gates use the innermost expression's span and
 spelling; recording still uses the original written default.

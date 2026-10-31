@@ -48856,6 +48856,50 @@
       "mode": "check",
       "compile_exit": 0,
       "flags": ["-json-errors"]
+    },
+    {
+      "id": "default_nested_binary_constant_reject",
+      "category": "parameter_rejection",
+      "path": "cases/default_nested_binary_constant_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert '1 + (2 * 3)' to 'string' from 'untyped integer', got 7"
+    },
+    {
+      "id": "default_nested_unary_constant_reject",
+      "category": "parameter_rejection",
+      "path": "cases/default_nested_unary_constant_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert '-(1 + 2)' to 'string' from 'untyped integer', got -3"
+    },
+    {
+      "id": "default_nested_binary_runtime_reject",
+      "category": "parameter_rejection",
+      "path": "cases/default_nested_binary_runtime_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot assign value 'q + (1 + 2)' of type 'int' to 'string' in parameter value"
+    },
+    {
+      "id": "default_nested_unary_runtime_reject",
+      "category": "parameter_rejection",
+      "path": "cases/default_nested_unary_runtime_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value '!(q == 1)' to 'string' from 'untyped bool'"
+    },
+    {
+      "id": "default_nested_binary_clean",
+      "category": "parameter_acceptance",
+      "path": "cases/default_nested_binary_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-json-errors"]
     }
   ]
 }
