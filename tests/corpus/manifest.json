@@ -45189,6 +45189,14 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Undeclared name 'Gama' for type 'D'"
+    },
+    {
+      "id": "or_else_pair_union_enum_selector_clean",
+      "category": "expressions",
+      "path": "cases/or_else_pair_union_enum_selector_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
     }
   ]
 }

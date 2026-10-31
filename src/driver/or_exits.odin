@@ -365,7 +365,7 @@ check_or_else :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node_ID
 		invalid := false
 		#partial switch info.kind {
 		case .Integer, .Float, .Boolean, .String, .Pointer, .Multi_Pointer,
-		     .Raw_Pointer, .CString, .Slice, .Map, .Array, .Struct, .Union,
+		     .Raw_Pointer, .CString, .Slice, .Map, .Array, .Struct,
 		     .Any, .Typeid, .Proc:
 			invalid = true
 		case .Bit_Set:

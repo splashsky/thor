@@ -484,7 +484,7 @@ completion sees them as plain code.
 A type-valued fallback reports that it is not an expression; a multi-result
 fallback reports its arity, and statement forms also report the unused exit.
 An implicit selector directly used as a fallback for an integer, float, boolean,
-string, pointer, slice, map, array, struct, union, any, typeid, or procedure first
+string, pointer, slice, map, array, struct, any, typeid, or procedure first
 result reports the invalid contextual type at its name.
 Distinct wrappers preserve their own spelling for these findings, including
 distinct bit sets, while distinct enums keep enum selector behavior.
