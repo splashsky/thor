@@ -47791,6 +47791,51 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "'P' is not an expression but a type"
+    },
+    {
+      "id": "matrix_nil_base_reject",
+      "category": "index_rejection",
+      "path": "cases/matrix_nil_base_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot use matrix indexing on 'nil' of type 'untyped nil'"
+    },
+    {
+      "id": "matrix_nil_base_missing_reject",
+      "category": "index_rejection",
+      "path": "cases/matrix_nil_base_missing_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot use matrix indexing on 'nil' of type 'untyped nil'"
+    },
+    {
+      "id": "matrix_grouped_nil_base_reject",
+      "category": "index_rejection",
+      "path": "cases/matrix_grouped_nil_base_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot use matrix indexing on '(nil)' of type 'untyped nil'"
+    },
+    {
+      "id": "matrix_nil_base_address_reject",
+      "category": "index_rejection",
+      "path": "cases/matrix_nil_base_address_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot use matrix indexing on 'nil' of type 'untyped nil'"
+    },
+    {
+      "id": "matrix_shadow_nil_base_reject",
+      "category": "index_rejection",
+      "path": "cases/matrix_shadow_nil_base_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot use matrix indexing on 'nil' of type 'int'"
     }
   ]
 }

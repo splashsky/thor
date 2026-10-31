@@ -258,6 +258,8 @@ That change alone left type-valued, constant, untyped-nil, and other invalid
 bases with diagnostic and checking-order gaps.
 Checking type-valued matrix bases before their coordinates gained 50 matches
 without losses in 150 probes (86 matched), including grouping and controls.
+Checking untyped-nil matrix bases before their coordinates gained 20 matches
+without losses in 300 probes (156 matched), including name-shadowing controls.
 
 Focused tests cover signature layouts, missing/recovered children, default and
 variadic rules, newline contexts, explicit body/marker roles, independent region

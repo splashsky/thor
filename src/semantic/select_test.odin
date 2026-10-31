@@ -896,6 +896,15 @@ matrix_single_index_answers_rows :: proc(t: ^testing.T) {
 }
 
 @(test)
+matrix_nil_base_reports_domain :: proc(t: ^testing.T) {
+	diagnostics: select_case
+	found, err := check_matrix_nil_base("(nil)", source.Span{1, 2, 7}, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, err, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].message, "Cannot use matrix indexing on '(nil)' of type 'untyped nil'")
+}
+
+@(test)
 matrix_type_base_reports_not_expression :: proc(t: ^testing.T) {
 	diagnostics: select_case
 	found, err := check_matrix_type_base("(M)", source.Span{1, 2, 5}, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])

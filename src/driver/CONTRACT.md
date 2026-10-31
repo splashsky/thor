@@ -175,6 +175,8 @@ For nonconstant boolean, integer, float, array, slice, map, or string bases,
 matrix cell checking reports the invalid base before evaluating coordinates.
 Type-valued matrix bases report at the base span before either coordinate is
 evaluated, including parenthesized type spellings.
+An untyped nil matrix base reports before either coordinate is evaluated;
+normal name resolution distinguishes a shadowing declaration from nil.
 Slice evaluation similarly passes untyped-`nil` markers for present bounds;
 absent bounds remain absent and semantic checking reports their conversions.
 For a poisoned slice bound, evaluation retains its existing finding, substitutes
