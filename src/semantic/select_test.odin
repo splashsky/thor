@@ -311,6 +311,31 @@ select_respects_external_privacy :: proc(t: ^testing.T) {
 }
 
 @(test)
+index_untyped_nil_checks_array_and_map_keys :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	integer := operator_int(t, artifact, true, 0)
+	array, _ := artifact_array(artifact, integer, 2)
+	pointer, _ := artifact_pointer(artifact, integer)
+	int_map, _ := artifact_map(artifact, integer, integer)
+	ptr_map, _ := artifact_map(artifact, pointer, integer)
+	cases := [?]struct {base: Type_ID, found: int, message: string}{
+		{array, 1, "Cannot convert untyped value 'nil' to 'int' from 'untyped nil'"},
+		{int_map, 1, "Cannot convert untyped value 'nil' to 'int' from 'untyped nil'"},
+		{ptr_map, 0, ""},
+	}
+	for item in cases {
+		diagnostics: select_case
+		result, found, err := check_index(artifact, Operand{type = item.base}, {}, {}, {}, {}, "nil", "a", "", "", select_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:], true, true)
+		testing.expect_value(t, err, Error.None)
+		testing.expect_value(t, found, item.found)
+		testing.expect_value(t, result.type, integer)
+		if item.found > 0 { testing.expect_value(t, diagnostics.messages[0].message, item.message) }
+	}
+}
+
+@(test)
 index_untyped_booleans_report_conversion :: proc(t: ^testing.T) {
 	scratch := context.allocator
 	artifact, _ := create_artifact(context.allocator)

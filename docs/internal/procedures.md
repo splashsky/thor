@@ -225,6 +225,9 @@ index gained 54 matches without losses in 280 probes (172 matched), including
 missing names, grouped indices, pointer/slice controls, and bad values.
 Untyped boolean indices and slice bounds gained 58 matches without losses in
 120 probes (94 matched), including false suggestions and runtime comparisons.
+Explicit untyped-nil index handling gained 75 matches without losses in 264
+probes (159 matched), covering arrays, slices, strings, pointer indices,
+nilable and non-nilable map keys, invalid bases, and assignment recovery.
 
 Focused tests cover signature layouts, missing/recovered children, default and
 variadic rules, newline contexts, explicit body/marker roles, independent region

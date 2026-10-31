@@ -158,6 +158,9 @@ the message and the parameter name in the suggestion. The rendered selector
 uses walk-owned scratch and is copied into the diagnostic before that scratch
 is released; allocation failure aborts checking.
 Selection through pointers follows ordinary assignment checking.
+Index evaluation passes an untyped-`nil` marker to semantic checking instead
+of treating its empty operand as an internal value. Map-key nilability and
+index conversion findings remain with the semantic checker.
 For a direct struct-parameter field compound assignment, the parameter finding
 is retained only when the compound operation itself checks cleanly.
 Unparenthesized chains of direct struct fields follow the same rules when

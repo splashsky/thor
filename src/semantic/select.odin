@@ -262,15 +262,21 @@ swizzle_index :: proc "contextless" (letter: u8) -> (u64, bool) {
 // enclosing `#bounds_check` policy, which the driver resolves
 // through nested wrappers; every other finding reports regardless.
 @(require_results)
-check_index :: proc(artifact: Artifact, base, index: Operand, span, index_span, base_span: source.Span, index_spelling, base_spelling, base_type_spelling, key_spelling: string, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8, check_bounds := true) -> (result: Operand, diagnostics: int, error: Error) {
+check_index :: proc(artifact: Artifact, base, index: Operand, span, index_span, base_span: source.Span, index_spelling, base_spelling, base_type_spelling, key_spelling: string, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8, check_bounds := true, index_is_nil := false) -> (result: Operand, diagnostics: int, error: Error) {
 	state := name_check_state{messages = messages, labels = labels, text = text}
 	base_side, base_error := classify(artifact, base, description)
 	if base_error != .None {
 		return {}, state.diagnostics, base_error
 	}
-	index_side, index_error := classify(artifact, index, description)
-	if index_error != .None {
-		return {}, state.diagnostics, index_error
+	index_side: Side
+	if index_is_nil {
+		index_side = Side{class = .Untyped_Nil}
+	} else {
+		index_error: Error
+		index_side, index_error = classify(artifact, index, description)
+		if index_error != .None {
+			return {}, state.diagnostics, index_error
+		}
 	}
 	indexed, target_error := index_target(artifact, base_side)
 	if target_error != .None {
@@ -887,7 +893,12 @@ check_bound_value :: proc(side: Side, span: source.Span, spelling: string, descr
 			return "", false
 		}
 		return canonical, true
-	case .Untyped_Bool, .Untyped_String, .Untyped_Nil:
+	case .Untyped_Nil:
+		message, message_ok := compose_convert(state, spelling, "int", "untyped nil")
+		if !message_ok { state.exhausted = true; return "", false }
+		append_message(state, diagnostic.Message{"SEM012", .Error, span, message, nil, nil, "Use an integer index."})
+		return "", false
+	case .Untyped_Bool, .Untyped_String:
 		if !side.has_text {
 			return "", true
 		}
@@ -944,6 +955,14 @@ check_map_index :: proc(artifact: Artifact, indexed: Index_Target, side: Side, s
 		return {}, state.diagnostics, info_error
 	}
 	rendered := type_spelling_or(key_spelling, artifact, key, description)
+	if side.class == .Untyped_Nil {
+		if goal_is_nilable(artifact, key) { return Operand{type = indexed.elem}, drained(state) }
+		goal := assign_goal_spelling(artifact, key, key_spelling, description, scratch)
+		message, message_ok := compose_convert(state, spelling, goal, "untyped nil")
+		if !message_ok { state.exhausted = true; return {}, drained(state) }
+		append_message(state, diagnostic.Message{"SEM012", .Error, span, message, nil, nil, "Use a key of the map's key type."})
+		return Operand{type = indexed.elem}, drained(state)
+	}
 	if side.type == 0 {
 		#partial switch info.kind {
 		case .Integer:

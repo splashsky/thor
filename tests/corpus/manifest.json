@@ -47357,6 +47357,50 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Did you want '{}'?"
+    },
+    {
+      "id": "array_nil_index_reject",
+      "category": "index_rejection",
+      "path": "cases/array_nil_index_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value 'nil' to 'int'"
+    },
+    {
+      "id": "slice_grouped_nil_index_reject",
+      "category": "index_rejection",
+      "path": "cases/slice_grouped_nil_index_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value '(nil)' to 'int'"
+    },
+    {
+      "id": "map_integer_nil_index_reject",
+      "category": "index_rejection",
+      "path": "cases/map_integer_nil_index_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value 'nil' to 'int'"
+    },
+    {
+      "id": "map_pointer_nil_index_clean",
+      "category": "index_rejection",
+      "path": "cases/map_pointer_nil_index_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-json-errors"]
+    },
+    {
+      "id": "array_parameter_nil_index_assign_reject",
+      "category": "index_rejection",
+      "path": "cases/array_parameter_nil_index_assign_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot assign to 'a[nil]'"
     }
   ]
 }

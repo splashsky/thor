@@ -531,6 +531,11 @@ operands for the call and retain nothing.
 Untyped booleans and flexible boolean-result indices and slice bounds report
 the untyped conversion to `int`; a constant false value includes the
 empty-literal suggestion. Typed booleans retain the non-integer finding.
+`check_index` accepts an explicit `index_is_nil` flag for untyped `nil`,
+ignoring the index operand in that case. Array, slice, string, pointer, and
+matrix indices report conversion to `int`; map keys accept it only for nilable
+key types and otherwise report conversion to the key type. The result retains
+the indexed element type after conversion failure.
 
 Casts convert values into a resolved target type with constant
 representability enforced: integers check range, floats round once

@@ -3131,7 +3131,7 @@ check_index_expr :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node
 			return {operand = elem, spelling = text, ok = true}
 		}
 	}
-	answer, answer_diagnostics, answer_error := semantic.check_index(state.artifact, base.operand, index.operand, node.span, index_node.span, index_base_node.span, index_spelling, base_spelling, index_base_domain(state, base, scratch), "", state.description, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:], state.bounds_checks)
+	answer, answer_diagnostics, answer_error := semantic.check_index(state.artifact, base.operand, index.operand, node.span, index_node.span, index_base_node.span, index_spelling, base_spelling, index_base_domain(state, base, scratch), "", state.description, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:], state.bounds_checks, index.is_nil)
 	if answer_error == .Exhausted {
 		state.error = .Capacity
 		return {ok = false}
