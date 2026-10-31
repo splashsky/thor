@@ -287,6 +287,9 @@ Direct nil defaults for the other three prefixes gained 3 matches without
 losses in the same 136-probe audit (103 matched); `#no_capture` remains guarded.
 Direct unshadowed boolean defaults gained another 8 matches without losses in
 the same audit (111 matched).
+Integer signature defaults now preserve the reference's false-to-empty-literal
+suggestion, gaining 9 matches without losses in 112 probes (38 matched).
+Grouped/default-expression spelling and array-conversion wording still differ.
 
 Focused tests cover signature layouts, missing/recovered children, default and
 variadic rules, newline contexts, explicit body/marker roles, independent region

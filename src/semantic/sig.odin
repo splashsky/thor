@@ -124,13 +124,18 @@ check_signature_binding :: proc(artifact: Artifact, binding: Signature_Binding, 
 			return .None
 		}
 		if side.type == 0 && side.constant != 0 && goal_takes_untyped_head(artifact, goal) {
-			emit_default_untyped(state, binding.default_span, binding.default_spelling, spelling, conversion.source)
+			suggest_false := side.class == .Untyped_Bool && side.text == "false" && is_integer_goal(artifact, goal)
+			emit_default_untyped(state, binding.default_span, binding.default_spelling, spelling, conversion.source, suggest_false)
 			return .None
 		}
 		emit_default_convert(state, binding.default_span, binding.default_spelling, spelling, conversion.source, fold_or_spelling(binding.default_folded, binding.default_spelling), untyped_zero_boolean_goal(artifact, goal, side))
 		return .None
 	case .Close:
-		emit_default_enum(state, binding.default_span, binding.default_spelling, spelling, conversion.source)
+		if side.class == .Untyped_Bool && side.text == "false" && is_integer_goal(artifact, goal) {
+			emit_default_untyped(state, binding.default_span, binding.default_spelling, spelling, conversion.source, true)
+		} else {
+			emit_default_enum(state, binding.default_span, binding.default_spelling, spelling, conversion.source)
+		}
 		return .None
 	case .Assign:
 		emit_default_assign(state, binding.default_span, binding.default_spelling, assign_source_name(artifact, side, description, scratch), spelling)
@@ -204,8 +209,9 @@ emit_default_convert :: proc(state: ^name_check_state, span: source.Span, spelli
 }
 
 @(private="package")
-emit_default_untyped :: proc(state: ^name_check_state, span: source.Span, spelling, goal, source: string) {
+emit_default_untyped :: proc(state: ^name_check_state, span: source.Span, spelling, goal, source: string, suggest_false: bool) {
 	message, message_ok := compose_convert(state, spelling, goal, source)
+	if message_ok && suggest_false { message, message_ok = compose_message(state, message, " - Did you want '{}'?", "") }
 	if !message_ok {
 		state.exhausted = true
 		return

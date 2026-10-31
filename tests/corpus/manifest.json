@@ -48213,6 +48213,33 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "'#no_capture' can only be applied to pointer-like types"
+    },
+    {
+      "id": "default_false_integer_hint_reject",
+      "category": "parameter_rejection",
+      "path": "cases/default_false_integer_hint_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value 'false' to 'int' from 'untyped bool' - Did you want '{}'?"
+    },
+    {
+      "id": "default_false_distinct_integer_hint_reject",
+      "category": "parameter_rejection",
+      "path": "cases/default_false_distinct_integer_hint_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value 'false' to 'I' from 'untyped bool' - Did you want '{}'?"
+    },
+    {
+      "id": "default_true_integer_no_hint_reject",
+      "category": "parameter_rejection",
+      "path": "cases/default_true_integer_no_hint_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value 'true' to 'int' from 'untyped bool'"
     }
   ]
 }
