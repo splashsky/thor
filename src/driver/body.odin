@@ -765,6 +765,20 @@ check_proc_type :: proc(state: ^Check_State, self: string, scope: semantic.Scope
 		if info.params[i].default == 0 {
 			continue
 		}
+		inner_type := offset_strip_parens(state, info.params[i].types)
+		if patterns[i] != 0 && generic_type_is_typeid(state, nodes, inner_type) {
+			canonical, canonical_error := semantic.type_identity(state.artifact, patterns[i])
+			if canonical_error != .None {state.error = .Artifact_Failure; return 0, false}
+			type_info, type_error := semantic.type_info(state.artifact, canonical)
+			if type_error != .None {state.error = .Artifact_Failure; return 0, false}
+			if type_info.kind == .Typeid {
+				type_node, type_ok := check_at(nodes, inner_type)
+				if !type_ok {return 0, false}
+				found, err := semantic.check_poly_param_default(true, type_node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+				if !check_reported(state, found, err) {return 0, false}
+				continue
+			}
+		}
 		check_proc_param_default(state, nodes, params_scope, info.params[:info.param_count], i, patterns[i], spellings[i], param_symbols[i][:param_counts[i]], scratch)
 		if state.error != .None {
 			return 0, false

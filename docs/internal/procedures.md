@@ -352,6 +352,10 @@ the direct literal form is included in the constrained package proof.
 Six additional builtin type forms gained 120 matches without losses in a
 200-case package audit; a separate 192-case digit audit matched every case.
 Named aliases, unions, and `typeid` defaults retain their guards.
+Direct `typeid` parameter defaults on procedure literals now report the
+type-parameter finding before evaluating the default. A 438-case file-mode
+audit gained 34 matches without losses (403 matched). Procedure-type aliases
+with such defaults remain unchecked, and package mode remains guarded.
 Grouped unary scalar default findings now use the inner expression, gaining
 14 matches without losses across 581 probes (403 matched). Unary spellings
 containing trivia and grouped binary or runtime expressions still differ from

@@ -1323,6 +1323,11 @@ Parameter and result defaults check against their binding types at
 declaration with the signature rules, including void and
 multi-result gates, bare-parameter and constant requirements, nil
 conversion, and the aggregate-goal head.
+For a procedure literal parameter whose resolved type is the directly written
+`typeid`, including parenthesized spelling, the default is not evaluated or
+recorded: the type-parameter default finding uses the inner type span. Prefix
+findings, other defaults, and body checking remain independent. Result defaults
+and nested `typeid` types use their ordinary rules.
 Bare compound defaults evaluate with their binding type as the composite goal;
 nonconstant-default diagnostics use the innermost compound's span and spelling.
 For grouped scalar literal, scalar constant name, scalar constant unary,
