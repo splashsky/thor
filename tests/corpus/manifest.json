@@ -44206,6 +44206,59 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Undeclared name: Missing"
+    },
+    {
+      "id": "or_break_defer_outside_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_break_defer_outside_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'or_break' only allowed in non-inline loops or 'switch' statements"
+    },
+    {
+      "id": "or_continue_defer_outside_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_continue_defer_outside_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'or_continue' only allowed in non-inline loops"
+    },
+    {
+      "id": "or_break_defer_bad_operand_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_break_defer_bad_operand_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'or_break' expects an"
+    },
+    {
+      "id": "or_break_defer_inside_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_break_defer_inside_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'or_break' cannot be used within a 'defer'"
+    },
+    {
+      "id": "or_break_defer_nil_operand_clean",
+      "category": "expressions",
+      "path": "cases/or_break_defer_nil_operand_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "or_break_defer_missing_cast_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_break_defer_missing_cast_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Undeclared name: Missing"
     }
   ]
 }

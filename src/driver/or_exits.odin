@@ -768,7 +768,7 @@ check_or_branch :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node_
 	if op != "or_break" && !is_continue {
 		return {ok = false}
 	}
-	if state.or_defers > 0 {
+	if state.or_defers > 0 && label != 0 {
 		found, defer_error := semantic.check_or_branch_defer(op, node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
 		if !check_reported(state, found, defer_error) {
 			return {ok = false}
@@ -779,12 +779,16 @@ check_or_branch :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node_
 	if state.error != .None {
 		return {ok = false}
 	}
-	if status != .Ok {
+	if status != .Ok && !(state.or_defers > 0 && status == .Reported) {
 		value, value_ok := check_or_status_value(state, status, spelling)
 		if !value_ok {
 			return {ok = false}
 		}
 		return value
+	}
+	if state.or_defers > 0 && status == .Ok {
+		found, defer_error := semantic.check_or_branch_defer(op, node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if !check_reported(state, found, defer_error) {return {ok = false}}
 	}
 	if label != 0 {
 		target, label_status := check_or_label(state, label, scratch)
@@ -826,6 +830,9 @@ check_or_branch :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node_
 		if !check_reported(state, found, contain_error) {
 			return {ok = false}
 		}
+		return Check_Value{spelling = spelling, poisoned = true, ok = true}
+	}
+	if state.or_defers > 0 || status == .Reported {
 		return Check_Value{spelling = spelling, poisoned = true, ok = true}
 	}
 	return Check_Value{operand = semantic.Operand{type = first}, spelling = spelling, ok = true}

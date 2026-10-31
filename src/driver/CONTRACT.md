@@ -451,6 +451,8 @@ scope names. The walk mirrors loop, switch, defer, and inline
 depths plus the result snapshot per procedure for containment;
 `or_return` checks its operand and enclosing result shape before reporting
 that it occurs in a defer statement.
+Unlabeled `or_break` and `or_continue` in defer check their operand before
+the defer finding and independently report a missing enclosing construct.
 Lone boolean/pointer `or_else` operands take the statement form
 (both sides evaluate quietly, never unused), while valued pair
 forms always report unused in statement position, even when the
