@@ -1,5 +1,6 @@
 package semantic
 
+import "core:mem"
 import "core:testing"
 
 @(test)
@@ -115,5 +116,37 @@ or_else_pointer_zero_reports_nil_hint :: proc(t: ^testing.T) {
 		testing.expect_value(t, err, Error.None)
 		testing.expect_value(t, found, 1)
 		if found == 1 {testing.expect_value(t, diagnostics.messages[0].message, item.expected)}
+	}
+}
+
+@(test)
+or_else_union_zero_hint_respects_nil_policy :: proc(t: ^testing.T) {
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	integer := operator_int(t, artifact, true, 0)
+	pointer, _ := artifact_pointer(artifact, integer)
+	string_type, _ := artifact_type(artifact, .String)
+	zero := operator_const(t, artifact, 0, "0")
+	buffer: [16384]u8
+	arena: mem.Arena
+	mem.arena_init(&arena, buffer[:])
+	scratch := mem.arena_allocator(&arena)
+	policies := [2]bool{false, true}
+	for no_nil in policies {
+		fields := aggregate_member_scope(t, artifact)
+		union_type, _ := artifact_union(artifact, fields)
+		diagnostics: declare_case
+		variants := [?]Union_Variant{{type = pointer}, {type = string_type}}
+		_, variant_error := check_union_variants(artifact, union_type, variants[:], diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+		testing.expect_value(t, variant_error, Error.None)
+		_, policy_error := attach_aggregate_policy(artifact, union_type, {no_nil = no_nil}, {}, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+		testing.expect_value(t, policy_error, Error.None)
+		value := Declare_Value{value = {constant = zero}, spelling = "0"}
+		found, err := check_or_else_value(artifact, union_type, "U", value, declare_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+		testing.expect_value(t, err, Error.None)
+		testing.expect_value(t, found, 1)
+		expected := "Cannot convert untyped value '0' to 'U' from 'untyped integer' - Did you want 'nil'?"
+		if no_nil {expected = "Cannot convert untyped value '0' to 'U' from 'untyped integer' - Did you want '{}'?"}
+		if found == 1 {testing.expect_value(t, diagnostics.messages[0].message, expected)}
 	}
 }

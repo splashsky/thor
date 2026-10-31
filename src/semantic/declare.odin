@@ -473,6 +473,11 @@ convert_declare_value :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Ty
 	if conversion.list_variants != nil {
 		if site == .Or_Else {
 			head, head_ok := compose_convert(state, value.spelling, spelling, conversion.source)
+			if head_ok && (side.class == .Untyped_Int || side.class == .Untyped_Float) && side.has_text && zero_constant_text(side.text) {
+				suggestion := " - Did you want 'nil'?"
+				if !goal_is_nilable(artifact, goal) {suggestion = " - Did you want '{}'?"}
+				head, head_ok = compose_message(state, head, suggestion, "")
+			}
 			notes, notes_ok := compare_union_notes(state, artifact, spelling, conversion.list_variants, conversion.list_ambiguous, description, scratch)
 			if !head_ok || !notes_ok {state.exhausted = true; return false}
 			append_message(state, diagnostic.Message{"SEM016", .Error, value.span, head, nil, notes, "Convert the value to the target type explicitly."})

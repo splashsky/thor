@@ -45548,6 +45548,33 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Cannot assign value 'b' of type 'bool' to 'U' in or_else"
+    },
+    {
+      "id": "or_else_pair_union_zero_hint_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_pair_union_zero_hint_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Did you want 'nil'?"
+    },
+    {
+      "id": "or_else_pair_union_float_zero_hint_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_pair_union_float_zero_hint_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Did you want 'nil'?"
+    },
+    {
+      "id": "or_else_pair_union_ambiguous_zero_hint_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_pair_union_ambiguous_zero_hint_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Ambiguous type conversion to 'U'"
     }
   ]
 }

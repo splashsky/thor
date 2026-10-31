@@ -785,7 +785,8 @@ numeric zero suggests `nil` and string values include enum-member notes.
 When a union conversion's close variant is an integer, an untyped false fallback
 uses the same empty-literal hint as a direct integer goal.
 Union fallback diagnostics name the nominal union where one exists and render
-its variant types in the conversion notes.
+its variant types in the conversion notes. Numeric zero that cannot resolve a
+variant suggests `nil`, or an empty composite for a no-nil union.
 It borrows the artifact, value, target, scratch allocator, and diagnostic buffers;
 note storage lives in scratch until consumed. Invalid operands or exhausted
 buffers return errors, not success.
