@@ -50382,6 +50382,59 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Division by zero not allowed"
+    },
+    {
+      "id": "file_array_bound_divisor_reject",
+      "category": "expression_rejection",
+      "path": "cases/file_array_bound_divisor_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Division by zero not allowed"
+    },
+    {
+      "id": "file_array_bound_remainder_reject",
+      "category": "expression_rejection",
+      "path": "cases/file_array_bound_remainder_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Division by zero through '%' not allowed"
+    },
+    {
+      "id": "file_array_bound_computed_reject",
+      "category": "expression_rejection",
+      "path": "cases/file_array_bound_computed_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Division by zero not allowed"
+    },
+    {
+      "id": "array_alias_bound_divisor_reject",
+      "category": "expression_rejection",
+      "path": "cases/array_alias_bound_divisor_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Division by zero not allowed"
+    },
+    {
+      "id": "file_array_bound_nonzero_clean",
+      "category": "type_checking",
+      "path": "cases/file_array_bound_nonzero_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-json-errors"]
+    },
+    {
+      "id": "file_array_bound_divisor_sibling_reject",
+      "category": "expression_rejection",
+      "path": "cases/file_array_bound_divisor_sibling_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Undeclared name: missing"
     }
   ]
 }

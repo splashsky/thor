@@ -1306,7 +1306,13 @@ check_pointer_annotation_zero :: proc(state: ^Check_State, nodes: []syntax.Node,
 		current = kids[1]
 	}
 	if !pointer_seen {return false}
-	current = offset_strip_parens(state, current)
+	return check_known_zero_divisor(state, nodes, current, scratch)
+}
+
+// Checks a bounded decimal division or remainder with a proven zero divisor.
+@(private="package")
+check_known_zero_divisor :: proc(state: ^Check_State, nodes: []syntax.Node, root: syntax.Node_ID, scratch: mem.Allocator) -> bool {
+	current := offset_strip_parens(state, root)
 	node, ok := check_at(nodes, current)
 	if !ok || node.kind != .Binary_Expression {return false}
 	op, op_ok := check_operator_child(state, current)
@@ -1329,6 +1335,44 @@ check_pointer_annotation_zero :: proc(state: ^Check_State, nodes: []syntax.Node,
 	before := state.msg_used
 	_ = check_eval(state, current, scratch)
 	return state.error == .None && semantic.reported_zero_divisor(state.messages[before:state.msg_used])
+}
+
+// Checks a bounded zero divisor in a fixed-array annotation with a known
+// unshadowed element type; unproven element and bound shapes stay untouched.
+@(private="package")
+check_array_annotation_zero :: proc(state: ^Check_State, nodes: []syntax.Node, root: syntax.Node_ID, scratch: mem.Allocator) -> bool {
+	saved := state.active
+	state.active = nodes
+	defer state.active = saved
+	array := offset_strip_parens(state, root)
+	node, ok := check_at(nodes, array)
+	if !ok || node.kind != .Array_Type {return false}
+	kids: [8]syntax.Node_ID
+	count := check_children(nodes, array, kids[:])
+	if count < 0 {return false}
+	parameters, element: syntax.Node_ID
+	for i in 0..<count {
+		child, child_ok := check_at(nodes, kids[i])
+		if !child_ok {return false}
+		if child.kind == .Operator {continue}
+		if child.kind == .Type_Parameters {
+			if parameters != 0 {return false}
+			parameters = kids[i]
+		} else {
+			if element != 0 {return false}
+			element = kids[i]
+		}
+	}
+	elem, elem_ok := check_at(nodes, element)
+	if parameters == 0 || !elem_ok || elem.kind != .Identifier_Expression {return false}
+	name, name_ok := check_node_text(state, elem)
+	if !name_ok || (name != "int" && name != "bool") || check_select_pending(state, name) {return false}
+	symbol, err := semantic.lookup_name(state.artifact, state.scope, name)
+	if err != .None && err != .Unresolved {state.error = .Artifact_Failure; return false}
+	if symbol != 0 {return false}
+	bound: [1]syntax.Node_ID
+	if check_children(nodes, parameters, bound[:]) != 1 {return false}
+	return check_known_zero_divisor(state, nodes, bound[0], scratch)
 }
 
 // Recognizes zero or a subtraction of identical decimal literals.

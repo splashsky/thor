@@ -4071,6 +4071,10 @@ check_type_alias :: proc(state: ^Check_State, index: int, root: syntax.Node_ID, 
 		}
 	}
 	if check_pending_map_key(state, state.scope, state.active, root, state.decls[index].name, scratch, 0) { return true, .Deferred }
+	if node, ok := check_at(state.active, root); ok && node.kind == .Array_Type {
+		_ = check_array_annotation_zero(state, state.active, root, scratch)
+		if state.error != .None {return true, .Skipped}
+	}
 	zero_signature := false
 	if node, ok := check_at(state.active, root); ok && node.kind == .Procedure_Type {
 		info: Sig_Info
@@ -4489,6 +4493,7 @@ check_one :: proc(state: ^Check_State, index: int) -> Check_Step {
 			return .Skipped
 		}
 		if check_pending_map_key(state, state.scope, state.nodes[:parsed.node_count], parsed.type_node, decl.name, decl_scratch, 0) { return .Deferred }
+		if decl.form == .Zero { _ = check_array_annotation_zero(state, state.nodes[:parsed.node_count], parsed.type_node, decl_scratch) }
 		zero_divisor := check_pointer_annotation_zero(state, state.nodes[:parsed.node_count], parsed.type_node, decl_scratch)
 		if state.error != .None {return .Skipped}
 		check_type_conventions(state, state.nodes[:parsed.node_count], parsed.type_node)
