@@ -228,6 +228,9 @@ Untyped boolean indices and slice bounds gained 58 matches without losses in
 Explicit untyped-nil index handling gained 75 matches without losses in 264
 probes (159 matched), covering arrays, slices, strings, pointer indices,
 nilable and non-nilable map keys, invalid bases, and assignment recovery.
+Explicit nil slice bounds gained 64 matches without losses in 196 probes
+(144 matched), including both bounds, grouping, and invalid bases. A poisoned
+sibling bound can still prevent the nil conversion finding from being emitted.
 
 Focused tests cover signature layouts, missing/recovered children, default and
 variadic rules, newline contexts, explicit body/marker roles, independent region

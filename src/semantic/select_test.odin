@@ -311,6 +311,22 @@ select_respects_external_privacy :: proc(t: ^testing.T) {
 }
 
 @(test)
+slice_untyped_nil_bounds_report_independently :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	integer := operator_int(t, artifact, true, 0)
+	slice, _ := artifact_slice(artifact, integer)
+	diagnostics: select_case
+	result, found, err := check_slice(artifact, Operand{type = slice}, nil, nil, {}, source.Span{1, 2, 5}, source.Span{1, 6, 11}, {}, "nil", "(nil)", "s", "", select_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:], false, true, true)
+	testing.expect_value(t, err, Error.None)
+	testing.expect_value(t, found, 2)
+	testing.expect_value(t, result.type, slice)
+	testing.expect_value(t, diagnostics.messages[0].message, "Cannot convert untyped value 'nil' to 'int' from 'untyped nil'")
+	testing.expect_value(t, diagnostics.messages[1].message, "Cannot convert untyped value '(nil)' to 'int' from 'untyped nil'")
+}
+
+@(test)
 index_untyped_nil_checks_array_and_map_keys :: proc(t: ^testing.T) {
 	scratch := context.allocator
 	artifact, _ := create_artifact(context.allocator)
