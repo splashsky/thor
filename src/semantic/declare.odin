@@ -1969,6 +1969,16 @@ check_ambiguous_type_value :: proc(spelling: string, span: source.Span, messages
 	return drained(&state)
 }
 
+// Reports a type used as a constant initializer after an invalid annotation.
+@(require_results)
+check_constant_type_value :: proc(spelling: string, span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+	state := name_check_state{messages = messages, labels = labels, text = text}
+	message, ok := compose_message(&state, "Cannot assign '", spelling, "', a type, to a constant declaration")
+	if !ok { state.exhausted = true; return drained(&state) }
+	append_message(&state, diagnostic.Message{"SEM016", .Error, span, message, nil, nil, "Use a value instead of a type."})
+	return drained(&state)
+}
+
 @(private="package")
 emit_immutable :: proc(state: ^name_check_state, span: source.Span, name: string) {
 	message, message_ok := compose_message(state, "Cannot assign to '", name, "'")

@@ -1505,6 +1505,19 @@ ambiguous_type_value_reports_and_checks_capacity :: proc(t: ^testing.T) {
 }
 
 @(test)
+constant_type_value_reports_and_checks_capacity :: proc(t: ^testing.T) {
+	diagnostics: stmt_case
+	span := source.Span{1, 4, 7}
+	found, err := check_constant_type_value("int", span, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, err, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].primary, span)
+	testing.expect_value(t, diagnostics.messages[0].message, "Cannot assign 'int', a type, to a constant declaration")
+	_, exhausted := check_constant_type_value("int", span, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:1])
+	testing.expect_value(t, exhausted, Error.Exhausted)
+}
+
+@(test)
 returns_reject_type_values :: proc(t: ^testing.T) {
 	scratch := context.allocator
 	artifact, _ := create_artifact(context.allocator)

@@ -88,14 +88,17 @@ File and local annotations also report visible value names as types. File
 initializers with unresolved annotations now evaluate without a
 conversion goal. Direct type-valued variable initializers also report the
 ambiguous expression finding; comments and whitespace inside parenthesized
-spellings, type-valued constants, global calls, and composite conversions
-still differ from the reference.
+spellings, non-name type-valued constants, global calls, and composite
+conversions still differ from the reference. Bare and parenthesized type names
+in constant initializers now report their resolved type at the name.
 The 216-case shadowing audit now matches 192 cases, with 24 additional gains
 and no losses.
 An invalid-annotation initializer audit gained 84 exact matches without losses
 across 168 cases, with 102 matches overall.
 For type-valued initializers, a 192-case audit gained 48 matches without
 losses, for 96 matches overall.
+The constant-name follow-up gained 48 further matches with no losses, for
+144/192 overall.
 
 Focused tests cover signature layouts, missing/recovered children, default and
 variadic rules, newline contexts, explicit body/marker roles, independent region

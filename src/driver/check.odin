@@ -4054,6 +4054,16 @@ check_one :: proc(state: ^Check_State, index: int) -> Check_Step {
 				if !is_const && value.is_type && !value.poisoned {
 					found, err := semantic.check_ambiguous_type_value(value.spelling, decl.value_span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
 					if !check_reported(state, found, err) { return .Skipped }
+				} else if is_const && value.is_type && !value.poisoned {
+					bare := signature_bare_type_name(state.active, value_root)
+					name, name_ok := check_at(state.active, bare)
+					if name_ok {
+						rendered, rendered_ok := semantic.render_deref_type(state.artifact, value.operand.type, state.description, decl_scratch)
+						if rendered_ok {
+							found, err := semantic.check_constant_type_value(rendered, name.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+							if !check_reported(state, found, err) { return .Skipped }
+						}
+					}
 				}
 			}
 			return .Checked

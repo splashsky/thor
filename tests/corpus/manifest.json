@@ -46282,6 +46282,24 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "'(int)' is not an expression but a type, in this context it is ambiguous"
+    },
+    {
+      "id": "decl_unknown_type_constant_type_value_reject",
+      "category": "type_rejection",
+      "path": "cases/decl_unknown_type_constant_type_value_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot assign 'int', a type, to a constant declaration"
+    },
+    {
+      "id": "decl_unknown_type_constant_alias_value_reject",
+      "category": "type_rejection",
+      "path": "cases/decl_unknown_type_constant_alias_value_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot assign 'int', a type, to a constant declaration"
     }
   ]
 }

@@ -193,6 +193,8 @@ same finding at the type name. A file initializer with an unresolved annotation
 still evaluates without a conversion goal, retaining independent
 findings and deferring unresolved value dependencies. If a variable initializer
 evaluates directly to a type, its ambiguous-type expression finding is retained.
+For a constant initializer that is a bare or parenthesized type name, the
+resolved type is rendered and its type-value finding is reported at that name.
 A procedure value used as its own signature
 type reports the value-used-as-type finding at the name, including through
 supported pointer and slice wrappers. A bare self type also retains a
