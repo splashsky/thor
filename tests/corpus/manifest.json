@@ -50480,6 +50480,50 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Undeclared name: missing"
+    },
+    {
+      "id": "local_array_expression_bound_index_reject",
+      "category": "type_checking",
+      "path": "cases/local_array_expression_bound_index_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "out of bounds range 0..<2"
+    },
+    {
+      "id": "file_array_expression_bound_assignment_reject",
+      "category": "type_checking",
+      "path": "cases/file_array_expression_bound_assignment_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot assign value"
+    },
+    {
+      "id": "procedure_array_expression_bound_index_reject",
+      "category": "type_checking",
+      "path": "cases/procedure_array_expression_bound_index_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "out of bounds range 0..<6"
+    },
+    {
+      "id": "array_expression_bound_length_clean",
+      "category": "type_checking",
+      "path": "cases/array_expression_bound_length_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-json-errors"]
+    },
+    {
+      "id": "array_expression_bound_length_assert_reject",
+      "category": "type_checking",
+      "path": "cases/array_expression_bound_length_assert_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Compile time assertion"
     }
   ]
 }

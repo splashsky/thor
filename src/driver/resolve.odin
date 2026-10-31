@@ -110,26 +110,26 @@ resolve_pattern :: proc(artifact: semantic.Artifact, scope: semantic.Scope_ID, s
 // variables without the sigil. The explicit target description
 // and the caller scratch serve bit-set width measurement; both
 // stay borrowed for the call and never enter the artifact.
+// Entries are keyed by the complete matrix or array type span.
 Matrix_Dim_Status :: enum {
 	Valid,
 	Pending,
+	Array_Count,
 }
 
-// One walk-validated matrix shape by source span: the minted type
-// when both dimensions validated, or the pending untyped name
-// when a dimension deferred. Entries live for one check_unit run;
-// fixpoint retries overwrite them with the same values.
+// One walk-validated matrix shape or array count by source span. Matrix
+// entries carry the minted type or pending name; array entries carry the
+// validated count. Entries live for one check_unit run; retries overwrite them.
 Matrix_Dim_Entry :: struct {
 	status: Matrix_Dim_Status,
 	type:   semantic.Type_ID,
+	count:  u64,
 	name:   string,
 	span:   source.Span,
 }
 
-// Walk-validated matrix dimensions by matrix type span, letting
-// resolution stay pure while non-decimal dimensions evaluate with
-// diagnostics. Nil disables the cache so pure-resolve tests keep
-// decimal-only behavior.
+// Walk-validated matrix dimensions and pure array counts by type span.
+// Nil disables the cache so pure-resolve tests keep decimal-only behavior.
 Matrix_Dim_Cache :: map[source.Span]Matrix_Dim_Entry
 
 @(private="package")
@@ -543,11 +543,19 @@ resolve_node :: proc(resolver: ^Resolver, id: syntax.Node_ID, depth: int) -> (pa
 		if !count_ok {
 			return resolve_fail(resolver)
 		}
-		count_text, count_text_ok := resolve_text(resolver, count_node)
-		if !count_text_ok {
-			return resolve_fail(resolver)
+		count: u64
+		count_value_ok := false
+		if resolver.matrix_cache != nil {
+			if entry, cached := resolver.matrix_cache[node.span]; cached && entry.status == .Array_Count {
+				count = entry.count
+				count_value_ok = true
+			}
 		}
-		count, count_value_ok := resolve_count(count_text)
+		if !count_value_ok {
+			count_text, count_text_ok := resolve_text(resolver, count_node)
+			if !count_text_ok {return resolve_fail(resolver)}
+			count, count_value_ok = resolve_count(count_text)
+		}
 		if !count_value_ok {
 			return resolve_fail(resolver)
 		}
@@ -714,6 +722,74 @@ Matrix_Dim_Value :: struct {
 	erred:    bool,
 	pending:  bool,
 	name:     string,
+}
+
+// Accepts only decimal literals and arithmetic without names or division.
+// The bounded tree keeps speculative constant evaluation local and predictable.
+@(private="package")
+array_count_pure_literal :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax.Node_ID, depth: int) -> bool {
+	if depth >= 8 {return false}
+	inner := offset_strip_parens(state, id)
+	node, ok := check_at(nodes, inner)
+	if !ok {return false}
+	if node.kind == .Literal_Expression {
+		text, text_ok := check_node_text(state, node)
+		if !text_ok || len(text) == 0 || len(text) > 9 {return false}
+		for i in 0..<len(text) {if text[i] < '0' || text[i] > '9' {return false}}
+		return true
+	}
+	if node.kind != .Binary_Expression {return false}
+	op, op_ok := check_operator_child(state, inner)
+	if !op_ok {return false}
+	text, text_ok := check_node_text(state, op)
+	if !text_ok || (text != "+" && text != "-" && text != "*") {return false}
+	sides: [2]syntax.Node_ID
+	if check_operands(state, inner, sides[:]) != 2 {return false}
+	return array_count_pure_literal(state, nodes, sides[0], depth + 1) && array_count_pure_literal(state, nodes, sides[1], depth + 1)
+}
+
+// Evaluates a proven pure array count through the ordinary constant checker.
+// Only successful counts are cached; rejected and deferred shapes keep their
+// existing resolution path and do not publish speculative findings.
+@(private="package")
+check_array_pure_count :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax.Node_ID) {
+	node, ok := check_at(nodes, id)
+	if !ok || node.kind != .Array_Type {return}
+	kids: [8]syntax.Node_ID
+	count := check_children(nodes, id, kids[:])
+	if count < 0 {return}
+	parameters: syntax.Node_ID
+	for i in 0..<count {
+		child, child_ok := check_at(nodes, kids[i])
+		if !child_ok {return}
+		if child.kind == .Type_Parameters {
+			if parameters != 0 {return}
+			parameters = kids[i]
+		}
+	}
+	bound: [1]syntax.Node_ID
+	if parameters == 0 || check_children(nodes, parameters, bound[:]) != 1 {return}
+	saved := state.active
+	state.active = nodes
+	defer state.active = saved
+	bound_node, bound_ok := check_at(nodes, offset_strip_parens(state, bound[0]))
+	if !bound_ok || bound_node.kind != .Binary_Expression || !array_count_pure_literal(state, nodes, bound[0], 0) {return}
+	arena: mem.Dynamic_Arena
+	mem.dynamic_arena_init(&arena, state.allocator, state.allocator)
+	defer mem.dynamic_arena_destroy(&arena)
+	scratch := mem.dynamic_arena_allocator(&arena)
+	before := state.msg_used
+	value := check_eval(state, bound[0], scratch)
+	if state.error != .None || !value.ok || value.poisoned || value.deferred || value.operand.constant == 0 || state.msg_used != before {return}
+	folded := check_folded(state, value.operand.constant)
+	array_count, findings, err := semantic.check_recovery_array_count(folded, bound_node.span, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	if err == .Exhausted {state.error = .Capacity; return}
+	if err != .None || findings != 0 {return}
+	if state.matrix_dims == nil {
+		state.matrix_dims = make(Matrix_Dim_Cache, 8, state.allocator)
+		if state.matrix_dims == nil {state.error = .Capacity; return}
+	}
+	state.matrix_dims[node.span] = Matrix_Dim_Entry{status = .Array_Count, count = array_count}
 }
 
 // Evaluates one matrix dimension expression, classifying the
@@ -1032,7 +1108,7 @@ resolve_matrix_type :: proc(resolver: ^Resolver, id: syntax.Node_ID, node: synta
 				resolver.failure_span = entry.span
 				return 0, 0
 			}
-			return entry.type, 0
+			if entry.status == .Valid {return entry.type, 0}
 		}
 	}
 	row_node, row_ok := resolve_at(resolver.nodes, row)

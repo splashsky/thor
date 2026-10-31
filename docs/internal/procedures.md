@@ -441,6 +441,14 @@ Unused declarations with empty bare composite initializers now also conclude.
 A 698-case audit gained 51 matches in each mode without losses or new partial
 findings (187 file-mode and 99 package-mode matches). Other initializers and
 referenced declarations remain guarded.
+Pure decimal `+`, `-`, and `*` array bounds now use the semantic constant
+checker and cache successful counts for ordinary type construction. A
+241-case prototype audit gained 50 file-mode and 102 package-mode matches
+without losses or new partial findings (150 and 137 matched respectively).
+Names, division, invalid counts, and deeper or larger literal expressions
+retain their existing paths. The final candidate produced identical outputs
+across the 241 audited cases in both modes; assertion-bearing package entry
+proofs remain independently guarded.
 Independent signature parts and local annotations now use the same
 literal check; a 182-case file-mode audit gained 39 matches without losses
 (137 matched). Recovery of unrelated errors after an invalid parameter remains

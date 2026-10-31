@@ -1517,6 +1517,10 @@ check_type_conventions_depth :: proc(state: ^Check_State, nodes: []syntax.Node, 
 			}
 		}
 	}
+	if node.kind == .Array_Type {
+		check_array_pure_count(state, nodes, id)
+		if state.error != .None {return false}
+	}
 	if node.kind == .Matrix_Type {
 		if !check_matrix_dims(state, nodes, id) {
 			return false

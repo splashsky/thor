@@ -1428,6 +1428,14 @@ same proof and conclusion without assigning a type to its symbol.
 An unused file-scope variable or constant with a bare empty composite
 initializer, optionally parenthesized, also follows this conclusion. Nonempty
 or typed composites and other initializers keep their existing handling.
+For fixed-array lengths containing only decimal literals of at most nine
+digits, grouping, and binary `+`, `-`, or `*`, the type walk evaluates the
+bounded expression through the semantic constant checker. Successful counts
+within semantic array limits are cached by source span for that check run and
+used to construct the array type. Expression depth is limited to eight; other
+shapes, invalid counts, and deferred values retain their existing handling.
+The cache borrows no evaluation scratch or syntax storage, and allocation
+failures report as capacity failures.
 For a file-scope zero-form declaration with such a diagnosed unsupported
 annotation, the declaration concludes without assigning a type to its symbol.
 The same applies to a variable initialized with unshadowed, possibly grouped
