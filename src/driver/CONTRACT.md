@@ -148,6 +148,10 @@ For a single parameter target with extra values, a usable first value retains
 the parameter finding and undergoes ordinary checking while the count finding
 is suppressed; all value expressions still evaluate. A poisoned or gated first
 value retains ordinary count checking.
+For multi-target assignments with either one expanded expression or one
+expression per expanded value, each present usable value checks its target.
+If the first target reports the parameter finding, a count mismatch is
+suppressed and the bound target/value pairs continue ordinary checking.
 For a single direct compound assignment, the parameter finding follows only
 when ordinary compound checking succeeds and the value is usable.
 Each body identifier use resolves a visible `true`, `false`, or `nil` binding before

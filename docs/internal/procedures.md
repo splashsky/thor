@@ -180,6 +180,9 @@ For a single parameter target, suppressing the count mismatch only when its
 first expanded value can report the parameter finding gained 72 matches
 without losses in 312 probes (287 matched), including locals, blank targets,
 bad values, conversion failures, and extra expression findings.
+Generalizing this to unambiguous multi-target/value pairing gained 60 matches
+without losses across the combined 706-case audits (607 matched). Mixed lists
+containing expanded and ordinary values still need separate pairing evidence.
 
 Focused tests cover signature layouts, missing/recovered children, default and
 variadic rules, newline contexts, explicit body/marker roles, independent region

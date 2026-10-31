@@ -3851,14 +3851,13 @@ body_check_assign :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 				walker.deferred = true
 				return
 			}
-			single_extra := target_count == 1 && total > 1
-			paired := (total == target_count && (value_count == target_count || (value_count == 1 && target_count > 1))) || single_extra
-			value_index := i if value_count == target_count else 0
+			paired := i < total && (value_count == total || value_count == 1)
+			value_index := i if value_count == total else 0
 			if assign_op == .None && paired && !entries[i].poisoned && !evaluated[value_index].gated {
 				if mark, marked := state.unaddressable[found]; marked && mark == .Parameter {
 					emitted, report_ok := body_report_parameter_assignment(walker, symbol_type, name, target.span)
 					if !report_ok { return }
-					suppress_count = single_extra && emitted
+					if i == 0 && total != target_count && emitted { suppress_count = true }
 				}
 			}
 			kind, kind_error := semantic.symbol_kind(state.artifact, found)
@@ -3885,8 +3884,13 @@ body_check_assign :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 		declare_values[i] = semantic.Declare_Value{span = entry_spans[i], value = entries[i].operand, spelling = entries[i].spelling, folded = entries[i].folded, name = entries[i].name, poisoned = entries[i].poisoned, is_nil = entries[i].is_nil, invalid_text = invalid_text, addressable = entries[i].addressable}
 	}
 	checked_values := declare_values[:]
-	if suppress_count { checked_values = declare_values[:1] }
-	found, assign_error := semantic.check_assign(state.artifact, targets, checked_values, false, assign_op, op_node.span, node.span, state.description, walker.scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	checked_targets := targets[:]
+	if suppress_count {
+		bound := min(total, target_count)
+		checked_values = declare_values[:bound]
+		checked_targets = targets[:bound]
+	}
+	found, assign_error := semantic.check_assign(state.artifact, checked_targets, checked_values, false, assign_op, op_node.span, node.span, state.description, walker.scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
 	if !body_fold_report(walker, found, assign_error) {
 		return
 	}

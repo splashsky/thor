@@ -46938,6 +46938,42 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Assignment count mismatch"
+    },
+    {
+      "id": "procedure_parameter_missing_value_reject",
+      "category": "parameter_rejection",
+      "path": "cases/procedure_parameter_missing_value_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot assign to 'x' which is a procedure parameter"
+    },
+    {
+      "id": "procedure_parameters_extra_poison_reject",
+      "category": "parameter_rejection",
+      "path": "cases/procedure_parameters_extra_poison_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Assignment count mismatch"
+    },
+    {
+      "id": "procedure_parameters_extra_expanded_reject",
+      "category": "parameter_rejection",
+      "path": "cases/procedure_parameters_extra_expanded_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot assign to 'x' which is a procedure parameter"
+    },
+    {
+      "id": "procedure_local_first_extra_reject",
+      "category": "parameter_rejection",
+      "path": "cases/procedure_local_first_extra_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Assignment count mismatch"
     }
   ]
 }
