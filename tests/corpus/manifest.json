@@ -46624,6 +46624,24 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "is not a type"
+    },
+    {
+      "id": "decl_unknown_type_constant_pointer_imaginary_reject",
+      "category": "type_rejection",
+      "path": "cases/decl_unknown_type_constant_pointer_imaginary_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'1i' is not a type"
+    },
+    {
+      "id": "decl_unknown_type_variable_pointer_imaginary_reject",
+      "category": "type_rejection",
+      "path": "cases/decl_unknown_type_variable_pointer_imaginary_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'1.0j' is not a type"
     }
   ]
 }

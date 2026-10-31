@@ -140,6 +140,8 @@ Float, single-line string, raw-string, and rune tokens gained 256 matches
 without losses in 416 probes (408 matched).
 Increasing the integer and text bound to 128 source bytes gained 224 matches
 without losses in 480 probes (440 matched); longer tokens remain a gap.
+Decoding imaginary pointer operands gained 224 matches without losses in 448
+probes (408 matched); imaginary literals longer than 18 bytes remain a gap.
 
 Focused tests cover signature layouts, missing/recovered children, default and
 variadic rules, newline contexts, explicit body/marker roles, independent region

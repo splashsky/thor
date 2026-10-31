@@ -2171,17 +2171,25 @@ check_invalid_pointer_literal :: proc(state: ^Check_State, root: syntax.Node_ID,
 	text, text_ok := check_node_text(state, literal_node)
 	if !text_ok || len(text) == 0 { return false }
 	if int(literal_node.tokens.start) >= len(state.tokens) { return false }
-	#partial switch state.tokens[int(literal_node.tokens.start)].kind {
+	token := state.tokens[int(literal_node.tokens.start)]
+	#partial switch token.kind {
 	case .Integer, .String, .Raw_String, .Rune:
 		if len(text) > 128 { return false }
-	case .Float:
+	case .Float, .Imaginary:
 		if len(text) > 18 { return false }
 	case: return false
 	}
-	value := check_eval(state, leaf, scratch)
-	if state.error != .None { return true }
-	if !value.ok || value.deferred { state.error = .Artifact_Failure; return true }
-	if value.poisoned { return true }
+	if token.kind == .Imaginary {
+		if u64(token.origin) >= u64(len(state.raw)) { state.error = .Artifact_Failure; return true }
+		decoded, decode_error := literal.decode_number(state.snapshot, state.raw[int(token.origin)], state.digits)
+		if decode_error != .None { state.error = .Artifact_Failure; return true }
+		if decoded.has_errors { return false }
+	} else {
+		value := check_eval(state, leaf, scratch)
+		if state.error != .None { return true }
+		if !value.ok || value.deferred { state.error = .Artifact_Failure; return true }
+		if value.poisoned { return true }
+	}
 	spelling: [2048]u8
 	found: int
 	err: semantic.Error
