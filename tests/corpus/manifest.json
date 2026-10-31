@@ -50310,6 +50310,42 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Undeclared name: missing"
+    },
+    {
+      "id": "nested_proctype_pointer_divisor_reject",
+      "category": "parameter_rejection",
+      "path": "cases/nested_proctype_pointer_divisor_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Division by zero not allowed"
+    },
+    {
+      "id": "nested_parameter_proctype_divisor_reject",
+      "category": "parameter_rejection",
+      "path": "cases/nested_parameter_proctype_divisor_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Division by zero not allowed"
+    },
+    {
+      "id": "field_proctype_pointer_divisor_reject",
+      "category": "parameter_rejection",
+      "path": "cases/field_proctype_pointer_divisor_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Division by zero through '%' not allowed"
+    },
+    {
+      "id": "local_proctype_pointer_divisor_reject",
+      "category": "parameter_rejection",
+      "path": "cases/local_proctype_pointer_divisor_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Division by zero not allowed"
     }
   ]
 }

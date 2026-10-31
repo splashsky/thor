@@ -1426,6 +1426,13 @@ check_type_conventions_depth :: proc(state: ^Check_State, nodes: []syntax.Node, 
 			proc_node, proc_ok := check_at(nodes, parent.parent)
 			owner, owner_ok := check_at(nodes, proc_node.parent)
 			if proc_ok && proc_node.kind == .Procedure_Type && (!owner_ok || owner.kind != .Procedure_Expression) {
+				if generic_read_param(state, nodes, id, &parameter) && parameter.types != 0 && parameter.default == 0 {
+					arena: mem.Dynamic_Arena
+					mem.dynamic_arena_init(&arena, state.allocator, state.allocator)
+					_ = check_pointer_annotation_zero(state, nodes, parameter.types, mem.dynamic_arena_allocator(&arena))
+					mem.dynamic_arena_destroy(&arena)
+					if state.error != .None {return false}
+				}
 				if generic_read_param(state, nodes, id, &parameter) && parameter.default != 0 && parameter.name_count == 1 && !parameter.names[0].poly {
 					inner := signature_bare_type_name(nodes, parameter.types)
 					if generic_type_is_typeid(state, nodes, inner) {

@@ -428,8 +428,11 @@ Divisors formed by subtracting identical decimal literals now follow the same
 path. A 264-case file-mode audit gained 46 matches without losses (187 matched);
 other computed divisors remain outside the check.
 Direct procedure-type aliases now report the same bounded zero divisors in
-file mode. A 253-case audit gained 49 matches without losses (178 matched);
-nested aliases remain unchecked.
+file mode. A 253-case audit gained 49 matches without losses (178 matched).
+The type walk now covers nested procedure-type parameters without defaults;
+a 320-case file-mode audit gained 32 matches without losses or new partial
+diagnostic mismatches (208 matched). Nested defaults remain outside this path;
+pointer-wrapped aliases and struct fields remain guarded in package mode.
 Diagnosed zero-form file declarations now conclude without a type rather than
 being counted as skipped. A 116-case package audit gained 35 matches without
 losses (55 matched); references requiring the invalid type and initialized
