@@ -212,6 +212,7 @@ single_file_prefix_typed_default_type :: proc(file: Package_File, text: string, 
 	tokens := file.tokens
 	if end == start + 1 {
 		word := tokens[start]
+		if word.kind == .Kw_Typeid {return true}
 		return word.kind == .Identifier && word.span.start < word.span.end && word.span.end <= u64(len(text)) && single_file_prefix_builtin_type(text[word.span.start:word.span.end])
 	}
 	if end == start + 2 && tokens[start].kind == .Pointer {return single_file_prefix_token_word(file, text, start + 1, "int")}

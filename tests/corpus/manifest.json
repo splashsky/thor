@@ -49102,6 +49102,33 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "'typeid' cannot be aliased"
+    },
+    {
+      "id": "package_prefix_typeid_default_byptr_reject",
+      "category": "parameter_rejection",
+      "path": "cases/package_prefix_typeid_default_byptr_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "A type parameter may not have a default value"
+    },
+    {
+      "id": "package_prefix_typeid_default_capture_reject",
+      "category": "parameter_rejection",
+      "path": "cases/package_prefix_typeid_default_capture_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "A type parameter may not have a default value"
+    },
+    {
+      "id": "package_prefix_typeid_default_any_int_reject",
+      "category": "parameter_rejection",
+      "path": "cases/package_prefix_typeid_default_any_int_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "A type parameter may not have a default value"
     }
   ]
 }
