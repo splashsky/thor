@@ -216,6 +216,10 @@ without losses in 390 probes (357 matched), including grouped forms and
 pointer, slice, invalid-index, and invalid-value controls.
 Handling count mismatches for direct array parameter indices gained 69 matches
 without losses in 275 probes, matching all cases in that audit.
+Retaining assignment checks when a failed index still has an element type
+gained 81 matches without losses in 320 probes (185 matched), including bound
+errors, bad values, count mismatches, and pointer/slice controls. Missing
+index names and conversion wording retain separate recovery gaps.
 
 Focused tests cover signature layouts, missing/recovered children, default and
 variadic rules, newline contexts, explicit body/marker roles, independent region

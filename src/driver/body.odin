@@ -3875,7 +3875,14 @@ body_check_assign :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 			continue
 		}
 		place := check_eval(state, target_kids[i], walker.scratch)
-		if !body_fold_value(walker, place) {
+		index_spelling: string
+		if place.ok && !place.deferred && place.poisoned && place.operand.type != 0 {
+			index_spelling = body_direct_parameter_array_index(walker, active, target_kids[i])
+			if state.error != .None { return }
+		}
+		if len(index_spelling) > 0 {
+			walker.reported = true
+		} else if !body_fold_value(walker, place) {
 			return
 		}
 		spelling, spelling_ok := check_node_text(state, target)
@@ -3893,7 +3900,7 @@ body_check_assign :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 		}
 		mutable := place.operand.constant == 0
 		if mutable {
-			index_spelling := body_direct_parameter_array_index(walker, active, target_kids[i])
+			if len(index_spelling) == 0 { index_spelling = body_direct_parameter_array_index(walker, active, target_kids[i]) }
 			if len(index_spelling) > 0 {
 				mutable = false
 				spelling = index_spelling

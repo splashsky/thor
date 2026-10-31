@@ -164,7 +164,7 @@ Unparenthesized chains of direct struct fields follow the same rules when
 every intermediate field belongs directly to its struct and none crosses a
 pointer. Their diagnostic spelling omits trivia and uses the root parameter
 in the suggestion. Other chains retain their ordinary checking paths.
-An in-bounds direct literal or identifier index of a fixed-array parameter,
+An evaluated direct literal or identifier index of a fixed-array parameter,
 including up to 32 enclosing groups or unary `+`, `-`, and `~` operators, is
 an immutable assignment target.
 Parentheses and operators are retained in its diagnostic spelling.
@@ -173,6 +173,8 @@ source span remains unchanged and allocation failure aborts checking.
 Slice and pointer indexing follow ordinary mutable-place checking.
 When a usable first value is assigned to such an indexed target, a count
 mismatch is suppressed and bound pairs still undergo ordinary checking.
+If index checking reports an error but retains the element type, the target
+and paired values still check while the index finding is preserved.
 For a single direct compound assignment, the parameter finding follows only
 when ordinary compound checking succeeds and the value is usable.
 Each body identifier use resolves a visible `true`, `false`, or `nil` binding before
