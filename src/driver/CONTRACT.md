@@ -273,7 +273,8 @@ For a file-scope procedure-type declaration, the first absent or non-type
 signature name reports at its type-use span, as does the first such name in
 each independently resolvable parameter. A named dependency still awaiting
 resolution defers; a recursive reference to the declaration keeps its existing
-path, as does the implicit context name.
+path. For the implicit context name, the enclosing procedure type's convention
+chooses the context-specific finding.
 A resolved value used as a file or local declaration annotation reports the
 same finding at the type name. A file initializer with an unresolved annotation
 still evaluates without a conversion goal, retaining independent

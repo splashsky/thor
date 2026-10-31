@@ -49279,6 +49279,42 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Undeclared name: Missing"
+    },
+    {
+      "id": "proctype_context_parameter_reject",
+      "category": "parameter_rejection",
+      "path": "cases/proctype_context_parameter_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'context' is not a type"
+    },
+    {
+      "id": "proctype_context_c_convention_reject",
+      "category": "parameter_rejection",
+      "path": "cases/proctype_context_c_convention_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'context' has not been defined within this scope"
+    },
+    {
+      "id": "proctype_context_result_reject",
+      "category": "parameter_rejection",
+      "path": "cases/proctype_context_result_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'context' is not a type"
+    },
+    {
+      "id": "proctype_context_and_missing_reject",
+      "category": "parameter_rejection",
+      "path": "cases/proctype_context_and_missing_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'context' is not a type"
     }
   ]
 }

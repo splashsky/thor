@@ -367,8 +367,11 @@ File-scope procedure-type aliases now report the first unresolved or non-type
 signature name, preserving forward and recursive references. The 256-case
 file-mode audit gained 91 matches without losses (225 matched). Independently
 resolvable parameter types now retain their first missing-name findings; a
-384-case audit gained 20 matches without losses (286 matched). Nested aliases,
-multiple missing names inside one type, and `context` retain separate gaps.
+384-case audit gained 20 matches without losses (286 matched). Context names in
+procedure-type signatures now use the enclosing convention's finding; a
+427-case audit gained 113 matches without losses (396 matched). Nested aliases,
+multiple missing names inside one type, and defaults on invalid types retain
+separate gaps.
 Grouped unary scalar default findings now use the inner expression, gaining
 14 matches without losses across 581 probes (403 matched). Unary spellings
 containing trivia and grouped binary or runtime expressions still differ from

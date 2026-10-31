@@ -4066,19 +4066,23 @@ check_type_alias :: proc(state: ^Check_State, index: int, root: syntax.Node_ID, 
 	if resolve_error == .Undeclared_Name && check_defer_name(state, state.decls[index].name, resolved.missing_name) {
 		return true, .Deferred
 	}
-	if resolve_error == .Undeclared_Name && resolved.missing_name != state.decls[index].name && resolved.missing_name != "context" {
+	if resolve_error == .Undeclared_Name && resolved.missing_name != state.decls[index].name {
 		root_node, root_ok := check_at(state.active, root)
 		if root_ok && root_node.kind == .Procedure_Type {
-			if !check_proc_report_undeclared(state, state.scope, resolved.missing_name, resolved.missing_span) {return true, .Skipped}
+			if resolved.missing_name == "context" {
+				if !recovery_report_missing(state, state.active, root, resolved) {return true, .Skipped}
+			} else if !check_proc_report_undeclared(state, state.scope, resolved.missing_name, resolved.missing_span) {return true, .Skipped}
 			info: Sig_Info
 			if generic_read_signature(state, state.active, root, &info) {
 				for i in 0..<info.param_count {
 					if info.params[i].types == 0 {continue}
 					part, part_error := resolve_type(state.artifact, state.scope, state.snapshot, state.active, info.params[i].types, state.description, scratch, &state.matrix_dims)
 					if part_error == .Artifact_Failure {state.error = .Artifact_Failure; return true, .Skipped}
-					if part_error != .Undeclared_Name || part.missing_name == state.decls[index].name || part.missing_name == "context" {continue}
+					if part_error != .Undeclared_Name || part.missing_name == state.decls[index].name {continue}
 					if check_defer_name(state, state.decls[index].name, part.missing_name) {return true, .Deferred}
-					if !check_proc_report_undeclared(state, state.scope, part.missing_name, part.missing_span) {return true, .Skipped}
+					if part.missing_name == "context" {
+						if !recovery_report_missing(state, state.active, root, part) {return true, .Skipped}
+					} else if !check_proc_report_undeclared(state, state.scope, part.missing_name, part.missing_span) {return true, .Skipped}
 				}
 			}
 			return true, .Checked
