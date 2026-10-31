@@ -114,14 +114,23 @@ single_file_prefix_signature_proven :: proc(file: Package_File, text: string, en
 			continue
 		}
 		procedures += 1
-		if procedures != 1 || start + 8 > end {return false}
-		if tokens[start + 1].kind != .Open_Paren || tokens[start + 2].kind != .Hash || tokens[start + 3].kind != .Identifier || tokens[start + 4].kind != .Identifier || tokens[start + 5].kind != .Colon {return false}
-		prefix, param := tokens[start + 3].span, tokens[start + 4].span
-		if prefix.start > prefix.end || prefix.end > u64(len(text)) || param.start > param.end || param.end > u64(len(text)) {return false}
-		directive, param_name := text[prefix.start:prefix.end], text[param.start:param.end]
+		if procedures != 1 || start + 6 > end {return false}
+		if tokens[start + 1].kind != .Open_Paren || tokens[start + 2].kind != .Hash || tokens[start + 3].kind != .Identifier {return false}
+		prefix := tokens[start + 3].span
+		if prefix.start > prefix.end || prefix.end > u64(len(text)) {return false}
+		directive := text[prefix.start:prefix.end]
 		if directive != "no_alias" && directive != "by_ptr" && directive != "no_capture" && directive != "any_int" {return false}
-		if single_file_prefix_reserved_name(param_name) || len(param_name) > 64 {return false}
-		if !single_file_prefix_parameter_type(file, text, word, start + 6, end) {return false}
+		type_start := start + 4
+		if tokens[type_start].kind == .Identifier && tokens[type_start + 1].kind == .Colon {
+			param := tokens[type_start].span
+			if param.start > param.end || param.end > u64(len(text)) {return false}
+			param_name := text[param.start:param.end]
+			if single_file_prefix_reserved_name(param_name) || len(param_name) > 64 {return false}
+			type_start += 2
+		} else if tokens[end - 1].kind != .Close_Paren {
+			return false
+		}
+		if !single_file_prefix_parameter_type(file, text, word, type_start, end) {return false}
 		span := value.span
 		if span.start > span.end || span.end > u64(len(text)) {return false}
 		for b in int(span.start)..<int(span.end) {

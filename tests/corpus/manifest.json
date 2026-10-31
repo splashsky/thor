@@ -48083,6 +48083,40 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "'#by_ptr' can only be applied to non-pointer-like parameters"
+    },
+    {
+      "id": "package_prefix_unnamed_type_reject",
+      "category": "parameter_rejection",
+      "path": "cases/package_prefix_unnamed_type_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'#no_alias' can only be applied to pointer-like type parameters"
+    },
+    {
+      "id": "package_prefix_unnamed_pointer_clean",
+      "category": "parameter_acceptance",
+      "path": "cases/package_prefix_unnamed_pointer_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-json-errors"]
+    },
+    {
+      "id": "package_prefix_unnamed_integer_clean",
+      "category": "parameter_acceptance",
+      "path": "cases/package_prefix_unnamed_integer_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-json-errors"]
+    },
+    {
+      "id": "package_prefix_unnamed_byptr_reject",
+      "category": "parameter_rejection",
+      "path": "cases/package_prefix_unnamed_byptr_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'#by_ptr' can only be applied to non-pointer-like parameters"
     }
   ]
 }

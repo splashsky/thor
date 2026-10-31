@@ -201,6 +201,13 @@ single_file_package_proof_parameter_prefix :: proc(t: ^testing.T) {
 	cases := [?]struct {text: string, proven: bool}{
 		{"package main\nf :: proc(#no_alias p: int) {}\nmain :: proc() {}\n", true},
 		{"package main\nT :: proc(#no_alias p: int)\nmain :: proc() {}\n", true},
+		{"package main\nT :: proc(#no_alias int)\nmain :: proc() {}\n", true},
+		{"package main\nT :: proc(#by_ptr ^int)\nmain :: proc() {}\n", true},
+		{"package main\nT :: proc(#no_alias ^int)\nmain :: proc() {}\n", true},
+		{"package main\nf :: proc(#no_alias int) {}\nmain :: proc() {}\n", false},
+		{"package main\nT :: proc(#no_alias Missing)\nmain :: proc() {}\n", false},
+		{"package main\nT :: proc(#any_int T)\nmain :: proc() {}\n", false},
+		{"package main\nT :: proc(#no_alias int, bool)\nmain :: proc() {}\n", false},
 		{"package main\nT :: proc(#by_ptr p: ^int)\nmain :: proc() {}\n", true},
 		{"package main\nT :: proc(#no_alias p: ^int)\nmain :: proc() {}\n", true},
 		{"package main\nP :: ^int\nT :: proc(#no_alias p: P)\nmain :: proc() {}\n", true},

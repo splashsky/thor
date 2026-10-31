@@ -68,8 +68,9 @@ definitions are accepted under the driver's constrained proof and may be named
 as parameter types. Its separate self-name proof admits a restricted procedure
 name directly or under the documented pointer, slice, and array forms. Name, declaration, and spelling restrictions are
 specified by the driver package proof; semantic checking remains required.
-The procedure can instead be a bodyless procedure type with the same signature
-restrictions, excluding references to its own declaration name.
+The procedure can instead be a bodyless procedure type with a single named or
+unnamed parameter and the same type restrictions, excluding references to its
+own declaration name.
 A failed proof, missing build
   suffix, multiple files, or a skipped semantic declaration fails as a
   tool failure rather than authorizing success.
