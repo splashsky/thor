@@ -1389,6 +1389,9 @@ Runtime dereference defaults report at the outermost dereference operator,
 using the innermost ungrouped dereference expression as the spelling.
 Constant division and remainder failures use the divisor expression's complete
 source span, including grouping; remainder uses its operator-specific wording.
+For constant declarations, a leading zero-divisor failure also retains the
+invalid-declaration finding. Bounded operator spelling is normalized for that
+finding; an earlier independently poisoned operand suppresses the follow-on.
 The driver checks addressability in the parameter scope and passes it only
 for bare non-parameter names, enabling address suggestions without treating
 parameters or constants as addressable.

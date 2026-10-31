@@ -1317,6 +1317,8 @@ caller-supplied scratch allocator for temporary conversion work.
 For `check_binary_wide`, constant division and remainder by zero report at the
 supplied right-operand span, with remainder-specific wording; `check_binary`
 uses its single supplied span for both operands and the operator.
+`reported_zero_divisor` recognizes those semantic findings in a caller-supplied
+diagnostic batch. It borrows the batch only for the call and allocates nothing.
 
 Indexing a distinct fixed-array value follows distinct and alias bindings to
 the array shape for element types and bounds, while retaining the operand's

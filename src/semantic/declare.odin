@@ -958,7 +958,7 @@ check_compound_value :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Typ
 			if op == .Quo {
 				emit_division_by_zero(state, value.span, false)
 			} else {
-				append_message(state, diagnostic.Message{"SEM009", .Error, value.span, "Division by zero through '%' not allowed", nil, nil, "Use a nonzero divisor."})
+				append_message(state, diagnostic.Message{"SEM009", .Error, value.span, REMAINDER_BY_ZERO_TEXT, nil, nil, "Use a nonzero divisor."})
 			}
 			return .None
 		}

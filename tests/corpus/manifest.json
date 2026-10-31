@@ -49815,6 +49815,69 @@
       "mode": "check",
       "compile_exit": 0,
       "flags": ["-json-errors"]
+    },
+    {
+      "id": "file_constant_divisor_zero_reject",
+      "category": "expression_rejection",
+      "path": "cases/file_constant_divisor_zero_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid declaration value '1 / 0'"
+    },
+    {
+      "id": "file_constant_divisor_grouped_reject",
+      "category": "expression_rejection",
+      "path": "cases/file_constant_divisor_grouped_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid declaration value '1 / (1 - 1)'"
+    },
+    {
+      "id": "file_constant_remainder_zero_reject",
+      "category": "expression_rejection",
+      "path": "cases/file_constant_remainder_zero_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid declaration value '1 % 0'"
+    },
+    {
+      "id": "file_constant_divisor_sibling_reject",
+      "category": "expression_rejection",
+      "path": "cases/file_constant_divisor_sibling_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Undeclared name: missing"
+    },
+    {
+      "id": "file_constant_divisor_leading_reject",
+      "category": "expression_rejection",
+      "path": "cases/file_constant_divisor_leading_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid declaration value '(1 / 0) + missing'"
+    },
+    {
+      "id": "local_constant_divisor_zero_reject",
+      "category": "expression_rejection",
+      "path": "cases/local_constant_divisor_zero_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid declaration value '1 / 0'"
+    },
+    {
+      "id": "file_variable_divisor_zero_reject",
+      "category": "expression_rejection",
+      "path": "cases/file_variable_divisor_zero_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Division by zero not allowed"
     }
   ]
 }

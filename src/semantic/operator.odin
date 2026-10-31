@@ -5821,9 +5821,23 @@ emit_bit_set_operator :: proc(state: ^name_check_state, span: source.Span, op: B
 }
 
 @(private="package")
+DIVISION_BY_ZERO_TEXT :: "Division by zero not allowed"
+@(private="package")
+REMAINDER_BY_ZERO_TEXT :: "Division by zero through '%' not allowed"
+
+// Identifies division or remainder by zero in a semantic diagnostic batch.
+@(require_results)
+reported_zero_divisor :: proc(messages: []diagnostic.Message) -> bool {
+	for message in messages {
+		if message.code == "SEM009" && (message.message == DIVISION_BY_ZERO_TEXT || message.message == REMAINDER_BY_ZERO_TEXT) {return true}
+	}
+	return false
+}
+
+@(private="package")
 emit_division_by_zero :: proc(state: ^name_check_state, span: source.Span, remainder: bool) {
-	text := "Division by zero not allowed"
-	if remainder {text = "Division by zero through '%' not allowed"}
+	text := DIVISION_BY_ZERO_TEXT
+	if remainder {text = REMAINDER_BY_ZERO_TEXT}
 	message, message_ok := compose_message(state, text, "", "")
 	if !message_ok {
 		state.exhausted = true

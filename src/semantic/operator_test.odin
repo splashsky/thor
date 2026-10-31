@@ -238,11 +238,16 @@ operators_reject_division_by_zero :: proc(t: ^testing.T) {
 	testing.expect_value(t, rem_found, 1)
 	testing.expect_value(t, rem_diagnostics.messages[0].primary, divisor)
 	testing.expect_value(t, rem_diagnostics.messages[0].message, "Division by zero through '%' not allowed")
+	testing.expect(t, reported_zero_divisor(rem_diagnostics.messages[:rem_found]))
 	wide_diagnostics: operator_case
 	_, wide_found, wide_error := check_binary_wide(artifact, .Quo, one, zero, boolean, {}, {}, {}, divisor, "1", "0", operator_description(), scratch, wide_diagnostics.messages[:], wide_diagnostics.labels[:], wide_diagnostics.text[:])
 	testing.expect_value(t, wide_error, Error.None)
 	testing.expect_value(t, wide_found, 1)
 	testing.expect_value(t, wide_diagnostics.messages[0].primary, divisor)
+	testing.expect(t, reported_zero_divisor(wide_diagnostics.messages[:wide_found]))
+	testing.expect(t, !reported_zero_divisor(nil))
+	unrelated := [?]diagnostic.Message{{code = "SEM009", message = "Different operator error"}}
+	testing.expect(t, !reported_zero_divisor(unrelated[:]))
 }
 
 @(test)
