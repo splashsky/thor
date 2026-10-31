@@ -61,6 +61,9 @@ A subsequent result-shadowing correction matched all 112, improving the
 remaining 21 cases without lost matches.
 A 96-case dynamic-array audit improved by 48 matches with no lost matches,
 matching all 96 combinations tested.
+A further 120-case audit of unprefixed and other prefixed dynamic-array
+parameters improved by 48 matches with no lost matches (96 total); unresolved
+non-self element names still need recovery in some of those cases.
 
 Focused tests cover signature layouts, missing/recovered children, default and
 variadic rules, newline contexts, explicit body/marker roles, independent region

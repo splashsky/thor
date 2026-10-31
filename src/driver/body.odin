@@ -1961,12 +1961,12 @@ body_declare_param :: proc(walker: ^Body_Walker, nodes: []syntax.Node, id: synta
 			walker.result_name_count += 1
 		}
 	}
-	if var.any_int {
+	if mark == .Parameter {
 		type_node, type_node_ok := check_at(nodes, var.types)
 		if type_node_ok && type_node.kind == .Dynamic_Array_Type {
 			missing, found := recovery_find_missing(state, nodes, var.types, 0)
 			if state.error != .None { return false }
-			if found && check_defer_name(state, walker.procedure_name, missing.missing_name) {
+			if var.any_int && found && check_defer_name(state, walker.procedure_name, missing.missing_name) {
 				walker.deferred = true
 				return false
 			}
@@ -1976,7 +1976,9 @@ body_declare_param :: proc(walker: ^Body_Walker, nodes: []syntax.Node, id: synta
 					list, list_ok := check_at(nodes, item.parent)
 					if list_ok && list.kind == .Parameter_List {
 						check_type_conventions(state, nodes, id)
-						if !check_any_int_unresolved(state, var, nodes, list.parent, missing) { return false }
+						if var.any_int {
+							if !check_any_int_unresolved(state, var, nodes, list.parent, missing) { return false }
+						} else if !check_proc_report_signature_type(state, walker.scope, walker.procedure_name, missing.missing_name, missing.missing_span) { return false }
 					}
 				}
 			}
