@@ -20,6 +20,7 @@ Or_Operand_Status :: enum {
 	Reported,
 	Invalid_Optional,
 	Untyped_Boolean,
+	Single_Value,
 	Deferred,
 	Poisoned,
 	Invalid_Nil,
@@ -161,15 +162,7 @@ check_or_operand :: proc(state: ^Check_State, operand: syntax.Node_ID, op: strin
 				if info, info_error := semantic.type_info(state.artifact, canonical); info_error == .None {
 					#partial switch info.kind {
 					case .Boolean, .Pointer, .Multi_Pointer:
-						got, got_ok := semantic.render_member_type(state.artifact, value.operand.type, state.description, scratch)
-						if !got_ok || len(got) == 0 {
-							return 0, 0, .Failed
-						}
-						found, novalue_error := semantic.check_or_no_value(node.span, got, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
-						if !check_reported(state, found, novalue_error) {
-							return 0, 0, .Failed
-						}
-						return 0, 0, .Reported
+						return value.operand.type, 0, .Single_Value
 					}
 				} else {
 					state.error = .Artifact_Failure
@@ -263,7 +256,7 @@ check_or_status_value :: proc(state: ^Check_State, status: Or_Operand_Status, sp
 		return Check_Value{spelling = spelling, poisoned = true, invalid_nil_operand = true, ok = true}, true
 	case .Invalid_Cast:
 		return Check_Value{spelling = spelling, poisoned = true, invalid_cast_type = true, ok = true}, true
-	case .Ok, .Untyped_Boolean, .Failed:
+	case .Ok, .Untyped_Boolean, .Single_Value, .Failed:
 		return {}, false
 	}
 	return {}, false
@@ -284,18 +277,18 @@ check_or_else :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node_ID
 		return {ok = false}
 	}
 	if status != .Ok {
-		if status == .Invalid_Optional || status == .Untyped_Boolean {
+		if status == .Invalid_Optional || status == .Untyped_Boolean || status == .Single_Value {
 			before := state.msg_used
 			fallback_node, fallback_ok := check_at(state.active, fallback)
 			if !fallback_ok {return {ok = false}}
 			selector, selector_ok := check_uncontextualized_selector(state, fallback)
 			if !selector_ok {return {ok = false}}
 			if selector {
-				return Check_Value{spelling = spelling, poisoned = true, invalid_or_fallback = status == .Untyped_Boolean, leading_value_failure = status == .Invalid_Optional, leading_value_start = node.span.start, ok = true}
+				return Check_Value{spelling = spelling, poisoned = true, invalid_or_fallback = status != .Invalid_Optional, leading_value_failure = status == .Invalid_Optional, leading_value_start = node.span.start, ok = true}
 			}
 			fallback_value := check_eval(state, fallback, scratch)
 			if !fallback_value.ok || state.error != .None {return {ok = false}}
-			if status == .Untyped_Boolean && fallback_value.deferred {return Check_Value{spelling = spelling, deferred = true, ok = true}}
+			if status != .Invalid_Optional && fallback_value.deferred {return Check_Value{spelling = spelling, deferred = true, ok = true}}
 			if !fallback_value.deferred && !fallback_value.poisoned && !fallback_value.gated {
 				if fallback_value.call_proc != 0 {
 					count, count_ok := check_call_result_count(state, fallback_value.call_proc)
@@ -307,12 +300,20 @@ check_or_else :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node_ID
 					if !message_ok || !check_report(state, fallback_node.span, "SEM010", message) {return {ok = false}}
 				}
 			}
-			if status == .Untyped_Boolean {
+			if status == .Untyped_Boolean || status == .Single_Value {
 				if state.msg_used != before || fallback_value.poisoned || fallback_value.gated {
 					return Check_Value{spelling = spelling, poisoned = true, invalid_or_fallback = true, ok = true}
 				}
 				operand_node, operand_ok := check_at(state.active, operand)
-				if !operand_ok || !check_report(state, operand_node.span, "SEM034", "'or_else' does not return a value, value is of type untyped bool") {return {ok = false}}
+				if !operand_ok {return {ok = false}}
+				got := "untyped bool"
+				if status == .Single_Value {
+					got_ok: bool
+					got, got_ok = semantic.render_member_type(state.artifact, first, state.description, scratch)
+					if !got_ok || len(got) == 0 {return {ok = false}}
+				}
+				found, no_value_error := semantic.check_or_no_value(operand_node.span, got, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+				if !check_reported(state, found, no_value_error) {return {ok = false}}
 				return Check_Value{spelling = spelling, poisoned = true, leading_value_failure = true, leading_value_start = node.span.start, ok = true}
 			}
 		}

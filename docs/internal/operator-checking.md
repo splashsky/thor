@@ -86,9 +86,9 @@ remain guarded. Binary formatting and nonliteral message diagnostics also need
 further reference-backed handling.
 
 For `or_else` with a single boolean or pointer operand, the reference checks
-the fallback before emitting the no-value finding. Untyped literal booleans now
-follow this order in value positions and preserve invalid constant declarations.
-Typed boolean and pointer operands need the same ordering. Folded comparisons and statement positions need
+the fallback before emitting the no-value finding. Untyped literal booleans and
+typed boolean/pointer values follow this order in value positions and preserve
+invalid constant declarations. Folded comparisons and statement positions need
 separate handling; chained uses of a failed boolean fallback also need the
 reference's invalid-type diagnostics.
 
