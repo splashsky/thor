@@ -1733,6 +1733,9 @@ recovery_type_append :: proc(state: ^Check_State, nodes: []syntax.Node, id: synt
 	}
 	if missing.start < node.span.start || missing.end > node.span.end {
 		resolved, err := resolve_type(state.artifact, state.scope, state.snapshot, nodes, id, state.description, scratch, &state.matrix_dims)
+		if err == .Unsupported_Shape && node.kind == .Dynamic_Array_Type && missing.start <= node.span.start && missing.end >= node.span.end {
+			return recovery_type_append(state, nodes, id, node.span, out, used, scratch, extra, allow_more, depth + 1)
+		}
 		if err == .Undeclared_Name && allow_more {
 			eligible := false
 			#partial switch node.kind {

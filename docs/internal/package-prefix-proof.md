@@ -45,4 +45,7 @@ their element is already independently resolved. Forward-declared element
 types can still miss that diagnostic, and dynamic arrays remain guarded in
 package mode until the remaining checking obligations are proven.
 An 80-case single-file audit across prefix combinations and element shapes
-matched 76 cases; the four remaining mismatches use nested dynamic arrays.
+matched 76 cases; the four remaining mismatches used nested dynamic arrays.
+Those nested dynamic-array shapes now render recursively when their leaf type
+is independently resolved. A 72-case nested audit matched the reference across
+prefix combinations, supported and missing element shapes, and distinct aliases.
