@@ -49405,6 +49405,42 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Undeclared name: p"
+    },
+    {
+      "id": "proctype_invalid_default_param_int_reject",
+      "category": "parameter_rejection",
+      "path": "cases/proctype_invalid_default_param_int_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot assign value 'q' of type 'int' to 'invalid type' in parameter value"
+    },
+    {
+      "id": "proctype_invalid_default_param_pointer_reject",
+      "category": "parameter_rejection",
+      "path": "cases/proctype_invalid_default_param_pointer_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot assign value 'q' of type '^int' to 'invalid type' in parameter value"
+    },
+    {
+      "id": "proctype_invalid_default_param_grouped_reject",
+      "category": "parameter_rejection",
+      "path": "cases/proctype_invalid_default_param_grouped_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot assign value 'q' of type 'bool' to 'invalid type' in parameter value"
+    },
+    {
+      "id": "proctype_invalid_default_param_shadow_reject",
+      "category": "parameter_rejection",
+      "path": "cases/proctype_invalid_default_param_shadow_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot assign value 'q' of type 'int' to 'invalid type' in parameter value"
     }
   ]
 }

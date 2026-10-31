@@ -279,9 +279,10 @@ For a parameter whose entire type is an unresolved bare name, directly written
 nil, boolean, or decimal integer defaults are evaluated in file scope and, when
 valid, report their assignment to the invalid type at the ungrouped value span.
 Pointer and other composite type failures do not use that invalid-type rule.
-Other bare default names follow the same path unless they name an earlier
-parameter or `context`; an absent name reports its own use error, and a type
-value reports the ambiguous-expression finding instead of an assignment.
+Other bare default names follow the same path unless they name `context`; an
+earlier parameter with a resolved type supplies a typed runtime operand, while
+an unresolved earlier parameter keeps its existing path. An absent name reports
+its own use error, and a type value reports the ambiguous-expression finding.
 A resolved value used as a file or local declaration annotation reports the
 same finding at the type name. A file initializer with an unresolved annotation
 still evaluates without a conversion goal, retaining independent

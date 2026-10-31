@@ -4153,10 +4153,21 @@ check_invalid_proctype_default :: proc(state: ^Check_State, parameters: []Sig_Pa
 	if !default_ok {return false}
 	spelling, spelling_ok := check_node_text(state, default_node)
 	if !spelling_ok || len(spelling) == 0 {return false}
+	previous_type: semantic.Type_ID
+	previous_parameter := false
 	if default_node.kind == .Identifier_Expression {
 		if spelling == "context" {return false}
 		for other in parameters[:index] {
-			for i in 0..<other.name_count {if other.names[i].text == spelling {return false}}
+			for i in 0..<other.name_count {
+				if other.names[i].text != spelling {continue}
+				previous_parameter = true
+				if other.types == 0 {return false}
+				resolved, resolve_error := resolve_type(state.artifact, state.scope, state.snapshot, state.active, other.types, state.description, scratch, &state.matrix_dims)
+				if resolve_error == .Artifact_Failure {state.error = .Artifact_Failure; return false}
+				if resolve_error == .Undeclared_Name && check_defer_name(state, "", resolved.missing_name) {return true}
+				if resolve_error != .None || resolved.spec != 0 || resolved.pattern == 0 {return false}
+				previous_type = resolved.pattern
+			}
 		}
 	} else if default_node.kind == .Literal_Expression {
 		for i in 0..<len(spelling) {if spelling[i] < '0' || spelling[i] > '9' {return false}}
@@ -4165,7 +4176,12 @@ check_invalid_proctype_default :: proc(state: ^Check_State, parameters: []Sig_Pa
 		message := state.messages[i]
 		if message.code == "SEM025" && message.primary == default_node.span {return false}
 	}
-	value := check_eval(state, default_id, scratch)
+	value: Check_Value
+	if previous_parameter {
+		value = Check_Value{operand = {type = previous_type}, ok = true}
+	} else {
+		value = check_eval(state, default_id, scratch)
+	}
 	if value.deferred {return true}
 	if state.error != .None || !value.ok || value.poisoned {return false}
 	if value.is_type {
