@@ -159,6 +159,7 @@ single_file_assertion_body_proven :: proc(file: Package_File, text: string, star
 	if single_file_local_boolean_assertion_proven(file, text, start, end) {return true}
 	if single_file_local_runtime_assertion_proven(file, text, start, end) {return true}
 	if single_file_assertion_initializer_proven(file, text, start, end) {return true}
+	if single_file_assertion_value_proven(file, text, start, end) {return true}
 	at := start + 4
 	count := 0
 	for at < end - 1 {
@@ -224,6 +225,24 @@ single_file_assertion_body_proven :: proc(file: Package_File, text: string, star
 		if at < end - 1 && tokens[at].kind != .Semicolon {return false}
 	}
 	return count > 0
+}
+
+// A bare assertion directive in a single blank assignment has no package
+// dependencies and is checked as a value by the normal body walker.
+@(private="package", require_results)
+single_file_assertion_value_proven :: proc(file: Package_File, text: string, start, end: int) -> bool {
+	for i in 0..<len(text) {
+		if text[i] >= 0x7f {return false}
+	}
+	tokens := file.tokens
+	at := start + 4
+	if at + 4 > end - 1 || tokens[at].kind != .Identifier || tokens[at + 1].kind != .Assign || tokens[at + 2].kind != .Hash || tokens[at + 3].kind != .Identifier {return false}
+	blank, directive := tokens[at].span, tokens[at + 3].span
+	if blank.start > blank.end || blank.end > u64(len(text)) || directive.start > directive.end || directive.end > u64(len(text)) {return false}
+	if text[blank.start:blank.end] != "_" || text[directive.start:directive.end] != "assert" {return false}
+	at += 4
+	for at < end - 1 && tokens[at].kind == .Semicolon {at += 1}
+	return at == end - 1
 }
 
 // One integer initializer cannot accept the boolean result of a successful

@@ -844,6 +844,9 @@ single printable-ASCII string or raw-string token of at most 1024 bytes with no
 backslashes, and the local name has the same restrictions as the runtime
 assertion proof. No other statements are accepted; the proof allocates nothing.
 
+A single blank assignment of the bare `#assert` directive is also proven for
+ASCII-only source, with optional trailing semicolons and no other statements.
+
 A separate ASCII-only proof accepts exactly two file declarations: an empty
 ordinary `main :: proc() {}` and one single-name constant procedure literal
 with an empty body and one named parameter. The parameter name is at most 64 bytes
