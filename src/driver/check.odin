@@ -4106,6 +4106,9 @@ check_one :: proc(state: ^Check_State, index: int) -> Check_Step {
 								found, err := semantic.check_constant_type_value(rendered, node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
 								if !check_reported(state, found, err) { return .Skipped }
 							}
+						} else if value.invalid_text == "^invalid type" {
+							found, err := semantic.check_constant_type_value(value.invalid_text, node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+							if !check_reported(state, found, err) { return .Skipped }
 						}
 					}
 				}

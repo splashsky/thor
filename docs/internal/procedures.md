@@ -109,7 +109,9 @@ cases, gaining 128 without losses.
 Multiline JSON positions matched the reference in 180/180 probes after the
 renderer changed its end-column calculation; none of those probes matched before.
 An invalid-annotation pointer initializer audit matched 72/240 cases, gaining
-72 matches without losses. Unresolved and nested pointer operands remain gaps.
+72 matches without losses. Invalid pointer-type follow-on findings gained 24
+more matches without losses, for 96/240 overall. Value-used-as-type, failed
+alias, and nested pointer operands remain gaps.
 
 Focused tests cover signature layouts, missing/recovered children, default and
 variadic rules, newline contexts, explicit body/marker roles, independent region
