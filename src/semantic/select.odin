@@ -821,6 +821,16 @@ check_index_value :: proc(artifact: Artifact, indexed: Index_Target, side: Side,
 // policy; only negativity answers it.
 @(private="package", require_results)
 check_bound_value :: proc(side: Side, span: source.Span, spelling: string, description: target.Description, scratch: mem.Allocator, check_bounds: bool, state: ^name_check_state) -> (string, bool) {
+	if side.class == .Untyped_Bool || side.boolean_result {
+		message, message_ok := compose_convert(state, spelling, "int", "untyped bool")
+		if !message_ok { state.exhausted = true; return "", false }
+		if side.has_text && side.text == "false" {
+			message, message_ok = compose_message(state, message, " - Did you want '{}'?", "")
+			if !message_ok { state.exhausted = true; return "", false }
+		}
+		append_message(state, diagnostic.Message{"SEM012", .Error, span, message, nil, nil, "Use an integer index."})
+		return "", false
+	}
 	switch side.class {
 	case .Untyped_Int:
 		if !side.has_text {

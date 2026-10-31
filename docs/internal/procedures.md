@@ -223,6 +223,8 @@ index names and conversion wording retain separate recovery gaps.
 Recovering the element type from the direct array parameter after a poisoned
 index gained 54 matches without losses in 280 probes (172 matched), including
 missing names, grouped indices, pointer/slice controls, and bad values.
+Untyped boolean indices and slice bounds gained 58 matches without losses in
+120 probes (94 matched), including false suggestions and runtime comparisons.
 
 Focused tests cover signature layouts, missing/recovered children, default and
 variadic rules, newline contexts, explicit body/marker roles, independent region

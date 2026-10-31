@@ -528,6 +528,9 @@ limits; they report each failing bound, check constant order, and
 fold constant strings in range, with limit and order findings
 likewise answering the bounds policy. Selection and indexing borrow
 operands for the call and retain nothing.
+Untyped booleans and flexible boolean-result indices and slice bounds report
+the untyped conversion to `int`; a constant false value includes the
+empty-literal suggestion. Typed booleans retain the non-integer finding.
 
 Casts convert values into a resolved target type with constant
 representability enforced: integers check range, floats round once

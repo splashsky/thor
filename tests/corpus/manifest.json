@@ -47312,6 +47312,51 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Cannot assign to 'x[bad]'"
+    },
+    {
+      "id": "array_boolean_index_true_reject",
+      "category": "index_rejection",
+      "path": "cases/array_boolean_index_true_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value 'true' to 'int'"
+    },
+    {
+      "id": "array_boolean_index_false_reject",
+      "category": "index_rejection",
+      "path": "cases/array_boolean_index_false_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Did you want '{}'?"
+    },
+    {
+      "id": "array_boolean_index_result_reject",
+      "category": "index_rejection",
+      "path": "cases/array_boolean_index_result_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value 'i == 1' to 'int'"
+    },
+    {
+      "id": "array_parameter_boolean_index_assign_reject",
+      "category": "index_rejection",
+      "path": "cases/array_parameter_boolean_index_assign_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot assign to 'a[false]'"
+    },
+    {
+      "id": "slice_boolean_bound_reject",
+      "category": "index_rejection",
+      "path": "cases/slice_boolean_bound_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Did you want '{}'?"
     }
   ]
 }

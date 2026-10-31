@@ -311,6 +311,31 @@ select_respects_external_privacy :: proc(t: ^testing.T) {
 }
 
 @(test)
+index_untyped_booleans_report_conversion :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	integer := operator_int(t, artifact, true, 0)
+	boolean := operator_bool(t, artifact)
+	array, _ := artifact_array(artifact, integer, 2)
+	truth, _ := artifact_constant_boolean(artifact, 0, "true")
+	falsehood, _ := artifact_constant_boolean(artifact, 0, "false")
+	cases := [?]struct {value: Operand, spelling, message: string}{
+		{{constant = truth}, "true", "Cannot convert untyped value 'true' to 'int' from 'untyped bool'"},
+		{{constant = falsehood}, "false", "Cannot convert untyped value 'false' to 'int' from 'untyped bool' - Did you want '{}'?"},
+		{{type = boolean, boolean_result = true}, "i == 1", "Cannot convert untyped value 'i == 1' to 'int' from 'untyped bool'"},
+	}
+	for item in cases {
+		diagnostics: select_case
+		result, found, err := check_index(artifact, Operand{type = array}, item.value, {}, {}, {}, item.spelling, "a", "", "", select_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+		testing.expect_value(t, err, Error.None)
+		testing.expect_value(t, found, 1)
+		testing.expect_value(t, result.type, integer)
+		testing.expect_value(t, diagnostics.messages[0].message, item.message)
+	}
+}
+
+@(test)
 indexes_arrays_with_bounds :: proc(t: ^testing.T) {
 	scratch := context.allocator
 	artifact, _ := create_artifact(context.allocator)
