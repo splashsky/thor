@@ -43886,6 +43886,69 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Undeclared name: Missing"
+    },
+    {
+      "id": "cast_missing_type_index_reject",
+      "category": "expression_rejection",
+      "path": "cases/cast_missing_type_index_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid declaration value '(cast(Missing)1)[Missing2]'"
+    },
+    {
+      "id": "cast_missing_type_slice_reject",
+      "category": "expression_rejection",
+      "path": "cases/cast_missing_type_slice_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid declaration value '(cast(Missing)1)[Missing2:Missing3]'"
+    },
+    {
+      "id": "cast_missing_type_deref_reject",
+      "category": "expression_rejection",
+      "path": "cases/cast_missing_type_deref_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid declaration value '(cast(Missing)1)^'"
+    },
+    {
+      "id": "cast_missing_type_assert_reject",
+      "category": "expression_rejection",
+      "path": "cases/cast_missing_type_assert_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid declaration value '(cast(Missing)1).(Missing2)'"
+    },
+    {
+      "id": "cast_missing_type_index_local_reject",
+      "category": "expression_rejection",
+      "path": "cases/cast_missing_type_index_local_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid declaration value '(cast(Missing)1)[0]'"
+    },
+    {
+      "id": "cast_missing_type_deref_local_reject",
+      "category": "expression_rejection",
+      "path": "cases/cast_missing_type_deref_local_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid declaration value '(cast(Missing)1)^'"
+    },
+    {
+      "id": "cast_missing_type_index_runtime_reject",
+      "category": "expression_rejection",
+      "path": "cases/cast_missing_type_index_runtime_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Undeclared name: Missing"
     }
   ]
 }

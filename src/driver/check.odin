@@ -2356,6 +2356,9 @@ check_deref_expr :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node
 	if side.invalid_nil_operand || check_untyped_nil_constant(state, side.operand) {
 		return Check_Value{spelling = spelling, poisoned = true, invalid_nil_operand = true, ok = true}
 	}
+	if side.invalid_cast_type {
+		return Check_Value{spelling = spelling, poisoned = true, invalid_cast_type = true, ok = true}
+	}
 	if side.is_nil {
 		operand_text, text_ok := check_node_text(state, operand_node)
 		if !text_ok {return {ok = false}}
@@ -4190,19 +4193,11 @@ check_one :: proc(state: ^Check_State, index: int) -> Check_Step {
 		return .Checked
 	}
 	value_span, value_spelling := decl.value_span, value.spelling
-	if is_const && value.invalid_nil_operand {
+	if is_const && (value.invalid_nil_operand || value.invalid_cast_type) {
 		inner := offset_strip_parens(state, root)
 		if inner_node, inner_ok := check_at(state.active, inner); inner_ok {
 			if inner_text, text_ok := check_node_text(state, inner_node); text_ok {
-				value_span, value_spelling = check_invalid_nil_span(state, inner), inner_text
-			}
-		}
-	}
-	if is_const && value.invalid_cast_type {
-		inner := offset_strip_parens(state, root)
-		if inner_node, inner_ok := check_at(state.active, inner); inner_ok {
-			if inner_text, text_ok := check_node_text(state, inner_node); text_ok {
-				value_span, value_spelling = inner_node.span, inner_text
+				value_span, value_spelling = check_invalid_value_span(state, inner), inner_text
 			}
 		}
 	}
@@ -4238,7 +4233,7 @@ check_one :: proc(state: ^Check_State, index: int) -> Check_Step {
 // while retaining the complete expression spelling in its diagnostic.
 // Parentheses inside an expression stop this left-edge walk.
 @(private="package")
-check_invalid_nil_span :: proc(state: ^Check_State, root: syntax.Node_ID) -> source.Span {
+check_invalid_value_span :: proc(state: ^Check_State, root: syntax.Node_ID) -> source.Span {
 	node, ok := check_at(state.active, root)
 	if !ok {return {}}
 	span := node.span

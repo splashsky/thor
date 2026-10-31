@@ -1150,6 +1150,9 @@ Single-positional conversions and resolved casts or transmutes carry the same
 invalid value, while named conversion diagnostics keep their precedence.
 Dot selectors carry the invalid value and retain their complete spelling in
 both file and local constant-declaration diagnostics.
+Indexing, slicing, dereference, and type assertion chains carry it without
+evaluating bounds or asserted types. Constant declarations use the same
+caret and assertion-end span rules as other invalid values.
 Postfix dereferences propagate that value as well. Constant-declaration
 diagnostics retain the full expression spelling but locate a leading postfix
 dereference at its caret; parentheses inside an enclosing expression stop

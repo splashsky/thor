@@ -196,9 +196,7 @@ check_select_expr :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Nod
 		return check_invalid_nil_projection(state, node)
 	}
 	if base.invalid_cast_type {
-		text, text_ok := check_node_text(state, node)
-		if !text_ok {return {ok = false}}
-		return {spelling = text, poisoned = true, invalid_cast_type = true, ok = true}
+		return check_invalid_cast_projection(state, node)
 	}
 	// Poisoned bases stay silent without a usable type, or when
 	// the poison came from call binding failures: the binding
@@ -888,6 +886,9 @@ check_assertion_expr :: proc(state: ^Check_State, node: syntax.Node, id: syntax.
 	}
 	if base.invalid_nil_operand || check_untyped_nil_constant(state, base.operand) {
 		return check_invalid_nil_projection(state, node)
+	}
+	if base.invalid_cast_type {
+		return check_invalid_cast_projection(state, node)
 	}
 	if base.poisoned {
 		return {poisoned = true, ok = true}
@@ -2907,6 +2908,9 @@ check_slice_expr :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node
 	if base.invalid_nil_operand || check_untyped_nil_constant(state, base.operand) {
 		return check_invalid_nil_projection(state, node)
 	}
+	if base.invalid_cast_type {
+		return check_invalid_cast_projection(state, node)
+	}
 	if base.poisoned {
 		return {poisoned = true, ok = true}
 	}
@@ -3068,6 +3072,9 @@ check_index_expr :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node
 	if base.invalid_nil_operand || check_untyped_nil_constant(state, base.operand) {
 		return check_invalid_nil_projection(state, node)
 	}
+	if base.invalid_cast_type {
+		return check_invalid_cast_projection(state, node)
+	}
 	if base.poisoned && base.operand.type == 0 {
 		return {poisoned = true, ok = true}
 	}
@@ -3158,6 +3165,13 @@ check_invalid_nil_projection :: proc(state: ^Check_State, node: syntax.Node) -> 
 	text, ok := check_node_text(state, node)
 	if !ok { return {ok = false} }
 	return {spelling = text, poisoned = true, invalid_nil_operand = true, ok = true}
+}
+
+@(private="package")
+check_invalid_cast_projection :: proc(state: ^Check_State, node: syntax.Node) -> Check_Value {
+	text, ok := check_node_text(state, node)
+	if !ok { return {ok = false} }
+	return {spelling = text, poisoned = true, invalid_cast_type = true, ok = true}
 }
 
 // Evaluates one `m[r, c]` matrix index: the base and both bounds
