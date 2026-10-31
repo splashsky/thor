@@ -47276,6 +47276,42 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Index '4' is out of bounds"
+    },
+    {
+      "id": "procedure_array_parameter_index_unknown_reject",
+      "category": "parameter_rejection",
+      "path": "cases/procedure_array_parameter_index_unknown_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot assign to 'x[bad]'"
+    },
+    {
+      "id": "procedure_array_parameter_index_unknown_nil_reject",
+      "category": "parameter_rejection",
+      "path": "cases/procedure_array_parameter_index_unknown_nil_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Undeclared name: bad"
+    },
+    {
+      "id": "procedure_array_parameter_index_unknown_poison_reject",
+      "category": "parameter_rejection",
+      "path": "cases/procedure_array_parameter_index_unknown_poison_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Undeclared name: missing"
+    },
+    {
+      "id": "procedure_array_parameter_index_unknown_compound_reject",
+      "category": "parameter_rejection",
+      "path": "cases/procedure_array_parameter_index_unknown_compound_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot assign to 'x[bad]'"
     }
   ]
 }

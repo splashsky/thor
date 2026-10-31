@@ -175,6 +175,9 @@ When a usable first value is assigned to such an indexed target, a count
 mismatch is suppressed and bound pairs still undergo ordinary checking.
 If index checking reports an error but retains the element type, the target
 and paired values still check while the index finding is preserved.
+If the index is poisoned without an element type, the known array parameter
+provides its element type for the same recovery, without discarding the index
+finding or checking unrelated array forms through this path.
 For a single direct compound assignment, the parameter finding follows only
 when ordinary compound checking succeeds and the value is usable.
 Each body identifier use resolves a visible `true`, `false`, or `nil` binding before
