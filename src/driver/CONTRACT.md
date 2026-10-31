@@ -121,8 +121,11 @@ control flow, and a reverse loop cannot erase input/body checking or dictate an
 effect schedule from spelling alone. Preserve unmatched continuation, input/index/
 initializer effects, labels, defer order, traps, and roots before default DCE.
 
-Procedure bodies check statement by statement through the driver. Each body
-identifier use resolves a visible `true`, `false`, or `nil` binding before
+Procedure bodies check statement by statement through the driver. Each
+parameter type defers on a pending outer declaration even when the parameter
+uses the same name; only the enclosing procedure itself is excluded from that
+dependency. The walker borrows its procedure name for the walk.
+Each body identifier use resolves a visible `true`, `false`, or `nil` binding before
 falling back to the corresponding untyped builtin; constant evaluation skips
 same-scope variables as for other names. A uniquely declared direct-body constant using one of these
 names before its declaration defers while its value is unresolved. The body
@@ -898,8 +901,7 @@ printable ASCII. Up to 16 further single-name constant type definitions may use
 `^int`, `distinct ^int`, `distinct rawptr`, or `union {^int, rawptr}`. All
 file declaration names must be distinct and the additional names obey the same
 reserved-name and length restrictions. An unwrapped parameter type may also
-name one of those definitions, provided the parameter name differs from the
-type name. Declarations may appear in any order.
+name one of those definitions. Declarations may appear in any order.
 The proof borrows its inputs, allocates nothing, and does not discharge later checking.
 
 These proofs return false for an

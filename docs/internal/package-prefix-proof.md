@@ -26,8 +26,8 @@ matched the reference in package mode. Duplicate names, shadowed signature
 types, unknown aliases, and other declaration shapes remain guarded.
 
 Named parameter types may reference those definitions in either declaration
-order, provided the parameter name differs from the type name. A 128-case
+order. A 128-case
 package audit across prefixes, supported named types, declaration orders, and
-cross-name shadowing matched the reference. When the parameter has the same
-name as its forward-declared type, the checker can miss prefix diagnostics;
-those cases remain guarded.
+cross-name shadowing matched the reference. Parameter names matching their
+forward-declared types now defer until the type resolves; a 32-case audit of
+same-name signatures matched the reference in both declaration orders.

@@ -137,7 +137,7 @@ single_file_prefix_signature_proven :: proc(file: Package_File, text: string, en
 		if wrapped {
 			if type_name != "int" {return false}
 		} else if !single_file_prefix_builtin_type(type_name) {
-			if param_name == type_name || !single_file_prefix_support_name(file, text, type_name) {return false}
+			if !single_file_prefix_support_name(file, text, type_name) {return false}
 		}
 		span := value.span
 		if span.start > span.end || span.end > u64(len(text)) {return false}

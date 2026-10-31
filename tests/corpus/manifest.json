@@ -45783,6 +45783,23 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "'#by_ptr' can only be applied to non-pointer-like parameters"
+    },
+    {
+      "id": "package_prefix_self_named_type_forward_reject",
+      "category": "parameter_rejection",
+      "path": "cases/package_prefix_self_named_type_forward_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'#by_ptr' can only be applied to non-pointer-like parameters"
+    },
+    {
+      "id": "package_prefix_self_named_type_forward_clean",
+      "category": "parameter_acceptance",
+      "path": "cases/package_prefix_self_named_type_forward_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-json-errors"]
     }
   ]
 }

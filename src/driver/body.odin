@@ -53,6 +53,7 @@ Body_Walker :: struct {
 	scope:    semantic.Scope_ID,
 	body_root: syntax.Node_ID,
 	assertion_name: string,
+	procedure_name: string,
 	// Signature scope holding parameters and named results, and
 	// the direct body block scope beneath it. Body-level
 	// declarations shadow signature names; only the direct body
@@ -1286,7 +1287,7 @@ check_proc_body_walk :: proc(state: ^Check_State, name: string, scope_parent: se
 		state.error = .Capacity
 		return true, .Skipped
 	}
-	walker := Body_Walker{state = state, scope = members, assertion_name = assertion_name, sig_scope = members, scratch = scratch, declared = declared, blocks = blocks, cases = case_blocks, labels = label_stack, label_names = label_seen, results = results}
+	walker := Body_Walker{state = state, scope = members, assertion_name = assertion_name, procedure_name = name, sig_scope = members, scratch = scratch, declared = declared, blocks = blocks, cases = case_blocks, labels = label_stack, label_names = label_seen, results = results}
 	// The walk appends through its own headers, which reallocate
 	// past their initial capacities, so the walk's headers own the
 	// cleanup: freeing the locals above would double-free the
@@ -1924,7 +1925,7 @@ body_declare_param :: proc(walker: ^Body_Walker, nodes: []syntax.Node, id: synta
 			walker.result_name_count += 1
 		}
 	}
-	type, type_ok, type_reported := body_resolve_type(walker, nodes, var.types, var.names[0].text if var.name_count > 0 else "")
+	type, type_ok, type_reported := body_resolve_type(walker, nodes, var.types, walker.procedure_name)
 	if !type_ok {
 		if !type_reported {
 			return false
