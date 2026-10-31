@@ -44573,6 +44573,15 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "'or_else' expects an"
+    },
+    {
+      "id": "or_else_bad_operand_implicit_fallback_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_bad_operand_implicit_fallback_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot determine type for implicit selector expression '.Missing'"
     }
   ]
 }

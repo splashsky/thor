@@ -281,6 +281,11 @@ check_or_else :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node_ID
 		if status == .Invalid_Optional {
 			fallback_node, fallback_ok := check_at(state.active, fallback)
 			if !fallback_ok {return {ok = false}}
+			selector, selector_ok := check_uncontextualized_selector(state, fallback)
+			if !selector_ok {return {ok = false}}
+			if selector {
+				return Check_Value{spelling = spelling, poisoned = true, leading_value_failure = true, leading_value_start = node.span.start, ok = true}
+			}
 			fallback_value := check_eval(state, fallback, scratch)
 			if !fallback_value.ok || state.error != .None {return {ok = false}}
 			if !fallback_value.deferred && !fallback_value.poisoned && !fallback_value.gated {
