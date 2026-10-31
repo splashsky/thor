@@ -973,7 +973,9 @@ suggestion to its conversion diagnostic. An untyped constant false toward
 an integer binding adds the empty-literal suggestion; enum and array bindings
 retain their own conversion wording. Untyped numeric zero toward a pointer,
 multi-pointer, slice, map, or procedure binding adds the `nil` suggestion,
-including through distinct wrappers. Untyped failures toward aggregate goals
+including through distinct wrappers. Untyped numeric zero toward raw pointers
+suggests `nil`; toward strings and cstrings it suggests the empty string.
+Untyped failures toward aggregate goals
 take the reference head with no `got` tail. Recorded parameter defaults carry
 the written spelling as pool text alongside the constant for
 candidate signatures. A zero value marks an invalid default

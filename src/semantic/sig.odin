@@ -133,7 +133,20 @@ check_signature_binding :: proc(artifact: Artifact, binding: Signature_Binding, 
 			emit_default_untyped(state, binding.default_span, binding.default_spelling, spelling, conversion.source, suggestion)
 			return .None
 		}
-		emit_default_convert(state, binding.default_span, binding.default_spelling, spelling, conversion.source, fold_or_spelling(binding.default_folded, binding.default_spelling), untyped_zero_boolean_goal(artifact, goal, side))
+		zero_suggestion := ""
+		if (side.class == .Untyped_Int || side.class == .Untyped_Float) && side.has_text && zero_constant_text(side.text) {
+			base, base_ok := unwrap_distinct(artifact, goal)
+			if base_ok {
+				info, info_error := type_info(artifact, base)
+				if info_error == .None {
+					#partial switch info.kind {
+					case .Raw_Pointer: zero_suggestion = "nil"
+					case .String, .CString: zero_suggestion = "\"\""
+					}
+				}
+			}
+		}
+		emit_default_convert(state, binding.default_span, binding.default_spelling, spelling, conversion.source, fold_or_spelling(binding.default_folded, binding.default_spelling), untyped_zero_boolean_goal(artifact, goal, side), zero_suggestion)
 		return .None
 	case .Close:
 		if side.class == .Untyped_Bool && side.text == "false" && is_integer_goal(artifact, goal) {
@@ -204,8 +217,10 @@ emit_default_enum :: proc(state: ^name_check_state, span: source.Span, spelling,
 }
 
 @(private="package")
-emit_default_convert :: proc(state: ^name_check_state, span: source.Span, spelling, goal, source, folded: string, suggest_false: bool) {
+emit_default_convert :: proc(state: ^name_check_state, span: source.Span, spelling, goal, source, folded: string, suggest_false: bool, zero_suggestion: string) {
 	message, message_ok := compose_got_convert_with_bool_hint(state, spelling, goal, source, folded, suggest_false)
+	if message_ok && len(zero_suggestion) > 0 {message, message_ok = compose_message(state, message, " - Did you want '", zero_suggestion)}
+	if message_ok && len(zero_suggestion) > 0 {message, message_ok = compose_message(state, message, "'?", "")}
 	if !message_ok {
 		state.exhausted = true
 		return

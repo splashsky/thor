@@ -48285,6 +48285,51 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Cannot convert untyped value '0' to 'map[int]int' from 'untyped integer' - Did you want 'nil'?"
+    },
+    {
+      "id": "default_zero_string_hint_reject",
+      "category": "parameter_rejection",
+      "path": "cases/default_zero_string_hint_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "got 0 - Did you want"
+    },
+    {
+      "id": "default_zero_distinct_string_hint_reject",
+      "category": "parameter_rejection",
+      "path": "cases/default_zero_distinct_string_hint_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "got 0 - Did you want"
+    },
+    {
+      "id": "default_zero_cstring_hint_reject",
+      "category": "parameter_rejection",
+      "path": "cases/default_zero_cstring_hint_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "got 0 - Did you want"
+    },
+    {
+      "id": "default_zero_rawptr_hint_reject",
+      "category": "parameter_rejection",
+      "path": "cases/default_zero_rawptr_hint_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "got 0 - Did you want 'nil'?"
+    },
+    {
+      "id": "default_one_string_no_hint_reject",
+      "category": "parameter_rejection",
+      "path": "cases/default_one_string_no_hint_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert '1' to 'string' from 'untyped integer', got 1"
     }
   ]
 }
