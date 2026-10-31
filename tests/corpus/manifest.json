@@ -49477,6 +49477,57 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Default parameter cannot be another parameter"
+    },
+    {
+      "id": "proctype_simple_default_false_reject",
+      "category": "parameter_rejection",
+      "path": "cases/proctype_simple_default_false_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value 'false' to 'int' from 'untyped bool'"
+    },
+    {
+      "id": "proctype_simple_default_nil_int_reject",
+      "category": "parameter_rejection",
+      "path": "cases/proctype_simple_default_nil_int_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value 'nil' to 'int' from 'untyped nil'"
+    },
+    {
+      "id": "proctype_simple_default_pointer_reject",
+      "category": "parameter_rejection",
+      "path": "cases/proctype_simple_default_pointer_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value '1' to '^int' from 'untyped integer'"
+    },
+    {
+      "id": "proctype_simple_default_call_clean",
+      "category": "parameter_acceptance",
+      "path": "cases/proctype_simple_default_call_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-json-errors"]
+    },
+    {
+      "id": "proctype_simple_default_nil_call_clean",
+      "category": "parameter_acceptance",
+      "path": "cases/proctype_simple_default_nil_call_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-json-errors"]
+    },
+    {
+      "id": "procedure_default_nil_call_clean",
+      "category": "parameter_acceptance",
+      "path": "cases/procedure_default_nil_call_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-json-errors"]
     }
   ]
 }

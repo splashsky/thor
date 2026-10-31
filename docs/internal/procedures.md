@@ -383,6 +383,11 @@ without losses in 228 probes (152 matched); unresolved earlier parameters and
 composite-type defaults remain separate gaps.
 Earlier parameters whose bare types failed now retain the parameter-reference
 finding: 22 matches gained without losses in 252 probes (176 matched).
+Simple single-parameter procedure-type defaults now check and record through
+the signature path: a 135-case audit gained 76 matches without losses (124
+matched). Untyped nil defaults on nilable parameters are now recorded for
+omitted calls, gaining 20 matches without losses in a 198-case audit (163
+matched). Other procedure-type default forms remain outside this path.
 Grouped unary scalar default findings now use the inner expression, gaining
 14 matches without losses across 581 probes (403 matched). Unary spellings
 containing trivia and grouped binary or runtime expressions still differ from

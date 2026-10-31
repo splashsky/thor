@@ -4093,6 +4093,11 @@ check_type_alias :: proc(state: ^Check_State, index: int, root: syntax.Node_ID, 
 	if resolve_error != .None || resolved.spec != 0 || resolved.pattern == 0 {
 		return false, .Checked
 	}
+	if check_simple_proctype_default(state, state.active, root) {
+		checked, checked_ok := check_proc_type(state, state.decls[index].name, state.scope, state.active, root, "", scratch)
+		if state.error != .None {return true, .Skipped}
+		if checked_ok {resolved.pattern = checked}
+	}
 	// A `distinct` binding over `any` or `typeid` reports where
 	// formed and still records, so follow-on uses stay quiet
 	// through the existing unwrapping paths. A direct `any` or
@@ -4138,6 +4143,33 @@ check_type_alias :: proc(state: ^Check_State, index: int, root: syntax.Node_ID, 
 		}
 	}
 	return true, .Checked
+}
+
+// Selects one plain, literal-default procedure type for signature checking.
+@(private="package")
+check_simple_proctype_default :: proc(state: ^Check_State, nodes: []syntax.Node, root: syntax.Node_ID) -> bool {
+	node, node_ok := check_at(nodes, root)
+	if !node_ok || node.kind != .Procedure_Type {return false}
+	info: Sig_Info
+	if !generic_read_signature(state, nodes, root, &info) || info.param_count != 1 || info.result_count != 0 {return false}
+	parameter := info.params[0]
+	if parameter.name_count != 1 || parameter.default == 0 || parameter.no_alias || parameter.by_ptr || parameter.no_capture || parameter.any_int {return false}
+	type_node, type_ok := check_at(nodes, parameter.types)
+	if !type_ok {return false}
+	type_text, type_text_ok := check_node_text(state, type_node)
+	if !type_text_ok || (type_text != "int" && type_text != "bool" && type_text != "^int") {return false}
+	default_id := offset_strip_parens(state, parameter.default)
+	default_node, default_ok := check_at(nodes, default_id)
+	if !default_ok {return false}
+	text, text_ok := check_node_text(state, default_node)
+	if !text_ok || len(text) == 0 {return false}
+	if default_node.kind == .Literal_Expression {
+		for i in 0..<len(text) {if text[i] < '0' || text[i] > '9' {return false}}
+		return true
+	}
+	if default_node.kind != .Identifier_Expression || (text != "nil" && text != "true" && text != "false") || parameter.names[0].text == text {return false}
+	symbol, err := semantic.lookup_name(state.artifact, state.scope, text)
+	return (err == .None || err == .Unresolved) && symbol == 0
 }
 
 // Checks simple defaults only when the entire parameter type is invalid.

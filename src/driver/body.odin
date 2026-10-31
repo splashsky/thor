@@ -259,7 +259,7 @@ check_proc_param_default :: proc(state: ^Check_State, nodes: []syntax.Node, para
 		return
 	}
 	_, _, typed_nil := parameter_typed_nil_source(state, nodes, params[index].default)
-	typed_nil = typed_nil && value.operand.known_nil
+	typed_nil = value.is_nil || (typed_nil && value.operand.known_nil)
 	if !value.ok || value.deferred || value.poisoned || (value.operand.constant == 0 && !typed_nil) {
 		return
 	}
