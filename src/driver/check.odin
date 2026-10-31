@@ -1660,7 +1660,8 @@ check_apply_binary :: proc(state: ^Check_State, node: syntax.Node, id: syntax.No
 	}
 	if lhs.poisoned || rhs.poisoned {
 		invalid_nil := lhs.invalid_nil_operand || (!lhs.poisoned && rhs.invalid_nil_operand)
-		return Check_Value{spelling = spelling, poisoned = true, invalid_nil_operand = invalid_nil, nil_unary_failure = lhs.nil_unary_failure, nil_unary_start = lhs.nil_unary_start, ok = true}
+		invalid_cast := lhs.invalid_cast_type || (!lhs.poisoned && rhs.invalid_cast_type)
+		return Check_Value{spelling = spelling, poisoned = true, invalid_nil_operand = invalid_nil, invalid_cast_type = invalid_cast, nil_unary_failure = lhs.nil_unary_failure, nil_unary_start = lhs.nil_unary_start, ok = true}
 	}
 	if state.bool_type == 0 {
 		boolean, boolean_error := semantic.artifact_type(state.artifact, .Boolean)

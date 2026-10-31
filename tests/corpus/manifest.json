@@ -43715,6 +43715,51 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Undeclared name: Missing"
+    },
+    {
+      "id": "cast_missing_type_binary_left_reject",
+      "category": "expression_rejection",
+      "path": "cases/cast_missing_type_binary_left_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid declaration value 'cast(Missing)1 + 1'"
+    },
+    {
+      "id": "cast_missing_type_binary_right_reject",
+      "category": "expression_rejection",
+      "path": "cases/cast_missing_type_binary_right_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid declaration value '1 + cast(Missing)1'"
+    },
+    {
+      "id": "cast_missing_type_binary_sibling_reject",
+      "category": "expression_rejection",
+      "path": "cases/cast_missing_type_binary_sibling_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Undeclared name: Missing2"
+    },
+    {
+      "id": "cast_missing_type_binary_precedence_reject",
+      "category": "expression_rejection",
+      "path": "cases/cast_missing_type_binary_precedence_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Undeclared name: Missing2"
+    },
+    {
+      "id": "cast_missing_type_binary_local_reject",
+      "category": "expression_rejection",
+      "path": "cases/cast_missing_type_binary_local_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid declaration value '1 + cast(Missing)1'"
     }
   ]
 }
