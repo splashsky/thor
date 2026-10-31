@@ -1969,7 +1969,7 @@ body_declare_param :: proc(walker: ^Body_Walker, nodes: []syntax.Node, id: synta
 			walker.result_name_count += 1
 		}
 	}
-	dynamic_missing_reported := false
+	dynamic_error_reported := false
 	if mark == .Parameter {
 		type_node, type_node_ok := check_at(nodes, var.types)
 		if type_node_ok && type_node.kind == .Dynamic_Array_Type {
@@ -1990,9 +1990,21 @@ body_declare_param :: proc(walker: ^Body_Walker, nodes: []syntax.Node, id: synta
 						} else if !recovery_report_missing(state, nodes, list.parent, missing) { return false }
 						for i in 0..<state.msg_used {
 							if state.messages[i].severity == .Error && state.messages[i].primary == missing.missing_span {
-								dynamic_missing_reported = true
+								dynamic_error_reported = true
 								break
 							}
+						}
+					}
+				}
+			} else if var.any_int && !resolve_has_poly(nodes, var.types, 0) {
+				check_type_conventions(state, nodes, id)
+				span, span_ok := signature_parameter_span(state, var, nodes)
+				if span_ok {
+					for i in 0..<state.msg_used {
+						message := state.messages[i]
+						if message.code == "SEM017" && message.primary == span && len(message.message) >= 52 && message.message[:52] == "A parameter with '#any_int' must be an integer, got " {
+							dynamic_error_reported = true
+							break
 						}
 					}
 				}
@@ -2000,7 +2012,7 @@ body_declare_param :: proc(walker: ^Body_Walker, nodes: []syntax.Node, id: synta
 		}
 	}
 	type, type_ok, type_reported := body_resolve_type(walker, nodes, var.types, walker.procedure_name)
-	if !type_ok && dynamic_missing_reported && !walker.deferred { type_reported = true; walker.reported = true }
+	if !type_ok && dynamic_error_reported && !walker.deferred { type_reported = true; walker.reported = true }
 	if !type_ok {
 		if !type_reported {
 			return false

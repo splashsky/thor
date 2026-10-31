@@ -46246,6 +46246,24 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Undeclared name: bad"
+    },
+    {
+      "id": "procedure_dynamic_any_int_body_reject",
+      "category": "parameter_rejection",
+      "path": "cases/procedure_dynamic_any_int_body_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Undeclared name: bad"
+    },
+    {
+      "id": "procedure_dynamic_any_int_forward_sibling_reject",
+      "category": "parameter_rejection",
+      "path": "cases/procedure_dynamic_any_int_forward_sibling_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Undeclared name: Missing"
     }
   ]
 }

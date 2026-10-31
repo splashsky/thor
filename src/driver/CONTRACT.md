@@ -128,7 +128,9 @@ dependency. A direct dynamic-array parameter likewise defers for a pending
 element declaration, and reports unresolved element names through signature
 recovery. When that recovery reports a missing element, its parameter names
 are stubbed without a type so subsequent parameters and the body can be
-checked independently. The walker borrows its procedure name for the walk.
+checked independently. The same stub is used after a reported `#any_int`
+finding for a resolved dynamic-array element. The walker borrows its procedure
+name for the walk.
 Each body identifier use resolves a visible `true`, `false`, or `nil` binding before
 falling back to the corresponding untyped builtin; constant evaluation skips
 same-scope variables as for other names. A uniquely declared direct-body constant using one of these
