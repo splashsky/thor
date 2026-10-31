@@ -44825,6 +44825,15 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "value is of type D"
+    },
+    {
+      "id": "or_else_bad_operand_diverging_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_bad_operand_diverging_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'or_else' expects an"
     }
   ]
 }

@@ -460,7 +460,7 @@ resolution; a void or poisoned operand stops before those checks.
 An invalid optional-result type in `or_else` also checks its fallback, reporting
 a void call, uncontextualized implicit selector, or a type used as a value but
 not gating multi-result calls, without attempting conversion to an unavailable
-result type.
+result type. A diverging fallback does not produce a void-value finding.
 An untyped boolean or typed boolean, pointer, raw pointer, cstring, slice, map,
 procedure, any, typeid, enum, or bit-set operand checks that fallback before a
 no-value finding.

@@ -298,7 +298,7 @@ check_or_else :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node_ID
 				if fallback_value.call_proc != 0 {
 					count, count_ok := check_call_result_count(state, fallback_value.call_proc)
 					if !count_ok {return {ok = false}}
-					if count == 0 && !check_gate_call_value(state, &fallback_value, fallback_node.span) {return {ok = false}}
+					if count == 0 && !(status == .Invalid_Optional && fallback_value.diverging) && !check_gate_call_value(state, &fallback_value, fallback_node.span) {return {ok = false}}
 				}
 				if fallback_value.is_type {
 					message, message_ok := check_pool_compose(state, "'", fallback_value.spelling, "' is not an expression but a type")
