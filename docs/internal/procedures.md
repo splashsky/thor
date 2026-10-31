@@ -411,6 +411,8 @@ without losses (567 matched). Other call and enclosing shapes remain separate.
 Unary operands containing zero-divisor errors now normalize the undetermined
 type finding and suppress an extra local constant follow-on. A 395-case audit
 gained 68 matches without losses (366 matched).
+Single-argument type conversions now retain zero-divisor recovery through the
+argument; a 371-case audit gained 34 matches without losses (338 matched).
 Constant-only division and remainder defaults now enter the bounded
 procedure-type path; a 546-case audit gained 90 matches without losses
 (396 matched). Runtime-dependent division and type-valued operator operands

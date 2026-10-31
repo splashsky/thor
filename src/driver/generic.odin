@@ -4245,6 +4245,7 @@ check_conversion_call :: proc(state: ^Check_State, node: syntax.Node, id: syntax
 			return {ok = false}
 		}
 	}
+	before := state.msg_used
 	value := check_eval(state, targets[0], scratch)
 	if state.error != .None {
 		return {ok = false}
@@ -4253,7 +4254,8 @@ check_conversion_call :: proc(state: ^Check_State, node: syntax.Node, id: syntax
 		return {deferred = true, ok = true}
 	}
 	if !value.ok || value.poisoned {
-		return Check_Value{spelling = call_text, poisoned = true, invalid_nil_operand = !named && value.invalid_nil_operand, invalid_cast_type = !named && value.invalid_cast_type, ok = true}
+		zero_divisor := !named && semantic.reported_zero_divisor(state.messages[before:state.msg_used])
+		return Check_Value{spelling = call_text, poisoned = true, invalid_nil_operand = !named && value.invalid_nil_operand, invalid_zero_divisor = zero_divisor, invalid_cast_type = !named && value.invalid_cast_type, ok = true}
 	}
 	if check_untyped_nil_constant(state, value.operand) {
 		return Check_Value{spelling = call_text, poisoned = true, invalid_nil_operand = !named, ok = true}

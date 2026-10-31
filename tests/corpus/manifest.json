@@ -49950,6 +49950,51 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Cannot address value '(1 / 0)' as it has not got a determined type yet"
+    },
+    {
+      "id": "file_constant_conversion_divisor_reject",
+      "category": "expression_rejection",
+      "path": "cases/file_constant_conversion_divisor_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid declaration value 'int(1 / 0)'"
+    },
+    {
+      "id": "file_constant_nested_conversion_divisor_reject",
+      "category": "expression_rejection",
+      "path": "cases/file_constant_nested_conversion_divisor_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid declaration value 'int(int(1 / 0))'"
+    },
+    {
+      "id": "file_constant_conversion_divisor_sibling_reject",
+      "category": "expression_rejection",
+      "path": "cases/file_constant_conversion_divisor_sibling_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid declaration value 'int(missing + (1 / 0))'"
+    },
+    {
+      "id": "local_constant_conversion_divisor_reject",
+      "category": "expression_rejection",
+      "path": "cases/local_constant_conversion_divisor_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid declaration value 'int(1 / 0)'"
+    },
+    {
+      "id": "file_constant_named_conversion_divisor_reject",
+      "category": "expression_rejection",
+      "path": "cases/file_constant_named_conversion_divisor_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'field = value' cannot be used in a type conversion"
     }
   ]
 }

@@ -1397,6 +1397,10 @@ finding; an earlier independently poisoned operand suppresses the follow-on.
 When a unary operation's typeless operand contains a zero-divisor finding,
 the undetermined-type diagnostic renders bounded operator spelling and remains
 the leading failure for constant-declaration recovery.
+An ordinary single-argument type conversion preserves a zero-divisor finding
+from its argument for constant-declaration recovery, even when another argument
+subexpression failed first. Named and excess conversion arguments retain their
+own arity behavior.
 The driver checks addressability in the parameter scope and passes it only
 for bare non-parameter names, enabling address suggestions without treating
 parameters or constants as addressable.
