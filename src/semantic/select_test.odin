@@ -193,6 +193,41 @@ selects_enum_members_through_types :: proc(t: ^testing.T) {
 }
 
 @(test)
+implicit_union_enum_member_counts_matching_variants :: proc(t: ^testing.T) {
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	base, _ := artifact_integer(artifact, true, 0)
+	first_scope := aggregate_member_scope(t, artifact)
+	second_scope := aggregate_member_scope(t, artifact)
+	first, _ := artifact_enum(artifact, first_scope, base)
+	second, _ := artifact_enum(artifact, second_scope, base)
+	entries_a := [?]Enum_Entry{{name = "Shared"}, {name = "Only_First"}}
+	entries_b := [?]Enum_Entry{{name = "Shared"}}
+	diagnostics: aggregate_case
+	_, err_a := check_enum_values(artifact, first, entries_a[:], test_description(), context.allocator, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	_, err_b := check_enum_values(artifact, second, entries_b[:], test_description(), context.allocator, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, err_a, Error.None)
+	testing.expect_value(t, err_b, Error.None)
+	union_scope := aggregate_member_scope(t, artifact)
+	union_type, _ := artifact_union(artifact, union_scope)
+	variants := [?]Union_Variant{{type = first}, {type = second}, {type = base}}
+	_, variants_error := check_union_variants(artifact, union_type, variants[:], diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, variants_error, Error.None)
+	selected, count, err := implicit_union_enum_member(artifact, union_type, "Only_First")
+	testing.expect_value(t, err, Error.None)
+	testing.expect_value(t, count, 1)
+	testing.expect_value(t, selected.type, first)
+	testing.expect(t, selected.constant != 0)
+	tied, tied_count, tied_error := implicit_union_enum_member(artifact, union_type, "Shared")
+	testing.expect_value(t, tied_error, Error.None)
+	testing.expect_value(t, tied_count, 2)
+	testing.expect_value(t, tied.type, Type_ID(0))
+	_, missing_count, missing_error := implicit_union_enum_member(artifact, union_type, "Missing")
+	testing.expect_value(t, missing_error, Error.None)
+	testing.expect_value(t, missing_count, 0)
+}
+
+@(test)
 selects_through_pointers_and_usings :: proc(t: ^testing.T) {
 	scratch := context.allocator
 	artifact, _ := create_artifact(context.allocator)

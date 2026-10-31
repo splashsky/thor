@@ -490,6 +490,10 @@ enum or distinct-enum context, returning the requested type and recorded constan
 An absent member reports `SEM011` at the caller's span, with close-name notes.
 It borrows the artifact and caller buffers for the call; notes borrow scratch
 until consumed. Invalid types and exhausted buffers return errors, not findings.
+`implicit_union_enum_member` borrows an artifact and a union or distinct-union
+type, counts variants whose underlying enum declares the requested member, and
+returns that variant's typed constant only for a unique match. It allocates
+nothing, retains nothing, and returns an error for invalid types.
 Void calls as
 selection bases report the 0-value shape, and multi-result calls
 the missing-field shape with the driver-joined result types.

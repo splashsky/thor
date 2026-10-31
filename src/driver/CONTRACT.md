@@ -494,6 +494,9 @@ distinct bit sets, while distinct enums keep enum selector behavior.
 An enum-valued optional result resolves direct implicit fallback members in that
 enum, retaining their type and constant; unknown members report at the name with
 close-name notes and an unused finding in statement context.
+A union-valued result accepts a direct implicit selector only when exactly one
+enum variant defines it; no match or an ambiguity reports the union's invalid
+selector type at the member name. Distinct unions retain their declared spelling.
 Its diagnostic spelling joins the dot and name even when whitespace separates them.
 Uncontextualized selectors in invalid calls and fallbacks use the same dot/name
 spelling while preserving the name's original source span.

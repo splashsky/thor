@@ -139,6 +139,36 @@ check_implicit_enum_selector :: proc(artifact: Artifact, type: Type_ID, type_spe
 	return {}, drained(&state)
 }
 
+// Finds enum variants of a union that declare one implicit selector member.
+// Only a unique match returns its typed constant; a tie or no match stays empty.
+@(require_results)
+implicit_union_enum_member :: proc(artifact: Artifact, type: Type_ID, field: string) -> (result: Operand, matches: int, error: Error) {
+	base, base_ok := unwrap_distinct(artifact, type)
+	if !base_ok || base == 0 {return {}, 0, .Invalid_Type}
+	info, info_error := type_info(artifact, base)
+	if info_error != .None {return {}, 0, info_error}
+	if info.kind != .Union {return {}, 0, .Invalid_Type}
+	data, data_error := artifact_data(artifact)
+	if data_error != .None {return {}, 0, data_error}
+	for variant in data.symbols {
+		if variant.scope != info.members || variant.kind != .Variable || member_name(data, variant) != "" {continue}
+		enum_id, enum_ok := unwrap_distinct(artifact, variant.type)
+		if !enum_ok || enum_id == 0 {return {}, 0, .Invalid_Type}
+		enum_info, enum_error := type_info(artifact, enum_id)
+		if enum_error != .None {return {}, 0, enum_error}
+		if enum_info.kind != .Enum {continue}
+		member := find_field(data, enum_info.members, field, false)
+		if member == 0 {continue}
+		matches += 1
+		result = Operand{type = variant.type}
+		for row in data.enum_values {
+			if row.owner == enum_id && row.symbol == member {result.constant = row.value; break}
+		}
+	}
+	if matches != 1 {result = {}}
+	return result, matches, .None
+}
+
 // Resolves an array base for swizzles with the same one-pointer
 // dereference as struct selection. Anything else is not a swizzle.
 @(private="package", require_results)

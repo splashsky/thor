@@ -371,12 +371,32 @@ check_or_else :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node_ID
 		case .Bit_Set:
 			invalid = is_distinct
 		}
+		if info.kind == .Union {
+			parts: [2]syntax.Node_ID
+			if check_children(state.active, selector_id, parts[:]) != 2 {return {ok = false}}
+			name, name_ok := check_at(state.active, parts[1])
+			name_text, text_ok := check_node_text(state, name)
+			if !name_ok || !text_ok {return {ok = false}}
+			_, matches, select_error := semantic.implicit_union_enum_member(state.artifact, first, name_text)
+			if select_error != .None {state.error = .Artifact_Failure; return {ok = false}}
+			if matches == 1 {
+				fallback_text, fallback_text_ok := check_node_text(state, fallback_node)
+				if !fallback_text_ok {return {ok = false}}
+				contextual_value = Check_Value{operand = {type = first}, spelling = fallback_text, ok = true}
+				contextual = true
+			} else {
+				invalid = true
+			}
+		}
 		if invalid {
 			parts: [2]syntax.Node_ID
 			if check_children(state.active, selector_id, parts[:]) != 2 {return {ok = false}}
 			name, name_ok := check_at(state.active, parts[1])
 			name_text, text_ok := check_node_text(state, name)
 			got, got_ok := semantic.render_member_type(state.artifact, first, state.description, scratch)
+			if info.kind == .Union {
+				if nominal, nominal_ok := semantic.render_member_nominal(state.artifact, first, scratch); nominal_ok {got, got_ok = nominal, true}
+			}
 			if !name_ok || !text_ok || !got_ok {return {ok = false}}
 			selector_text, selector_text_ok := check_pool_compose(state, ".", name_text, "")
 			if !selector_text_ok {return {ok = false}}

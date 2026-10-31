@@ -100,9 +100,8 @@ does not match the reference for transpositions, ties, or the exact ten-item
 limit: with members `Alpha, Alpho, Alphe, Alphab, Alphaa, Alph, Alpa, Alphi,
 Alphaab, Alphoab` and selector `.Alphad`, the reference uses a different order
 and emits `... and 0 more ...`. These remain diagnostic mismatches.
-Union-valued optional fallbacks can resolve implicit selectors against a single
-enum variant; unions with multiple matching enum variants reject instead. The
-union-context selection and ambiguity diagnostics still need modeling.
+Union-valued optional fallbacks resolve direct implicit selectors against a
+unique enum variant; no match or multiple matching variants reject.
 
 Same-shaped boolean arrays (including nested arrays) follow the boolean
 operator domain: bitwise and/or/xor and complement are valid; arithmetic,
