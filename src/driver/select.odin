@@ -776,7 +776,7 @@ check_cast_expr :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node_
 		return {deferred = true, ok = true}
 	}
 	if value.poisoned && value.call_proc == 0 {
-		return {spelling = spelling, poisoned = true, invalid_nil_operand = value.invalid_nil_operand, ok = true}
+		return {spelling = spelling, poisoned = true, invalid_nil_operand = value.invalid_nil_operand, invalid_cast_type = value.invalid_cast_type, ok = true}
 	}
 	if check_untyped_nil_constant(state, value.operand) {
 		return {spelling = spelling, poisoned = true, invalid_nil_operand = true, ok = true}

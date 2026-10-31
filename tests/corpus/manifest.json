@@ -43805,6 +43805,51 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Invalid declaration value '1 + -cast(Missing)1'"
+    },
+    {
+      "id": "cast_missing_type_conversion_reject",
+      "category": "expression_rejection",
+      "path": "cases/cast_missing_type_conversion_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid declaration value 'int(cast(Missing)1)'"
+    },
+    {
+      "id": "cast_missing_type_nested_cast_reject",
+      "category": "expression_rejection",
+      "path": "cases/cast_missing_type_nested_cast_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid declaration value 'cast(int)cast(Missing)1'"
+    },
+    {
+      "id": "cast_missing_type_nested_transmute_reject",
+      "category": "expression_rejection",
+      "path": "cases/cast_missing_type_nested_transmute_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid declaration value 'transmute(int)cast(Missing)1'"
+    },
+    {
+      "id": "cast_missing_type_named_conversion_reject",
+      "category": "expression_rejection",
+      "path": "cases/cast_missing_type_named_conversion_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'field = value' cannot be used in a type conversion"
+    },
+    {
+      "id": "cast_missing_type_conversion_local_reject",
+      "category": "expression_rejection",
+      "path": "cases/cast_missing_type_conversion_local_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid declaration value 'int(cast(Missing)1)'"
     }
   ]
 }
