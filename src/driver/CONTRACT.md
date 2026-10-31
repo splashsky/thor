@@ -1721,10 +1721,10 @@ precedence; repeated walks do not duplicate either finding.
 A single-file package entry proof accepts `[dynamic]T`, `[dynamic]^T`, and
 `[dynamic][dynamic]T` parameters under `#any_int`, where `T` is an unshadowed
 `int`, `i32`, `bool`, `b32`, `f32`, `string`, `rawptr`, `uintptr`, `cstring`,
-or `any`. After its diagnostic is published, an unreferenced, unattributed
-procedure with exactly one such named parameter, no default, other parameter
-prefixes, results or calling convention, and an exact `{}` body may conclude
-without constructing a procedure type. Other shapes retain their existing handling.
+or `any`. For an otherwise proven package with one named parameter and an
+empty procedure body, the ordinary signature and body checks retain the
+diagnostic without constructing a dynamic-array type. Other shapes retain
+their existing handling.
 
 For unresolved pointer, multi-pointer, slice, dynamic-array, decimal-bound
 array, and map shapes, the driver renders the resolved structure around the
