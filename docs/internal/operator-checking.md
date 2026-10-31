@@ -88,8 +88,7 @@ further reference-backed handling.
 For `or_else` with a single boolean or pointer operand, the reference checks
 the fallback before emitting the no-value finding. Untyped literal booleans now
 follow this order in value positions and preserve invalid constant declarations.
-Typed boolean and pointer operands need the same ordering and use unquoted type
-names in the no-value finding. Folded comparisons and statement positions need
+Typed boolean and pointer operands need the same ordering. Folded comparisons and statement positions need
 separate handling; chained uses of a failed boolean fallback also need the
 reference's invalid-type diagnostics.
 

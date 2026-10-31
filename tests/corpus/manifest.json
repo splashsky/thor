@@ -44636,6 +44636,33 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Cannot determine type for implicit selector expression '.Missing'"
+    },
+    {
+      "id": "or_else_boolean_typed_no_value_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_boolean_typed_no_value_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'or_else' does not return a value, value is of type bool"
+    },
+    {
+      "id": "or_else_pointer_no_value_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_pointer_no_value_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'or_else' does not return a value, value is of type ^int"
+    },
+    {
+      "id": "or_else_multi_pointer_no_value_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_multi_pointer_no_value_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'or_else' does not return a value, value is of type [^]int"
     }
   ]
 }

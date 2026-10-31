@@ -2557,7 +2557,7 @@ check_or_label_mismatch :: proc(label: string, span: source.Span, messages: []di
 @(require_results)
 check_or_no_value :: proc(span: source.Span, got: string, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
 	state := name_check_state{messages = messages, labels = labels, text = text}
-	message, message_ok := compose_message(&state, "'or_else' does not return a value, value is of type '", got, "'")
+	message, message_ok := compose_message(&state, "'or_else' does not return a value, value is of type ", got, "")
 	if !message_ok {
 		state.exhausted = true
 		return drained(&state)

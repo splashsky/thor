@@ -1668,5 +1668,5 @@ or_exits_report_context :: proc(t: ^testing.T) {
 	novalue_found, novalue_error := check_or_no_value({}, "bool", novalue_diagnostics.messages[:], novalue_diagnostics.labels[:], novalue_diagnostics.text[:])
 	testing.expect_value(t, novalue_error, Error.None)
 	testing.expect_value(t, novalue_found, 1)
-	testing.expect_value(t, novalue_diagnostics.messages[0].message, "'or_else' does not return a value, value is of type 'bool'")
+	testing.expect_value(t, novalue_diagnostics.messages[0].message, "'or_else' does not return a value, value is of type bool")
 }

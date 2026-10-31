@@ -968,7 +968,8 @@ exits validate their operands and construct context: `or_else`,
 `or_return`, `or_break`, and `or_continue` need a two-result call
 whose last result is boolean (or nilable, except the control
 exits which need boolean), quoting the last type on rejection;
-`or_return` needs enclosing results (named when several) with the
+Single boolean and pointer `or_else` value findings render their type without
+quotation marks. `or_return` needs enclosing results (named when several) with the
 end value converting to the single result, and never runs inside
 a defer; unlabeled `or_break`/`or_continue` need an enclosing
 non-inline loop (or switch for `or_break`) with `or_continue`
