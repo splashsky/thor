@@ -431,6 +431,9 @@ Diagnosed zero-form file declarations now conclude without a type rather than
 being counted as skipped. A 116-case package audit gained 35 matches without
 losses (55 matched); references requiring the invalid type and initialized
 declarations remain guarded and do not yet match the reference.
+Unshadowed nil-initialized variables now also conclude on that path. A
+380-case package audit gained 25 matches without losses (107 matched); other
+initializers and uses requiring the invalid type remain guarded.
 Constant-only division and remainder defaults now enter the bounded
 procedure-type path; a 546-case audit gained 90 matches without losses
 (396 matched). Runtime-dependent division and type-valued operator operands

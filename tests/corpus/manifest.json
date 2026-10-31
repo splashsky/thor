@@ -50184,6 +50184,24 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Division by zero not allowed"
+    },
+    {
+      "id": "package_pointer_annotation_divisor_nil_reject",
+      "category": "expression_rejection",
+      "path": "cases/package_pointer_annotation_divisor_nil_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Division by zero not allowed"
+    },
+    {
+      "id": "package_pointer_annotation_computed_nil_reject",
+      "category": "expression_rejection",
+      "path": "cases/package_pointer_annotation_computed_nil_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Undeclared name: missing"
     }
   ]
 }

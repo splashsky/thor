@@ -4526,7 +4526,23 @@ check_one :: proc(state: ^Check_State, index: int) -> Check_Step {
 			return .Checked
 		}
 		if resolve_error != .None || resolved.spec != 0 {
-			if resolve_error == .Unsupported_Shape && zero_divisor && decl.form == .Zero {return .Checked}
+			if resolve_error == .Unsupported_Shape && zero_divisor {
+				if decl.form == .Zero {return .Checked}
+				if decl.form == .Typed {
+					root, parsed_ok := check_clean_parse(state, decl.value_range)
+					if parsed_ok {
+						value, value_ok := check_at(state.active, offset_strip_parens(state, root))
+						if value_ok && value.kind == .Identifier_Expression {
+							text, text_ok := check_node_text(state, value)
+							if text_ok && text == "nil" && !check_select_pending(state, text) {
+								symbol, lookup_error := semantic.lookup_name(state.artifact, state.scope, text)
+								if (lookup_error == .None || lookup_error == .Unresolved) && symbol == 0 {return .Checked}
+								if lookup_error != .None && lookup_error != .Unresolved {state.error = .Artifact_Failure}
+							}
+						}
+					}
+				}
+			}
 			return .Skipped
 		}
 		declared = resolved.pattern

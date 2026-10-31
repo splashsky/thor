@@ -1412,6 +1412,8 @@ are checked before resolution, and repeated visits report the divisor once;
 other annotation expressions keep their existing resolution behavior.
 For a file-scope zero-form declaration with such a diagnosed unsupported
 annotation, the declaration concludes without assigning a type to its symbol.
+The same applies to a variable initialized with unshadowed, possibly grouped
+`nil`; its independent declaration checks still run.
 Other declarations still check independently; later uses that require its type
 remain subject to the existing incomplete-package guard.
 The driver checks addressability in the parameter scope and passes it only
