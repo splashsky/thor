@@ -838,6 +838,12 @@ message is a single identifier, integer, string, or raw-string token of at most
 `assert`, and the assertion spelling is printable ASCII without backslashes.
 Only semicolons may surround the two statements. This proof allocates nothing.
 
+A separate ASCII-only proof accepts one `int` local initialized with a direct
+`#assert(true)` and then used in a blank assignment. Its optional message is a
+single printable-ASCII string or raw-string token of at most 1024 bytes with no
+backslashes, and the local name has the same restrictions as the runtime
+assertion proof. No other statements are accepted; the proof allocates nothing.
+
 A separate ASCII-only proof accepts exactly two file declarations: an empty
 ordinary `main :: proc() {}` and one single-name constant procedure literal
 with an empty body and one named parameter. The parameter name is at most 64 bytes

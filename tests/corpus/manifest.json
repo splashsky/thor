@@ -44501,6 +44501,15 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Cannot determine type for implicit selector expression '.Foo'"
+    },
+    {
+      "id": "compile_assert_initializer_raw_reject",
+      "category": "expression_rejection",
+      "path": "cases/compile_assert_initializer_raw_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value"
     }
   ]
 }

@@ -158,6 +158,7 @@ single_file_assertion_body_proven :: proc(file: Package_File, text: string, star
 	}
 	if single_file_local_boolean_assertion_proven(file, text, start, end) {return true}
 	if single_file_local_runtime_assertion_proven(file, text, start, end) {return true}
+	if single_file_assertion_initializer_proven(file, text, start, end) {return true}
 	at := start + 4
 	count := 0
 	for at < end - 1 {
@@ -223,6 +224,49 @@ single_file_assertion_body_proven :: proc(file: Package_File, text: string, star
 		if at < end - 1 && tokens[at].kind != .Semicolon {return false}
 	}
 	return count > 0
+}
+
+// One integer initializer cannot accept the boolean result of a successful
+// assertion. The following blank assignment uses the declared local name.
+@(private="package", require_results)
+single_file_assertion_initializer_proven :: proc(file: Package_File, text: string, start, end: int) -> bool {
+	for i in 0..<len(text) {
+		if text[i] >= 0x7f {return false}
+	}
+	tokens := file.tokens
+	at := start + 4
+	if at + 9 >= end - 1 || tokens[at].kind != .Identifier || tokens[at + 1].kind != .Colon || tokens[at + 2].kind != .Identifier || tokens[at + 3].kind != .Assign || tokens[at + 4].kind != .Hash || tokens[at + 5].kind != .Identifier || tokens[at + 6].kind != .Open_Paren || tokens[at + 7].kind != .Identifier {return false}
+	name, type_name, directive, condition := tokens[at].span, tokens[at + 2].span, tokens[at + 5].span, tokens[at + 7].span
+	for part in ([4]source.Span{name, type_name, directive, condition}) {
+		if part.start > part.end || part.end > u64(len(text)) {return false}
+	}
+	word := text[name.start:name.end]
+	if len(word) > 64 || single_file_prefix_reserved_name(word) || word == "main" || word == "assert" {return false}
+	if text[type_name.start:type_name.end] != "int" || text[directive.start:directive.end] != "assert" || text[condition.start:condition.end] != "true" {return false}
+	close := at + 8
+	if tokens[close].kind == .Comma {
+		if close + 2 >= end - 1 {return false}
+		message := tokens[close + 1]
+		if message.kind != .String && message.kind != .Raw_String {return false}
+		if message.span.start > message.span.end || message.span.end > u64(len(text)) || message.span.end - message.span.start > 1024 {return false}
+		close += 2
+	}
+	if tokens[close].kind != .Close_Paren {return false}
+	call_start, call_end := tokens[at + 4].span.start, tokens[close].span.end
+	if call_start > call_end || call_end > u64(len(text)) {return false}
+	for i in int(call_start)..<int(call_end) {
+		if text[i] < 0x20 || text[i] > 0x7e || text[i] == '\\' {return false}
+	}
+	at = close + 1
+	if at >= end - 1 || tokens[at].kind != .Semicolon {return false}
+	for at < end - 1 && tokens[at].kind == .Semicolon {at += 1}
+	if at + 3 > end - 1 || tokens[at].kind != .Identifier || tokens[at + 1].kind != .Assign || tokens[at + 2].kind != .Identifier {return false}
+	blank, used := tokens[at].span, tokens[at + 2].span
+	if blank.start > blank.end || blank.end > u64(len(text)) || used.start > used.end || used.end > u64(len(text)) {return false}
+	if text[blank.start:blank.end] != "_" || text[used.start:used.end] != word {return false}
+	at += 3
+	for at < end - 1 && tokens[at].kind == .Semicolon {at += 1}
+	return at == end - 1
 }
 
 // One local integer variable followed by a comparison assertion has no
