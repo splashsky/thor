@@ -451,6 +451,9 @@ builtins, duplicates, defaults, and other parameter types remain guarded or
 retain pre-existing diagnostic mismatches. The final build matched the audited
 prototype across 1,161 package cases, and no changed structured output in the
 audit introduced a new mismatch.
+Single-parameter aliases with an unshadowed nil default also conclude after
+the finding. A 469-case package audit gained 15 matches without losses or new
+structured-output mismatches (79 matched); other defaults remain guarded.
 Constant-only division and remainder defaults now enter the bounded
 procedure-type path; a 546-case audit gained 90 matches without losses
 (396 matched). Runtime-dependent division and type-valued operator operands

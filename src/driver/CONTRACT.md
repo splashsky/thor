@@ -1419,8 +1419,10 @@ Other declarations still check independently; later uses that require its type
 remain subject to the existing incomplete-package guard.
 A direct procedure-type alias with only one named, unprefixed parameter and
 no results, or no parameters and one result with at most one name, likewise
-concludes without a type when its sole part has this diagnosed shape and no default. Other
-signature parts and defaults retain their existing handling.
+concludes without a type when its sole part has this diagnosed shape and no
+default. For a single named parameter, an unshadowed, possibly grouped `nil`
+default also permits this conclusion when the parameter itself is not named
+`nil`. Other signature parts and defaults retain their existing handling.
 The same conclusion applies to multiple distinctly named, unprefixed
 parameters without defaults or results when every parameter has this shape.
 It also applies when the remaining parts are directly written `int`, `bool`,

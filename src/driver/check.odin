@@ -4082,7 +4082,21 @@ check_type_alias :: proc(state: ^Check_State, index: int, root: syntax.Node_ID, 
 				zero := check_pointer_annotation_zero(state, state.active, parameter.types, scratch)
 				zero_parameters[i] = zero
 				any_zero_parameter = any_zero_parameter || zero
-				if zero && info.param_count == 1 && info.result_count == 0 && parameter.name_count == 1 && parameter.default == 0 && !parameter.no_alias && !parameter.by_ptr && !parameter.no_capture && !parameter.any_int {zero_signature = true}
+				if zero && info.param_count == 1 && info.result_count == 0 && parameter.name_count == 1 && !parameter.no_alias && !parameter.by_ptr && !parameter.no_capture && !parameter.any_int {
+					if parameter.default == 0 {
+						zero_signature = true
+					} else if parameter.names[0].text != "nil" {
+						default_node, default_ok := check_at(state.active, offset_strip_parens(state, parameter.default))
+						if default_ok && default_node.kind == .Identifier_Expression {
+							text, text_ok := check_node_text(state, default_node)
+							if text_ok && text == "nil" && !check_select_pending(state, text) {
+								symbol, err := semantic.lookup_name(state.artifact, state.scope, text)
+								if (err == .None || err == .Unresolved) && symbol == 0 {zero_signature = true}
+								if err != .None && err != .Unresolved {state.error = .Artifact_Failure}
+							}
+						}
+					}
+				}
 			}
 			if any_zero_parameter && info.param_count > 1 && info.result_count == 0 {
 				all_checked, any_plain := true, false
