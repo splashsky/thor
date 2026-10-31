@@ -1328,6 +1328,9 @@ For a procedure literal parameter whose resolved type is the directly written
 recorded: the type-parameter default finding uses the inner type span. Prefix
 findings, other defaults, and body checking remain independent. Result defaults
 and nested `typeid` types use their ordinary rules.
+The type-convention walk also reports this finding for direct, non-polymorphic
+`typeid` parameters of procedure types, including nested types; repeated walks
+do not duplicate the same finding. It does not evaluate their defaults.
 Bare compound defaults evaluate with their binding type as the composite goal;
 nonconstant-default diagnostics use the innermost compound's span and spelling.
 For grouped scalar literal, scalar constant name, scalar constant unary,

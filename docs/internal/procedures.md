@@ -354,10 +354,13 @@ Six additional builtin type forms gained 120 matches without losses in a
 Named aliases and unions retain their guards.
 Direct `typeid` parameter defaults on procedure literals now report the
 type-parameter finding before evaluating the default. A 438-case file-mode
-audit gained 34 matches without losses (403 matched). Procedure-type aliases
-with such defaults remain unchecked. The constrained prefixed package proof
+audit gained 34 matches without losses (403 matched). The constrained prefixed package proof
 now admits direct `typeid` literal defaults; a 408-case package audit gained
 228 matches without losses (348 matched). Other forms remain guarded.
+Direct `typeid` defaults in procedure types now report during the type walk;
+the 420-case file-mode audit gained 135 matches without losses (339 matched).
+Recovery of independent missing types and polymorphic type syntax remains
+separate; the final build matched the audited prototype across all 420 cases.
 Grouped unary scalar default findings now use the inner expression, gaining
 14 matches without losses across 581 probes (403 matched). Unary spellings
 containing trivia and grouped binary or runtime expressions still differ from

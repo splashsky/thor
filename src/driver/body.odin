@@ -1314,6 +1314,27 @@ check_type_conventions_depth :: proc(state: ^Check_State, nodes: []syntax.Node, 
 					} else if resolve_error == .Artifact_Failure { state.error = .Artifact_Failure; return false }
 				}
 			}
+			proc_node, proc_ok := check_at(nodes, parent.parent)
+			owner, owner_ok := check_at(nodes, proc_node.parent)
+			if proc_ok && proc_node.kind == .Procedure_Type && (!owner_ok || owner.kind != .Procedure_Expression) {
+				if generic_read_param(state, nodes, id, &parameter) && parameter.default != 0 && parameter.name_count == 1 && !parameter.names[0].poly {
+					inner := signature_bare_type_name(nodes, parameter.types)
+					if generic_type_is_typeid(state, nodes, inner) {
+						type_node, type_ok := check_at(nodes, inner)
+						if !type_ok {return false}
+						found, err := semantic.check_poly_param_default(true, type_node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+						if err != .None {return check_reported(state, found, err)}
+						reported := false
+						for i in 0..<state.msg_used {
+							message := state.messages[i]
+							if found > 0 && message.code == state.wire_messages[0].code && message.primary == type_node.span && message.message == state.wire_messages[0].message {reported = true; break}
+						}
+						if !reported {
+							if !check_reported(state, found, err) {return false}
+						}
+					}
+				}
+			}
 		}
 	}
 	if node.kind == .Matrix_Type {
