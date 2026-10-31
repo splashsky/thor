@@ -50346,6 +50346,42 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Division by zero not allowed"
+    },
+    {
+      "id": "struct_field_pointer_divisor_reject",
+      "category": "expression_rejection",
+      "path": "cases/struct_field_pointer_divisor_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Division by zero not allowed"
+    },
+    {
+      "id": "struct_field_pointer_computed_remainder_reject",
+      "category": "expression_rejection",
+      "path": "cases/struct_field_pointer_computed_remainder_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Division by zero through '%' not allowed"
+    },
+    {
+      "id": "parameter_struct_field_pointer_divisor_reject",
+      "category": "parameter_rejection",
+      "path": "cases/parameter_struct_field_pointer_divisor_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Division by zero not allowed"
+    },
+    {
+      "id": "file_struct_field_pointer_divisor_reject",
+      "category": "expression_rejection",
+      "path": "cases/file_struct_field_pointer_divisor_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Division by zero not allowed"
     }
   ]
 }

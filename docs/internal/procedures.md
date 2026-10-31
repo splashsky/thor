@@ -420,6 +420,10 @@ Bare decimal integer division or remainder by literal zero inside pointer
 annotations is now checked for file declarations and non-generic procedure
 parameters. The 189-case file-mode audit gained 46 matches without losses
 (127 matched). Nested fields retain separate gaps.
+Single untagged struct fields now report the bounded pointer-annotation
+finding in file mode. A 173-case audit gained 16 matches without losses or new
+partial diagnostic mismatches (66 matched). Multiple or tagged fields remain
+outside this path, and file-level struct cases remain guarded in package mode.
 Independent signature parts and local annotations now use the same
 literal check; a 182-case file-mode audit gained 39 matches without losses
 (137 matched). Recovery of unrelated errors after an invalid parameter remains

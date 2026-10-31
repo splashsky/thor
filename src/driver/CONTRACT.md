@@ -1413,6 +1413,8 @@ are checked before resolution, and repeated visits report the divisor once;
 other annotation expressions keep their existing resolution behavior.
 The type-convention walk also applies this bounded check to parameters without
 defaults in nested procedure types, using call-scoped scratch storage.
+It also checks an untagged struct field when it is the only field declaration
+and has one name. Other struct-field shapes retain their existing handling.
 For a file-scope zero-form declaration with such a diagnosed unsupported
 annotation, the declaration concludes without assigning a type to its symbol.
 The same applies to a variable initialized with unshadowed, possibly grouped

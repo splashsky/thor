@@ -1453,6 +1453,26 @@ check_type_conventions_depth :: proc(state: ^Check_State, nodes: []syntax.Node, 
 			}
 		}
 	}
+	if node.kind == .Field_Declaration {
+		list, list_ok := check_at(nodes, node.parent)
+		list_kids: [2]syntax.Node_ID
+		if list_ok && list.kind == .Field_List && check_children(nodes, node.parent, list_kids[:]) == 1 {
+			fields: [3]syntax.Node_ID
+			if check_children(nodes, id, fields[:]) == 3 {
+				names, names_ok := check_at(nodes, fields[0])
+				op, op_ok := check_at(nodes, fields[1])
+				op_text, op_text_ok := check_node_text(state, op)
+				one_name: [1]syntax.Node_ID
+				if names_ok && names.kind == .Name_List && op_ok && op.kind == .Operator && op_text_ok && op_text == ":" && check_children(nodes, fields[0], one_name[:]) == 1 {
+					arena: mem.Dynamic_Arena
+					mem.dynamic_arena_init(&arena, state.allocator, state.allocator)
+					_ = check_pointer_annotation_zero(state, nodes, fields[2], mem.dynamic_arena_allocator(&arena))
+					mem.dynamic_arena_destroy(&arena)
+					if state.error != .None {return false}
+				}
+			}
+		}
+	}
 	if node.kind == .Matrix_Type {
 		if !check_matrix_dims(state, nodes, id) {
 			return false
