@@ -142,7 +142,7 @@ single_file_prefix_signature_proven :: proc(file: Package_File, text: string, en
 			nil_default := value.kind == .Identifier && literal == "nil"
 			boolean_default := value.kind == .Identifier && (literal == "true" || literal == "false")
 			if !digit && !nil_default && !boolean_default {return false}
-		} else if !single_file_prefix_parameter_type(file, text, word, type_start, end, named) {return false}
+		} else if !single_file_prefix_parameter_type(file, text, word, type_start, end, named, directive == "any_int") {return false}
 		span := value.span
 		if span.start > span.end || span.end > u64(len(text)) {return false}
 		for b in int(span.start)..<int(span.end) {
@@ -154,7 +154,7 @@ single_file_prefix_signature_proven :: proc(file: Package_File, text: string, en
 
 // Proves one complete parameter type and an empty procedure body or type tail.
 @(private="package", require_results)
-single_file_prefix_parameter_type :: proc(file: Package_File, text, procedure_name: string, start, end: int, named: bool) -> bool {
+single_file_prefix_parameter_type :: proc(file: Package_File, text, procedure_name: string, start, end: int, named, dynamic_any_int: bool) -> bool {
 	tokens := file.tokens
 	if start < 0 || start >= end || end > len(tokens) {return false}
 	at := start
@@ -171,7 +171,9 @@ single_file_prefix_parameter_type :: proc(file: Package_File, text, procedure_na
 		} else if tokens[at].kind == .Open_Bracket {
 			wrapped = true
 			if at + 2 >= end {return false}
-			if tokens[at + 1].kind == .Close_Bracket {
+			if dynamic_any_int && tokens[at + 1].kind == .Kw_Dynamic && tokens[at + 2].kind == .Close_Bracket {
+				at += 3
+			} else if tokens[at + 1].kind == .Close_Bracket {
 				at += 2
 			} else if tokens[at + 2].kind == .Close_Bracket && tokens[at + 1].kind == .Pointer {
 				at += 3

@@ -497,6 +497,12 @@ matches and introduced 44 partial diagnostic changes per mode, including
 unary, remainder, and zero-array cases. The prototype was not retained;
 `build/trailing-dot-float-audit/` holds the reproducer. Correct handling
 requires coordinated float-domain and diagnostic recovery.
+An unused empty procedure with a single `#any_int` `[dynamic]int` parameter
+now concludes in the proven single-file package path after publishing the
+existing signature diagnostic. A 270-case audit gained four package-mode
+matches without losses or new partial findings; file mode was unchanged.
+Dynamic-array type construction, referenced procedures and nonempty bodies
+remain incomplete.
 Independent signature parts and local annotations now use the same
 literal check; a 182-case file-mode audit gained 39 matches without losses
 (137 matched). Recovery of unrelated errors after an invalid parameter remains

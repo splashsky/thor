@@ -1586,7 +1586,37 @@ check_proc_completion :: proc(state: ^Check_State, index: int, proc_type, body: 
 			_ = sig_reported
 		}
 	}
-	return check_proc_body_walk(state, state.decls[index].name, state.scope, false, proc_type, body, nodes, scratch, -1, {})
+	handled, status = check_proc_body_walk(state, state.decls[index].name, state.scope, false, proc_type, body, nodes, scratch, -1, {})
+	if status == .Skipped && state.error == .None && check_unused_dynamic_any_int(state, index, proc_type, body, nodes) {return true, .Checked}
+	return handled, status
+}
+
+// Proves an unused empty procedure has only the diagnosed dynamic parameter.
+@(private="package")
+check_unused_dynamic_any_int :: proc(state: ^Check_State, index: int, proc_type, body: syntax.Node_ID, nodes: []syntax.Node) -> bool {
+	decl := state.decls[index]
+	if decl.has_attr || !check_decl_name_unreferenced(state, decl) {return false}
+	region, region_ok := check_at(nodes, body)
+	if !region_ok {return false}
+	text, text_ok := check_node_text(state, region)
+	if !text_ok || text != "{}" {return false}
+	info: Sig_Info
+	if !generic_read_signature(state, nodes, proc_type, &info) || info.convention != "" || info.param_count != 1 || info.result_count != 0 {return false}
+	param := info.params[0]
+	if param.name_count != 1 || !param.any_int || param.no_alias || param.by_ptr || param.no_capture || param.default != 0 {return false}
+	type_node, type_ok := check_at(nodes, param.types)
+	if !type_ok || type_node.kind != .Dynamic_Array_Type {return false}
+	spelling, spelling_ok := check_node_text(state, type_node)
+	if !spelling_ok || spelling != "[dynamic]int" || check_select_pending(state, "int") {return false}
+	symbol, err := semantic.lookup_name(state.artifact, state.scope, "int")
+	if err != .None && err != .Unresolved {state.error = .Artifact_Failure; return false}
+	if symbol != 0 {return false}
+	span, span_ok := signature_parameter_span(state, param, nodes)
+	if !span_ok {return false}
+	for message in state.messages[:state.msg_used] {
+		if message.code == "SEM017" && message.primary == span {return true}
+	}
+	return false
 }
 
 // Shared procedure body walk for file-level procedures and nested
