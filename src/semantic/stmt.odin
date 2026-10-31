@@ -2467,12 +2467,13 @@ check_or_return_defer :: proc(span: source.Span, messages: []diagnostic.Message,
 }
 
 // Reports one `or_break` or `or_continue` inside a deferred
-// statement. Optional-exit violations report `SEM034`. Borrows
-// caller diagnostic buffers for the call and retains nothing.
+// statement. A labeled branch locates at the label; an unlabeled
+// branch locates at the expression. Optional-exit violations report
+// `SEM034`. Borrows caller diagnostic buffers and retains nothing.
 @(require_results)
-check_or_branch_defer :: proc(op: string, span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+check_or_branch_defer :: proc(op: string, labeled: bool, span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
 	state := name_check_state{messages = messages, labels = labels, text = text}
-	message, message_ok := compose_or_branch_defer(&state, op)
+	message, message_ok := compose_or_branch_defer(&state, op, labeled)
 	if !message_ok {
 		state.exhausted = true
 		return drained(&state)
@@ -2482,8 +2483,8 @@ check_or_branch_defer :: proc(op: string, span: source.Span, messages: []diagnos
 }
 
 @(private="package", require_results)
-compose_or_branch_defer :: proc(state: ^name_check_state, op: string) -> (string, bool) {
-	before := "'"
+compose_or_branch_defer :: proc(state: ^name_check_state, op: string, labeled: bool) -> (string, bool) {
+	before := "A labelled '" if labeled else "'"
 	after := "' cannot be used within a 'defer'"
 	need := len(before) + len(op) + len(after)
 	if state.text_used + need > len(state.text) {

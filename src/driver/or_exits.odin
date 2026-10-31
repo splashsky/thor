@@ -768,13 +768,6 @@ check_or_branch :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node_
 	if op != "or_break" && !is_continue {
 		return {ok = false}
 	}
-	if state.or_defers > 0 && label != 0 {
-		found, defer_error := semantic.check_or_branch_defer(op, node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
-		if !check_reported(state, found, defer_error) {
-			return {ok = false}
-		}
-		return Check_Value{spelling = spelling, poisoned = true, ok = true}
-	}
 	first, _, status := check_or_operand(state, operand, op, true, scratch)
 	if state.error != .None {
 		return {ok = false}
@@ -786,8 +779,15 @@ check_or_branch :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node_
 		}
 		return value
 	}
+	if state.or_defers > 0 && label != 0 {
+		label_node, label_ok := check_at(state.active, label)
+		if !label_ok {return {ok = false}}
+		found, defer_error := semantic.check_or_branch_defer(op, true, label_node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if !check_reported(state, found, defer_error) {return {ok = false}}
+		return Check_Value{spelling = spelling, poisoned = true, ok = true}
+	}
 	if state.or_defers > 0 && status == .Ok {
-		found, defer_error := semantic.check_or_branch_defer(op, node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		found, defer_error := semantic.check_or_branch_defer(op, false, node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
 		if !check_reported(state, found, defer_error) {return {ok = false}}
 	}
 	if label != 0 {

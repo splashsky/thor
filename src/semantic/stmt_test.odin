@@ -1629,10 +1629,15 @@ or_exits_report_context :: proc(t: ^testing.T) {
 	testing.expect_value(t, defer_found, 1)
 	testing.expect_value(t, defer_diagnostics.messages[0].message, "'or_return' cannot be used within a defer statement")
 	branch_diagnostics: stmt_case
-	branch_found, branch_error := check_or_branch_defer("or_break", {}, branch_diagnostics.messages[:], branch_diagnostics.labels[:], branch_diagnostics.text[:])
+	branch_found, branch_error := check_or_branch_defer("or_break", false, {}, branch_diagnostics.messages[:], branch_diagnostics.labels[:], branch_diagnostics.text[:])
 	testing.expect_value(t, branch_error, Error.None)
 	testing.expect_value(t, branch_found, 1)
 	testing.expect_value(t, branch_diagnostics.messages[0].message, "'or_break' cannot be used within a 'defer'")
+	labeled_diagnostics: stmt_case
+	labeled_found, labeled_error := check_or_branch_defer("or_continue", true, {}, labeled_diagnostics.messages[:], labeled_diagnostics.labels[:], labeled_diagnostics.text[:])
+	testing.expect_value(t, labeled_error, Error.None)
+	testing.expect_value(t, labeled_found, 1)
+	testing.expect_value(t, labeled_diagnostics.messages[0].message, "A labelled 'or_continue' cannot be used within a 'defer'")
 	break_diagnostics: stmt_case
 	break_found, break_error := check_or_branch_contain(false, {}, break_diagnostics.messages[:], break_diagnostics.labels[:], break_diagnostics.text[:])
 	testing.expect_value(t, break_error, Error.None)

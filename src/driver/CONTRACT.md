@@ -453,6 +453,8 @@ depths plus the result snapshot per procedure for containment;
 that it occurs in a defer statement.
 Unlabeled `or_break` and `or_continue` in defer check their operand before
 the defer finding and independently report a missing enclosing construct.
+Labeled exits in defer report at the label after operand checking; poisoned
+operands keep their own findings without a label finding.
 Lone boolean/pointer `or_else` operands take the statement form
 (both sides evaluate quietly, never unused), while valued pair
 forms always report unused in statement position, even when the

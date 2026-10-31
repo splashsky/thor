@@ -973,6 +973,8 @@ end value converting to the single result, and never runs inside
 a defer; unlabeled `or_break`/`or_continue` need an enclosing
 non-inline loop (or switch for `or_break`) with `or_continue`
 refusing switch labels, and neither runs inside a defer;
+labeled deferred optional branches report at the label with labeled wording,
+while unlabeled deferred branches report at the expression;
 statement-position `or_else` with a diverging void fallback stays
 clean while other valued forms report unused. Optional-exit
 violations report `SEM034`. Defers accept

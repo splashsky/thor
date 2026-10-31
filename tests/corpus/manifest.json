@@ -44259,6 +44259,59 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Undeclared name: Missing"
+    },
+    {
+      "id": "or_break_defer_labeled_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_break_defer_labeled_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "A labelled 'or_break' cannot be used within a 'defer'"
+    },
+    {
+      "id": "or_continue_defer_labeled_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_continue_defer_labeled_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "A labelled 'or_continue' cannot be used within a 'defer'"
+    },
+    {
+      "id": "or_break_defer_labeled_bad_operand_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_break_defer_labeled_bad_operand_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'or_break' expects an"
+    },
+    {
+      "id": "or_break_defer_labeled_nil_clean",
+      "category": "expressions",
+      "path": "cases/or_break_defer_labeled_nil_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "or_break_defer_labeled_missing_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_break_defer_labeled_missing_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Undeclared name: Missing"
+    },
+    {
+      "id": "or_break_defer_labeled_blank_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_break_defer_labeled_blank_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "A labelled 'or_break' cannot be used within a 'defer'"
     }
   ]
 }
