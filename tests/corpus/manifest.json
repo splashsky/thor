@@ -44056,6 +44056,68 @@
       "mode": "check",
       "compile_exit": 0,
       "flags": []
+    },
+    {
+      "id": "indexed_nil_bound_or_else_reject",
+      "category": "expression_rejection",
+      "path": "cases/indexed_nil_bound_or_else_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid declaration value 'B or_else Missing2'"
+    },
+    {
+      "id": "indexed_nil_bound_or_return_reject",
+      "category": "expression_rejection",
+      "path": "cases/indexed_nil_bound_or_return_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid declaration value 'B or_return'"
+    },
+    {
+      "id": "indexed_nil_bound_or_break_reject",
+      "category": "expression_rejection",
+      "path": "cases/indexed_nil_bound_or_break_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid declaration value 'B^ or_break'"
+    },
+    {
+      "id": "indexed_nil_bound_or_else_assert_reject",
+      "category": "expression_rejection",
+      "path": "cases/indexed_nil_bound_or_else_assert_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid declaration value 'B^ or_else B.(int)'"
+    },
+    {
+      "id": "indexed_nil_bound_or_else_runtime_clean",
+      "category": "expressions",
+      "path": "cases/indexed_nil_bound_or_else_runtime_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "cast_missing_type_or_else_reject",
+      "category": "expression_rejection",
+      "path": "cases/cast_missing_type_or_else_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid declaration value '(cast(Missing)1) or_else Missing2'"
+    },
+    {
+      "id": "nil_deref_or_else_reject",
+      "category": "expression_rejection",
+      "path": "cases/nil_deref_or_else_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid declaration value '(nil^) or_else Missing2'"
     }
   ]
 }

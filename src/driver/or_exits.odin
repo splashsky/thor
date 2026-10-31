@@ -20,6 +20,8 @@ Or_Operand_Status :: enum {
 	Reported,
 	Deferred,
 	Poisoned,
+	Invalid_Nil,
+	Invalid_Cast,
 	Failed,
 }
 
@@ -126,6 +128,12 @@ check_or_operand :: proc(state: ^Check_State, operand: syntax.Node_ID, op: strin
 	}
 	if value.deferred {
 		return 0, 0, .Deferred
+	}
+	if value.invalid_nil_operand || check_untyped_nil_constant(state, value.operand) {
+		return 0, 0, .Invalid_Nil
+	}
+	if value.invalid_cast_type {
+		return 0, 0, .Invalid_Cast
 	}
 	if value.poisoned || value.gated {
 		return 0, 0, .Poisoned
@@ -242,6 +250,10 @@ check_or_status_value :: proc(state: ^Check_State, status: Or_Operand_Status, sp
 		return Check_Value{spelling = spelling, deferred = true, ok = true}, true
 	case .Poisoned, .Reported:
 		return Check_Value{spelling = spelling, poisoned = true, ok = true}, true
+	case .Invalid_Nil:
+		return Check_Value{spelling = spelling, poisoned = true, invalid_nil_operand = true, ok = true}, true
+	case .Invalid_Cast:
+		return Check_Value{spelling = spelling, poisoned = true, invalid_cast_type = true, ok = true}, true
 	case .Ok, .Failed:
 		return {}, false
 	}

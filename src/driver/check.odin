@@ -4247,6 +4247,12 @@ check_invalid_value_span :: proc(state: ^Check_State, root: syntax.Node_ID) -> s
 			if span.end > span.start {span.end -= 1}
 			break
 		}
+		if part.kind == .Or_Else_Expression {
+			_, _, fallback, _, parts_ok := check_or_parts(state, right)
+			if !parts_ok {break}
+			right = fallback
+			continue
+		}
 		if part.kind != .Binary_Expression {break}
 		sides: [2]syntax.Node_ID
 		if check_operands(state, right, sides[:]) != 2 {break}
@@ -4261,7 +4267,7 @@ check_invalid_value_span :: proc(state: ^Check_State, root: syntax.Node_ID) -> s
 			operator, operator_ok := check_operator_child(state, current)
 			if operator_ok {span.start = operator.span.start}
 			return span
-		case .Binary_Expression, .Selector_Expression, .Index_Expression, .Slice_Expression, .Type_Assertion_Expression:
+		case .Binary_Expression, .Selector_Expression, .Index_Expression, .Slice_Expression, .Type_Assertion_Expression, .Or_Else_Expression, .Or_Return_Expression, .Or_Branch_Expression:
 			kids: [4]syntax.Node_ID
 			if check_children(state.active, current, kids[:]) < 1 {return span}
 			current = kids[0]
