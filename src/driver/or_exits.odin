@@ -168,7 +168,7 @@ check_or_operand :: proc(state: ^Check_State, operand: syntax.Node_ID, op: strin
 						continue
 					}
 					#partial switch info.kind {
-					case .Boolean, .Pointer, .Multi_Pointer, .Raw_Pointer, .CString, .Slice, .Map, .Proc, .Any, .Typeid:
+					case .Boolean, .Pointer, .Multi_Pointer, .Raw_Pointer, .CString, .Slice, .Map, .Proc, .Any, .Typeid, .Enum, .Bit_Set:
 						return value.operand.type, 0, .Single_Value
 					}
 					break

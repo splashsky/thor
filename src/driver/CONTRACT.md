@@ -462,7 +462,8 @@ a void call, uncontextualized implicit selector, or a type used as a value but
 not gating multi-result calls, without attempting conversion to an unavailable
 result type.
 An untyped boolean or typed boolean, pointer, raw pointer, cstring, slice, map,
-procedure, any, or typeid operand checks that fallback before a no-value finding.
+procedure, any, typeid, enum, or bit-set operand checks that fallback before a
+no-value finding.
 A distinct wrapper over those supported types preserves its declared name.
 A failed fallback in a constant initializer retains its invalid-declaration finding.
 Literal `nil` reports the untyped-nil optional-result diagnostic. For local
