@@ -405,8 +405,9 @@ remainder wording. The 505-case audit gained 90 matches without losses (399
 matched); runtime dividends and file-constant recovery remain separate gaps.
 File and local constants now retain invalid-declaration findings after a
 leading zero-divisor failure, with bounded operator spelling normalization. A
-195-case audit gained 69 matches without losses (177 matched); call-containing
-spellings and other enclosing expression shapes retain separate gaps.
+195-case audit gained 69 matches without losses (177 matched). The renderer now
+also handles one positional call argument: a 621-case audit gained 42 matches
+without losses (567 matched). Other call and enclosing shapes remain separate.
 Constant-only division and remainder defaults now enter the bounded
 procedure-type path; a 546-case audit gained 90 matches without losses
 (396 matched). Runtime-dependent division and type-valued operator operands

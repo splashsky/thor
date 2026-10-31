@@ -580,6 +580,20 @@ default_render_expression :: proc(state: ^Check_State, nodes: []syntax.Node, id:
 		op_text, op_text_ok := check_node_text(state, op)
 		if !op_text_ok || (op_text != "+" && op_text != "-" && op_text != "!") {return false}
 		return default_render_piece(out, at, op_text) && default_render_expression(state, nodes, kids[1], out, at, visited, depth + 1)
+	case .Call_Expression:
+		kids: [2]syntax.Node_ID
+		if check_children(nodes, id, kids[:]) != 2 {return false}
+		callee, callee_ok := check_at(nodes, kids[0])
+		list, list_ok := check_at(nodes, kids[1])
+		if !callee_ok || callee.kind != .Identifier_Expression || !list_ok || list.kind != .Argument_List {return false}
+		args: [1]syntax.Node_ID
+		if check_children(nodes, kids[1], args[:]) != 1 {return false}
+		name: string
+		arg: syntax.Node_ID
+		if !generic_read_argument(state, nodes, args[0], &name, &arg) || name != "" {return false}
+		target, target_ok := check_node_text(state, callee)
+		if !target_ok {return false}
+		return default_render_piece(out, at, target) && default_render_piece(out, at, "(") && default_render_expression(state, nodes, arg, out, at, visited, depth + 1) && default_render_piece(out, at, ")")
 	case .Binary_Expression:
 		kids: [3]syntax.Node_ID
 		if check_children(nodes, id, kids[:]) != 3 {return false}

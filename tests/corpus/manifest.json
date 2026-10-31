@@ -49878,6 +49878,42 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Division by zero not allowed"
+    },
+    {
+      "id": "file_constant_divisor_call_reject",
+      "category": "expression_rejection",
+      "path": "cases/file_constant_divisor_call_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid declaration value 'int(1) / int(0)'"
+    },
+    {
+      "id": "file_constant_divisor_nested_call_reject",
+      "category": "expression_rejection",
+      "path": "cases/file_constant_divisor_nested_call_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid declaration value 'int(1 + 2) / int(2 - 2)'"
+    },
+    {
+      "id": "local_constant_divisor_call_reject",
+      "category": "expression_rejection",
+      "path": "cases/local_constant_divisor_call_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid declaration value 'int(1) / int(0)'"
+    },
+    {
+      "id": "default_operator_call_spelling_reject",
+      "category": "parameter_rejection",
+      "path": "cases/default_operator_call_spelling_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot assign value 'int(1) + int(2)' of type 'int' to 'bool' in parameter value"
     }
   ]
 }
