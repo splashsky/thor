@@ -67,14 +67,17 @@ non-self element names now use signature recovery as well. Independent body or
 sibling-parameter findings after a missing element are checked with an untyped
 parameter stub. Diagnostics that require the dynamic parameter's type, such as
 field access and assignment, remain incomplete. Resolved dynamic elements can
-continue through the same stub after a reported `#any_int` finding; other
-resolved dynamic parameters can still stop checking the signature and body.
+continue through the same stub after a reported `#any_int`, `#no_alias`, or
+`#no_capture` finding; other resolved dynamic parameters can still stop
+checking the signature and body.
 Repeating that 120-case audit matched all cases, with 24 improvements and no
 lost matches.
 Audits of missing-element recovery with body uses and sibling parameters matched
 160/200 and 65/150 cases, gaining 40 and 45 matches respectively without losses.
 An audit of resolved dynamic elements and body uses matched 340/500 cases,
 gaining 40 without lost matches.
+Including `#no_alias` and `#no_capture` recovery gained 60 matches without
+losses in a separate 400-case audit (280 matches overall).
 
 Type resolution now checks a visible declaration before builtin fallback. A
 216-case single-file audit covering builtin-name shadows, declaration order,
@@ -101,6 +104,8 @@ The constant-name follow-up gained 48 further matches with no losses, for
 144/192 overall.
 An audit of parenthesized type names with comments and spacing matched all 192
 cases, gaining 128 without losses.
+Multiline JSON positions matched the reference in 180/180 probes after the
+renderer changed its end-column calculation; none of those probes matched before.
 
 Focused tests cover signature layouts, missing/recovered children, default and
 variadic rules, newline contexts, explicit body/marker roles, independent region

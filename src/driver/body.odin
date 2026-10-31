@@ -1996,10 +1996,11 @@ body_declare_param :: proc(walker: ^Body_Walker, nodes: []syntax.Node, id: synta
 						}
 					}
 				}
-			} else if var.any_int && !resolve_has_poly(nodes, var.types, 0) {
+			} else if (var.any_int || var.no_alias || var.no_capture) && !resolve_has_poly(nodes, var.types, 0) {
 				check_type_conventions(state, nodes, id)
 				span, span_ok := signature_parameter_span(state, var, nodes)
 				if span_ok {
+					dynamic_error_reported = no_alias_already_reported(state, span) || no_capture_already_reported(state, span)
 					for i in 0..<state.msg_used {
 						message := state.messages[i]
 						if message.code == "SEM017" && message.primary == span && len(message.message) >= 52 && message.message[:52] == "A parameter with '#any_int' must be an integer, got " {

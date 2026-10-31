@@ -46318,6 +46318,24 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "'(int)' is not an expression but a type, in this context it is ambiguous"
+    },
+    {
+      "id": "procedure_dynamic_no_alias_body_reject",
+      "category": "parameter_rejection",
+      "path": "cases/procedure_dynamic_no_alias_body_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Undeclared name: bad"
+    },
+    {
+      "id": "procedure_dynamic_no_capture_sibling_reject",
+      "category": "parameter_rejection",
+      "path": "cases/procedure_dynamic_no_capture_sibling_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Undeclared name: Missing"
     }
   ]
 }
