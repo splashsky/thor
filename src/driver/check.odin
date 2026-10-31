@@ -126,6 +126,19 @@ check_decl_name_unreferenced :: proc(state: ^Check_State, decl: Check_Decl) -> b
 	return found
 }
 
+// Recognizes an empty bare composite, optionally surrounded by parentheses.
+@(private="package")
+check_decl_empty_composite :: proc(state: ^Check_State, decl: Check_Decl) -> bool {
+	if !decl.has_value {return false}
+	start, end := int(decl.value_range.start), int(decl.value_range.end)
+	if start < 0 || end > len(state.tokens) || start >= end {return false}
+	for end - start >= 2 && state.tokens[start].kind == .Open_Paren && state.tokens[end - 1].kind == .Close_Paren {
+		start += 1
+		end -= 1
+	}
+	return end - start == 2 && state.tokens[start].kind == .Open_Brace && state.tokens[start + 1].kind == .Close_Brace
+}
+
 // One evaluated initializer: the operand with driver-rendered source
 // spelling and folded constant. Deferred values name a declared but
 // not yet typed symbol and retry on a later pass; poisoned values
@@ -4515,7 +4528,9 @@ check_one :: proc(state: ^Check_State, index: int) -> Check_Step {
 		}
 		if check_pending_map_key(state, state.scope, state.nodes[:parsed.node_count], parsed.type_node, decl.name, decl_scratch, 0) { return .Deferred }
 		zero_array := false
-		if decl.form == .Zero { zero_array = check_array_annotation_zero(state, state.nodes[:parsed.node_count], parsed.type_node, decl_scratch) }
+		if decl.form == .Zero || (check_decl_empty_composite(state, decl) && check_decl_name_unreferenced(state, decl)) {
+			zero_array = check_array_annotation_zero(state, state.nodes[:parsed.node_count], parsed.type_node, decl_scratch)
+		}
 		zero_divisor := check_pointer_annotation_zero(state, state.nodes[:parsed.node_count], parsed.type_node, decl_scratch)
 		if state.error != .None {return .Skipped}
 		check_type_conventions(state, state.nodes[:parsed.node_count], parsed.type_node)

@@ -1417,14 +1417,17 @@ It also checks an untagged struct field when it is the only field declaration
 and has one name. Other struct-field shapes retain their existing handling.
 File-scope zero-form annotations and direct array aliases check the same
 bounded divisor in a fixed-array length when the element is the unshadowed
-name `int` or `bool`. Other elements and initialized declarations retain their
-existing handling; repeated visits report the divisor once.
+name `int` or `bool`. Other elements retain their existing handling; repeated
+visits report the divisor once.
 A diagnosed zero-form fixed-array declaration concludes without assigning a
 type only when no other identifier token in the file spells its name. This
 conservative proof counts shadowed names and selectors as uses; uses continue
 to take the existing incomplete-package path.
 An unused direct array alias with a diagnosed unsupported bound follows the
 same proof and conclusion without assigning a type to its symbol.
+An unused file-scope variable or constant with a bare empty composite
+initializer, optionally parenthesized, also follows this conclusion. Nonempty
+or typed composites and other initializers keep their existing handling.
 For a file-scope zero-form declaration with such a diagnosed unsupported
 annotation, the declaration concludes without assigning a type to its symbol.
 The same applies to a variable initialized with unshadowed, possibly grouped
