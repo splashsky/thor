@@ -78,10 +78,6 @@ check_signature_binding :: proc(artifact: Artifact, binding: Signature_Binding, 
 			return side_error
 		}
 		side = classified
-		if binding.default_bare && binding.default_bare_param {
-			emit_default_param(state, binding.default_span)
-			return .None
-		}
 	}
 	goal := binding.type
 	if goal == 0 {
@@ -124,6 +120,9 @@ check_signature_binding :: proc(artifact: Artifact, binding: Signature_Binding, 
 	}
 	switch conversion.kind {
 	case .Fits:
+		if binding.default_bare && binding.default_bare_param {
+			emit_default_param(state, binding.default_span)
+		}
 		return .None
 	case .Truncates:
 		emit_default_truncated(state, binding.default_span, binding.default_spelling, spelling, conversion.shown)

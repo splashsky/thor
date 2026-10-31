@@ -1322,8 +1322,10 @@ Bare compound defaults evaluate with their binding type as the composite goal;
 nonconstant-default diagnostics use the innermost compound's span and spelling.
 For grouped scalar literal, scalar constant name, and untyped nil defaults,
 signature conversion findings use the innermost expression's span and spelling;
-recorded defaults retain their original written spelling. Bare parameter names
-and composite expressions continue through their existing paths.
+recorded defaults retain their original written spelling. Grouped bare parameter
+references also report at the innermost name, with conversion mismatches taking
+priority over the parameter-reference error. Composite expressions continue
+through their existing path.
 The goal is scoped to the expression and restored before checking siblings.
 An array default failing solely on literal structure retains a failed default
 record, preventing a second missing-parameter error at calls; independent value

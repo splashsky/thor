@@ -305,6 +305,10 @@ diagnostics gained 71 matches without losses in 328 probes (287 matched).
 Grouped compound expressions and parameter-reference recovery remain separate.
 A separate typed and result-default audit gained 37 matches without losses in
 96 probes (47 matched).
+Parameter-reference defaults now report incompatible types before the
+parameter-reference error and locate grouped names at the inner name. A
+260-case audit gained 97 matches without losses (233 matched); pointer
+dereference suggestions on mismatched defaults remain separate.
 
 Focused tests cover signature layouts, missing/recovered children, default and
 variadic rules, newline contexts, explicit body/marker roles, independent region

@@ -48418,6 +48418,42 @@
       "mode": "check",
       "compile_exit": 0,
       "flags": ["-json-errors"]
+    },
+    {
+      "id": "default_parameter_conversion_reject",
+      "category": "parameter_rejection",
+      "path": "cases/default_parameter_conversion_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot assign value 'q' of type 'int' to 'bool' in parameter value"
+    },
+    {
+      "id": "default_parameter_grouped_conversion_reject",
+      "category": "parameter_rejection",
+      "path": "cases/default_parameter_grouped_conversion_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot assign value 'q' of type 'int' to 'bool' in parameter value"
+    },
+    {
+      "id": "default_parameter_grouped_same_reject",
+      "category": "parameter_rejection",
+      "path": "cases/default_parameter_grouped_same_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Default parameter cannot be another parameter"
+    },
+    {
+      "id": "default_parameter_pointer_mismatch_reject",
+      "category": "parameter_rejection",
+      "path": "cases/default_parameter_pointer_mismatch_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot assign value 'q' of type 'int' to '^int' in parameter value"
     }
   ]
 }
