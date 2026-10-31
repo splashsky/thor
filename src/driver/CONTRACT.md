@@ -163,6 +163,8 @@ of treating its empty operand as an internal value. Map-key nilability and
 index conversion findings remain with the semantic checker.
 Type-valued indices pass their role and source spelling to semantic checking,
 which reports the ambiguous value use for indexable bases.
+Matrix cell indices pass nil and type roles independently for row and column;
+the semantic checker retains both coordinate findings.
 Slice evaluation similarly passes untyped-`nil` markers for present bounds;
 absent bounds remain absent and semantic checking reports their conversions.
 For a poisoned slice bound, evaluation retains its existing finding, substitutes

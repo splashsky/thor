@@ -3295,7 +3295,7 @@ check_matrix_index_expr :: proc(state: ^Check_State, node: syntax.Node, id: synt
 	if !text_ok {
 		return {ok = false}
 	}
-	answer, answer_diagnostics, answer_error := semantic.check_matrix_index(state.artifact, base.operand, row.operand, col.operand, node.span, row_node.span, col_node.span, index_base_node.span, row_spelling, col_spelling, base_spelling, index_base_domain(state, base, scratch), state.description, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:], state.bounds_checks)
+	answer, answer_diagnostics, answer_error := semantic.check_matrix_index(state.artifact, base.operand, row.operand, col.operand, node.span, row_node.span, col_node.span, index_base_node.span, row_spelling, col_spelling, base_spelling, index_base_domain(state, base, scratch), state.description, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:], state.bounds_checks, row.is_nil, col.is_nil, row.is_type, col.is_type)
 	if answer_error == .Exhausted {
 		state.error = .Capacity
 		return {ok = false}

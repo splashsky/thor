@@ -240,6 +240,9 @@ recovery, and invalid-base controls.
 Checking type-valued indices gained 57 matches without losses in 224 probes
 (154 matched), including arrays, slices, strings, maps, pointer indices,
 invalid bases, and assignment controls.
+Passing nil and type roles to matrix cell checking and examining both
+coordinates gained 76 matches without losses in 484 probes (108 matched).
+Poisoned coordinates and unsupported matrix bases retain separate gaps.
 
 Focused tests cover signature layouts, missing/recovered children, default and
 variadic rules, newline contexts, explicit body/marker roles, independent region

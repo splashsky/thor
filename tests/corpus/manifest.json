@@ -47571,6 +47571,50 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Cannot index 'a' of type 'int'"
+    },
+    {
+      "id": "matrix_nil_row_reject",
+      "category": "index_rejection",
+      "path": "cases/matrix_nil_row_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value 'nil' to 'int'"
+    },
+    {
+      "id": "matrix_nil_both_reject",
+      "category": "index_rejection",
+      "path": "cases/matrix_nil_both_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value 'nil' to 'int'"
+    },
+    {
+      "id": "matrix_type_nil_reject",
+      "category": "index_rejection",
+      "path": "cases/matrix_type_nil_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "is not an expression but a type"
+    },
+    {
+      "id": "matrix_both_bounds_reject",
+      "category": "index_rejection",
+      "path": "cases/matrix_both_bounds_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "out of bounds"
+    },
+    {
+      "id": "matrix_cell_index_control_clean",
+      "category": "index_rejection",
+      "path": "cases/matrix_index_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-json-errors"]
     }
   ]
 }

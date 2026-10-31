@@ -539,6 +539,9 @@ the indexed element type after conversion failure.
 Its `index_is_type` flag reports ambiguous type-as-value use for an indexable
 base, ignoring the index operand and retaining the element or matrix-row type;
 invalid bases retain their own diagnostic instead.
+`check_matrix_index` accepts separate nil and type flags for each coordinate,
+ignores a flagged operand, and checks both coordinates independently after a
+valid matrix base is established. It retains the element type on findings.
 `check_slice` accepts explicit `low_is_nil` and `high_is_nil` flags for
 untyped `nil` bounds; each flagged bound reports conversion to `int`, and
 the corresponding operand is ignored. Absent bounds remain distinct from nil.

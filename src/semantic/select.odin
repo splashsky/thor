@@ -478,7 +478,7 @@ check_matrix_row :: proc(artifact: Artifact, base_side: Side, index_side: Side, 
 // negativity and out-of-bounds findings at its own span. Clean
 // cells answer the element type.
 @(require_results)
-check_matrix_index :: proc(artifact: Artifact, base, row, col: Operand, span, row_span, col_span, base_span: source.Span, row_spelling, col_spelling, base_spelling, base_type_spelling: string, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8, check_bounds := true) -> (result: Operand, diagnostics: int, error: Error) {
+check_matrix_index :: proc(artifact: Artifact, base, row, col: Operand, span, row_span, col_span, base_span: source.Span, row_spelling, col_spelling, base_spelling, base_type_spelling: string, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8, check_bounds := true, row_is_nil := false, col_is_nil := false, row_is_type := false, col_is_type := false) -> (result: Operand, diagnostics: int, error: Error) {
 	state := name_check_state{messages = messages, labels = labels, text = text}
 	base_side, base_error := classify(artifact, base, description)
 	if base_error != .None {
@@ -490,21 +490,33 @@ check_matrix_index :: proc(artifact: Artifact, base, row, col: Operand, span, ro
 		emit_cannot_index(&state, base_span, base_spelling, base_domain)
 		return {}, drained(&state)
 	}
-	row_side, row_error := classify(artifact, row, description)
-	if row_error != .None {
-		return {}, state.diagnostics, row_error
+	row_side: Side
+	if row_is_nil && !row_is_type {
+		row_side = Side{class = .Untyped_Nil}
+	} else if !row_is_type {
+		row_error: Error
+		row_side, row_error = classify(artifact, row, description)
+		if row_error != .None { return {}, state.diagnostics, row_error }
 	}
-	col_side, col_error := classify(artifact, col, description)
-	if col_error != .None {
-		return {}, state.diagnostics, col_error
+	col_side: Side
+	if col_is_nil && !col_is_type {
+		col_side = Side{class = .Untyped_Nil}
+	} else if !col_is_type {
+		col_error: Error
+		col_side, col_error = classify(artifact, col, description)
+		if col_error != .None { return {}, state.diagnostics, col_error }
 	}
 	row_target := Index_Target{kind = .Array, elem = elem, length = rows, has_length = true}
-	if !check_index_value(artifact, row_target, row_side, row_span, row_spelling, description, scratch, check_bounds, &state) {
-		return Operand{type = elem}, drained(&state)
+	if row_is_type {
+		emit_compound_type_value(&state, row_span, row_spelling)
+	} else {
+		_ = check_index_value(artifact, row_target, row_side, row_span, row_spelling, description, scratch, check_bounds, &state)
 	}
 	col_target := Index_Target{kind = .Array, elem = elem, length = cols, has_length = true}
-	if !check_index_value(artifact, col_target, col_side, col_span, col_spelling, description, scratch, check_bounds, &state) {
-		return Operand{type = elem}, drained(&state)
+	if col_is_type {
+		emit_compound_type_value(&state, col_span, col_spelling)
+	} else {
+		_ = check_index_value(artifact, col_target, col_side, col_span, col_spelling, description, scratch, check_bounds, &state)
 	}
 	return Operand{type = elem}, drained(&state)
 }
