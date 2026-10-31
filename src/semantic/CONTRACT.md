@@ -542,6 +542,8 @@ invalid bases retain their own diagnostic instead.
 `check_matrix_index` accepts separate nil and type flags for each coordinate,
 ignores a flagged operand, and checks both coordinates independently after a
 valid matrix base is established. It retains the element type on findings.
+The base may also be a pointer to a matrix (including a distinct matrix
+pointee); its coordinates use the pointee's matrix dimensions.
 `check_slice` accepts explicit `low_is_nil` and `high_is_nil` flags for
 untyped `nil` bounds; each flagged bound reports conversion to `int`, and
 the corresponding operand is ignored. Absent bounds remain distinct from nil.

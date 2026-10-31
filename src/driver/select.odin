@@ -3232,10 +3232,19 @@ check_matrix_index_expr :: proc(state: ^Check_State, node: syntax.Node, id: synt
 		return {poisoned = true, ok = true}
 	}
 	matrix_recovery := false
+	matrix_pointer := false
 	canonical, canonical_error := semantic.type_identity(state.artifact, base.operand.type)
 	if canonical_error == .None && canonical != 0 {
 		info, info_error := semantic.type_info(state.artifact, canonical)
 		matrix_recovery = info_error == .None && info.kind == .Matrix
+		if info_error == .None && info.kind == .Pointer {
+			matrix_pointer = true
+			pointee, pointee_error := semantic.type_identity(state.artifact, info.elem_a)
+			if pointee_error == .None && pointee != 0 {
+				pointee_info, pointee_info_error := semantic.type_info(state.artifact, pointee)
+				matrix_recovery = pointee_info_error == .None && pointee_info.kind == .Matrix
+			}
+		}
 	}
 	row := check_eval(state, parts[0], scratch)
 	if !row.ok {
@@ -3321,5 +3330,7 @@ check_matrix_index_expr :: proc(state: ^Check_State, node: syntax.Node, id: synt
 	if failed {
 		return {operand = answer, spelling = text, poisoned = true, ok = true}
 	}
-	return {operand = answer, spelling = text, ok = true, addr_hop = base.addr_hop}
+	hop := base.addr_hop
+	if matrix_pointer { hop = .Pointer }
+	return {operand = answer, spelling = text, ok = true, addr_hop = hop}
 }

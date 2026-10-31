@@ -168,7 +168,9 @@ the semantic checker retains both coordinate findings.
 For a poisoned coordinate whose base resolves directly to a matrix type, the
 driver preserves its finding, substitutes zero for recovery, and checks the
 other coordinate. The cell remains poisoned. Other bases keep their existing
-recovery path.
+recovery path, except that direct pointers to matrix types use the same
+coordinate recovery. Matrix cells reached through a pointer retain the pointer
+addressability hop.
 Slice evaluation similarly passes untyped-`nil` markers for present bounds;
 absent bounds remain absent and semantic checking reports their conversions.
 For a poisoned slice bound, evaluation retains its existing finding, substitutes

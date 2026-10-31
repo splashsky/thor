@@ -896,6 +896,23 @@ matrix_single_index_answers_rows :: proc(t: ^testing.T) {
 }
 
 @(test)
+matrix_pointer_index_checks_both_coordinates :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	f32, _ := artifact_float(artifact, 32)
+	made, _ := artifact_matrix(artifact, f32, 2, 2)
+	pointer, _ := artifact_pointer(artifact, made)
+	diagnostics: select_case
+	answer, found, err := check_matrix_index(artifact, Operand{type = pointer}, {}, {}, {}, {}, {}, {}, "nil", "int", "m", "", select_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:], true, true, false, false, true)
+	testing.expect_value(t, err, Error.None)
+	testing.expect_value(t, found, 2)
+	testing.expect_value(t, answer.type, f32)
+	testing.expect_value(t, diagnostics.messages[0].message, "Cannot convert untyped value 'nil' to 'int' from 'untyped nil'")
+	testing.expect_value(t, diagnostics.messages[1].message, "'int' is not an expression but a type, in this context it is ambiguous")
+}
+
+@(test)
 matrix_index_checks_nil_and_type_independently :: proc(t: ^testing.T) {
 	scratch := context.allocator
 	artifact, _ := create_artifact(context.allocator)

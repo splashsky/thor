@@ -486,6 +486,15 @@ check_matrix_index :: proc(artifact: Artifact, base, row, col: Operand, span, ro
 	}
 	rows, cols, elem, ok := matrix_shape(artifact, base_side.type)
 	if !ok {
+		canonical, canonical_error := type_identity(artifact, base_side.type)
+		if canonical_error == .None && canonical != 0 {
+			info, info_error := type_info(artifact, canonical)
+			if info_error == .None && info.kind == .Pointer {
+				rows, cols, elem, ok = matrix_shape(artifact, info.elem_a)
+			}
+		}
+	}
+	if !ok {
 		base_domain := type_spelling_or(base_type_spelling, artifact, base_side.type, description)
 		emit_cannot_index(&state, base_span, base_spelling, base_domain)
 		return {}, drained(&state)

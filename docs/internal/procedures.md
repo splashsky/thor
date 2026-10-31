@@ -245,7 +245,13 @@ coordinates gained 76 matches without losses in 484 probes (108 matched).
 Unsupported matrix bases retain separate gaps in wording and checking order.
 Recovery after a poisoned coordinate on directly resolved matrices gained 28
 matches without losses in 648 probes (85 matched). An unrestricted version
-regressed four pointer-to-matrix probes, so those bases retain the earlier path.
+regressed four pointer-to-matrix probes, so that change retained their earlier path.
+Checking one direct pointer to a matrix, including a distinct matrix pointee,
+gained 40 matches without losses in 126 pointer-form probes (50 matched).
+The earlier 648-case matrix audit gained 78 matches without losses (163 matched).
+Distinct pointer wrappers and poisoned coordinates on distinct matrix pointees
+still need separate recovery; assignment after poisoned coordinates can omit
+value-conversion findings.
 
 Focused tests cover signature layouts, missing/recovered children, default and
 variadic rules, newline contexts, explicit body/marker roles, independent region
