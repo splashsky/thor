@@ -49252,6 +49252,33 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Undeclared name: Missing"
+    },
+    {
+      "id": "proctype_two_missing_reject",
+      "category": "parameter_rejection",
+      "path": "cases/proctype_two_missing_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Undeclared name: Missing"
+    },
+    {
+      "id": "proctype_repeated_missing_reject",
+      "category": "parameter_rejection",
+      "path": "cases/proctype_repeated_missing_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Undeclared name: Missing"
+    },
+    {
+      "id": "proctype_missing_forward_other_reject",
+      "category": "parameter_rejection",
+      "path": "cases/proctype_missing_forward_other_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Undeclared name: Missing"
     }
   ]
 }
