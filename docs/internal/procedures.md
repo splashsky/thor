@@ -349,6 +349,9 @@ of declaration layouts and parameter-name shadowing also matched every case.
 Inferred nil defaults carrying `#no_capture` now include the reference note;
 an audit gained 8 matches without losses across 54 probes (53 matched), and
 the direct literal form is included in the constrained package proof.
+Six additional builtin type forms gained 120 matches without losses in a
+200-case package audit; a separate 192-case digit audit matched every case.
+Named aliases, unions, and `typeid` defaults retain their guards.
 Grouped unary scalar default findings now use the inner expression, gaining
 14 matches without losses across 581 probes (403 matched). Unary spellings
 containing trivia and grouped binary or runtime expressions still differ from

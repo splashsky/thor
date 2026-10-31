@@ -211,7 +211,8 @@ single_file_prefix_parameter_type :: proc(file: Package_File, text, procedure_na
 single_file_prefix_typed_default_type :: proc(file: Package_File, text: string, start, end: int) -> bool {
 	tokens := file.tokens
 	if end == start + 1 {
-		return single_file_prefix_token_word(file, text, start, "int") || single_file_prefix_token_word(file, text, start, "bool") || single_file_prefix_token_word(file, text, start, "rawptr") || single_file_prefix_token_word(file, text, start, "string")
+		word := tokens[start]
+		return word.kind == .Identifier && word.span.start < word.span.end && word.span.end <= u64(len(text)) && single_file_prefix_builtin_type(text[word.span.start:word.span.end])
 	}
 	if end == start + 2 && tokens[start].kind == .Pointer {return single_file_prefix_token_word(file, text, start + 1, "int")}
 	if end == start + 3 && tokens[start].kind == .Open_Bracket && tokens[start + 1].kind == .Close_Bracket {return single_file_prefix_token_word(file, text, start + 2, "int")}

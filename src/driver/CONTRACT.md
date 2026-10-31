@@ -1049,8 +1049,9 @@ literal; no other default expression is covered by this proof, except unshadowed
 `#no_capture`, and `#any_int`.
 An explicitly typed named parameter of the same procedure literal may have
 a direct single-digit integer, boolean, or nil default for any of the four
-prefixes. The only proven type spellings for this form are `int`, `bool`,
-`rawptr`, `string`, `^int`, `[]int`, `[^]int`, `[2]int`, and `proc()`.
+prefixes. The only proven type spellings for this form are `int`, `i32`,
+`bool`, `b32`, `f32`, `string`, `rawptr`, `uintptr`, `cstring`, `any`,
+`^int`, `[]int`, `[^]int`, `[2]int`, and `proc()`.
 The proof borrows its inputs, allocates nothing, and does not discharge later checking.
 
 These proofs return false for an

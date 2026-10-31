@@ -48997,6 +48997,41 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Cannot determine parameter type from a nil"
+    },
+    {
+      "id": "package_prefix_typed_default_sized_bool_clean",
+      "category": "parameter_acceptance",
+      "path": "cases/package_prefix_typed_default_sized_bool_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-json-errors"]
+    },
+    {
+      "id": "package_prefix_typed_default_float_reject",
+      "category": "parameter_rejection",
+      "path": "cases/package_prefix_typed_default_float_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "A parameter with '#any_int' must be an integer, got f32"
+    },
+    {
+      "id": "package_prefix_typed_default_cstring_reject",
+      "category": "parameter_rejection",
+      "path": "cases/package_prefix_typed_default_cstring_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'#no_capture' is currently reserved for future use"
+    },
+    {
+      "id": "package_prefix_typed_default_any_reject",
+      "category": "parameter_rejection",
+      "path": "cases/package_prefix_typed_default_any_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'#no_alias' can only be applied to pointer-like type parameters"
     }
   ]
 }
