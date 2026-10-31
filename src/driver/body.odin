@@ -3102,8 +3102,8 @@ body_check_local :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax
 				// follow-on; anything else keeps the window
 				// verdict so variable declarations stay silent
 				// exactly as before.
-				leading_nil_unary := value.nil_unary_failure && value.nil_unary_start == body_unwrap_value_start(active, value_kids[i], target.span.start)
-				evaluated_undeclared[value_count] = only || (is_const && (value.trailing_concat || leading_nil_unary))
+				leading_invalid_unary := value.invalid_unary_failure && value.invalid_unary_start == body_unwrap_value_start(active, value_kids[i], target.span.start)
+				evaluated_undeclared[value_count] = only || (is_const && (value.trailing_concat || leading_invalid_unary))
 			}
 			value_count += 1
 		}

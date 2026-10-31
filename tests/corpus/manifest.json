@@ -43760,6 +43760,51 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Invalid declaration value '1 + cast(Missing)1'"
+    },
+    {
+      "id": "cast_missing_type_unary_local_reject",
+      "category": "expression_rejection",
+      "path": "cases/cast_missing_type_unary_local_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot address value 'cast(Missing)1' as it has not got a determined type yet"
+    },
+    {
+      "id": "cast_missing_type_address_local_reject",
+      "category": "expression_rejection",
+      "path": "cases/cast_missing_type_address_local_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot address value 'cast(Missing)1' as it has not got a determined type yet"
+    },
+    {
+      "id": "cast_missing_type_unary_sibling_reject",
+      "category": "expression_rejection",
+      "path": "cases/cast_missing_type_unary_sibling_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Undeclared name: Missing2"
+    },
+    {
+      "id": "cast_missing_type_unary_paren_reject",
+      "category": "expression_rejection",
+      "path": "cases/cast_missing_type_unary_paren_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid declaration value '(-cast(Missing)1) + 1'"
+    },
+    {
+      "id": "cast_missing_type_unary_right_reject",
+      "category": "expression_rejection",
+      "path": "cases/cast_missing_type_unary_right_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid declaration value '1 + -cast(Missing)1'"
     }
   ]
 }

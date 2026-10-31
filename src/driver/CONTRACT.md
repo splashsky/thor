@@ -1153,9 +1153,10 @@ that left-edge location rule. The same rule applies in procedure bodies.
 Dereferencing literal `nil` additionally reports the dereference error, quoting
 its operand as written, before the invalid value flows to its declaration.
 For local constant declarations, a leading unary or address operation that
-already diagnosed an undetermined bound indexed-nil value suppresses the
-follow-on invalid-declaration finding. Parentheses inside a larger expression,
-conversion calls, and failures on the right do not move that leading position.
+already diagnosed an undetermined bound indexed-nil value or a cast with an
+undeclared destination suppresses the follow-on invalid-declaration finding.
+Parentheses inside a larger expression, conversion calls, and failures on the
+right do not move that leading position.
 Zero-count arrays indexed inside a generic body walk are `$N`
 placeholders whose bound no instantiation has fixed, so indexing
 answers the element type without bounds findings; ordinary walks
