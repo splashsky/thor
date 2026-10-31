@@ -896,6 +896,19 @@ matrix_single_index_answers_rows :: proc(t: ^testing.T) {
 }
 
 @(test)
+matrix_index_invalid_base_has_specific_finding :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	integer := operator_int(t, artifact, true, 0)
+	diagnostics: select_case
+	_, found, err := check_matrix_index(artifact, Operand{type = integer}, {}, {}, {}, {}, {}, {}, "", "", "m", "int", select_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, err, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, diagnostics.messages[0].message, "Cannot use matrix indexing on 'm' of type 'int'")
+}
+
+@(test)
 matrix_pointer_index_checks_both_coordinates :: proc(t: ^testing.T) {
 	scratch := context.allocator
 	artifact, _ := create_artifact(context.allocator)

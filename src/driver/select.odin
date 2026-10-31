@@ -3233,10 +3233,17 @@ check_matrix_index_expr :: proc(state: ^Check_State, node: syntax.Node, id: synt
 	}
 	matrix_recovery := false
 	matrix_pointer := false
+	matrix_invalid := false
 	canonical, canonical_error := semantic.type_identity(state.artifact, base.operand.type)
 	if canonical_error == .None && canonical != 0 {
 		info, info_error := semantic.type_info(state.artifact, canonical)
 		matrix_recovery = info_error == .None && info.kind == .Matrix
+		if info_error == .None && base.operand.constant == 0 && !base.is_type {
+			#partial switch info.kind {
+			case .Boolean, .Integer, .Float, .Array, .Slice, .Map, .String:
+				matrix_invalid = true
+			}
+		}
 		if info_error == .None && info.kind == .Pointer {
 			matrix_pointer = true
 			pointee, pointee_error := semantic.type_identity(state.artifact, info.elem_a)
@@ -3245,6 +3252,15 @@ check_matrix_index_expr :: proc(state: ^Check_State, node: syntax.Node, id: synt
 				matrix_recovery = pointee_info_error == .None && pointee_info.kind == .Matrix
 			}
 		}
+	}
+	if matrix_invalid {
+		base_spelling, base_text_ok := check_node_text(state, index_base_node)
+		text, text_ok := check_node_text(state, node)
+		if !base_text_ok || !text_ok { return {ok = false} }
+		_, found, err := semantic.check_matrix_index(state.artifact, base.operand, {}, {}, node.span, {}, {}, index_base_node.span, "", "", base_spelling, index_base_domain(state, base, scratch), state.description, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:], state.bounds_checks)
+		if err == .Exhausted { state.error = .Capacity; return {ok = false} }
+		if err != .None || !check_drain(state, found) { return {ok = false} }
+		return {spelling = text, poisoned = true, ok = true}
 	}
 	row := check_eval(state, parts[0], scratch)
 	if !row.ok {

@@ -171,6 +171,8 @@ other coordinate. The cell remains poisoned. Other bases keep their existing
 recovery path, except that direct pointers to matrix types use the same
 coordinate recovery. Matrix cells reached through a pointer retain the pointer
 addressability hop.
+For nonconstant boolean, integer, float, array, slice, map, or string bases,
+matrix cell checking reports the invalid base before evaluating coordinates.
 Slice evaluation similarly passes untyped-`nil` markers for present bounds;
 absent bounds remain absent and semantic checking reports their conversions.
 For a poisoned slice bound, evaluation retains its existing finding, substitutes

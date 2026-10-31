@@ -496,7 +496,9 @@ check_matrix_index :: proc(artifact: Artifact, base, row, col: Operand, span, ro
 	}
 	if !ok {
 		base_domain := type_spelling_or(base_type_spelling, artifact, base_side.type, description)
-		emit_cannot_index(&state, base_span, base_spelling, base_domain)
+		message, message_ok := compose_index_target(&state, "Cannot use matrix indexing on '", base_spelling, base_domain)
+		if !message_ok { return {}, state.diagnostics, .Exhausted }
+		append_message(&state, diagnostic.Message{"SEM012", .Error, base_span, message, nil, nil, "Use a matrix for matrix indexing."})
 		return {}, drained(&state)
 	}
 	row_side: Side

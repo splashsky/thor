@@ -252,6 +252,10 @@ The earlier 648-case matrix audit gained 78 matches without losses (163 matched)
 Distinct pointer wrappers and poisoned coordinates on distinct matrix pointees
 still need separate recovery; assignment after poisoned coordinates can omit
 value-conversion findings.
+Checking nonconstant scalar, array, slice, map, and string matrix bases before
+their coordinates gained 324 matches without losses in 648 probes (487 matched).
+Type-valued, constant, untyped-nil, and other invalid bases retain separate
+diagnostic and checking-order gaps.
 
 Focused tests cover signature layouts, missing/recovered children, default and
 variadic rules, newline contexts, explicit body/marker roles, independent region

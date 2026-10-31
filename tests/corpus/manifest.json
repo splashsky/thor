@@ -47710,6 +47710,51 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Cannot convert untyped value 'nil' to 'int'"
+    },
+    {
+      "id": "matrix_invalid_scalar_missing_reject",
+      "category": "index_rejection",
+      "path": "cases/matrix_invalid_scalar_missing_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot use matrix indexing on 'm' of type 'int'"
+    },
+    {
+      "id": "matrix_invalid_array_missing_reject",
+      "category": "index_rejection",
+      "path": "cases/matrix_invalid_array_missing_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot use matrix indexing on 'm' of type '[2]int'"
+    },
+    {
+      "id": "matrix_invalid_slice_both_missing_reject",
+      "category": "index_rejection",
+      "path": "cases/matrix_invalid_slice_both_missing_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot use matrix indexing on 'm' of type '[]int'"
+    },
+    {
+      "id": "matrix_invalid_map_assign_reject",
+      "category": "index_rejection",
+      "path": "cases/matrix_invalid_map_assign_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot use matrix indexing on 'm' of type 'map[int]int'"
+    },
+    {
+      "id": "matrix_invalid_scalar_address_reject",
+      "category": "index_rejection",
+      "path": "cases/matrix_invalid_scalar_address_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot use matrix indexing on 'm' of type 'int'"
     }
   ]
 }
