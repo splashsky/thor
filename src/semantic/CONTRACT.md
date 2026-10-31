@@ -1314,6 +1314,9 @@ and remainder reject a constant zero divisor at the value span. Type values
 in compound assignment report the expression/type ambiguity. These checks
 borrow their inputs and diagnostic buffers, retain no values, and use the
 caller-supplied scratch allocator for temporary conversion work.
+For `check_binary_wide`, constant division and remainder by zero report at the
+supplied right-operand span, with remainder-specific wording; `check_binary`
+uses its single supplied span for both operands and the operator.
 
 Indexing a distinct fixed-array value follows distinct and alias bindings to
 the array shape for element types and bounds, while retaining the operand's

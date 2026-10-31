@@ -3005,9 +3005,9 @@ check_arithmetic :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, span
 		return {}, drained(state)
 	}
 	if domain.float {
-		return fold_float(artifact, op, lhs, rhs, domain, span, description, scratch, state)
+		return fold_float(artifact, op, lhs, rhs, domain, span, rhs_span, description, scratch, state)
 	}
-	return fold_integer(artifact, op, lhs, rhs, domain, span, description, scratch, state)
+	return fold_integer(artifact, op, lhs, rhs, domain, span, rhs_span, description, scratch, state)
 }
 
 // String concatenation over raw bytes: both sides must be constant,
@@ -3094,7 +3094,7 @@ compare_strings_hold :: proc "contextless" (op: Binary_Op, a, b: string) -> bool
 // Integer arithmetic folding over canonical texts with a width check
 // for typed domains. Untyped results stay exact and unbounded.
 @(private="package", require_results)
-fold_integer :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, domain: Domain, span: source.Span, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (Operand, int, Error) {
+fold_integer :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, domain: Domain, span, divisor_span: source.Span, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (Operand, int, Error) {
 	if !lhs.has_text || !rhs.has_text {
 		return Operand{type = domain.type}, drained(state)
 	}
@@ -3117,7 +3117,7 @@ fold_integer :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, domain: 
 		return {}, state.diagnostics, .Invalid_Kind
 	}
 	if fold_error == .Division_By_Zero {
-		emit_division_by_zero(state, span)
+		emit_division_by_zero(state, divisor_span, op == .Rem)
 		return {}, drained(state)
 	}
 	if fold_error != .None {
@@ -3149,7 +3149,7 @@ typed_side :: proc(lhs, rhs: Side, domain: Domain) -> Side {
 // width, with infinity and NaN propagation and signed zeros. Untyped
 // results stay exact rationals; only typed domains round.
 @(private="package", require_results)
-fold_float :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, domain: Domain, span: source.Span, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (Operand, int, Error) {
+fold_float :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, domain: Domain, span, divisor_span: source.Span, description: target.Description, scratch: mem.Allocator, state: ^name_check_state) -> (Operand, int, Error) {
 	a_buffer := make([]u8, 384, scratch)
 	defer delete(a_buffer, scratch)
 	b_buffer := make([]u8, 384, scratch)
@@ -3165,7 +3165,7 @@ fold_float :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, domain: Do
 		defer delete(out, scratch)
 		folded, fold_error := float_exact_op(op, a_text, b_text, out, scratch)
 		if fold_error == .Division_By_Zero {
-			emit_division_by_zero(state, span)
+			emit_division_by_zero(state, divisor_span, false)
 			return {}, drained(state)
 		}
 		if fold_error != .None {
@@ -3188,7 +3188,7 @@ fold_float :: proc(artifact: Artifact, op: Binary_Op, lhs, rhs: Side, domain: Do
 	}
 	payload, fold_error := fold_float_typed(op, a_text, a_neg, a_class, b_text, b_neg, b_class, domain.float_w, scratch)
 	if fold_error == .Division_By_Zero {
-		emit_division_by_zero(state, span)
+		emit_division_by_zero(state, divisor_span, false)
 		return {}, drained(state)
 	}
 	if fold_error != .None {
@@ -5821,8 +5821,10 @@ emit_bit_set_operator :: proc(state: ^name_check_state, span: source.Span, op: B
 }
 
 @(private="package")
-emit_division_by_zero :: proc(state: ^name_check_state, span: source.Span) {
-	message, message_ok := compose_message(state, "Division by zero not allowed", "", "")
+emit_division_by_zero :: proc(state: ^name_check_state, span: source.Span, remainder: bool) {
+	text := "Division by zero not allowed"
+	if remainder {text = "Division by zero through '%' not allowed"}
+	message, message_ok := compose_message(state, text, "", "")
 	if !message_ok {
 		state.exhausted = true
 		return
@@ -6318,7 +6320,7 @@ check_remainder :: proc(artifact: Artifact, lhs, rhs: Side, span, lhs_span, rhs_
 	if !unified {
 		return {}, drained(state)
 	}
-	return fold_integer(artifact, .Rem, lhs, rhs, domain, span, description, scratch, state)
+	return fold_integer(artifact, .Rem, lhs, rhs, domain, span, rhs_span, description, scratch, state)
 }
 
 @(private="package", require_results)
