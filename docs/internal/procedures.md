@@ -161,6 +161,9 @@ cases (198 matched), including aliases, pointer controls, poisoned values,
 compound assignments, and nested blocks. Distinct types remain separate.
 Pointer and raw-pointer parameters use the reference's shadowing suggestion;
 the same 340-case audit gained another 30 matches without losses (228 matched).
+Following distinct wrappers for the suggestion gained 132 matches without losses
+in a 300-case audit (214 matched), including distinct pointers, aliases, nested
+distinct types, poisoned values, and compound-assignment controls.
 
 Focused tests cover signature layouts, missing/recovered children, default and
 variadic rules, newline contexts, explicit body/marker roles, independent region

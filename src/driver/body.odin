@@ -3856,6 +3856,12 @@ body_check_assign :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 					if canonical_error != .None { state.error = .Artifact_Failure; return }
 					info, info_error := semantic.type_info(state.artifact, canonical)
 					if info_error != .None { state.error = .Artifact_Failure; return }
+					for info.kind == .Distinct {
+						canonical, canonical_error = semantic.type_identity(state.artifact, info.elem_a)
+						if canonical_error != .None { state.error = .Artifact_Failure; return }
+						info, info_error = semantic.type_info(state.artifact, canonical)
+						if info_error != .None { state.error = .Artifact_Failure; return }
+					}
 					#partial switch info.kind {
 					case .Integer, .Boolean, .Float, .String, .Slice, .Array, .Map,
 					     .Struct, .Union, .Enum, .Any, .CString, .Typeid, .Multi_Pointer, .Proc,

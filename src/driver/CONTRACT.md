@@ -138,6 +138,8 @@ finding and then undergoes the ordinary assignment check. Transparent aliases
 follow their underlying type; poisoned or gated values do not produce that finding.
 A direct assignment to a pointer or raw-pointer parameter follows the same
 checking order but suggests shadowing the parameter instead.
+Distinct wrappers follow their underlying type for this suggestion without
+changing the declared type used by ordinary assignment checking.
 Each body identifier use resolves a visible `true`, `false`, or `nil` binding before
 falling back to the corresponding untyped builtin; constant evaluation skips
 same-scope variables as for other names. A uniquely declared direct-body constant using one of these
