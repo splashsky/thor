@@ -136,6 +136,8 @@ slice, array, map, struct, union, enum, any, cstring, typeid, multi-pointer,
 or procedure parameter, a usable single value retains the parameter-assignment
 finding and then undergoes the ordinary assignment check. Transparent aliases
 follow their underlying type; poisoned or gated values do not produce that finding.
+A direct assignment to a pointer or raw-pointer parameter follows the same
+checking order but suggests shadowing the parameter instead.
 Each body identifier use resolves a visible `true`, `false`, or `nil` binding before
 falling back to the corresponding untyped builtin; constant evaluation skips
 same-scope variables as for other names. A uniquely declared direct-body constant using one of these

@@ -46749,6 +46749,42 @@
       "mode": "check",
       "compile_exit": 0,
       "flags": ["-json-errors"]
+    },
+    {
+      "id": "procedure_pointer_parameter_assign_reject",
+      "category": "parameter_rejection",
+      "path": "cases/procedure_pointer_parameter_assign_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Did you mean to shadow it?"
+    },
+    {
+      "id": "procedure_rawptr_parameter_assign_reject",
+      "category": "parameter_rejection",
+      "path": "cases/procedure_rawptr_parameter_assign_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Did you mean to shadow it?"
+    },
+    {
+      "id": "procedure_pointer_parameter_bad_value_reject",
+      "category": "parameter_rejection",
+      "path": "cases/procedure_pointer_parameter_bad_value_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Undeclared name: missing"
+    },
+    {
+      "id": "procedure_pointer_parameter_type_value_reject",
+      "category": "parameter_rejection",
+      "path": "cases/procedure_pointer_parameter_type_value_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Did you mean to shadow it?"
     }
   ]
 }

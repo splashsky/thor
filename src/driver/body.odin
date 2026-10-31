@@ -3858,8 +3858,10 @@ body_check_assign :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 					if info_error != .None { state.error = .Artifact_Failure; return }
 					#partial switch info.kind {
 					case .Integer, .Boolean, .Float, .String, .Slice, .Array, .Map,
-					     .Struct, .Union, .Enum, .Any, .CString, .Typeid, .Multi_Pointer, .Proc:
-						reported, report_error := semantic.check_assign_parameter(name, target.span, walker.scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+					     .Struct, .Union, .Enum, .Any, .CString, .Typeid, .Multi_Pointer, .Proc,
+					     .Pointer, .Raw_Pointer:
+						shadow := info.kind == .Pointer || info.kind == .Raw_Pointer
+						reported, report_error := semantic.check_assign_parameter(name, target.span, shadow, walker.scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
 						if !body_fold_report(walker, reported, report_error) || !check_drain(state, reported) { return }
 					}
 				}

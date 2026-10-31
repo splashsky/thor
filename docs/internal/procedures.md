@@ -78,6 +78,12 @@ An audit of resolved dynamic elements and body uses matched 340/500 cases,
 gaining 40 without lost matches.
 Including `#no_alias` and `#no_capture` recovery gained 60 matches without
 losses in a separate 400-case audit (280 matches overall).
+On the recorded `dev-2026-10-nightly:84bc3fc` reference (SHA-256
+`19e23dbe5153cbb317e3efdac1a43951a524e775ac9054dcb937fec48b8f2d5b`),
+compile-time assertions measured `[dynamic]int` as five `uintptr` widths with
+`uintptr` alignment on `windows_amd64`, `linux_amd64`, `linux_arm64`,
+`linux_i386`, `freestanding_wasm32`, and `js_wasm32`. Other targets and
+alignment configurations still require evidence.
 
 Type resolution now checks a visible declaration before builtin fallback. A
 216-case single-file audit covering builtin-name shadows, declaration order,
@@ -153,6 +159,8 @@ Extending direct assignments to the resolved non-pointer composite and other
 pointer-suggestion types gained 128 matches without losses in an audit of 340
 cases (198 matched), including aliases, pointer controls, poisoned values,
 compound assignments, and nested blocks. Distinct types remain separate.
+Pointer and raw-pointer parameters use the reference's shadowing suggestion;
+the same 340-case audit gained another 30 matches without losses (228 matched).
 
 Focused tests cover signature layouts, missing/recovered children, default and
 variadic rules, newline contexts, explicit body/marker roles, independent region
