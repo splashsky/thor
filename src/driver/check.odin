@@ -4093,8 +4093,9 @@ check_type_alias :: proc(state: ^Check_State, index: int, root: syntax.Node_ID, 
 	if resolve_error != .None || resolved.spec != 0 || resolved.pattern == 0 {
 		return false, .Checked
 	}
-	simple_default := check_simple_proctype_default(state, state.active, root)
+	simple_default, default_pending := check_simple_proctype_default(state, state.active, root, state.decls[index].name)
 	if state.error != .None {return true, .Skipped}
+	if default_pending {return true, .Deferred}
 	if simple_default {
 		checked, checked_ok := check_proc_type(state, state.decls[index].name, state.scope, state.active, root, "", scratch)
 		if state.error != .None {return true, .Skipped}
@@ -4149,50 +4150,53 @@ check_type_alias :: proc(state: ^Check_State, index: int, root: syntax.Node_ID, 
 
 // Selects plain procedure types with bounded defaults for signature checking.
 @(private="package")
-check_simple_proctype_default :: proc(state: ^Check_State, nodes: []syntax.Node, root: syntax.Node_ID) -> bool {
+check_simple_proctype_default :: proc(state: ^Check_State, nodes: []syntax.Node, root: syntax.Node_ID, self: string) -> (bool, bool) {
 	node, node_ok := check_at(nodes, root)
-	if !node_ok || node.kind != .Procedure_Type {return false}
+	if !node_ok || node.kind != .Procedure_Type {return false, false}
 	info: Sig_Info
-	if !generic_read_signature(state, nodes, root, &info) || info.param_count == 0 || info.result_count > 1 {return false}
+	if !generic_read_signature(state, nodes, root, &info) || info.param_count == 0 || info.result_count > 1 {return false, false}
 	if info.result_count == 1 {
-		if info.result.default != 0 || !check_simple_proctype_part(state, nodes, info.result.types) {return false}
+		if info.result.default != 0 || !check_simple_proctype_part(state, nodes, info.result.types) {return false, false}
 	}
-	has_default := false
+	has_default, pending := false, false
 	for i in 0..<info.param_count {
 		parameter := info.params[i]
-		if parameter.name_count != 1 || parameter.names[0].text == "" || parameter.no_alias || parameter.by_ptr || parameter.no_capture || parameter.any_int || !check_simple_proctype_part(state, nodes, parameter.types) {return false}
+		if parameter.name_count != 1 || parameter.names[0].text == "" || parameter.no_alias || parameter.by_ptr || parameter.no_capture || parameter.any_int || !check_simple_proctype_part(state, nodes, parameter.types) {return false, false}
 		if parameter.default == 0 {continue}
 		has_default = true
 		default_id := offset_strip_parens(state, parameter.default)
 		default_node, default_ok := check_at(nodes, default_id)
-		if !default_ok {return false}
+		if !default_ok {return false, false}
 		text, text_ok := check_node_text(state, default_node)
-		if !text_ok || len(text) == 0 {return false}
+		if !text_ok || len(text) == 0 {return false, false}
 		if default_node.kind == .Literal_Expression {
-			for j in 0..<len(text) {if text[j] < '0' || text[j] > '9' {return false}}
+			for j in 0..<len(text) {if text[j] < '0' || text[j] > '9' {return false, false}}
 			continue
 		}
-		if default_node.kind != .Identifier_Expression {return false}
+		if default_node.kind != .Identifier_Expression {return false, false}
 		earlier := false
 		for previous in info.params[:i] {if previous.names[0].text == text {earlier = true}}
-		for later in info.params[i:info.param_count] {if later.name_count > 0 && later.names[0].text == text {return false}}
+		for later in info.params[i:info.param_count] {if later.name_count > 0 && later.names[0].text == text {return false, false}}
 		if earlier {continue}
-		if text == "context" {return false}
+		if text == "context" {return false, false}
 		symbol, err := semantic.lookup_name(state.artifact, state.scope, text)
-		if err != .None && err != .Unresolved {state.error = .Artifact_Failure; return false}
+		if err != .None && err != .Unresolved {state.error = .Artifact_Failure; return false, false}
 		if symbol == 0 {
-			if check_select_pending(state, text) {return false}
+			if check_select_pending(state, text) {pending = true; continue}
 			if text == "nil" || text == "true" || text == "false" {continue}
 			resolver := Resolver{artifact = state.artifact}
-			if _, builtin := resolve_builtin(&resolver, text); !builtin {return false}
+			if _, builtin := resolve_builtin(&resolver, text); !builtin {return false, false}
 		} else {
 			_, constant := state.const_values[symbol]
 			type_id, type_error := semantic.symbol_type(state.artifact, symbol)
-			if type_error != .None {state.error = .Artifact_Failure; return false}
-			if !constant && type_id == 0 {return false}
+			if type_error != .None {state.error = .Artifact_Failure; return false, false}
+			if !constant && type_id == 0 {
+				if text != self && !recovery_failed_symbol(state, text) {pending = true; continue}
+				return false, false
+			}
 		}
 	}
-	return has_default
+	return has_default && !pending, pending
 }
 
 @(private="package")

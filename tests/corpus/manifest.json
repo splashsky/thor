@@ -49624,6 +49624,50 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Cannot assign value 'value' of type 'bool' to 'int' in parameter value"
+    },
+    {
+      "id": "proctype_default_forward_type_reject",
+      "category": "parameter_rejection",
+      "path": "cases/proctype_default_forward_type_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'Bad' is not an expression but a type"
+    },
+    {
+      "id": "proctype_default_forward_constant_call_clean",
+      "category": "parameter_acceptance",
+      "path": "cases/proctype_default_forward_constant_call_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-json-errors"]
+    },
+    {
+      "id": "proctype_default_forward_bool_reject",
+      "category": "parameter_rejection",
+      "path": "cases/proctype_default_forward_bool_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value 'Value' to 'int' from 'untyped bool'"
+    },
+    {
+      "id": "proctype_default_forward_shadow_type_reject",
+      "category": "parameter_rejection",
+      "path": "cases/proctype_default_forward_shadow_type_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'false' is not an expression but a type"
+    },
+    {
+      "id": "proctype_default_forward_invalid_const_reject",
+      "category": "parameter_rejection",
+      "path": "cases/proctype_default_forward_invalid_const_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'nil' is not a compile-time known constant"
     }
   ]
 }

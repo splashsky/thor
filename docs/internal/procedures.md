@@ -393,7 +393,9 @@ and earlier-parameter defaults. A 446-case prototype audit gained 226 matches
 without losses (415 matched); unnamed parameters remain outside the path.
 Resolved names and builtin type-valued defaults now flow through that path;
 type values report ambiguity rather than becoming parameter values. A 469-case
-audit gained 70 matches without losses (455 matched). Forward dependencies and
+audit gained 70 matches without losses (455 matched). Forward default names now
+defer signature checking until their declarations settle: the 359-case audit
+gained 46 matches without losses (321 matched). Declaration cycles and truly
 unresolved default names retain separate gaps.
 Grouped unary scalar default findings now use the inner expression, gaining
 14 matches without losses across 581 probes (403 matched). Unary spellings
