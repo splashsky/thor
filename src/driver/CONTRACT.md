@@ -1417,6 +1417,10 @@ The same applies to a variable initialized with unshadowed, possibly grouped
 `nil`; its independent declaration checks still run.
 Other declarations still check independently; later uses that require its type
 remain subject to the existing incomplete-package guard.
+A direct procedure-type alias with only one named, unprefixed parameter and
+no results, or no parameters and one result with at most one name, likewise
+concludes without a type when its sole part has this diagnosed shape and no default. Other
+signature parts and defaults retain their existing handling.
 The driver checks addressability in the parameter scope and passes it only
 for bare non-parameter names, enabling address suggestions without treating
 parameters or constants as addressable.

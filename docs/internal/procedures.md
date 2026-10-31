@@ -429,7 +429,7 @@ path. A 264-case file-mode audit gained 46 matches without losses (187 matched);
 other computed divisors remain outside the check.
 Direct procedure-type aliases now report the same bounded zero divisors in
 file mode. A 253-case audit gained 49 matches without losses (178 matched);
-package mode still guards these aliases, and nested aliases remain unchecked.
+nested aliases remain unchecked.
 Diagnosed zero-form file declarations now conclude without a type rather than
 being counted as skipped. A 116-case package audit gained 35 matches without
 losses (55 matched); references requiring the invalid type and initialized
@@ -437,6 +437,9 @@ declarations remain guarded and do not yet match the reference.
 Unshadowed nil-initialized variables now also conclude on that path. A
 380-case package audit gained 25 matches without losses (107 matched); other
 initializers and uses requiring the invalid type remain guarded.
+Single-part direct procedure-type aliases now conclude after this finding. The
+237-case package prototype audit gained 19 matches without losses (90 matched);
+multiple-part signatures and uses requiring the invalid type remain guarded.
 Constant-only division and remainder defaults now enter the bounded
 procedure-type path; a 546-case audit gained 90 matches without losses
 (396 matched). Runtime-dependent division and type-valued operator operands

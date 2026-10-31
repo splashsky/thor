@@ -4071,11 +4071,19 @@ check_type_alias :: proc(state: ^Check_State, index: int, root: syntax.Node_ID, 
 		}
 	}
 	if check_pending_map_key(state, state.scope, state.active, root, state.decls[index].name, scratch, 0) { return true, .Deferred }
+	zero_signature := false
 	if node, ok := check_at(state.active, root); ok && node.kind == .Procedure_Type {
 		info: Sig_Info
 		if generic_read_signature(state, state.active, root, &info) {
-			for i in 0..<info.param_count { _ = check_pointer_annotation_zero(state, state.active, info.params[i].types, scratch) }
-			for i in 0..<info.result_count { _ = check_pointer_annotation_zero(state, state.active, info.results[i].types, scratch) }
+			for i in 0..<info.param_count {
+				parameter := info.params[i]
+				zero := check_pointer_annotation_zero(state, state.active, parameter.types, scratch)
+				if zero && info.param_count == 1 && info.result_count == 0 && parameter.name_count == 1 && parameter.default == 0 && !parameter.no_alias && !parameter.by_ptr && !parameter.no_capture && !parameter.any_int {zero_signature = true}
+			}
+			for i in 0..<info.result_count {
+				zero := check_pointer_annotation_zero(state, state.active, info.results[i].types, scratch)
+				if zero && info.param_count == 0 && info.result_count == 1 && info.results[i].name_count <= 1 && info.results[i].default == 0 {zero_signature = true}
+			}
 			if state.error != .None {return true, .Skipped}
 		}
 	}
@@ -4109,6 +4117,7 @@ check_type_alias :: proc(state: ^Check_State, index: int, root: syntax.Node_ID, 
 		}
 	}
 	if resolve_error != .None || resolved.spec != 0 || resolved.pattern == 0 {
+		if resolve_error == .Unsupported_Shape && zero_signature {return true, .Checked}
 		return false, .Checked
 	}
 	simple_default, default_pending := check_simple_proctype_default(state, state.active, root, state.decls[index].name)
