@@ -161,6 +161,8 @@ Selection through pointers follows ordinary assignment checking.
 Index evaluation passes an untyped-`nil` marker to semantic checking instead
 of treating its empty operand as an internal value. Map-key nilability and
 index conversion findings remain with the semantic checker.
+Type-valued indices pass their role and source spelling to semantic checking,
+which reports the ambiguous value use for indexable bases.
 Slice evaluation similarly passes untyped-`nil` markers for present bounds;
 absent bounds remain absent and semantic checking reports their conversions.
 For a poisoned slice bound, evaluation retains its existing finding, substitutes

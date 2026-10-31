@@ -237,6 +237,9 @@ and boolean bounds, ordering checks, and invalid-base controls.
 Checking type-valued slice bounds gained 86 matches without losses in 182
 probes (146 matched), including aliases, nil and poisoned siblings, order
 recovery, and invalid-base controls.
+Checking type-valued indices gained 57 matches without losses in 224 probes
+(154 matched), including arrays, slices, strings, maps, pointer indices,
+invalid bases, and assignment controls.
 
 Focused tests cover signature layouts, missing/recovered children, default and
 variadic rules, newline contexts, explicit body/marker roles, independent region

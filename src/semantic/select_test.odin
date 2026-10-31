@@ -311,6 +311,21 @@ select_respects_external_privacy :: proc(t: ^testing.T) {
 }
 
 @(test)
+index_type_value_reports_ambiguous_use :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	integer := operator_int(t, artifact, true, 0)
+	array, _ := artifact_array(artifact, integer, 2)
+	diagnostics: select_case
+	result, found, err := check_index(artifact, Operand{type = array}, {}, {}, source.Span{1, 2, 5}, {}, "int", "a", "", "", select_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:], true, false, true)
+	testing.expect_value(t, err, Error.None)
+	testing.expect_value(t, found, 1)
+	testing.expect_value(t, result.type, integer)
+	testing.expect_value(t, diagnostics.messages[0].message, "'int' is not an expression but a type, in this context it is ambiguous")
+}
+
+@(test)
 slice_type_bound_reports_and_checks_order :: proc(t: ^testing.T) {
 	scratch := context.allocator
 	artifact, _ := create_artifact(context.allocator)

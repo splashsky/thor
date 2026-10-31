@@ -536,6 +536,9 @@ ignoring the index operand in that case. Array, slice, string, pointer, and
 matrix indices report conversion to `int`; map keys accept it only for nilable
 key types and otherwise report conversion to the key type. The result retains
 the indexed element type after conversion failure.
+Its `index_is_type` flag reports ambiguous type-as-value use for an indexable
+base, ignoring the index operand and retaining the element or matrix-row type;
+invalid bases retain their own diagnostic instead.
 `check_slice` accepts explicit `low_is_nil` and `high_is_nil` flags for
 untyped `nil` bounds; each flagged bound reports conversion to `int`, and
 the corresponding operand is ignored. Absent bounds remain distinct from nil.

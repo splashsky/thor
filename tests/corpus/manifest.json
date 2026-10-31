@@ -47526,6 +47526,51 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Cannot slice 's' of type 'int'"
+    },
+    {
+      "id": "array_type_index_reject",
+      "category": "index_rejection",
+      "path": "cases/array_type_index_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "is not an expression but a type"
+    },
+    {
+      "id": "slice_grouped_type_index_reject",
+      "category": "index_rejection",
+      "path": "cases/slice_grouped_type_index_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'(int)' is not an expression but a type"
+    },
+    {
+      "id": "map_type_index_reject",
+      "category": "index_rejection",
+      "path": "cases/map_type_index_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "is not an expression but a type"
+    },
+    {
+      "id": "array_parameter_type_index_assign_reject",
+      "category": "index_rejection",
+      "path": "cases/array_parameter_type_index_assign_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot assign to 'a[int]'"
+    },
+    {
+      "id": "type_index_invalid_base_reject",
+      "category": "index_rejection",
+      "path": "cases/type_index_invalid_base_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot index 'a' of type 'int'"
     }
   ]
 }

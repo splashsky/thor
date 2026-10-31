@@ -262,16 +262,16 @@ swizzle_index :: proc "contextless" (letter: u8) -> (u64, bool) {
 // enclosing `#bounds_check` policy, which the driver resolves
 // through nested wrappers; every other finding reports regardless.
 @(require_results)
-check_index :: proc(artifact: Artifact, base, index: Operand, span, index_span, base_span: source.Span, index_spelling, base_spelling, base_type_spelling, key_spelling: string, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8, check_bounds := true, index_is_nil := false) -> (result: Operand, diagnostics: int, error: Error) {
+check_index :: proc(artifact: Artifact, base, index: Operand, span, index_span, base_span: source.Span, index_spelling, base_spelling, base_type_spelling, key_spelling: string, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8, check_bounds := true, index_is_nil := false, index_is_type := false) -> (result: Operand, diagnostics: int, error: Error) {
 	state := name_check_state{messages = messages, labels = labels, text = text}
 	base_side, base_error := classify(artifact, base, description)
 	if base_error != .None {
 		return {}, state.diagnostics, base_error
 	}
 	index_side: Side
-	if index_is_nil {
+	if index_is_nil && !index_is_type {
 		index_side = Side{class = .Untyped_Nil}
-	} else {
+	} else if !index_is_type {
 		index_error: Error
 		index_side, index_error = classify(artifact, index, description)
 		if index_error != .None {
@@ -284,14 +284,18 @@ check_index :: proc(artifact: Artifact, base, index: Operand, span, index_span, 
 	}
 	base_domain := assert_base_domain(artifact, base_side, type_spelling_or(base_type_spelling, artifact, base_side.type, description), description, scratch)
 	if matrix_ok := assert_is_matrix(artifact, base_side.type); matrix_ok {
-		return check_matrix_row(artifact, base_side, index_side, index_span, index_spelling, base_span, base_spelling, base_domain, description, scratch, check_bounds, &state)
-	}
-	if indexed.kind == .Map {
-		return check_map_index(artifact, indexed, index_side, index_span, index_spelling, key_spelling, description, scratch, &state)
+		return check_matrix_row(artifact, base_side, index_side, index_span, index_spelling, base_span, base_spelling, base_domain, description, scratch, check_bounds, &state, index_is_type)
 	}
 	if indexed.kind == .Invalid {
 		emit_cannot_index(&state, base_span, base_spelling, base_domain)
 		return {}, drained(&state)
+	}
+	if index_is_type {
+		emit_compound_type_value(&state, index_span, index_spelling)
+		return Operand{type = indexed.elem}, drained(&state)
+	}
+	if indexed.kind == .Map {
+		return check_map_index(artifact, indexed, index_side, index_span, index_spelling, key_spelling, description, scratch, &state)
 	}
 	constant_array := false
 	if base.constant != 0 {
@@ -446,7 +450,7 @@ assert_chain_prefix :: proc(heads: []string, leaf: string, scratch: mem.Allocato
 // array of one row (`[cols]elem`). Findings locate at the index
 // expression, matching array bounds shapes.
 @(require_results)
-check_matrix_row :: proc(artifact: Artifact, base_side: Side, index_side: Side, index_span: source.Span, index_spelling: string, base_span: source.Span, base_spelling, base_domain: string, description: target.Description, scratch: mem.Allocator, check_bounds: bool, state: ^name_check_state) -> (result: Operand, diagnostics: int, error: Error) {
+check_matrix_row :: proc(artifact: Artifact, base_side: Side, index_side: Side, index_span: source.Span, index_spelling: string, base_span: source.Span, base_spelling, base_domain: string, description: target.Description, scratch: mem.Allocator, check_bounds: bool, state: ^name_check_state, index_is_type: bool) -> (result: Operand, diagnostics: int, error: Error) {
 	rows, cols, elem, ok := matrix_shape(artifact, base_side.type)
 	if !ok {
 		emit_cannot_index(state, base_span, base_spelling, base_domain)
@@ -456,6 +460,10 @@ check_matrix_row :: proc(artifact: Artifact, base_side: Side, index_side: Side, 
 	row, row_error := artifact_array(artifact, elem, cols)
 	if row_error != .None || row == 0 {
 		return {}, state.diagnostics, row_error
+	}
+	if index_is_type {
+		emit_compound_type_value(state, index_span, index_spelling)
+		return Operand{type = row}, drained(state)
 	}
 	if !check_index_value(artifact, row_target, index_side, index_span, index_spelling, description, scratch, check_bounds, state) {
 		// Bounds failures keep the row type for the same reason
