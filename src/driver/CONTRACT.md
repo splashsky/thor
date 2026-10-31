@@ -200,8 +200,10 @@ resolved type is rendered and its type-value finding is reported at that name.
 When a constant initializer is a pointer chain to a resolvable bare or
 parenthesized type name, its resolved pointer type is reported at the outer
 pointer expression.
-If that pointer expression has already produced the invalid pointer-type
-spelling, its constant-type finding is also reported at the pointer expression.
+If that pointer expression has already produced an invalid pointer-type
+spelling and its terminal name has an error, its constant-type finding is also
+reported at the outer pointer expression for undeclared names and the file-scope
+`nil` and `context` findings.
 A procedure value used as its own signature
 type reports the value-used-as-type finding at the name, including through
 supported pointer and slice wrappers. A bare self type also retains a
