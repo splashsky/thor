@@ -123,6 +123,10 @@ elements matched 192/288 cases, gaining 128 without losses after resolved
 constant and procedure names received type-use findings.
 Unshadowed boolean name recovery gained 64 matches without losses in a
 256-case audit including shadowing, for 224 matches overall.
+For variable initializers, retaining the ambiguous-type finding on adjacent
+pointer/name expressions gained 64 matches without losses in 440 probes (88
+matched overall). Spacing, nested forms, and value-used-as-type names remain
+separate gaps.
 
 Focused tests cover signature layouts, missing/recovered children, default and
 variadic rules, newline contexts, explicit body/marker roles, independent region

@@ -46462,6 +46462,24 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "'false' used as a type when not a type"
+    },
+    {
+      "id": "decl_unknown_type_variable_pointer_type_reject",
+      "category": "type_rejection",
+      "path": "cases/decl_unknown_type_variable_pointer_type_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'^int' is not an expression but a type, in this context it is ambiguous"
+    },
+    {
+      "id": "decl_unknown_type_variable_pointer_missing_reject",
+      "category": "type_rejection",
+      "path": "cases/decl_unknown_type_variable_pointer_missing_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'^Missing' is not an expression but a type, in this context it is ambiguous"
     }
   ]
 }

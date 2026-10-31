@@ -4136,6 +4136,19 @@ check_one :: proc(state: ^Check_State, index: int) -> Check_Step {
 					if rendered, ok := check_parenthesized_type_name(state, value_root, buffer[:]); ok { spelling = rendered }
 					found, err := semantic.check_ambiguous_type_value(spelling, decl.value_span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
 					if !check_reported(state, found, err) { return .Skipped }
+				} else if !is_const && value.poisoned && len(value.invalid_text) > 0 {
+					node, node_ok := check_at(state.active, value_root)
+					kids: [2]syntax.Node_ID
+					if node_ok && node.kind == .Pointer_Type && check_children(state.active, value_root, kids[:]) == 2 {
+						leaf, leaf_ok := check_at(state.active, kids[1])
+						if leaf_ok && leaf.kind == .Identifier_Expression {
+							name, name_ok := check_node_text(state, leaf)
+							if name_ok && len(value.spelling) == len(name) + 1 && value.spelling[0] == '^' && value.spelling[1:] == name {
+								found, err := semantic.check_ambiguous_type_value(value.spelling, node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+								if !check_reported(state, found, err) { return .Skipped }
+							}
+						}
+					}
 				} else if is_const && value.is_type && !value.poisoned {
 					bare := signature_bare_type_name(state.active, value_root)
 					name, name_ok := check_at(state.active, bare)
