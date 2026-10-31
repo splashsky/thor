@@ -46068,6 +46068,24 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Undeclared name: Missing"
+    },
+    {
+      "id": "package_prefix_self_multi_pointer_reject",
+      "category": "parameter_rejection",
+      "path": "cases/package_prefix_self_multi_pointer_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'#by_ptr' can only be applied to non-pointer-like parameters"
+    },
+    {
+      "id": "package_prefix_self_slice_reject",
+      "category": "parameter_rejection",
+      "path": "cases/package_prefix_self_slice_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "A parameter with '#any_int' must be an integer, got []invalid type"
     }
   ]
 }

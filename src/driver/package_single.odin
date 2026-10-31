@@ -121,7 +121,7 @@ single_file_prefix_signature_proven :: proc(file: Package_File, text: string, en
 		directive, param_name := text[prefix.start:prefix.end], text[param.start:param.end]
 		if directive != "no_alias" && directive != "by_ptr" && directive != "no_capture" && directive != "any_int" {return false}
 		if single_file_prefix_reserved_name(param_name) || param_name == word || len(param_name) > 64 {return false}
-		if !single_file_prefix_parameter_type(file, text, start + 6, end) {return false}
+		if !single_file_prefix_parameter_type(file, text, word, start + 6, end) {return false}
 		span := value.span
 		if span.start > span.end || span.end > u64(len(text)) {return false}
 		for b in int(span.start)..<int(span.end) {
@@ -133,7 +133,7 @@ single_file_prefix_signature_proven :: proc(file: Package_File, text: string, en
 
 // Proves one complete parameter type and the enclosing empty procedure tail.
 @(private="package", require_results)
-single_file_prefix_parameter_type :: proc(file: Package_File, text: string, start, end: int) -> bool {
+single_file_prefix_parameter_type :: proc(file: Package_File, text, procedure_name: string, start, end: int) -> bool {
 	tokens := file.tokens
 	if start < 0 || start >= end || end > len(tokens) {return false}
 	at := start
@@ -164,14 +164,25 @@ single_file_prefix_parameter_type :: proc(file: Package_File, text: string, star
 		span := tokens[at].span
 		if span.start > span.end || span.end > u64(len(text)) {return false}
 		type_name := text[span.start:span.end]
+		self_type := type_name == procedure_name && single_file_prefix_self_name(procedure_name)
 		if wrapped {
-			if type_name != "int" {return false}
-		} else if !single_file_prefix_builtin_type(type_name) && !single_file_prefix_support_name(file, text, type_name) {
+			if type_name != "int" && !self_type {return false}
+		} else if !self_type && !single_file_prefix_builtin_type(type_name) && !single_file_prefix_support_name(file, text, type_name) {
 			return false
 		}
 		at += 1
 	}
 	return at + 3 == end && tokens[at].kind == .Close_Paren && tokens[at + 1].kind == .Open_Brace && tokens[at + 2].kind == .Close_Brace
+}
+
+// The resolver's additional builtin type names contain digits, except uint.
+@(private="package", require_results)
+single_file_prefix_self_name :: proc "contextless" (name: string) -> bool {
+	if name == "" || name == "uint" || single_file_prefix_reserved_name(name) {return false}
+	for c in name {
+		if (c < 'a' || c > 'z') && (c < 'A' || c > 'Z') {return false}
+	}
+	return true
 }
 
 // Resolves only names of independently proven pointer-type definitions.
