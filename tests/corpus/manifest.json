@@ -45512,6 +45512,42 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Did you want '{}'?"
+    },
+    {
+      "id": "or_else_pair_union_pointer_mismatch_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_pair_union_pointer_mismatch_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'U' is a union which only accepts the following types"
+    },
+    {
+      "id": "or_else_pair_union_alias_mismatch_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_pair_union_alias_mismatch_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value '1' to 'U'"
+    },
+    {
+      "id": "or_else_pair_distinct_union_mismatch_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_pair_distinct_union_mismatch_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'U' is a union which only accepts the following types"
+    },
+    {
+      "id": "or_else_pair_union_typed_mismatch_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_pair_union_typed_mismatch_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot assign value 'b' of type 'bool' to 'U' in or_else"
     }
   ]
 }

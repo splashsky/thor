@@ -239,6 +239,11 @@ check_or_else_value :: proc(artifact: Artifact, goal: Type_ID, goal_spelling: st
 		side = classified
 	}
 	rendered := assign_goal_spelling(artifact, goal, goal_spelling, description, scratch)
+	if base, base_ok := unwrap_distinct(artifact, goal); base_ok {
+		if info, info_error := type_info(artifact, base); info_error == .None && info.kind == .Union {
+			if nominal, nominal_ok := render_member_nominal(artifact, goal, scratch); nominal_ok {rendered = nominal}
+		}
+	}
 	_ = convert_declare_value(artifact, data, goal, rendered, side, value, .Or_Else, value.span, false, description, scratch, &state)
 	return drained(&state)
 }
@@ -466,6 +471,13 @@ convert_declare_value :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Ty
 		return false
 	}
 	if conversion.list_variants != nil {
+		if site == .Or_Else {
+			head, head_ok := compose_convert(state, value.spelling, spelling, conversion.source)
+			notes, notes_ok := compare_union_notes(state, artifact, spelling, conversion.list_variants, conversion.list_ambiguous, description, scratch)
+			if !head_ok || !notes_ok {state.exhausted = true; return false}
+			append_message(state, diagnostic.Message{"SEM016", .Error, value.span, head, nil, notes, "Convert the value to the target type explicitly."})
+			return false
+		}
 		emit_declare_union(state, value.span, value.spelling, spelling, conversion.source, conversion.list_variants, conversion.list_ambiguous, artifact, description, scratch)
 		return false
 	}
