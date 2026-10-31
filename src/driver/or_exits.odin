@@ -528,13 +528,15 @@ body_eval_statement_value :: proc(walker: ^Body_Walker, active: []syntax.Node, i
 
 // Reports an unused single-value `or_else` whose fallback failed.
 @(private="package", require_results)
-body_report_or_else_unused :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.Node_ID) -> bool {
+body_report_or_else_unused :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.Node_ID, invalid: bool) -> bool {
 	state := walker.state
 	node, node_ok := check_at(active, id)
 	if !node_ok {return false}
 	spelling, spelling_ok := check_node_text(state, node)
 	if !spelling_ok {return false}
-	found, unused_error := semantic.check_or_else_unused(node.span, spelling, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	span := node.span
+	if invalid {span = check_invalid_value_span(state, id)}
+	found, unused_error := semantic.check_or_else_unused(span, spelling, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
 	if !body_fold_report(walker, found, unused_error) {return false}
 	return check_drain(state, found)
 }

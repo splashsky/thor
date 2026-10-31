@@ -44922,6 +44922,42 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Expression is not used"
+    },
+    {
+      "id": "or_else_indexed_nil_statement_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_indexed_nil_statement_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Expression is not used"
+    },
+    {
+      "id": "or_else_indexed_nil_deref_statement_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_indexed_nil_deref_statement_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Expression is not used"
+    },
+    {
+      "id": "or_else_nil_deref_statement_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_nil_deref_statement_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot dereference 'nil'"
+    },
+    {
+      "id": "or_else_missing_cast_statement_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_missing_cast_statement_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Undeclared name: Missing"
     }
   ]
 }

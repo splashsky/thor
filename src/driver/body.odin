@@ -3849,7 +3849,8 @@ body_check_expr :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.
 			walker.reported = true
 		}
 		grouped_or_failure := value.poisoned && body_is_or_else(active, values[i]) && body_unwrap_value(active, values[i]) != values[i]
-		if (value.invalid_or_fallback || grouped_or_failure) && !body_report_or_else_unused(walker, active, values[i]) {return false}
+		invalid_or := body_is_or_else(active, values[i]) && (value.invalid_nil_operand || value.invalid_cast_type)
+		if (value.invalid_or_fallback || grouped_or_failure || invalid_or) && !body_report_or_else_unused(walker, active, values[i], invalid_or) {return false}
 		if !body_fold_value(walker, value) {
 			return false
 		}
@@ -4098,7 +4099,8 @@ body_check_deferred_value :: proc(walker: ^Body_Walker, active: []syntax.Node, d
 	for i := 0; i < value_count; i += 1 {
 		value := body_eval_statement_value(walker, active, values[i])
 		grouped_or_failure := value.poisoned && body_is_or_else(active, values[i]) && body_unwrap_value(active, values[i]) != values[i]
-		if (value.invalid_or_fallback || grouped_or_failure) && !body_report_or_else_unused(walker, active, values[i]) {return}
+		invalid_or := body_is_or_else(active, values[i]) && (value.invalid_nil_operand || value.invalid_cast_type)
+		if (value.invalid_or_fallback || grouped_or_failure || invalid_or) && !body_report_or_else_unused(walker, active, values[i], invalid_or) {return}
 		if !body_fold_value(walker, value) {
 			return
 		}

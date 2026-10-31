@@ -480,6 +480,8 @@ walk: the false branch exits while the true edge carries on, so
 completion sees them as plain code.
 Parenthesized failed `or_else` statements report the whole grouped expression as
 unused, including in deferred statements.
+Invalid nil or missing-cast operands in `or_else` statements also report unused;
+their source spans preserve the leading caret and trailing assertion conventions.
 The first statement outside the checked shapes aborts the walk with
 no findings, so deeper control flow never misreports. Checking-policy
 wrappers (`#bounds_check`, `#no_bounds_check`, `#type_assert`,
