@@ -1343,6 +1343,10 @@ result are `int`, `bool`, or `^int`, direct or grouped decimal integer,
 unshadowed boolean, unshadowed nil, and earlier-parameter defaults are checked
 and recorded by the same signature path. Calls through the resulting type use
 recorded defaults. Other type and default shapes retain their existing handling.
+Resolved file-scope names and builtin type names also use this path; type-valued
+defaults report the ambiguous-expression finding at the innermost name.
+Names that are still unresolved or may be introduced by selection retain their
+existing path.
 Parameter and result defaults check against their binding types at
 declaration with the signature rules, including void and
 multi-result gates, bare-parameter and constant requirements, nil

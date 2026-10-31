@@ -391,6 +391,10 @@ matched). Other procedure-type default forms remain outside this path.
 The bounded signature path now covers multiple named parameters, one result,
 and earlier-parameter defaults. A 446-case prototype audit gained 226 matches
 without losses (415 matched); unnamed parameters remain outside the path.
+Resolved names and builtin type-valued defaults now flow through that path;
+type values report ambiguity rather than becoming parameter values. A 469-case
+audit gained 70 matches without losses (455 matched). Forward dependencies and
+unresolved default names retain separate gaps.
 Grouped unary scalar default findings now use the inner expression, gaining
 14 matches without losses across 581 probes (403 matched). Unary spellings
 containing trivia and grouped binary or runtime expressions still differ from

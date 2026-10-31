@@ -4093,7 +4093,9 @@ check_type_alias :: proc(state: ^Check_State, index: int, root: syntax.Node_ID, 
 	if resolve_error != .None || resolved.spec != 0 || resolved.pattern == 0 {
 		return false, .Checked
 	}
-	if check_simple_proctype_default(state, state.active, root) {
+	simple_default := check_simple_proctype_default(state, state.active, root)
+	if state.error != .None {return true, .Skipped}
+	if simple_default {
 		checked, checked_ok := check_proc_type(state, state.decls[index].name, state.scope, state.active, root, "", scratch)
 		if state.error != .None {return true, .Skipped}
 		if checked_ok {resolved.pattern = checked}
@@ -4175,9 +4177,20 @@ check_simple_proctype_default :: proc(state: ^Check_State, nodes: []syntax.Node,
 		for previous in info.params[:i] {if previous.names[0].text == text {earlier = true}}
 		for later in info.params[i:info.param_count] {if later.name_count > 0 && later.names[0].text == text {return false}}
 		if earlier {continue}
-		if text != "nil" && text != "true" && text != "false" {return false}
+		if text == "context" {return false}
 		symbol, err := semantic.lookup_name(state.artifact, state.scope, text)
-		if (err != .None && err != .Unresolved) || symbol != 0 {return false}
+		if err != .None && err != .Unresolved {state.error = .Artifact_Failure; return false}
+		if symbol == 0 {
+			if check_select_pending(state, text) {return false}
+			if text == "nil" || text == "true" || text == "false" {continue}
+			resolver := Resolver{artifact = state.artifact}
+			if _, builtin := resolve_builtin(&resolver, text); !builtin {return false}
+		} else {
+			_, constant := state.const_values[symbol]
+			type_id, type_error := semantic.symbol_type(state.artifact, symbol)
+			if type_error != .None {state.error = .Artifact_Failure; return false}
+			if !constant && type_id == 0 {return false}
+		}
 	}
 	return has_default
 }

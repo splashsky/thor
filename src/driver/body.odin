@@ -331,6 +331,16 @@ check_proc_default_value :: proc(state: ^Check_State, nodes: []syntax.Node, para
 	if value.deferred || value.poisoned || value.gated {
 		return value, .Drop
 	}
+	if value.is_type {
+		inner_node, inner_ok := check_at(nodes, composite_inner)
+		if inner_ok && inner_node.kind == .Identifier_Expression {
+			inner_text, inner_text_ok := check_node_text(state, inner_node)
+			if !inner_text_ok {return value, .Drop}
+			found, err := semantic.check_ambiguous_type_value(inner_text, inner_node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+			_ = check_reported(state, found, err)
+			return value, .Drop
+		}
+	}
 	default_node, default_ok := check_at(nodes, default)
 	if !default_ok {
 		return value, .Drop

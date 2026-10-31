@@ -49580,6 +49580,50 @@
       "mode": "check",
       "compile_exit": 0,
       "flags": ["-json-errors"]
+    },
+    {
+      "id": "procedure_default_type_name_reject",
+      "category": "parameter_rejection",
+      "path": "cases/procedure_default_type_name_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'int' is not an expression but a type"
+    },
+    {
+      "id": "proctype_default_type_name_reject",
+      "category": "parameter_rejection",
+      "path": "cases/proctype_default_type_name_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'int' is not an expression but a type"
+    },
+    {
+      "id": "proctype_default_named_type_reject",
+      "category": "parameter_rejection",
+      "path": "cases/proctype_default_named_type_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'Bad' is not an expression but a type"
+    },
+    {
+      "id": "proctype_default_named_constant_call_clean",
+      "category": "parameter_acceptance",
+      "path": "cases/proctype_default_named_constant_call_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-json-errors"]
+    },
+    {
+      "id": "proctype_default_named_variable_reject",
+      "category": "parameter_rejection",
+      "path": "cases/proctype_default_named_variable_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot assign value 'value' of type 'bool' to 'int' in parameter value"
     }
   ]
 }
