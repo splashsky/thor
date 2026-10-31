@@ -3850,7 +3850,7 @@ body_check_assign :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 				walker.deferred = true
 				return
 			}
-			if assign_op == .None && target_count == 1 && total == 1 && !entries[0].poisoned && !evaluated[0].gated {
+			if assign_op == .None && value_count == target_count && total == target_count && !entries[i].poisoned && !evaluated[i].gated {
 				if mark, marked := state.unaddressable[found]; marked && mark == .Parameter {
 					canonical, canonical_error := semantic.type_identity(state.artifact, symbol_type)
 					if canonical_error != .None { state.error = .Artifact_Failure; return }

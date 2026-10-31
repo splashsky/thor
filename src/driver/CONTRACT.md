@@ -140,6 +140,8 @@ A direct assignment to a pointer or raw-pointer parameter follows the same
 checking order but suggests shadowing the parameter instead.
 Distinct wrappers follow their underlying type for this suggestion without
 changing the declared type used by ordinary assignment checking.
+In a one-to-one assignment list without expanded values, the same rule applies
+independently to each parameter target and its paired value.
 Each body identifier use resolves a visible `true`, `false`, or `nil` binding before
 falling back to the corresponding untyped builtin; constant evaluation skips
 same-scope variables as for other names. A uniquely declared direct-body constant using one of these

@@ -84,6 +84,9 @@ compile-time assertions measured `[dynamic]int` as five `uintptr` widths with
 `uintptr` alignment on `windows_amd64`, `linux_amd64`, `linux_arm64`,
 `linux_i386`, `freestanding_wasm32`, and `js_wasm32`. Other targets and
 alignment configurations still require evidence.
+On the reference's default target, a dynamic-array parameter exposes
+`allocator` but not `data`, `len`, or `cap` selectors; assigning its
+`allocator` reports parameter immutability, while assigning `x[0]` is accepted.
 
 Type resolution now checks a visible declaration before builtin fallback. A
 216-case single-file audit covering builtin-name shadows, declaration order,
@@ -164,6 +167,9 @@ the same 340-case audit gained another 30 matches without losses (228 matched).
 Following distinct wrappers for the suggestion gained 132 matches without losses
 in a 300-case audit (214 matched), including distinct pointers, aliases, nested
 distinct types, poisoned values, and compound-assignment controls.
+One-to-one assignment lists gained 116 exact matches without losses in a
+234-case audit (130 matched), including mixed targets, poisoned operands,
+type values, mismatched counts, and expanded-result controls.
 
 Focused tests cover signature layouts, missing/recovered children, default and
 variadic rules, newline contexts, explicit body/marker roles, independent region
