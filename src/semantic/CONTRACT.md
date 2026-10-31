@@ -777,6 +777,8 @@ nonzero result type using declaration conversion rules. Typed mismatches use
 `in or_else`; untyped false-to-integer failures include the empty-literal hint.
 Untyped numeric zero toward pointer, multi-pointer, slice, map, or procedure
 results suggests `nil`; other untyped failures retain the untyped-value head.
+Zero toward raw pointers and type identifiers suggests `nil`, while zero toward
+`cstring` suggests an empty string, retaining the conversion's folded value.
 It borrows the artifact, value, target, scratch allocator, and diagnostic buffers;
 note storage lives in scratch until consumed. Invalid operands or exhausted
 buffers return errors, not success.

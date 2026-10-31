@@ -499,6 +499,21 @@ convert_declare_value :: proc(artifact: Artifact, data: ^Artifact_Data, goal: Ty
 			emit_declare_untyped(state, value.span, value.spelling, spelling, conversion.source)
 			return false
 		}
+		if site == .Or_Else && (side.class == .Untyped_Int || side.class == .Untyped_Float) && side.has_text && zero_constant_text(side.text) {
+			base, base_ok := unwrap_distinct(artifact, goal)
+			if base_ok {
+				info, info_error := type_info(artifact, base)
+				if info_error == .None && (info.kind == .Raw_Pointer || info.kind == .Typeid || info.kind == .CString) {
+					message, message_ok := compose_got_convert(state, value.spelling, spelling, conversion.source, declare_folded(value))
+					suggestion := " - Did you want 'nil'?"
+					if info.kind == .CString {suggestion = " - Did you want '\"\"'?"}
+					if message_ok {message, message_ok = compose_message(state, message, suggestion, "")}
+					if !message_ok {state.exhausted = true; return false}
+					append_message(state, diagnostic.Message{"SEM016", .Error, value.span, message, nil, nil, "Convert the value to the target type explicitly."})
+					return false
+				}
+			}
+		}
 		suggest_false := untyped_zero_boolean_goal(artifact, goal, side)
 		emit_declare_convert(state, value.span, value.spelling, spelling, conversion.source, declare_folded(value), suggest_false)
 		return false

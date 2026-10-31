@@ -45356,6 +45356,43 @@
       "mode": "check",
       "compile_exit": 0,
       "flags": []
+    },
+    {
+      "id": "or_else_pair_rawptr_zero_hint_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_pair_rawptr_zero_hint_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Did you want 'nil'?"
+    },
+    {
+      "id": "or_else_pair_typeid_zero_hint_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_pair_typeid_zero_hint_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Did you want 'nil'?"
+    },
+    {
+      "id": "or_else_pair_cstring_zero_hint_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_pair_cstring_zero_hint_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Did you want '\"\"'?",
+      "diagnostic_position": {"offset": 98, "line": 3, "column": 34}
+    },
+    {
+      "id": "or_else_pair_rawptr_one_no_hint_reject",
+      "category": "expression_rejection",
+      "path": "cases/or_else_pair_rawptr_one_no_hint_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "got 1"
     }
   ]
 }
