@@ -603,7 +603,12 @@ default_render_expression :: proc(state: ^Check_State, nodes: []syntax.Node, id:
 		list, list_ok := check_at(nodes, kids[1])
 		if !callee_ok || callee.kind != .Identifier_Expression || !list_ok || list.kind != .Argument_List {return false}
 		args: [1]syntax.Node_ID
-		if check_children(nodes, kids[1], args[:]) != 1 {return false}
+		arg_count := check_children(nodes, kids[1], args[:])
+		if arg_count == 0 {
+			target, target_ok := check_node_text(state, callee)
+			return target_ok && default_render_piece(out, at, target) && default_render_piece(out, at, "()")
+		}
+		if arg_count != 1 {return false}
 		name: string
 		arg: syntax.Node_ID
 		if !generic_read_argument(state, nodes, args[0], &name, &arg) || name != "" {return false}

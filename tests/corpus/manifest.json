@@ -50722,6 +50722,51 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "Index 0 is out of bounds"
+    },
+    {
+      "id": "zero_array_extra_missing_call_reject",
+      "category": "type_checking",
+      "path": "cases/zero_array_extra_missing_call_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Index 0 is out of bounds"
+    },
+    {
+      "id": "zero_array_extra_builtin_call_reject",
+      "category": "type_checking",
+      "path": "cases/zero_array_extra_builtin_call_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Index 0 is out of bounds"
+    },
+    {
+      "id": "default_zero_array_extra_missing_call_reject",
+      "category": "type_checking",
+      "path": "cases/default_zero_array_extra_missing_call_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Default parameter must be a constant"
+    },
+    {
+      "id": "negative_array_extra_missing_call_reject",
+      "category": "type_checking",
+      "path": "cases/negative_array_extra_missing_call_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid negative array count"
+    },
+    {
+      "id": "default_negative_array_extra_call_sibling_reject",
+      "category": "type_checking",
+      "path": "cases/default_negative_array_extra_call_sibling_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Undeclared name: missing"
     }
   ]
 }

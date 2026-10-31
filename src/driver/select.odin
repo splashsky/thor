@@ -1990,6 +1990,22 @@ array_extra_expression_safe :: proc(state: ^Check_State, nodes: []syntax.Node, i
 		if !op_ok || op.kind != .Operator {return false}
 		text, text_ok := check_node_text(state, op)
 		return text_ok && (text == "+" || text == "-") && array_extra_expression_safe(state, nodes, kids[1], depth + 1)
+	case .Call_Expression:
+		kids: [2]syntax.Node_ID
+		if check_children(nodes, id, kids[:]) != 2 {return false}
+		callee, callee_ok := check_at(nodes, kids[0])
+		list, list_ok := check_at(nodes, kids[1])
+		if !callee_ok || callee.kind != .Identifier_Expression || !list_ok || list.kind != .Argument_List {return false}
+		args: [1]syntax.Node_ID
+		if check_children(nodes, kids[1], args[:]) != 0 {return false}
+		name, name_ok := check_node_text(state, callee)
+		if !name_ok || check_select_pending(state, name) {return false}
+		symbol, err := semantic.lookup_name(state.artifact, state.scope, name)
+		if err != .None && err != .Unresolved {state.error = .Artifact_Failure; return false}
+		if symbol != 0 {return false}
+		builtin_resolver := Resolver{artifact = state.artifact}
+		_, builtin := resolve_builtin(&builtin_resolver, name)
+		return !builtin
 	case .Binary_Expression:
 		kids: [3]syntax.Node_ID
 		if check_children(nodes, id, kids[:]) != 3 {return false}
@@ -2091,7 +2107,7 @@ check_array_composite :: proc(state: ^Check_State, node: syntax.Node, nodes: []s
 		bounds_reported := false
 		if fixed && count == 0 && u64(positional_count) >= count && array_extra_expression_safe(state, nodes, elements[i], 0) {
 			#partial switch entry.kind {
-			case .Identifier_Expression, .Binary_Expression, .Unary_Expression, .Parenthesized_Expression:
+			case .Identifier_Expression, .Binary_Expression, .Unary_Expression, .Parenthesized_Expression, .Call_Expression:
 				extra_found, extra_error := semantic.check_array_extra(u64(positional_count), count, entry.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
 				if extra_error != .None {if !composite_drain(state, &failed, extra_found, extra_error) {return {ok = false}}}
 				already_bounds, other_error := false, false
@@ -2142,7 +2158,7 @@ check_array_composite :: proc(state: ^Check_State, node: syntax.Node, nodes: []s
 				return {ok = false}
 			}
 			if made == 0 {
-				if !value.call_binding_failed {
+				if !bounds_reported && !value.call_binding_failed {
 					if !check_report_void_use(state, entry_node.span, value.spelling) {
 						return {ok = false}
 					}

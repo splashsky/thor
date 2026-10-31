@@ -476,6 +476,10 @@ their arithmetic spelling. A 701-case audit gained 154 matches in each mode
 without losses or new partial findings (422 file-mode and 408 package-mode
 matched). Calls, type-valued operands, and other unproven forms still need
 separate recovery, including when a negative bound led to a zero-length array.
+Unbound no-argument calls, including unshadowed builtin calls, now follow the
+same bounds precedence. A 755-case audit gained 152 matches in each mode
+without losses or new partial findings (455 matched in each mode). Calls with
+arguments or declared callees retain their prior handling.
 Independent signature parts and local annotations now use the same
 literal check; a 182-case file-mode audit gained 39 matches without losses
 (137 matched). Recovery of unrelated errors after an invalid parameter remains

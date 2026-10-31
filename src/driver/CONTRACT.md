@@ -485,8 +485,11 @@ sized-zero arrays check positional scalar identifier, grouping, unary sign,
 and arithmetic entries with literal or identifier leaves within a depth of 16.
 For those shapes the bounds finding precedes evaluation: an error at the same first byte is
 replaced by the bounds finding, but later-position findings and warnings remain.
-Type-valued, declared-but-untyped, or conditionally pending identifiers,
-calls, comparisons, and other shapes retain their existing handling. The precedence scope is restored after
+An unbound, non-type identifier called with no arguments also takes this
+precedence path, including builtin calls without declared shadowing; void-use
+errors at the same entry start do not replace the bounds finding. Type-valued,
+declared-but-untyped, or conditionally pending identifiers, other calls,
+comparisons, and other shapes retain their existing handling. The precedence scope is restored after
 each entry; a previously emitted competing error is retained on retry rather
 than publishing both. Single-element bare composite defaults in this subset
 render their expression without source trivia in signature diagnostics.
