@@ -279,6 +279,10 @@ all 32 directly probed signatures, gaining 32 matches without losses. A further
 28 matches without losses (28 matched); unresolved shapes stay guarded.
 Admitting unnamed parameters in those bodyless types gained 32 matches without
 losses in 104 probes (92 matched), preserving named and unresolved controls.
+Admitting a single-digit inferred default on an otherwise empty prefixed
+procedure gained 8 matches without losses in 136 probes (100 matched). Nil and
+unresolved defaults exposed independent `#no_capture` and `#any_int` gaps and
+remain guarded.
 
 Focused tests cover signature layouts, missing/recovered children, default and
 variadic rules, newline contexts, explicit body/marker roles, independent region

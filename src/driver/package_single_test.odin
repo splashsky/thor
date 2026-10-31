@@ -200,6 +200,12 @@ single_file_package_proof_limits_local_assert_name_length :: proc(t: ^testing.T)
 single_file_package_proof_parameter_prefix :: proc(t: ^testing.T) {
 	cases := [?]struct {text: string, proven: bool}{
 		{"package main\nf :: proc(#no_alias p: int) {}\nmain :: proc() {}\n", true},
+		{"package main\nf :: proc(#no_alias p := 0) {}\nmain :: proc() {}\n", true},
+		{"package main\nf :: proc(#any_int p := 9) {}\nmain :: proc() {}\n", true},
+		{"package main\nf :: proc(#no_capture p := 10) {}\nmain :: proc() {}\n", false},
+		{"package main\nf :: proc(#no_alias p := nil) {}\nmain :: proc() {}\n", false},
+		{"package main\nf :: proc(#no_alias p := 1) { _ = missing }\nmain :: proc() {}\n", false},
+		{"package main\nT :: proc(#no_alias p := 1)\nmain :: proc() {}\n", false},
 		{"package main\nT :: proc(#no_alias p: int)\nmain :: proc() {}\n", true},
 		{"package main\nT :: proc(#no_alias int)\nmain :: proc() {}\n", true},
 		{"package main\nT :: proc(#by_ptr ^int)\nmain :: proc() {}\n", true},
