@@ -200,6 +200,14 @@ single_file_package_proof_limits_local_assert_name_length :: proc(t: ^testing.T)
 single_file_package_proof_parameter_prefix :: proc(t: ^testing.T) {
 	cases := [?]struct {text: string, proven: bool}{
 		{"package main\nf :: proc(#no_alias p: int) {}\nmain :: proc() {}\n", true},
+		{"package main\nT :: proc(#no_alias p: int)\nmain :: proc() {}\n", true},
+		{"package main\nT :: proc(#by_ptr p: ^int)\nmain :: proc() {}\n", true},
+		{"package main\nT :: proc(#no_alias p: ^int)\nmain :: proc() {}\n", true},
+		{"package main\nP :: ^int\nT :: proc(#no_alias p: P)\nmain :: proc() {}\n", true},
+		{"package main\nT :: proc(#no_alias p: Missing)\nmain :: proc() {}\n", false},
+		{"package main\nT :: proc(#any_int p: T)\nmain :: proc() {}\n", false},
+		{"package main\nT :: proc(#no_alias p: ^T)\nmain :: proc() {}\n", false},
+		{"package main\nT :: proc(#no_alias p: int = 0)\nmain :: proc() {}\n", false},
 		{"package main\nworker :: proc(#no_alias q: int) {}\nmain :: proc() {}\n", true},
 		{"package main\nmain :: proc() {}\nf :: proc(#by_ptr p: bool) {}\n", true},
 		{"package main\nf :: proc(#no_capture p: ^int) {}\nmain :: proc() {}\n", true},

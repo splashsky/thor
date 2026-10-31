@@ -273,6 +273,10 @@ matches without losses in 120 probes (76 matched), including double pointers
 and valid matrix-pointer controls.
 Resolving matrix cells through distinct pointer and matrix wrappers gained 15
 matches without losses in 351 pointer and literal controls (194 matched).
+The constrained package proof for bodyless prefixed procedure types matched
+all 32 directly probed signatures, gaining 32 matches without losses. A further
+40-case probe with supporting type definitions and unresolved controls gained
+28 matches without losses (28 matched); unresolved shapes stay guarded.
 
 Focused tests cover signature layouts, missing/recovered children, default and
 variadic rules, newline contexts, explicit body/marker roles, independent region

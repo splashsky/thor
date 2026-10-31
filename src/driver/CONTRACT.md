@@ -1038,6 +1038,9 @@ name one of those definitions. A parameter type may instead name the enclosing
 procedure directly or as the element of one of the listed pointer, slice, or
 single-digit array forms. Its procedure name obeys the existing reserved-name
 and length restrictions.
+The same proof accepts a procedure type with no body instead of the empty
+procedure literal. Procedure types cannot use the enclosing name as their
+parameter type under this proof; recursive type obligations remain separate.
 Declarations may appear in any order.
 The proof borrows its inputs, allocates nothing, and does not discharge later checking.
 

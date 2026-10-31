@@ -114,7 +114,7 @@ single_file_prefix_signature_proven :: proc(file: Package_File, text: string, en
 			continue
 		}
 		procedures += 1
-		if procedures != 1 || start + 10 > end {return false}
+		if procedures != 1 || start + 8 > end {return false}
 		if tokens[start + 1].kind != .Open_Paren || tokens[start + 2].kind != .Hash || tokens[start + 3].kind != .Identifier || tokens[start + 4].kind != .Identifier || tokens[start + 5].kind != .Colon {return false}
 		prefix, param := tokens[start + 3].span, tokens[start + 4].span
 		if prefix.start > prefix.end || prefix.end > u64(len(text)) || param.start > param.end || param.end > u64(len(text)) {return false}
@@ -131,7 +131,7 @@ single_file_prefix_signature_proven :: proc(file: Package_File, text: string, en
 	return declarations >= 2 && clauses == 1 && procedures == 1
 }
 
-// Proves one complete parameter type and the enclosing empty procedure tail.
+// Proves one complete parameter type and an empty procedure body or type tail.
 @(private="package", require_results)
 single_file_prefix_parameter_type :: proc(file: Package_File, text, procedure_name: string, start, end: int) -> bool {
 	tokens := file.tokens
@@ -165,6 +165,7 @@ single_file_prefix_parameter_type :: proc(file: Package_File, text, procedure_na
 		if span.start > span.end || span.end > u64(len(text)) {return false}
 		type_name := text[span.start:span.end]
 		self_type := type_name == procedure_name
+		if self_type && tokens[end - 1].kind != .Close_Brace {return false}
 		if wrapped {
 			if type_name != "int" && !self_type {return false}
 		} else if !self_type && !single_file_prefix_builtin_type(type_name) && !single_file_prefix_support_name(file, text, type_name) {
@@ -172,6 +173,7 @@ single_file_prefix_parameter_type :: proc(file: Package_File, text, procedure_na
 		}
 		at += 1
 	}
+	if at + 1 == end {return tokens[at].kind == .Close_Paren}
 	return at + 3 == end && tokens[at].kind == .Close_Paren && tokens[at + 1].kind == .Open_Brace && tokens[at + 2].kind == .Close_Brace
 }
 
