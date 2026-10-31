@@ -453,6 +453,10 @@ Division and remainder with nonzero decimal literal divisors now use that same
 semantic path. A 470-case audit gained 108 file-mode and 148 package-mode
 matches without losses or new partial findings (316 and 300 matched). Zero or
 nonliteral divisors retain their existing handling.
+Pure computed divisors now use semantic constant comparison to prove nonzero
+before evaluation. A 288-case audit gained 44 file-mode and 94 package-mode
+matches without losses or new partial findings (160 and 156 matched); zero
+divisors retain their prior recovery paths.
 Independent signature parts and local annotations now use the same
 literal check; a 182-case file-mode audit gained 39 matches without losses
 (137 matched). Recovery of unrelated errors after an invalid parameter remains
