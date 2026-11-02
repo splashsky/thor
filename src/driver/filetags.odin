@@ -87,9 +87,31 @@ Selection_State :: struct {
 	config:     Build_Config,
 	selections: []File_Selection,
 	messages:   []diagnostic.Message,
+	text_pool:  []u8,
+	text_used:  int,
 	result:     Selection_Result,
 	message_count: int,
 	stop:       bool,
+}
+
+@(private="package", require_results)
+tag_has_prefix :: proc(text, prefix: string) -> bool {
+	return len(text) >= len(prefix) && text[:len(prefix)] == prefix
+}
+
+@(private="package")
+selection_emit_parts :: proc(state: ^Selection_State, primary: source.Span, code: string, parts: []string) {
+	start := state.text_used
+	for part in parts {
+		if len(part) > len(state.text_pool) - state.text_used {
+			state.stop = true
+			state.result.capacity_exceeded = true
+			return
+		}
+		copy(state.text_pool[state.text_used:], part)
+		state.text_used += len(part)
+	}
+	selection_emit(state, primary, code, string(state.text_pool[start:state.text_used]), "")
 }
 
 @(private="package", require_results)
@@ -257,22 +279,23 @@ selection_eval_file :: proc(state: ^Selection_State, file: Package_File, index: 
 		if !ok {
 			continue
 		}
-		if len(text) >= len("#+ignore") && text[:len("#+ignore")] == "#+ignore" {
-			selection.selected = false
-			return
-		}
 		body := text
 		if len(body) >= 2 && body[:2] == "#+" {
 			body = body[2:]
 		}
-		name, rest := tag_split(body)
-		name_offset := len(text) - len(body)
-		if name == "" {
-			selection_emit(state, span, "PKG007", "This file tag has no name.", "Write a tag name after '#+', such as 'build'.")
+		body = tag_trim(body)
+		if tag_has_prefix(body, "ignore") || tag_has_prefix(body, "test") {
 			selection.selected = false
 			return
 		}
+		if tag_has_prefix(body, "private") || tag_has_prefix(body, "vet") || tag_has_prefix(body, "feature") || body == "no-instrumentation" {
+			continue
+		}
+		name, rest := tag_split(body)
+		name_offset := len(text) - len(body)
 		if name != "build" {
+			point := source.Span{span.file, span.start, span.start}
+			selection_emit_parts(state, point, "PKG008", []string{"Syntax Error: Unknown tag '", body, "'"})
 			continue
 		}
 		line_index := selection.build_lines
@@ -292,8 +315,8 @@ selection_eval_file :: proc(state: ^Selection_State, file: Package_File, index: 
 // caller arrays whose exhaustion fails the composition without hiding
 // collected findings. No allocation, no I/O, and no semantic decisions.
 @(require_results)
-select_package_files :: proc(files: []Package_File, config: Build_Config, selections: []File_Selection, messages: []diagnostic.Message) -> Selection_Result {
-	state := Selection_State{config = config, selections = selections, messages = messages}
+select_package_files :: proc(files: []Package_File, config: Build_Config, selections: []File_Selection, messages: []diagnostic.Message, text_pool: []u8 = nil) -> Selection_Result {
+	state := Selection_State{config = config, selections = selections, messages = messages, text_pool = text_pool}
 	state.result.files = len(files)
 	for file, i in files {
 		if state.stop {

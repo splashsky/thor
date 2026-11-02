@@ -1,6 +1,36 @@
 {
   "cases": [
     {
+      "id": "review_test_tag",
+      "category": "package_loading",
+      "path": "cases/review_test_tag",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "review_unknown_tag",
+      "category": "package_loading",
+      "path": "cases/review_unknown_tag",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Syntax Error: Unknown tag 'unknown'",
+      "diagnostic_position": {"offset": 0, "line": 1, "column": 1},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "review_unknown_tag_ignored",
+      "category": "package_loading",
+      "path": "cases/review_unknown_tag_ignored",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Syntax Error: Unknown tag 'unknown text'",
+      "diagnostic_position": {"offset": 0, "line": 1, "column": 1},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "review_collection_missing_directory",
       "category": "command_line",
       "path": "cases/review_thread_flags",

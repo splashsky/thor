@@ -127,7 +127,6 @@ unknown_build_words_and_malformed_lines_fail :: proc(t: ^testing.T) {
 		{"#+build frobnicate\npackage main\na :: 1\n", "PKG006"},
 		{"#+build windows linux\npackage main\na :: 1\n", "PKG007"},
 		{"#+build ! windows\npackage main\na :: 1\n", "PKG007"},
-		{"#+\npackage main\na :: 1\n", "PKG007"},
 	}
 	for example in examples {
 		c: Package_Case

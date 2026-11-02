@@ -25,6 +25,7 @@ Check_Bundle :: struct {
 	imports:       []Package_Import,
 	import_starts: []source.Span,
 	import_pool:   []u8,
+	tag_pool:      []u8,
 	package_name:  string,
 	package_span:  source.Span,
 	package_name_span: source.Span,
@@ -67,6 +68,7 @@ check_free :: proc(bundle: ^Check_Bundle) {
 	if bundle.imports != nil {delete(bundle.imports, bundle.allocator)}
 	if bundle.import_starts != nil {delete(bundle.import_starts, bundle.allocator)}
 	if bundle.import_pool != nil {delete(bundle.import_pool, bundle.allocator)}
+	if bundle.tag_pool != nil {delete(bundle.tag_pool, bundle.allocator)}
 	bundle^ = {}
 }
 
@@ -170,6 +172,8 @@ check_text :: proc(name, text: string, allocator: mem.Allocator, config: Build_C
 			bundle.tool_failure = "package"
 			return bundle
 		}
+		base += added
+		discharge_base += added
 		if bundle.excluded {
 			header_token := 0
 			for input[header_token].kind == .File_Tag {header_token += 1}
@@ -177,7 +181,7 @@ check_text :: proc(name, text: string, allocator: mem.Allocator, config: Build_C
 			header_end := input[header_token].span.end
 			write := 0
 			for message, i in messages[:discharge_base] {
-				if i < outline_start && message.primary.start <= header_end || i >= outline_start && (message.code == "PAR002" || message.code == "PAR003") {
+				if i < outline_start && message.primary.start <= header_end || i >= outline_start && i < outline_start + outlined.diagnostic_count && (message.code == "PAR002" || message.code == "PAR003") || i >= outline_start + outlined.diagnostic_count {
 					messages[write] = message
 					write += 1
 				}
@@ -187,8 +191,6 @@ check_text :: proc(name, text: string, allocator: mem.Allocator, config: Build_C
 			bundle.complete = true
 			return bundle
 		}
-		base += added
-		discharge_base += added
 	}
 	package_grammar_only := false
 	if package_suffix != "" {

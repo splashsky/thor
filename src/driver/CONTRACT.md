@@ -1303,11 +1303,12 @@ with build-line counts and the first failing line. Empty alternatives before
 a comma hold; a trailing comma adds no alternative. Words hold on equality
 with the configured operating system or architecture, except `ignore`,
 which never holds even negated, and `bedrock`, which is false on this target;
-unknown
-words and malformed lines are hard errors with word-precise spans. Only tags
-before the package clause participate in selection; a tag starting with
-`#+ignore` excludes the file, and other non-build tags never select. Tag text,
-decisions, and findings use caller buffers whose exhaustion fails closed.
+unknown words and malformed lines are hard errors. Only tags before the package
+clause participate in selection; tags starting with `#+ignore` or `#+test`
+exclude the file. Unknown tags report their complete trimmed text and do not
+themselves exclude the file. The optional caller-owned text pool retains
+constructed messages; tag text, decisions, findings, and message strings live
+through caller-buffer reuse, and exhaustion fails closed.
 
 Source discovery routes one package directory through the injected
 platform capability. `discover_sources` lists, canonicalizes, reads, and

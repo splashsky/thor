@@ -21,11 +21,19 @@ inspect_file :: proc(bundle: ^Check_Bundle, file: Package_File, config: Build_Co
 	}
 	files := [1]Package_File{file}
 	selections: [1]File_Selection
-	selection := select_package_files(files[:], config, selections[:], messages)
+	tag_capacity := 0
+	for node in file.nodes {
+		if node.kind == .File_Tag {tag_capacity += int(node.span.end - node.span.start) + 128}
+	}
+	if tag_capacity > 0 {
+		bundle.tag_pool = make([]u8, tag_capacity, bundle.allocator)
+		if bundle.tag_pool == nil {return 0, false}
+	}
+	selection := select_package_files(files[:], config, selections[:], messages, bundle.tag_pool)
 	if selection.capacity_exceeded {return 0, false}
-	if !selections[0].selected && selection.diagnostics == 0 {
+	if !selections[0].selected {
 		bundle.excluded = true
-		return 0, true
+		return selection.diagnostics, true
 	}
 	import_count := 0
 	for node in file.nodes {
