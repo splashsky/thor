@@ -67,7 +67,9 @@ checklist and this status are available in Git history.
 The parse-message inventory has 232 static `PAR`/`LEX` code-and-message sites
 without a reference-style severity prefix (219 parser, 13 lexer). This count
 does not establish which sites are reachable or whether other dynamic messages
-match. Recovery and wording remain separate compatibility obligations.
+match. Recovery and wording remain separate compatibility obligations;
+malformed headers and variadic signatures still expose recovery differences
+when the reference reports multiple parse errors.
 
 The active plan is `frontend-todos.md`. Reachability and DCE remain requirements;
 `reachability.md` describes their correctness obligations. Do not duplicate
