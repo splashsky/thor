@@ -6,7 +6,9 @@ semantic success remains restricted to proven single-file packages. Package
 parse diagnostics are not yet reference-compatible for all malformed input,
 including unmatched delimiters and procedure signatures. Recovery after a
 missing operand in parentheses can emit extraneous subsequent findings; the
-reference builtin package also produces different syntax findings. File-mode
+reference can recover across an outline region boundary, while later regions
+are discharged independently. The reference builtin package also produces
+different syntax findings. File-mode
 checking has separate limits and can still return success with unchecked semantic
 declarations. The existing IR, lowering, and backend contracts do not constitute
 a working native compiler. Reference parity is not established.
