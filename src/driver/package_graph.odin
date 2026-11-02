@@ -295,6 +295,10 @@ graph_resolve_file :: proc(graph: ^Package_Graph, package_index, file_index: int
 		if result.capacity_exceeded {graph.tool_failure = true; return}
 		resolution := resolutions[0]
 		switch resolution.kind {
+		case .Missing_Collection:
+			span := unit.import_starts[import_index]
+			span.end = imp.path_span.end
+			graph_add_finding(graph, diagnostic.Message{code = "PKGREF", severity = .Error, primary = span, message = "Syntax Error: Expected a collection name"}, unit.snapshot)
 		case .Unknown_Collection:
 			colon := 0
 			for colon < len(imp.path) && imp.path[colon] != ':' {colon += 1}
@@ -303,7 +307,10 @@ graph_resolve_file :: proc(graph: ^Package_Graph, package_index, file_index: int
 			text := graph_text(graph, []string{"Syntax Error: Unknown library collection: '", imp.path[:colon], "'"})
 			graph_add_finding(graph, diagnostic.Message{code = "PKGREF", severity = .Error, primary = span, message = text}, unit.snapshot)
 		case .Invalid:
-			graph_import_finding(graph, file_index, import_index, "Syntax Error: Invalid import path: '", "'", true)
+			span := unit.import_starts[import_index]
+			span.end = imp.path_span.end
+			text := graph_text(graph, []string{"Syntax Error: Invalid import path: '", resolution.invalid_path, "'"})
+			graph_add_finding(graph, diagnostic.Message{code = "PKGREF", severity = .Error, primary = span, message = text}, unit.snapshot)
 		case .Relative, .Collection:
 			error := graph_directory_error(graph, resolution.identity)
 			if error == .Not_Found {

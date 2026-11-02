@@ -48,6 +48,10 @@ returns its owned tool-failure state and optional message. The caller releases i
 with `destroy_package_result`; capacity and allocation failures fail closed,
 cancellation is between calls, and equal inputs produce equal results.
 
+Import resolution distinguishes a missing collection name from an unknown
+collection. Invalid resolutions borrow the offending full path or collection
+rest in `Search_Resolution.invalid_path` for the caller's diagnostic.
+
 `compose_source` checks one named source text using the same front and semantic
 composition with explicit target words. A nonempty suffix applies the existing
 single-file package proofs. Its `Source_Result` carries read-only findings,

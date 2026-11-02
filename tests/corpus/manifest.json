@@ -1,6 +1,28 @@
 {
   "cases": [
     {
+      "id": "review_import_empty_rest",
+      "category": "package_loading",
+      "path": "cases/review_import_empty_rest",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Syntax Error: Invalid import path: ''",
+      "diagnostic_position": {"offset": 13, "line": 2, "column": 1},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "review_import_empty_collection",
+      "category": "package_loading",
+      "path": "cases/review_import_empty_collection",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Syntax Error: Expected a collection name",
+      "diagnostic_position": {"offset": 13, "line": 2, "column": 1},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "review_invalid_build_tag",
       "category": "package_loading",
       "path": "cases/review_invalid_build_tag",

@@ -26,6 +26,7 @@ Search_Collection :: struct {
 
 Search_Kind :: enum {
 	Invalid,
+	Missing_Collection,
 	Unknown_Collection,
 	Relative,
 	Collection,
@@ -36,6 +37,7 @@ Search_Resolution :: struct {
 	kind:         Search_Kind,
 	identity:     string,
 	name:         string,
+	invalid_path: string,
 }
 
 Search_Summary :: struct {
@@ -106,7 +108,8 @@ search_resolve_one :: proc(state: ^Search_State, root: string, collections: []Se
 	imp := state.imports[index]
 	slot := &state.resolutions[state.resolution_count]
 	slot.import_index = index
-	if search_is_absolute(imp.path) {
+	slot.invalid_path = imp.path
+	if imp.path == "" || search_is_absolute(imp.path) {
 		slot.kind = .Invalid
 		search_emit(state, imp.path_span, "PKG009", "This import path is absolute.", "Use a relative path or a 'collection:rest' path.")
 		state.resolution_count += 1
@@ -117,8 +120,16 @@ search_resolve_one :: proc(state: ^Search_State, root: string, collections: []Se
 	rest := imp.path
 	kind := Search_Kind.Relative
 	if head, tail, has_collection := search_split_collection(imp.path); has_collection {
+		if head == "" {
+			slot.kind = .Missing_Collection
+			search_emit(state, imp.path_span, "PKG008", "Expected a collection name.", "Write a collection name before ':'.")
+			state.resolution_count += 1
+			state.summary.unresolved += 1
+			return
+		}
 		if !search_rest_valid(tail) {
 			slot.kind = .Invalid
+			slot.invalid_path = tail
 			search_emit(state, imp.path_span, "PKG009", "This collection rest is not a relative path.", "Write the rest as a relative path without ':' or a leading separator.")
 			state.resolution_count += 1
 			state.summary.unresolved += 1
