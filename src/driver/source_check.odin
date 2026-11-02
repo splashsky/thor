@@ -262,7 +262,7 @@ check_text :: proc(name, text: string, allocator: mem.Allocator, config: Build_C
 		for message in messages[:check_tail] {
 			if message.severity == .Error {reported_error = true; break}
 		}
-		if !result.has_errors || !result.complete || result.literal_errors != 0 || !reported_error {
+		if !result.has_errors || !result.complete || result.literal_errors != result.literal_findings || !reported_error {
 			bundle.tool_failure = "package"
 			return bundle
 		}

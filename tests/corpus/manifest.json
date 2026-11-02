@@ -1,6 +1,28 @@
 {
   "cases": [
     {
+      "id": "multiline_indent_less",
+      "category": "literal_rejection",
+      "path": "cases/multiline_indent_less",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Syntax Error: This line is indented less than the closing delimiter of the multi-line string literal",
+      "diagnostic_position": {"offset": 24, "line": 4, "column": 2},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "multiline_indent_mismatch",
+      "category": "literal_rejection",
+      "path": "cases/multiline_indent_mismatch",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Syntax Error: The indentation of this line does not match the closing delimiter of the multi-line string literal",
+      "diagnostic_position": {"offset": 20, "line": 3, "column": 2},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "review_long_diagnostic",
       "category": "package_loading",
       "path": "cases/review_long_diagnostic",

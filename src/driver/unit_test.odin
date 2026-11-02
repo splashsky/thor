@@ -145,6 +145,30 @@ literal_value_errors_fail_the_gate :: proc(t: ^testing.T) {
 	}
 	testing.expect(t, fixture.result.has_errors)
 	testing.expect_value(t, fixture.result.literal_errors, 1)
+	testing.expect_value(t, fixture.result.diagnostics, 0)
+	testing.expect_value(t, fixture.result.literal_findings, 0)
+}
+
+@(test)
+literal_indentation_findings_are_published :: proc(t: ^testing.T) {
+	fixture: Unit_Fixture
+	defer source.destroy_snapshot(&fixture.snapshot)
+	if !make_unit(t, "package p\nx :: \"\"\"\n  x\n y\n  \"\"\"\n", &fixture) {return}
+	testing.expect(t, fixture.result.has_errors)
+	testing.expect_value(t, fixture.result.literal_errors, 1)
+	testing.expect_value(t, fixture.result.literal_findings, 1)
+	testing.expect_value(t, fixture.result.diagnostics, 1)
+	testing.expect_value(t, fixture.messages[0].code, "LIT006")
+	testing.expect_value(t, fixture.messages[0].primary, source.Span{1, 24, 24})
+}
+
+@(test)
+literal_findings_share_the_message_capacity :: proc(t: ^testing.T) {
+	fixture: Unit_Fixture
+	defer source.destroy_snapshot(&fixture.snapshot)
+	if !make_unit(t, "package p\nx :: \"\"\"\n  x\n y\n  \"\"\"\n", &fixture, message_cap = 0) {return}
+	testing.expect(t, fixture.result.capacity_exceeded)
+	testing.expect(t, !fixture.result.complete)
 }
 
 @(test)

@@ -56,6 +56,7 @@ Unit_Result :: struct {
 	regions_skipped:    int,
 	literals_decoded:   int,
 	literal_errors:     int,
+	literal_findings:   int,
 	diagnostics:        int,
 	has_errors:         bool,
 	capacity_exceeded:  bool,
@@ -214,6 +215,22 @@ unit_push_region :: proc(state: ^Unit_State, entry: Unit_Entry, range: syntax.To
 }
 
 @(private="package")
+unit_literal_finding :: proc(state: ^Unit_State, finding: diagnostic.Message) {
+	state.result.has_errors = true
+	state.result.literal_errors += 1
+	if finding.code != "LIT006" {return}
+	if state.message_count >= len(state.messages) {
+		state.stop = true
+		state.result.capacity_exceeded = true
+		return
+	}
+	state.messages[state.message_count] = finding
+	state.message_count += 1
+	state.result.diagnostics += 1
+	state.result.literal_findings += 1
+}
+
+@(private="package")
 unit_decode_leaf :: proc(state: ^Unit_State, kind: lexer.Kind, token: lexer.Token) {
 	#partial switch kind {
 	case .Integer, .Float, .Imaginary:
@@ -229,8 +246,7 @@ unit_decode_leaf :: proc(state: ^Unit_State, kind: lexer.Kind, token: lexer.Toke
 			return
 		}
 		if decoded.has_errors {
-			state.result.has_errors = true
-			state.result.literal_errors += 1
+			unit_literal_finding(state, decoded.diagnostic)
 			return
 		}
 		state.digit_used += decoded.byte_count
@@ -248,8 +264,7 @@ unit_decode_leaf :: proc(state: ^Unit_State, kind: lexer.Kind, token: lexer.Toke
 			return
 		}
 		if decoded.has_errors {
-			state.result.has_errors = true
-			state.result.literal_errors += 1
+			unit_literal_finding(state, decoded.diagnostic)
 			return
 		}
 		state.text_used += decoded.byte_count

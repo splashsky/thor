@@ -178,16 +178,20 @@ multiline :: proc(writer: ^Bytes, token: lexer.Token, inner: string, quoted: boo
 		if line_end < end && content_end > start && inner[content_end - 1] == '\r' {
 			content_end -= 1
 		}
-		blank := true
-		for i in start..<content_end {
-			if !horizontal(inner[i]) {
-				blank = false
-				break
-			}
-		}
-		if !blank {
-			if len(indent) > content_end - start || inner[start:start + len(indent)] != indent {
-				return issue(token, "LIT006", "This line does not match the closing delimiter's indentation.", "Use the closing delimiter's exact spaces and tabs at the start of this line.")
+		content := start
+		for content < content_end && horizontal(inner[content]) {content += 1}
+		if content < content_end {
+			matched := 0
+			for matched < len(indent) && start + matched < content && inner[start + matched] == indent[matched] {matched += 1}
+			if matched < len(indent) {
+				message := "Syntax Error: This line is indented less than the closing delimiter of the multi-line string literal"
+				if start + matched < content {
+					message = "Syntax Error: The indentation of this line does not match the closing delimiter of the multi-line string literal"
+				}
+				finding := issue(token, "LIT006", message, "")
+				finding.primary.start = token.span.start + u64(3 + content)
+				finding.primary.end = finding.primary.start
+				return finding
 			}
 			if !decode_segment(writer, inner[start + len(indent):content_end], quoted, false) {
 				return issue(token, "LIT003", "The literal contains an invalid escape value.", "Use a byte value up to 255 or a Unicode value up to U+10FFFF.")

@@ -107,6 +107,42 @@ value_errors_are_structured_and_do_not_modify_buffers :: proc(t: ^testing.T) {
 }
 
 @(test)
+multiline_indentation_findings_identify_reason_and_content_position :: proc(t: ^testing.T) {
+	Example :: struct {text, message: string, offset: u64}
+	examples := [?]Example{
+		{"package p\nx :: \"\"\"\n  x\n y\n  \"\"\"\n", "Syntax Error: This line is indented less than the closing delimiter of the multi-line string literal", 24},
+		{"package p\nx :: \"\"\"\n\tx\n    \"\"\"\n", "Syntax Error: The indentation of this line does not match the closing delimiter of the multi-line string literal", 20},
+		{"package p\nx :: \"\"\"\n \t x\n    \"\"\"\n", "Syntax Error: The indentation of this line does not match the closing delimiter of the multi-line string literal", 22},
+	}
+	for example in examples {
+		snapshot, creation_error := source.create_snapshot(1, "input", example.text, context.allocator)
+		if !testing.expect_value(t, creation_error, source.Error.None) {return}
+		tokens: [32]lexer.Token
+		messages: [8]diagnostic.Message
+		lexical, lexical_error := lexer.scan(snapshot, tokens[:], messages[:])
+		if !testing.expect_value(t, lexical_error, lexer.Error.None) || !testing.expect(t, !lexical.has_errors) {
+			source.destroy_snapshot(&snapshot)
+			return
+		}
+		for token in tokens[:lexical.token_count] {
+			if token.kind != .Multiline_String {continue}
+			measured, measure_error := measure_text(snapshot, token)
+			output := [?]u8{11, 22, 33}
+			decoded, decode_error := decode_text(snapshot, token, output[:])
+			testing.expect_value(t, measure_error, Error.None)
+			testing.expect_value(t, decode_error, Error.None)
+			testing.expect(t, measured.has_errors && decoded.has_errors)
+			testing.expect_value(t, decoded.diagnostic.code, "LIT006")
+			testing.expect_value(t, decoded.diagnostic.message, example.message)
+			testing.expect_value(t, decoded.diagnostic.primary, source.Span{1, example.offset, example.offset})
+			testing.expect_value(t, measured.diagnostic.primary, decoded.diagnostic.primary)
+			testing.expect_value(t, output, ([3]u8{11, 22, 33}))
+		}
+		source.destroy_snapshot(&snapshot)
+	}
+}
+
+@(test)
 short_buffers_and_invalid_tokens_are_api_failures :: proc(t: ^testing.T) {
 	snapshot, creation_error := source.create_snapshot(1, "input", "\"λ🙂\"", context.allocator)
 	if !testing.expect_value(t, creation_error, source.Error.None) {
