@@ -29,11 +29,11 @@ Operations require a live snapshot and an authentic token from its raw lexer
 artifact with `malformed == false`. They check source identity, bounds, kind, and
 delimiters but do not re-authenticate manually forged tokens. Lexical errors belong
 to the lexer and are API-invalid input here. Value errors return `Error.None`,
-`has_errors == true`, zero byte count, and a diagnostic. Multiline indentation
-failures report a point at the first non-whitespace byte on the offending line,
-distinguishing insufficient indentation from a differing spaces/tabs prefix.
-Other value errors report at the input token span. The driver must check both
-outcomes before using a value.
+`has_errors == true`, zero byte count, and a diagnostic. Multiline delimiter and
+indentation failures report a point at the first non-whitespace byte on the
+offending line, distinguishing insufficient indentation from a differing
+spaces/tabs prefix. Other value errors report at the input token span. The driver
+must check both outcomes before using a value.
 
 ## Text and numeric rules
 
@@ -45,7 +45,7 @@ canonical UTF-8, so a byte escape above ASCII differs from its string byte spell
 
 Single-backtick strings remove all CR bytes and preserve other bytes. Triple
 delimiters with no LF decode their single-line content after removing CR bytes.
-With LF, spaces/tabs may follow the opening delimiter before its newline and
+With LF, spaces, tabs, and CR may follow the opening delimiter before its newline;
 the closing delimiter must have its own line. The closing line defines an exact spaces/
 tabs prefix for nonblank content lines. Whitespace-only lines are empty; opening/
 final structural newlines are excluded. CRLF becomes LF; bare CR in multiline

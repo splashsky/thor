@@ -140,6 +140,14 @@ horizontal :: proc "contextless" (c: u8) -> bool {
 }
 
 @(private="package", require_results)
+multiline_issue :: proc(token: lexer.Token, offset: int, code, message: string) -> diagnostic.Message {
+	finding := issue(token, code, message, "")
+	finding.primary.start = token.span.start + u64(3 + offset)
+	finding.primary.end = finding.primary.start
+	return finding
+}
+
+@(private="package", require_results)
 multiline :: proc(writer: ^Bytes, token: lexer.Token, inner: string, quoted: bool) -> diagnostic.Message {
 	first := 0
 	for first < len(inner) && inner[first] != '\n' {first += 1}
@@ -150,8 +158,8 @@ multiline :: proc(writer: ^Bytes, token: lexer.Token, inner: string, quoted: boo
 		return {}
 	}
 	for i in 0..<first {
-		if !horizontal(inner[i]) && !(inner[i] == '\r' && i + 1 < len(inner) && inner[i + 1] == '\n') {
-			return issue(token, "LIT004", "A multiline literal must begin on the line after its opening delimiter.", "Move the contents to the next line.")
+		if !horizontal(inner[i]) && inner[i] != '\r' {
+			return multiline_issue(token, i, "LIT004", "Syntax Error: A multi-line string literal must begin on the line after the opening delimiter")
 		}
 	}
 	first += 1
@@ -160,9 +168,9 @@ multiline :: proc(writer: ^Bytes, token: lexer.Token, inner: string, quoted: boo
 		closing -= 1
 	}
 	indent := inner[closing:]
-	for c in indent {
-		if c != ' ' && c != '\t' {
-			return issue(token, "LIT005", "The closing delimiter must be on its own line.", "Place only indentation before the closing delimiter.")
+	for i in 0..<len(indent) {
+		if !horizontal(indent[i]) {
+			return multiline_issue(token, closing + i, "LIT005", "Syntax Error: The closing delimiter of a multi-line string literal must be on its own line")
 		}
 	}
 	end := closing
@@ -191,10 +199,7 @@ multiline :: proc(writer: ^Bytes, token: lexer.Token, inner: string, quoted: boo
 				if start + matched < content {
 					message = "Syntax Error: The indentation of this line does not match the closing delimiter of the multi-line string literal"
 				}
-				finding := issue(token, "LIT006", message, "")
-				finding.primary.start = token.span.start + u64(3 + content)
-				finding.primary.end = finding.primary.start
-				return finding
+				return multiline_issue(token, content, "LIT006", message)
 			}
 			if !decode_segment(writer, inner[start + len(indent):content_end], quoted, false) {
 				return issue(token, "LIT003", "The literal contains an invalid escape value.", "Use a byte value up to 255 or a Unicode value up to U+10FFFF.")

@@ -68,9 +68,44 @@ raw_and_multiline_strings_apply_distinct_carriage_return_rules :: proc(t: ^testi
 	check_text(t, "```a\rb```", "ab")
 	check_text(t, "\"\"\"\n  a\n  b\n  \"\"\"", "a\nb")
 	check_text(t, "\"\"\"\r\n  a\r\n  b\r\n  \"\"\"", "a\nb")
+	check_text(t, "\"\"\"\r \t\r\nx\n\"\"\"", "x")
 	check_text(t, "```\r\n  a\rb\r\n  ```", "a\rb")
 	check_text(t, "```\n  a\\n\n  ```", "a\\n")
 	check_text(t, "\"\"\"\n  a\\n\n  \"\"\"", "a\n")
+}
+
+@(test)
+multiline_delimiter_findings_identify_content_positions :: proc(t: ^testing.T) {
+	Example :: struct {text, code, message: string, offset: u64}
+	examples := [?]Example{
+		{"\"\"\"  abc\n\"\"\"", "LIT004", "Syntax Error: A multi-line string literal must begin on the line after the opening delimiter", 5},
+		{"```  abc\n```", "LIT004", "Syntax Error: A multi-line string literal must begin on the line after the opening delimiter", 5},
+		{"\"\"\"\n  abc\"\"\"", "LIT005", "Syntax Error: The closing delimiter of a multi-line string literal must be on its own line", 6},
+		{"```\n  abc```", "LIT005", "Syntax Error: The closing delimiter of a multi-line string literal must be on its own line", 6},
+	}
+	for example in examples {
+		snapshot, creation_error := source.create_snapshot(1, "input", example.text, context.allocator)
+		if !testing.expect_value(t, creation_error, source.Error.None) {return}
+		tokens: [8]lexer.Token
+		messages: [8]diagnostic.Message
+		lexical, lexical_error := lexer.scan(snapshot, tokens[:], messages[:])
+		if !testing.expect_value(t, lexical_error, lexer.Error.None) || !testing.expect(t, !lexical.has_errors) {
+			source.destroy_snapshot(&snapshot)
+			return
+		}
+		measured, measure_error := measure_text(snapshot, tokens[0])
+		output := [?]u8{11, 22, 33}
+		decoded, decode_error := decode_text(snapshot, tokens[0], output[:])
+		testing.expect_value(t, measure_error, Error.None)
+		testing.expect_value(t, decode_error, Error.None)
+		testing.expect(t, measured.has_errors && decoded.has_errors)
+		testing.expect_value(t, decoded.diagnostic.code, example.code)
+		testing.expect_value(t, decoded.diagnostic.message, example.message)
+		testing.expect_value(t, decoded.diagnostic.primary, source.Span{1, example.offset, example.offset})
+		testing.expect_value(t, measured.diagnostic.primary, decoded.diagnostic.primary)
+		testing.expect_value(t, output, ([3]u8{11, 22, 33}))
+		source.destroy_snapshot(&snapshot)
+	}
 }
 
 @(test)

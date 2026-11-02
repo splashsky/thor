@@ -150,16 +150,27 @@ literal_value_errors_fail_the_gate :: proc(t: ^testing.T) {
 }
 
 @(test)
-literal_indentation_findings_are_published :: proc(t: ^testing.T) {
-	fixture: Unit_Fixture
-	defer source.destroy_snapshot(&fixture.snapshot)
-	if !make_unit(t, "package p\nx :: \"\"\"\n  x\n y\n  \"\"\"\n", &fixture) {return}
-	testing.expect(t, fixture.result.has_errors)
-	testing.expect_value(t, fixture.result.literal_errors, 1)
-	testing.expect_value(t, fixture.result.literal_findings, 1)
-	testing.expect_value(t, fixture.result.diagnostics, 1)
-	testing.expect_value(t, fixture.messages[0].code, "LIT006")
-	testing.expect_value(t, fixture.messages[0].primary, source.Span{1, 24, 24})
+literal_multiline_findings_are_published :: proc(t: ^testing.T) {
+	Example :: struct {text, code: string, offset: u64}
+	examples := [?]Example{
+		{"package p\nx :: \"\"\"abc\n\"\"\"\n", "LIT004", 18},
+		{"package p\nx :: \"\"\"\n  abc\"\"\"\n", "LIT005", 21},
+		{"package p\nx :: \"\"\"\n  x\n y\n  \"\"\"\n", "LIT006", 24},
+	}
+	for example in examples {
+		fixture: Unit_Fixture
+		if !make_unit(t, example.text, &fixture) {
+			source.destroy_snapshot(&fixture.snapshot)
+			return
+		}
+		testing.expect(t, fixture.result.has_errors)
+		testing.expect_value(t, fixture.result.literal_errors, 1)
+		testing.expect_value(t, fixture.result.literal_findings, 1)
+		testing.expect_value(t, fixture.result.diagnostics, 1)
+		testing.expect_value(t, fixture.messages[0].code, example.code)
+		testing.expect_value(t, fixture.messages[0].primary, source.Span{1, example.offset, example.offset})
+		source.destroy_snapshot(&fixture.snapshot)
+	}
 }
 
 @(test)

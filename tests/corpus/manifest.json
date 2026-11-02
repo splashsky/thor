@@ -13717,7 +13717,38 @@
       "flags": [
         "-json-errors"
       ],
-      "diagnostic_contains": "must begin on the line after"
+      "diagnostic_contains": "Syntax Error: A multi-line string literal must begin on the line after the opening delimiter",
+      "diagnostic_position": {
+        "offset": 24,
+        "line": 2,
+        "column": 12
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "multiline_opening_cr",
+      "category": "literal_values",
+      "path": "cases/multiline_opening_cr",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "multiline_closing_content",
+      "category": "literal_rejection",
+      "path": "cases/multiline_closing_content",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Syntax Error: The closing delimiter of a multi-line string literal must be on its own line",
+      "diagnostic_position": {
+        "offset": 27,
+        "line": 3,
+        "column": 3
+      },
+      "diagnostic_severity": "error"
     },
     {
       "id": "literal_multiline_indentation",
