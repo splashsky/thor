@@ -104,6 +104,7 @@ Argument_Error :: enum {
 	Collection_Missing,
 	Collection_Syntax,
 	Collection_Identifier,
+	Collection_Underscore,
 }
 
 @(private="package", require_results)
@@ -224,6 +225,7 @@ parse_arguments :: proc(args: []string) -> (parsed: Arguments, error: Argument_E
 				if parsed.collection_value[i] == '=' {equal = i; break}
 			}
 			if equal <= 0 || equal == len(parsed.collection_value) - 1 {return parsed, .Collection_Syntax}
+			if parsed.collection_value[:equal] == "_" {return parsed, .Collection_Underscore}
 			first := parsed.collection_value[0]
 			if !(first >= 'a' && first <= 'z' || first >= 'A' && first <= 'Z' || first == '_' || first >= 0x80) {
 				parsed.collection_value = parsed.collection_value[:equal]

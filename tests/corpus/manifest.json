@@ -1,6 +1,15 @@
 {
   "cases": [
     {
+      "id": "review_collection_underscore",
+      "category": "command_line",
+      "path": "cases/review_thread_flags",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-collection:_=."],
+      "diagnostic_contains": "Library collection name cannot be an underscore"
+    },
+    {
       "id": "review_thread_exponent_overflow",
       "category": "command_line",
       "path": "cases/review_thread_flags",

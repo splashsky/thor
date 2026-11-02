@@ -51,6 +51,9 @@ run :: proc(args: []string) -> int {
 			os.write_string(os.stderr, parsed.collection_value)
 			os.write_string(os.stderr, "' must be a valid identifier\n")
 			return EXIT_FAILURE
+		case .Collection_Underscore:
+			os.write_string(os.stderr, "Library collection name cannot be an underscore\n")
+			return EXIT_FAILURE
 		case:
 			os.write_string(os.stderr, USAGE)
 		}

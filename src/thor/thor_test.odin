@@ -28,6 +28,8 @@ thread_count_flags_follow_reference_integer_validation :: proc(t: ^testing.T) {
 	testing.expect_value(t, missing, Argument_Error.Thread_Missing)
 	_, duplicate := parse_arguments([]string{"thor", "check", "input", "-thread-count:1", "-thread-count:2"})
 	testing.expect_value(t, duplicate, Argument_Error.Thread_Duplicate)
+	_, underscore := parse_arguments([]string{"thor", "check", "input", "-collection:_=."})
+	testing.expect_value(t, underscore, Argument_Error.Collection_Underscore)
 }
 
 @(test)
