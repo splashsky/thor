@@ -7,7 +7,7 @@ import os
 from pathlib import Path
 import sys
 
-from common import ROOT, ToolError, capture, command, digest, load_config, reference_executable, stream, write_json
+from common import ROOT, ToolError, capture, command, digest, load_config, real_executable, reference_executable, stream, write_json
 
 
 def main() -> int:
@@ -18,8 +18,9 @@ def main() -> int:
     try:
         config = load_config()
         compiler = reference_executable(config, args.reference)
+        compiler_real = real_executable(compiler)
         output = args.output.resolve()
-        if output == compiler.resolve():
+        if output in (compiler.resolve(), compiler_real):
             raise ToolError("The candidate output must not overwrite the build compiler.")
         output.parent.mkdir(parents=True, exist_ok=True)
         env = os.environ.copy()
@@ -28,8 +29,7 @@ def main() -> int:
         version = capture([str(compiler)] + config["reference"]["version_arguments"], cwd=ROOT, env=env, timeout=timeout)
         if version["error"] or version["exit_code"] != 0:
             raise ToolError("Cannot obtain the build compiler's version.")
-        selected = args.reference or os.environ.get("THOR_REFERENCE") or config["reference"]["executable"]
-        root = capture([selected] + config["reference"]["root_arguments"], cwd=ROOT, env=env, timeout=timeout)
+        root = capture([str(compiler)] + config["reference"]["root_arguments"], cwd=ROOT, env=env, timeout=timeout)
         if root["error"] or root["exit_code"] != 0:
             raise ToolError("Cannot obtain the build compiler's library root.")
         try:
@@ -45,7 +45,8 @@ def main() -> int:
         argv = [str(compiler)] + command(config["reference"]["build_arguments"], source=ROOT / "src/thor", output=output, flags=flags)
         result = capture(argv, cwd=ROOT, env=env, timeout=timeout)
         write_json(ROOT / "artifacts/checks/candidate-build.json", {
-            "compiler_sha256": digest(compiler), "compiler_version": version, "compiler_root": root, "build": result,
+            "compiler_path": str(compiler), "compiler_real_path": str(compiler_real),
+            "compiler_sha256": digest(compiler_real), "compiler_version": version, "compiler_root": root, "build": result,
         })
         for channel in ("stdout", "stderr"):
             data = stream(result, channel)

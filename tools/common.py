@@ -93,22 +93,29 @@ def executable(value: str) -> Path:
     found = shutil.which(value)
     if not found:
         raise ToolError(f"Cannot find executable '{value}'. Supply its path or add it to PATH.")
-    path = Path(found).resolve()
+    return Path(found).absolute()
+
+
+def real_executable(invoked: Path) -> Path:
+    path = invoked
     seen = set()
-    # Resolve declarative launcher metadata so fingerprints cover the compiler,
-    # rather than a package manager's shared launcher executable.
-    while path.with_suffix(".shim").is_file():
+    while True:
         if path in seen:
             raise ToolError(f"Executable launcher cycle reaches '{path}'.")
         seen.add(path)
-        metadata = path.with_suffix(".shim").read_text(encoding="utf-8")
-        match = re.fullmatch(r'\s*path\s*=\s*"([^"\r\n]+)"\s*', metadata)
-        if not match:
-            raise ToolError(f"Use the underlying executable directly; launcher metadata is ambiguous: {path}")
-        path = Path(os.path.expandvars(match[1])).resolve()
-        if not path.is_file():
-            raise ToolError(f"Launcher target does not exist: {path}")
-    return path
+        if path.with_suffix(".shim").is_file():
+            metadata = path.with_suffix(".shim").read_text(encoding="utf-8")
+            match = re.fullmatch(r'\s*path\s*=\s*"([^"\r\n]+)"\s*', metadata)
+            if not match:
+                raise ToolError(f"Use the underlying executable directly; launcher metadata is ambiguous: {path}")
+            path = Path(os.path.expandvars(match[1])).absolute()
+            if not path.is_file():
+                raise ToolError(f"Launcher target does not exist: {path}")
+            continue
+        resolved = path.resolve()
+        if resolved == path:
+            return path
+        path = resolved
 
 
 def reference_executable(config: dict, override: str | None = None) -> Path:

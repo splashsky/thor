@@ -18,7 +18,7 @@ import sys
 import uuid
 
 from common import (ROOT, ToolError, capture, command, digest, executable, load_config,
-                    read_json, reference_executable, stream, write_json)
+                    read_json, real_executable, reference_executable, stream, write_json)
 
 
 def load_cases(path: Path, suffix: str) -> list[dict]:
@@ -219,7 +219,8 @@ def fingerprint(tool: Path, protocol: dict, config: dict, env: dict[str, str]) -
                      timeout=config["timeouts"]["compile_seconds"])
     if record["error"] or record["exit_code"] != 0:
         raise ToolError(f"Cannot obtain compiler metadata from '{tool}': {record['error'] or record['exit_code']}")
-    return {"path": str(tool), "sha256": digest(tool), "version": record}
+    real_path = real_executable(tool)
+    return {"path": str(tool), "real_path": str(real_path), "sha256": digest(real_path), "version": record}
 
 
 def evaluate_case(case: dict, *, directory: Path, manifest_path: Path, reference: Path,
@@ -294,7 +295,7 @@ def run(args: argparse.Namespace) -> int:
         if not args.candidate:
             raise ToolError("Supply --candidate <executable> for a comparison.")
         candidate = executable(args.candidate)
-        if digest(candidate) == digest(reference):
+        if digest(real_executable(candidate)) == digest(real_executable(reference)):
             raise ToolError("The candidate is the reference binary. Use self-test for harness validation.")
     elif args.candidate:
         raise ToolError("--candidate is valid only in compare mode.")

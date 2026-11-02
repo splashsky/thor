@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import argparse
+from contextlib import contextmanager
 from copy import deepcopy
 import hashlib
 import io
@@ -11,17 +12,24 @@ import json
 import os
 from pathlib import Path
 import sys
-import tempfile
 import threading
 import unittest
 from unittest.mock import patch
+from uuid import uuid4
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
 
 import architecture
 import build
 import corpus
-from common import ROOT, ToolError, capture, command, executable, load_config, stream
+from common import ROOT, ToolError, capture, command, executable, load_config, real_executable, stream
+
+
+@contextmanager
+def workspace():
+    path = ROOT / "build" / "tooling-workspaces" / uuid4().hex
+    path.mkdir(parents=True)
+    yield str(path)
 
 
 def process_record(*, code=0, stdout=b"", stderr=b"", error=None):
@@ -53,7 +61,7 @@ class BoundaryTests(unittest.TestCase):
 
     def test_undeclared_and_noncanonical_imports_fail(self):
         suffix = load_config()["source_suffix"]
-        with tempfile.TemporaryDirectory() as temp:
+        with workspace() as temp:
             root = Path(temp)
             (root / "config").mkdir()
             (root / "config/architecture.json").write_text(json.dumps({
@@ -71,7 +79,7 @@ class BoundaryTests(unittest.TestCase):
 
     def test_test_imports_do_not_apply_to_production_files(self):
         suffix = load_config()["source_suffix"]
-        with tempfile.TemporaryDirectory() as temp:
+        with workspace() as temp:
             root = Path(temp)
             (root / "config").mkdir()
             (root / "config/architecture.json").write_text(json.dumps({
@@ -116,7 +124,7 @@ class ProcessTests(unittest.TestCase):
 
     def test_candidate_build_injects_configured_source_suffix(self):
         config = load_config()
-        with tempfile.TemporaryDirectory() as temp:
+        with workspace() as temp:
             output = Path(temp) / "candidate"
             output.write_bytes(b"candidate")
             compiler = Path(temp) / "reference"
@@ -135,7 +143,7 @@ class ProcessTests(unittest.TestCase):
 
     def test_built_candidate_reads_configured_single_file_package(self):
         suffix = load_config()["source_suffix"]
-        with tempfile.TemporaryDirectory() as temp:
+        with workspace() as temp:
             directory = Path(temp)
             output = directory / ("candidate.exe" if os.name == "nt" else "candidate")
             package = directory / "package"
@@ -150,7 +158,7 @@ class ProcessTests(unittest.TestCase):
             self.assertEqual(stream(checked, "stderr"), b"")
 
     def test_candidate_build_refuses_to_overwrite_compiler(self):
-        with tempfile.TemporaryDirectory() as temp:
+        with workspace() as temp:
             compiler = Path(temp) / "compiler"
             compiler.write_bytes(b"original")
             with patch.object(sys, "argv", ["build.py", "--output", str(compiler)]), \
@@ -178,15 +186,36 @@ class ProcessTests(unittest.TestCase):
         with self.assertRaises(ToolError):
             executable(str(ROOT / "build/absent-tool"))
 
-    def test_launcher_fingerprint_resolves_underlying_binary(self):
-        with tempfile.TemporaryDirectory() as temp:
+    def test_launcher_invocation_and_fingerprint_are_separate(self):
+        with workspace() as temp:
             launcher = Path(temp) / "launcher.exe"
             target = Path(temp) / "target.exe"
             launcher.write_bytes(b"launcher")
             target.write_bytes(b"compiler")
             launcher.with_suffix(".shim").write_text(f'path = "{target}"\n', encoding="utf-8")
             with patch("common.shutil.which", return_value=str(launcher)):
-                self.assertEqual(executable("selected-tool"), target.resolve())
+                invoked = executable("selected-tool")
+            self.assertEqual(invoked, launcher)
+            self.assertEqual(real_executable(invoked), target.resolve())
+            config = load_config()
+            version = process_record(stdout=b"measured version\n")
+            with patch("corpus.capture", return_value=version) as run:
+                identity = corpus.fingerprint(invoked, config["reference"], config, {})
+            self.assertEqual(run.call_args.args[0][0], str(launcher))
+            self.assertEqual(identity["path"], str(launcher))
+            self.assertEqual(identity["real_path"], str(target.resolve()))
+            self.assertEqual(identity["sha256"], hashlib.sha256(b"compiler").hexdigest())
+            self.assertEqual(identity["version"], version)
+
+    def test_executable_preserves_unresolved_junction_path(self):
+        with workspace() as temp:
+            invoked = Path(temp) / "junction" / "compiler.exe"
+            target = Path(temp) / "real" / "compiler.exe"
+            with patch("common.shutil.which", return_value=str(invoked)), \
+                 patch("common.Path.resolve", return_value=target):
+                selected = executable(str(invoked))
+                self.assertEqual(selected, invoked)
+                self.assertEqual(real_executable(selected), target)
 
     def test_command_expands_arguments_without_a_shell(self):
         args = command(["build", "{source}", "-out:{output}", "{flags}"],
@@ -246,7 +275,7 @@ class ComparisonTests(unittest.TestCase):
         self.assertTrue(corpus.expectations(case, {"compile": process_record(stderr=json.dumps({"errors": split}).encode())}))
 
     def test_manifest_validates_structured_warning_requirements(self):
-        with tempfile.TemporaryDirectory() as temp:
+        with workspace() as temp:
             path = Path(temp) / "manifest.json"
             package = path.parent / "fixture"
             package.mkdir()
@@ -304,7 +333,7 @@ class ComparisonTests(unittest.TestCase):
         self.assertTrue(corpus.expectations(self.case, result))
 
     def test_case_validation_rejects_duplicates_and_traversal(self):
-        with tempfile.TemporaryDirectory() as temp:
+        with workspace() as temp:
             path = Path(temp) / "manifest.json"
             package = path.parent / "fixture"
             package.mkdir()
@@ -322,7 +351,7 @@ class ComparisonTests(unittest.TestCase):
 
     def test_fixture_library_root_is_validated_and_injected(self):
         config = load_config()
-        with tempfile.TemporaryDirectory() as temp:
+        with workspace() as temp:
             root = Path(temp)
             source = root / "fixture"
             source.mkdir()
@@ -343,7 +372,7 @@ class ComparisonTests(unittest.TestCase):
                     corpus.load_cases(manifest, config["source_suffix"])
 
     def test_unicode_source_directory_is_passed_to_both_compilers(self):
-        with tempfile.TemporaryDirectory() as temp:
+        with workspace() as temp:
             root = Path(temp)
             package = root / "fixture"
             package.mkdir()
@@ -380,9 +409,26 @@ class ComparisonTests(unittest.TestCase):
             with self.assertRaisesRegex(ToolError, "self-test"):
                 corpus.run(args)
 
+    def test_compliance_rejects_distinct_launchers_for_the_same_binary(self):
+        with workspace() as temp:
+            root = Path(temp)
+            target = root / "compiler.exe"
+            target.write_bytes(b"compiler")
+            reference = root / "reference.exe"
+            candidate = root / "candidate.exe"
+            for launcher in (reference, candidate):
+                launcher.write_bytes(launcher.name.encode())
+                launcher.with_suffix(".shim").write_text(f'path = "{target}"\n', encoding="utf-8")
+            args = argparse.Namespace(mode="compare", candidate=str(candidate), reference=None, case=None)
+            with patch("corpus.load_cases", return_value=[{"id": "case"}]), \
+                 patch("corpus.reference_executable", return_value=reference), \
+                 patch("corpus.executable", return_value=candidate), \
+                 self.assertRaisesRegex(ToolError, "self-test"):
+                corpus.run(args)
+
     def test_single_file_mode_requires_one_top_level_source_and_check(self):
         suffix = load_config()["source_suffix"]
-        with tempfile.TemporaryDirectory() as temp:
+        with workspace() as temp:
             directory = Path(temp)
             case = {"id": "single", "mode": "check"}
             with self.assertRaisesRegex(ToolError, "exactly one"):
@@ -399,7 +445,7 @@ class ComparisonTests(unittest.TestCase):
     def test_single_file_mode_uses_configured_protocol_and_package_cwd(self):
         config = load_config()
         suffix = config["source_suffix"]
-        with tempfile.TemporaryDirectory() as temp:
+        with workspace() as temp:
             directory = Path(temp)
             source = directory / "source"
             source.mkdir()
@@ -417,7 +463,7 @@ class ComparisonTests(unittest.TestCase):
 
     def test_package_mode_still_uses_directory_protocol(self):
         config = load_config()
-        with tempfile.TemporaryDirectory() as temp:
+        with workspace() as temp:
             directory = Path(temp)
             source = directory / "source"
             source.mkdir()
@@ -436,7 +482,7 @@ class ComparisonTests(unittest.TestCase):
             corpus.run(args)
 
     def test_case_list_requires_explicit_valid_utf8_ids(self):
-        with tempfile.TemporaryDirectory() as temp:
+        with workspace() as temp:
             path = Path(temp) / "selection.txt"
             for data in (b"", b"\n", b"first\n\nsecond\n", b"first \n", b"../first\n", b"first\vsecond", b"first\rsecond", b"\xff"):
                 path.write_bytes(data)
@@ -450,7 +496,7 @@ class ComparisonTests(unittest.TestCase):
 
     def test_case_list_combines_ids_and_keeps_failures_and_evidence(self):
         config = load_config()
-        with tempfile.TemporaryDirectory() as temp:
+        with workspace() as temp:
             root = Path(temp)
             fixture_root = root / "tests/corpus"
             fixture_root.mkdir(parents=True)
@@ -494,7 +540,7 @@ class ComparisonTests(unittest.TestCase):
             self.assertEqual(report["cases"][1]["failures"], ["mismatch"])
 
     def test_case_list_rejects_unknown_ids_before_compiler_launch(self):
-        with tempfile.TemporaryDirectory() as temp:
+        with workspace() as temp:
             path = Path(temp) / "cases.txt"
             path.write_text("unknown\n", encoding="utf-8")
             args = argparse.Namespace(mode="reference", candidate=None, reference=None,
@@ -506,7 +552,7 @@ class ComparisonTests(unittest.TestCase):
             reference.assert_not_called()
 
     def test_case_list_does_not_skip_ineligible_single_file_cases(self):
-        with tempfile.TemporaryDirectory() as temp:
+        with workspace() as temp:
             path = Path(temp) / "cases.txt"
             path.write_text("runtime\n", encoding="utf-8")
             args = argparse.Namespace(mode="reference", candidate=None, reference=None,
@@ -518,7 +564,7 @@ class ComparisonTests(unittest.TestCase):
             reference.assert_not_called()
 
     def test_case_list_evidence_survives_interrupted_run(self):
-        with tempfile.TemporaryDirectory() as temp:
+        with workspace() as temp:
             root = Path(temp)
             manifest = root / "tests/corpus/manifest.json"
             manifest.parent.mkdir(parents=True)
@@ -548,7 +594,7 @@ class ComparisonTests(unittest.TestCase):
             self.assertFalse(report["passed"])
 
     def test_source_digest_covers_names_and_contents(self):
-        with tempfile.TemporaryDirectory() as temp:
+        with workspace() as temp:
             directory = Path(temp)
             first = directory / "first"
             first.write_bytes(b"one")
@@ -561,7 +607,7 @@ class ComparisonTests(unittest.TestCase):
 
     def test_parallel_cases_keep_order_isolation_and_failures(self):
         config = load_config()
-        with tempfile.TemporaryDirectory() as temp:
+        with workspace() as temp:
             root = Path(temp)
             fixture_root = root / "tests/corpus"
             fixture_root.mkdir(parents=True)
@@ -619,7 +665,7 @@ class ComparisonTests(unittest.TestCase):
                                 next(source for name, _, source in calls if name == "second"))
 
     def test_failed_run_saves_completed_cases_in_summary(self):
-        with tempfile.TemporaryDirectory() as temp:
+        with workspace() as temp:
             root = Path(temp)
             manifest = root / "tests/corpus/manifest.json"
             manifest.parent.mkdir(parents=True)
@@ -648,7 +694,7 @@ class ComparisonTests(unittest.TestCase):
 
     def test_case_evaluation_detects_fixture_mutation(self):
         config = load_config()
-        with tempfile.TemporaryDirectory() as temp:
+        with workspace() as temp:
             root = Path(temp)
             fixture = root / "fixture"
             fixture.mkdir()

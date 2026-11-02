@@ -87,7 +87,7 @@ Each completed case writes its own result immediately; the summary report is
 written at the start and when the run finishes or fails. Inspect the case records
 for progress during a run or after an interruption.
 Records include raw byte streams, statuses, duration, cwd, complete argv, input
-digest, compiler binary SHA-256, measured version, platform, machine, and
+digest, invoked and resolved compiler paths, real binary SHA-256, measured version, platform, machine, and
 environment digest. The full inherited environment is not stored because it can
 contain credentials. Explicit nonsecret overrides are recorded. Reports identify
 the manifest and toolchain configuration by digest. Keep evidence local and
