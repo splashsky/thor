@@ -79,6 +79,14 @@ successful reference check. Of the 24 mismatches whose first finding
 concerned tokens before a later package clause, all 24 match after header
 recovery; `build/m2b-2/fuzz-header-results.json` retains their rerun evidence.
 
+File attributes on named declarations and imports now reuse the complete
+file grammar, including chained groups and attributes in file-level `when`
+blocks and `do` branches. Their parsed values remain available through
+`Value_Region` handles. The focused 272-case comparison had no regressions
+against `20261102T223908Z-4ec1ab09`; a new reference-backed conditional
+attribute case also passed with `build/m2b-3/thor.exe`. Full comparison is
+still required after these changes.
+
 The differential harness records the reference and candidate binaries, inputs,
 raw outputs, and independent expectations. Run it against a freshly built,
 distinct candidate to measure the current state; old reports and topic notes

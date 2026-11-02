@@ -54,12 +54,18 @@ or the inputs. Destruction or mutation requires exclusive ownership.
 all tokens, including EOF, with package, declaration, expression, type, and
 procedure-body descendants in depth-first source order. The nodes can be copied
 into `syntax.create_tree`; the caller owns the diagnostics and source separately.
-Named declarations, imports, file tags, `when` branches, and
-expression/type grammar are
+Named declarations, imports, file tags, `when` branches, attributes on named
+declarations or imports, and expression/type grammar are
 handled directly. When a file item cannot be claimed, the result is incomplete
 and publishes no nodes or findings. A retained tree with outstanding nested
 regions is also incomplete. Neither completeness nor a nonzero root authorizes
 semantic success; callers must separately check `has_errors`.
+
+File attribute entries retain a `Value_Region` with its parsed expression child;
+the surrounding attribute list and declaration use the same roles as outlines.
+Chained groups and attributes in file-level `when` branches retain written
+order. Invalid attachments and unclaimed nested grammar retain the existing
+whole-file handoff.
 
 `parse_file` checks output capacities after parsing into workspace scratch.
 Insufficient output buffers return the required counts and leave both output

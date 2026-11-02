@@ -29,6 +29,19 @@ whole_file_asm_group_keeps_checking_obligation :: proc(t: ^testing.T) {
 }
 
 @(test)
+whole_file_tree_checks_file_attribute_values :: proc(t: ^testing.T) {
+	text := "package main\nwhen true { @(private = \"file\") x :: 3 }\nwhen false do @(private = \"file\") unused :: 4\n@(private = \"file\") @require_results f :: proc() -> int { return x }\nmain :: proc() { _ = f() }\n"
+	bundle := check_text("pkg/main.odin", text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, keep_parsed = true)
+	defer check_free(&bundle)
+	if !testing.expect(t, bundle.front_parsed != nil && bundle.complete && !bundle.has_errors) {return}
+	data := (^Parsed_Unit_Data)(bundle.front_parsed)
+	if !testing.expect(t, len(data.file_nodes) > 0) {return}
+	check_retained(&bundle, ".odin", Build_Config{"windows", "amd64"})
+	testing.expect_value(t, bundle.tool_failure, "")
+	testing.expect(t, bundle.complete && !bundle.has_errors)
+}
+
+@(test)
 whole_file_tree_supplies_expression_type_and_body_subtrees :: proc(t: ^testing.T) {
 	text := "package main\nvalue: int = 2\nmain :: proc() { local := value; _ = local }\n"
 	bundle := check_text("pkg/main.odin", text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, keep_parsed = true)

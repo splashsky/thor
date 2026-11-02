@@ -45,6 +45,39 @@ file_parse_retains_declarations_and_nested_procedure_bodies :: proc(t: ^testing.
 }
 
 @(test)
+file_parse_retains_file_attributes :: proc(t: ^testing.T) {
+	fixture: Expression_Fixture
+	defer destroy_expression_fixture(&fixture)
+	text := "package sample\nwhen true { @(private = \"file\") x :: 3 }\nwhen false do @(private = \"file\") unused :: 4\n@(private = \"file\") @require_results f :: proc() -> int { return x }\n"
+	if !make_expression(t, text, &fixture) {return}
+	workspace, error := create_expression_workspace(len(fixture.tokens), context.allocator)
+	if !testing.expect_value(t, error, Expression_Error.None) {return}
+	defer destroy_expression_workspace(&workspace)
+	nodes: [256]syntax.Node
+	messages: [16]diagnostic.Message
+	result, parse_error := parse_file(fixture.snapshot, fixture.tokens, workspace, false, nodes[:], messages[:])
+	testing.expect_value(t, parse_error, Expression_Error.None)
+	if !testing.expect(t, result.complete && !result.has_errors) {return}
+	tree, tree_error := syntax.create_tree(fixture.snapshot, fixture.tokens, nodes[:result.node_count], context.allocator)
+	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&tree)
+	wrappers, entries, regions := 0, 0, 0
+	for node, index in nodes[:result.node_count] {
+		if node.kind == .Attributed_Declaration {wrappers += 1}
+		if node.kind == .Attribute_Entry {entries += 1}
+		if node.kind == .Value_Region && node.parent != 0 && nodes[int(node.parent) - 1].kind == .Attribute_Entry {
+			regions += 1
+			child, child_error := syntax.first_child(tree, syntax.Node_ID(index + 1))
+			testing.expect_value(t, child_error, syntax.Error.None)
+			testing.expect(t, child != 0)
+		}
+	}
+	testing.expect_value(t, wrappers, 3)
+	testing.expect_value(t, entries, 3)
+	testing.expect_value(t, regions, 3)
+}
+
+@(test)
 file_parse_does_not_publish_partial_artifacts :: proc(t: ^testing.T) {
 	fixture: Expression_Fixture
 	defer destroy_expression_fixture(&fixture)

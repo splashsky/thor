@@ -7,6 +7,9 @@ Attribute_Frame :: struct {
 	first, last, list: int,
 	group_start, at, list_start, entry_start, name, equal: int,
 	entry_first, entry_last: int,
+	value_start: int,
+	file_item: bool,
+	file_scope: File_Scope,
 }
 
 @(private="package")
@@ -89,28 +92,52 @@ expression_attribute_phase :: proc(data: ^Expression_Data, frame: ^Expression_Fr
 		if expression_peek(data) == .Assign {
 			a.equal = expression_node(data, .Operator, data.position, data.position + 1)
 			data.position += 1
+			a.value_start = data.position
 			frame.phase = .Attribute_Value
 			expression_push(data, 1, false, false)
 		} else {attribute_entry_complete(data, frame, 0)}
 		return true
 	case .Attribute_Value:
-		attribute_entry_complete(data, frame, data.returned)
+		value := data.returned
+		if a.file_item {
+			if value == 0 {data.handoff = true; return true}
+			children := [?]int{value}
+			value = expression_node(data, .Value_Region, a.value_start, data.position, children[:])
+		}
+		attribute_entry_complete(data, frame, value)
 		return true
 	case .Attribute_Attach:
 		for data.position < data.end && data.tokens[data.position].synthetic {data.position += 1}
 		if expression_peek(data) == .At {frame.phase = .Attribute_Start; return true}
 		a.list = expression_list_node(data, .Attribute_List, frame.start, int(data.nodes[a.last - 1].node.tokens.end), a.first)
-		if expression_peek(data) == .EOF || expression_peek(data) == .Close_Brace || expression_peek(data) == .Kw_Case {
+		if a.file_item && expression_peek(data) != .Identifier && expression_peek(data) != .Kw_Import {
+			data.handoff = true
+		} else if expression_peek(data) == .EOF || expression_peek(data) == .Close_Brace || expression_peek(data) == .Kw_Case {
 			expression_message(data, "PAR108", "An attribute needs a declaration after it.", "Write the declaration after the attribute.")
 			children := [?]int{a.list}
 			expression_finish(data, expression_node(data, .Attributed_Declaration, frame.start, data.position, children[:]))
 		} else {
 			frame.phase = .Attribute_Declaration
-			statement_push(data, scope = frame.statement.scope)
+			if a.file_item {
+				expression_push(data, 0, false, false)
+				file := &data.frames[data.depth - 1]
+				file.phase = .File_Next
+				file.postfix = true
+				file.file.scope = a.file_scope
+				file.file.single = true
+			} else {
+				statement_push(data, scope = frame.statement.scope)
+			}
 		}
 		return true
 	case .Attribute_Declaration:
 		child := data.returned
+		if a.file_item {
+			if child == 0 {data.handoff = true; return true}
+			children := [?]int{a.list, child}
+			expression_finish(data, expression_node(data, .Attributed_Declaration, frame.start, data.position, children[:]))
+			return true
+		}
 		target := statement_policy_target(data, child)
 		if target == 0 || (data.nodes[target - 1].node.kind != .Local_Declaration && data.nodes[target - 1].node.kind != .Foreign_Value_Declaration) {
 			expression_message(data, "PAR108", "An attribute must be followed by a declaration.", "Put the attribute before a declaration instead of a statement.", int(data.nodes[child - 1].node.tokens.start) if child != 0 else data.position)

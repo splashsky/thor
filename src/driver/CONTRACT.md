@@ -1192,7 +1192,8 @@ value/import declarations or a whole foreign region. File value and
 import declarations validate with the same entry rules; import
 attributes always report unknown, and foreign-region attribute
 applicability stays with foreign policy. Attribute entry values remain
-`Value_Region` children. The driver separately parses each in ordinary value
+`Value_Region` children. A retained file tree supplies their parsed expression
+children; otherwise the driver separately parses each in ordinary value
 context with ranges disabled, preserving source/span/full-stream association and
 its own findings, literal decoding, and counted body/opaque-region obligations.
 It never reuses IDs across trees, patches the outline, flattens metadata names

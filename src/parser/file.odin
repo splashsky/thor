@@ -12,6 +12,7 @@ File_Scope :: enum {Root, Block, Do, When}
 File_Frame :: struct {
 	scope: File_Scope,
 	start, operator, condition_start, condition, then_branch, else_operator: int,
+	single: bool,
 }
 
 @(private="package")
@@ -150,7 +151,9 @@ file_declaration_start :: proc(data: ^Expression_Data, frame: ^Expression_Frame)
 expression_file_phase :: proc(data: ^Expression_Data, frame: ^Expression_Frame, kind: lexer.Kind, snapshot: source.Snapshot) -> bool {
 	#partial switch frame.phase {
 	case .File_Next:
-		if frame.file.scope == .Do && frame.first != 0 {
+		if frame.file.single && frame.first != 0 {
+			expression_finish(data, frame.first)
+		} else if frame.file.scope == .Do && frame.first != 0 {
 			body := expression_list_node(data, .Do_Body, frame.start, data.position, frame.first)
 			expression_finish(data, body)
 		} else if kind == .Semicolon {
@@ -186,6 +189,14 @@ expression_file_phase :: proc(data: ^Expression_Data, frame: ^Expression_Frame, 
 			frame.postfix = true
 		} else if frame.postfix && kind == .Identifier {
 			file_declaration_start(data, frame)
+		} else if frame.postfix && kind == .At {
+			scope := frame.file.scope
+			frame.phase = .File_Attribute
+			expression_push(data, 0, false, false)
+			attribute := &data.frames[data.depth - 1]
+			attribute.phase = .Attribute_Start
+			attribute.attributes.file_item = true
+			attribute.attributes.file_scope = scope
 		} else if frame.postfix && kind == .Kw_Import && frame.file.scope == .Root {
 			file_import(data, frame)
 		} else if frame.postfix && kind == .Kw_When {
@@ -193,6 +204,11 @@ expression_file_phase :: proc(data: ^Expression_Data, frame: ^Expression_Frame, 
 		} else {
 			data.handoff = true
 		}
+		return true
+	case .File_Attribute:
+		if data.returned == 0 {data.handoff = true; return true}
+		file_append(data, &frame.first, &frame.last, data.returned)
+		frame.phase = .File_Next
 		return true
 	case .File_Type:
 		if data.returned == 0 {data.handoff = true; return true}

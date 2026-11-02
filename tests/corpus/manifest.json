@@ -53269,6 +53269,14 @@
       "diagnostic_contains": "Operator '!' is only allowed on boolean expressions"
     },
     {
+      "id": "file_attribute_when_chain",
+      "category": "file_attributes",
+      "path": "cases/file_attribute_when_chain",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
       "id": "local_unary_not_rune_position_reject",
       "category": "expression_rejection",
       "path": "cases/local_unary_not_rune_position_reject",

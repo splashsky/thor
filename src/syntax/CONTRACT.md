@@ -357,7 +357,8 @@ required checking timing, or liveness. Nested body obligations remain counted.
 File outlines use the same attribute list/group/entry vocabulary, with unparsed
 `Value_Region` entry values in place of expression children. Each requires an
 independently owned expression artifact and validation result; the outline cannot
-prove value grammar. Its `Attributed_Declaration` has the attribute list followed
+prove value grammar. In a complete file tree, the `Value_Region` instead contains
+its parsed expression child. Its `Attributed_Declaration` has the attribute list followed
 by a `Value_Declaration`, `Import_Declaration`, or whole foreign `Region`. Those
 declarations retain their ordinary outline layouts and distinct binding roles.
 Consumers must traverse wrappers instead of assuming declarations are file-root
