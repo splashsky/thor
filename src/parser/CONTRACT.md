@@ -449,7 +449,9 @@ index/slice/matrix subscripts, inferred type assertions `.?`, and postfix
 workspace, atomic publication, provenance, and explicit error/region obligations.
 No public allocator, import dependency, or owner is added. Postfix grammar has
 precedence above unary/binary operators. Implicit selectors require parentheses
-before a postfix operation, matching their separate operand production.
+before a postfix operation, matching their separate operand production. A dot
+selector without a name or assertion reports `PAR018` at the unexpected token's
+start and consumes that token when it belongs to the selected range.
 
 Call argument lists retain positional expressions, named argument name/value
 syntax, and prefix `..` spread wrappers in written order. Commas separate arguments;

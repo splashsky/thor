@@ -1928,6 +1928,17 @@
       "runtime": {"stdin": "", "arguments": [], "stdout": "", "stderr": "", "exit": 42}
     },
     {
+      "id": "selector_invalid_token_reject",
+      "category": "expression_rejection",
+      "path": "cases/selector_invalid_token_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Syntax Error: Expected a selector",
+      "diagnostic_position": {"offset": 37, "line": 3, "column": 8},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "call_newline_before_comma_reject",
       "category": "expression_rejection",
       "path": "cases/call_newline_before_comma_reject",

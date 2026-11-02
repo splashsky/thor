@@ -188,6 +188,21 @@ postfix_errors_recover_without_discarding_source_findings :: proc(t: ^testing.T)
 }
 
 @(test)
+invalid_selector_consumes_the_unexpected_token :: proc(t: ^testing.T) {
+	f: Expression_Fixture
+	defer destroy_expression_fixture(&f)
+	if !make_expression(t, "value.+", &f) {return}
+	testing.expect_value(t, f.result.diagnostic_count, 1)
+	testing.expect_value(t, f.messages[0].code, "PAR018")
+	testing.expect_value(t, f.messages[0].message, "Syntax Error: Expected a selector")
+	testing.expect_value(t, f.messages[0].primary.start, u64(6))
+	testing.expect_value(t, f.messages[0].primary.end, u64(6))
+	root, _ := syntax.node(f.tree, f.result.expression)
+	testing.expect_value(t, root.kind, syntax.Kind.Selector_Expression)
+	testing.expect_value(t, expression_text(&f, f.result.expression), "value.+")
+}
+
+@(test)
 subscript_range_context_is_restored_for_the_enclosing_expression :: proc(t: ^testing.T) {
 	f: Expression_Fixture
 	defer destroy_expression_fixture(&f)

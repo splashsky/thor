@@ -53,6 +53,10 @@ expression_postfix_tail :: proc(data: ^Expression_Data, frame: ^Expression_Frame
 			name = expression_node(data, .Operator, data.position, data.position + 1)
 			data.position += 1
 			node_kind = .Type_Assertion_Expression
+		} else if kind == .Dot {
+			expression_message(data, "PAR018", "Syntax Error: Expected a selector", "Write a name after '.'.")
+			data.messages[data.result.diagnostic_count - 1].primary.end = data.messages[data.result.diagnostic_count - 1].primary.start
+			if data.position < data.end {data.position += 1}
 		} else {
 			expression_message(data, "PAR018", "The selector needs a field or procedure name.", "Write a name after '.' or '->'.")
 		}
