@@ -244,14 +244,21 @@ outline_process :: proc(snapshot: source.Snapshot, tokens: []Input_Token, worksp
 		nodes[0] = syntax.Node{kind = .File, span = {view.file, 0, u64(len(view.text))}, tokens = {0, syntax.Token_Index(len(tokens))}}
 	}
 	i := 0
-	for tokens[i].kind == .File_Tag {
-		_ = outline_node(&state, .File_Tag, 1, i, i + 1)
-		i += 1
-	}
+	for tokens[i].kind == .File_Tag {i += 1}
 	first_package := tokens[i].kind == .Kw_Package
 	if !first_package {
-		outline_point_message(&state, i, "PAR002", "Syntax Error: Expected a package declaration at the beginning of the file", "")
+		message := "Syntax Error: Expected a package declaration at the beginning of the file"
+		for token in tokens[i:] {
+			if token.kind == .Kw_Package {
+				message = "Syntax Error: Expected only comments or lines starting with '#+' before the package declaration"
+				break
+			}
+		}
+		outline_point_message(&state, i, "PAR002", message, "")
+		for token in tokens {state.result.has_errors = state.result.has_errors || token.kind == .Invalid}
+		return state.result, .None
 	}
+	for j in 0..<i {_ = outline_node(&state, .File_Tag, 1, j, j + 1)}
 	for tokens[i].kind != .EOF {
 		kind := tokens[i].kind
 		if kind == .Semicolon {

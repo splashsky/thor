@@ -23,7 +23,8 @@ distinct notes. A parser `PAR025` finding with message `Syntax Error: Expected
 a type`, or `PAR003` with an incomplete unexpected-token message, uses its token
 span to construct the reference spelling in the graph's owned string pool and
 publishes a zero-width location. Missing-package suggestions use the eventual
-package name when one exists. `Package_Finding.eof_point`
+package name when one exists, but are not attached to findings for content before
+a later package token. `Package_Finding.eof_point`
 marks zero-width parse findings at the source's end; reference presentation
 subtracts one from their source column while preserving the offset. Source-free findings
 have nil snapshots. The result also records selected root

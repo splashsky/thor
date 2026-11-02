@@ -113,6 +113,13 @@ other unexpected tokens retain their source spans for the composing driver to
 complete their spelling without allocating in the parser.
 No reference compilation is invoked. Recovered nodes do not imply valid syntax.
 
+If the first token after leading file tags is not `package`, outlining reports
+at that token and stops before publishing tags or other file items. A later
+`package` token produces the pre-package-content diagnostic; otherwise the
+missing-package diagnostic permits a package-level suggestion from other files.
+String and comment text does not count as a `package` token. Prior lexical
+errors remain independent findings.
+
 Balanced top-level semicolons synchronize items. A synthetic separator followed by
 an opening brace remains within a region, retaining next-line body structure,
 as does one followed by a `where` constraint clause, keeping multi-line

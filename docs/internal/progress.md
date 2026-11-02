@@ -72,6 +72,13 @@ checking rather than successful compilation. The retained evidence is in
 `artifacts/corpus/20261102T223908Z-4ec1ab09/report.json` passed 2901/4364,
 with no regressions against `20261102T204817Z-3c8c2abb`.
 
+The 1000-variation seed `2026110209` retained 561 syntax mismatches, 278
+tool failures, no abnormal reference exits, and one candidate-only parse
+finding on a reference-rejected program. None of the variations had a
+successful reference check. Of the 24 mismatches whose first finding
+concerned tokens before a later package clause, all 24 match after header
+recovery; `build/m2b-2/fuzz-header-results.json` retains their rerun evidence.
+
 The differential harness records the reference and candidate binaries, inputs,
 raw outputs, and independent expectations. Run it against a freshly built,
 distinct candidate to measure the current state; old reports and topic notes

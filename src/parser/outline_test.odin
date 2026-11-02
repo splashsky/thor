@@ -177,6 +177,27 @@ file_tags_after_package_clause_are_rejected :: proc(t: ^testing.T) {
 }
 
 @(test)
+missing_package_stops_before_file_items :: proc(t: ^testing.T) {
+	Example :: struct {text, message: string}
+	examples := [?]Example{
+		{"#+private\nx\npackage main\nbad :: )\n", "Syntax Error: Expected only comments or lines starting with '#+' before the package declaration"},
+		{"x :: \"package\"\n", "Syntax Error: Expected a package declaration at the beginning of the file"},
+		{"x :: 1 // package\n", "Syntax Error: Expected a package declaration at the beginning of the file"},
+	}
+	for example in examples {
+		fixture: Outline_Fixture
+		if make_outline(t, example.text, &fixture, true) {
+			testing.expect(t, fixture.result.has_errors)
+			testing.expect_value(t, fixture.result.node_count, 1)
+			testing.expect_value(t, fixture.result.diagnostic_count, 1)
+			testing.expect_value(t, fixture.messages[0].code, "PAR002")
+			testing.expect_value(t, fixture.messages[0].message, example.message)
+		}
+		source.destroy_snapshot(&fixture.snapshot)
+	}
+}
+
+@(test)
 package_import_and_declaration_errors_are_structured :: proc(t: ^testing.T) {
 	Example :: struct {text, code: string}
 	examples := [?]Example{

@@ -1,6 +1,42 @@
 {
   "cases": [
     {
+      "id": "header_late_package_same_line",
+      "category": "package_loading",
+      "path": "cases/header_late_package_same_line",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Syntax Error: Expected only comments or lines starting with '#+' before the package declaration"
+    },
+    {
+      "id": "header_late_package_stops",
+      "category": "package_loading",
+      "path": "cases/header_late_package_stops",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Syntax Error: Expected only comments or lines starting with '#+' before the package declaration"
+    },
+    {
+      "id": "header_missing_package_literal",
+      "category": "package_loading",
+      "path": "cases/header_missing_package_literal",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Syntax Error: Expected a package declaration at the beginning of the file"
+    },
+    {
+      "id": "header_late_package_tag",
+      "category": "package_loading",
+      "path": "cases/header_late_package_tag",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Syntax Error: Expected only comments or lines starting with '#+' before the package declaration"
+    },
+    {
       "id": "multiline_indent_less",
       "category": "literal_rejection",
       "path": "cases/multiline_indent_less",

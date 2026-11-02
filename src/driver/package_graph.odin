@@ -473,7 +473,7 @@ graph_load :: proc(graph: ^Package_Graph, suffix: string, config: Build_Config) 
 		if name == "" {continue}
 		for i in 0..<graph.finding_count {
 			finding := &graph.findings[i]
-			if finding.snapshot != file.unit.snapshot || finding.message.code != "PAR002" {continue}
+			if finding.snapshot != file.unit.snapshot || finding.message.code != "PAR002" || finding.message.message != "Syntax Error: Expected a package declaration at the beginning of the file" {continue}
 			if graph.merged_note_count >= len(graph.merged_notes) {graph.tool_failure = true; return}
 			at := graph.merged_note_count
 			graph.merged_notes[at] = graph_text(graph, []string{"\tSuggestion: Add 'package ", name, "' to the top of the file"})
