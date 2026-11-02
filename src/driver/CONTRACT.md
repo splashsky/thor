@@ -777,6 +777,8 @@ the unreachable diagnostic at the return span; direct literal assertion
 statements are still checked, and other remaining statements stay unchecked.
 Bare returns against unnamed results keep the arity path, which
 concludes without completion.
+Local variable declarations check each name expression as an identifier while
+still checking initializers and retaining valid names from the same declaration.
 Conditionals check their conditions and walk their branches. `if`
 initializers declare in the statement scope for the condition and
 both branches; branch blocks open child scopes while taken `when`

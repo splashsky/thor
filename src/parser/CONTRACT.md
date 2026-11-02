@@ -1292,7 +1292,9 @@ statements record expression lists, plain/compound assignments, local declaratio
 with names, optional type and ':'/'=' initializer, 'using' statements/declarations,
 returns, break/continue with optional labels, fallthrough, and deferred statements
 or blocks. Local declarations use distinct syntax from file outlines. Recovered
-name lists can retain invalid name expressions with a source finding. No operand,
+name lists retain non-identifier expressions in local variable declarations for
+semantic checking; constant and foreign declarations retain the existing finding.
+No operand,
 scope, declaration, or statement is removed according to presumed reachability.
 
 Each simple statement requires a semicolon/newline separator, closing body brace,
@@ -1305,7 +1307,7 @@ body context does not override it. Type annotations use type-context grammar.
 
 Findings `PAR045` through `PAR054` identify opening/closing body braces, missing
 declaration type/value, statement separators, extra expression lists, declaration
-name/value counts, invalid deferred forms, invalid declaration names, trailing
+name/value counts, invalid deferred forms, invalid constant/foreign declaration names, trailing
 body tokens, and invalid statement starts. Missing operands and increment forms
 reuse existing findings. Declarations cannot provide more values than names;
 constants require one written value per name. Mutable declarations can retain a

@@ -323,8 +323,9 @@ selected 'when' declarations. `Empty_Statement` retains an explicit separator.
 list, assignment operator, then right list. Compound operators retain their token.
 `Local_Declaration` has optional 'using' operator, `Name_List`, ':' operator,
 optional type, optional ':'/'=' initializer operator, and optional value list.
-Valid names are `Name` leaves; recovery can retain invalid name expressions and
-missing children with producer findings. This layout is distinct from the file
+Valid names are `Name` leaves; local variable declarations can retain other
+name expressions for semantic checking. Recovery can retain missing children
+and invalid constant/foreign names with producer findings. This layout is distinct from the file
 outliner's `Value_Declaration` layout.
 
 `Return_Statement` has keyword operator and optional value list. `Branch_Statement`

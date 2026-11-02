@@ -560,7 +560,7 @@ default_render_expression :: proc(state: ^Check_State, nodes: []syntax.Node, id:
 	node, node_ok := check_at(nodes, id)
 	if !node_ok {return false}
 	#partial switch node.kind {
-	case .Identifier_Expression, .Literal_Expression:
+	case .Identifier_Expression, .Literal_Expression, .Name:
 		text, text_ok := check_node_text(state, node)
 		return text_ok && default_render_piece(out, at, text)
 	case .Composite_Expression:
@@ -591,8 +591,15 @@ default_render_expression :: proc(state: ^Check_State, nodes: []syntax.Node, id:
 		op, op_ok := check_at(nodes, kids[0])
 		if !op_ok || op.kind != .Operator {return false}
 		op_text, op_text_ok := check_node_text(state, op)
-		if !op_text_ok || (op_text != "+" && op_text != "-" && op_text != "!") {return false}
+		if !op_text_ok || (op_text != "+" && op_text != "-" && op_text != "!" && op_text != "*" && op_text != "~" && op_text != "&" && op_text != "**") {return false}
 		return default_render_piece(out, at, op_text) && default_render_expression(state, nodes, kids[1], out, at, visited, depth + 1)
+	case .Selector_Expression:
+		kids: [3]syntax.Node_ID
+		if check_children(nodes, id, kids[:]) != 3 {return false}
+		op, op_ok := check_at(nodes, kids[1])
+		if !op_ok || op.kind != .Operator {return false}
+		op_text, op_text_ok := check_node_text(state, op)
+		return op_text_ok && default_render_expression(state, nodes, kids[0], out, at, visited, depth + 1) && default_render_piece(out, at, op_text) && default_render_expression(state, nodes, kids[2], out, at, visited, depth + 1)
 	case .Pointer_Type:
 		kids: [2]syntax.Node_ID
 		if check_children(nodes, id, kids[:]) != 2 {return false}
@@ -3587,8 +3594,20 @@ body_check_local :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax
 	}
 	for i := 0; i < name_count; i += 1 {
 		name_node, name_ok := check_at(active, name_kids[i])
-		if !name_ok || name_node.kind != .Name {
-			return
+		if !name_ok {return}
+		if name_node.kind != .Name {
+			spelling, text_ok := check_node_text(state, name_node)
+			if !text_ok {return}
+			if rendered, rendered_ok := default_expression_spelling(state, active, name_kids[i], walker.scratch); rendered_ok {spelling = rendered}
+			prefix := "A variable declaration must be an identifier, got '"
+			buffer: [4096]u8
+			if len(prefix) + len(spelling) + 1 > len(buffer) {state.error = .Capacity; return}
+			at := copy(buffer[:], prefix)
+			at += copy(buffer[at:], spelling)
+			at += copy(buffer[at:], "'")
+			if !check_report(state, name_node.span, "SEM025", string(buffer[:at])) {return}
+			walker.reported = true
+			continue
 		}
 		name_text, text_ok := check_node_text(state, name_node)
 		if !text_ok || len(name_text) == 0 || name_text == "_" {
@@ -4023,6 +4042,7 @@ body_check_local :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax
 	for i := 0; i < name_count; i += 1 {
 		name_node, _ := check_at(active, name_kids[i])
 		name_text, _ := check_node_text(state, name_node)
+		if name_node.kind != .Name {name_text = "_"}
 		declare_names[i] = semantic.Declare_Name{name = name_text, span = name_node.span}
 	}
 	for i := 0; i < total; i += 1 {
@@ -4066,6 +4086,7 @@ body_check_local :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax
 	record_value := is_const && found == 0 && total == 1 && !entries[0].poisoned && !entries[0].is_nil && entries[0].operand.constant != 0
 	for i := 0; i < name_count; i += 1 {
 		name_node, _ := check_at(active, name_kids[i])
+		if name_node.kind != .Name {continue}
 		name_text, _ := check_node_text(state, name_node)
 		if body_result_shadowed(walker, name_text, name_node.span, true) {
 			if state.error != .None {
@@ -4123,6 +4144,7 @@ body_declare_untyped :: proc(walker: ^Body_Walker, active: []syntax.Node, name_k
 		if !name_ok {
 			return
 		}
+		if name_node.kind != .Name {continue}
 		name_text, text_ok := check_node_text(state, name_node)
 		if !text_ok {
 			return

@@ -305,6 +305,16 @@ statement_declaration_complete :: proc(data: ^Expression_Data, frame: ^Expressio
 statement_initializer :: proc(data: ^Expression_Data, frame: ^Expression_Frame) {
 	s := &frame.statement
 	kind := expression_peek(data)
+	if s.scope != .Procedure || kind == .Colon {
+		child := data.nodes[s.names - 1].first
+		for child != 0 {
+			node := &data.nodes[child - 1]
+			if node.node.kind != .Name {
+				expression_message(data, "PAR052", "A declaration name must be an identifier.", "Use a plain name before the declaration's ':'.", int(node.node.tokens.start))
+			}
+			child = node.next
+		}
+	}
 	if kind == .Colon || kind == .Assign {
 		s.operator = expression_node(data, .Operator, data.position, data.position + 1)
 		data.position += 1
@@ -335,8 +345,6 @@ statement_declaration_start :: proc(data: ^Expression_Data, frame: ^Expression_F
 		node := &data.nodes[child - 1]
 		if node.node.kind == .Identifier_Expression && data.tokens[int(node.node.tokens.start)].kind == .Identifier {
 			node.node.kind = .Name
-		} else {
-			expression_message(data, "PAR052", "A declaration name must be an identifier.", "Use a plain name before the declaration's ':'.", int(node.node.tokens.start))
 		}
 		child = node.next
 	}

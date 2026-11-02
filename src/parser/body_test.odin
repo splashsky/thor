@@ -178,7 +178,7 @@ body_newline_policy_retains_statement_boundaries_and_inner_expression_context ::
 
 @(test)
 body_syntax_does_not_guess_semantic_validity_or_remove_unreachable_statements :: proc(t: ^testing.T) {
-	for text in ([?]string{"{return; missing()}", "{break unknown; continue unknown; fallthrough}", "{1; 2 + 3}", "{a, b += 1, 2}", "{defer value := unknown()}", "{a: Unknown = 0b2}", "{a, b := multi_result()}"}) {
+	for text in ([?]string{"{return; missing()}", "{break unknown; continue unknown; fallthrough}", "{1; 2 + 3}", "{a, b += 1, 2}", "{defer value := unknown()}", "{a: Unknown = 0b2}", "{a, b := multi_result()}", "{value.x := 1}", "{*value := 1}"}) {
 		f: Expression_Fixture
 		if make_expression(t, text, &f, body_context = true) {
 			testing.expect(t, !f.result.has_errors)
@@ -198,7 +198,7 @@ body_recovery_preserves_storage_and_reports_source_constraints :: proc(t: ^testi
 		{"{a, b}", "PAR049"}, {"{a := 1, 2}", "PAR050"},
 		{"{a, b :: 1}", "PAR050"}, {"{defer return}", "PAR051"},
 		{"{defer defer {}}", "PAR051"}, {"{defer;}", "PAR051"},
-		{"{defer}", "PAR051"}, {"{value.x := 1}", "PAR052"},
+		{"{defer}", "PAR051"}, {"{value.x :: 1}", "PAR052"},
 		{"{} value", "PAR053"}, {"{a =}", "PAR013"},
 		{"{a := 1,}", "PAR013"}, {"{a++}", "PAR017"},
 		{"{fallthrough label}", "PAR048"}, {"{)}", "PAR054"},

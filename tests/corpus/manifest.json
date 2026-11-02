@@ -12333,6 +12333,17 @@
       }
     },
     {
+      "id": "body_declaration_unary",
+      "category": "body_rejection",
+      "path": "cases/body_declaration_unary",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "A variable declaration must be an identifier, got '*x'",
+      "diagnostic_position": {"offset": 35, "line": 4, "column": 2},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "body_declaration_name",
       "category": "body_rejection",
       "path": "cases/body_declaration_name",
