@@ -142,13 +142,13 @@ horizontal :: proc "contextless" (c: u8) -> bool {
 @(private="package", require_results)
 multiline_issue :: proc(token: lexer.Token, offset: int, code, message: string) -> diagnostic.Message {
 	finding := issue(token, code, message, "")
-	finding.primary.start = token.span.start + u64(3 + offset)
+	finding.primary.start = min(token.span.end, token.span.start + u64(3 + offset))
 	finding.primary.end = finding.primary.start
 	return finding
 }
 
 @(private="package", require_results)
-multiline :: proc(writer: ^Bytes, token: lexer.Token, inner: string, quoted: bool) -> diagnostic.Message {
+multiline :: proc(writer: ^Bytes, snapshot: source.Snapshot, token: lexer.Token, inner: string, quoted: bool) -> diagnostic.Message {
 	first := 0
 	for first < len(inner) && inner[first] != '\n' {first += 1}
 	if first == len(inner) {
@@ -173,8 +173,16 @@ multiline :: proc(writer: ^Bytes, token: lexer.Token, inner: string, quoted: boo
 			return multiline_issue(token, closing + i, "LIT005", "Syntax Error: The closing delimiter of a multi-line string literal must be on its own line")
 		}
 	}
+	content_text := inner
 	end := closing
-	if end > first {
+	if closing == first {
+		view, _ := source.view(snapshot)
+		content_text = view.text[int(token.span.start) + 3:]
+		end = len(content_text)
+		for i in 0..<end {
+			if content_text[i] == 0 {end = i; break}
+		}
+	} else if end > first {
 		end -= 1
 		if end > first && inner[end - 1] == '\r' {
 			end -= 1
@@ -182,18 +190,18 @@ multiline :: proc(writer: ^Bytes, token: lexer.Token, inner: string, quoted: boo
 	}
 	for start := first; start < end; {
 		line_end := start
-		for line_end < end && inner[line_end] != '\n' {
+		for line_end < end && content_text[line_end] != '\n' {
 			line_end += 1
 		}
 		content_end := line_end
-		if line_end < end && content_end > start && inner[content_end - 1] == '\r' {
+		if content_end > start && content_text[content_end - 1] == '\r' {
 			content_end -= 1
 		}
 		content := start
-		for content < content_end && horizontal(inner[content]) {content += 1}
+		for content < content_end && horizontal(content_text[content]) {content += 1}
 		if content < content_end {
 			matched := 0
-			for matched < len(indent) && start + matched < content && inner[start + matched] == indent[matched] {matched += 1}
+			for matched < len(indent) && start + matched < content && content_text[start + matched] == indent[matched] {matched += 1}
 			if matched < len(indent) {
 				message := "Syntax Error: This line is indented less than the closing delimiter of the multi-line string literal"
 				if start + matched < content {
@@ -201,7 +209,7 @@ multiline :: proc(writer: ^Bytes, token: lexer.Token, inner: string, quoted: boo
 				}
 				return multiline_issue(token, content, "LIT006", message)
 			}
-			if !decode_segment(writer, inner[start + len(indent):content_end], quoted, false) {
+			if !decode_segment(writer, content_text[start + len(indent):content_end], quoted, false) {
 				return issue(token, "LIT003", "The literal contains an invalid escape value.", "Use a byte value up to 255 or a Unicode value up to U+10FFFF.")
 			}
 		}
@@ -255,7 +263,7 @@ text_process :: proc(snapshot: source.Snapshot, token: lexer.Token, output: []u8
 			put_rune(&writer, value)
 		}
 	} else if width == 3 {
-		result.diagnostic = multiline(&writer, token, inner, quote == '"')
+		result.diagnostic = multiline(&writer, snapshot, token, inner, quote == '"')
 	} else if !decode_segment(&writer, inner, quote == '"', quote == '`') {
 		result.diagnostic = issue(token, "LIT003", "The literal contains an invalid escape value.", "Use a byte value up to 255 or a Unicode value up to U+10FFFF.")
 	}

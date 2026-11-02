@@ -1455,7 +1455,9 @@ Full-unit discharge walks every region obligation of one outlined file
 through its grammar entry and repeats for nested obligations exposed by
 each parsed artifact. `discharge_unit` borrows the snapshot, token streams,
 and outline nodes, reuses caller node/message scratch, records one outcome
-per discharged region, and decodes literal leaves into caller pools. Multiline delimiter and indentation findings are published
+per discharged region, and decodes literal leaves into caller pools. The text
+pool is scratch reused for each literal; no decoded text is retained there.
+Multiline delimiter and indentation findings are published
 in the caller-owned message buffer with grammar findings, count toward its
 capacity and deterministic ordering, and are counted separately from other
 literal value errors. Unpublished value errors do not authorize semantic success.

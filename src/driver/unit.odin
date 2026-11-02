@@ -80,7 +80,6 @@ Unit_State :: struct {
 	digit_pool:    []u8,
 	digit_used:    int,
 	text_pool:     []u8,
-	text_used:     int,
 	parsed:        Parsed_Unit,
 	result:        Unit_Result,
 	api_ok:        bool,
@@ -252,8 +251,7 @@ unit_decode_leaf :: proc(state: ^Unit_State, kind: lexer.Kind, token: lexer.Toke
 		state.digit_used += decoded.byte_count
 		state.result.literals_decoded += 1
 	case .String, .Raw_String, .Multiline_String, .Multiline_Raw_String, .Rune:
-		remaining := state.text_pool[state.text_used:]
-		decoded, error := literal.decode_text(state.snapshot, token, remaining)
+		decoded, error := literal.decode_text(state.snapshot, token, state.text_pool)
 		if error == .Insufficient_Buffer {
 			state.stop = true
 			state.result.capacity_exceeded = true
@@ -267,7 +265,6 @@ unit_decode_leaf :: proc(state: ^Unit_State, kind: lexer.Kind, token: lexer.Toke
 			unit_literal_finding(state, decoded.diagnostic)
 			return
 		}
-		state.text_used += decoded.byte_count
 		state.result.literals_decoded += 1
 	}
 }

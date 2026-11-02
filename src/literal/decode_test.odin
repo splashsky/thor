@@ -114,8 +114,27 @@ multiline_indentation_uses_exact_prefixes_and_empty_lines :: proc(t: ^testing.T)
 	check_text(t, "\"\"\"\n    \n  x\n  \"\"\"", "\nx")
 	check_text(t, "\"\"\"\n  \n  a\n  \n  \"\"\"", "\na\n")
 	check_text(t, "\"\"\" \na\n\"\"\"", "a")
-	check_text(t, "\"\"\"\n\"\"\"", "")
+	check_text(t, "\"\"\"\n\"\"\"", "\"\"\"")
+	check_text(t, "\"\"\"\n  \"\"\"\n", "\"\"\"\n")
+	check_text(t, "```\n  ```", "```")
+	check_text(t, "\"\"\"\n\"\"\" // following text", "\"\"\" // following text")
 	check_text(t, "\"\"\"\n\n\"\"\"", "")
+}
+
+@(test)
+one_newline_text_can_exceed_the_literal_token :: proc(t: ^testing.T) {
+	snapshot, creation_error := source.create_snapshot(1, "input", "\"\"\"\n\"\"\" // following text", context.allocator)
+	if !testing.expect_value(t, creation_error, source.Error.None) {return}
+	defer source.destroy_snapshot(&snapshot)
+	tokens: [8]lexer.Token
+	messages: [8]diagnostic.Message
+	lexical, lexical_error := lexer.scan(snapshot, tokens[:], messages[:])
+	if !testing.expect_value(t, lexical_error, lexer.Error.None) || !testing.expect(t, !lexical.has_errors) {return}
+	buffer := [?]u8{11, 22}
+	result, error := decode_text(snapshot, tokens[0], buffer[:])
+	testing.expect_value(t, error, Error.Insufficient_Buffer)
+	testing.expect_value(t, result.byte_count, len("\"\"\" // following text"))
+	testing.expect_value(t, buffer, ([2]u8{11, 22}))
 }
 
 @(test)
@@ -152,6 +171,7 @@ multiline_indentation_findings_identify_reason_and_content_position :: proc(t: ^
 	Example :: struct {text, message: string, offset: u64}
 	examples := [?]Example{
 		{"package p\nx :: \"\"\"\n  x\n y\n  \"\"\"\n", "Syntax Error: This line is indented less than the closing delimiter of the multi-line string literal", 24},
+		{"package p\nx :: \"\"\"\n  \"\"\"\ny :: 1\n", "Syntax Error: This line is indented less than the closing delimiter of the multi-line string literal", 24},
 		{"package p\nx :: \"\"\"\n\tx\n    \"\"\"\n", "Syntax Error: The indentation of this line does not match the closing delimiter of the multi-line string literal", 20},
 		{"package p\nx :: \"\"\"\n \t x\n    \"\"\"\n", "Syntax Error: The indentation of this line does not match the closing delimiter of the multi-line string literal", 22},
 	}

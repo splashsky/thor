@@ -23,7 +23,7 @@ buffers. API failures and value errors leave the entire buffer unchanged; succes
 changes only the returned prefix. Insufficient capacity returns exact required
 size. Measured numeric descriptors have empty slices; digit slices are published
 only on successful decoding. Counts fit host ints because decoded bytes never
-exceed the token's source spelling length.
+exceed the source snapshot's byte length.
 
 Operations require a live snapshot and an authentic token from its raw lexer
 artifact with `malformed == false`. They check source identity, bounds, kind, and
@@ -51,6 +51,10 @@ tabs prefix for nonblank content lines. Whitespace-only lines are empty; opening
 final structural newlines are excluded. CRLF becomes LF; bare CR in multiline
 content is retained. Quoted multiline content decodes escapes, while raw content
 preserves them.
+When a triple-delimited token contains exactly one LF, its content extends from
+after that LF through the remaining source bytes up to the first NUL, including
+the closing delimiter. Indentation failures beyond the token are located at its
+end. This matches the recorded reference's observable behavior.
 
 Integers retain exact base digits without host-integer accumulation. Decimals
 represent `C * 10^(E - fraction_digits)`, with coefficient C from returned digits

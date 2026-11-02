@@ -13734,6 +13734,23 @@
       "flags": []
     },
     {
+      "id": "multiline_single_newline_tail",
+      "category": "literal_rejection",
+      "path": "cases/multiline_single_newline_tail",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Syntax Error: This line is indented less than the closing delimiter of the multi-line string literal",
+      "diagnostic_position": {
+        "offset": 45,
+        "line": 4,
+        "column": 6
+      },
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "multiline_closing_content",
       "category": "literal_rejection",
       "path": "cases/multiline_closing_content",

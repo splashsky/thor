@@ -27,7 +27,7 @@ Unit_Fixture :: struct {
 }
 
 @(private="package", require_results)
-make_unit :: proc(t: ^testing.T, text: string, fixture: ^Unit_Fixture, outcome_cap := 32, stack_cap := 64, message_cap := 256, parsed: Parsed_Unit = nil) -> bool {
+make_unit :: proc(t: ^testing.T, text: string, fixture: ^Unit_Fixture, outcome_cap := 32, stack_cap := 64, message_cap := 256, parsed: Parsed_Unit = nil, text_cap := 256) -> bool {
 	snapshot, source_error := source.create_snapshot(1, "input", text, context.allocator)
 	if !testing.expect_value(t, source_error, source.Error.None) {
 		return false
@@ -54,8 +54,19 @@ make_unit :: proc(t: ^testing.T, text: string, fixture: ^Unit_Fixture, outcome_c
 		return false
 	}
 	defer parser.destroy_expression_workspace(&workspace)
-	fixture.result = discharge_unit(snapshot, fixture.tokens[:input.token_count], fixture.raw[:lexical.token_count], fixture.nodes[:outlined.node_count], outlined, fixture.upstream, workspace, fixture.nodes[:], fixture.messages[:message_cap], fixture.outcomes[:outcome_cap], fixture.stack[:stack_cap], fixture.digits[:], fixture.texts[:], parsed)
+	fixture.result = discharge_unit(snapshot, fixture.tokens[:input.token_count], fixture.raw[:lexical.token_count], fixture.nodes[:outlined.node_count], outlined, fixture.upstream, workspace, fixture.nodes[:], fixture.messages[:message_cap], fixture.outcomes[:outcome_cap], fixture.stack[:stack_cap], fixture.digits[:], fixture.texts[:text_cap], parsed)
 	return true
+}
+
+@(test)
+literal_text_scratch_is_reused_between_values :: proc(t: ^testing.T) {
+	text :: "package p\na :: ```\n```\nb :: ```\n```\nc :: ```\n```\n"
+	fixture: Unit_Fixture
+	defer source.destroy_snapshot(&fixture.snapshot)
+	if !make_unit(t, text, &fixture, text_cap = len(text)) {return}
+	testing.expect(t, fixture.result.complete)
+	testing.expect(t, !fixture.result.has_errors)
+	testing.expect_value(t, fixture.result.literals_decoded, 3)
 }
 
 @(private="package", require_results)
