@@ -27,6 +27,8 @@ and evidence are preserved.
 
 ## Complete the compiler
 
+- M3 removes the regional parser entries after the general checker consumes the
+  retained whole-file tree.
 - Support package discovery, imports, build configuration, libraries and the
   reference's checking and error recovery across files.
 - Complete expressions, declarations, calls, procedures, control flow, generics,
