@@ -90,6 +90,56 @@ statement_operand :: proc "contextless" (kind: lexer.Kind) -> bool {
 	return false
 }
 
+@(private="package", require_results)
+expected_separator_message :: proc "contextless" (kind: lexer.Kind) -> string {
+	prefix :: "Syntax Error: Expected ';', got "
+	#partial switch kind {
+	case .Identifier: return prefix + "identifier"
+	case .Integer: return prefix + "integer"
+	case .Float: return prefix + "float"
+	case .Imaginary: return prefix + "imaginary"
+	case .Rune: return prefix + "rune"
+	case .String, .Raw_String, .Multiline_String, .Multiline_Raw_String: return prefix + "string"
+	case .Kw_Import: return prefix + "import"
+	case .Kw_Foreign: return prefix + "foreign"
+	case .Kw_Package: return prefix + "package"
+	case .Kw_Typeid: return prefix + "typeid"
+	case .Kw_Where: return prefix + "where"
+	case .Kw_Else: return prefix + "else"
+	case .Kw_For: return prefix + "for"
+	case .Kw_Switch: return prefix + "switch"
+	case .Kw_Do: return prefix + "do"
+	case .Kw_Case: return prefix + "case"
+	case .Kw_Break: return prefix + "break"
+	case .Kw_Continue: return prefix + "continue"
+	case .Kw_Fallthrough: return prefix + "fallthrough"
+	case .Kw_Defer: return prefix + "defer"
+	case .Kw_Return: return prefix + "return"
+	case .Kw_Proc: return prefix + "proc"
+	case .Kw_Struct: return prefix + "struct"
+	case .Kw_Union: return prefix + "union"
+	case .Kw_Enum: return prefix + "enum"
+	case .Kw_Map: return prefix + "map"
+	case .Kw_Dynamic: return prefix + "dynamic"
+	case .Kw_Cast: return prefix + "cast"
+	case .Kw_Distinct: return prefix + "distinct"
+	case .Kw_Using: return prefix + "using"
+	case .Kw_Context: return prefix + "context"
+	case .Kw_Asm: return prefix + "asm"
+	case .Assign: return prefix + "="
+	case .Hash: return prefix + "#"
+	case .At: return prefix + "@"
+	case .Dollar: return prefix + "$"
+	case .Add_Assign: return prefix + "+="
+	case .Undefined: return prefix + "---"
+	case .Open_Bracket: return prefix + "["
+	case .Close_Bracket: return prefix + "]"
+	case .Open_Brace: return prefix + "{"
+	case .Colon: return prefix + ":"
+	}
+	return ""
+}
+
 @(private="package")
 statement_complete :: proc(data: ^Expression_Data, frame: ^Expression_Frame, node: int) {
 	if frame.statement.header {expression_finish(data, node); return}
@@ -99,51 +149,7 @@ statement_complete :: proc(data: ^Expression_Data, frame: ^Expression_Frame, nod
 	} else if data.recovery_separator_end == data.position && data.position > 0 {
 		data.recovery_separator_end = 0
 	} else if !statement_end(kind) {
-		prefix :: "Syntax Error: Expected ';', got "
-		message := ""
-		#partial switch kind {
-		case .Identifier: message = prefix + "identifier"
-		case .Integer: message = prefix + "integer"
-		case .Float: message = prefix + "float"
-		case .Imaginary: message = prefix + "imaginary"
-		case .Rune: message = prefix + "rune"
-		case .String, .Raw_String, .Multiline_String, .Multiline_Raw_String: message = prefix + "string"
-		case .Kw_Import: message = prefix + "import"
-		case .Kw_Foreign: message = prefix + "foreign"
-		case .Kw_Package: message = prefix + "package"
-		case .Kw_Typeid: message = prefix + "typeid"
-		case .Kw_Where: message = prefix + "where"
-		case .Kw_Else: message = prefix + "else"
-		case .Kw_For: message = prefix + "for"
-		case .Kw_Switch: message = prefix + "switch"
-		case .Kw_Do: message = prefix + "do"
-		case .Kw_Case: message = prefix + "case"
-		case .Kw_Break: message = prefix + "break"
-		case .Kw_Continue: message = prefix + "continue"
-		case .Kw_Fallthrough: message = prefix + "fallthrough"
-		case .Kw_Defer: message = prefix + "defer"
-		case .Kw_Return: message = prefix + "return"
-		case .Kw_Proc: message = prefix + "proc"
-		case .Kw_Struct: message = prefix + "struct"
-		case .Kw_Union: message = prefix + "union"
-		case .Kw_Enum: message = prefix + "enum"
-		case .Kw_Map: message = prefix + "map"
-		case .Kw_Dynamic: message = prefix + "dynamic"
-		case .Kw_Cast: message = prefix + "cast"
-		case .Kw_Distinct: message = prefix + "distinct"
-		case .Kw_Using: message = prefix + "using"
-		case .Kw_Context: message = prefix + "context"
-		case .Kw_Asm: message = prefix + "asm"
-		case .Assign: message = prefix + "="
-		case .Hash: message = prefix + "#"
-		case .At: message = prefix + "@"
-		case .Dollar: message = prefix + "$"
-		case .Add_Assign: message = prefix + "+="
-		case .Undefined: message = prefix + "---"
-		case .Close_Bracket: message = prefix + "]"
-		case .Open_Brace: message = prefix + "{"
-		case .Colon: message = prefix + ":"
-		}
+		message := expected_separator_message(kind)
 		if message == "" || data.position == 0 {
 			expression_message(data, "PAR048", "The statement needs a separator before the next tokens.", "Start the next statement on a new line or add ';'.")
 		} else {

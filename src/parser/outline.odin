@@ -134,7 +134,15 @@ outline_package :: proc(state: ^Outline_State, text: string, start, end: int, fi
 		outline_point_message(state, start + 1, "PAR003", "Syntax Error: Invalid package name '_'", "")
 	}
 	if end > start + 2 {
-		outline_message(state, start + 2, "PAR004", "The package name must be followed by a statement separator.", "Start declarations on the next line or add a semicolon.")
+		message := expected_separator_message(state.tokens[start + 2].kind) if first else ""
+		if message == "" {
+			outline_message(state, start + 2, "PAR004", "The package name must be followed by a statement separator.", "Start declarations on the next line or add a semicolon.")
+		} else {
+			outline_message(state, start + 2, "PAR004", message, "Start declarations on the next line or add a semicolon.")
+			if state.publish {
+				state.messages[state.result.diagnostic_count - 1].primary = source.Span{name.span.file, name.span.end, name.span.end}
+			}
+		}
 	}
 }
 

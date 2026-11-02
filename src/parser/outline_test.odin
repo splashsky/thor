@@ -198,6 +198,27 @@ missing_package_stops_before_file_items :: proc(t: ^testing.T) {
 }
 
 @(test)
+package_missing_separator_reports_previous_end_and_token_kind :: proc(t: ^testing.T) {
+	cases := [?]struct {text, message: string}{
+		{"package main extra\n", "Syntax Error: Expected ';', got identifier"},
+		{"package main 42\n", "Syntax Error: Expected ';', got integer"},
+		{"package main \"x\"\n", "Syntax Error: Expected ';', got string"},
+	}
+	for item in cases {
+		fixture: Outline_Fixture
+		if make_outline(t, item.text, &fixture) {
+			testing.expect(t, fixture.result.has_errors)
+			if testing.expect_value(t, fixture.result.diagnostic_count, 1) {
+				testing.expect_value(t, fixture.messages[0].message, item.message)
+				testing.expect_value(t, fixture.messages[0].primary.start, u64(12))
+				testing.expect_value(t, fixture.messages[0].primary.end, u64(12))
+			}
+		}
+		source.destroy_snapshot(&fixture.snapshot)
+	}
+}
+
+@(test)
 package_import_and_declaration_errors_are_structured :: proc(t: ^testing.T) {
 	Example :: struct {text, code: string}
 	examples := [?]Example{

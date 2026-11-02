@@ -90,6 +90,10 @@ findings now match exactly, with no regressions in that selected subset
 (`build/m2b-7/semicolon-rerun.json`). A 2161-case corpus comparison passed
 1531, with no regressions and four improvements against
 `20261102T225906Z-57ff560f`, plus the two new separator regressions.
+The same separator spelling and source-point rule now applies after the initial
+package name. All 20 applicable cases from those two retained seeds match after
+the change, with no regressions in that subset
+(`build/m2b-8/package-separator-rerun.json`).
 
 File attributes on named declarations and imports now reuse the complete
 file grammar, including chained groups and attributes in file-level `when`

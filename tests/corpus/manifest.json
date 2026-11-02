@@ -53269,6 +53269,24 @@
       "diagnostic_contains": "Operator '!' is only allowed on boolean expressions"
     },
     {
+      "id": "package_missing_separator_identifier",
+      "category": "package_loading",
+      "path": "cases/package_missing_separator_identifier",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Syntax Error: Expected ';', got identifier"
+    },
+    {
+      "id": "package_missing_separator_integer",
+      "category": "package_loading",
+      "path": "cases/package_missing_separator_integer",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Syntax Error: Expected ';', got integer"
+    },
+    {
       "id": "body_missing_separator_identifier",
       "category": "statement_rejection",
       "path": "cases/body_missing_separator_identifier",

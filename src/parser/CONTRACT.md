@@ -125,6 +125,9 @@ are separate from structural import recognition.
 Package-name token findings identify token categories directly; findings for
 other unexpected tokens retain their source spans for the composing driver to
 complete their spelling without allocating in the parser.
+When a recognized token follows the initial package name without a separator,
+the separator finding uses its reference token-kind wording at a zero-width
+point immediately after the name.
 No reference compilation is invoked. Recovered nodes do not imply valid syntax.
 
 If the first token after leading file tags is not `package`, outlining reports
