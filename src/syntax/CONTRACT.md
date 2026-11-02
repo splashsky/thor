@@ -60,6 +60,8 @@ operators, an optional written library `Name`, and `Foreign_Path_List`. The list
 contains value-expression children in written order; its range includes braces
 for a braced list or the literal token for a single path. An absent library name
 has no fabricated leaf; derivation and binding policy remain separate.
+In a complete file tree a file-level `Region` can contain the parsed
+`Foreign_Import_Declaration`, rather than representing an unparsed obligation.
 `Foreign_Block_Declaration` contains 'foreign', an optional written library name,
 and token-only `Foreign_Body_Region` spanning its braces. The body is a foreign-
 declaration grammar obligation, including when empty, distinct from an ordinary

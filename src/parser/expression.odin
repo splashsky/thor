@@ -47,7 +47,7 @@ Expression_Phase :: enum {
 	Asm_Group_Next, Asm_Group_Value,
 	Switch_Initial, Switch_Value, Switch_Binding_Value,
 	Switch_Next, Switch_Case_Value, Switch_Body_Next, Switch_Body_Append, Switch_Recovery,
-	File_Next, File_Type, File_Value, File_Attribute,
+	File_Next, File_Type, File_Value, File_Attribute, File_Foreign,
 	File_When_Condition, File_When_Then, File_When_Else,
 }
 

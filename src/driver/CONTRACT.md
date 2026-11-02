@@ -102,6 +102,8 @@ complete, finding-free whole-file parse can instead populate the owner with its
 copied file nodes. The driver validates its literal leaves and checking borrows
 expression, type, condition, and procedure-body subtrees from those nodes by
 artifact-local ID; unclaimed files and parses with findings keep the regional path.
+File-scope foreign-import regions in complete trees contain their parsed
+declaration and paths; file consumers retain the region's token-range role.
 Selected package files can use the same grammar without retaining an owner when
 checking does not require their syntax. An assembly group remains a counted
 opaque checking obligation in either case and prevents a complete unit. The file

@@ -78,10 +78,34 @@ file_parse_retains_file_attributes :: proc(t: ^testing.T) {
 }
 
 @(test)
+file_parse_retains_foreign_import :: proc(t: ^testing.T) {
+	fixture: Expression_Fixture
+	defer destroy_expression_fixture(&fixture)
+	text := "package sample\nforeign import c \"system:c\"\n@() foreign import lib {\"system:a\", \"system:b\",}\nmain :: proc() {}\n"
+	if !make_expression(t, text, &fixture) {return}
+	workspace, error := create_expression_workspace(len(fixture.tokens), context.allocator)
+	if !testing.expect_value(t, error, Expression_Error.None) {return}
+	defer destroy_expression_workspace(&workspace)
+	nodes: [256]syntax.Node
+	messages: [16]diagnostic.Message
+	result, parse_error := parse_file(fixture.snapshot, fixture.tokens, workspace, false, nodes[:], messages[:])
+	testing.expect_value(t, parse_error, Expression_Error.None)
+	if !testing.expect(t, result.complete && !result.has_errors) {return}
+	tree, tree_error := syntax.create_tree(fixture.snapshot, fixture.tokens, nodes[:result.node_count], context.allocator)
+	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&tree)
+	imports := 0
+	for node in nodes[:result.node_count] {
+		if node.kind == .Foreign_Import_Declaration {imports += 1}
+	}
+	testing.expect_value(t, imports, 2)
+}
+
+@(test)
 file_parse_does_not_publish_partial_artifacts :: proc(t: ^testing.T) {
 	fixture: Expression_Fixture
 	defer destroy_expression_fixture(&fixture)
-	if !make_expression(t, "package sample\nforeign import c \"library\"\n", &fixture) {return}
+	if !make_expression(t, "package sample\nforeign c {x: int}\n", &fixture) {return}
 	workspace, error := create_expression_workspace(len(fixture.tokens), context.allocator)
 	if !testing.expect_value(t, error, Expression_Error.None) {return}
 	defer destroy_expression_workspace(&workspace)

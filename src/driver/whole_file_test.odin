@@ -42,6 +42,20 @@ whole_file_tree_checks_file_attribute_values :: proc(t: ^testing.T) {
 }
 
 @(test)
+whole_file_tree_checks_foreign_import :: proc(t: ^testing.T) {
+	text := "package main\nforeign import c \"system:c\"\n@() foreign import lib {\"system:a\", \"system:b\",}\nmain :: proc() {}\n"
+	bundle := check_text("pkg/main.odin", text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, keep_parsed = true)
+	defer check_free(&bundle)
+	if !testing.expect(t, bundle.front_parsed != nil && bundle.complete && !bundle.has_errors) {return}
+	data := (^Parsed_Unit_Data)(bundle.front_parsed)
+	if !testing.expect(t, len(data.file_nodes) > 0) {return}
+	checked := check_text("pkg/main.odin", text, context.allocator, Build_Config{"windows", "amd64"})
+	defer check_free(&checked)
+	testing.expect_value(t, checked.tool_failure, "")
+	testing.expect(t, checked.complete && !checked.has_errors)
+}
+
+@(test)
 whole_file_tree_supplies_expression_type_and_body_subtrees :: proc(t: ^testing.T) {
 	text := "package main\nvalue: int = 2\nmain :: proc() { local := value; _ = local }\n"
 	bundle := check_text("pkg/main.odin", text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, keep_parsed = true)

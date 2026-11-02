@@ -87,6 +87,20 @@ against `20261102T223908Z-4ec1ab09`; a new reference-backed conditional
 attribute case also passed with `build/m2b-3/thor.exe`. Full comparison is
 still required after these changes.
 
+File-scope foreign imports now retain their parsed declaration and path
+expressions inside the file region, including attributed imports. Foreign blocks
+still use the regional path. A 293-case foreign/attribute/branch/header
+comparison with `build/m2b-4/thor.exe` had no regressions against
+`20261102T225906Z-57ff560f`; the isolated foreign-import candidate still
+fails its package pipeline, as it did before this change.
+
+The full comparison with `build/m2b-3/thor.exe` passed 2906/4369 in
+`artifacts/corpus/20261102T225906Z-57ff560f/report.json`. It has no regressions
+against the requested historical report; the only improvement among cases
+present there is `body_declaration_name`. The full reference run had four
+abnormal process exits at 24 jobs; all four passed when rerun individually at
+one job (`artifacts/corpus/20261102T230250Z-d5f61c31/report.json`).
+
 The differential harness records the reference and candidate binaries, inputs,
 raw outputs, and independent expectations. Run it against a freshly built,
 distinct candidate to measure the current state; old reports and topic notes
