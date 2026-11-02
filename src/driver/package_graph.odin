@@ -378,6 +378,16 @@ graph_load :: proc(graph: ^Package_Graph, suffix: string, config: Build_Config) 
 				continue
 			}
 			pkg.status = .Loaded
+			for file in files[:found.files] {
+				start := 0
+				for j in 0..<len(file.identity) {
+					if file.identity[j] == '/' || file.identity[j] == '\\' {start = j + 1}
+				}
+				if start < len(file.identity) && file.identity[start] == '_' {
+					text := graph_text(graph, []string{"Syntax Error: Files cannot start with '_', got '", file.identity, "'"})
+					graph_add_finding(graph, diagnostic.Message{code = "PKGFILENAME", severity = .Error, message = text}, nil)
+				}
+			}
 			for i := found.files - 1; i >= 0; i -= 1 {
 				file := files[i]
 				if len(file.bytes) > MAX_FILE_BYTES || graph.file_count >= len(graph.files) {
@@ -441,6 +451,7 @@ graph_load :: proc(graph: ^Package_Graph, suffix: string, config: Build_Config) 
 		if prefix != "" {
 			text := graph_text(graph, []string{prefix, pkg.path})
 			graph_add_finding(graph, diagnostic.Message{code = "PKGREF", severity = .Error, message = text}, nil)
+			break
 		}
 	}
 	for file in graph.files[:graph.file_count] {

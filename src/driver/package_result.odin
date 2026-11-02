@@ -19,6 +19,12 @@ Package_Graph_Result :: struct {
 @(private="package", require_results)
 package_finding_before :: proc(left, right: Package_Finding) -> (bool, bool) {
 	if left.snapshot == nil || right.snapshot == nil {
+		if left.snapshot == nil && right.snapshot == nil {
+			if left.message.code == "PKGFILENAME" && right.message.code == "PKGFILENAME" {
+				return left.message.message < right.message.message, true
+			}
+			return left.message.code != "PKGFILENAME" && right.message.code == "PKGFILENAME", true
+		}
 		return left.snapshot == nil && right.snapshot != nil, true
 	}
 	a, a_error := source.locate(left.snapshot, left.message.primary.start)
@@ -47,7 +53,7 @@ package_sort_findings :: proc(graph: ^Package_Graph) -> bool {
 	write := 0
 	for i in 0..<graph.finding_count {
 		finding := graph.findings[i]
-		if write > 0 && graph.findings[write - 1].snapshot == finding.snapshot && graph.findings[write - 1].message.primary.start == finding.message.primary.start {
+		if write > 0 && finding.snapshot != nil && graph.findings[write - 1].snapshot == finding.snapshot && graph.findings[write - 1].message.primary.start == finding.message.primary.start {
 			previous := &graph.findings[write - 1].message
 			if len(finding.message.notes) > 0 {
 				start := graph.merged_note_count

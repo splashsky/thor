@@ -1,6 +1,23 @@
 {
   "cases": [
     {
+      "id": "review_underscore_ignored",
+      "category": "package_loading",
+      "path": "cases/review_underscore_ignored",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Syntax Error: Files cannot start with '_'"
+    },
+    {
+      "id": "review_underscore_wrong_target",
+      "category": "package_loading",
+      "path": "cases/review_underscore_wrong_target",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "review_excluded_missing_package",
       "category": "package_loading",
       "path": "cases/review_excluded_missing_package",

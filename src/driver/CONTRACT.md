@@ -14,7 +14,9 @@ explicit edge to a root does not duplicate that finding. Excluded files retain
 package-header findings, while their bodies and imports are not checked. A tag
 after the package clause stops processing that file. Findings carry their source
 snapshot handles and are ordered by the sequential-reference parse comparator;
-findings at the same source position retain their first message and merge
+target-selected filenames beginning with `_` produce source-free findings before
+content findings, even when a file tag excludes them. Source findings at the same
+source position retain their first message and merge
 distinct notes. A parser `PAR025` finding with message `Syntax Error: Expected
 a type`, or `PAR003` with an incomplete unexpected-token message, uses its token
 span to construct the reference spelling in the graph's owned string pool and
