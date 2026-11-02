@@ -14,6 +14,7 @@ Graph_Package :: struct {
 	path: string,
 	name: string,
 	status: Graph_Package_Status,
+	root: bool,
 }
 
 @(private="package")
@@ -160,18 +161,21 @@ graph_add_finding :: proc(graph: ^Package_Graph, message: diagnostic.Message, sn
 }
 
 @(private="package", require_results)
-graph_package :: proc(graph: ^Package_Graph, path: string) -> int {
+graph_package :: proc(graph: ^Package_Graph, path: string, root := false) -> int {
 	canonical := graph_canonical(graph, path)
 	if graph.tool_failure {return -1}
 	for item, i in graph.packages[:graph.package_count] {
-		if item.path == canonical {return i}
+		if item.path == canonical {
+			graph.packages[i].root = graph.packages[i].root || root
+			return i
+		}
 	}
 	if graph.package_count >= len(graph.packages) {
 		graph.tool_failure = true
 		return -1
 	}
 	index := graph.package_count
-	graph.packages[index] = Graph_Package{path = canonical}
+	graph.packages[index] = Graph_Package{path = canonical, root = root}
 	graph.package_count += 1
 	return index
 }
@@ -242,10 +246,10 @@ graph_prepare :: proc(graph: ^Package_Graph, environment: platform.Environment, 
 		graph_add_collection(graph, value[:equal], value[equal + 1:], value[equal + 1:], true)
 		if graph.tool_failure {return}
 	}
-	if graph_package(graph, input) < 0 {return}
+	if graph_package(graph, input, true) < 0 {return}
 	runtime := graph_text(graph, []string{canonical_root, "/base/runtime"})
 	if graph_directory_error(graph, runtime) != .None {graph.tool_failure = true; return}
-	graph.runtime_index = graph_package(graph, runtime)
+	graph.runtime_index = graph_package(graph, runtime, true)
 }
 
 @(private="package")
@@ -309,6 +313,21 @@ graph_resolve_file :: proc(graph: ^Package_Graph, package_index, file_index: int
 @(private="package", require_results)
 graph_has_suffix :: proc(name, suffix: string) -> bool {
 	return suffix != "" && len(name) >= len(suffix) && name[len(name) - len(suffix):] == suffix
+}
+
+@(private="package", require_results)
+graph_directory_finding_prefix :: proc(graph: ^Package_Graph, status: Graph_Package_Status, suffix: string) -> string {
+	switch status {
+	case .Empty:
+		return "Syntax Error: Empty directory: "
+	case .No_Sources:
+		return graph_text(graph, []string{"Syntax Error: Empty directory that contains no ", suffix, " files: "})
+	case .No_Target_Sources:
+		return graph_text(graph, []string{"Syntax Error: Directory contains no ", suffix, " files for the specified platform: "})
+	case .Queued, .Loaded:
+		return ""
+	}
+	return ""
 }
 
 @(private="package")
@@ -393,31 +412,15 @@ graph_load :: proc(graph: ^Package_Graph, suffix: string, config: Build_Config) 
 	if scratch != nil {delete(scratch, graph.allocator)}
 	if graph.tool_failure {return}
 	for link in graph.links[:graph.link_count] {
-		status := graph.packages[link.package_index].status
-		switch status {
-		case .Empty:
-			graph_import_finding(graph, link.file_index, link.import_index, "Syntax Error: Empty directory: ", "", false)
-		case .No_Sources:
-			prefix := graph_text(graph, []string{"Syntax Error: Empty directory that contains no ", suffix, " files: "})
-			graph_import_finding(graph, link.file_index, link.import_index, prefix, "", false)
-		case .No_Target_Sources:
-			prefix := graph_text(graph, []string{"Syntax Error: Directory contains no ", suffix, " files for the specified platform: "})
-			graph_import_finding(graph, link.file_index, link.import_index, prefix, "", false)
-		case .Queued, .Loaded:
-		}
+		pkg := graph.packages[link.package_index]
+		if pkg.root {continue}
+		prefix := graph_directory_finding_prefix(graph, pkg.status, suffix)
+		if prefix != "" {graph_import_finding(graph, link.file_index, link.import_index, prefix, "", false)}
 	}
-	if graph.package_count > 0 {
-		pkg := graph.packages[0]
-		prefix := ""
-		switch pkg.status {
-		case .Empty:
-			prefix = "Syntax Error: Empty directory: "
-		case .No_Sources:
-			prefix = graph_text(graph, []string{"Syntax Error: Empty directory that contains no ", suffix, " files: "})
-		case .No_Target_Sources:
-			prefix = graph_text(graph, []string{"Syntax Error: Directory contains no ", suffix, " files for the specified platform: "})
-		case .Queued, .Loaded:
-		}
+	for i := graph.package_count - 1; i >= 0; i -= 1 {
+		pkg := graph.packages[i]
+		if !pkg.root {continue}
+		prefix := graph_directory_finding_prefix(graph, pkg.status, suffix)
 		if prefix != "" {
 			text := graph_text(graph, []string{prefix, pkg.path})
 			graph_add_finding(graph, diagnostic.Message{code = "PKGREF", severity = .Error, message = text}, nil)

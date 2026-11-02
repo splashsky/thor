@@ -1,6 +1,26 @@
 {
   "cases": [
     {
+      "id": "review_runtime_no_sources",
+      "category": "package_loading",
+      "path": "cases/review_runtime_no_sources",
+      "library_root": "libs",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Syntax Error: Empty directory that contains no .odin files:"
+    },
+    {
+      "id": "review_runtime_wrong_target",
+      "category": "package_loading",
+      "path": "cases/review_runtime_wrong_target",
+      "library_root": "libs",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Syntax Error: Directory contains no .odin files for the specified platform:"
+    },
+    {
       "id": "m1_thread_count_one",
       "category": "package_loading",
       "path": "cases/m1_thread_count_one",

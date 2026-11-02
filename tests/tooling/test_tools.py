@@ -320,6 +320,28 @@ class ComparisonTests(unittest.TestCase):
                 with self.subTest(invalid=invalid), self.assertRaisesRegex(ToolError, message):
                     corpus.load_cases(path, suffix)
 
+    def test_fixture_library_root_is_validated_and_injected(self):
+        config = load_config()
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            source = root / "fixture"
+            source.mkdir()
+            (source / f"main{config['source_suffix']}").write_text("package main\n", encoding="utf-8")
+            (source / "libs").mkdir()
+            case = {"id": "root", "category": "test", "path": "fixture", "mode": "check",
+                    "compile_exit": 0, "flags": [], "library_root": "libs"}
+            manifest = root / "manifest.json"
+            manifest.write_text(json.dumps({"cases": [case]}), encoding="utf-8")
+            self.assertEqual(corpus.load_cases(manifest, config["source_suffix"]), [case])
+            with patch("corpus.capture", return_value=process_record()) as run:
+                corpus.run_case(case, tool=Path("compiler"), protocol=config["reference"], source=source,
+                                output_dir=root / "reference", config=config, env={"ODIN_ROOT": "old"})
+                self.assertEqual(run.call_args.kwargs["env"]["ODIN_ROOT"], "libs")
+            for value in ("../libs", "missing", ""):
+                manifest.write_text(json.dumps({"cases": [{**case, "library_root": value}]}), encoding="utf-8")
+                with self.subTest(value=value), self.assertRaises(ToolError):
+                    corpus.load_cases(manifest, config["source_suffix"])
+
     def test_unicode_source_directory_is_passed_to_both_compilers(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

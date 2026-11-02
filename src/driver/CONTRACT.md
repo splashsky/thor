@@ -8,7 +8,9 @@ The caller owns all request strings/slices for the entire compilation call. The 
 input directory, configured source suffix and build root, explicit target words,
 collection flags, and an allocator. It discovers selected files, follows relative
 and collection imports including runtime, checks package names, discharges their
-front paths, and returns a `Package_Graph_Result`. Findings carry their source
+front paths, and returns a `Package_Graph_Result`. Root packages, including the
+implicit runtime, report empty or target-ineligible directories directly; an
+explicit edge to a root does not duplicate that finding. Findings carry their source
 snapshot handles and are ordered by the sequential-reference parse comparator;
 findings at the same source position retain their first message and merge
 distinct notes. A parser `PAR025` finding with message `Syntax Error: Expected

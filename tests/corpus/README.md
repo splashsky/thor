@@ -20,6 +20,9 @@ Compiler diagnostic fragments identify the intended negative condition; complete
 compiler streams still participate in differential comparison. See
 `docs/compatibility.md` for normalization and evidence rules.
 
+An optional `library_root` names a fixture-local directory. Each compiler receives
+that relative path as `ODIN_ROOT` in the fixture working directory.
+
 Source-location cases request structured errors and assert byte offsets plus
 one-based lines and scalar columns on the same diagnostic as the intended message.
 The reference can report column zero for an end-of-file diagnostic after a newline;

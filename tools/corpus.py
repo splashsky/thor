@@ -31,7 +31,7 @@ def load_cases(path: Path, suffix: str) -> list[dict]:
         raise ToolError("The corpus must contain at least one case.")
     for case in cases:
         required = {"id", "category", "path", "mode", "compile_exit", "flags"}
-        optional = {"diagnostic_contains", "diagnostic_position", "diagnostic_severity", "runtime", "source_directory"}
+        optional = {"diagnostic_contains", "diagnostic_position", "diagnostic_severity", "runtime", "source_directory", "library_root"}
         if not isinstance(case, dict) or not required <= case.keys() or case.keys() - required - optional:
             raise ToolError("Every corpus case needs explicit identity, category, path, mode, exit, and flags.")
         name = case["id"]
@@ -56,6 +56,10 @@ def load_cases(path: Path, suffix: str) -> list[dict]:
         files = list(package.rglob("*"))
         if any(f.is_symlink() for f in files) or not any(f.suffix == suffix for f in files):
             raise ToolError(f"Case '{name}' must contain source files and no symbolic links.")
+        if "library_root" in case:
+            root = case["library_root"]
+            if not isinstance(root, str) or not root or not all(ch.isalnum() or ch in "_-" for ch in root) or not (package / root).is_dir():
+                raise ToolError(f"Case '{name}' library_root must name a fixture-local directory.")
         fragment = case.get("diagnostic_contains")
         if case["compile_exit"] == 1 and (not isinstance(fragment, str) or not fragment):
             raise ToolError(f"Rejected case '{name}' needs its intended diagnostic fragment.")
@@ -196,6 +200,7 @@ def run_case(case: dict, *, tool: Path, protocol: dict, source: Path,
         compiler_source = source
         kind = "build_arguments" if case["mode"] == "run" else "check_arguments"
     argv = [str(tool)] + command(protocol[kind], source=compiler_source, output=output, flags=case["flags"])
+    env = {**env, "ODIN_ROOT": case["library_root"]} if "library_root" in case else env
     result = {"output_dir": str(output_dir), "compile": capture(
         argv, cwd=source, env=env, timeout=config["timeouts"]["compile_seconds"])}
     compiled = result["compile"]

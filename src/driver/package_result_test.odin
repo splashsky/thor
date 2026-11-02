@@ -14,6 +14,14 @@ graph_test_list :: proc(path: string, entries: []platform.Directory_Entry, pool:
 		names = []string{"bad_linux.odin", "main.odin"}
 	case "/broken":
 		names = []string{"main.odin"}
+	case "/empty/base/runtime":
+		names = nil
+	case "/no-sources/base/runtime":
+		names = []string{"readme"}
+	case "/wrong-target/base/runtime":
+		names = []string{"runtime_linux.odin"}
+	case "/explicit":
+		names = []string{"main.odin"}
 	case:
 		return 0, .Not_Found
 	}
@@ -39,8 +47,30 @@ graph_test_read :: proc(path: string, out: []u8) -> (int, platform.File_Error) {
 		text = "package main\nbad :: )\n"
 	case "/broken/main.odin":
 		text = "package main\nimport \"./missing\"\nmain :: proc() {}\n"
+	case "/explicit/main.odin":
+		text = "package main\nimport \"base:runtime\"\nmain :: proc() {}\n"
 	case:
 		return 0, .Not_Found
+	}
+
+	@(test)
+	package_composition_reports_ineligible_roots_once :: proc(t: ^testing.T) {
+		tests := [?]struct {root, message: string} {
+			{"/empty", "Syntax Error: Empty directory: /empty/base/runtime"},
+			{"/no-sources", "Syntax Error: Empty directory that contains no .odin files: /no-sources/base/runtime"},
+			{"/wrong-target", "Syntax Error: Directory contains no .odin files for the specified platform: /wrong-target/base/runtime"},
+		}
+		inputs := [?]string{"/project", "/explicit"}
+		for test in tests {
+			for input in inputs {
+				result := compose_package(graph_test_fs(), platform.Environment{graph_test_environment}, input, ".odin", test.root, Build_Config{"windows", "amd64"}, nil, context.allocator)
+				if testing.expect(t, !result.tool_failure && result.has_errors) && testing.expect_value(t, len(result.findings), 1) {
+					testing.expect_value(t, result.findings[0].message.message, test.message)
+					testing.expect(t, result.findings[0].snapshot == nil)
+				}
+				destroy_package_result(&result)
+			}
+		}
 	}
 	if len(text) > len(out) {return 0, .Too_Large}
 	copy(out, text)

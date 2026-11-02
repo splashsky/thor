@@ -24,6 +24,7 @@ whose parallel output varies pin that flag explicitly.
 mode (`check` or `run`), compiler exit code, compiler flags, and runtime input /
 arguments / expected byte streams / exit code. Negative cases include a required
 diagnostic fragment to confirm the intended failure. Fixtures are original work.
+An optional `library_root` selects a fixture-local `ODIN_ROOT` for both compilers.
 Cases may also specify `diagnostic_position` with byte `offset` and one-based
 `line`/`column`. These cases explicitly request structured compiler errors;
 the intended diagnostic must carry the expected coordinates. Successful programs
