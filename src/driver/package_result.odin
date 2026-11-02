@@ -113,7 +113,7 @@ compose_package :: proc(fs: platform.File_System, environment: platform.Environm
 				} else {
 					graph.finding_count = 0
 					for message in item.unit.messages[:item.unit.finding_count] {
-						graph_add_finding(graph, message, item.unit.snapshot)
+						graph_add_finding(graph, message, item.unit.snapshot, false)
 					}
 					result.semantic_mode = true
 					result.has_errors = item.unit.has_errors

@@ -13,7 +13,9 @@ snapshot handles and are ordered by the sequential-reference parse comparator;
 findings at the same source position retain their first message and merge
 distinct notes. A parser `PAR025` finding with message `Syntax Error: Expected
 a type` uses its token span to construct the reference spelling in the graph's
-owned string pool and publishes a zero-width location. Source-free findings
+owned string pool and publishes a zero-width location. `Package_Finding.eof_point`
+marks zero-width parse findings at the source's end; reference presentation
+subtracts one from their source column while preserving the offset. Source-free findings
 have nil snapshots. The result also records selected root
 file and import counts, total loaded package, file and resolved-import counts,
 whether its findings came from the single-file semantic path, completion/error

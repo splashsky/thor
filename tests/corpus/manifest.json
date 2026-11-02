@@ -190,6 +190,37 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "m1_eof_operand_json",
+      "category": "package_loading",
+      "path": "cases/m1_eof_operand",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors", "-thread-count:1"],
+      "diagnostic_contains": "Syntax Error: Expected an operand",
+      "diagnostic_position": {"offset": 25, "line": 3, "column": 0},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m1_eof_operand_text",
+      "category": "package_loading",
+      "path": "cases/m1_eof_operand",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Syntax Error: Expected an operand"
+    },
+    {
+      "id": "m1_eof_operand_no_newline",
+      "category": "package_loading",
+      "path": "cases/m1_eof_operand_no_newline",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors", "-thread-count:1"],
+      "diagnostic_contains": "Syntax Error: Expected an operand",
+      "diagnostic_position": {"offset": 24, "line": 2, "column": 11},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m1_nested_operand_recovery",
       "category": "package_loading",
       "path": "cases/m1_nested_operand_recovery",

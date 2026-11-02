@@ -65,8 +65,8 @@ def load_cases(path: Path, suffix: str) -> list[dict]:
         if position is not None:
             if not fragment or not isinstance(position, dict) or set(position) != {"offset", "line", "column"}:
                 raise ToolError(f"Case '{name}' diagnostic_position requires a diagnostic fragment and offset, line, and column.")
-            if any(type(v) is not int or v < (0 if k == "offset" else 1) for k, v in position.items()):
-                raise ToolError(f"Case '{name}' diagnostic_position requires a nonnegative offset and positive line/column.")
+            if any(type(v) is not int or v < (1 if k == "line" else 0) for k, v in position.items()):
+                raise ToolError(f"Case '{name}' diagnostic_position requires nonnegative offset/column and a positive line.")
         if "diagnostic_severity" in case:
             if case["diagnostic_severity"] not in ("error", "warning", "info") or position is None:
                 raise ToolError(f"Case '{name}' diagnostic_severity requires error/warning/info and a diagnostic position.")

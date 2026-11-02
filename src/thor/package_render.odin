@@ -20,7 +20,7 @@ graph_json :: proc(findings: []driver.Package_Finding, allocator: mem.Allocator)
 			json_string(&buffer, finding.message.message, false)
 			json_write(&buffer, "\n\t\t\t]\n\t\t}")
 		} else {
-			json_finding(&buffer, finding.message, finding.snapshot)
+			json_finding(&buffer, finding.message, finding.snapshot, finding.eof_point)
 		}
 	}
 	json_write(&buffer, "\n\t]\n}\n")
@@ -51,11 +51,19 @@ graph_text_output :: proc(findings: []driver.Package_Finding, allocator: mem.All
 		json_write(&buffer, "(")
 		json_number(&buffer, position.line)
 		json_write(&buffer, ":")
-		json_number(&buffer, position.column)
+		json_number(&buffer, position.column - 1 if finding.eof_point else position.column)
 		json_write(&buffer, ") ")
 		json_write(&buffer, finding.message.message)
 		json_write(&buffer, " \n\t")
 		text := view.text[line.start:line.end]
+		if finding.eof_point && len(text) == 0 {
+			json_write(&buffer, "( empty line ) \n")
+			for note in finding.message.notes {
+				json_write(&buffer, note)
+				json_write(&buffer, " \n")
+			}
+			continue
+		}
 		leading := 0
 		for leading < len(text) && (text[leading] == ' ' || text[leading] == '\t') {leading += 1}
 		end := len(text)

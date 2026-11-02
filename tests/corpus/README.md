@@ -22,6 +22,8 @@ compiler streams still participate in differential comparison. See
 
 Source-location cases request structured errors and assert byte offsets plus
 one-based lines and scalar columns on the same diagnostic as the intended message.
+The reference can report column zero for an end-of-file diagnostic after a newline;
+structured expectations retain that value exactly.
 Successful checks can assert warnings; `diagnostic_severity` binds error/warning/info
 to that same source diagnostic. Exit status and complete streams remain separate
 requirements, including warning promotion and unrelated findings.

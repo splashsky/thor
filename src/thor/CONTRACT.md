@@ -32,6 +32,8 @@ reuses `diagnostic` message data.
   `-json-errors` stream shape: severity words, byte offsets
   with scalar-based start columns and byte-length end columns for
   single-line spans; multiline spans use their start column as the end column.
+  Directory parse findings marked as EOF points use the driver's reference
+  column convention, including column zero after a final newline.
   Primary messages, `\tat`
   label locations, and verbatim notes. Help text is omitted:
   no probed reference stream carries it. Clean runs emit

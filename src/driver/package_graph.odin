@@ -32,6 +32,7 @@ Graph_Link :: struct {
 Package_Finding :: struct {
 	message: diagnostic.Message,
 	snapshot: source.Snapshot,
+	eof_point: bool,
 }
 
 @(private="package")
@@ -129,12 +130,21 @@ graph_directory_error :: proc(graph: ^Package_Graph, path: string) -> platform.F
 }
 
 @(private="package")
-graph_add_finding :: proc(graph: ^Package_Graph, message: diagnostic.Message, snapshot: source.Snapshot) {
+graph_add_finding :: proc(graph: ^Package_Graph, message: diagnostic.Message, snapshot: source.Snapshot, parse_phase := true) {
 	if graph.finding_count >= len(graph.findings) {
 		graph.tool_failure = true
 		return
 	}
 	finding := message
+	eof_point := false
+	if snapshot != nil && parse_phase {
+		view, err := source.view(snapshot)
+		if err != .None {
+			graph.tool_failure = true
+			return
+		}
+		eof_point = finding.primary.start == u64(len(view.text)) && finding.primary.end == finding.primary.start
+	}
 	if finding.code == "PAR025" && finding.message == "Syntax Error: Expected a type" {
 		view, err := source.view(snapshot)
 		if err != .None || int(finding.primary.end) > len(view.text) || finding.primary.end < finding.primary.start {
@@ -145,7 +155,7 @@ graph_add_finding :: proc(graph: ^Package_Graph, message: diagnostic.Message, sn
 		finding.message = graph_text(graph, []string{finding.message, ", got '", view.text[start:finding.primary.end], "'"})
 		finding.primary.end = finding.primary.start
 	}
-	graph.findings[graph.finding_count] = Package_Finding{finding, snapshot}
+	graph.findings[graph.finding_count] = Package_Finding{finding, snapshot, eof_point}
 	graph.finding_count += 1
 }
 

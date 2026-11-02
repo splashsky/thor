@@ -257,8 +257,12 @@ class ComparisonTests(unittest.TestCase):
                      "diagnostic_position": {"offset": 12, "line": 2, "column": 3}, "diagnostic_severity": "warning"}
             path.write_text(json.dumps({"cases": [valid]}), encoding="utf-8")
             self.assertEqual(corpus.load_cases(path, suffix), [valid])
+            eof = {**valid, "diagnostic_position": {"offset": 13, "line": 2, "column": 0}}
+            path.write_text(json.dumps({"cases": [eof]}), encoding="utf-8")
+            self.assertEqual(corpus.load_cases(path, suffix), [eof])
             for changed in ({"diagnostic_severity": "unexpected"}, {"diagnostic_position": None},
-                            {"diagnostic_contains": ""}, {"diagnostic_position": {"offset": 1, "line": 0, "column": 1}}):
+                            {"diagnostic_contains": ""}, {"diagnostic_position": {"offset": 1, "line": 0, "column": 1}},
+                            {"diagnostic_position": {"offset": 1, "line": 1, "column": -1}}):
                 path.write_text(json.dumps({"cases": [{**valid, **changed}]}), encoding="utf-8")
                 with self.subTest(changed=changed), self.assertRaises(ToolError):
                     corpus.load_cases(path, suffix)

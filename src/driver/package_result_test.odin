@@ -123,6 +123,20 @@ package_composition_keeps_import_findings_and_snapshot :: proc(t: ^testing.T) {
 				testing.expect_value(t, notes[0], "note one")
 				testing.expect_value(t, notes[1], "note two")
 			}
+
+			@(test)
+			package_findings_mark_only_parse_phase_eof_points :: proc(t: ^testing.T) {
+				snapshot, error := source.create_snapshot(1, "a", "abc", context.allocator)
+				if !testing.expect_value(t, error, source.Error.None) {return}
+				defer source.destroy_snapshot(&snapshot)
+				graph := graph_create(graph_test_fs(), context.allocator)
+				defer graph_free(&graph)
+				graph_add_finding(&graph, {code = "A", severity = .Error, primary = {1, 3, 3}, message = "at EOF"}, snapshot)
+				graph_add_finding(&graph, {code = "B", severity = .Error, primary = {1, 3, 3}, message = "semantic"}, snapshot, false)
+				graph_add_finding(&graph, {code = "C", severity = .Error, primary = {1, 2, 2}, message = "inside"}, snapshot)
+				testing.expect(t, graph.findings[0].eof_point)
+				testing.expect(t, !graph.findings[1].eof_point && !graph.findings[2].eof_point)
+			}
 		}
 	}
 }

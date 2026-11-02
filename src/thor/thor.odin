@@ -418,7 +418,7 @@ json_primary_lines :: proc(buffer: ^Json_Buffer, text: string) -> bool {
 // text first (`\t<text> at <location>`). Help text never
 // appears in any probed reference stream, so it is omitted.
 @(private="package")
-json_finding :: proc(buffer: ^Json_Buffer, message: diagnostic.Message, snapshot: source.Snapshot) {
+json_finding :: proc(buffer: ^Json_Buffer, message: diagnostic.Message, snapshot: source.Snapshot, eof_point := false) {
 	word, word_ok := json_severity(message.severity)
 	if !word_ok {
 		buffer.failed = true
@@ -434,6 +434,10 @@ json_finding :: proc(buffer: ^Json_Buffer, message: diagnostic.Message, snapshot
 	if start_error != .None || end_error != .None {
 		buffer.failed = true
 		return
+	}
+	if eof_point {
+		start.column -= 1
+		end.column -= 1
 	}
 	if message.primary.file != view.file {
 		buffer.failed = true
