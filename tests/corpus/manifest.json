@@ -1,6 +1,28 @@
 {
   "cases": [
     {
+      "id": "review_missing_initializer",
+      "category": "package_loading",
+      "path": "cases/review_missing_initializer",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Syntax Error: Expected an operand",
+      "diagnostic_position": {"offset": 18, "line": 2, "column": 6},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "review_missing_declaration_type",
+      "category": "package_loading",
+      "path": "cases/review_missing_declaration_type",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Syntax Error: Missing variable type or initialization",
+      "diagnostic_position": {"offset": 16, "line": 2, "column": 4},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "review_empty_siblings",
       "category": "package_loading",
       "path": "cases/review_empty_siblings",

@@ -164,7 +164,7 @@ json_stream_matches_reference_shape :: proc(t: ^testing.T) {
 		delete(encoded, context.allocator)
 	}
 	testing.expect_value(t, encode_ok, true)
-	expected := "{\n\t\"error_count\": 1,\n\t\"errors\": [\n\t\t{\n\t\t\t\"type\": \"error\",\n\t\t\t\"pos\": {\n\t\t\t\t\"file\": \"main.odin\",\n\t\t\t\t\"offset\": 20,\n\t\t\t\t\"line\": 2,\n\t\t\t\t\"column\": 8,\n\t\t\t\t\"end_column\": 9\n\t\t\t},\n\t\t\t\"msgs\": [\n\t\t\t\t\"The declaration needs a value after its initializer separator.\"\n\t\t\t]\n\t\t}\n\t]\n}\n"
+	expected := "{\n\t\"error_count\": 1,\n\t\"errors\": [\n\t\t{\n\t\t\t\"type\": \"error\",\n\t\t\t\"pos\": {\n\t\t\t\t\"file\": \"main.odin\",\n\t\t\t\t\"offset\": 20,\n\t\t\t\t\"line\": 2,\n\t\t\t\t\"column\": 8,\n\t\t\t\t\"end_column\": 8\n\t\t\t},\n\t\t\t\"msgs\": [\n\t\t\t\t\"Syntax Error: Expected an operand\"\n\t\t\t]\n\t\t}\n\t]\n}\n"
 	testing.expect_value(t, string(encoded), expected)
 }
 

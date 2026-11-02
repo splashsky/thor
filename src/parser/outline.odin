@@ -213,12 +213,12 @@ outline_declaration :: proc(state: ^Outline_State, start, end, colon: int, paren
 	}
 	if separator < end {
 		if separator + 1 == end {
-			outline_message(state, end, "PAR010", "The declaration needs a value after its initializer separator.", "Write a value after ':' or '='.")
+			outline_point_message(state, end, "PAR010", "Syntax Error: Expected an operand", "")
 		} else {
 			_ = outline_node(state, .Value_Region, id, separator + 1, end)
 		}
 	} else if type_start == end {
-		outline_message(state, end, "PAR009", "The declaration needs a type or an initial value.", "Write a type, or follow ':' with ':' or '=' and a value.")
+		outline_point_message(state, end, "PAR009", "Syntax Error: Missing variable type or initialization", "")
 	}
 }
 
