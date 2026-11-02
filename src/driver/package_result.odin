@@ -1,0 +1,111 @@
+package driver
+
+import "core:mem"
+
+import "../platform"
+import "../source"
+
+Package_Owner :: distinct rawptr
+
+Package_Graph_Result :: struct {
+	findings: []Package_Finding,
+	root_files, root_imports, package_count, file_count, import_count: int,
+	has_errors, complete, semantic_mode: bool,
+	tool_failure: bool,
+	tool_message: string,
+	owner: Package_Owner,
+}
+
+@(private="package", require_results)
+package_finding_before :: proc(left, right: Package_Finding) -> (bool, bool) {
+	if left.snapshot == nil || right.snapshot == nil {
+		return left.snapshot == nil && right.snapshot != nil, true
+	}
+	a, a_error := source.locate(left.snapshot, left.message.primary.start)
+	b, b_error := source.locate(right.snapshot, right.message.primary.start)
+	av, av_error := source.view(left.snapshot)
+	bv, bv_error := source.view(right.snapshot)
+	if a_error != .None || b_error != .None || av_error != .None || bv_error != .None {return false, false}
+	if left.message.primary.start != right.message.primary.start {
+		return left.message.primary.start < right.message.primary.start, true
+	}
+	if a.line != b.line {return a.line < b.line, true}
+	if a.column != b.column {return a.column < b.column, true}
+	return av.name < bv.name, true
+}
+
+@(private="package", require_results)
+package_sort_findings :: proc(graph: ^Package_Graph) -> bool {
+	for i in 1..<graph.finding_count {
+		for j := i; j > 0; j -= 1 {
+			before, valid := package_finding_before(graph.findings[j], graph.findings[j - 1])
+			if !valid {return false}
+			if !before {break}
+			graph.findings[j], graph.findings[j - 1] = graph.findings[j - 1], graph.findings[j]
+		}
+	}
+	return true
+}
+
+@(require_results)
+compose_package :: proc(fs: platform.File_System, environment: platform.Environment, input, suffix, build_root: string, config: Build_Config, flags: []string, allocator: mem.Allocator) -> Package_Graph_Result {
+	graph, err := new(Package_Graph, allocator)
+	if err != nil || graph == nil {return Package_Graph_Result{tool_failure = true}}
+	graph^ = graph_create(fs, allocator)
+	graph_prepare(graph, environment, build_root, input, flags)
+	if !graph.tool_failure {graph_load(graph, suffix, config)}
+	result := Package_Graph_Result{
+		owner = Package_Owner(graph),
+		root_files = graph.root_files,
+		root_imports = graph.root_imports,
+		package_count = graph.package_count,
+		file_count = graph.file_count,
+		import_count = graph.link_count,
+	}
+	if !graph.tool_failure {
+		for finding in graph.findings[:graph.finding_count] {
+			if finding.message.severity == .Error {result.has_errors = true; break}
+		}
+		if result.has_errors {
+			if !package_sort_findings(graph) {graph.tool_failure = true}
+		} else if graph.root_files != 1 || graph.root_imports != 0 {
+			graph.tool_failure = true
+		} else {
+			found := false
+			for i in 0..<graph.file_count {
+				item := &graph.files[i]
+				if item.package_index != 0 || item.unit.excluded {continue}
+				found = true
+				check_retained(&item.unit, suffix, config)
+				if item.unit.tool_failure != "" {
+					graph.tool_failure = true
+				} else {
+					graph.finding_count = 0
+					for message in item.unit.messages[:item.unit.finding_count] {
+						graph_add_finding(graph, message, item.unit.snapshot)
+					}
+					result.semantic_mode = true
+					result.has_errors = item.unit.has_errors
+					result.complete = item.unit.complete
+				}
+				break
+			}
+			if !found {graph.tool_failure = true}
+		}
+	}
+	result.tool_failure = graph.tool_failure
+	result.tool_message = graph.tool_message
+	if !result.tool_failure && graph.findings != nil {result.findings = graph.findings[:graph.finding_count]}
+	return result
+}
+
+destroy_package_result :: proc(result: ^Package_Graph_Result) {
+	if result == nil {return}
+	if result.owner != nil {
+		graph := (^Package_Graph)(result.owner)
+		allocator := graph.allocator
+		graph_free(graph)
+		free(graph, allocator)
+	}
+	result^ = {}
+}

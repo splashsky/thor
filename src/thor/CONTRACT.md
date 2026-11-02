@@ -12,21 +12,12 @@ reuses `diagnostic` message data.
   or bare `version`), plus flags for `check`. Anything else is
   a usage error. Windows arguments are decoded from the UTF-16 command line
   before parsing, and are released before process exit.
-- Read source through the injected `platform` `File_System` only.
-  Directory discovery uses the driver, its explicitly injected source suffix,
-  and the host-default target. It follows relative and configured collection
-  imports, deduplicates canonical directories, and includes the runtime
-  package. The `base:builtin` and `base:intrinsics` imports denote compiler
-  packages rather than source directories. Excluded files do not contribute
-  declarations, but their package names are checked for reserved names.
-  No other file or process access.
-  The `version` command touches neither.
-- Run the driver front path (snapshot, scan, normalize,
-  outline, discharge, declaration checking) over the file bytes.
-  Declaration checking runs only on complete units with no
-  errors and appends source-ordered findings. The command owns the parsed-unit
-  artifact through checking, allowing discharged expression, type and body regions
-  to be reused before it is destroyed.
+- Inject the `platform` filesystem and environment into the driver package
+  composition entry, together with the configured suffix, library root,
+  host-default target and collection flags. File input is read through the
+  filesystem and passed to the driver's source composition entry. The command
+  retains each owned result only through rendering and then destroys it.
+  The `version` command touches neither capability.
 - Resolve the tool host's operating-system and architecture
   words for the check description (documented compatibility
   default mirroring the reference's host-default target).
@@ -119,17 +110,11 @@ incomplete result; otherwise a skipped declaration is a tool failure.
   Ranges: empty files
   check clean; files over the limit fail as tool errors,
   never as language findings.
-- Lifetimes and ownership: the caller `main` owns the process
-  allocator; `check_text` borrows the file bytes and returns
-  an owned `Check_Bundle` (snapshot, findings) valid until
-  `check_free`. The graph owns its package identities, snapshots, imported
-  paths, and findings until graph destruction. Discovery borrows caller-owned
-  path and content buffers for each call; rendered output is caller-owned.
-- The optional `check_text` package suffix is borrowed for the call.
-  Empty selects file checking; nonempty requires the directory-source
-  proof and rejects unchecked semantic declarations. Command builds
-  receive the suffix through `THOR_SOURCE_SUFFIX` build metadata;
-  absent metadata cannot authorize directory checking.
+- Lifetimes and ownership: the caller `main` owns the process allocator.
+  Driver results own their snapshots and findings until destruction; rendered
+  output is command-owned. Command builds receive the suffix through
+  `THOR_SOURCE_SUFFIX` metadata; absent metadata cannot authorize directory
+  checking.
 - Failure behavior: an `Insufficient_Buffers` stage result or
   any `Error` other than findings becomes exit 1 with a
   one-line stderr note naming the stage. Findings never mask

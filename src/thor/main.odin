@@ -2,11 +2,10 @@ package thor
 
 import "core:os"
 
+import "../driver"
 import "../platform"
 
-// Command entry point. All language work happens in `check_text`;
-// `run` only wires injected capabilities: arguments, the file
-// system, the standard streams, and the exit code.
+// The command wires injected capabilities and renders driver results.
 main :: proc() {
 	arguments, error := platform.current_process_arguments(context.allocator)
 	if error != .None {
@@ -86,8 +85,9 @@ run :: proc(args: []string) -> int {
 		os.write_string(os.stderr, "thor: cannot read input\n")
 		return EXIT_FAILURE
 	}
-	bundle := check_text(parsed.path, string(buffer[:size]), context.allocator)
-	defer check_free(&bundle)
+	host_os, host_arch := host_build_words()
+	bundle := driver.compose_source(parsed.path, string(buffer[:size]), context.allocator, driver.Build_Config{host_os, host_arch})
+	defer driver.destroy_source_result(&bundle)
 	if bundle.tool_failure != "" {
 		os.write_string(os.stderr, "thor: check pipeline failed\n")
 		return EXIT_FAILURE
@@ -114,65 +114,28 @@ run :: proc(args: []string) -> int {
 
 @(private="package", require_results)
 run_directory :: proc(parsed: Arguments, fs: platform.File_System, environment: platform.Environment) -> int {
-	graph := graph_create(fs, context.allocator)
-	defer graph_free(&graph)
-	graph_prepare(&graph, environment, LIBRARY_ROOT, parsed.path, parsed.flags)
-	if !graph.tool_failure {graph_load(&graph, SOURCE_SUFFIX)}
-	if graph.tool_failure {
-		os.write_string(os.stderr, graph.tool_message if graph.tool_message != "" else "thor: check pipeline failed\n")
+	host_os, host_arch := host_build_words()
+	result := driver.compose_package(fs, environment, parsed.path, SOURCE_SUFFIX, LIBRARY_ROOT, driver.Build_Config{host_os, host_arch}, parsed.flags, context.allocator)
+	defer driver.destroy_package_result(&result)
+	if result.tool_failure {
+		os.write_string(os.stderr, result.tool_message if result.tool_message != "" else "thor: check pipeline failed\n")
 		return EXIT_FAILURE
 	}
-	has_errors := false
-	for finding in graph.findings[:graph.finding_count] {
-		if finding.message.severity == .Error {has_errors = true; break}
+	output: []u8
+	rendered := false
+	if parsed.json_errors {
+		output, rendered = graph_json(result.findings, context.allocator)
+	} else if result.semantic_mode {
+		output, rendered = package_semantic_output(result.findings, context.allocator)
+	} else {
+		output, rendered = graph_text_output(result.findings, context.allocator)
 	}
-	if has_errors {
-		if !graph_sort_findings(&graph) {
-			os.write_string(os.stderr, "thor: cannot render findings\n")
-			return EXIT_FAILURE
-		}
-		output: []u8
-		rendered := false
-		if parsed.json_errors {
-			output, rendered = graph_json(&graph, context.allocator)
-		} else {
-			output, rendered = graph_text_output(&graph, context.allocator)
-		}
-		defer if output != nil {delete(output, context.allocator)}
-		if !rendered {
-			os.write_string(os.stderr, "thor: cannot render findings\n")
-			return EXIT_FAILURE
-		}
-		if len(output) > 0 {os.write(os.stderr, output)}
+	defer if output != nil {delete(output, context.allocator)}
+	if !rendered {
+		os.write_string(os.stderr, "thor: cannot render findings\n")
 		return EXIT_FAILURE
 	}
-	if graph.root_files != 1 || graph.root_imports != 0 {
-		os.write_string(os.stderr, "thor: check pipeline failed\n")
-		return EXIT_FAILURE
-	}
-	for i in 0..<graph.file_count {
-		item := &graph.files[i]
-		if item.package_index != 0 || item.unit.excluded {continue}
-		check_retained(&item.unit, SOURCE_SUFFIX)
-		if item.unit.tool_failure != "" {
-			os.write_string(os.stderr, "thor: check pipeline failed\n")
-			return EXIT_FAILURE
-		}
-		output: []u8
-		rendered := false
-		if parsed.json_errors {
-			output, rendered = encode_json_errors(&item.unit, context.allocator)
-		} else {
-			output, rendered = render_findings(&item.unit, context.allocator)
-		}
-		defer if output != nil {delete(output, context.allocator)}
-		if !rendered {
-			os.write_string(os.stderr, "thor: cannot render findings\n")
-			return EXIT_FAILURE
-		}
-		if len(output) > 0 {os.write(os.stderr, output)}
-		return exit_for(&item.unit)
-	}
-	os.write_string(os.stderr, "thor: check pipeline failed\n")
-	return EXIT_FAILURE
+	if len(output) > 0 {os.write(os.stderr, output)}
+	if result.has_errors || !result.complete {return EXIT_FAILURE}
+	return EXIT_CLEAN
 }

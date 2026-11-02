@@ -2,46 +2,18 @@ package thor
 
 import "core:mem"
 
+import "../diagnostic"
+import "../driver"
 import "../source"
 
 @(private="package", require_results)
-graph_finding_before :: proc(left, right: Graph_Finding) -> (bool, bool) {
-	if left.snapshot == nil || right.snapshot == nil {
-		return left.snapshot == nil && right.snapshot != nil, true
-	}
-	a, a_error := source.locate(left.snapshot, left.message.primary.start)
-	b, b_error := source.locate(right.snapshot, right.message.primary.start)
-	av, av_error := source.view(left.snapshot)
-	bv, bv_error := source.view(right.snapshot)
-	if a_error != .None || b_error != .None || av_error != .None || bv_error != .None {return false, false}
-	if left.message.primary.start != right.message.primary.start {
-		return left.message.primary.start < right.message.primary.start, true
-	}
-	if a.line != b.line {return a.line < b.line, true}
-	if a.column != b.column {return a.column < b.column, true}
-	return av.name < bv.name, true
-}
-
-@(private="package", require_results)
-graph_sort_findings :: proc(graph: ^Package_Graph) -> bool {
-	for i in 1..<graph.finding_count {
-		for j := i; j > 0; j -= 1 {
-			before, valid := graph_finding_before(graph.findings[j], graph.findings[j - 1])
-			if !valid {return false}
-			if !before {break}
-			graph.findings[j], graph.findings[j - 1] = graph.findings[j - 1], graph.findings[j]
-		}
-	}
-	return true
-}
-
-@(private="package", require_results)
-graph_json :: proc(graph: ^Package_Graph, allocator: mem.Allocator) -> ([]u8, bool) {
+graph_json :: proc(findings: []driver.Package_Finding, allocator: mem.Allocator) -> ([]u8, bool) {
+	if len(findings) == 0 {return nil, true}
 	buffer := Json_Buffer{allocator = allocator}
 	json_write(&buffer, "{\n\t\"error_count\": ")
-	json_number(&buffer, u64(graph.finding_count))
+	json_number(&buffer, u64(len(findings)))
 	json_write(&buffer, ",\n\t\"errors\": [\n")
-	for finding, i in graph.findings[:graph.finding_count] {
+	for finding, i in findings {
 		if i > 0 {json_write(&buffer, ",\n")}
 		if finding.snapshot == nil {
 			json_write(&buffer, "\t\t{\n\t\t\t\"type\": \"error\",\n\t\t\t\"pos\": null,\n\t\t\t\"msgs\": [\n\t\t\t\t")
@@ -60,9 +32,9 @@ graph_json :: proc(graph: ^Package_Graph, allocator: mem.Allocator) -> ([]u8, bo
 }
 
 @(private="package", require_results)
-graph_text_output :: proc(graph: ^Package_Graph, allocator: mem.Allocator) -> ([]u8, bool) {
+graph_text_output :: proc(findings: []driver.Package_Finding, allocator: mem.Allocator) -> ([]u8, bool) {
 	buffer := Json_Buffer{allocator = allocator}
-	for finding in graph.findings[:graph.finding_count] {
+	for finding in findings {
 		if finding.snapshot == nil {
 			json_write(&buffer, finding.message.message)
 			json_write(&buffer, " \n")
@@ -109,4 +81,28 @@ graph_text_output :: proc(graph: ^Package_Graph, allocator: mem.Allocator) -> ([
 		return nil, false
 	}
 	return buffer.data[:buffer.length], true
+}
+
+@(private="package", require_results)
+package_semantic_output :: proc(findings: []driver.Package_Finding, allocator: mem.Allocator) -> ([]u8, bool) {
+	need := 0
+	for finding in findings {
+		snapshots := [1]source.Snapshot{finding.snapshot}
+		size, err := diagnostic.measure_text(finding.message, snapshots[:])
+		if err != .None {return nil, false}
+		need += size
+	}
+	output := make([]u8, need, allocator)
+	if need > 0 && output == nil {return nil, false}
+	at := 0
+	for finding in findings {
+		snapshots := [1]source.Snapshot{finding.snapshot}
+		written, err := diagnostic.render_text(finding.message, snapshots[:], output[at:])
+		if err != .None {
+			delete(output, allocator)
+			return nil, false
+		}
+		at += written
+	}
+	return output, true
 }

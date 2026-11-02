@@ -1,11 +1,11 @@
-package thor
+package driver
 
 import "../source"
 import "core:testing"
 
 @(test)
 package_inspection_retains_names_and_imports :: proc(t: ^testing.T) {
-	bundle := check_text("pkg/main.odin", "package main\nimport f \"./sub\"\nmain :: proc() {}\n", context.allocator, inspect_package = true, file_id = 7)
+	bundle := check_text("pkg/main.odin", "package main\nimport f \"./sub\"\nmain :: proc() {}\n", context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 7)
 	defer check_free(&bundle)
 	testing.expect_value(t, bundle.tool_failure, "")
 	testing.expect(t, !bundle.excluded)
@@ -20,7 +20,7 @@ package_inspection_retains_names_and_imports :: proc(t: ^testing.T) {
 
 @(test)
 package_inspection_excludes_ignore_before_discharge :: proc(t: ^testing.T) {
-	bundle := check_text("pkg/ignored.odin", "#+ignore\npackage main\nbad :: )\n", context.allocator, inspect_package = true)
+	bundle := check_text("pkg/ignored.odin", "#+ignore\npackage main\nbad :: )\n", context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true)
 	defer check_free(&bundle)
 	testing.expect_value(t, bundle.tool_failure, "")
 	testing.expect(t, bundle.excluded)
@@ -30,13 +30,14 @@ package_inspection_excludes_ignore_before_discharge :: proc(t: ^testing.T) {
 @(test)
 retained_single_file_checks_without_reparsing :: proc(t: ^testing.T) {
 	text := "package main\nmain :: proc() { #assert(false) }\n"
-	legacy := check_text("pkg/main.odin", text, context.allocator, ".odin")
+	legacy := check_text("pkg/main.odin", text, context.allocator, Build_Config{"windows", "amd64"}, ".odin")
 	defer check_free(&legacy)
-	retained := check_text("pkg/main.odin", text, context.allocator, inspect_package = true, keep_parsed = true)
+	retained := check_text("pkg/main.odin", text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, keep_parsed = true)
 	defer check_free(&retained)
-	check_retained(&retained, ".odin")
+	check_retained(&retained, ".odin", Build_Config{"windows", "amd64"})
 	testing.expect_value(t, retained.tool_failure, legacy.tool_failure)
-	testing.expect_value(t, exit_for(&retained), exit_for(&legacy))
+	testing.expect_value(t, retained.has_errors, legacy.has_errors)
+	testing.expect_value(t, retained.complete, legacy.complete)
 	testing.expect_value(t, retained.finding_count, legacy.finding_count)
 	if retained.finding_count > 0 && legacy.finding_count > 0 {
 		testing.expect_value(t, retained.messages[0].message, legacy.messages[0].message)

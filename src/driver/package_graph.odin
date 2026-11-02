@@ -1,9 +1,8 @@
-package thor
+package driver
 
 import "core:mem"
 
 import "../diagnostic"
-import "../driver"
 import "../platform"
 import "../source"
 
@@ -30,8 +29,7 @@ Graph_Link :: struct {
 	import_index: int,
 }
 
-@(private="package")
-Graph_Finding :: struct {
+Package_Finding :: struct {
 	message: diagnostic.Message,
 	snapshot: source.Snapshot,
 }
@@ -48,9 +46,9 @@ Package_Graph :: struct {
 	file_count: int,
 	links: []Graph_Link,
 	link_count: int,
-	findings: []Graph_Finding,
+	findings: []Package_Finding,
 	finding_count: int,
-	collections: []driver.Search_Collection,
+	collections: []Search_Collection,
 	collection_spellings: []string,
 	collection_count: int,
 	root_files: int,
@@ -68,8 +66,8 @@ graph_create :: proc(fs: platform.File_System, allocator: mem.Allocator) -> Pack
 	graph.packages = make([]Graph_Package, 4096, allocator)
 	graph.files = make([]Graph_File, 8192, allocator)
 	graph.links = make([]Graph_Link, 16384, allocator)
-	graph.findings = make([]Graph_Finding, MAX_FINDINGS, allocator)
-	graph.collections = make([]driver.Search_Collection, 256, allocator)
+	graph.findings = make([]Package_Finding, MAX_FINDINGS, allocator)
+	graph.collections = make([]Search_Collection, 256, allocator)
 	graph.collection_spellings = make([]string, 256, allocator)
 	graph.notes[0] = "\tSuggestion: Is this a single-file package? If so, try compiling using the `-file` flag."
 	if graph.pool == nil || graph.packages == nil || graph.files == nil || graph.links == nil || graph.findings == nil || graph.collections == nil || graph.collection_spellings == nil {
@@ -132,7 +130,7 @@ graph_add_finding :: proc(graph: ^Package_Graph, message: diagnostic.Message, sn
 		graph.tool_failure = true
 		return
 	}
-	graph.findings[graph.finding_count] = Graph_Finding{message, snapshot}
+	graph.findings[graph.finding_count] = Package_Finding{message, snapshot}
 	graph.finding_count += 1
 }
 
@@ -174,7 +172,7 @@ graph_add_collection :: proc(graph: ^Package_Graph, name, path, spelling: string
 		return
 	}
 	index := graph.collection_count
-	graph.collections[index] = driver.Search_Collection{name, canonical}
+	graph.collections[index] = Search_Collection{name, canonical}
 	graph.collection_spellings[index] = canonical if spelling == "" else spelling
 	graph.collection_count += 1
 }
@@ -241,11 +239,11 @@ graph_resolve_file :: proc(graph: ^Package_Graph, package_index, file_index: int
 	for imp, import_index in unit.imports {
 		if graph.tool_failure {return}
 		if imp.path == "base:builtin" || imp.path == "base:intrinsics" {continue}
-		input := [1]driver.Package_Import{imp}
-		resolutions: [1]driver.Search_Resolution
+		input := [1]Package_Import{imp}
+		resolutions: [1]Search_Resolution
 		messages: [1]diagnostic.Message
 		pool: [16384]u8
-		result := driver.resolve_imports(input[:], 1, graph.packages[package_index].path, graph.collections[:graph.collection_count], resolutions[:], messages[:], pool[:])
+		result := resolve_imports(input[:], 1, graph.packages[package_index].path, graph.collections[:graph.collection_count], resolutions[:], messages[:], pool[:])
 		if result.capacity_exceeded {graph.tool_failure = true; return}
 		resolution := resolutions[0]
 		switch resolution.kind {
@@ -289,8 +287,8 @@ graph_has_suffix :: proc(name, suffix: string) -> bool {
 }
 
 @(private="package")
-graph_load :: proc(graph: ^Package_Graph, suffix: string) {
-	files := make([]driver.Discovery_File, 4096, graph.allocator)
+graph_load :: proc(graph: ^Package_Graph, suffix: string, config: Build_Config) {
+	files := make([]Discovery_File, 4096, graph.allocator)
 	identities := make([]u8, 2 << 20, graph.allocator)
 	contents := make([]u8, 16 << 20, graph.allocator)
 	entries := make([]platform.Directory_Entry, 8192, graph.allocator)
@@ -299,12 +297,10 @@ graph_load :: proc(graph: ^Package_Graph, suffix: string) {
 	if files == nil || identities == nil || contents == nil || entries == nil || names == nil || scratch == nil {
 		graph.tool_failure = true
 	} else {
-		os_word, arch_word := host_build_words()
-		config := driver.Build_Config{os_word, arch_word}
 		index := 0
 		for index < graph.package_count && !graph.tool_failure {
 			pkg := &graph.packages[index]
-			found := driver.discover_sources(graph.fs, pkg.path, suffix, files, identities, contents, entries, names, scratch, config, true)
+			found := discover_sources(graph.fs, pkg.path, suffix, files, identities, contents, entries, names, scratch, config, true)
 			if found.error != .None || found.truncated {
 				graph.tool_failure = true
 				break
@@ -336,7 +332,7 @@ graph_load :: proc(graph: ^Package_Graph, suffix: string) {
 				graph.file_count += 1
 				item := &graph.files[file_index]
 				item.package_index = index
-				item.unit = check_text(file.identity, string(file.bytes), graph.allocator, inspect_package = true, file_id = source.File_ID(file_index + 1), keep_parsed = index == 0 && graph.root_files == 0)
+				item.unit = check_text(file.identity, string(file.bytes), graph.allocator, config, inspect_package = true, file_id = source.File_ID(file_index + 1), keep_parsed = index == 0 && graph.root_files == 0)
 				unit := &item.unit
 				if unit.tool_failure != "" {graph.tool_failure = true; break}
 				if unit.package_name == "builtin" || unit.package_name == "intrinsics" || unit.package_name == "runtime" && index != graph.runtime_index {

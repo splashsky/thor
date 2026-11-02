@@ -1,12 +1,11 @@
-package thor
+package driver
 
-import "../driver"
 import "../diagnostic"
 import "../source"
 import "../syntax"
 
 @(private="package", require_results)
-inspect_file :: proc(bundle: ^Check_Bundle, file: driver.Package_File, messages: []diagnostic.Message) -> (int, bool) {
+inspect_file :: proc(bundle: ^Check_Bundle, file: Package_File, config: Build_Config, messages: []diagnostic.Message) -> (int, bool) {
 	view, view_error := source.view(file.snapshot)
 	if view_error != .None {return 0, false}
 	for node, i in file.nodes {
@@ -20,10 +19,9 @@ inspect_file :: proc(bundle: ^Check_Bundle, file: driver.Package_File, messages:
 			}
 		}
 	}
-	operating_system, architecture := host_build_words()
-	files := [1]driver.Package_File{file}
-	selections: [1]driver.File_Selection
-	selection := driver.select_package_files(files[:], driver.Build_Config{operating_system, architecture}, selections[:], messages)
+	files := [1]Package_File{file}
+	selections: [1]File_Selection
+	selection := select_package_files(files[:], config, selections[:], messages)
 	if selection.capacity_exceeded {return 0, false}
 	if !selections[0].selected && selection.diagnostics == 0 {
 		bundle.excluded = true
@@ -34,14 +32,14 @@ inspect_file :: proc(bundle: ^Check_Bundle, file: driver.Package_File, messages:
 		if node.kind == .Import_Declaration {import_count += 1}
 	}
 	if import_count > 0 {
-		bundle.imports = make([]driver.Package_Import, import_count, bundle.allocator)
+		bundle.imports = make([]Package_Import, import_count, bundle.allocator)
 		bundle.import_starts = make([]source.Span, import_count, bundle.allocator)
 		bundle.import_pool = make([]u8, len(view.text), bundle.allocator)
 		if bundle.imports == nil || bundle.import_starts == nil || bundle.import_pool == nil {
 			return 0, false
 		}
 	}
-	result := driver.inspect_package_file(file, bundle.imports, messages[selection.diagnostics:], bundle.import_pool)
+	result := inspect_package_file(file, bundle.imports, messages[selection.diagnostics:], bundle.import_pool)
 	if result.capacity_exceeded {return 0, false}
 	bundle.package_name = result.name
 	bundle.imports = bundle.imports[:result.imports]

@@ -4,6 +4,37 @@
 
 The caller owns all request strings/slices for the entire compilation call. The driver validates configuration, sequences stages, owns session cleanup, and aggregates ordered diagnostics. It injects platform and observation capabilities. Source errors, configuration failures, internal failures, and cancellation remain distinguishable. No behavior is delegated to the reference compiler. No stage may import this composition root.
 
+`compose_package` takes injected filesystem and environment capabilities, the
+input directory, configured source suffix and build root, explicit target words,
+collection flags, and an allocator. It discovers selected files, follows relative
+and collection imports including runtime, checks package names, discharges their
+front paths, and returns a `Package_Graph_Result`. Findings carry their source
+snapshot handles and are ordered by the sequential-reference parse comparator;
+source-free findings have nil snapshots. The result also records selected root
+file and import counts, total loaded package, file and resolved-import counts,
+whether its findings came from the single-file semantic path, completion/error
+state, and a distinct tool-failure state and optional message. A tool failure
+does not publish partial findings. Semantic checking runs only for the existing proven single-file,
+no-explicit-import path. Inputs and capabilities are borrowed for the call;
+findings, their message data and snapshots are read-only and live until
+`destroy_package_result`, which releases the opaque owner and zeros the result.
+Neither filesystem contents nor environment are retained by reference.
+Cancellation is between calls. Allocation, capacity, and platform failures
+fail closed rather than becoming source findings. The graph admits at most
+4096 packages, 8192 files, 16384 import links, 256 collections, 2048 findings,
+1 MiB per file, and an 8 MiB string pool. Per-package discovery admits 4096
+source files, 16 MiB of file contents, and 8192 directory entries. Results are
+deterministic for identical capabilities, input data, target, flags and metadata.
+
+`compose_source` checks one named source text using the same front and semantic
+composition with explicit target words. A nonempty suffix applies the existing
+single-file package proofs. Its `Source_Result` carries read-only findings,
+snapshot, completion and failure state; `destroy_source_result` releases the
+opaque owner and zeros the value. The input text is borrowed only for the call;
+source bytes and names are copied into the owned snapshot. Allocation failures
+are tool failures, cancellation is between calls, and results are deterministic
+for identical inputs.
+
 Expression composition retains lexer/normalizer findings, structural results,
 expression `region_count`, and literal value findings as separate obligations.
 File-declaration initializer regions with top-level commas are discharged
