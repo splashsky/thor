@@ -182,12 +182,6 @@ tag_split :: proc(body: string) -> (name, rest: string) {
 }
 
 @(private="package", require_results)
-tag_word_span :: proc(tag_span: source.Span, offset, length: int) -> source.Span {
-	start := tag_span.start + u64(offset)
-	return source.Span{tag_span.file, start, start + u64(length)}
-}
-
-@(private="package", require_results)
 tag_trim :: proc(text: string) -> string {
 	start := 0
 	for start < len(text) && (text[start] == ' ' || text[start] == '\t' || text[start] == '\r') {
@@ -203,8 +197,9 @@ tag_trim :: proc(text: string) -> string {
 // Evaluates comma-separated alternatives, each containing at most one
 // operating-system word and one architecture word.
 @(private="package")
-selection_eval_line :: proc(state: ^Selection_State, tag_span: source.Span, body_offset: int, line: string) -> bool {
+selection_eval_line :: proc(state: ^Selection_State, tag_span: source.Span, line: string) -> bool {
 	holds := false
+	point := source.Span{tag_span.file, tag_span.start, tag_span.start}
 	if tag_trim(line) == "" {return true}
 	i := 0
 	for i < len(line) {
@@ -213,7 +208,6 @@ selection_eval_line :: proc(state: ^Selection_State, tag_span: source.Span, body
 			j += 1
 		}
 		raw := line[i:j]
-		base := body_offset + i
 		i = j + 1
 		group_holds := true
 		os_seen, arch_seen := false, false
@@ -224,28 +218,26 @@ selection_eval_line :: proc(state: ^Selection_State, tag_span: source.Span, body
 			start := k
 			for k < len(raw) && raw[k] != ' ' && raw[k] != '\t' && raw[k] != '\r' {k += 1}
 			element := raw[start:k]
-			word_offset := base + start
 			negated := false
 			word := element
 			if word[0] == '!' {
 				negated = true
 				word = word[1:]
-				word_offset += 1
 				if word == "" {
-					selection_emit(state, tag_word_span(tag_span, base + start, len(element)), "PKG007", "Expected a build platform after '!'.", "Write the platform name directly after '!'.")
-					return false
+					selection_emit(state, point, "PKG007", "Syntax Error: Expected a build platform after '!'", "")
+					return holds || group_holds
 				}
 			}
 			if !build_word_known(state.config, word) {
-				selection_emit(state, tag_word_span(tag_span, word_offset, len(word)), "PKG006", "Invalid build tag platform.", "Use a target operating system, architecture, 'freestanding', or 'ignore'.")
-				return false
+				selection_emit_parts(state, point, "PKG006", []string{"Syntax Error: Invalid build tag platform: ", word})
+				return holds || group_holds
 			}
 			if word == "ignore" {group_holds = false; continue}
 			if word == "bedrock" {group_holds = negated; continue}
 			kind := filename_target_kind(word)
 			if kind == 1 && os_seen || kind == 2 && arch_seen {
-				selection_emit(state, tag_word_span(tag_span, word_offset, len(word)), "PKG007", "Build tag words must be separated by commas.", "Join alternatives with ',' instead of spaces.")
-				return false
+				selection_emit_parts(state, point, "PKG007", []string{"Syntax Error: Invalid build tag: Missing ',' before '", word, "'. Format: '#+build linux, windows amd64, darwin'"})
+				return holds || group_holds
 			}
 			if kind == 1 {os_seen = true}
 			if kind == 2 {arch_seen = true}
@@ -292,15 +284,18 @@ selection_eval_file :: proc(state: ^Selection_State, file: Package_File, index: 
 			continue
 		}
 		name, rest := tag_split(body)
-		name_offset := len(text) - len(body)
 		if name != "build" {
 			point := source.Span{span.file, span.start, span.start}
-			selection_emit_parts(state, point, "PKG008", []string{"Syntax Error: Unknown tag '", body, "'"})
+			if tag_has_prefix(body, "build") {
+				selection_emit(state, point, "PKG007", "Syntax Error: Expected a space after #+build", "")
+			} else {
+				selection_emit_parts(state, point, "PKG008", []string{"Syntax Error: Unknown tag '", body, "'"})
+			}
 			continue
 		}
 		line_index := selection.build_lines
 		selection.build_lines += 1
-		if !selection_eval_line(state, span, name_offset + len(name) + 1, rest) {
+		if !selection_eval_line(state, span, rest) {
 			selection.selected = false
 			if selection.failed_line < 0 {
 				selection.failed_line = line_index

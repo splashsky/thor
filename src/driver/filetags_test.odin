@@ -136,9 +136,10 @@ unknown_build_words_and_malformed_lines_fail :: proc(t: ^testing.T) {
 		}
 		selections: [1]File_Selection
 		messages: [8]diagnostic.Message
-		result := select_package_files(c.files[:c.count], Build_Config{"windows", "amd64"}, selections[:], messages[:])
+		text_pool: [1024]u8
+		result := select_package_files(c.files[:c.count], Build_Config{"windows", "amd64"}, selections[:], messages[:], text_pool[:])
 		testing.expect(t, result.has_errors, example.text)
-		testing.expect(t, !selections[0].selected, example.text)
+		testing.expect(t, selections[0].selected, example.text)
 		testing.expect_value(t, package_first_code(messages[:], result.diagnostics), example.code)
 		package_destroy_case(&c)
 	}

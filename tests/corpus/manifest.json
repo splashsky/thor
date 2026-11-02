@@ -1,6 +1,28 @@
 {
   "cases": [
     {
+      "id": "review_invalid_build_tag",
+      "category": "package_loading",
+      "path": "cases/review_invalid_build_tag",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Syntax Error: Invalid build tag platform: bogus",
+      "diagnostic_position": {"offset": 0, "line": 1, "column": 1},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "review_build_tag_missing_comma",
+      "category": "package_loading",
+      "path": "cases/review_build_tag_missing_comma",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Syntax Error: Invalid build tag: Missing ',' before 'linux'.",
+      "diagnostic_position": {"offset": 0, "line": 1, "column": 1},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "review_test_tag",
       "category": "package_loading",
       "path": "cases/review_test_tag",
