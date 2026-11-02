@@ -18,6 +18,10 @@ When parse-phase output depends on the reference's parallel scheduling, the
 compatibility oracle is its sequential `-thread-count:1` output. Corpus cases
 whose parallel output varies pin that flag explicitly.
 
+A reference crash or assertion is not an oracle or a valid corpus rejection;
+fuzz evidence records it separately, and the candidate must exit normally with
+diagnostics rather than crash.
+
 ## Corpus protocol
 
 `tests/corpus/manifest.json` contains explicit IDs, categories, package paths,
