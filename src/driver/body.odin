@@ -3600,12 +3600,15 @@ body_check_local :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax
 			if !text_ok {return}
 			if rendered, rendered_ok := default_expression_spelling(state, active, name_kids[i], walker.scratch); rendered_ok {spelling = rendered}
 			prefix := "A variable declaration must be an identifier, got '"
-			buffer: [4096]u8
-			if len(prefix) + len(spelling) + 1 > len(buffer) {state.error = .Capacity; return}
-			at := copy(buffer[:], prefix)
+			if len(spelling) > max(int) - len(prefix) - 1 {state.error = .Capacity; return}
+			buffer := make([]u8, len(prefix) + len(spelling) + 1, state.allocator)
+			if buffer == nil {state.error = .Capacity; return}
+			at := copy(buffer, prefix)
 			at += copy(buffer[at:], spelling)
 			at += copy(buffer[at:], "'")
-			if !check_report(state, name_node.span, "SEM025", string(buffer[:at])) {return}
+			reported := check_report(state, name_node.span, "SEM025", string(buffer[:at]))
+			delete(buffer, state.allocator)
+			if !reported {return}
 			walker.reported = true
 			continue
 		}
