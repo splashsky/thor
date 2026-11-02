@@ -99,7 +99,58 @@ statement_complete :: proc(data: ^Expression_Data, frame: ^Expression_Frame, nod
 	} else if data.recovery_separator_end == data.position && data.position > 0 {
 		data.recovery_separator_end = 0
 	} else if !statement_end(kind) {
-		expression_message(data, "PAR048", "The statement needs a separator before the next tokens.", "Start the next statement on a new line or add ';'.")
+		prefix :: "Syntax Error: Expected ';', got "
+		message := ""
+		#partial switch kind {
+		case .Identifier: message = prefix + "identifier"
+		case .Integer: message = prefix + "integer"
+		case .Float: message = prefix + "float"
+		case .Imaginary: message = prefix + "imaginary"
+		case .Rune: message = prefix + "rune"
+		case .String, .Raw_String, .Multiline_String, .Multiline_Raw_String: message = prefix + "string"
+		case .Kw_Import: message = prefix + "import"
+		case .Kw_Foreign: message = prefix + "foreign"
+		case .Kw_Package: message = prefix + "package"
+		case .Kw_Typeid: message = prefix + "typeid"
+		case .Kw_Where: message = prefix + "where"
+		case .Kw_Else: message = prefix + "else"
+		case .Kw_For: message = prefix + "for"
+		case .Kw_Switch: message = prefix + "switch"
+		case .Kw_Do: message = prefix + "do"
+		case .Kw_Case: message = prefix + "case"
+		case .Kw_Break: message = prefix + "break"
+		case .Kw_Continue: message = prefix + "continue"
+		case .Kw_Fallthrough: message = prefix + "fallthrough"
+		case .Kw_Defer: message = prefix + "defer"
+		case .Kw_Return: message = prefix + "return"
+		case .Kw_Proc: message = prefix + "proc"
+		case .Kw_Struct: message = prefix + "struct"
+		case .Kw_Union: message = prefix + "union"
+		case .Kw_Enum: message = prefix + "enum"
+		case .Kw_Map: message = prefix + "map"
+		case .Kw_Dynamic: message = prefix + "dynamic"
+		case .Kw_Cast: message = prefix + "cast"
+		case .Kw_Distinct: message = prefix + "distinct"
+		case .Kw_Using: message = prefix + "using"
+		case .Kw_Context: message = prefix + "context"
+		case .Kw_Asm: message = prefix + "asm"
+		case .Assign: message = prefix + "="
+		case .Hash: message = prefix + "#"
+		case .At: message = prefix + "@"
+		case .Dollar: message = prefix + "$"
+		case .Add_Assign: message = prefix + "+="
+		case .Undefined: message = prefix + "---"
+		case .Close_Bracket: message = prefix + "]"
+		case .Open_Brace: message = prefix + "{"
+		case .Colon: message = prefix + ":"
+		}
+		if message == "" || data.position == 0 {
+			expression_message(data, "PAR048", "The statement needs a separator before the next tokens.", "Start the next statement on a new line or add ';'.")
+		} else {
+			expression_message(data, "PAR048", message, "Start the next statement on a new line or add ';'.")
+			span := data.tokens[data.position - 1].span
+			data.messages[data.result.diagnostic_count - 1].primary = source.Span{span.file, span.end, span.end}
+		}
 	}
 	expression_finish(data, node)
 }

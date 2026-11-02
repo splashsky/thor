@@ -1325,6 +1325,10 @@ before a semicolon or closing brace; declaration and assignment lists require an
 operand after every comma. Newlines after 'return' end the statement. Grouped,
 call, subscript, and composite expressions retain their own newline/range policy;
 body context does not override it. Type annotations use type-context grammar.
+For missing statement separators before the recognized literal, name, keyword,
+and punctuation categories, `PAR048` uses the reference token-kind wording and a
+zero-width point at the preceding token's end. It leaves the next token available
+for statement recovery.
 
 Findings `PAR045` through `PAR054` identify opening/closing body braces, missing
 declaration type/value, statement separators, extra expression lists, declaration

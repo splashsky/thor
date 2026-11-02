@@ -5,6 +5,32 @@ import "../diagnostic"
 import "core:testing"
 
 @(test)
+statement_missing_separator_reports_previous_end_and_token_kind :: proc(t: ^testing.T) {
+	cases := [?]struct {text, message: string}{
+		{"{a:=1 b:=2}", "Syntax Error: Expected ';', got identifier"},
+		{"{a:=1 2}", "Syntax Error: Expected ';', got integer"},
+		{"{a:=1 2.3}", "Syntax Error: Expected ';', got float"},
+		{"{a:=1 2i}", "Syntax Error: Expected ';', got imaginary"},
+		{"{a:=1 'a'}", "Syntax Error: Expected ';', got rune"},
+		{"{a:=1 \"a\"}", "Syntax Error: Expected ';', got string"},
+		{"{a:=1 return}", "Syntax Error: Expected ';', got return"},
+		{"{a:=1 {}}", "Syntax Error: Expected ';', got {"},
+	}
+	for item in cases {
+		f: Expression_Fixture
+		if make_expression(t, item.text, &f, body_context = true) {
+			testing.expect(t, f.result.has_errors)
+			if testing.expect(t, f.result.diagnostic_count > 0) {
+				testing.expect_value(t, f.messages[0].message, item.message)
+				testing.expect_value(t, f.messages[0].primary.start, u64(5))
+				testing.expect_value(t, f.messages[0].primary.end, u64(5))
+			}
+		}
+		destroy_expression_fixture(&f)
+	}
+}
+
+@(test)
 recovered_group_separator_ends_its_statement :: proc(t: ^testing.T) {
 	f: Expression_Fixture
 	defer destroy_expression_fixture(&f)

@@ -79,6 +79,18 @@ successful reference check. Of the 24 mismatches whose first finding
 concerned tokens before a later package clause, all 24 match after header
 recovery; `build/m2b-2/fuzz-header-results.json` retains their rerun evidence.
 
+An additional 1000-variation run from one accepted source, seed `2026110210`,
+has 45 reference-accepted inputs; all 45 also succeed on
+`build/m2b-5/thor.exe`, with no candidate-only parse findings on those inputs.
+It recorded 715 syntax mismatches, 121 candidate tool failures, four
+candidate-only parse findings on reference-rejected inputs, and no abnormal
+reference exits. Raw records are in `build/m2-fuzz/seed-2026110210`.
+After statement-separator recovery, 43 of 375 cases with reference separator
+findings now match exactly, with no regressions in that selected subset
+(`build/m2b-7/semicolon-rerun.json`). A 2161-case corpus comparison passed
+1531, with no regressions and four improvements against
+`20261102T225906Z-57ff560f`, plus the two new separator regressions.
+
 File attributes on named declarations and imports now reuse the complete
 file grammar, including chained groups and attributes in file-level `when`
 blocks and `do` branches. Their parsed values remain available through
@@ -113,6 +125,12 @@ The 336-directory syntax sweep with `build/m2b-4/thor.exe` records 2 passes,
 one `base/builtin` syntax mismatch, and 333 candidate pipeline failures in
 `build/m2b-4/sweep.json`. The earlier 335/336 figure counted pipeline failures
 as passes and is not evidence that those packages were successfully checked.
+
+A trial removing the second file-tree copy did not demonstrate a timing win:
+the three-run medians for `examples/all`, `examples/demo`, and `core/fmt` were
+7.563/2.188/2.015 s before and 8.000/2.344/2.031 s after. Both versions
+reported pipeline failure in all runs. The trial was discarded; raw evidence
+is in `build/m2b-6/timings-comparison.json`.
 
 The differential harness records the reference and candidate binaries, inputs,
 raw outputs, and independent expectations. Run it against a freshly built,
