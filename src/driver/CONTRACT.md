@@ -10,7 +10,11 @@ collection flags, and an allocator. It discovers selected files, follows relativ
 and collection imports including runtime, checks package names, discharges their
 front paths, and returns a `Package_Graph_Result`. Findings carry their source
 snapshot handles and are ordered by the sequential-reference parse comparator;
-source-free findings have nil snapshots. The result also records selected root
+findings at the same source position retain their first message and merge
+distinct notes. A parser `PAR025` finding with message `Syntax Error: Expected
+a type` uses its token span to construct the reference spelling in the graph's
+owned string pool and publishes a zero-width location. Source-free findings
+have nil snapshots. The result also records selected root
 file and import counts, total loaded package, file and resolved-import counts,
 whether its findings came from the single-file semantic path, completion/error
 state, and a distinct tool-failure state and optional message. A tool failure
@@ -22,6 +26,7 @@ Neither filesystem contents nor environment are retained by reference.
 Cancellation is between calls. Allocation, capacity, and platform failures
 fail closed rather than becoming source findings. The graph admits at most
 4096 packages, 8192 files, 16384 import links, 256 collections, 2048 findings,
+8192 retained merged-note slots,
 1 MiB per file, and an 8 MiB string pool. Per-package discovery admits 4096
 source files, 16 MiB of file contents, and 8192 directory entries. Results are
 deterministic for identical capabilities, input data, target, flags and metadata.

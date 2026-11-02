@@ -313,8 +313,9 @@ expression_parse :: proc(data: ^Expression_Data, snapshot: source.Snapshot) {
 			if expression_checking_operand(data, frame, kind, snapshot) {continue}
 			if expression_control_directive_operand(data, frame, kind, snapshot) {continue}
 		if expression_call_policy_operand(data, frame, kind, snapshot) {continue}
-			if frame.type_context && ((expression_unary(kind) && kind != .Multiply) || kind == .Dot) {
-				expression_message(data, "PAR025", "A type is needed here.", "Write a type name or a type constructor.")
+			if frame.type_context && (((expression_unary(kind) && kind != .Multiply) || kind == .Dot) || kind == .Open_Brace) {
+				expression_message(data, "PAR025", "Syntax Error: Expected a type", "Write a type name or a type constructor.")
+				if kind != .Open_Brace && data.position < data.end {data.position += 1}
 				expression_finish(data, 0)
 				continue
 			}

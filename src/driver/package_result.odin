@@ -44,6 +44,37 @@ package_sort_findings :: proc(graph: ^Package_Graph) -> bool {
 			graph.findings[j], graph.findings[j - 1] = graph.findings[j - 1], graph.findings[j]
 		}
 	}
+	write := 0
+	for i in 0..<graph.finding_count {
+		finding := graph.findings[i]
+		if write > 0 && graph.findings[write - 1].snapshot == finding.snapshot && graph.findings[write - 1].message.primary.start == finding.message.primary.start {
+			previous := &graph.findings[write - 1].message
+			if len(finding.message.notes) > 0 {
+				start := graph.merged_note_count
+				for note in previous.notes {
+					if graph.merged_note_count == len(graph.merged_notes) {return false}
+					graph.merged_notes[graph.merged_note_count] = note
+					graph.merged_note_count += 1
+				}
+				for note in finding.message.notes {
+					duplicate := false
+					for old in graph.merged_notes[start:graph.merged_note_count] {
+						if old == note {duplicate = true; break}
+					}
+					if !duplicate {
+						if graph.merged_note_count == len(graph.merged_notes) {return false}
+						graph.merged_notes[graph.merged_note_count] = note
+						graph.merged_note_count += 1
+					}
+				}
+				previous.notes = graph.merged_notes[start:graph.merged_note_count]
+			}
+			continue
+		}
+		graph.findings[write] = finding
+		write += 1
+	}
+	graph.finding_count = write
 	return true
 }
 

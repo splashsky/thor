@@ -157,6 +157,24 @@ signature_recovery_preserves_storage_and_reports_specific_constraints :: proc(t:
 }
 
 @(test)
+invalid_signature_type_keeps_the_offending_token_span :: proc(t: ^testing.T) {
+	for example in ([?]string{"proc(p: {", "proc(p: +) {}"}) {
+		f: Expression_Fixture
+		if make_expression(t, example, &f) {
+			testing.expect(t, f.result.has_errors)
+			if testing.expect(t, f.result.diagnostic_count > 0) {
+				message := f.messages[0]
+				testing.expect_value(t, message.code, "PAR025")
+				testing.expect_value(t, message.message, "Syntax Error: Expected a type")
+				testing.expect_value(t, message.primary.start, u64(8))
+				testing.expect_value(t, message.primary.end, u64(9))
+			}
+		}
+		destroy_expression_fixture(&f)
+	}
+}
+
+@(test)
 procedure_bodies_are_counted_regions_with_separate_signature_structure :: proc(t: ^testing.T) {
 	f: Expression_Fixture
 	defer destroy_expression_fixture(&f)

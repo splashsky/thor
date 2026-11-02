@@ -99,4 +99,30 @@ package_composition_keeps_import_findings_and_snapshot :: proc(t: ^testing.T) {
 		testing.expect_value(t, err, source.Error.None)
 		testing.expect_value(t, view.name, "/broken/main.odin")
 	}
+
+	@(test)
+	package_findings_merge_equal_positions_without_losing_notes :: proc(t: ^testing.T) {
+		first, first_error := source.create_snapshot(1, "a", "abc", context.allocator)
+		second, second_error := source.create_snapshot(2, "b", "abc", context.allocator)
+		if !testing.expect_value(t, first_error, source.Error.None) || !testing.expect_value(t, second_error, source.Error.None) {return}
+		defer source.destroy_snapshot(&first)
+		defer source.destroy_snapshot(&second)
+		graph := graph_create(graph_test_fs(), context.allocator)
+		defer graph_free(&graph)
+		notes1 := [?]string{"note one"}
+		notes2 := [?]string{"note one", "note two"}
+		graph_add_finding(&graph, {code = "A", severity = .Error, primary = {1, 1, 1}, message = "first", notes = notes1[:]}, first)
+		graph_add_finding(&graph, {code = "B", severity = .Error, primary = {2, 1, 1}, message = "other file"}, second)
+		graph_add_finding(&graph, {code = "C", severity = .Error, primary = {1, 1, 2}, message = "second", notes = notes2[:]}, first)
+		testing.expect(t, package_sort_findings(&graph))
+		if testing.expect_value(t, graph.finding_count, 2) {
+			testing.expect_value(t, graph.findings[0].message.message, "first")
+			testing.expect_value(t, graph.findings[1].message.message, "other file")
+			notes := graph.findings[0].message.notes
+			if testing.expect_value(t, len(notes), 2) {
+				testing.expect_value(t, notes[0], "note one")
+				testing.expect_value(t, notes[1], "note two")
+			}
+		}
+	}
 }

@@ -48,6 +48,8 @@ Package_Graph :: struct {
 	link_count: int,
 	findings: []Package_Finding,
 	finding_count: int,
+	merged_notes: []string,
+	merged_note_count: int,
 	collections: []Search_Collection,
 	collection_spellings: []string,
 	collection_count: int,
@@ -67,10 +69,11 @@ graph_create :: proc(fs: platform.File_System, allocator: mem.Allocator) -> Pack
 	graph.files = make([]Graph_File, 8192, allocator)
 	graph.links = make([]Graph_Link, 16384, allocator)
 	graph.findings = make([]Package_Finding, MAX_FINDINGS, allocator)
+	graph.merged_notes = make([]string, MAX_FINDINGS * 4, allocator)
 	graph.collections = make([]Search_Collection, 256, allocator)
 	graph.collection_spellings = make([]string, 256, allocator)
 	graph.notes[0] = "\tSuggestion: Is this a single-file package? If so, try compiling using the `-file` flag."
-	if graph.pool == nil || graph.packages == nil || graph.files == nil || graph.links == nil || graph.findings == nil || graph.collections == nil || graph.collection_spellings == nil {
+	if graph.pool == nil || graph.packages == nil || graph.files == nil || graph.links == nil || graph.findings == nil || graph.merged_notes == nil || graph.collections == nil || graph.collection_spellings == nil {
 		graph.tool_failure = true
 	}
 	return graph
@@ -84,6 +87,7 @@ graph_free :: proc(graph: ^Package_Graph) {
 	if graph.files != nil {delete(graph.files, graph.allocator)}
 	if graph.links != nil {delete(graph.links, graph.allocator)}
 	if graph.findings != nil {delete(graph.findings, graph.allocator)}
+	if graph.merged_notes != nil {delete(graph.merged_notes, graph.allocator)}
 	if graph.collections != nil {delete(graph.collections, graph.allocator)}
 	if graph.collection_spellings != nil {delete(graph.collection_spellings, graph.allocator)}
 	graph^ = {}
@@ -130,7 +134,18 @@ graph_add_finding :: proc(graph: ^Package_Graph, message: diagnostic.Message, sn
 		graph.tool_failure = true
 		return
 	}
-	graph.findings[graph.finding_count] = Package_Finding{message, snapshot}
+	finding := message
+	if finding.code == "PAR025" && finding.message == "Syntax Error: Expected a type" {
+		view, err := source.view(snapshot)
+		if err != .None || int(finding.primary.end) > len(view.text) || finding.primary.end < finding.primary.start {
+			graph.tool_failure = true
+			return
+		}
+		start := int(finding.primary.start)
+		finding.message = graph_text(graph, []string{finding.message, ", got '", view.text[start:finding.primary.end], "'"})
+		finding.primary.end = finding.primary.start
+	}
+	graph.findings[graph.finding_count] = Package_Finding{finding, snapshot}
 	graph.finding_count += 1
 }
 

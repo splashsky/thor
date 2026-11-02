@@ -96,6 +96,7 @@ procedure_list_complete :: proc(data: ^Expression_Data, frame: ^Expression_Frame
 		data.position += 1
 	} else {
 		expression_message(data, "PAR037", "The declaration list needs a closing ')'.", "Close the parameter or result list with ')'.")
+		if data.position < data.end && expression_peek(data) != .Kw_Case {data.position += 1}
 	}
 	list := expression_list_node(data, .Result_List if p.result_list else .Parameter_List, p.list_start, data.position, p.first)
 	if p.record_parameters {
@@ -116,7 +117,7 @@ procedure_list_complete :: proc(data: ^Expression_Data, frame: ^Expression_Frame
 @(private="package")
 procedure_parameter_append :: proc(data: ^Expression_Data, frame: ^Expression_Frame, value: int) {
 	p := &frame.procedure
-	if data.position == p.item_start && data.position < data.end {data.position += 1}
+	if data.position == p.item_start && data.position < data.end && expression_peek(data) != .Open_Brace {data.position += 1}
 	if p.name_count > 1 && value != 0 {
 		expression_message(data, "PAR039", "A default value must belong to a single parameter or result.", "Give each name its own declaration and default value.", p.item_start)
 	}
@@ -304,7 +305,7 @@ expression_procedure_phase :: proc(data: ^Expression_Data, frame: ^Expression_Fr
 	case .Procedure_Group_Next, .Procedure_Group_Entry:
 		return expression_procedure_group_phase(data, frame, kind)
 	case .Procedure_Next:
-		if kind == .Close_Paren || kind == .EOF || kind == .Close_Bracket || kind == .Close_Brace || kind == .Open_Brace || kind == .Arrow || kind == .Kw_Case {
+		if kind == .Close_Paren || kind == .EOF || kind == .Close_Bracket || kind == .Close_Brace || kind == .Arrow || kind == .Kw_Case {
 			procedure_list_complete(data, frame)
 		} else if kind == .Comma || kind == .Semicolon || kind == .Colon || kind == .Kw_Else {
 			expression_message(data, "PAR025", "A parameter or result declaration is needed here.", "Write a type or named declaration between separators.")

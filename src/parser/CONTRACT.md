@@ -375,6 +375,12 @@ validation. An API failure never becomes a source diagnostic.
 `diagnostic_count` includes warnings as well as errors. Warnings require output
 capacity and publication even when `has_errors` is false; prior errors remain set.
 Warning promotion and presentation are explicit driver policy, never grammar mode.
+For an unexpected opening body delimiter or unary operator where a type is
+required, `PAR025` has the message `Syntax Error: Expected a type` and the
+primary span covers the unexpected token. A body delimiter remains available
+to the enclosing production; other such invalid tokens are consumed. The
+enclosing signature's closing-delimiter recovery consumes its unexpected token
+except when retaining a case boundary for the enclosing statement.
 
 Measurement mutates only scratch, retaining no borrowed token/source pointers after
 the call. Publication measures and checks all capacities before writing; short

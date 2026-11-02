@@ -190,6 +190,28 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "m1_signature_missing_named_type",
+      "category": "package_loading",
+      "path": "cases/m1_signature_missing_named_type",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors", "-thread-count:1"],
+      "diagnostic_contains": "Syntax Error: Expected a type, got '{'",
+      "diagnostic_position": {"offset": 28, "line": 2, "column": 16},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m1_signature_invalid_type_operator",
+      "category": "package_loading",
+      "path": "cases/m1_signature_invalid_type_operator",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors", "-thread-count:1"],
+      "diagnostic_contains": "Syntax Error: Expected a type, got '+'",
+      "diagnostic_position": {"offset": 28, "line": 2, "column": 16},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m1_same_line_errors",
       "category": "package_loading",
       "path": "cases/m1_same_line_errors",
