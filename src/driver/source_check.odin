@@ -163,10 +163,22 @@ check_text :: proc(name, text: string, allocator: mem.Allocator, config: Build_C
 	defer if !transferred {parser.destroy_expression_workspace(&workspace)}
 	discharge_base := base
 	outline_start := base
-	outlined, outline_error := parser.outline(snapshot, input[:normalized.token_count], scratch, lexical.has_errors || normalized.has_errors, nodes, messages[base:])
-	if outline_error != .None {
-		bundle.tool_failure = "outline"
-		return bundle
+	outlined: parser.Outline_Result
+	file_parsed := false
+	if (!inspect_package || keep_parsed) && !lexical.has_errors && !normalized.has_errors {
+		file, file_error := parser.parse_file(snapshot, input[:normalized.token_count], workspace, false, nodes, messages[base:])
+		if file_error == .None && file.complete && !file.has_errors && file.diagnostic_count == 0 {
+			outlined = parser.Outline_Result{file.node_count, 0, false}
+			file_parsed = true
+		}
+	}
+	if !file_parsed {
+		outline_error: parser.Outline_Error
+		outlined, outline_error = parser.outline(snapshot, input[:normalized.token_count], scratch, lexical.has_errors || normalized.has_errors, nodes, messages[base:])
+		if outline_error != .None {
+			bundle.tool_failure = "outline"
+			return bundle
+		}
 	}
 	discharge_base += outlined.diagnostic_count
 	if discharge_base > len(messages) {
@@ -238,7 +250,12 @@ check_text :: proc(name, text: string, allocator: mem.Allocator, config: Build_C
 		}
 	}
 	defer if !transferred && parsed != nil {destroy_parsed_unit(&parsed)}
-	result := discharge_unit(snapshot, input[:normalized.token_count], raw[:lexical.token_count], nodes[:outlined.node_count], outlined, lexical.has_errors || normalized.has_errors, workspace, nodes, messages[discharge_base:], outcomes, stack, digits, literals, parsed)
+	result: Unit_Result
+	if file_parsed {
+		result = unit_file(snapshot, input[:normalized.token_count], raw[:lexical.token_count], nodes[:outlined.node_count], messages[discharge_base:], digits, literals, parsed)
+	} else {
+		result = discharge_unit(snapshot, input[:normalized.token_count], raw[:lexical.token_count], nodes[:outlined.node_count], outlined, lexical.has_errors || normalized.has_errors, workspace, nodes, messages[discharge_base:], outcomes, stack, digits, literals, parsed)
+	}
 	if !result.api_ok || result.capacity_exceeded || result.diagnostics < outlined.diagnostic_count || result.diagnostics - outlined.diagnostic_count > len(messages) - discharge_base {
 		bundle.tool_failure = "discharge"
 		return bundle

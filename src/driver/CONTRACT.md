@@ -97,7 +97,13 @@ returns nil and false on invalid allocator or allocation failure.
 `destroy_parsed_unit` frees its retained nodes and zeros the handle; nil is safe.
 Pass a fresh owner to `discharge_unit` to retain clean expression, type and body
 regions and file-scope foreign bodies by entry and complete token range. A
-warning-free procedure-scope foreign body containing only direct declarations,
+complete, finding-free whole-file parse can instead populate the owner with its
+copied file nodes. The driver validates its literal leaves and checking borrows
+expression, type, and procedure-body subtrees from those nodes by artifact-local
+ID; unclaimed files and parses with findings keep the regional path. The file
+owner borrows the same snapshot and normalized token array under the lifetime
+and identity rules below. A literal finding prevents semantic authorization.
+A warning-free procedure-scope foreign body containing only direct declarations,
 attributes attached directly to such declarations, and empty statements is also
 retained with its placement context: those items have the same parse in both
 contexts. Checking borrows that body rather than reparsing it, while conditionals,

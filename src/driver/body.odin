@@ -1761,9 +1761,13 @@ check_proc_body_walk :: proc(state: ^Check_State, name: string, scope_parent: se
 	defer if buffer != nil {
 		delete(buffer, state.allocator)
 	}
-	if region_found && len(active) > BODY_NODES {
-		state.error = .Capacity
-		return true, .Skipped
+	if region_found {
+		end := int(body_root)
+		for end < len(active) && active[end].parent >= body_root {end += 1}
+		if end - int(body_root) + 3 > BODY_NODES {
+			state.error = .Capacity
+			return true, .Skipped
+		}
 	}
 	if !region_found {
 		buffer = make([]syntax.Node, BODY_NODES, state.allocator)

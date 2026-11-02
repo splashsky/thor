@@ -48,6 +48,8 @@ Clean expression, type, procedure-body and file-scope foreign-body regions can
 be retained during grammar discharge and reused during checking. Other regions and standalone checker calls
 still use parser entry points separately. This is a partial migration, not a
 complete single-parse frontend; the driver still contains semantic checking.
+Finding-free ordinary files can also use the retained file grammar tree directly
+for expression, type, and procedure-body checking; other files use the regional path.
 Warning-free procedure-local foreign blocks with only direct declarations and
 empty statements can also reuse the discharged body; other local foreign blocks
 still use the existing parse path.

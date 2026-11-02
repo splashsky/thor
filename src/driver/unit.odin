@@ -443,6 +443,21 @@ unit_record :: proc(state: ^Unit_State, pending: Unit_Pending, node_count, diagn
 	unit_literals(state, state.nodes, node_count)
 }
 
+@(private="package", require_results)
+unit_file :: proc(snapshot: source.Snapshot, tokens: []parser.Input_Token, raw: []lexer.Token, nodes: []syntax.Node, messages: []diagnostic.Message, digit_pool, text_pool: []u8, parsed: Parsed_Unit) -> Unit_Result {
+	if !parsed_unit_file(parsed, snapshot, tokens, nodes) {return {capacity_exceeded = true}}
+	state := Unit_State{
+		snapshot = snapshot, tokens = tokens, raw = raw, messages = messages,
+		digit_pool = digit_pool, text_pool = text_pool,
+	}
+	unit_literals(&state, nodes, len(nodes))
+	unit_sort_messages(messages[:state.message_count])
+	state.result.api_ok = true
+	state.result.complete = !state.stop
+	(^Parsed_Unit_Data)(parsed).ready = state.result.complete && !state.result.has_errors
+	return state.result
+}
+
 // Discharges every grammar region of one outlined file. The caller owns all
 // buffers: `nodes` and `messages` are reused scratch, `outcomes` records one
 // entry per discharged region, `stack` bounds nested obligations, and the

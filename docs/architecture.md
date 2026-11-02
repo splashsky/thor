@@ -35,7 +35,7 @@ not outlive their owners; no pointer into another stage's mutable storage crosse
 a boundary. No universal shared compiler context is assumed across components.
 
 Source snapshots and raw tokens preserve text and trivia. The parser normalizes
-tokens, outlines files, and parses regions; syntax stores node and token values.
+tokens and parses file or regional syntax; syntax stores node and token values.
 Grammar, literal decoding, and semantic validity are separate obligations.
 The current driver discharges regions and reparses some for checking; that is an
 implementation detail, not a desired requirement for future designs. Preserve

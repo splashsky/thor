@@ -297,7 +297,7 @@ expression_parse :: proc(data: ^Expression_Data, snapshot: source.Snapshot) {
 			for data.position < data.end && data.tokens[data.position].synthetic {data.position += 1}
 		}
 		kind := expression_peek(data)
-		if expression_file_phase(data, frame, kind) {continue}
+		if expression_file_phase(data, frame, kind, snapshot) {continue}
 		if expression_foreign_phase(data, frame, kind, snapshot) {continue}
 		if expression_polymorphic_phase(data, frame, kind) {continue}
 		if expression_switch_phase(data, frame, kind) {continue}

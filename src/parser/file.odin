@@ -58,7 +58,7 @@ file_declaration_start :: proc(data: ^Expression_Data, frame: ^Expression_Frame)
 }
 
 @(private="package", require_results)
-expression_file_phase :: proc(data: ^Expression_Data, frame: ^Expression_Frame, kind: lexer.Kind) -> bool {
+expression_file_phase :: proc(data: ^Expression_Data, frame: ^Expression_Frame, kind: lexer.Kind, snapshot: source.Snapshot) -> bool {
 	#partial switch frame.phase {
 	case .File_Next:
 		if kind == .Semicolon {
@@ -75,6 +75,9 @@ expression_file_phase :: proc(data: ^Expression_Data, frame: ^Expression_Frame, 
 			start := data.position
 			data.position += 1
 			if expression_peek(data) != .Identifier {data.handoff = true; return true}
+			view, _ := source.view(snapshot)
+			span := data.tokens[data.position].span
+			if view.text[span.start:span.end] == "_" {data.handoff = true; return true}
 			name := expression_node(data, .Name, data.position, data.position + 1)
 			data.position += 1
 			if expression_peek(data) != .Semicolon && expression_peek(data) != .EOF {

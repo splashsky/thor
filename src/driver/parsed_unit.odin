@@ -26,6 +26,7 @@ Parsed_Unit_Data :: struct {
 	tokens: ^syntax.Token,
 	token_count: int,
 	regions: [dynamic]Parsed_Region,
+	file_nodes: []syntax.Node,
 	started: bool,
 	ready: bool,
 }
@@ -50,6 +51,7 @@ destroy_parsed_unit :: proc(unit: ^Parsed_Unit) {
 	if unit == nil || unit^ == nil {return}
 	data := (^Parsed_Unit_Data)(unit^)
 	for region in data.regions {delete(region.nodes, data.allocator)}
+	if data.file_nodes != nil {delete(data.file_nodes, data.allocator)}
 	delete(data.regions)
 	free(data, data.allocator)
 	unit^ = nil
@@ -88,9 +90,54 @@ parsed_unit_matches :: proc(unit: Parsed_Unit, snapshot: source.Snapshot, tokens
 }
 
 @(private="package", require_results)
+parsed_unit_file :: proc(unit: Parsed_Unit, snapshot: source.Snapshot, tokens: []syntax.Token, nodes: []syntax.Node) -> bool {
+	if unit == nil || len(nodes) == 0 || nodes[0].kind != .File {return false}
+	data := (^Parsed_Unit_Data)(unit)
+	if data.started {return false}
+	owned := make([]syntax.Node, len(nodes), data.allocator)
+	if owned == nil {return false}
+	if !parsed_unit_begin(unit, snapshot, tokens) {
+		delete(owned, data.allocator)
+		return false
+	}
+	copy(owned, nodes)
+	data.file_nodes = owned
+	return true
+}
+
+@(private="package", require_results)
+parsed_file_child :: proc(nodes: []syntax.Node, parent: syntax.Node_ID) -> (syntax.Node_ID, bool) {
+	child: syntax.Node_ID
+	for node, i in nodes {
+		if node.parent != parent {continue}
+		if child != 0 {return 0, false}
+		child = syntax.Node_ID(i + 1)
+	}
+	return child, child != 0
+}
+
+@(private="package", require_results)
 parsed_unit_region :: proc(unit: Parsed_Unit, entry: Unit_Entry, range: syntax.Token_Range, foreign_scope := parser.Foreign_Body_Scope.File) -> (region: Parsed_Region, found: bool) {
 	if unit == nil {return {}, false}
 	data := (^Parsed_Unit_Data)(unit)
+	for node, i in data.file_nodes {
+		if node.tokens != range {continue}
+		id := syntax.Node_ID(i + 1)
+		if entry == .Expression && node.kind == .Value_Region {
+			list, ok := parsed_file_child(data.file_nodes, id)
+			if !ok || data.file_nodes[int(list) - 1].kind != .Expression_List {continue}
+			root, single := parsed_file_child(data.file_nodes, list)
+			if single {return {entry, range, root, 0, data.file_nodes, foreign_scope}, true}
+		} else if entry == .Type && node.kind == .Type_Region {
+			root, ok := parsed_file_child(data.file_nodes, id)
+			if ok {return {entry, range, root, 0, data.file_nodes, foreign_scope}, true}
+		} else if entry == .Body && node.kind == .Region && node.parent != 0 && data.file_nodes[int(node.parent) - 1].kind == .Procedure_Expression {
+			root, ok := parsed_file_child(data.file_nodes, id)
+			if ok && data.file_nodes[int(root) - 1].kind == .Block_Statement {
+				return {entry, range, root, 0, data.file_nodes, foreign_scope}, true
+			}
+		}
+	}
 	for item in data.regions {
 		if item.entry == entry && item.range == range && (entry != .Foreign_Body || item.foreign_scope == foreign_scope) {return item, true}
 	}
