@@ -63,6 +63,23 @@ package_first_code :: proc(messages: []diagnostic.Message, count: int) -> string
 }
 
 @(test)
+package_file_inspection_collects_imports_without_checker_policy :: proc(t: ^testing.T) {
+	c: Package_Case
+	defer package_destroy_case(&c)
+	if !package_add_file(t, &c, "pkg/a.odin", "package main\nimport \".\"\nimport \".\"\n") {return}
+	imports: [4]Package_Import
+	messages: [4]diagnostic.Message
+	pool: [64]u8
+	result := inspect_package_file(c.files[0], imports[:], messages[:], pool[:])
+	testing.expect_value(t, result.name, "main")
+	testing.expect_value(t, result.imports, 2)
+	testing.expect_value(t, result.diagnostics, 0)
+	testing.expect(t, !result.capacity_exceeded && !result.has_errors)
+	testing.expect_value(t, imports[0].path, ".")
+	testing.expect_value(t, imports[1].path, ".")
+}
+
+@(test)
 package_inputs_collect_names_imports_and_order :: proc(t: ^testing.T) {
 	c: Package_Case
 	defer package_destroy_case(&c)

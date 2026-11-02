@@ -18,7 +18,7 @@ parse_body :: proc(snapshot: source.Snapshot, tokens: []Input_Token, range: synt
 }
 
 @(private="package")
-Statement_List_Role :: enum {Left, Right, Values, Return, Using}
+Statement_List_Role :: enum {Left, Right, Values, Return, Using, File_Values}
 
 @(private="package")
 Statement_Context :: enum {Procedure, Foreign_File, Foreign_Procedure, Foreign_When_File, Foreign_When_Procedure}
@@ -396,6 +396,8 @@ statement_list_complete :: proc(data: ^Expression_Data, frame: ^Expression_Frame
 		children := [?]int{s.operator, list}
 		node := expression_node(data, .Return_Statement, frame.start, data.position, children[:])
 		statement_complete(data, frame, node)
+	case .File_Values:
+		expression_finish(data, list)
 	}
 }
 

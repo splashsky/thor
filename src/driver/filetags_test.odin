@@ -4,6 +4,24 @@ import "../diagnostic"
 import "core:testing"
 
 @(test)
+filename_target_selection_uses_the_final_target_words :: proc(t: ^testing.T) {
+	Example :: struct {name: string, selected: bool}
+	examples := [?]Example{
+		{"main.odin", true}, {"bad_test.odin", true}, {".bad.odin", false},
+		{".odin", true}, {"bad_linux.odin", false}, {"bad_windows.odin", true},
+		{"bad_amd64.odin", true}, {"bad_arm64.odin", false},
+		{"bad_windows_amd64.odin", true}, {"bad_linux_amd64.odin", false},
+		{"bad_arm64_windows.odin", false}, {"bad_linux_windows.odin", true},
+		{"bad_windows_linux.odin", false}, {"bad_linux_test.odin", true},
+		{"bad_windows_other.odin", true}, {"bad.orca.odin", true},
+		{"bad_orca.odin", false}, {"bad.other", false},
+	}
+	for example in examples {
+		testing.expect(t, select_source_filename(example.name, ".odin", Build_Config{"windows", "amd64"}) == example.selected, example.name)
+	}
+}
+
+@(test)
 build_tags_select_by_configured_os_and_arch :: proc(t: ^testing.T) {
 	c: Package_Case
 	defer package_destroy_case(&c)
@@ -39,6 +57,46 @@ build_tag_lines_combine_with_or_and_and :: proc(t: ^testing.T) {
 	testing.expect(t, !selections[1].selected)
 	testing.expect_value(t, selections[1].build_lines, 2)
 	testing.expect_value(t, selections[1].failed_line, 1)
+}
+
+@(test)
+build_tag_vocabulary_includes_reference_targets :: proc(t: ^testing.T) {
+	c: Package_Case
+	defer package_destroy_case(&c)
+	if !package_add_file(t, &c, "pkg/a.odin", "#+build !bedrock\npackage main\na :: 1\n") {return}
+	if !package_add_file(t, &c, "pkg/b.odin", "#+build wasm32, wasm64p32\npackage main\nb :: 1\n") {return}
+	selections: [2]File_Selection
+	messages: [8]diagnostic.Message
+	result := select_package_files(c.files[:c.count], Build_Config{"windows", "amd64"}, selections[:], messages[:])
+	testing.expect(t, !result.has_errors)
+	testing.expect(t, selections[0].selected && !selections[1].selected)
+}
+
+@(test)
+build_tag_alternatives_combine_operating_system_and_architecture :: proc(t: ^testing.T) {
+	c: Package_Case
+	defer package_destroy_case(&c)
+	if !package_add_file(t, &c, "pkg/a.odin", "#+build windows amd64\npackage main\n") {return}
+	if !package_add_file(t, &c, "pkg/b.odin", "#+build js wasm32, js wasm64p32\npackage main\n") {return}
+	if !package_add_file(t, &c, "pkg/c.odin", "#+build linux amd64, !linux amd64\npackage main\n") {return}
+	selections: [3]File_Selection
+	messages: [8]diagnostic.Message
+	result := select_package_files(c.files[:c.count], Build_Config{"windows", "amd64"}, selections[:], messages[:])
+	testing.expect(t, !result.has_errors)
+	testing.expect(t, selections[0].selected && !selections[1].selected && selections[2].selected)
+}
+
+@(test)
+build_tag_empty_alternatives :: proc(t: ^testing.T) {
+	c: Package_Case
+	defer package_destroy_case(&c)
+	if !package_add_file(t, &c, "pkg/a.odin", "#+build linux,,\npackage main\n") {return}
+	if !package_add_file(t, &c, "pkg/b.odin", "#+build linux,\npackage main\n") {return}
+	selections: [2]File_Selection
+	messages: [8]diagnostic.Message
+	result := select_package_files(c.files[:c.count], Build_Config{"windows", "amd64"}, selections[:], messages[:])
+	testing.expect(t, !result.has_errors)
+	testing.expect(t, selections[0].selected && !selections[1].selected)
 }
 
 @(test)
@@ -85,6 +143,20 @@ unknown_build_words_and_malformed_lines_fail :: proc(t: ^testing.T) {
 		testing.expect_value(t, package_first_code(messages[:], result.diagnostics), example.code)
 		package_destroy_case(&c)
 	}
+}
+
+@(test)
+ignore_tags_exclude_files :: proc(t: ^testing.T) {
+	c: Package_Case
+	defer package_destroy_case(&c)
+	if !package_add_file(t, &c, "pkg/a.odin", "#+ignore\npackage main\na :: 1\n") {return}
+	if !package_add_file(t, &c, "pkg/b.odin", "#+ignore_extra\npackage main\nb :: 1\n") {return}
+	selections: [2]File_Selection
+	messages: [8]diagnostic.Message
+	result := select_package_files(c.files[:c.count], Build_Config{"windows", "amd64"}, selections[:], messages[:])
+	testing.expect(t, !result.has_errors)
+	testing.expect_value(t, result.excluded, 2)
+	testing.expect(t, !selections[0].selected && !selections[1].selected)
 }
 
 @(test)

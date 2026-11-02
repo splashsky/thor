@@ -1,6 +1,260 @@
 {
   "cases": [
     {
+      "id": "m1_thread_count_one",
+      "category": "package_loading",
+      "path": "cases/m1_thread_count_one",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m1_thread_count_zero",
+      "category": "package_loading",
+      "path": "cases/m1_thread_count_zero",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:0"],
+      "diagnostic_contains": "thread-count expected a positive non-zero number, got 0"
+    },
+    {
+      "id": "m1_thread_count_invalid",
+      "category": "package_loading",
+      "path": "cases/m1_thread_count_invalid",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:abc"],
+      "diagnostic_contains": "thread-count expected an integer, got abc"
+    },
+    {
+      "id": "m1_thread_count_duplicate",
+      "category": "package_loading",
+      "path": "cases/m1_thread_count_duplicate",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-thread-count:2"],
+      "diagnostic_contains": "Previous flag set: 'thread-count'"
+    },
+    {
+      "id": "m1_relative_import_missing",
+      "category": "package_loading",
+      "path": "cases/m1_relative_import_missing",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Path does not exist: ./nope",
+      "diagnostic_position": {"offset": 13, "line": 2, "column": 1},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m1_builtin_import",
+      "category": "package_loading",
+      "path": "cases/m1_builtin_import",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Path does not exist: ./missing",
+      "diagnostic_position": {"offset": 37, "line": 3, "column": 1},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m1_header_composite",
+      "category": "package_loading",
+      "path": "cases/m1_header_composite",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Path does not exist: ./missing",
+      "diagnostic_position": {"offset": 30, "line": 3, "column": 1},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m1_declaration_values",
+      "category": "package_loading",
+      "path": "cases/m1_declaration_values",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Path does not exist: ./missing",
+      "diagnostic_position": {"offset": 30, "line": 3, "column": 1},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m1_collection_import_missing",
+      "category": "package_loading",
+      "path": "cases/m1_collection_import_missing",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Path does not exist: core:does_not_exist",
+      "diagnostic_position": {"offset": 13, "line": 2, "column": 1},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m1_collection_unknown",
+      "category": "package_loading",
+      "path": "cases/m1_collection_unknown",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Unknown library collection: 'unknown'",
+      "diagnostic_position": {"offset": 13, "line": 2, "column": 1},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m1_package_mismatch",
+      "category": "package_loading",
+      "path": "cases/m1_package_mismatch",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors", "-thread-count:1"],
+      "diagnostic_contains": "Different package name, expected 'other', got 'main'",
+      "diagnostic_position": {"offset": 0, "line": 1, "column": 1},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m1_reserved_package",
+      "category": "package_loading",
+      "path": "cases/m1_reserved_package",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Use of reserved package name 'intrinsics'",
+      "diagnostic_position": {"offset": 8, "line": 1, "column": 9},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m1_reserved_excluded",
+      "category": "package_loading",
+      "path": "cases/m1_reserved_excluded",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Use of reserved package name 'intrinsics'",
+      "diagnostic_position": {"offset": 23, "line": 2, "column": 9},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m1_syntax_second_file",
+      "category": "package_loading",
+      "path": "cases/m1_syntax_second_file",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Syntax Error: Expected an operand",
+      "diagnostic_position": {"offset": 21, "line": 3, "column": 8},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m1_syntax_imported_file",
+      "category": "package_loading",
+      "path": "cases/m1_syntax_imported_file",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Syntax Error: Expected an operand",
+      "diagnostic_position": {"offset": 20, "line": 3, "column": 8},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m1_syntax_graph_order",
+      "category": "package_loading",
+      "path": "cases/m1_syntax_graph_order",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors", "-thread-count:1"],
+      "diagnostic_contains": "Syntax Error: Expected an operand",
+      "diagnostic_position": {"offset": 18, "line": 2, "column": 6},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m1_same_line_errors",
+      "category": "package_loading",
+      "path": "cases/m1_same_line_errors",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors", "-thread-count:1"],
+      "diagnostic_contains": "Syntax Error: Expected a type, got '{'",
+      "diagnostic_position": {"offset": 24, "line": 2, "column": 12},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m1_exclude_linux_suffix",
+      "category": "package_loading",
+      "path": "cases/m1_exclude_linux_suffix",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "m1_exclude_build_tag",
+      "category": "package_loading",
+      "path": "cases/m1_exclude_build_tag",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "m1_exclude_conjunctive_tags",
+      "category": "package_loading",
+      "path": "cases/m1_exclude_conjunctive_tags",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "m1_exclude_ignore_tag",
+      "category": "package_loading",
+      "path": "cases/m1_exclude_ignore_tag",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "m1_custom_collection",
+      "category": "package_loading",
+      "path": "cases/m1_custom_collection",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors", "-collection:mine=./local"],
+      "diagnostic_contains": "Syntax Error: Expected an operand",
+      "diagnostic_position": {"offset": 20, "line": 3, "column": 8},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m1_import_file",
+      "category": "package_loading",
+      "path": "cases/m1_import_file",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Expected a directory for a package, got a file: ./other_file",
+      "diagnostic_position": {"offset": 13, "line": 2, "column": 1},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m1_import_empty_directory",
+      "category": "package_loading",
+      "path": "cases/m1_import_empty_directory",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Empty directory that contains no",
+      "diagnostic_position": {"offset": 13, "line": 2, "column": 1},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m1_test_suffix_selected",
+      "category": "package_loading",
+      "path": "cases/m1_test_suffix_selected",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Syntax Error: Expected an operand",
+      "diagnostic_position": {"offset": 20, "line": 2, "column": 8},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "runtime_void_call_chain",
       "category": "runtime",
       "path": "cases/runtime_void_call_chain",

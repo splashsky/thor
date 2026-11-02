@@ -8,7 +8,7 @@ import "core:testing"
 @(private="package", require_results)
 valid_test_request :: proc(inputs: []string) -> Request {
 	return Request{
-		metadata = identity.Metadata{"Odin", "odin", "", ".odin"},
+		metadata = identity.Metadata{"Odin", "odin", "", ".odin", ""},
 		target = target.Description{"amd64", "windows", "msvc", "coff", 64, .Little},
 		inputs = inputs,
 		output = "",

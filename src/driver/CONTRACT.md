@@ -6,6 +6,9 @@ The caller owns all request strings/slices for the entire compilation call. The 
 
 Expression composition retains lexer/normalizer findings, structural results,
 expression `region_count`, and literal value findings as separate obligations.
+File-declaration initializer regions with top-level commas are discharged
+through the value-list grammar; nested commas remain owned by their expressions.
+Single-expression regions retain the ordinary expression entry and reuse policy.
 An expression leaf's normalized token refers to its authentic raw token through
 `origin`; literal decoding uses that raw token while the snapshot is alive.
 Decoded bytes/digits belong to distinct caller buffers, retained with source spans
@@ -1227,16 +1230,30 @@ paths), and cycles by deterministic per-file depth-first search over
 lexically resolved relative imports. Unused and external imports are never
 errors; derived-name collisions across distinct paths, path existence, and
 loading stay downstream. Lookup is pure string matching over supplied paths.
+`inspect_package_file` borrows one outlined file and caller arrays for the
+call, returns its borrowed package name and decoded imports in caller storage,
+and does not diagnose duplicate imports or cycles. Its findings cover import
+literal decoding; buffer exhaustion sets `capacity_exceeded`. It allocates
+nothing, retains nothing, and is deterministic.
 
 File and build-tag selection evaluates `#+build` constraints against an
 injected target configuration with no filesystem access.
+`select_source_filename` borrows a filename, configured suffix, and explicit
+target words for the call and allocates nothing. It excludes hidden names
+other than the suffix itself and applies recognized final OS or architecture
+suffixes, plus an immediately preceding suffix of the other kind. Unknown
+suffix words have no target meaning; test-suffixed files are selected.
 `select_package_files` reads file-tag text through authentic token spans,
-parses one comma-OR line after another with all-lines-AND semantics, and
-records per-file decisions with build-line counts and the first failing
-line. Words hold on equality with the configured operating system or
-architecture, except `ignore`, which never holds even negated; unknown
+parses comma-separated alternatives with space-separated OS/architecture
+conjunctions and all-lines-AND semantics, and records per-file decisions
+with build-line counts and the first failing line. Empty alternatives before
+a comma hold; a trailing comma adds no alternative. Words hold on equality
+with the configured operating system or architecture, except `ignore`,
+which never holds even negated, and `bedrock`, which is false on this target;
+unknown
 words and malformed lines are hard errors with word-precise spans, while
-excluded files vanish silently and non-build tags never select. Tag text,
+excluded files vanish silently; a tag starting with `#+ignore` also excludes
+the file, and other non-build tags never select. Tag text,
 decisions, and findings use caller buffers whose exhaustion fails closed.
 
 Source discovery routes one package directory through the injected
@@ -1247,7 +1264,8 @@ counts, truncation, and the first platform failure. Lookup stays pure
 string matching inside `assemble_package`; discovery never resolves
 imports, crosses directories, or allocates, so cleanup is caller buffer
 reuse and I/O failures stay distinguishable from source and configuration
-failures.
+failures. An optional explicit target applies `select_source_filename` before
+opening files; without it discovery retains its suffix-only behavior.
 
 `single_file_grammar_source_proven` borrows one `Package_File` and configured
 source suffix for the call. It verifies authentic normalized tokens and the

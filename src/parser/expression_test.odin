@@ -29,6 +29,28 @@ destroy_expression_fixture :: proc(f: ^Expression_Fixture) {
 	delete(f.messages)
 }
 
+@(test)
+value_list_parses_each_initializer_and_reports_capacity :: proc(t: ^testing.T) {
+	f: Expression_Fixture
+	defer destroy_expression_fixture(&f)
+	if !make_expression(t, "&int{}, &int{}, &int{}", &f) {return}
+	nodes: [64]syntax.Node
+	messages: [8]diagnostic.Message
+	result, error := parse_value_list(f.snapshot, f.tokens, f.range, f.workspace, false, nodes[:], messages[:])
+	testing.expect_value(t, error, Expression_Error.None)
+	testing.expect(t, !result.has_errors)
+	testing.expect_value(t, nodes[2].kind, syntax.Kind.Expression_List)
+	count := 0
+	for node in nodes[:result.node_count] {
+		if node.parent == 3 {count += 1}
+	}
+	testing.expect_value(t, count, 3)
+	nodes[0].kind = .Invalid
+	_, short_error := parse_value_list(f.snapshot, f.tokens, f.range, f.workspace, false, nodes[:1], messages[:])
+	testing.expect_value(t, short_error, Expression_Error.Insufficient_Buffers)
+	testing.expect_value(t, nodes[0].kind, syntax.Kind.Invalid)
+}
+
 @(private="package", require_results)
 make_expression :: proc(t: ^testing.T, text: string, f: ^Expression_Fixture, allow_ranges := false, upstream_has_errors := false, type_context := false, body_context := false, foreign_context := false, foreign_body := false, foreign_scope := Foreign_Body_Scope.File, group_context := false) -> bool {
 	snapshot, source_error := source.create_snapshot(1, "input", text, context.allocator)

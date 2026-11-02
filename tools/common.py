@@ -55,10 +55,17 @@ def load_config() -> dict:
             suffix_flag.format(source_suffix=suffix)
         except (KeyError, ValueError, IndexError) as error:
             raise ValueError("candidate_build.source_suffix_flag has an invalid placeholder") from error
+        root_flag = config["candidate_build"]["library_root_flag"]
+        if not isinstance(root_flag, str) or not root_flag.startswith("-") or root_flag.count("{library_root}") != 1:
+            raise ValueError("candidate_build.library_root_flag needs one library_root placeholder")
+        try:
+            root_flag.format(library_root="root")
+        except (KeyError, ValueError, IndexError) as error:
+            raise ValueError("candidate_build.library_root_flag has an invalid placeholder") from error
         for name in ("reference", "candidate"):
             keys = ["version_arguments", "check_arguments", "file_check_arguments", "build_arguments"]
             if name == "reference":
-                keys.extend(("package_check_arguments", "test_arguments"))
+                keys.extend(("root_arguments", "package_check_arguments", "test_arguments"))
             for key in keys:
                 values = config[name][key]
                 if not isinstance(values, list) or not values or not all(isinstance(v, str) for v in values):

@@ -355,6 +355,15 @@ length (and at least one token for construction). The two required booleans carr
 upstream source errors and whether the enclosing grammar permits range operators.
 Do not clear prior error state. This is explicit grammar context, never target policy.
 
+`parse_value_list` accepts the same snapshot, complete token stream, range,
+workspace, upstream error state, and caller-owned output buffers for a
+file-declaration initializer list. It parses comma-separated expressions
+with range operators disabled, retaining an `Expression_List` at node three
+and expression children in written order. Commas consumed by nested grammar,
+including procedure constraints, stay within their expressions. It shares
+the same allocation-free calls, exact sizing, ownership, cancellation,
+failure-atomic publication, recovery, and grammar-obligation rules.
+
 `Expression_Result` carries exact node/message counts, the count of regions requiring
 another grammar consumer, the expression ID (zero when no expression is published),
 and source-error state. `Expression_Error` separates invalid source/stream/range,
@@ -1324,7 +1333,8 @@ Conditions retain all expressions and written alternatives without resolving
 types, evaluating constants, selecting branches, or authorizing semantic use.
 
 Header context stops an unparenthesized typed literal suffix before a branch
-brace. Unary/binary/conditional operands inherit that context; grouping, calls,
+brace. A bare composite literal can begin a nested unary or binary operand.
+Unary/binary/conditional operands inherit that context; grouping, calls,
 subscripts, and literal elements establish their own value context. Cast operands
 retain header context while destination types retain their separate type context.
 Initializer values follow header brace rules too. Returning from those nested

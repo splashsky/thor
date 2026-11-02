@@ -14,6 +14,10 @@ Executable byte identity and equal compilation time are not semantic requirement
 Undefined or environment-dependent behavior must be isolated and documented,
 never silently used as a portable oracle.
 
+When parse-phase output depends on the reference's parallel scheduling, the
+compatibility oracle is its sequential `-thread-count:1` output. Corpus cases
+whose parallel output varies pin that flag explicitly.
+
 ## Corpus protocol
 
 `tests/corpus/manifest.json` contains explicit IDs, categories, package paths,

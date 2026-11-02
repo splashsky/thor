@@ -24,6 +24,7 @@ MAX_FILE_BYTES :: 1 << 20
 MAX_FINDINGS :: 2048
 
 SOURCE_SUFFIX :: #config(THOR_SOURCE_SUFFIX, "")
+LIBRARY_ROOT :: #config(THOR_LIBRARY_ROOT, "")
 
 // Usage line written on argument errors. The version command
 // has no path or flags.
@@ -90,6 +91,11 @@ Arguments :: struct {
 	path:        string,
 	json_errors: bool,
 	file_mode:   bool,
+	thread_seen: bool,
+	thread_warning: bool,
+	thread_value: string,
+	flags: []string,
+	collection_value: string,
 }
 
 // How command-line parsing failed.
@@ -99,6 +105,70 @@ Argument_Error :: enum {
 	Unknown_Command,
 	Missing_Path,
 	Extra_Arguments,
+	Thread_Missing,
+	Thread_Integer,
+	Thread_Duplicate,
+	Collection_Missing,
+	Collection_Syntax,
+	Collection_Identifier,
+}
+
+@(private="package", require_results)
+thread_integer :: proc(value: string) -> (valid, positive: bool) {
+	if value == "" {return false, false}
+	i := 0
+	negative := value[0] == '-'
+	if negative {i += 1}
+	if i >= len(value) {return false, false}
+	base := 10
+	if i + 1 < len(value) && value[i] == '0' {
+		switch value[i + 1] {
+		case 'b': base = 2
+		case 'o': base = 8
+		case 'd': base = 10
+		case 'z': base = 12
+		case 'x': base = 16
+		}
+		if value[i + 1] == 'b' || value[i + 1] == 'o' || value[i + 1] == 'd' || value[i + 1] == 'z' || value[i + 1] == 'x' {
+			if negative {return false, false}
+			i += 2
+		}
+	}
+	digits := 0
+	nonzero := false
+	exponent := false
+	exponent_digits := 0
+	for i < len(value) {
+		c := value[i]
+		if c == '_' {
+			i += 1
+			continue
+		}
+		if base == 10 && !exponent && (c == 'e' || c == 'E') {
+			if digits == 0 {return false, false}
+			exponent = true
+			i += 1
+			if i < len(value) && value[i] == '+' {i += 1}
+			continue
+		}
+		digit := -1
+		if c >= '0' && c <= '9' {
+			digit = int(c - '0')
+		} else if c >= 'a' && c <= 'f' {
+			digit = int(c - 'a') + 10
+		} else if c >= 'A' && c <= 'F' {
+			digit = int(c - 'A') + 10
+		}
+		if digit < 0 || digit >= base || exponent && digit >= 10 {return false, false}
+		if exponent {
+			exponent_digits += 1
+		} else {
+			digits += 1
+			nonzero = nonzero || digit != 0
+		}
+		i += 1
+	}
+	return digits > 0 && (!exponent || exponent_digits > 0), !negative && nonzero
 }
 
 // Parses process arguments including the program name. `thor check
@@ -124,11 +194,45 @@ parse_arguments :: proc(args: []string) -> (parsed: Arguments, error: Argument_E
 	if len(args) < 3 {
 		return {}, .Missing_Path
 	}
-	if len(args) > 5 {
-		return {}, .Extra_Arguments
-	}
-	parsed = Arguments{command = "check", path = args[2]}
+	parsed = Arguments{command = "check", path = args[2], flags = args[3:]}
 	for flag in args[3:] {
+		prefix := ""
+		if len(flag) >= len("-thread-count:") && flag[:len("-thread-count:")] == "-thread-count:" {
+			prefix = "-thread-count:"
+		} else if len(flag) >= len("--thread-count:") && flag[:len("--thread-count:")] == "--thread-count:" {
+			prefix = "--thread-count:"
+		}
+		if prefix != "" || flag == "-thread-count" || flag == "--thread-count" {
+			if parsed.thread_seen {return parsed, .Thread_Duplicate}
+			parsed.thread_seen = true
+			if prefix == "" || len(flag) == len(prefix) {return parsed, .Thread_Missing}
+			parsed.thread_value = flag[len(prefix):]
+			valid, positive := thread_integer(parsed.thread_value)
+			if !valid {return parsed, .Thread_Integer}
+			parsed.thread_warning = !positive
+			continue
+		}
+		collection_prefix := ""
+		if len(flag) >= len("-collection:") && flag[:len("-collection:")] == "-collection:" {
+			collection_prefix = "-collection:"
+		} else if len(flag) >= len("--collection:") && flag[:len("--collection:")] == "--collection:" {
+			collection_prefix = "--collection:"
+		}
+		if collection_prefix != "" || flag == "-collection" || flag == "--collection" {
+			if collection_prefix == "" || len(flag) == len(collection_prefix) {return parsed, .Collection_Missing}
+			parsed.collection_value = flag[len(collection_prefix):]
+			equal := -1
+			for i in 0..<len(parsed.collection_value) {
+				if parsed.collection_value[i] == '=' {equal = i; break}
+			}
+			if equal <= 0 || equal == len(parsed.collection_value) - 1 {return parsed, .Collection_Syntax}
+			first := parsed.collection_value[0]
+			if !(first >= 'a' && first <= 'z' || first >= 'A' && first <= 'Z' || first == '_' || first >= 0x80) {
+				parsed.collection_value = parsed.collection_value[:equal]
+				return parsed, .Collection_Identifier
+			}
+			continue
+		}
 		switch flag {
 		case "--json-errors", "-json-errors":
 			if parsed.json_errors {return {}, .Extra_Arguments}
@@ -160,6 +264,24 @@ Check_Bundle :: struct {
 	check_labels:  []diagnostic.Label,
 	check_notes:   []string,
 	check_pool:    []u8,
+	imports:       []driver.Package_Import,
+	import_starts: []source.Span,
+	import_pool:   []u8,
+	package_name:  string,
+	package_span:  source.Span,
+	package_name_span: source.Span,
+	excluded:      bool,
+	front_raw:     []lexer.Token,
+	front_input:   []parser.Input_Token,
+	front_nodes:   []syntax.Node,
+	front_digits:  []u8,
+	front_literals: []u8,
+	front_workspace: parser.Expression_Workspace,
+	front_parsed: driver.Parsed_Unit,
+	front_outline: parser.Outline_Result,
+	front_raw_count: int,
+	front_input_count: int,
+	front_upstream_errors: bool,
 	finding_count: int,
 	has_errors:    bool,
 	complete:      bool,
@@ -171,6 +293,17 @@ Check_Bundle :: struct {
 // scratch buffer the pipeline allocated.
 @(private="package")
 check_free :: proc(bundle: ^Check_Bundle) {
+	if bundle.front_parsed != nil {
+		driver.destroy_parsed_unit(&bundle.front_parsed)
+	}
+	if bundle.front_workspace != nil {
+		parser.destroy_expression_workspace(&bundle.front_workspace)
+	}
+	if bundle.front_raw != nil {delete(bundle.front_raw, bundle.allocator)}
+	if bundle.front_input != nil {delete(bundle.front_input, bundle.allocator)}
+	if bundle.front_nodes != nil {delete(bundle.front_nodes, bundle.allocator)}
+	if bundle.front_digits != nil {delete(bundle.front_digits, bundle.allocator)}
+	if bundle.front_literals != nil {delete(bundle.front_literals, bundle.allocator)}
 	if bundle.snapshot != nil {
 		source.destroy_snapshot(&bundle.snapshot)
 	}
@@ -189,6 +322,15 @@ check_free :: proc(bundle: ^Check_Bundle) {
 	if bundle.check_pool != nil {
 		delete(bundle.check_pool, bundle.allocator)
 	}
+	if bundle.imports != nil {
+		delete(bundle.imports, bundle.allocator)
+	}
+	if bundle.import_starts != nil {
+		delete(bundle.import_starts, bundle.allocator)
+	}
+	if bundle.import_pool != nil {
+		delete(bundle.import_pool, bundle.allocator)
+	}
 	bundle^ = {}
 }
 
@@ -197,9 +339,9 @@ check_free :: proc(bundle: ^Check_Bundle) {
 // per stage, so every stage's diagnostics survive in order.
 // Stages that cannot run leave `tool_failure` set.
 @(private="package", require_results)
-check_text :: proc(name, text: string, allocator: mem.Allocator, package_suffix := "") -> Check_Bundle {
+check_text :: proc(name, text: string, allocator: mem.Allocator, package_suffix := "", inspect_package := false, file_id := source.File_ID(1), keep_parsed := false) -> Check_Bundle {
 	bundle := Check_Bundle{allocator = allocator}
-	snapshot, snapshot_error := source.create_snapshot(1, name, text, allocator)
+	snapshot, snapshot_error := source.create_snapshot(file_id, name, text, allocator)
 	if snapshot_error != .None {
 		bundle.tool_failure = "snapshot"
 		return bundle
@@ -225,7 +367,7 @@ check_text :: proc(name, text: string, allocator: mem.Allocator, package_suffix 
 	nodes := make([]syntax.Node, token_cap*2, allocator)
 	scratch := make([]syntax.Token_Index, token_cap, allocator)
 	outcomes := make([]driver.Unit_Outcome, token_cap, allocator)
-	stack := make([]driver.Unit_Pending, 1024, allocator)
+	stack := make([]driver.Unit_Pending, token_cap, allocator)
 	digits := make([]u8, literal_cap, allocator)
 	literals := make([]u8, literal_cap, allocator)
 	if raw == nil || input == nil || nodes == nil || scratch == nil || outcomes == nil || stack == nil || digits == nil || literals == nil {
@@ -256,14 +398,15 @@ check_text :: proc(name, text: string, allocator: mem.Allocator, package_suffix 
 		bundle.tool_failure = "allocate"
 		return bundle
 	}
-	defer delete(raw, allocator)
-	defer delete(input, allocator)
-	defer delete(nodes, allocator)
+	transferred := false
+	defer if !transferred {delete(raw, allocator)}
+	defer if !transferred {delete(input, allocator)}
+	defer if !transferred {delete(nodes, allocator)}
 	defer delete(scratch, allocator)
 	defer delete(outcomes, allocator)
 	defer delete(stack, allocator)
-	defer delete(digits, allocator)
-	defer delete(literals, allocator)
+	defer if !transferred {delete(digits, allocator)}
+	defer if !transferred {delete(literals, allocator)}
 	lexical, lexical_error := lexer.scan(snapshot, raw, messages)
 	if lexical_error != .None {
 		bundle.tool_failure = "lex"
@@ -292,7 +435,7 @@ check_text :: proc(name, text: string, allocator: mem.Allocator, package_suffix 
 		bundle.tool_failure = "workspace"
 		return bundle
 	}
-	defer parser.destroy_expression_workspace(&workspace)
+	defer if !transferred {parser.destroy_expression_workspace(&workspace)}
 	discharge_base := base
 	outlined, outline_error := parser.outline(snapshot, input[:normalized.token_count], scratch, lexical.has_errors || normalized.has_errors, nodes, messages[base:])
 	if outline_error != .None {
@@ -303,6 +446,20 @@ check_text :: proc(name, text: string, allocator: mem.Allocator, package_suffix 
 	if discharge_base > len(messages) {
 		bundle.tool_failure = "outline"
 		return bundle
+	}
+	if inspect_package {
+		file := driver.Package_File{name, snapshot, input[:normalized.token_count], raw[:lexical.token_count], nodes[:outlined.node_count], outlined, lexical.has_errors || normalized.has_errors}
+		added, inspected := inspect_file(&bundle, file, messages[discharge_base:])
+		if !inspected {
+			bundle.tool_failure = "package"
+			return bundle
+		}
+		if bundle.excluded {
+			bundle.complete = true
+			return bundle
+		}
+		base += added
+		discharge_base += added
 	}
 	package_grammar_only := false
 	if package_suffix != "" {
@@ -318,7 +475,7 @@ check_text :: proc(name, text: string, allocator: mem.Allocator, package_suffix 
 	// The declaration check pass runs after discharge on a retained
 	// outline copy: discharge reuses the node buffer for region
 	// parses, so the outline would not survive in place.
-	if outlined.node_count > 0 {
+	if outlined.node_count > 0 && (!inspect_package || keep_parsed) {
 		outline_copy := make([]syntax.Node, outlined.node_count, allocator)
 		if outline_copy == nil {
 			bundle.tool_failure = "allocate"
@@ -327,12 +484,16 @@ check_text :: proc(name, text: string, allocator: mem.Allocator, package_suffix 
 		copy(outline_copy, nodes[:outlined.node_count])
 		bundle.outline_copy = outline_copy
 	}
-	parsed, parsed_ok := driver.create_parsed_unit(allocator)
-	if !parsed_ok {
-		bundle.tool_failure = "allocate"
-		return bundle
+	parsed: driver.Parsed_Unit
+	if !inspect_package || keep_parsed {
+		parsed_ok: bool
+		parsed, parsed_ok = driver.create_parsed_unit(allocator)
+		if !parsed_ok {
+			bundle.tool_failure = "allocate"
+			return bundle
+		}
 	}
-	defer driver.destroy_parsed_unit(&parsed)
+	defer if !transferred && parsed != nil {driver.destroy_parsed_unit(&parsed)}
 	result := driver.discharge_unit(snapshot, input[:normalized.token_count], raw[:lexical.token_count], nodes[:outlined.node_count], outlined, lexical.has_errors || normalized.has_errors, workspace, nodes, messages[discharge_base:], outcomes, stack, digits, literals, parsed)
 	if !result.api_ok || result.capacity_exceeded || result.diagnostics < outlined.diagnostic_count || result.diagnostics - outlined.diagnostic_count > len(messages) - discharge_base {
 		bundle.tool_failure = "discharge"
@@ -350,49 +511,15 @@ check_text :: proc(name, text: string, allocator: mem.Allocator, package_suffix 
 		}
 	}
 	checking_complete := true
-	// Declaration checking needs a complete unit with no errors; the
-	// driver owns the semantic pass and appends ordered findings.
-	if !result.has_errors && result.complete {
-		check_labels := make([]diagnostic.Label, 4096, allocator)
-		check_notes := make([]string, 4096, allocator)
-		check_pool := make([]u8, 262144, allocator)
-		if check_labels == nil || check_notes == nil || check_pool == nil {
-			if check_labels != nil {
-				delete(check_labels, allocator)
-			}
-			if check_notes != nil {
-				delete(check_notes, allocator)
-			}
-			if check_pool != nil {
-				delete(check_pool, allocator)
-			}
-			bundle.tool_failure = "allocate"
-			return bundle
-		}
-		bundle.check_labels = check_labels
-		bundle.check_notes = check_notes
-		bundle.check_pool = check_pool
-		host_os, host_arch := host_build_words()
-		checked := driver.check_unit(snapshot, input[:normalized.token_count], raw[:lexical.token_count], bundle.outline_copy, outlined, workspace, driver.check_description_for_host(host_os, host_arch), allocator, nodes, digits, literals, messages[check_tail:], check_labels, check_notes, check_pool, parsed)
-		if checked.error != .None {
-			bundle.tool_failure = "check"
-			return bundle
-		}
-		check_tail += checked.diagnostics
-		if package_suffix != "" && checked.skipped != 0 {
-			checking_complete = false
-			reported_error := false
-			for message in messages[:check_tail] {
-				if message.severity == .Error {reported_error = true; break}
-			}
-			if !reported_error {
-				bundle.tool_failure = "package"
-				return bundle
-			}
-		}
+	if !inspect_package && !result.has_errors && result.complete {
+		check_tail, checking_complete = check_semantics(&bundle, input[:normalized.token_count], raw[:lexical.token_count], outlined, workspace, nodes, digits, literals, parsed, check_tail, package_suffix != "")
+		if bundle.tool_failure != "" {return bundle}
 	}
 	bundle.finding_count = check_tail
 	bundle.has_errors = result.has_errors
+	for message in messages[:base] {
+		if message.severity == .Error {bundle.has_errors = true}
+	}
 	for i in base + result.diagnostics..<check_tail {
 		if messages[i].severity == .Error {
 			bundle.has_errors = true
@@ -400,7 +527,81 @@ check_text :: proc(name, text: string, allocator: mem.Allocator, package_suffix 
 		}
 	}
 	bundle.complete = result.complete && checking_complete
+	if inspect_package && keep_parsed && !bundle.has_errors && bundle.complete {
+		bundle.front_raw = raw
+		bundle.front_input = input
+		bundle.front_nodes = nodes
+		bundle.front_digits = digits
+		bundle.front_literals = literals
+		bundle.front_workspace = workspace
+		bundle.front_parsed = parsed
+		bundle.front_outline = outlined
+		bundle.front_raw_count = lexical.token_count
+		bundle.front_input_count = normalized.token_count
+		bundle.front_upstream_errors = lexical.has_errors || normalized.has_errors
+		transferred = true
+	}
 	return bundle
+}
+
+@(private="package", require_results)
+check_semantics :: proc(bundle: ^Check_Bundle, input: []parser.Input_Token, raw: []lexer.Token, outlined: parser.Outline_Result, workspace: parser.Expression_Workspace, nodes: []syntax.Node, digits, literals: []u8, parsed: driver.Parsed_Unit, tail: int, package_mode: bool) -> (int, bool) {
+	allocator := bundle.allocator
+	check_labels := make([]diagnostic.Label, 4096, allocator)
+	check_notes := make([]string, 4096, allocator)
+	check_pool := make([]u8, 262144, allocator)
+	if check_labels == nil || check_notes == nil || check_pool == nil {
+		if check_labels != nil {delete(check_labels, allocator)}
+		if check_notes != nil {delete(check_notes, allocator)}
+		if check_pool != nil {delete(check_pool, allocator)}
+		bundle.tool_failure = "allocate"
+		return tail, false
+	}
+	bundle.check_labels = check_labels
+	bundle.check_notes = check_notes
+	bundle.check_pool = check_pool
+	host_os, host_arch := host_build_words()
+	checked := driver.check_unit(bundle.snapshot, input, raw, bundle.outline_copy, outlined, workspace, driver.check_description_for_host(host_os, host_arch), allocator, nodes, digits, literals, bundle.messages[tail:], check_labels, check_notes, check_pool, parsed)
+	if checked.error != .None {
+		bundle.tool_failure = "check"
+		return tail, false
+	}
+	result_tail := tail + checked.diagnostics
+	if package_mode && checked.skipped != 0 {
+		for message in bundle.messages[:result_tail] {
+			if message.severity == .Error {return result_tail, false}
+		}
+		bundle.tool_failure = "package"
+		return result_tail, false
+	}
+	return result_tail, true
+}
+
+@(private="package")
+check_retained :: proc(bundle: ^Check_Bundle, suffix: string) {
+	if bundle.front_parsed == nil || bundle.front_workspace == nil || !bundle.complete || bundle.has_errors {
+		bundle.tool_failure = "package"
+		return
+	}
+	view, error := source.view(bundle.snapshot)
+	if error != .None {
+		bundle.tool_failure = "package"
+		return
+	}
+	input := bundle.front_input[:bundle.front_input_count]
+	raw := bundle.front_raw[:bundle.front_raw_count]
+	file := driver.Package_File{view.name, bundle.snapshot, input, raw, bundle.outline_copy, bundle.front_outline, bundle.front_upstream_errors}
+	if !driver.single_file_package_proven(file, suffix) {
+		bundle.tool_failure = "package"
+		return
+	}
+	tail, complete := check_semantics(bundle, input, raw, bundle.front_outline, bundle.front_workspace, bundle.front_nodes, bundle.front_digits, bundle.front_literals, bundle.front_parsed, bundle.finding_count, true)
+	if bundle.tool_failure != "" {return}
+	for message in bundle.messages[bundle.finding_count:tail] {
+		if message.severity == .Error {bundle.has_errors = true}
+	}
+	bundle.finding_count = tail
+	bundle.complete = complete
 }
 
 // Exit code for a bundle: clean and complete passes, findings,

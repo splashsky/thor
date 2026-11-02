@@ -42,6 +42,33 @@ File_System :: struct {
 	hash_bytes:     proc(data: []u8) -> u64,
 }
 
+Environment :: struct {
+	read: proc(name: string, out: []u8) -> (int, File_Error),
+}
+
+@(require_results)
+default_environment :: proc() -> Environment {
+	return Environment{read_environment}
+}
+
+@(private="package", require_results)
+read_environment :: proc(name: string, out: []u8) -> (int, File_Error) {
+	if name == "" {
+		return 0, .Invalid_Path
+	}
+	value, error := os.lookup_env(out, name)
+	if error == nil {
+		return len(value), .None
+	}
+	if general, ok := error.(os.General_Error); ok && general == .Env_Var_Not_Found {
+		return 0, .Not_Found
+	}
+	if io_error, ok := error.(io.Error); ok && io_error == .Buffer_Full {
+		return 0, .Too_Large
+	}
+	return 0, .IO
+}
+
 @(require_results)
 default_file_system :: proc() -> File_System {
 	return File_System{list_directory, read_file, canonicalize_path, hash_bytes}

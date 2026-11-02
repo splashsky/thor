@@ -88,6 +88,16 @@ clean_unit_with_literals_discharges_fully :: proc(t: ^testing.T) {
 }
 
 @(test)
+file_initializer_lists_keep_expression_boundaries :: proc(t: ^testing.T) {
+	fixture: Unit_Fixture
+	defer source.destroy_snapshot(&fixture.snapshot)
+	if !make_unit(t, "package main\na, b :: proc() where true, true {}, 2\n", &fixture) {return}
+	testing.expect(t, fixture.result.api_ok && fixture.result.complete && !fixture.result.has_errors)
+	testing.expect_value(t, unit_entry_count(&fixture, .Value_List), 1)
+	testing.expect_value(t, unit_entry_count(&fixture, .Body), 1)
+}
+
+@(test)
 recovered_unit_with_source_errors_fails_the_gate :: proc(t: ^testing.T) {
 	fixture: Unit_Fixture
 	defer source.destroy_snapshot(&fixture.snapshot)

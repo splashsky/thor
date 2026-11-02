@@ -1,67 +1,6 @@
 package thor
 
 import "core:testing"
-import "../platform"
-
-@(private="package")
-package_test_list :: proc(path: string, entries: []platform.Directory_Entry, pool: []u8) -> (int, platform.File_Error) {
-	if path == "file" {return 0, .IO}
-	if path == "empty" {return 0, .None}
-	names := [?]string{"main.odin", "other.odin"}
-	count := 1
-	if path == "multiple" {count = 2}
-	used := 0
-	for i in 0..<count {
-		if i >= len(entries) || used + len(names[i]) > len(pool) {return i, .Too_Many}
-		copy(pool[used:], names[i])
-		entries[i] = {string(pool[used:used + len(names[i])]), .File}
-		used += len(names[i])
-	}
-	return count, .None
-}
-
-@(private="package")
-package_test_read :: proc(path: string, output: []u8) -> (int, platform.File_Error) {
-	text := "package main\nmain :: proc() {}\n"
-	if len(output) < len(text) {return 0, .Too_Large}
-	copy(output, text)
-	return len(text), .None
-}
-
-@(private="package")
-package_test_canonical :: proc(path: string, output: []u8) -> (int, platform.File_Error) {
-	if len(output) < len(path) {return 0, .Too_Large}
-	copy(output, path)
-	return len(path), .None
-}
-
-@(private="package")
-package_test_hash :: proc(bytes: []u8) -> u64 {return u64(len(bytes))}
-
-@(test)
-package_source_requires_one_regular_source_and_metadata :: proc(t: ^testing.T) {
-	fs := platform.File_System{package_test_list, package_test_read, package_test_canonical, package_test_hash}
-	contents: [128]u8
-	identities: [256]u8
-	status, name, size := package_source(fs, "single", ".odin", contents[:], identities[:])
-	testing.expect_value(t, status, Package_Input_Result.Found)
-	testing.expect_value(t, name, "single/main.odin")
-	testing.expect_value(t, string(contents[:size]), "package main\nmain :: proc() {}\n")
-	for path in ([?]string{"multiple", "empty"}) {
-		failed, _, _ := package_source(fs, path, ".odin", contents[:], identities[:])
-		testing.expect_value(t, failed, Package_Input_Result.Failed)
-	}
-	missing_suffix, _, _ := package_source(fs, "single", "", contents[:], identities[:])
-	testing.expect_value(t, missing_suffix, Package_Input_Result.Failed)
-	short_content: [1]u8
-	too_large, _, _ := package_source(fs, "single", ".odin", short_content[:], identities[:])
-	testing.expect_value(t, too_large, Package_Input_Result.Failed)
-	short_identity: [2]u8
-	too_long, _, _ := package_source(fs, "single", ".odin", contents[:], short_identity[:])
-	testing.expect_value(t, too_long, Package_Input_Result.Failed)
-	file, _, _ := package_source(fs, "file", ".odin", contents[:], identities[:])
-	testing.expect_value(t, file, Package_Input_Result.Not_Directory)
-}
 
 @(test)
 single_file_package_checks_the_entry_body :: proc(t: ^testing.T) {

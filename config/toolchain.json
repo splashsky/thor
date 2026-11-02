@@ -3,6 +3,7 @@
   "reference": {
     "executable": "odin",
     "version_arguments": ["version"],
+    "root_arguments": ["root"],
     "check_arguments": ["check", "{source}", "{flags}"],
     "file_check_arguments": ["check", "{source}", "-file", "{flags}"],
     "build_arguments": ["build", "{source}", "-out:{output}", "{flags}"],
@@ -16,7 +17,8 @@
     "build_arguments": ["build", "{source}", "-out:{output}", "{flags}"]
   },
   "candidate_build": {
-    "source_suffix_flag": "-define:THOR_SOURCE_SUFFIX={source_suffix}"
+    "source_suffix_flag": "-define:THOR_SOURCE_SUFFIX={source_suffix}",
+    "library_root_flag": "-define:THOR_LIBRARY_ROOT={library_root}"
   },
   "timeouts": {"compile_seconds": 30, "run_seconds": 5},
   "environment": {"TZ": "UTC", "LC_ALL": "C", "LANG": "C"}

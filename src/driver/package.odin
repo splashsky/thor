@@ -190,6 +190,18 @@ package_collect_file :: proc(state: ^Package_State, file_index: int) {
 	}
 }
 
+@(require_results)
+inspect_package_file :: proc(file: Package_File, imports: []Package_Import, messages: []diagnostic.Message, text_pool: []u8) -> Package_Result {
+	files := [1]Package_File{file}
+	state := Package_State{files = files[:], imports = imports, messages = messages, pool = text_pool}
+	state.result.files = 1
+	state.result.has_errors = file.upstream_has_errors || file.outline.has_errors
+	state.result.name, _, _ = package_clause_name(file)
+	package_collect_file(&state, 0)
+	state.result.imports = state.import_count
+	return state.result
+}
+
 // Duplicate verdicts rest only on locally certain collisions: repeated
 // explicit aliases, and repeated paths without aliases (whose derived names
 // are necessarily equal). Mixed and cross-path unnamed collisions need the

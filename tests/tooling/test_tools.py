@@ -91,7 +91,7 @@ class BoundaryTests(unittest.TestCase):
 class ProcessTests(unittest.TestCase):
     def test_malformed_toolchain_configuration_is_actionable(self):
         original = load_config()
-        for key in ("executable", "package_check_arguments", "test_arguments", "file_check_arguments"):
+        for key in ("executable", "root_arguments", "package_check_arguments", "test_arguments", "file_check_arguments"):
             invalid = deepcopy(original)
             del invalid["reference"][key]
             with self.subTest(key=key), patch("common.read_json", return_value=invalid), self.assertRaises(ToolError):
@@ -109,6 +109,10 @@ class ProcessTests(unittest.TestCase):
         invalid["candidate_build"]["source_suffix_flag"] = "-define:NAME={other}"
         with patch("common.read_json", return_value=invalid), self.assertRaisesRegex(ToolError, "source_suffix"):
             load_config()
+        invalid = deepcopy(original)
+        invalid["candidate_build"]["library_root_flag"] = "-define:NAME={other}"
+        with patch("common.read_json", return_value=invalid), self.assertRaisesRegex(ToolError, "library_root"):
+            load_config()
 
     def test_candidate_build_injects_configured_source_suffix(self):
         config = load_config()
@@ -119,13 +123,14 @@ class ProcessTests(unittest.TestCase):
             with patch.object(sys, "argv", ["build.py", "--output", str(output)]), \
                  patch("build.load_config", return_value=config), \
                  patch("build.reference_executable", return_value=compiler), \
-                 patch("build.capture", side_effect=[process_record(), process_record()]) as run, \
+                 patch("build.capture", side_effect=[process_record(), process_record(stdout=b"library-root"), process_record()]) as run, \
                  patch("build.digest", return_value="measured"), patch("build.write_json") as evidence, \
                  patch("sys.stdout", new_callable=io.StringIO):
                 self.assertEqual(build.main(), 0)
-            argv = run.call_args_list[1].args[0]
+            argv = run.call_args_list[2].args[0]
             flag = config["candidate_build"]["source_suffix_flag"].format(source_suffix=config["source_suffix"])
             self.assertIn(flag, argv)
+            self.assertIn(config["candidate_build"]["library_root_flag"].format(library_root="library-root"), argv)
             self.assertEqual(evidence.call_args.args[1]["compiler_sha256"], "measured")
 
     def test_built_candidate_reads_configured_single_file_package(self):

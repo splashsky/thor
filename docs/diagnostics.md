@@ -17,8 +17,10 @@ and verbosity are driver choices. Normal output goes to its documented stream;
 diagnostics go to stderr. Color requires explicit terminal policy. Rendering may
 not depend on hash iteration order, thread scheduling, locale, or wall time.
 
-Sort diagnostics by source input order, start byte, severity, stable code, then
-emission sequence. Retain relevant secondary locations. An internal failure is
+Sort diagnostics by the selected reference's observable order for their phase;
+package parse diagnostics follow its sequential position order across files and
+packages. See `docs/compatibility.md` for scheduling-dependent reference output.
+Retain relevant secondary locations. An internal failure is
 reported separately from a source error and returns a failing process status.
 Do not catch internal failures and label the source invalid.
 

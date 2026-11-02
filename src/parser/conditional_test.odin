@@ -70,6 +70,8 @@ condition_headers_stop_before_branch_braces_and_restore_nested_value_context :: 
 	for text in ([?]string{
 		"{if ready {}}", "{if !ready {}}", "{if a && b || c {}}",
 		"{if ready ? left : right {}}", "{if left if ready else right {}}",
+		"{if flags & {.Read, .Write} == {} {}}",
+		"{switch flags & {.Read, .Write} {}}",
 		"{if (Point{1}).x > 0 {}}", "{if accept(Point{1}) {}}",
 		"{if values[Point{1}.x] > 0 {}}", "{if value := (Point{1}); value.x > 0 {}}",
 		"{if cast(bool) value {}}", "{if value.(bool) {}}",

@@ -13,8 +13,13 @@ reuses `diagnostic` message data.
   a usage error. Windows arguments are decoded from the UTF-16 command line
   before parsing, and are released before process exit.
 - Read source through the injected `platform` `File_System` only.
-  Directory discovery uses the driver and its explicitly injected
-  source suffix. No other file or process access.
+  Directory discovery uses the driver, its explicitly injected source suffix,
+  and the host-default target. It follows relative and configured collection
+  imports, deduplicates canonical directories, and includes the runtime
+  package. The `base:builtin` and `base:intrinsics` imports denote compiler
+  packages rather than source directories. Excluded files do not contribute
+  declarations, but their package names are checked for reserved names.
+  No other file or process access.
   The `version` command touches neither.
 - Run the driver front path (snapshot, scan, normalize,
   outline, discharge, declaration checking) over the file bytes.
@@ -40,14 +45,24 @@ reuses `diagnostic` message data.
   label locations, and verbatim notes. Help text is omitted:
   no probed reference stream carries it. Clean runs emit
   zero bytes. Shape parity is structural; message wording
-  and span conventions converge slice by slice.
-  Primary messages split at line feeds, trim trailing space, tab, carriage
-  return and NUL, and stop at an empty line, matching the reference's
-  structured output. An empty line also suppresses later labels and notes.
+  and span conventions converge slice by slice. Primary messages split at
+  line feeds, trim trailing space, tab, carriage return and NUL, and stop at
+  an empty line, which also suppresses later labels and notes.
+- `-thread-count:<n>` (also `--thread-count:<n>`) accepts the reference's
+  integer spellings. Positive values retain the sequential parse policy;
+  zero and negative values emit the reference warning and continue. Missing,
+  malformed, or repeated flags emit the reference flag error and fail.
+- `-collection:name=path` configures a named collection relative to the
+  process working directory, with reference flag validation.
+- Collection roots `base`, `core`, `vendor`, and `shared` are relative to
+  `ODIN_ROOT` read through the injected platform environment. If the variable
+  is absent or empty, `THOR_LIBRARY_ROOT` build metadata supplies the root.
+  A missing or invalid root is a tool failure, never an inferred path.
 - `-file` selects file input explicitly; it can occur before or after
   the JSON flag. The file-check path also accepts an explicit file
-  without that flag. Directory input checks one unqualified regular
-source only when the driver proves its simple entry and absence of
+  without that flag. After a clean graph parse, directory input checks one
+  selected source with no explicit imports only when the driver proves its
+  simple entry and absence of
 file tags, polymorphic markers, bit sets, using, imports, and foreign
 tokens. For the assertion forms, the entry is the only file declaration and
 every hash belongs to its body. One proven body contains only direct empty `#assert` calls, single named boolean
@@ -84,10 +99,9 @@ own declaration name.
 For the empty procedure literal, the named parameter may instead infer its type
 from a single decimal digit or direct unshadowed boolean literal, or use direct unshadowed `nil` with `#no_alias`,
 `#by_ptr`, or `#any_int`; other defaults remain outside this proof.
-A failed semantic proof may still publish grammar diagnostics when the driver
-proves conservative single-file source selection and discharge completes with
-renderable source errors and no literal-decoding errors. Otherwise a failed proof, missing build suffix, or multiple files
-fails as a tool failure. This grammar-only path never authorizes success.
+A failed semantic proof, missing build suffix, multiple selected root files,
+or explicit imports fail as a tool failure after the source phase. This
+grammar-only path never authorizes success.
 Skipped semantic declarations never authorize success. When checking has already
 reported a source error, those findings are retained and rendered with an
 incomplete result; otherwise a skipped declaration is a tool failure.
@@ -97,15 +111,20 @@ incomplete result; otherwise a skipped declaration is a tool failure.
 - Exit codes, stable: 0 means checked clean, 1 means findings
   or a tool failure (unreadable file, exhausted buffers),
   2 means unusable arguments. `version` always exits 0.
-- Units: file sizes in bytes; input limit is 1 MiB and
-  findings are capped at 2048 per run. Ranges: empty files
+- Units: file sizes in bytes; input limit is 1 MiB per file and
+  findings are capped at 2048 per run. The graph admits at most 4096
+  packages, 8192 files, 16384 import links, and 256 collections, with an
+  8 MiB graph string pool. A discovery call admits at most 4096 source files,
+  16 MiB of file contents, and 8192 directory entries per package.
+  Ranges: empty files
   check clean; files over the limit fail as tool errors,
   never as language findings.
 - Lifetimes and ownership: the caller `main` owns the process
   allocator; `check_text` borrows the file bytes and returns
   an owned `Check_Bundle` (snapshot, findings) valid until
-  `check_free`. Directory discovery borrows caller-owned path and
-  content buffers through checking; rendered output is caller-owned.
+  `check_free`. The graph owns its package identities, snapshots, imported
+  paths, and findings until graph destruction. Discovery borrows caller-owned
+  path and content buffers for each call; rendered output is caller-owned.
 - The optional `check_text` package suffix is borrowed for the call.
   Empty selects file checking; nonempty requires the directory-source
   proof and rejects unchecked semantic declarations. Command builds
@@ -117,16 +136,9 @@ incomplete result; otherwise a skipped declaration is a tool failure.
   tool failures: a tool failure exits 1 without rendering
   partial findings as success. Incomplete discharge caused by a
   parser API error or exhausted buffers is a tool failure.
-- Determinism: findings render in stage order (lexical,
-  input, outline, discharge), each in emission order, with
-  declaration findings merged in source order last. No
-  wall-clock, thread, or locale input reaches the output.
+- Determinism: directory source findings follow the sequential-reference
+  position ordering described in `docs/diagnostics.md`; single-file checking
+  preserves its stage and declaration order. No wall-clock, thread, or locale
+  input reaches the output.
 
-## Non-goals
-
-Declaration checking covers single-name file-level value
-declarations with literal, identifier, and operator values;
-calls, selectors, composites, multi-value declarations, and
-procedure bodies stay unchecked with no findings until later
-slices through this same surface. No output file is written
-in `check` mode.
+No output file is written in `check` mode.

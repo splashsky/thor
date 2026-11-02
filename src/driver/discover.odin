@@ -40,6 +40,8 @@ discover_sources :: proc(
 	entry_scratch: []platform.Directory_Entry,
 	name_scratch: []u8,
 	path_scratch: []u8,
+	config := Build_Config{},
+	select_target := false,
 ) -> Discovery_Result {
 	result: Discovery_Result
 	if dir == "" {
@@ -64,7 +66,7 @@ discover_sources :: proc(
 	}
 	content_used := 0
 	for entry in entry_scratch[:count] {
-		if entry.kind != .File || !has_suffix(entry.name, suffix) {
+		if entry.kind != .File || !has_suffix(entry.name, suffix) || select_target && !select_source_filename(entry.name, suffix, config) {
 			result.skipped += 1
 			continue
 		}

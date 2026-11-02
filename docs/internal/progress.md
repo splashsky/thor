@@ -1,8 +1,10 @@
 # Implementation status
 
 Thor has a check command and substantial lexer, parser, and semantic checking
-code. The command's package path is currently restricted to a single source file
-and rejects packages whose required checking is not established. File-mode
+code. Directory input discovers selected files and follows imports, while
+semantic success remains restricted to proven single-file packages. Package
+parse diagnostics are not yet reference-compatible for all malformed input,
+including unmatched delimiters and procedure signatures. File-mode
 checking has separate limits and can still return success with unchecked semantic
 declarations. The existing IR, lowering, and backend contracts do not constitute
 a working native compiler. Reference parity is not established.

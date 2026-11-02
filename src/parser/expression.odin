@@ -78,7 +78,7 @@ Expression_Frame :: struct {
 }
 
 @(private="package")
-Grammar_Context :: enum {Value, Type, Body, Foreign, Foreign_Body_File, Foreign_Body_Procedure, Attribute_Group}
+Grammar_Context :: enum {Value, Value_List, Type, Body, Foreign, Foreign_Body_File, Foreign_Body_Procedure, Attribute_Group}
 
 @(private="package")
 Expression_Data :: struct {
@@ -256,6 +256,9 @@ expression_parse :: proc(data: ^Expression_Data, snapshot: source.Snapshot) {
 		statement_push(data)
 	} else if data.entry == .Attribute_Group {
 		constrained_group_push(data)
+	} else if data.entry == .Value_List {
+		statement_push(data)
+		statement_list_start(data, &data.frames[data.depth - 1], .File_Values)
 	} else {
 		expression_push(data, 8 if data.entry == .Type else 1, false, data.allow_ranges, data.entry == .Type)
 	}
@@ -295,7 +298,7 @@ expression_parse :: proc(data: ^Expression_Data, snapshot: source.Snapshot) {
 				continue
 			}
 			if expression_polymorphic_operand(data, frame, kind, snapshot) {continue}
-			if frame.header_context && !frame.constraint_operand && kind == .Open_Brace {
+			if frame.header_context && !frame.constraint_operand && frame.minimum == 1 && kind == .Open_Brace {
 				expression_message(data, "PAR013", "The expression needs an operand before the branch body.", "Write a value before '{'.")
 				expression_finish(data, 0)
 				continue
@@ -489,7 +492,7 @@ measure_grammar :: proc(snapshot: source.Snapshot, tokens: []Input_Token, range:
 	children := [?]int{expression, tail}
 	region_kind := syntax.Kind.Value_Region
 	switch entry {
-	case .Value:
+	case .Value, .Value_List:
 	case .Type: region_kind = .Type_Region
 	case .Body: region_kind = .Body_Region
 	case .Foreign: region_kind = .Declaration_Region
@@ -538,4 +541,9 @@ measure_expression :: proc(snapshot: source.Snapshot, tokens: []Input_Token, ran
 @(require_results)
 parse_expression :: proc(snapshot: source.Snapshot, tokens: []Input_Token, range: syntax.Token_Range, workspace: Expression_Workspace, upstream_has_errors, allow_ranges: bool, nodes: []syntax.Node, messages: []diagnostic.Message) -> (Expression_Result, Expression_Error) {
 	return parse_grammar(snapshot, tokens, range, workspace, upstream_has_errors, allow_ranges, .Value, nodes, messages)
+}
+
+@(require_results)
+parse_value_list :: proc(snapshot: source.Snapshot, tokens: []Input_Token, range: syntax.Token_Range, workspace: Expression_Workspace, upstream_has_errors: bool, nodes: []syntax.Node, messages: []diagnostic.Message) -> (Expression_Result, Expression_Error) {
+	return parse_grammar(snapshot, tokens, range, workspace, upstream_has_errors, false, .Value_List, nodes, messages)
 }

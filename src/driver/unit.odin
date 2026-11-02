@@ -21,6 +21,7 @@ import "../diagnostic"
 Unit_Entry :: enum {
 	None,
 	Expression,
+	Value_List,
 	Type,
 	Body,
 	Foreign,
@@ -146,7 +147,11 @@ unit_collect :: proc(state: ^Unit_State, nodes: []syntax.Node, count: int, forei
 				state.result.regions_skipped += 1
 				continue
 			}
-			unit_push_region(state, .Expression, node.tokens, foreign_scope)
+			entry := Unit_Entry.Expression
+			if unit_parent_kind(nodes, count, node) == .Value_Declaration && unit_has_list_separator(state.tokens, node.tokens) {
+				entry = .Value_List
+			}
+			unit_push_region(state, entry, node.tokens, foreign_scope)
 		case .Type_Region:
 			unit_push_region(state, .Type, node.tokens, foreign_scope)
 		case .Foreign_Body_Region:
@@ -170,6 +175,20 @@ unit_collect :: proc(state: ^Unit_State, nodes: []syntax.Node, count: int, forei
 			unit_push_region(state, entry, node.tokens, foreign_scope)
 		}
 	}
+}
+
+@(private="package", require_results)
+unit_has_list_separator :: proc(tokens: []parser.Input_Token, range: syntax.Token_Range) -> bool {
+	depth := 0
+	for token in tokens[int(range.start):int(range.end)] {
+		#partial switch token.kind {
+		case .Open_Paren, .Open_Bracket, .Open_Brace: depth += 1
+		case .Close_Paren, .Close_Bracket, .Close_Brace: depth -= 1
+		case .Comma:
+			if depth == 0 {return true}
+		}
+	}
+	return false
 }
 
 // Pushes a discovered obligation unless its exact range already discharged,
@@ -288,6 +307,9 @@ unit_process :: proc(state: ^Unit_State, snapshot: source.Snapshot, tokens: []pa
 			continue
 		case .Expression:
 			result, error := parser.parse_expression(snapshot, tokens, pending.range, workspace, state.result.has_errors, false, state.nodes, state.messages[state.message_count:])
+			unit_record(state, pending, result.node_count, result.diagnostic_count, result.region_count, result.has_errors, error, result.expression)
+		case .Value_List:
+			result, error := parser.parse_value_list(snapshot, tokens, pending.range, workspace, state.result.has_errors, state.nodes, state.messages[state.message_count:])
 			unit_record(state, pending, result.node_count, result.diagnostic_count, result.region_count, result.has_errors, error, result.expression)
 		case .Type:
 			result, error := parser.parse_type(snapshot, tokens, pending.range, workspace, state.result.has_errors, state.nodes, state.messages[state.message_count:])

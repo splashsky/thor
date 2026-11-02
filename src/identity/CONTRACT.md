@@ -1,8 +1,8 @@
 # identity contract
 
-`Metadata` carries injected language/compiler display names, measured or build-derived version, and source suffix.
+`Metadata` carries injected language/compiler display names, measured or build-derived version, source suffix, and library root.
 
-The driver supplies all fields. Strings are immutable and borrowed for the compilation session. Empty version means unavailable metadata and must not be replaced by a guessed constant. This package has no I/O, defaults, or language policy.
+The driver supplies all fields. Strings are immutable and borrowed for the compilation session. Empty version or library root means unavailable metadata and must not be replaced by a guessed value. The library root is the reference compiler's measured root path. This package has no I/O, defaults, or language policy.
 
 Reachability and dead-code elimination are default, first-class compiler capabilities. Build and display identity are metadata and must not implicitly select liveness policy or introduce semantic roots.
 

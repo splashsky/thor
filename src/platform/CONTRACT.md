@@ -16,6 +16,15 @@ allocates internally for directory reads and path resolution and releases
 everything before returning; names and paths borrow caller pools only for
 the call duration.
 
+`Environment` is an injected capability whose `read` copies the value of one
+named variable into a caller-owned byte buffer and returns its byte count.
+The default provider reports missing variables as `Not_Found`, insufficient
+capacity as `Too_Large`, an empty name as `Invalid_Path`, and other failures
+as `IO`; on Windows the underlying operating-system adapter limits names and
+values to 512 UTF-16 units. It borrows the name and buffer only during the call,
+retains no state, and reads the current process environment without printing.
+An empty or missing value does not provide a library root.
+
 The adapter owns returned buffers until explicitly transferred or released by its caller. Process launch failure, cancellation, and timeout are distinct from a process exit and must not be represented as a successful result. Operation APIs require explicit paths, environment, stdin, working directory, and deadlines. Only this adapter touches OS APIs; it contains no language or target semantics. Never print captured output implicitly.
 
 `current_process_arguments` copies the current process argument vector using the

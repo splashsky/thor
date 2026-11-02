@@ -3,6 +3,30 @@ package thor
 import "core:testing"
 
 @(test)
+thread_count_flags_follow_reference_integer_validation :: proc(t: ^testing.T) {
+	Example :: struct {value: string, valid, positive: bool}
+	examples := [?]Example{
+		{"1", true, true}, {"0001", true, true}, {"0", true, false},
+		{"-01", true, false}, {"0x1", true, true}, {"0b10", true, true},
+		{"0o10", true, true}, {"0zA", true, true}, {"1_0", true, true},
+		{"1e+1", true, true}, {"0e1", true, false},
+		{"abc", false, false}, {"1.0", false, false}, {"+1", false, false},
+		{"-0x1", false, false}, {"0x_", false, false}, {"1e-1", false, false},
+	}
+	for example in examples {
+		valid, positive := thread_integer(example.value)
+		testing.expect(t, valid == example.valid && (!valid || positive == example.positive), example.value)
+	}
+	parsed, error := parse_arguments([]string{"thor", "check", "input", "--thread-count:0"})
+	testing.expect_value(t, error, Argument_Error.None)
+	testing.expect(t, parsed.thread_seen && parsed.thread_warning)
+	_, missing := parse_arguments([]string{"thor", "check", "input", "-thread-count"})
+	testing.expect_value(t, missing, Argument_Error.Thread_Missing)
+	_, duplicate := parse_arguments([]string{"thor", "check", "input", "-thread-count:1", "-thread-count:2"})
+	testing.expect_value(t, duplicate, Argument_Error.Thread_Duplicate)
+}
+
+@(test)
 arguments_require_check_and_path :: proc(t: ^testing.T) {
 	_, missing_command := parse_arguments([]string{"thor"})
 	testing.expect_value(t, missing_command, Argument_Error.Missing_Command)

@@ -28,11 +28,24 @@ def main() -> int:
         version = capture([str(compiler)] + config["reference"]["version_arguments"], cwd=ROOT, env=env, timeout=timeout)
         if version["error"] or version["exit_code"] != 0:
             raise ToolError("Cannot obtain the build compiler's version.")
-        flag = config["candidate_build"]["source_suffix_flag"].format(source_suffix=config["source_suffix"])
-        argv = [str(compiler)] + command(config["reference"]["build_arguments"], source=ROOT / "src/thor", output=output, flags=[flag])
+        selected = args.reference or os.environ.get("THOR_REFERENCE") or config["reference"]["executable"]
+        root = capture([selected] + config["reference"]["root_arguments"], cwd=ROOT, env=env, timeout=timeout)
+        if root["error"] or root["exit_code"] != 0:
+            raise ToolError("Cannot obtain the build compiler's library root.")
+        try:
+            library_root = stream(root, "stdout").decode("utf-8").rstrip("\r\n")
+        except UnicodeDecodeError as error:
+            raise ToolError("The build compiler's library root is not UTF-8.") from error
+        if not library_root or "\x00" in library_root or "\n" in library_root or "\r" in library_root:
+            raise ToolError("The build compiler returned an invalid library root.")
+        flags = [
+            config["candidate_build"]["source_suffix_flag"].format(source_suffix=config["source_suffix"]),
+            config["candidate_build"]["library_root_flag"].format(library_root=library_root),
+        ]
+        argv = [str(compiler)] + command(config["reference"]["build_arguments"], source=ROOT / "src/thor", output=output, flags=flags)
         result = capture(argv, cwd=ROOT, env=env, timeout=timeout)
         write_json(ROOT / "artifacts/checks/candidate-build.json", {
-            "compiler_sha256": digest(compiler), "compiler_version": version, "build": result,
+            "compiler_sha256": digest(compiler), "compiler_version": version, "compiler_root": root, "build": result,
         })
         for channel in ("stdout", "stderr"):
             data = stream(result, channel)
