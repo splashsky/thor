@@ -1,5 +1,6 @@
 package parser
 
+import "../lexer"
 import "../syntax"
 
 // File-level `when` selections retain every written branch with its source
@@ -308,6 +309,32 @@ outline_assignment_point :: proc(state: ^Outline_State, start, end: int) -> (int
 	return 0, false
 }
 
+@(private="package", require_results)
+outline_invalid_statement_message :: proc "contextless" (kind: lexer.Kind) -> string {
+	prefix :: "Syntax Error: Expected a statement, got "
+	#partial switch kind {
+	case .Colon:       return prefix + "':'"
+	case .Dollar:      return prefix + "'$'"
+	case .Divide:      return prefix + "'/'"
+	case .Arrow:       return prefix + "'->'"
+	case .Assign:      return prefix + "'='"
+	case .Equal:       return prefix + "'=='"
+	case .Comma:       return prefix + "','"
+	case .Dot:         return prefix + "'.'"
+	case .Range:       return prefix + "'..'"
+	case .Remainder:   return prefix + "'%'"
+	case .Or:          return prefix + "'|'"
+	case .Logical_And: return prefix + "'&&'"
+	case .Logical_Or:  return prefix + "'||'"
+	case .Kw_In:       return prefix + "'in'"
+	case .Kw_Case:     return prefix + "'case'"
+	case .Kw_Where:    return prefix + "'where'"
+	case .Kw_Struct:   return prefix + "'struct'"
+	case .Kw_Map:      return prefix + "'map'"
+	}
+	return ""
+}
+
 @(private="package")
 outline_file_item :: proc(state: ^Outline_State, text: string, start, end: int, parent: syntax.Node_ID, branch: bool) {
 	kind := state.tokens[start].kind
@@ -351,6 +378,11 @@ outline_file_item :: proc(state: ^Outline_State, text: string, start, end: int, 
 	}
 	if colon := declaration_colon(state.tokens, start, end); colon >= 0 {
 		outline_declaration(state, start, end, colon, parent)
+		return
+	}
+	if message := outline_invalid_statement_message(kind); message != "" {
+		outline_point_message(state, start, "PAR117", message, "Write a declaration or remove the unexpected token.")
+		_ = outline_node(state, .Region, parent, start, end)
 		return
 	}
 	#partial switch kind {

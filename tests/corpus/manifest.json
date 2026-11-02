@@ -1,6 +1,24 @@
 {
   "cases": [
     {
+      "id": "file_statement_invalid_colon",
+      "category": "statement_rejection",
+      "path": "cases/file_statement_invalid_colon",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Syntax Error: Expected a statement, got ':'"
+    },
+    {
+      "id": "file_statement_invalid_arrow",
+      "category": "statement_rejection",
+      "path": "cases/file_statement_invalid_arrow",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Syntax Error: Expected a statement, got '->'"
+    },
+    {
       "id": "header_late_package_same_line",
       "category": "package_loading",
       "path": "cases/header_late_package_same_line",

@@ -62,6 +62,28 @@ outline_text :: proc(fixture: ^Outline_Fixture, node: syntax.Node) -> string {
 }
 
 @(test)
+invalid_file_statement_starters_report_the_reference_token_at_a_point :: proc(t: ^testing.T) {
+	Example :: struct {text, message: string}
+	examples := [?]Example{
+		{"package main\n:\n", "Syntax Error: Expected a statement, got ':'"},
+		{"package main\n$\n", "Syntax Error: Expected a statement, got '$'"},
+		{"package main\n/\n", "Syntax Error: Expected a statement, got '/'"},
+		{"package main\n->\n", "Syntax Error: Expected a statement, got '->'"},
+	}
+	for example in examples {
+		fixture: Outline_Fixture
+		if make_outline(t, example.text, &fixture) {
+			testing.expect_value(t, fixture.result.diagnostic_count, 1)
+			if fixture.result.diagnostic_count == 1 {
+				testing.expect_value(t, fixture.messages[0].message, example.message)
+				testing.expect_value(t, fixture.messages[0].primary, source.Span{1, 13, 13})
+			}
+		}
+		source.destroy_snapshot(&fixture.snapshot)
+	}
+}
+
+@(test)
 file_outlines_preserve_imports_names_types_values_and_procedure_bodies :: proc(t: ^testing.T) {
 	text := "#+vet !tabs\npackage main\nimport io \"core:fmt\"\nfirst, second :: 1, 2\ntyped: [2]int = {3, 4}\nzero: int\nmain :: proc()\n{\n if false { keep := \"}\" }\n}\n"
 	fixture: Outline_Fixture

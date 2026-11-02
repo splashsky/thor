@@ -130,6 +130,22 @@ one `base/builtin` syntax mismatch, and 333 candidate pipeline failures in
 `build/m2b-4/sweep.json`. The earlier 335/336 figure counted pipeline failures
 as passes and is not evidence that those packages were successfully checked.
 
+The full comparison using `build/m2b-8/thor.exe` passed 2916/4373 cases
+(`artifacts/corpus/20261102T232648Z-561bde19/report.json`), with no
+regressions against the requested historical report and seven improvements
+among its existing cases; six of those have reference syntax diagnostics.
+The full reference run passed 4373/4373 without abnormal compiler exits
+(`artifacts/corpus/20261102T232259Z-e59bac2f/report.json`).
+
+On seed 2026110211, the 1000-variation single-source run had 659 reference
+syntax mismatches, 138 candidate tool failures, and 28 accepted reference
+inputs, all accepted by the candidate. Seven candidate-only parse findings
+occurred on reference-rejected inputs. The first-reference-finding groups and
+token-minimized representatives are in `build/m2b-8/minimized/classes.json`;
+the groups are not claims of distinct root causes. Mapping invalid file-level
+statement starters improved 11 variations on a candidate-only rerun, with
+no regressions in that rerun (`build/m2b-9/fuzz-rerun.json`).
+
 A trial removing the second file-tree copy did not demonstrate a timing win:
 the three-run medians for `examples/all`, `examples/demo`, and `core/fmt` were
 7.563/2.188/2.015 s before and 8.000/2.344/2.031 s after. Both versions
