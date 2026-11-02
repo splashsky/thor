@@ -142,6 +142,7 @@ check_text :: proc(name, text: string, allocator: mem.Allocator, config: Build_C
 	}
 	defer if !transferred {parser.destroy_expression_workspace(&workspace)}
 	discharge_base := base
+	outline_start := base
 	outlined, outline_error := parser.outline(snapshot, input[:normalized.token_count], scratch, lexical.has_errors || normalized.has_errors, nodes, messages[base:])
 	if outline_error != .None {
 		bundle.tool_failure = "outline"
@@ -202,6 +203,9 @@ check_text :: proc(name, text: string, allocator: mem.Allocator, config: Build_C
 		return bundle
 	}
 	check_tail := base + result.diagnostics
+	if inspect_package {
+		check_tail = compose_owned_findings(input[:normalized.token_count], outcomes[:result.regions_discharged], messages, outline_start, outline_start + outlined.diagnostic_count, discharge_base, check_tail)
+	}
 	if package_grammar_only {
 		reported_error := false
 		for message in messages[:check_tail] {
@@ -241,6 +245,39 @@ check_text :: proc(name, text: string, allocator: mem.Allocator, config: Build_C
 		transferred = true
 	}
 	return bundle
+}
+
+@(private="package", require_results)
+compose_owned_findings :: proc(tokens: []parser.Input_Token, outcomes: []Unit_Outcome, messages: []diagnostic.Message, outline_start, outline_end, grammar_start, end: int) -> int {
+	write := outline_start
+	for read in outline_start..<outline_end {
+		finding := messages[read]
+		owned := false
+		if finding.code == "PAR011" || finding.code == "PAR012" {
+			for outcome in outcomes {
+				if outcome.api_error != .None || outcome.nested != 0 || outcome.diagnostic_count == 0 {continue}
+				start := tokens[int(outcome.tokens.start)].span.start
+				stop := tokens[int(outcome.tokens.end)].span.start
+				if finding.primary.start < start || finding.primary.start >= stop {continue}
+				for grammar in messages[grammar_start:end] {
+					if grammar.severity == .Error && grammar.primary.start >= start && grammar.primary.start <= stop {
+						owned = true
+						break
+					}
+				}
+				if owned {break}
+			}
+		}
+		if !owned {
+			messages[write] = finding
+			write += 1
+		}
+	}
+	for read in outline_end..<end {
+		messages[write] = messages[read]
+		write += 1
+	}
+	return write
 }
 
 @(private="package", require_results)

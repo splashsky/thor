@@ -1423,6 +1423,12 @@ through its grammar entry and repeats for nested obligations exposed by
 each parsed artifact. `discharge_unit` borrows the snapshot, token streams,
 and outline nodes, reuses caller node/message scratch, records one outcome
 per discharged region, and decodes literal leaves into caller pools.
+During package composition, delimiter findings from the outline are
+provisional within a region that a grammar outcome fully claims and in which
+that grammar reports an error. The grammar owns that region's syntax findings;
+outline delimiter findings outside such regions remain authoritative, including
+regions handed off for further parsing. This ownership does not use diagnostic
+wording or token shapes to select among findings.
 Import paths are skipped as package policy, not grammar; directives,
 statements, and unrecognized regions stay opaque. The result reports found,
 discharged, opaque, and skipped regions, decoded literals and value errors,

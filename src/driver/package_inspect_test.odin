@@ -42,4 +42,31 @@ retained_single_file_checks_without_reparsing :: proc(t: ^testing.T) {
 	if retained.finding_count > 0 && legacy.finding_count > 0 {
 		testing.expect_value(t, retained.messages[0].message, legacy.messages[0].message)
 	}
+
+	@(test)
+	package_grammar_owns_diagnostics_in_its_completed_regions :: proc(t: ^testing.T) {
+		bundle := check_text("pkg/main.odin", "package main\na :: ) ; b :: )\n", context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true)
+		defer check_free(&bundle)
+		testing.expect_value(t, bundle.tool_failure, "")
+		testing.expect_value(t, bundle.finding_count, 2)
+		if bundle.finding_count == 2 {
+			testing.expect_value(t, bundle.messages[0].message, "Syntax Error: Expected an operand")
+			testing.expect_value(t, bundle.messages[1].message, "Syntax Error: Expected an operand")
+			testing.expect(t, bundle.messages[0].primary.start < bundle.messages[1].primary.start)
+		}
+
+		@(test)
+		package_outline_retains_delimiters_outside_grammar_regions :: proc(t: ^testing.T) {
+			bundle := check_text("pkg/main.odin", "package main\nimport )\na :: )\n", context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true)
+			defer check_free(&bundle)
+			testing.expect_value(t, bundle.tool_failure, "")
+			outline_delimiters, grammar_operands := 0, 0
+			for message in bundle.messages[:bundle.finding_count] {
+				if message.code == "PAR011" {outline_delimiters += 1}
+				if message.code == "PAR013" {grammar_operands += 1}
+			}
+			testing.expect_value(t, outline_delimiters, 1)
+			testing.expect_value(t, grammar_operands, 1)
+		}
+	}
 }
