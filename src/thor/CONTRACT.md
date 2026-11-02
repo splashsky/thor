@@ -43,7 +43,8 @@ reuses `diagnostic` message data.
   an empty line, which also suppresses later labels and notes.
 - `-thread-count:<n>` (also `--thread-count:<n>`) accepts the reference's
   integer spellings. Positive values retain the sequential parse policy;
-  zero and negative values emit the reference warning and continue. Missing,
+  numeric arithmetic wraps to 64 bits, and decimal exponents above 512 are
+  invalid. Zero and signed-negative results emit the reference warning and continue. Missing,
   malformed, or repeated flags emit the reference flag error and fail.
 - `-collection:name=path` configures a named collection relative to the
   process working directory, with reference flag validation.

@@ -10,6 +10,10 @@ thread_count_flags_follow_reference_integer_validation :: proc(t: ^testing.T) {
 		{"-01", true, false}, {"0x1", true, true}, {"0b10", true, true},
 		{"0o10", true, true}, {"0zA", true, true}, {"1_0", true, true},
 		{"1e+1", true, true}, {"0e1", true, false},
+		{"1e512", true, false}, {"1e513", false, false},
+		{"18446744073709551616", true, false}, {"18446744073709551617", true, true},
+		{"9223372036854775808", true, false}, {"-9223372036854775809", true, true},
+		{"0xffffffffffffffff", true, false}, {"1e18446744073709551616", true, true},
 		{"abc", false, false}, {"1.0", false, false}, {"+1", false, false},
 		{"-0x1", false, false}, {"0x_", false, false}, {"1e-1", false, false},
 	}

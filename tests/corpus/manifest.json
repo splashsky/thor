@@ -1,6 +1,24 @@
 {
   "cases": [
     {
+      "id": "review_thread_exponent_overflow",
+      "category": "command_line",
+      "path": "cases/review_thread_flags",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1e999"],
+      "diagnostic_contains": "thread-count expected an integer, got 1e999"
+    },
+    {
+      "id": "review_thread_integer_overflow",
+      "category": "command_line",
+      "path": "cases/review_thread_flags",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:18446744073709551616"],
+      "diagnostic_contains": "thread-count expected a positive non-zero number, got 18446744073709551616"
+    },
+    {
       "id": "review_underscore_ignored",
       "category": "package_loading",
       "path": "cases/review_underscore_ignored",

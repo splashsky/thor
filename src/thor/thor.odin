@@ -128,9 +128,10 @@ thread_integer :: proc(value: string) -> (valid, positive: bool) {
 		}
 	}
 	digits := 0
-	nonzero := false
+	number: u64
 	exponent := false
 	exponent_digits := 0
+	exponent_value: u64
 	for i < len(value) {
 		c := value[i]
 		if c == '_' {
@@ -155,13 +156,17 @@ thread_integer :: proc(value: string) -> (valid, positive: bool) {
 		if digit < 0 || digit >= base || exponent && digit >= 10 {return false, false}
 		if exponent {
 			exponent_digits += 1
+			exponent_value = exponent_value * 10 + u64(digit)
 		} else {
 			digits += 1
-			nonzero = nonzero || digit != 0
+			number = number * u64(base) + u64(digit)
 		}
 		i += 1
 	}
-	return digits > 0 && (!exponent || exponent_digits > 0), !negative && nonzero
+	if digits == 0 || exponent && (exponent_digits == 0 || exponent_value > 512) {return false, false}
+	for _ in 0..<int(exponent_value) {number *= 10}
+	if negative {number = 0 - number}
+	return true, number != 0 && number <= u64(max(i64))
 }
 
 // Parses process arguments including the program name. `thor check
