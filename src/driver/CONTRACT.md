@@ -100,7 +100,10 @@ regions and file-scope foreign bodies by entry and complete token range. A
 complete, finding-free whole-file parse can instead populate the owner with its
 copied file nodes. The driver validates its literal leaves and checking borrows
 expression, type, condition, and procedure-body subtrees from those nodes by
-artifact-local ID; unclaimed files and parses with findings keep the regional path. The file
+artifact-local ID; unclaimed files and parses with findings keep the regional path.
+Selected package files can use the same grammar without retaining an owner when
+checking does not require their syntax. An assembly group remains a counted
+opaque checking obligation in either case and prevents a complete unit. The file
 owner borrows the same snapshot and normalized token array under the lifetime
 and identity rules below. A literal finding prevents semantic authorization.
 A warning-free procedure-scope foreign body containing only direct declarations,

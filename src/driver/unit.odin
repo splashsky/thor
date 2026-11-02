@@ -451,16 +451,22 @@ unit_record :: proc(state: ^Unit_State, pending: Unit_Pending, node_count, diagn
 
 @(private="package", require_results)
 unit_file :: proc(snapshot: source.Snapshot, tokens: []parser.Input_Token, raw: []lexer.Token, nodes: []syntax.Node, messages: []diagnostic.Message, digit_pool, text_pool: []u8, parsed: Parsed_Unit) -> Unit_Result {
-	if !parsed_unit_file(parsed, snapshot, tokens, nodes) {return {capacity_exceeded = true}}
+	if parsed != nil && !parsed_unit_file(parsed, snapshot, tokens, nodes) {return {capacity_exceeded = true}}
 	state := Unit_State{
 		snapshot = snapshot, tokens = tokens, raw = raw, messages = messages,
 		digit_pool = digit_pool, text_pool = text_pool,
 	}
 	unit_literals(&state, nodes, len(nodes))
+	for node in nodes {
+		if node.kind == .Asm_Group {
+			state.result.regions_found += 1
+			state.result.regions_opaque += 1
+		}
+	}
 	unit_sort_messages(messages[:state.message_count])
 	state.result.api_ok = true
-	state.result.complete = !state.stop
-	(^Parsed_Unit_Data)(parsed).ready = state.result.complete && !state.result.has_errors
+	state.result.complete = !state.stop && state.result.regions_opaque == 0
+	if parsed != nil {(^Parsed_Unit_Data)(parsed).ready = state.result.complete && !state.result.has_errors}
 	return state.result
 }
 

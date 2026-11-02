@@ -165,7 +165,7 @@ check_text :: proc(name, text: string, allocator: mem.Allocator, config: Build_C
 	outline_start := base
 	outlined: parser.Outline_Result
 	file_parsed := false
-	if (!inspect_package || keep_parsed) && !lexical.has_errors && !normalized.has_errors {
+	if !lexical.has_errors && !normalized.has_errors {
 		file, file_error := parser.parse_file(snapshot, input[:normalized.token_count], workspace, false, nodes, messages[base:])
 		if file_error == .None && file.complete && !file.has_errors && file.diagnostic_count == 0 {
 			outlined = parser.Outline_Result{file.node_count, 0, false}

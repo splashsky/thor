@@ -1,7 +1,32 @@
 package driver
 
 import "../syntax"
+import "../diagnostic"
 import "core:testing"
+
+@(test)
+whole_file_validation_without_retaining_a_unit :: proc(t: ^testing.T) {
+	text := "package main\nvalue :: 2\nmain :: proc() { _ = value }\n"
+	bundle := check_text("pkg/main.odin", text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, keep_parsed = true)
+	defer check_free(&bundle)
+	if !testing.expect(t, bundle.front_parsed != nil && bundle.complete && !bundle.has_errors) {return}
+	nodes := (^Parsed_Unit_Data)(bundle.front_parsed).file_nodes
+	if !testing.expect(t, len(nodes) > 0) {return}
+	messages: [16]diagnostic.Message
+	digits, literals: [128]u8
+	result := unit_file(bundle.snapshot, bundle.front_input[:bundle.front_input_count], bundle.front_raw[:bundle.front_raw_count], nodes, messages[:], digits[:], literals[:], nil)
+	testing.expect(t, result.api_ok && result.complete && !result.has_errors)
+	testing.expect_value(t, result.literals_decoded, 1)
+}
+
+@(test)
+whole_file_asm_group_keeps_checking_obligation :: proc(t: ^testing.T) {
+	text := "package main\nmain :: proc() { _ = asm { 1 } }\n"
+	bundle := check_text("pkg/main.odin", text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, keep_parsed = true)
+	defer check_free(&bundle)
+	testing.expect(t, !bundle.complete)
+	testing.expect_value(t, bundle.tool_failure, "")
+}
 
 @(test)
 whole_file_tree_supplies_expression_type_and_body_subtrees :: proc(t: ^testing.T) {

@@ -51,6 +51,8 @@ complete single-parse frontend; the driver still contains semantic checking.
 Finding-free files with ordinary declarations, imports and file-level
 `when` branches can also use the retained file grammar tree directly for
 expression, type, condition and procedure-body checking; other files use the regional path.
+Package inspection can use the same complete file grammar without retaining a
+tree for later checking. Assembly groups still keep the completion gate closed.
 Warning-free procedure-local foreign blocks with only direct declarations and
 empty statements can also reuse the discharged body; other local foreign blocks
 still use the existing parse path.
@@ -59,6 +61,16 @@ borrowed directly from the retained body without a scratch copy or another type 
 the same is true for eligible direct procedure-scope foreign variables and
 signatures. Signature checking activates the owning syntax tree while evaluating
 defaults and restores the caller's active tree afterwards.
+
+On the current reference and target, three sequential checks with
+`build/m2b-1/thor.exe` had medians of 18.905 s for `examples/all`, 3.377 s
+for `examples/demo`, and 3.069 s for `core/fmt`, compared with 28.700 s,
+3.605 s, and 3.361 s respectively in `build/m2-baseline/timings-before.json`.
+All runs ended in the same pipeline failure, so these numbers measure incomplete
+checking rather than successful compilation. The retained evidence is in
+`build/m2b-1/timings.json`. The full corpus comparison in
+`artifacts/corpus/20261102T223908Z-4ec1ab09/report.json` passed 2901/4364,
+with no regressions against `20261102T204817Z-3c8c2abb`.
 
 The differential harness records the reference and candidate binaries, inputs,
 raw outputs, and independent expectations. Run it against a freshly built,
