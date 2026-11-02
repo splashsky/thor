@@ -13701,6 +13701,14 @@
       "diagnostic_contains": "Invalid string literal"
     },
     {
+      "id": "literal_single_line_triple",
+      "category": "literal_values",
+      "path": "cases/literal_single_line_triple",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
       "id": "literal_multiline_opening",
       "category": "literal_rejection",
       "path": "cases/literal_multiline_opening",

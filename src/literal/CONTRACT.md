@@ -44,8 +44,9 @@ U+FFFD, matching the reference; runes likewise return that scalar. Rune output i
 canonical UTF-8, so a byte escape above ASCII differs from its string byte spelling.
 
 Single-backtick strings remove all CR bytes and preserve other bytes. Triple
-delimiters require separate opening/closing lines; spaces/tabs may follow the
-opening delimiter before its newline. The closing line defines an exact spaces/
+delimiters with no LF decode their single-line content after removing CR bytes.
+With LF, spaces/tabs may follow the opening delimiter before its newline and
+the closing delimiter must have its own line. The closing line defines an exact spaces/
 tabs prefix for nonblank content lines. Whitespace-only lines are empty; opening/
 final structural newlines are excluded. CRLF becomes LF; bare CR in multiline
 content is retained. Quoted multiline content decodes escapes, while raw content

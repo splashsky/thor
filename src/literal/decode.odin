@@ -142,14 +142,17 @@ horizontal :: proc "contextless" (c: u8) -> bool {
 @(private="package", require_results)
 multiline :: proc(writer: ^Bytes, token: lexer.Token, inner: string, quoted: bool) -> diagnostic.Message {
 	first := 0
-	for first < len(inner) && inner[first] != '\n' {
-		if !horizontal(inner[first]) && !(inner[first] == '\r' && first + 1 < len(inner) && inner[first + 1] == '\n') {
+	for first < len(inner) && inner[first] != '\n' {first += 1}
+	if first == len(inner) {
+		if !decode_segment(writer, inner, quoted, true) {
+			return issue(token, "LIT003", "The literal contains an invalid escape value.", "Use a byte value up to 255 or a Unicode value up to U+10FFFF.")
+		}
+		return {}
+	}
+	for i in 0..<first {
+		if !horizontal(inner[i]) && !(inner[i] == '\r' && i + 1 < len(inner) && inner[i + 1] == '\n') {
 			return issue(token, "LIT004", "A multiline literal must begin on the line after its opening delimiter.", "Move the contents to the next line.")
 		}
-		first += 1
-	}
-	if first == len(inner) {
-		return issue(token, "LIT004", "A multiline literal requires a line break after its opening delimiter.", "Place the contents and closing delimiter on separate lines.")
 	}
 	first += 1
 	closing := len(inner)

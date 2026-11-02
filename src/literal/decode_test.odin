@@ -60,6 +60,12 @@ runes_decode_to_scalar_values_and_utf8 :: proc(t: ^testing.T) {
 @(test)
 raw_and_multiline_strings_apply_distinct_carriage_return_rules :: proc(t: ^testing.T) {
 	check_text(t, "`a\rb\r\nc`", "ab\nc")
+	check_text(t, "\"\"\"abc\"\"\"", "abc")
+	check_text(t, "\"\"\"a\\nb\"\"\"", "a\nb")
+	check_text(t, "\"\"\"a\rb\"\"\"", "ab")
+	check_text(t, "\"\"\"\"\"\"", "")
+	check_text(t, "```a\\nb```", "a\\nb")
+	check_text(t, "```a\rb```", "ab")
 	check_text(t, "\"\"\"\n  a\n  b\n  \"\"\"", "a\nb")
 	check_text(t, "\"\"\"\r\n  a\r\n  b\r\n  \"\"\"", "a\nb")
 	check_text(t, "```\r\n  a\rb\r\n  ```", "a\rb")
