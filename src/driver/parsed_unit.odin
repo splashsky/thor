@@ -140,6 +140,11 @@ parsed_unit_region :: proc(unit: Parsed_Unit, entry: Unit_Entry, range: syntax.T
 			if ok && data.file_nodes[int(root) - 1].kind == .Block_Statement {
 				return {entry, range, root, 0, data.file_nodes, foreign_scope}, true
 			}
+		} else if entry == .Foreign_Body && foreign_scope == .File && node.kind == .Foreign_Body_Region {
+			root, ok := parsed_file_child(data.file_nodes, id)
+			if ok && data.file_nodes[int(root) - 1].kind == .Foreign_Declaration_Block {
+				return {entry, range, root, 0, data.file_nodes, foreign_scope}, true
+			}
 		}
 	}
 	for item in data.regions {
@@ -152,26 +157,28 @@ parsed_unit_region :: proc(unit: Parsed_Unit, entry: Unit_Entry, range: syntax.T
 parsed_foreign_type :: proc(unit: Parsed_Unit, nodes: []syntax.Node, declaration: syntax.Node_ID, range: syntax.Token_Range, signature: bool) -> (root: syntax.Node_ID, needed: int, found: bool) {
 	if unit == nil || len(nodes) == 0 {return 0, 0, false}
 	data := (^Parsed_Unit_Data)(unit)
-	for body in data.regions {
-		if body.entry != .Foreign_Body || body.diagnostics != 0 || len(body.nodes) != len(nodes) || &body.nodes[0] != &nodes[0] {continue}
-		if declaration == 0 || int(declaration) > len(nodes) || nodes[int(declaration) - 1].kind != .Foreign_Value_Declaration {return 0, 0, false}
-		for node, i in nodes {
-			if node.tokens != range {continue}
-			if signature {
-				if node.kind != .Procedure_Type || node.parent == 0 || int(node.parent) > len(nodes) {continue}
-				expression := nodes[int(node.parent) - 1]
-				if expression.kind != .Procedure_Expression || expression.parent == 0 || int(expression.parent) > len(nodes) {continue}
-				list := nodes[int(expression.parent) - 1]
-				if list.kind != .Expression_List || list.parent != declaration {continue}
-			} else {
-				if node.parent != declaration || node.kind == .Operator || node.kind == .Name_List || node.kind == .Expression_List || node.kind == .Region || node.kind == .Invalid {continue}
-			}
-			root = syntax.Node_ID(i + 1)
-			end := i + 1
-			for end < len(nodes) && nodes[end].parent >= root {end += 1}
-			return root, end - i + 2, true
+	owned := len(data.file_nodes) == len(nodes) && &data.file_nodes[0] == &nodes[0]
+	if !owned {
+		for body in data.regions {
+			if body.entry == .Foreign_Body && body.diagnostics == 0 && len(body.nodes) == len(nodes) && &body.nodes[0] == &nodes[0] {owned = true; break}
 		}
-		return 0, 0, false
+	}
+	if !owned || declaration == 0 || int(declaration) > len(nodes) || nodes[int(declaration) - 1].kind != .Foreign_Value_Declaration {return 0, 0, false}
+	for node, i in nodes {
+		if node.tokens != range {continue}
+		if signature {
+			if node.kind != .Procedure_Type || node.parent == 0 || int(node.parent) > len(nodes) {continue}
+			expression := nodes[int(node.parent) - 1]
+			if expression.kind != .Procedure_Expression || expression.parent == 0 || int(expression.parent) > len(nodes) {continue}
+			list := nodes[int(expression.parent) - 1]
+			if list.kind != .Expression_List || list.parent != declaration {continue}
+		} else {
+			if node.parent != declaration || node.kind == .Operator || node.kind == .Name_List || node.kind == .Expression_List || node.kind == .Region || node.kind == .Invalid {continue}
+		}
+		root = syntax.Node_ID(i + 1)
+		end := i + 1
+		for end < len(nodes) && nodes[end].parent >= root {end += 1}
+		return root, end - i + 2, true
 	}
 	return 0, 0, false
 }

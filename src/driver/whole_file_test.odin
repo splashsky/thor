@@ -56,6 +56,29 @@ whole_file_tree_checks_foreign_import :: proc(t: ^testing.T) {
 }
 
 @(test)
+whole_file_tree_supplies_foreign_body :: proc(t: ^testing.T) {
+	text := "package main\nforeign import c \"system:c\"\nforeign c { value: int; f :: proc(x: int) -> int ---; when true { other: int } }\nmain :: proc() { _ = value; _ = f(1); _ = other }\n"
+	bundle := check_text("pkg/main.odin", text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, keep_parsed = true)
+	defer check_free(&bundle)
+	if !testing.expect(t, bundle.front_parsed != nil && bundle.complete && !bundle.has_errors) {return}
+	data := (^Parsed_Unit_Data)(bundle.front_parsed)
+	if !testing.expect(t, len(data.file_nodes) > 0) {return}
+	found_body := false
+	for node in data.file_nodes {
+		if node.kind != .Foreign_Body_Region {continue}
+		part, found := parsed_unit_region(bundle.front_parsed, .Foreign_Body, node.tokens)
+		if !testing.expect(t, found && &part.nodes[0] == &data.file_nodes[0]) {continue}
+		testing.expect_value(t, part.nodes[int(part.root) - 1].kind, syntax.Kind.Foreign_Declaration_Block)
+		found_body = true
+	}
+	testing.expect(t, found_body)
+	checked := check_text("pkg/main.odin", text, context.allocator, Build_Config{"windows", "amd64"})
+	defer check_free(&checked)
+	testing.expect_value(t, checked.tool_failure, "")
+	testing.expect(t, checked.complete && !checked.has_errors)
+}
+
+@(test)
 whole_file_tree_supplies_expression_type_and_body_subtrees :: proc(t: ^testing.T) {
 	text := "package main\nvalue: int = 2\nmain :: proc() { local := value; _ = local }\n"
 	bundle := check_text("pkg/main.odin", text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, keep_parsed = true)

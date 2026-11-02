@@ -103,7 +103,9 @@ copied file nodes. The driver validates its literal leaves and checking borrows
 expression, type, condition, and procedure-body subtrees from those nodes by
 artifact-local ID; unclaimed files and parses with findings keep the regional path.
 File-scope foreign-import regions in complete trees contain their parsed
-declaration and paths; file consumers retain the region's token-range role.
+declaration and paths; foreign-block regions contain their parsed declarations
+and file-context body trees. File consumers retain the region's token-range role
+and borrow body and eligible type subtrees from the same immutable owner.
 Selected package files can use the same grammar without retaining an owner when
 checking does not require their syntax. An assembly group remains a counted
 opaque checking obligation in either case and prevents a complete unit. The file
@@ -958,7 +960,7 @@ syntax and authentic origins for separate literal decoding into caller-owned
 bytes. Source, outline, grammar tree, and scratch lifetimes cannot invalidate those
 buffers. Literal success does not prove constant-string or path-policy validity.
 
-`Foreign_Body_Region` carries a counted foreign-declaration grammar obligation,
+An unparsed `Foreign_Body_Region` carries a counted foreign-declaration grammar obligation,
 including for an empty body. Ordinary body grammar cannot discharge its context,
 permitted declarations, 'when' selection, attributes, or foreign-specific policy.
 Whole-selection opaque path handoffs also remain counted, with no declaration ID.
@@ -968,8 +970,9 @@ are unused under the selected policy; the spelling 'foreign' supplies neither
 unconditional retention nor permission to skip validation. Library/path resolution,
 scope, conventions, target ABI, symbol names, address escapes, effects/traps, and
 roots/dependencies must be explicit before lowering or default reachability/DCE.
-File-scope foreign regions keep their opaque outline shape for discharge;
-checking consumes them separately by header scan without patching the outline.
+File-scope foreign regions in outlines keep their opaque shape for discharge;
+checking consumes them by header scan without patching the outline. Complete file
+trees retain the parsed descendants under the same region and body roles.
 Named blocks match their library name against the file's foreign imports
 (order-independent); missing libraries report the ordinary undeclared shape
 at the name, and ordinary resolved values, types, and plain imports report the

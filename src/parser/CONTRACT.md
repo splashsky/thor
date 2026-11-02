@@ -54,9 +54,9 @@ or the inputs. Destruction or mutation requires exclusive ownership.
 all tokens, including EOF, with package, declaration, expression, type, and
 procedure-body descendants in depth-first source order. The nodes can be copied
 into `syntax.create_tree`; the caller owns the diagnostics and source separately.
-Named declarations, ordinary and file-scope foreign imports, file tags, `when`
-branches, attributes on named declarations or imports, and expression/type grammar are
-handled directly. When a file item cannot be claimed, the result is incomplete
+Named declarations, ordinary and file-scope foreign imports, foreign blocks,
+file tags, `when` branches, attributes on these declarations, and
+expression/type grammar are handled directly. When a file item cannot be claimed, the result is incomplete
 and publishes no nodes or findings. A retained tree with outstanding nested
 regions is also incomplete. Neither completeness nor a nonzero root authorizes
 semantic success; callers must separately check `has_errors`.
@@ -67,11 +67,13 @@ Chained groups and attributes in file-level `when` branches retain written
 order. Invalid attachments and unclaimed nested grammar retain the existing
 whole-file handoff.
 
-File-scope foreign imports retain a parsed `Foreign_Import_Declaration` inside
-their file-level `Region`, including path expressions in written order. The
-region preserves the file consumer's attachment and token-range roles; it does
-not represent an outstanding foreign grammar obligation in a complete tree.
-Foreign blocks and imports outside that scope retain the existing handoff.
+File-scope foreign imports and foreign blocks retain a parsed declaration inside
+their file-level `Region`. Import paths are expressions in written order; a
+block's `Foreign_Body_Region` contains a `Foreign_Declaration_Block` parsed
+in file context. The outer region preserves the file consumer's attachment and
+token-range roles and does not represent an outstanding foreign grammar
+obligation in a complete tree. Imports outside the root scope and unclaimed
+nested grammar retain the existing handoff.
 
 `parse_file` checks output capacities after parsing into workspace scratch.
 Insufficient output buffers return the required counts and leave both output

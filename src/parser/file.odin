@@ -199,11 +199,14 @@ expression_file_phase :: proc(data: ^Expression_Data, frame: ^Expression_Frame, 
 			attribute.attributes.file_scope = scope
 		} else if frame.postfix && kind == .Kw_Import && frame.file.scope == .Root {
 			file_import(data, frame)
-		} else if frame.postfix && kind == .Kw_Foreign && frame.file.scope == .Root && data.position + 1 < data.end && data.tokens[data.position + 1].kind == .Kw_Import {
+		} else if frame.postfix && kind == .Kw_Foreign {
+			if data.position + 1 < data.end && data.tokens[data.position + 1].kind == .Kw_Import && frame.file.scope != .Root {data.handoff = true; return true}
 			frame.separator = data.position
 			frame.phase = .File_Foreign
 			expression_push(data, 0, false, false)
-			data.frames[data.depth - 1].phase = .Foreign_Start
+			item := &data.frames[data.depth - 1]
+			item.phase = .Foreign_Start
+			item.foreign_declaration.file_item = true
 		} else if frame.postfix && kind == .Kw_When {
 			file_when_start(data, frame)
 		} else {
@@ -216,7 +219,7 @@ expression_file_phase :: proc(data: ^Expression_Data, frame: ^Expression_Frame, 
 		frame.phase = .File_Next
 		return true
 	case .File_Foreign:
-		if data.returned == 0 || (kind != .Semicolon && kind != .EOF) {data.handoff = true; return true}
+		if data.returned == 0 || (kind != .Semicolon && kind != .EOF && !((frame.file.scope == .Block || frame.file.scope == .Do) && kind == .Close_Brace) && !(frame.file.scope == .Do && kind == .Kw_Else)) {data.handoff = true; return true}
 		children := [?]int{data.returned}
 		region := expression_node(data, .Region, frame.separator, data.position, children[:])
 		file_append(data, &frame.first, &frame.last, region)

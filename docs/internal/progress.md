@@ -94,12 +94,25 @@ comparison with `build/m2b-4/thor.exe` had no regressions against
 `20261102T225906Z-57ff560f`; the isolated foreign-import candidate still
 fails its package pipeline, as it did before this change.
 
+File-scope foreign blocks, including attributed and selected-branch blocks,
+now retain their parsed file-context body. Checking borrows that body and its
+eligible declaration types from the file owner. An existing matrix compares
+whole-file and regional checking for cleanly retained cases, including
+foreign headers, declarations, attributes, and selected branches. The
+293-case comparison using `build/m2b-5/thor.exe` had no regressions against
+`20261102T225906Z-57ff560f`.
+
 The full comparison with `build/m2b-3/thor.exe` passed 2906/4369 in
 `artifacts/corpus/20261102T225906Z-57ff560f/report.json`. It has no regressions
 against the requested historical report; the only improvement among cases
 present there is `body_declaration_name`. The full reference run had four
 abnormal process exits at 24 jobs; all four passed when rerun individually at
 one job (`artifacts/corpus/20261102T230250Z-d5f61c31/report.json`).
+
+The 336-directory syntax sweep with `build/m2b-4/thor.exe` records 2 passes,
+one `base/builtin` syntax mismatch, and 333 candidate pipeline failures in
+`build/m2b-4/sweep.json`. The earlier 335/336 figure counted pipeline failures
+as passes and is not evidence that those packages were successfully checked.
 
 The differential harness records the reference and candidate binaries, inputs,
 raw outputs, and independent expectations. Run it against a freshly built,

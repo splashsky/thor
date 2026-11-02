@@ -110,8 +110,7 @@ expression_attribute_phase :: proc(data: ^Expression_Data, frame: ^Expression_Fr
 		for data.position < data.end && data.tokens[data.position].synthetic {data.position += 1}
 		if expression_peek(data) == .At {frame.phase = .Attribute_Start; return true}
 		a.list = expression_list_node(data, .Attribute_List, frame.start, int(data.nodes[a.last - 1].node.tokens.end), a.first)
-		foreign_import := a.file_scope == .Root && expression_peek(data) == .Kw_Foreign && data.position + 1 < data.end && data.tokens[data.position + 1].kind == .Kw_Import
-		if a.file_item && expression_peek(data) != .Identifier && expression_peek(data) != .Kw_Import && !foreign_import {
+		if a.file_item && expression_peek(data) != .Identifier && expression_peek(data) != .Kw_Import && expression_peek(data) != .Kw_Foreign {
 			data.handoff = true
 		} else if expression_peek(data) == .EOF || expression_peek(data) == .Close_Brace || expression_peek(data) == .Kw_Case {
 			expression_message(data, "PAR108", "An attribute needs a declaration after it.", "Write the declaration after the attribute.")

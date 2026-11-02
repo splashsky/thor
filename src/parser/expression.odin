@@ -34,7 +34,7 @@ Expression_Phase :: enum {
 	Statement_Start, Statement_Block_Next, Statement_Block_Append,
 	Statement_List, Statement_Declaration_Type, Statement_Defer, Statement_Label,
 	Attribute_Start, Attribute_Next, Attribute_Value, Attribute_Attach, Attribute_Declaration,
-	Foreign_Start, Foreign_Path_Next, Foreign_Path_Value,
+	Foreign_Start, Foreign_Path_Next, Foreign_Path_Value, Foreign_Body,
 	Conditional_Initial, Conditional_Value, Conditional_Then, Conditional_Else,
 	Loop_Initial, Loop_Condition, Loop_Post, Loop_Iteration, Loop_Body,
 	Statement_Iteration,

@@ -60,10 +60,11 @@ operators, an optional written library `Name`, and `Foreign_Path_List`. The list
 contains value-expression children in written order; its range includes braces
 for a braced list or the literal token for a single path. An absent library name
 has no fabricated leaf; derivation and binding policy remain separate.
-In a complete file tree a file-level `Region` can contain the parsed
-`Foreign_Import_Declaration`, rather than representing an unparsed obligation.
+In a complete file tree a file-level `Region` can contain a parsed foreign
+declaration, rather than representing an unparsed obligation.
 `Foreign_Block_Declaration` contains 'foreign', an optional written library name,
-and token-only `Foreign_Body_Region` spanning its braces. The body is a foreign-
+and `Foreign_Body_Region` spanning its braces. In a separate foreign header
+artifact this body is token-only and is a foreign-
 declaration grammar obligation, including when empty, distinct from an ordinary
 statement-body artifact. Missing children may be omitted with producer findings.
 These nodes retain full-stream origins and artifact-local IDs without decoded
@@ -71,7 +72,7 @@ paths, library resolution, scope, ABI, target, effects, roots, or liveness polic
 Generic storage validation cannot authorize foreign body or path semantics.
 
 A token-only `Foreign_Body_Region` in a foreign header is an independent grammar
-obligation. In a foreign-body artifact the same range kind wraps a parsed
+obligation. In a foreign-body artifact or complete file tree the same range kind wraps a parsed
 `Foreign_Declaration_Block`. That block includes braces and ordered direct items.
 `Foreign_Value_Declaration` shares the local declaration's prefix/name-list/colon/
 type/initializer/value-list layout, with foreign scope retained as a distinct role.
