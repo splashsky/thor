@@ -1,6 +1,28 @@
 {
   "cases": [
     {
+      "id": "review_import_backslash",
+      "category": "package_loading",
+      "path": "cases/review_import_backslash",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Syntax Error: Invalid import path: 'sub\\'",
+      "diagnostic_position": {"offset": 13, "line": 2, "column": 1},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "review_import_invalid_rest",
+      "category": "package_loading",
+      "path": "cases/review_import_invalid_rest",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Syntax Error: Invalid import path: 'bad?'",
+      "diagnostic_position": {"offset": 13, "line": 2, "column": 1},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "review_import_empty_rest",
       "category": "package_loading",
       "path": "cases/review_import_empty_rest",

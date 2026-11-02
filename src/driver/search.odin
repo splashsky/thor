@@ -153,6 +153,12 @@ search_resolve_one :: proc(state: ^Search_State, root: string, collections: []Se
 		base = collection.dir
 		rest = tail
 		kind = .Collection
+	} else if !search_rest_valid(rest) {
+		slot.kind = .Invalid
+		search_emit(state, imp.path_span, "PKG009", "This import path contains invalid characters.", "Use a valid relative import path.")
+		state.resolution_count += 1
+		state.summary.unresolved += 1
+		return
 	}
 	if !search_is_clean_base(base) {
 		slot.kind = .Invalid
@@ -249,7 +255,10 @@ search_rest_valid :: proc(rest: string) -> bool {
 		return false
 	}
 	for i in 0..<len(rest) {
-		if rest[i] == ':' {
+		switch rest[i] {
+		case ':', '\\', '\t', '\n', '\v', '\f', '\r',
+		     '!', '"', '#', '$', '%', '&', '\'', '(', ')', '*', ',', ';',
+		     '<', '=', '>', '?', '[', ']', '^', '`', '{', '|', '}':
 			return false
 		}
 	}

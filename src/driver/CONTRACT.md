@@ -50,7 +50,9 @@ cancellation is between calls, and equal inputs produce equal results.
 
 Import resolution distinguishes a missing collection name from an unknown
 collection. Invalid resolutions borrow the offending full path or collection
-rest in `Search_Resolution.invalid_path` for the caller's diagnostic.
+rest in `Search_Resolution.invalid_path` for the caller's diagnostic. The
+reference's prohibited ASCII punctuation, backslashes, and non-space ASCII
+whitespace are rejected before directory lookup.
 
 `compose_source` checks one named source text using the same front and semantic
 composition with explicit target words. A nonempty suffix applies the existing
