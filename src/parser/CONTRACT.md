@@ -54,7 +54,7 @@ or the inputs. Destruction or mutation requires exclusive ownership.
 all tokens, including EOF, with package, declaration, expression, type, and
 procedure-body descendants in depth-first source order. The nodes can be copied
 into `syntax.create_tree`; the caller owns the diagnostics and source separately.
-Ordinary named declarations, file tags, and their expression/type grammar are
+Ordinary named declarations, imports, file tags, and expression/type grammar are
 handled directly. When a file item cannot be claimed, the result is incomplete
 and publishes no nodes or findings. A retained tree with outstanding nested
 regions is also incomplete. Neither completeness nor a nonzero root authorizes

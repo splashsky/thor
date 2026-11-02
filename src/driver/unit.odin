@@ -280,6 +280,12 @@ unit_literals :: proc(state: ^Unit_State, nodes: []syntax.Node, count: int) {
 		if node.kind != .Literal_Expression {
 			continue
 		}
+		if node.parent != 0 && int(node.parent) <= count {
+			parent := nodes[int(node.parent) - 1]
+			if parent.kind == .Value_Region && parent.parent != 0 && int(parent.parent) <= count && nodes[int(parent.parent) - 1].kind == .Import_Declaration {
+				continue
+			}
+		}
 		if int(node.tokens.start) >= len(state.tokens) {
 			continue
 		}

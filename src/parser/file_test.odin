@@ -48,7 +48,7 @@ file_parse_retains_declarations_and_nested_procedure_bodies :: proc(t: ^testing.
 file_parse_does_not_publish_partial_artifacts :: proc(t: ^testing.T) {
 	fixture: Expression_Fixture
 	defer destroy_expression_fixture(&fixture)
-	if !make_expression(t, "package sample\nimport \"core:fmt\"\n", &fixture) {return}
+	if !make_expression(t, "package sample\nwhen true { x :: 1 }\n", &fixture) {return}
 	workspace, error := create_expression_workspace(len(fixture.tokens), context.allocator)
 	if !testing.expect_value(t, error, Expression_Error.None) {return}
 	defer destroy_expression_workspace(&workspace)
@@ -63,4 +63,29 @@ file_parse_does_not_publish_partial_artifacts :: proc(t: ^testing.T) {
 	testing.expect_value(t, result.diagnostic_count, 0)
 	testing.expect_value(t, nodes[0].kind, syntax.Kind.Invalid)
 	testing.expect_value(t, messages[0].code, "sentinel")
+}
+
+@(test)
+file_parse_retains_import_names_and_paths :: proc(t: ^testing.T) {
+	fixture: Expression_Fixture
+	defer destroy_expression_fixture(&fixture)
+	if !make_expression(t, "package sample\nimport f \"core:fmt\"\nimport \"core:os\"\nmain :: proc() {}\n", &fixture) {return}
+	workspace, error := create_expression_workspace(len(fixture.tokens), context.allocator)
+	if !testing.expect_value(t, error, Expression_Error.None) {return}
+	defer destroy_expression_workspace(&workspace)
+	nodes: [128]syntax.Node
+	messages: [16]diagnostic.Message
+	result, parse_error := parse_file(fixture.snapshot, fixture.tokens, workspace, false, nodes[:], messages[:])
+	testing.expect_value(t, parse_error, Expression_Error.None)
+	if !testing.expect(t, result.complete && !result.has_errors) {return}
+	tree, tree_error := syntax.create_tree(fixture.snapshot, fixture.tokens, nodes[:result.node_count], context.allocator)
+	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&tree)
+	imports, paths := 0, 0
+	for node in nodes[:result.node_count] {
+		if node.kind == .Import_Declaration {imports += 1}
+		if node.kind == .Literal_Expression {paths += 1}
+	}
+	testing.expect_value(t, imports, 2)
+	testing.expect_value(t, paths, 2)
 }

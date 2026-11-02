@@ -32,6 +32,30 @@ file_value_start :: proc(data: ^Expression_Data, frame: ^Expression_Frame) {
 }
 
 @(private="package")
+file_import :: proc(data: ^Expression_Data, frame: ^Expression_Frame) {
+	start := data.position
+	data.position += 1
+	name := 0
+	if expression_peek(data) == .Identifier {
+		name = expression_node(data, .Name, data.position, data.position + 1)
+		data.position += 1
+	}
+	if !is_import_string(expression_peek(data)) {data.handoff = true; return}
+	path_start := data.position
+	path := expression_node(data, .Literal_Expression, path_start, path_start + 1)
+	data.position += 1
+	if expression_peek(data) != .Semicolon && expression_peek(data) != .EOF {
+		data.handoff = true
+		return
+	}
+	path_children := [?]int{path}
+	region := expression_node(data, .Value_Region, path_start, data.position, path_children[:])
+	children := [?]int{name, region}
+	node := expression_node(data, .Import_Declaration, start, data.position, children[:])
+	file_append(data, &frame.first, &frame.last, node)
+}
+
+@(private="package")
 file_declaration_start :: proc(data: ^Expression_Data, frame: ^Expression_Frame) {
 	frame.separator = data.position
 	frame.argument, frame.argument_start = 0, 0
@@ -90,6 +114,8 @@ expression_file_phase :: proc(data: ^Expression_Data, frame: ^Expression_Frame, 
 			frame.postfix = true
 		} else if frame.postfix && kind == .Identifier {
 			file_declaration_start(data, frame)
+		} else if frame.postfix && kind == .Kw_Import {
+			file_import(data, frame)
 		} else {
 			data.handoff = true
 		}

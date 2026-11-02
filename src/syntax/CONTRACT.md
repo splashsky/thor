@@ -51,6 +51,8 @@ ranges whose grammar must be validated before semantic use. A tree is a storage
 artifact: its existence proves neither grammatical nor semantic correctness.
 `Invalid` can carry recovered syntax. Source-error authorization belongs to the
 producer's separate result and diagnostics, never to a nonzero node ID.
+An import path `Value_Region` may contain its written `Literal_Expression`;
+path decoding and package resolution remain separate obligations.
 
 `Declaration_Region` wraps an explicitly selected declaration range in a separate
 grammar artifact. `Foreign_Import_Declaration` contains 'foreign' and 'import'
