@@ -6,6 +6,15 @@ import "../syntax"
 import "../diagnostic"
 
 @(private="package")
+File_Scope :: enum {Root, Block, When}
+
+@(private="package")
+File_Frame :: struct {
+	scope: File_Scope,
+	start, operator, condition_start, condition, then_branch, else_operator: int,
+}
+
+@(private="package")
 file_append :: proc(data: ^Expression_Data, first, last: ^int, child: int) {
 	if first^ == 0 {first^ = child} else {data.nodes[last^ - 1].next = child}
 	last^ = child
@@ -13,13 +22,50 @@ file_append :: proc(data: ^Expression_Data, first, last: ^int, child: int) {
 
 @(private="package")
 file_declaration_done :: proc(data: ^Expression_Data, frame: ^Expression_Frame) {
-	if expression_peek(data) != .Semicolon && expression_peek(data) != .EOF {
+	if expression_peek(data) != .Semicolon && expression_peek(data) != .EOF && !(frame.file.scope == .Block && expression_peek(data) == .Close_Brace) {
 		data.handoff = true
 		return
 	}
 	node := expression_list_node(data, .Value_Declaration, frame.separator, data.position, frame.argument)
 	file_append(data, &frame.first, &frame.last, node)
 	frame.phase = .File_Next
+}
+
+@(private="package")
+file_when_start :: proc(data: ^Expression_Data, frame: ^Expression_Frame) {
+	scope := frame.file.scope
+	frame.file = File_Frame{scope = scope, start = data.position}
+	frame.file.operator = expression_node(data, .Operator, data.position, data.position + 1)
+	data.position += 1
+	frame.file.condition_start = data.position
+	frame.phase = .File_When_Condition
+	expression_push(data, 1, false, false, header_context = true)
+}
+
+@(private="package")
+file_when_block :: proc(data: ^Expression_Data, frame: ^Expression_Frame, alternative: bool) {
+	if data.position + 1 < data.end && data.tokens[data.position].synthetic && data.tokens[data.position + 1].kind == .Open_Brace {data.position += 1}
+	if expression_peek(data) != .Open_Brace {data.handoff = true; return}
+	frame.phase = .File_When_Else if alternative else .File_When_Then
+	expression_push(data, 0, false, false)
+	block := &data.frames[data.depth - 1]
+	block.phase = .File_Next
+	block.file.scope = .Block
+	block.postfix = true
+	data.position += 1
+}
+
+@(private="package")
+file_when_done :: proc(data: ^Expression_Data, frame: ^Expression_Frame, alternative: int) {
+	f := &frame.file
+	children := [?]int{f.operator, f.condition, f.then_branch, f.else_operator, alternative}
+	node := expression_node(data, .When_Statement, f.start, data.position, children[:])
+	if f.scope == .When {
+		expression_finish(data, node)
+	} else {
+		file_append(data, &frame.first, &frame.last, node)
+		frame.phase = .File_Next
+	}
 }
 
 @(private="package")
@@ -87,8 +133,12 @@ expression_file_phase :: proc(data: ^Expression_Data, frame: ^Expression_Frame, 
 	case .File_Next:
 		if kind == .Semicolon {
 			data.position += 1
+		} else if kind == .Close_Brace && frame.file.scope == .Block {
+			data.position += 1
+			block := expression_list_node(data, .Block_Statement, frame.start, data.position, frame.first)
+			expression_finish(data, block)
 		} else if kind == .EOF {
-			if !frame.postfix {data.handoff = true; return true}
+			if !frame.postfix || frame.file.scope != .Root {data.handoff = true; return true}
 			file := expression_list_node(data, .File, 0, data.end, frame.first)
 			expression_finish(data, file)
 		} else if kind == .File_Tag && !frame.postfix {
@@ -114,8 +164,10 @@ expression_file_phase :: proc(data: ^Expression_Data, frame: ^Expression_Frame, 
 			frame.postfix = true
 		} else if frame.postfix && kind == .Identifier {
 			file_declaration_start(data, frame)
-		} else if frame.postfix && kind == .Kw_Import {
+		} else if frame.postfix && kind == .Kw_Import && frame.file.scope == .Root {
 			file_import(data, frame)
+		} else if frame.postfix && kind == .Kw_When {
+			file_when_start(data, frame)
 		} else {
 			data.handoff = true
 		}
@@ -137,6 +189,36 @@ expression_file_phase :: proc(data: ^Expression_Data, frame: ^Expression_Frame, 
 		node := expression_node(data, .Value_Region, frame.list_start, data.position, children[:])
 		file_append(data, &frame.argument, &frame.argument_start, node)
 		file_declaration_done(data, frame)
+		return true
+	case .File_When_Condition:
+		if data.returned == 0 {data.handoff = true; return true}
+		children := [?]int{data.returned}
+		region := expression_node(data, .Value_Region, frame.file.condition_start, data.position, children[:])
+		condition_children := [?]int{region}
+		frame.file.condition = expression_node(data, .Condition, frame.file.condition_start, data.position, condition_children[:])
+		file_when_block(data, frame, false)
+		return true
+	case .File_When_Then:
+		frame.file.then_branch = data.returned
+		if data.position + 1 < data.end && data.tokens[data.position].synthetic && data.tokens[data.position + 1].kind == .Kw_Else {data.position += 1}
+		if expression_peek(data) != .Kw_Else {
+			file_when_done(data, frame, 0)
+			return true
+		}
+		frame.file.else_operator = expression_node(data, .Operator, data.position, data.position + 1)
+		data.position += 1
+		if expression_peek(data) == .Kw_When {
+			frame.phase = .File_When_Else
+			expression_push(data, 0, false, false)
+			nested := &data.frames[data.depth - 1]
+			nested.file.scope = .When
+			file_when_start(data, nested)
+		} else {
+			file_when_block(data, frame, true)
+		}
+		return true
+	case .File_When_Else:
+		file_when_done(data, frame, data.returned)
 		return true
 	}
 	return false

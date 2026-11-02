@@ -48,6 +48,7 @@ Expression_Phase :: enum {
 	Switch_Initial, Switch_Value, Switch_Binding_Value,
 	Switch_Next, Switch_Case_Value, Switch_Body_Next, Switch_Body_Append, Switch_Recovery,
 	File_Next, File_Type, File_Value,
+	File_When_Condition, File_When_Then, File_When_Else,
 }
 
 @(private="package")
@@ -77,6 +78,7 @@ Expression_Frame :: struct {
 	attribute_group: Constrained_Group_Frame,
 	unroll: Unroll_Frame,
 	assembly: Asm_Frame,
+	file: File_Frame,
 }
 
 @(private="package")

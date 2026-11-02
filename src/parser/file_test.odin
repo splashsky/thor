@@ -48,7 +48,7 @@ file_parse_retains_declarations_and_nested_procedure_bodies :: proc(t: ^testing.
 file_parse_does_not_publish_partial_artifacts :: proc(t: ^testing.T) {
 	fixture: Expression_Fixture
 	defer destroy_expression_fixture(&fixture)
-	if !make_expression(t, "package sample\nwhen true { x :: 1 }\n", &fixture) {return}
+	if !make_expression(t, "package sample\nwhen true do x :: 1\n", &fixture) {return}
 	workspace, error := create_expression_workspace(len(fixture.tokens), context.allocator)
 	if !testing.expect_value(t, error, Expression_Error.None) {return}
 	defer destroy_expression_workspace(&workspace)
@@ -63,6 +63,38 @@ file_parse_does_not_publish_partial_artifacts :: proc(t: ^testing.T) {
 	testing.expect_value(t, result.diagnostic_count, 0)
 	testing.expect_value(t, nodes[0].kind, syntax.Kind.Invalid)
 	testing.expect_value(t, messages[0].code, "sentinel")
+}
+
+@(test)
+file_parse_retains_when_branches_and_conditions :: proc(t: ^testing.T) {
+	fixture: Expression_Fixture
+	defer destroy_expression_fixture(&fixture)
+	if !make_expression(t, "package sample\nwhen true { x :: 1; when false { y :: 2 } } else when false { x :: 3 } else { x :: 4 }\n", &fixture) {return}
+	workspace, error := create_expression_workspace(len(fixture.tokens), context.allocator)
+	if !testing.expect_value(t, error, Expression_Error.None) {return}
+	defer destroy_expression_workspace(&workspace)
+	nodes: [128]syntax.Node
+	messages: [16]diagnostic.Message
+	measured, measure_error := measure_file(fixture.snapshot, fixture.tokens, workspace, false)
+	result, parse_error := parse_file(fixture.snapshot, fixture.tokens, workspace, false, nodes[:], messages[:])
+	testing.expect_value(t, measure_error, Expression_Error.None)
+	testing.expect_value(t, parse_error, Expression_Error.None)
+	testing.expect_value(t, result, measured)
+	if !testing.expect(t, result.complete && !result.has_errors) {return}
+	tree, tree_error := syntax.create_tree(fixture.snapshot, fixture.tokens, nodes[:result.node_count], context.allocator)
+	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&tree)
+	conditions, branches, declarations := 0, 0, 0
+	for node in nodes[:result.node_count] {
+		#partial switch node.kind {
+		case .Condition: conditions += 1
+		case .Block_Statement: branches += 1
+		case .Value_Declaration: declarations += 1
+		}
+	}
+	testing.expect_value(t, conditions, 3)
+	testing.expect_value(t, branches, 4)
+	testing.expect_value(t, declarations, 4)
 }
 
 @(test)

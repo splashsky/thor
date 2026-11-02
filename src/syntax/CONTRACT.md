@@ -380,10 +380,11 @@ provenance while the artifact owns entry IDs.
 operator, `Condition`, then body, optional 'else' operator, and optional alternative
 body or nested `If_Statement`. `When_Statement` has the same branch layout without
 initializer/separator, and chains only to another `When_Statement`. `Condition`
-has one expression child for valid input. At file-outline scope a `Condition`
-instead holds one token-only `Value_Region` requiring separate expression
-validation, and branch `Block_Statement` nodes hold outlined file items rather
-than executable statements; selection, checking, and retention remain separate
+has one expression child for valid input. At file scope a `Condition`
+instead holds one `Value_Region`: an outline leaves it token-only for separate
+expression validation, while a complete file tree contains its expression
+child. Branch `Block_Statement` nodes hold file items rather than executable
+statements; selection, checking, and retention remain separate
 semantic obligations that syntax storage cannot decide. Recovery can retain multiple expressions
 or a non-expression statement in the condition position, with producer findings.
 Bodies are written `Block_Statement` nodes or `Do_Body` nodes. `Do_Body` has 'do'

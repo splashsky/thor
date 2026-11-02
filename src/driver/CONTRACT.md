@@ -99,8 +99,8 @@ Pass a fresh owner to `discharge_unit` to retain clean expression, type and body
 regions and file-scope foreign bodies by entry and complete token range. A
 complete, finding-free whole-file parse can instead populate the owner with its
 copied file nodes. The driver validates its literal leaves and checking borrows
-expression, type, and procedure-body subtrees from those nodes by artifact-local
-ID; unclaimed files and parses with findings keep the regional path. The file
+expression, type, condition, and procedure-body subtrees from those nodes by
+artifact-local ID; unclaimed files and parses with findings keep the regional path. The file
 owner borrows the same snapshot and normalized token array under the lifetime
 and identity rules below. A literal finding prevents semantic authorization.
 A warning-free procedure-scope foreign body containing only direct declarations,
@@ -1273,9 +1273,9 @@ declaration error stays with validation.
 
 File-level `when` selections retain conditions as `Value_Region` obligations
 under `Condition` wrappers with exact source/span/full-stream association.
-The driver discharges each condition through the ordinary expression entry
-without range permission into a separate artifact with its own IDs and
-findings, decoding leaves through authentic raw origins into caller-owned
+The driver borrows a condition expression from a complete retained file tree,
+or discharges it through the ordinary expression entry without range permission
+into a separate artifact with its own IDs and findings, decoding leaves through authentic raw origins into caller-owned
 buffers. Selection evaluates the condition through the shared evaluator in
 the file scope and checks only the taken branch's declarations (then, else,
 chained `else when`, `do` bodies, and nested selections alike); untaken

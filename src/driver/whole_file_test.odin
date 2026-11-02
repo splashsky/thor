@@ -20,6 +20,18 @@ whole_file_tree_supplies_expression_type_and_body_subtrees :: proc(t: ^testing.T
 		case .Region: entry = .Body
 		}
 
+		if entry == .None {continue}
+		part, found := parsed_unit_region(bundle.front_parsed, entry, node.tokens)
+		if !testing.expect(t, found && len(part.nodes) == len(data.file_nodes)) {continue}
+		testing.expect(t, &part.nodes[0] == &data.file_nodes[0])
+		#partial switch entry {
+		case .Expression: expressions += 1
+		case .Type: types += 1
+		case .Body:
+			bodies += 1
+			testing.expect_value(t, part.nodes[int(part.root) - 1].kind, syntax.Kind.Block_Statement)
+		}
+
 		@(test)
 		whole_file_tree_preserves_import_inspection :: proc(t: ^testing.T) {
 			text := "package main\nimport f \"./sub\"\nmain :: proc() {}\n"
@@ -31,16 +43,29 @@ whole_file_tree_supplies_expression_type_and_body_subtrees :: proc(t: ^testing.T
 			testing.expect_value(t, bundle.imports[0].alias, "f")
 			testing.expect_value(t, bundle.imports[0].path, "./sub")
 		}
-		if entry == .None {continue}
-		part, found := parsed_unit_region(bundle.front_parsed, entry, node.tokens)
-		if !testing.expect(t, found && len(part.nodes) == len(data.file_nodes)) {continue}
-		testing.expect(t, &part.nodes[0] == &data.file_nodes[0])
-		#partial switch entry {
-		case .Expression: expressions += 1
-		case .Type: types += 1
-		case .Body:
-			bodies += 1
-			testing.expect_value(t, part.nodes[int(part.root) - 1].kind, syntax.Kind.Block_Statement)
+
+		@(test)
+		whole_file_tree_checks_selected_when_branches :: proc(t: ^testing.T) {
+			text := "package main\nwhen true { value :: 2 } else when false { value :: 3 } else { value :: 4 }\nmain :: proc() { _ = value }\n"
+			bundle := check_text("pkg/main.odin", text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, keep_parsed = true)
+			defer check_free(&bundle)
+			if !testing.expect(t, bundle.front_parsed != nil && bundle.complete && !bundle.has_errors) {return}
+			data := (^Parsed_Unit_Data)(bundle.front_parsed)
+			if !testing.expect(t, len(data.file_nodes) > 0) {return}
+			conditions := 0
+			for node, index in data.file_nodes {
+				if node.kind != .Condition {continue}
+				child, ok := parsed_file_child(data.file_nodes, syntax.Node_ID(index + 1))
+				if !testing.expect(t, ok) {continue}
+				region := data.file_nodes[int(child) - 1]
+				part, found := parsed_unit_region(bundle.front_parsed, .Expression, region.tokens)
+				if !testing.expect(t, found && &part.nodes[0] == &data.file_nodes[0]) {continue}
+				conditions += 1
+			}
+			testing.expect_value(t, conditions, 2)
+			check_retained(&bundle, ".odin", Build_Config{"windows", "amd64"})
+			testing.expect_value(t, bundle.tool_failure, "")
+			testing.expect(t, bundle.complete && !bundle.has_errors)
 		}
 	}
 	testing.expect_value(t, expressions, 2)

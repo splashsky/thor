@@ -125,9 +125,13 @@ parsed_unit_region :: proc(unit: Parsed_Unit, entry: Unit_Entry, range: syntax.T
 		id := syntax.Node_ID(i + 1)
 		if entry == .Expression && node.kind == .Value_Region {
 			list, ok := parsed_file_child(data.file_nodes, id)
-			if !ok || data.file_nodes[int(list) - 1].kind != .Expression_List {continue}
-			root, single := parsed_file_child(data.file_nodes, list)
-			if single {return {entry, range, root, 0, data.file_nodes, foreign_scope}, true}
+			if !ok {continue}
+			if data.file_nodes[int(list) - 1].kind == .Expression_List {
+				root, single := parsed_file_child(data.file_nodes, list)
+				if single {return {entry, range, root, 0, data.file_nodes, foreign_scope}, true}
+			} else {
+				return {entry, range, list, 0, data.file_nodes, foreign_scope}, true
+			}
 		} else if entry == .Type && node.kind == .Type_Region {
 			root, ok := parsed_file_child(data.file_nodes, id)
 			if ok {return {entry, range, root, 0, data.file_nodes, foreign_scope}, true}
