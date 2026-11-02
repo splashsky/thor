@@ -43,6 +43,14 @@ Expression_Result :: struct {
 	has_errors: bool,
 }
 
+File_Result :: struct {
+	node_count: int,
+	diagnostic_count: int,
+	region_count: int,
+	has_errors: bool,
+	complete: bool,
+}
+
 Type_Result :: struct {
 	node_count: int,
 	diagnostic_count: int,

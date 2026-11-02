@@ -1,0 +1,66 @@
+package parser
+
+import "../syntax"
+import "../diagnostic"
+import "core:testing"
+
+@(test)
+file_parse_retains_declarations_and_nested_procedure_bodies :: proc(t: ^testing.T) {
+	fixture: Expression_Fixture
+	defer destroy_expression_fixture(&fixture)
+	if !make_expression(t, "package sample\nx: int = 2\nmain :: proc() { local := x; nested := proc() { return }; return }\n", &fixture) {return}
+	workspace, error := create_expression_workspace(len(fixture.tokens), context.allocator)
+	if !testing.expect_value(t, error, Expression_Error.None) {return}
+	defer destroy_expression_workspace(&workspace)
+	nodes: [128]syntax.Node
+	messages: [16]diagnostic.Message
+	measured, measure_error := measure_file(fixture.snapshot, fixture.tokens, workspace, false)
+	result, parse_error := parse_file(fixture.snapshot, fixture.tokens, workspace, false, nodes[:], messages[:])
+	testing.expect_value(t, measure_error, Expression_Error.None)
+	testing.expect_value(t, parse_error, Expression_Error.None)
+	testing.expect_value(t, result, measured)
+	testing.expect(t, result.complete && !result.has_errors)
+	tree, tree_error := syntax.create_tree(fixture.snapshot, fixture.tokens, nodes[:result.node_count], context.allocator)
+	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&tree)
+	clauses, declarations, procedures, blocks := 0, 0, 0, 0
+	for node in nodes[:result.node_count] {
+		#partial switch node.kind {
+		case .Package_Clause: clauses += 1
+		case .Value_Declaration: declarations += 1
+		case .Procedure_Expression: procedures += 1
+		case .Block_Statement: blocks += 1
+		}
+	}
+	testing.expect_value(t, clauses, 1)
+	testing.expect_value(t, declarations, 2)
+	testing.expect_value(t, procedures, 2)
+	testing.expect_value(t, blocks, 2)
+	short: [1]syntax.Node
+	short[0].kind = .Invalid
+	needed, short_error := parse_file(fixture.snapshot, fixture.tokens, workspace, false, short[:], messages[:])
+	testing.expect_value(t, short_error, Expression_Error.Insufficient_Buffers)
+	testing.expect_value(t, needed, measured)
+	testing.expect_value(t, short[0].kind, syntax.Kind.Invalid)
+}
+
+@(test)
+file_parse_does_not_publish_partial_artifacts :: proc(t: ^testing.T) {
+	fixture: Expression_Fixture
+	defer destroy_expression_fixture(&fixture)
+	if !make_expression(t, "package sample\nimport \"core:fmt\"\n", &fixture) {return}
+	workspace, error := create_expression_workspace(len(fixture.tokens), context.allocator)
+	if !testing.expect_value(t, error, Expression_Error.None) {return}
+	defer destroy_expression_workspace(&workspace)
+	nodes: [64]syntax.Node
+	messages: [16]diagnostic.Message
+	nodes[0].kind = .Invalid
+	messages[0].code = "sentinel"
+	result, parse_error := parse_file(fixture.snapshot, fixture.tokens, workspace, false, nodes[:], messages[:])
+	testing.expect_value(t, parse_error, Expression_Error.None)
+	testing.expect(t, !result.complete)
+	testing.expect_value(t, result.node_count, 0)
+	testing.expect_value(t, result.diagnostic_count, 0)
+	testing.expect_value(t, nodes[0].kind, syntax.Kind.Invalid)
+	testing.expect_value(t, messages[0].code, "sentinel")
+}

@@ -40,6 +40,32 @@ API failure: `Input_Error.None` alone never authorizes success. The driver combi
 and orders findings before rendering. Test-only memory/testing imports verify
 allocation freedom, cross-component origins, and failure atomicity.
 
+## Whole-file grammar
+
+`measure_file` and `parse_file` borrow an immutable snapshot, its complete
+normalized token stream, and an `Expression_Workspace` with capacity for every
+non-EOF token. They validate input as the regional grammar entries do, allocate
+nothing, perform no I/O, and are deterministic; cancellation is between calls.
+The caller owns the workspace and output arrays, which must not alias each other
+or the inputs. Destruction or mutation requires exclusive ownership.
+
+`File_Result` gives node and diagnostic counts, unresolved region count,
+`has_errors`, and `complete`. A complete result contains a file root covering
+all tokens, including EOF, with package, declaration, expression, type, and
+procedure-body descendants in depth-first source order. The nodes can be copied
+into `syntax.create_tree`; the caller owns the diagnostics and source separately.
+Ordinary named declarations, file tags, and their expression/type grammar are
+handled directly. When a file item cannot be claimed, the result is incomplete
+and publishes no nodes or findings. A retained tree with outstanding nested
+regions is also incomplete. Neither completeness nor a nonzero root authorizes
+semantic success; callers must separately check `has_errors`.
+
+`parse_file` checks output capacities after parsing into workspace scratch.
+Insufficient output buffers return the required counts and leave both output
+arrays unchanged. Other API failures and unclaimed file items publish no output.
+Output spans and token origins remain tied to the input snapshot. Reusing the
+workspace does not mutate previously published output.
+
 ## Declaration outlines
 
 `Input_Token` aliases `syntax.Token`, the storage vocabulary for normalized input.

@@ -276,10 +276,10 @@ instantiate/check bodies, or establish liveness. Nested body regions and finding
 remain independent obligations.
 
 `Procedure_Expression` has a `Procedure_Type` child followed by a brace-delimited
-token-only `Region` body or a '---' operator. A body region is a statement-grammar
-obligation even when empty; generic storage validity and expression parsing of
-brace literals cannot discharge it. Region counts and findings remain with the
-producer result. These nodes do not validate conventions, choose ABI defaults,
+`Region` body or a '---' operator. A body region may be token-only or contain a
+parsed `Block_Statement` child. A token-only body is a statement-grammar
+obligation even when empty; generic storage validity cannot discharge it.
+Region counts and findings remain with the producer result. These nodes do not validate conventions, choose ABI defaults,
 evaluate defaults, infer return values, resolve foreign/file policy, prune bodies,
 or prove control-flow validity. All signature/recovery layouts preserve written
 order and may omit missing children.
