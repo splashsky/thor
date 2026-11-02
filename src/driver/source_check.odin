@@ -29,6 +29,8 @@ Check_Bundle :: struct {
 	package_span:  source.Span,
 	package_name_span: source.Span,
 	excluded:      bool,
+	parse_stop:    u64,
+	has_parse_stop: bool,
 	front_raw:     []lexer.Token,
 	front_input:   []parser.Input_Token,
 	front_nodes:   []syntax.Node,
@@ -154,6 +156,14 @@ check_text :: proc(name, text: string, allocator: mem.Allocator, config: Build_C
 		return bundle
 	}
 	if inspect_package {
+		for message in messages[outline_start:discharge_base] {
+			if message.code == "PAR141" && (!bundle.has_parse_stop || message.primary.start < bundle.parse_stop) {
+				bundle.has_parse_stop = true
+				bundle.parse_stop = message.primary.start
+			}
+		}
+	}
+	if inspect_package {
 		file := Package_File{name, snapshot, input[:normalized.token_count], raw[:lexical.token_count], nodes[:outlined.node_count], outlined, lexical.has_errors || normalized.has_errors}
 		added, inspected := inspect_file(&bundle, file, config, messages[discharge_base:])
 		if !inspected {
@@ -161,6 +171,19 @@ check_text :: proc(name, text: string, allocator: mem.Allocator, config: Build_C
 			return bundle
 		}
 		if bundle.excluded {
+			header_token := 0
+			for input[header_token].kind == .File_Tag {header_token += 1}
+			if input[header_token].kind == .Kw_Package {header_token += 1}
+			header_end := input[header_token].span.end
+			write := 0
+			for message, i in messages[:discharge_base] {
+				if i < outline_start && message.primary.start <= header_end || i >= outline_start && (message.code == "PAR002" || message.code == "PAR003") {
+					messages[write] = message
+					write += 1
+				}
+			}
+			bundle.finding_count = write
+			bundle.has_errors = write > 0
 			bundle.complete = true
 			return bundle
 		}
@@ -205,6 +228,16 @@ check_text :: proc(name, text: string, allocator: mem.Allocator, config: Build_C
 	check_tail := base + result.diagnostics
 	if inspect_package {
 		check_tail = compose_owned_findings(input[:normalized.token_count], outcomes[:result.regions_discharged], messages, outline_start, outline_start + outlined.diagnostic_count, discharge_base, check_tail)
+		if bundle.has_parse_stop {
+			write := 0
+			for message in messages[:check_tail] {
+				if message.primary.start <= bundle.parse_stop {
+					messages[write] = message
+					write += 1
+				}
+			}
+			check_tail = write
+		}
 	}
 	if package_grammar_only {
 		reported_error := false

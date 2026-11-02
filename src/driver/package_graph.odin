@@ -156,6 +156,17 @@ graph_add_finding :: proc(graph: ^Package_Graph, message: diagnostic.Message, sn
 		finding.message = graph_text(graph, []string{finding.message, ", got '", view.text[start:finding.primary.end], "'"})
 		finding.primary.end = finding.primary.start
 	}
+	if finding.code == "PAR003" && finding.message == "Syntax Error: Expected 'identifier' after package, got" {
+		view, err := source.view(snapshot)
+		if err != .None || finding.primary.end > u64(len(view.text)) {
+			graph.tool_failure = true
+			return
+		}
+		finding.message = graph_text(graph, []string{finding.message, " '", view.text[finding.primary.start:finding.primary.end], "'"})
+		finding.primary.end = finding.primary.start
+	} else if finding.code == "PAR003" {
+		finding.primary.end = finding.primary.start
+	}
 	graph.findings[graph.finding_count] = Package_Finding{finding, snapshot, eof_point}
 	graph.finding_count += 1
 }
@@ -267,6 +278,7 @@ graph_resolve_file :: proc(graph: ^Package_Graph, package_index, file_index: int
 	unit := &graph.files[file_index].unit
 	for imp, import_index in unit.imports {
 		if graph.tool_failure {return}
+		if unit.has_parse_stop && imp.path_span.start >= unit.parse_stop {continue}
 		if imp.path == "base:builtin" || imp.path == "base:intrinsics" {continue}
 		input := [1]Package_Import{imp}
 		resolutions: [1]Search_Resolution
@@ -383,7 +395,12 @@ graph_load :: proc(graph: ^Package_Graph, suffix: string, config: Build_Config) 
 					text := graph_text(graph, []string{"Syntax Error: Use of reserved package name '", unit.package_name, "'"})
 					graph_add_finding(graph, diagnostic.Message{code = "PKGREF", severity = .Error, primary = unit.package_name_span, message = text}, unit.snapshot)
 				}
-				if unit.excluded {continue}
+				if unit.excluded {
+					for message in unit.messages[:unit.finding_count] {
+						graph_add_finding(graph, message, unit.snapshot)
+					}
+					continue
+				}
 				if index == 0 {
 					graph.root_files += 1
 					graph.root_imports += len(unit.imports)
@@ -424,6 +441,19 @@ graph_load :: proc(graph: ^Package_Graph, suffix: string, config: Build_Config) 
 		if prefix != "" {
 			text := graph_text(graph, []string{prefix, pkg.path})
 			graph_add_finding(graph, diagnostic.Message{code = "PKGREF", severity = .Error, message = text}, nil)
+		}
+	}
+	for file in graph.files[:graph.file_count] {
+		name := graph.packages[file.package_index].name
+		if name == "" {continue}
+		for i in 0..<graph.finding_count {
+			finding := &graph.findings[i]
+			if finding.snapshot != file.unit.snapshot || finding.message.code != "PAR002" {continue}
+			if graph.merged_note_count >= len(graph.merged_notes) {graph.tool_failure = true; return}
+			at := graph.merged_note_count
+			graph.merged_notes[at] = graph_text(graph, []string{"\tSuggestion: Add 'package ", name, "' to the top of the file"})
+			graph.merged_note_count += 1
+			finding.message.notes = graph.merged_notes[at:at + 1]
 		}
 	}
 }

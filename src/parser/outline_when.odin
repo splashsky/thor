@@ -419,7 +419,7 @@ outline_branch_items :: proc(state: ^Outline_State, text: string, start, end: in
 			continue
 		}
 		if kind == .File_Tag {
-			outline_message(state, j, "PAR141", "File tags are only allowed before the package clause.", "Move the tag above the package clause.")
+			outline_point_message(state, j, "PAR141", "Syntax Error: Lines starting with #+ (file tags) are only allowed before the package line.", "")
 			_ = outline_node(state, .File_Tag, parent, j, j + 1)
 			j += 1
 			continue

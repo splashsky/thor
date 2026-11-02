@@ -249,6 +249,7 @@ selection_eval_file :: proc(state: ^Selection_State, file: Package_File, index: 
 		if state.stop {
 			return
 		}
+		if node.kind == .Package_Clause {break}
 		if node.kind != .File_Tag {
 			continue
 		}

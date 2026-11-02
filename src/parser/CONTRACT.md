@@ -81,6 +81,9 @@ at the directive name and retains a failing region; basic operand names and
 unknown directives keep the opaque handoff. Conditional constructs outline
 through their own entries. Import path values and package-wide consistency
 are separate from structural import recognition.
+Package-name token findings identify token categories directly; findings for
+other unexpected tokens retain their source spans for the composing driver to
+complete their spelling without allocating in the parser.
 No reference compilation is invoked. Recovered nodes do not imply valid syntax.
 
 Balanced top-level semicolons synchronize items. A synthetic separator followed by

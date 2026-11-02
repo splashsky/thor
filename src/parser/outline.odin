@@ -116,13 +116,22 @@ outline_package :: proc(state: ^Outline_State, text: string, start, end: int, fi
 		outline_message(state, start, "PAR005", "A package clause must appear once, at the beginning of the file.", "Keep the package clause before the file's declarations.")
 	}
 	if start + 1 == end || state.tokens[start + 1].kind != .Identifier {
-		outline_message(state, start + 1, "PAR003", "The package clause needs a name.", "Write a package name after 'package'.")
+		message := "Syntax Error: Expected 'identifier' after package, got"
+		#partial switch state.tokens[start + 1].kind {
+		case .Integer: message = "Syntax Error: Expected 'identifier' after package, got 'integer'"
+		case .Float: message = "Syntax Error: Expected 'identifier' after package, got 'float'"
+		case .Imaginary: message = "Syntax Error: Expected 'identifier' after package, got 'imaginary'"
+		case .Rune: message = "Syntax Error: Expected 'identifier' after package, got 'rune'"
+		case .String, .Raw_String, .Multiline_String, .Multiline_Raw_String: message = "Syntax Error: Expected 'identifier' after package, got 'string'"
+		case .EOF: message = "Syntax Error: Expected 'identifier' after package, got 'EOF'"
+		}
+		outline_message(state, start + 1, "PAR003", message, "")
 		return
 	}
 	name := state.tokens[start + 1]
 	_ = outline_node(state, .Name, id, start + 1, start + 2)
 	if text[int(name.span.start):int(name.span.end)] == "_" {
-		outline_message(state, start + 1, "PAR003", "The blank identifier cannot name a package.", "Choose a package name.")
+		outline_point_message(state, start + 1, "PAR003", "Syntax Error: Invalid package name '_'", "")
 	}
 	if end > start + 2 {
 		outline_message(state, start + 2, "PAR004", "The package name must be followed by a statement separator.", "Start declarations on the next line or add a semicolon.")
@@ -241,7 +250,7 @@ outline_process :: proc(snapshot: source.Snapshot, tokens: []Input_Token, worksp
 	}
 	first_package := tokens[i].kind == .Kw_Package
 	if !first_package {
-		outline_message(&state, i, "PAR002", "The file must begin with a package clause.", "Write 'package' followed by the package name before declarations.")
+		outline_point_message(&state, i, "PAR002", "Syntax Error: Expected a package declaration at the beginning of the file", "")
 	}
 	for tokens[i].kind != .EOF {
 		kind := tokens[i].kind
@@ -253,7 +262,7 @@ outline_process :: proc(snapshot: source.Snapshot, tokens: []Input_Token, worksp
 			// The leading loop already kept every tag before the package
 			// clause. Any tag here or inside a branch follows it, which the
 			// reference rejects with file scope.
-			outline_message(&state, i, "PAR141", "File tags are only allowed before the package clause.", "Move the tag above the package clause.")
+			outline_point_message(&state, i, "PAR141", "Syntax Error: Lines starting with #+ (file tags) are only allowed before the package line.", "")
 			_ = outline_node(&state, .File_Tag, 1, i, i + 1)
 			i += 1
 			continue

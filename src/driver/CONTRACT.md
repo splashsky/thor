@@ -10,12 +10,16 @@ collection flags, and an allocator. It discovers selected files, follows relativ
 and collection imports including runtime, checks package names, discharges their
 front paths, and returns a `Package_Graph_Result`. Root packages, including the
 implicit runtime, report empty or target-ineligible directories directly; an
-explicit edge to a root does not duplicate that finding. Findings carry their source
+explicit edge to a root does not duplicate that finding. Excluded files retain
+package-header findings, while their bodies and imports are not checked. A tag
+after the package clause stops processing that file. Findings carry their source
 snapshot handles and are ordered by the sequential-reference parse comparator;
 findings at the same source position retain their first message and merge
 distinct notes. A parser `PAR025` finding with message `Syntax Error: Expected
-a type` uses its token span to construct the reference spelling in the graph's
-owned string pool and publishes a zero-width location. `Package_Finding.eof_point`
+a type`, or `PAR003` with an incomplete unexpected-token message, uses its token
+span to construct the reference spelling in the graph's owned string pool and
+publishes a zero-width location. Missing-package suggestions use the eventual
+package name when one exists. `Package_Finding.eof_point`
 marks zero-width parse findings at the source's end; reference presentation
 subtracts one from their source column while preserving the offset. Source-free findings
 have nil snapshots. The result also records selected root
@@ -1291,9 +1295,9 @@ a comma hold; a trailing comma adds no alternative. Words hold on equality
 with the configured operating system or architecture, except `ignore`,
 which never holds even negated, and `bedrock`, which is false on this target;
 unknown
-words and malformed lines are hard errors with word-precise spans, while
-excluded files vanish silently; a tag starting with `#+ignore` also excludes
-the file, and other non-build tags never select. Tag text,
+words and malformed lines are hard errors with word-precise spans. Only tags
+before the package clause participate in selection; a tag starting with
+`#+ignore` excludes the file, and other non-build tags never select. Tag text,
 decisions, and findings use caller buffers whose exhaustion fails closed.
 
 Source discovery routes one package directory through the injected
