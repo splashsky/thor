@@ -1928,6 +1928,28 @@
       "runtime": {"stdin": "", "arguments": [], "stdout": "", "stderr": "", "exit": 42}
     },
     {
+      "id": "procedure_parameter_newline_reject",
+      "category": "procedure_rejection",
+      "path": "cases/procedure_parameter_newline_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Syntax Error: Expected a comma, got a newline",
+      "diagnostic_position": {"offset": 29, "line": 2, "column": 17},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "procedure_parameter_semicolon_reject",
+      "category": "procedure_rejection",
+      "path": "cases/procedure_parameter_semicolon_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Syntax Error: Expected a comma, got a ;",
+      "diagnostic_position": {"offset": 29, "line": 2, "column": 17},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "selector_invalid_token_reject",
       "category": "expression_rejection",
       "path": "cases/selector_invalid_token_reject",

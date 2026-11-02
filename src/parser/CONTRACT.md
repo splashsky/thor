@@ -956,7 +956,9 @@ default convention, implicit result value, or type is invented.
 
 Each signature list owns its comma/newline policy. A trailing comma or final
 synthetic separator before ')' is allowed; newlines between entries require
-commas even inside outer grouping. Type grammar retains its annotation newline
+commas even inside outer grouping. A newline or explicit semicolon between
+entries reports `PAR038` at its start and identifies which separator occurred.
+Type grammar retains its annotation newline
 rules. Default expressions establish their own value/newline context. An arrow
 must follow the parameter list without an inserted separator. Value-context
 procedure bodies or '---' markers may start after a synthetic separator;

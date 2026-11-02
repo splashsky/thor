@@ -6,6 +6,26 @@ import "../diagnostic"
 import "core:testing"
 
 @(test)
+procedure_list_separators_report_reference_positions :: proc(t: ^testing.T) {
+	Example :: struct {text, message: string, offset: u64}
+	for example in ([?]Example{
+		{"proc(a: int\nb: int) {}", "Syntax Error: Expected a comma, got a newline", 11},
+		{"proc(a: int;b: int) {}", "Syntax Error: Expected a comma, got a ;", 11},
+		{"proc() -> (a: int\nb: int) {}", "Syntax Error: Expected a comma, got a newline", 17},
+	}) {
+		f: Expression_Fixture
+		if make_expression(t, example.text, &f) {
+			testing.expect_value(t, f.result.diagnostic_count, 1)
+			testing.expect_value(t, f.messages[0].code, "PAR038")
+			testing.expect_value(t, f.messages[0].message, example.message)
+			testing.expect_value(t, f.messages[0].primary.start, example.offset)
+			testing.expect_value(t, f.messages[0].primary.end, example.offset)
+		}
+		destroy_expression_fixture(&f)
+	}
+}
+
+@(test)
 procedure_types_preserve_signature_forms_without_resolving_types_or_abi :: proc(t: ^testing.T) {
 	for text in ([?]string{
 		"proc()", "proc(int, string) -> (int, bool)",

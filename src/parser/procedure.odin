@@ -152,7 +152,9 @@ procedure_parameter_append :: proc(data: ^Expression_Data, frame: ^Expression_Fr
 		point := data.position
 		data.position += 1
 		if !data.tokens[point].synthetic || expression_peek(data) != .Close_Paren {
-			expression_message(data, "PAR038", "Parameters and results need a comma between them.", "Add a comma after the preceding parameter or result.", point)
+			message := "Syntax Error: Expected a comma, got a newline" if data.tokens[point].synthetic else "Syntax Error: Expected a comma, got a ;"
+			expression_message(data, "PAR038", message, "Add a comma after the preceding parameter or result.", point)
+			data.messages[data.result.diagnostic_count - 1].primary.end = data.messages[data.result.diagnostic_count - 1].primary.start
 		}
 		frame.phase = .Procedure_Next
 	} else if kind == .Colon || kind == .Hash || kind == .Dollar || kind == .At || kind == .Kw_Where {
