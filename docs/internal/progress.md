@@ -146,6 +146,30 @@ the groups are not claims of distinct root causes. Mapping invalid file-level
 statement starters improved 11 variations on a candidate-only rerun, with
 no regressions in that rerun (`build/m2b-9/fuzz-rerun.json`).
 
+The full comparison using `build/m2b-9/thor.exe` passed 2918/4375 cases
+(`artifacts/corpus/20261102T233826Z-5424ea3c/report.json`), with no
+regressions against the requested historical report. Its full reference run
+passed 4375/4375 without abnormal compiler exits
+(`artifacts/corpus/20261102T233709Z-c02dcb3a/report.json`).
+
+The five-source seed 2026110212 run completed 1000 variations with 685
+reference-syntax mismatches, 124 candidate pipeline failures, no abnormal
+reference exits, and 31 accepted reference inputs, all accepted by the
+candidate. Seven candidate-only parse findings occurred on rejected inputs:
+six invalid declaration-name expressions and one invalid star type.
+`build/m2b-9/minimized/classes.json` records first-reference-finding groups,
+their counts, token-minimized representatives, and both raw outputs. These
+overlapping recovery phenomena are not established root-cause classes.
+
+The final 336-directory candidate syntax sweep reused the unchanged reference
+binary's earlier sweep evidence and yielded two exact matches, one
+`base/builtin` syntax mismatch, and 333 candidate pipeline failures
+(`build/m2b-9/sweep.json`). The three-run medians for `examples/all`,
+`examples/demo`, and `core/fmt` were 7.922, 2.313, and 2.047 seconds,
+respectively, compared with 28.700, 3.605, and 3.361 seconds in the initial
+baseline. Every measured run stopped with pipeline failure, so those are
+failure-path timings rather than successful-compilation performance.
+
 A trial removing the second file-tree copy did not demonstrate a timing win:
 the three-run medians for `examples/all`, `examples/demo`, and `core/fmt` were
 7.563/2.188/2.015 s before and 8.000/2.344/2.031 s after. Both versions
