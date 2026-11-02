@@ -391,6 +391,9 @@ child is node three when present. The file wrapper preserves other tokens withou
 asserting their grammar validity. Nodes can be copied into `syntax.create_tree` and
 queried independently of scratch. Recovered trees omit missing operands rather than
 inventing source bytes; an `Invalid` tail retains unexpected remaining tokens.
+If an entry reports an error without producing an expression, its remaining
+tokens are retained in an invalid tail without a second generic trailing-token
+finding. Other trailing tokens retain their ordinary diagnostics.
 
 Operator grammar covers identifier/context/typeid and literal leaves, implicit
 selectors, grouping, unary `+ - ~ & ! ** * auto_cast`, binary arithmetic/bitwise,

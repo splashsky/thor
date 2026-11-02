@@ -19,6 +19,15 @@ Expression_Fixture :: struct {
 	result: Expression_Result,
 }
 
+@(test)
+missing_operand_retains_tail_without_second_finding :: proc(t: ^testing.T) {
+	f: Expression_Fixture
+	defer destroy_expression_fixture(&f)
+	if !make_expression(t, ") trailing", &f) {return}
+	testing.expect_value(t, f.result.diagnostic_count, 1)
+	testing.expect_value(t, f.messages[0].message, "Syntax Error: Expected an operand")
+}
+
 @(private="package")
 destroy_expression_fixture :: proc(f: ^Expression_Fixture) {
 	syntax.destroy_tree(&f.tree)

@@ -471,7 +471,7 @@ measure_grammar :: proc(snapshot: source.Snapshot, tokens: []Input_Token, range:
 		data.result = Expression_Result{region_count = 1, has_errors = inherited_errors}
 		expression = expression_node(data, .Region, int(range.start), int(range.end))
 	} else {
-		if data.position < data.end {
+		if data.position < data.end && (expression != 0 || data.result.diagnostic_count == 0) {
 			if entry == .Foreign_Body_File || entry == .Foreign_Body_Procedure {
 				expression_message(data, "PAR119", "Unexpected tokens follow the foreign declaration body.", "End the body at its closing '}'.")
 			} else if entry == .Foreign {
@@ -485,8 +485,8 @@ measure_grammar :: proc(snapshot: source.Snapshot, tokens: []Input_Token, range:
 			} else {
 				expression_message(data, "PAR014", "Unexpected tokens follow the expression.", "Separate values with a comma, or remove the extra tokens.")
 			}
-			tail = expression_node(data, .Invalid, data.position, data.end)
 		}
+		if data.position < data.end {tail = expression_node(data, .Invalid, data.position, data.end)}
 		if expression != 0 {data.result.expression = 3}
 	}
 	children := [?]int{expression, tail}

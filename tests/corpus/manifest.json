@@ -135,6 +135,17 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "m1_operand_tail_recovery",
+      "category": "package_loading",
+      "path": "cases/m1_operand_tail_recovery",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors", "-thread-count:1"],
+      "diagnostic_contains": "Syntax Error: Expected an operand",
+      "diagnostic_position": {"offset": 18, "line": 2, "column": 6},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m1_syntax_second_file",
       "category": "package_loading",
       "path": "cases/m1_syntax_second_file",
