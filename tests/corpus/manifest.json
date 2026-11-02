@@ -190,6 +190,28 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "m1_nested_operand_recovery",
+      "category": "package_loading",
+      "path": "cases/m1_nested_operand_recovery",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors", "-thread-count:1"],
+      "diagnostic_contains": "Syntax Error: Expected an operand",
+      "diagnostic_position": {"offset": 25, "line": 2, "column": 13},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m1_nested_operand_return",
+      "category": "package_loading",
+      "path": "cases/m1_nested_operand_return",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors", "-thread-count:1"],
+      "diagnostic_contains": "Syntax Error: Expected ')', got 'return'",
+      "diagnostic_position": {"offset": 27, "line": 2, "column": 15},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m1_signature_missing_named_type",
       "category": "package_loading",
       "path": "cases/m1_signature_missing_named_type",

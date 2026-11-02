@@ -197,6 +197,30 @@ expression_missing_operand :: proc(data: ^Expression_Data) {
 }
 
 @(private="package", require_results)
+expression_group_closing_message :: proc(data: ^Expression_Data) -> string {
+	prefix :: "Syntax Error: Expected ')', got '"
+	#partial switch data.tokens[data.position].kind {
+	case .EOF: return prefix + "EOF'"
+	case .Semicolon: return prefix + "newline'" if data.tokens[data.position].synthetic else prefix + ";'"
+	case .Kw_Package: return prefix + "package'"
+	case .Kw_Foreign: return prefix + "foreign'"
+	case .Kw_Import: return prefix + "import'"
+	case .Kw_If: return prefix + "if'"
+	case .Kw_For: return prefix + "for'"
+	case .Kw_When: return prefix + "when'"
+	case .Kw_Return: return prefix + "return'"
+	case .Kw_Switch: return prefix + "switch'"
+	case .Kw_Defer: return prefix + "defer'"
+	case .Kw_Using: return prefix + "using'"
+	case .Kw_Break: return prefix + "break'"
+	case .Kw_Continue: return prefix + "continue'"
+	case .Kw_Fallthrough: return prefix + "fallthrough'"
+	case .Hash: return prefix + "#'"
+	}
+	return ""
+}
+
+@(private="package", require_results)
 expression_node :: proc(data: ^Expression_Data, kind: syntax.Kind, start, end: int, children: []int = nil) -> int {
 	id := data.used + 1
 	span := data.tokens[start].span
@@ -349,6 +373,11 @@ expression_parse :: proc(data: ^Expression_Data, snapshot: source.Snapshot) {
 					expression_message(data, "PAR025", "A type is needed here.", "Write a type name or a type constructor.")
 				} else {
 					expression_missing_operand(data)
+					for data.position < data.end {
+						k := data.tokens[data.position].kind
+						if k == .Semicolon || k == .Kw_Case || k == .Kw_Package || k == .Kw_Foreign || k == .Kw_Import || k == .Kw_If || k == .Kw_For || k == .Kw_When || k == .Kw_Return || k == .Kw_Switch || k == .Kw_Defer || k == .Kw_Using || k == .Kw_Break || k == .Kw_Continue || k == .Kw_Fallthrough || k == .Hash {break}
+						data.position += 1
+					}
 				}
 				expression_finish(data, 0)
 			} else if kind == .Increment || kind == .Decrement {
@@ -385,7 +414,14 @@ expression_parse :: proc(data: ^Expression_Data, snapshot: source.Snapshot) {
 			if kind == .Close_Paren {
 				data.position += 1
 			} else {
-				expression_message(data, "PAR015", "The parenthesized expression needs a closing ')'.", "Close the expression with ')'.")
+				message := expression_group_closing_message(data)
+				if message != "" {
+					expression_message(data, "PAR015", message, "Close the expression with ')'.")
+					data.messages[data.result.diagnostic_count - 1].primary.end = data.messages[data.result.diagnostic_count - 1].primary.start
+				} else {
+					expression_message(data, "PAR015", "The parenthesized expression needs a closing ')'.", "Close the expression with ')'.")
+				}
+				if data.position < data.end {data.position += 1}
 			}
 			children := [?]int{data.returned}
 			frame.left = expression_node(data, .Parenthesized_Expression, frame.start, data.position, children[:])

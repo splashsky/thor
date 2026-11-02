@@ -381,6 +381,12 @@ primary span covers the unexpected token. A body delimiter remains available
 to the enclosing production; other such invalid tokens are consumed. The
 enclosing signature's closing-delimiter recovery consumes its unexpected token
 except when retaining a case boundary for the enclosing statement.
+An absent value operand encountered at a closing delimiter or separator
+resynchronizes at a statement boundary, retaining a case boundary for an
+enclosing switch. A parenthesized expression reports a recognized statement
+boundary when its closing parenthesis is absent, consumes the unexpected token
+when it belongs to the selected range, and publishes point locations for the
+recognized boundary diagnostics.
 
 Measurement mutates only scratch, retaining no borrowed token/source pointers after
 the call. Publication measures and checks all capacities before writing; short

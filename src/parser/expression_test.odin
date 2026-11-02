@@ -224,6 +224,25 @@ unary_group_and_implicit_selector_nodes_keep_source_spans :: proc(t: ^testing.T)
 }
 
 @(test)
+missing_group_operand_recovers_to_statement_boundaries :: proc(t: ^testing.T) {
+	Example :: struct {text, closing: string}
+	for example in ([?]Example{
+		{"(1 + );", "Syntax Error: Expected ')', got ';'"},
+		{"(1 + ) return", "Syntax Error: Expected ')', got 'return'"},
+	}) {
+		f: Expression_Fixture
+		if make_expression(t, example.text, &f) {
+			testing.expect(t, f.result.has_errors)
+			if testing.expect(t, f.result.diagnostic_count >= 2) {
+				testing.expect_value(t, f.messages[0].message, "Syntax Error: Expected an operand")
+				testing.expect_value(t, f.messages[1].message, example.closing)
+			}
+		}
+		destroy_expression_fixture(&f)
+	}
+}
+
+@(test)
 conditional_alternatives_associate_right_and_retain_written_order :: proc(t: ^testing.T) {
 	for text in ([?]string{"10 if ready else 20 if other else 30", "ready ? 10 : other ? 20 : 30", "10 when ready else 20 when other else 30"}) {
 		f: Expression_Fixture

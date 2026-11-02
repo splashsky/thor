@@ -5,8 +5,8 @@ code. Directory input discovers selected files and follows imports, while
 semantic success remains restricted to proven single-file packages. Package
 parse diagnostics are not yet reference-compatible for all malformed input,
 including unmatched delimiters and procedure signatures. Recovery after a
-missing operand in parentheses can omit a subsequent closing-delimiter finding;
-the reference builtin package also produces different syntax findings. File-mode
+missing operand in parentheses can misreport end-of-file locations or subsequent
+findings; the reference builtin package also produces different syntax findings. File-mode
 checking has separate limits and can still return success with unchecked semantic
 declarations. The existing IR, lowering, and backend contracts do not constitute
 a working native compiler. Reference parity is not established.
