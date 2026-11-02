@@ -151,7 +151,7 @@ when_foreign_and_attribute_regions_discharge_together :: proc(t: ^testing.T) {
 literal_value_errors_fail_the_gate :: proc(t: ^testing.T) {
 	fixture: Unit_Fixture
 	defer source.destroy_snapshot(&fixture.snapshot)
-	if !make_unit(t, "package main\ns :: \"\\U00110000\"\n", &fixture) {
+	if !make_unit(t, "package main\ns :: 0b2\n", &fixture) {
 		return
 	}
 	testing.expect(t, fixture.result.has_errors)
@@ -161,12 +161,15 @@ literal_value_errors_fail_the_gate :: proc(t: ^testing.T) {
 }
 
 @(test)
-literal_multiline_findings_are_published :: proc(t: ^testing.T) {
-	Example :: struct {text, code: string, offset: u64}
+literal_text_findings_are_published :: proc(t: ^testing.T) {
+	Example :: struct {text, code, message: string, offset: u64}
 	examples := [?]Example{
-		{"package p\nx :: \"\"\"abc\n\"\"\"\n", "LIT004", 18},
-		{"package p\nx :: \"\"\"\n  abc\"\"\"\n", "LIT005", 21},
-		{"package p\nx :: \"\"\"\n  x\n y\n  \"\"\"\n", "LIT006", 24},
+		{"package p\nx :: \"\\U00110000\"\n", "LIT003", "Syntax Error: Invalid string literal", 15},
+		{"package p\nx :: '\\777'\n", "LIT003", "Syntax Error: Invalid rune literal", 15},
+		{"package p\nx :: \"\"\"\\U00110000\"\"\"\n", "LIT003", "Syntax Error: Invalid escape sequence in string literal", 15},
+		{"package p\nx :: \"\"\"abc\n\"\"\"\n", "LIT004", "Syntax Error: A multi-line string literal must begin on the line after the opening delimiter", 18},
+		{"package p\nx :: \"\"\"\n  abc\"\"\"\n", "LIT005", "Syntax Error: The closing delimiter of a multi-line string literal must be on its own line", 21},
+		{"package p\nx :: \"\"\"\n  x\n y\n  \"\"\"\n", "LIT006", "Syntax Error: This line is indented less than the closing delimiter of the multi-line string literal", 24},
 	}
 	for example in examples {
 		fixture: Unit_Fixture
@@ -179,6 +182,7 @@ literal_multiline_findings_are_published :: proc(t: ^testing.T) {
 		testing.expect_value(t, fixture.result.literal_findings, 1)
 		testing.expect_value(t, fixture.result.diagnostics, 1)
 		testing.expect_value(t, fixture.messages[0].code, example.code)
+		testing.expect_value(t, fixture.messages[0].message, example.message)
 		testing.expect_value(t, fixture.messages[0].primary, source.Span{1, example.offset, example.offset})
 		source.destroy_snapshot(&fixture.snapshot)
 	}

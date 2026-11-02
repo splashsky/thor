@@ -29,11 +29,12 @@ Operations require a live snapshot and an authentic token from its raw lexer
 artifact with `malformed == false`. They check source identity, bounds, kind, and
 delimiters but do not re-authenticate manually forged tokens. Lexical errors belong
 to the lexer and are API-invalid input here. Value errors return `Error.None`,
-`has_errors == true`, zero byte count, and a diagnostic. Multiline delimiter and
-indentation failures report a point at the first non-whitespace byte on the
-offending line, distinguishing insufficient indentation from a differing
-spaces/tabs prefix. Other value errors report at the input token span. The driver
-must check both outcomes before using a value.
+`has_errors == true`, zero byte count, and a diagnostic. Invalid text values
+report a point at the token start. Multiline delimiter and indentation failures
+report a point at the first non-whitespace byte on the offending line,
+distinguishing insufficient indentation from a differing spaces/tabs prefix.
+Numeric value errors report at the input token span. The driver must check both
+outcomes before using a value.
 
 ## Text and numeric rules
 

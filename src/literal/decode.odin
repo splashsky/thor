@@ -34,6 +34,18 @@ issue :: proc(token: lexer.Token, code, message, help: string) -> diagnostic.Mes
 }
 
 @(private="package", require_results)
+text_value_issue :: proc(token: lexer.Token) -> diagnostic.Message {
+	message := "Syntax Error: Invalid string literal"
+	#partial switch token.kind {
+	case .Rune: message = "Syntax Error: Invalid rune literal"
+	case .Multiline_String: message = "Syntax Error: Invalid escape sequence in string literal"
+	}
+	finding := issue(token, "LIT003", message, "")
+	finding.primary.end = finding.primary.start
+	return finding
+}
+
+@(private="package", require_results)
 token_text :: proc(snapshot: source.Snapshot, token: lexer.Token) -> (string, Error) {
 	_, source_error := source.view(snapshot)
 	if source_error != .None {
@@ -153,7 +165,7 @@ multiline :: proc(writer: ^Bytes, snapshot: source.Snapshot, token: lexer.Token,
 	for first < len(inner) && inner[first] != '\n' {first += 1}
 	if first == len(inner) {
 		if !decode_segment(writer, inner, quoted, true) {
-			return issue(token, "LIT003", "The literal contains an invalid escape value.", "Use a byte value up to 255 or a Unicode value up to U+10FFFF.")
+			return text_value_issue(token)
 		}
 		return {}
 	}
@@ -210,7 +222,7 @@ multiline :: proc(writer: ^Bytes, snapshot: source.Snapshot, token: lexer.Token,
 				return multiline_issue(token, content, "LIT006", message)
 			}
 			if !decode_segment(writer, content_text[start + len(indent):content_end], quoted, false) {
-				return issue(token, "LIT003", "The literal contains an invalid escape value.", "Use a byte value up to 255 or a Unicode value up to U+10FFFF.")
+				return text_value_issue(token)
 			}
 		}
 		if line_end < end {
@@ -257,7 +269,7 @@ text_process :: proc(snapshot: source.Snapshot, token: lexer.Token, output: []u8
 			value, position = utf8.decode_rune(inner)
 		}
 		if !ok || position != len(inner) {
-			result.diagnostic = issue(token, "LIT003", "The rune does not contain a valid character value.", "Use one character or a valid numeric escape.")
+			result.diagnostic = text_value_issue(token)
 		} else {
 			result.rune_value = value
 			put_rune(&writer, value)
@@ -265,7 +277,7 @@ text_process :: proc(snapshot: source.Snapshot, token: lexer.Token, output: []u8
 	} else if width == 3 {
 		result.diagnostic = multiline(&writer, snapshot, token, inner, quote == '"')
 	} else if !decode_segment(&writer, inner, quote == '"', quote == '`') {
-		result.diagnostic = issue(token, "LIT003", "The literal contains an invalid escape value.", "Use a byte value up to 255 or a Unicode value up to U+10FFFF.")
+		result.diagnostic = text_value_issue(token)
 	}
 	result.has_errors = len(result.diagnostic.code) > 0
 	if !result.has_errors {

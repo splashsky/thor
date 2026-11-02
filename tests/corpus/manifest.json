@@ -13701,6 +13701,40 @@
       "diagnostic_contains": "Invalid string literal"
     },
     {
+      "id": "literal_rune_value_overflow",
+      "category": "literal_rejection",
+      "path": "cases/literal_rune_value_overflow",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Syntax Error: Invalid rune literal",
+      "diagnostic_position": {
+        "offset": 34,
+        "line": 2,
+        "column": 22
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "literal_triple_escape_overflow",
+      "category": "literal_rejection",
+      "path": "cases/literal_triple_escape_overflow",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-json-errors"
+      ],
+      "diagnostic_contains": "Syntax Error: Invalid escape sequence in string literal",
+      "diagnostic_position": {
+        "offset": 34,
+        "line": 2,
+        "column": 22
+      },
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "literal_single_line_triple",
       "category": "literal_values",
       "path": "cases/literal_single_line_triple",

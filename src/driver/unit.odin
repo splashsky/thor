@@ -217,7 +217,7 @@ unit_push_region :: proc(state: ^Unit_State, entry: Unit_Entry, range: syntax.To
 unit_literal_finding :: proc(state: ^Unit_State, finding: diagnostic.Message) {
 	state.result.has_errors = true
 	state.result.literal_errors += 1
-	if finding.code != "LIT004" && finding.code != "LIT005" && finding.code != "LIT006" {return}
+	if finding.code != "LIT003" && finding.code != "LIT004" && finding.code != "LIT005" && finding.code != "LIT006" {return}
 	if state.message_count >= len(state.messages) {
 		state.stop = true
 		state.result.capacity_exceeded = true

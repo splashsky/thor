@@ -139,12 +139,16 @@ one_newline_text_can_exceed_the_literal_token :: proc(t: ^testing.T) {
 
 @(test)
 value_errors_are_structured_and_do_not_modify_buffers :: proc(t: ^testing.T) {
-	Example :: struct { text, code: string }
+	Example :: struct { text, code, message: string }
 	examples := [?]Example{
-		{"\"\\U00110000\"", "LIT003"}, {"\"\\400\"", "LIT003"},
-		{"'\\777'", "LIT003"}, {"\"\"\"a\nb\n\"\"\"", "LIT004"},
-		{"\"\"\"\na\"\"\"", "LIT005"}, {"\"\"\"\n a\n  \"\"\"", "LIT006"},
-		{"\"\"\"\n\ta\n    \"\"\"", "LIT006"},
+		{"\"\\U00110000\"", "LIT003", "Syntax Error: Invalid string literal"},
+		{"\"\\400\"", "LIT003", "Syntax Error: Invalid string literal"},
+		{"'\\777'", "LIT003", "Syntax Error: Invalid rune literal"},
+		{"\"\"\"\\U00110000\"\"\"", "LIT003", "Syntax Error: Invalid escape sequence in string literal"},
+		{"\"\"\"a\nb\n\"\"\"", "LIT004", ""},
+		{"\"\"\"\na\"\"\"", "LIT005", ""},
+		{"\"\"\"\n a\n  \"\"\"", "LIT006", ""},
+		{"\"\"\"\n\ta\n    \"\"\"", "LIT006", ""},
 	}
 	for example in examples {
 		snapshot, creation_error := source.create_snapshot(1, "input", example.text, context.allocator)
@@ -160,6 +164,10 @@ value_errors_are_structured_and_do_not_modify_buffers :: proc(t: ^testing.T) {
 		testing.expect_value(t, error, Error.None)
 		testing.expect(t, result.has_errors)
 		testing.expect_value(t, result.diagnostic.code, example.code)
+		if example.message != "" {
+			testing.expect_value(t, result.diagnostic.message, example.message)
+			testing.expect_value(t, result.diagnostic.primary, source.Span{1, 0, 0})
+		}
 		testing.expect(t, diagnostic.validate(result.diagnostic))
 		testing.expect_value(t, buffer, ([4]u8{11, 22, 33, 44}))
 		source.destroy_snapshot(&snapshot)

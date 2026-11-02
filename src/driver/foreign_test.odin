@@ -116,7 +116,8 @@ foreign_path_grammar_does_not_discharge_literal_value_diagnostics :: proc(t: ^te
 		value, literal_error := literal.measure_text(snapshot, raw[int(tokens[int(node.tokens.start)].origin)])
 		testing.expect_value(t, literal_error, literal.Error.None)
 		testing.expect(t, value.has_errors)
-		testing.expect_value(t, value.diagnostic.primary, node.span)
+		testing.expect_value(t, value.diagnostic.primary, source.Span{node.span.file, node.span.start, node.span.start})
+		testing.expect_value(t, value.diagnostic.message, "Syntax Error: Invalid string literal")
 		count += 1
 	}
 	testing.expect_value(t, count, 1)
