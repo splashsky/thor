@@ -67,6 +67,18 @@ whole_file_tree_supplies_expression_type_and_body_subtrees :: proc(t: ^testing.T
 			testing.expect_value(t, bundle.tool_failure, "")
 			testing.expect(t, bundle.complete && !bundle.has_errors)
 		}
+
+		@(test)
+		whole_file_tree_checks_selected_when_do_declaration :: proc(t: ^testing.T) {
+			text := "package main\nwhen false do value :: 3\nelse do value :: 4\nmain :: proc() { _ = value }\n"
+			bundle := check_text("pkg/main.odin", text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, keep_parsed = true)
+			defer check_free(&bundle)
+			if !testing.expect(t, bundle.front_parsed != nil && bundle.complete && !bundle.has_errors) {return}
+			testing.expect(t, len((^Parsed_Unit_Data)(bundle.front_parsed).file_nodes) > 0)
+			check_retained(&bundle, ".odin", Build_Config{"windows", "amd64"})
+			testing.expect_value(t, bundle.tool_failure, "")
+			testing.expect(t, bundle.complete && !bundle.has_errors)
+		}
 	}
 	testing.expect_value(t, expressions, 2)
 	testing.expect_value(t, types, 1)
