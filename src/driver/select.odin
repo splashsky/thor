@@ -350,6 +350,49 @@ check_composite_goal_spelling :: proc(state: ^Check_State, goal: semantic.Type_I
 // around the evaluation so siblings see no goal.
 @(private="package")
 check_eval_goal :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax.Node_ID, goal: semantic.Type_ID, scratch: mem.Allocator) -> Check_Value {
+	inner := body_unwrap_value(nodes, id)
+	if inner != id {
+		if node, ok := check_at(nodes, inner); ok && node.kind == .Implicit_Selector_Expression {
+			value := check_eval_goal(state, nodes, inner, goal, scratch)
+			outer, outer_ok := check_at(nodes, id)
+			if !outer_ok {return {ok = false}}
+			spelling, spelling_ok := check_node_text(state, outer)
+			if !spelling_ok {return {ok = false}}
+			value.spelling = spelling
+			return value
+		}
+	}
+	if node, ok := check_at(nodes, id); ok && node.kind == .Implicit_Selector_Expression && goal != 0 {
+		current, identity_error := semantic.type_identity(state.artifact, goal)
+		if identity_error != .None || current == 0 {state.error = .Artifact_Failure; return {ok = false}}
+		info, info_error := semantic.type_info(state.artifact, current)
+		if info_error != .None {state.error = .Artifact_Failure; return {ok = false}}
+		for info.kind == .Distinct {
+			current, identity_error = semantic.type_identity(state.artifact, info.elem_a)
+			if identity_error != .None || current == 0 {state.error = .Artifact_Failure; return {ok = false}}
+			info, info_error = semantic.type_info(state.artifact, current)
+			if info_error != .None {state.error = .Artifact_Failure; return {ok = false}}
+		}
+		if info.kind == .Enum || info.kind == .Union {
+			parts: [2]syntax.Node_ID
+			if check_children(nodes, id, parts[:]) != 2 {return {ok = false}}
+			name, name_ok := check_at(nodes, parts[1])
+			if !name_ok || name.kind != .Name {return {ok = false}}
+			field, field_ok := check_node_text(state, name)
+			spelling, spelling_ok := check_node_text(state, node)
+			if !field_ok || !spelling_ok {return {ok = false}}
+			if info.kind == .Enum {
+				type_name, type_ok := semantic.render_member_type(state.artifact, goal, state.description, scratch)
+				if !type_ok {return {ok = false}}
+				selected, found, error := semantic.check_implicit_enum_selector(state.artifact, goal, type_name, field, name.span, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+				if !check_reported(state, found, error) {return {ok = false}}
+				return Check_Value{operand = selected, spelling = spelling, poisoned = found > 0, ok = true}
+			}
+			selected, matches, error := semantic.implicit_union_enum_member(state.artifact, goal, field)
+			if error != .None {state.error = .Artifact_Failure; return {ok = false}}
+			if matches == 1 {return Check_Value{operand = selected, spelling = spelling, ok = true}}
+		}
+	}
 	_, bare := composite_bare_list(nodes, id)
 	if !bare || goal == 0 {
 		return check_eval(state, id, scratch)

@@ -67,3 +67,99 @@ artifact_fork_validates_inputs_and_unseals_copy :: proc(t: ^testing.T) {
 	testing.expect_value(t, err, Error.Published)
 	testing.expect_value(t, publish_artifact(fork), Error.None)
 }
+
+@(test)
+artifact_fork_keeps_checked_return_and_call_records :: proc(t: ^testing.T) {
+	tracker: mem.Tracking_Allocator
+	mem.tracking_allocator_init(&tracker, context.allocator)
+	defer mem.tracking_allocator_destroy(&tracker)
+	allocator := mem.tracking_allocator(&tracker)
+	original, error := create_artifact(allocator)
+	if !testing.expect_value(t, error, Error.None) {return}
+	root, _ := artifact_scope(original, 0, .Package)
+	params, _ := artifact_scope(original, root, .Block)
+	results, _ := artifact_scope(original, root, .Block)
+	integer, _ := artifact_integer(original, true, 32)
+	_, _ = artifact_symbol(original, "result", results, .Variable, integer, false, {})
+	proc_type, _ := artifact_proc(original, params, results, "c")
+	caller, _ := artifact_symbol(original, "caller", root, .Procedure, proc_type, false, {})
+	callee, _ := artifact_symbol(original, "callee", root, .Procedure, proc_type, false, {})
+	other, _ := artifact_symbol(original, "other", root, .Procedure, proc_type, false, {})
+	constant, _ := artifact_constant_integer(original, 0, "42")
+	call := Call_Return{caller, callee, integer, {1, 2, 3}}
+	value := Constant_Return{callee, integer, constant, {1, 4, 5}}
+	testing.expect_value(t, artifact_record_call_return(original, call), Error.None)
+	testing.expect_value(t, artifact_record_constant_return(original, value), Error.None)
+	draft, draft_error := fork_artifact(original, allocator)
+	if testing.expect_value(t, draft_error, Error.None) {
+		testing.expect_value(t, publish_artifact(draft), Error.None)
+		draft_call, draft_call_error := call_return_info(draft, caller)
+		testing.expect_value(t, draft_call_error, Error.None)
+		testing.expect_value(t, draft_call, call)
+		draft_value, draft_value_error := constant_return_info(draft, callee)
+		testing.expect_value(t, draft_value_error, Error.None)
+		testing.expect_value(t, draft_value, value)
+	}
+	destroy_artifact(&draft)
+	testing.expect_value(t, publish_artifact(original), Error.None)
+	fork, fork_error := fork_artifact(original, allocator)
+	if !testing.expect_value(t, fork_error, Error.None) {destroy_artifact(&original); return}
+	defer destroy_artifact(&fork)
+	testing.expect_value(t, artifact_record_call_return(fork, {caller, other, integer, {1, 2, 3}}), Error.Invalid_Value)
+	testing.expect_value(t, artifact_record_constant_return(fork, {callee, integer, constant, {1, 8, 9}}), Error.Invalid_Value)
+	testing.expect_value(t, artifact_record_call_return(fork, call), Error.None)
+	testing.expect_value(t, artifact_record_constant_return(fork, value), Error.None)
+	testing.expect_value(t, artifact_record_constant_return(fork, {other, integer, constant, {1, 6, 7}}), Error.None)
+	_, absent := constant_return_info(original, other)
+	testing.expect_value(t, absent, Error.Unresolved)
+	destroy_artifact(&original)
+	testing.expect_value(t, publish_artifact(fork), Error.None)
+	copied_call, call_error := call_return_info(fork, caller)
+	testing.expect_value(t, call_error, Error.None)
+	testing.expect_value(t, copied_call, call)
+	copied_value, value_error := constant_return_info(fork, callee)
+	testing.expect_value(t, value_error, Error.None)
+	testing.expect_value(t, copied_value, value)
+	destroy_artifact(&fork)
+	testing.expect_value(t, len(tracker.allocation_map), 0)
+}
+
+@(test)
+artifact_fork_return_records_release_partial_allocations :: proc(t: ^testing.T) {
+	original, error := create_artifact(context.allocator)
+	if !testing.expect_value(t, error, Error.None) {return}
+	defer destroy_artifact(&original)
+	root, _ := artifact_scope(original, 0, .Package)
+	params, _ := artifact_scope(original, root, .Block)
+	results, _ := artifact_scope(original, root, .Block)
+	integer, _ := artifact_integer(original, true, 32)
+	_, _ = artifact_symbol(original, "result", results, .Variable, integer, false, {})
+	proc_type, _ := artifact_proc(original, params, results, "c")
+	caller, _ := artifact_symbol(original, "caller", root, .Procedure, proc_type, false, {})
+	callee, _ := artifact_symbol(original, "callee", root, .Procedure, proc_type, false, {})
+	empty_results, _ := artifact_scope(original, root, .Block)
+	empty_type, _ := artifact_proc(original, params, empty_results, "c")
+	empty, _ := artifact_symbol(original, "empty", root, .Procedure, empty_type, false, {})
+	constant, _ := artifact_constant_integer(original, 0, "42")
+	testing.expect_value(t, artifact_record_call_return(original, {caller, callee, integer, {1, 2, 3}}), Error.None)
+	testing.expect_value(t, artifact_record_constant_return(original, {callee, integer, constant, {1, 4, 5}}), Error.None)
+	testing.expect_value(t, artifact_record_empty_procedure(original, {empty, {1, 6, 8}}), Error.None)
+	tracker: mem.Tracking_Allocator
+	mem.tracking_allocator_init(&tracker, context.allocator)
+	defer mem.tracking_allocator_destroy(&tracker)
+	succeeded := false
+	for limit in 0..<128 {
+		state := Return_Failure_Allocator{mem.tracking_allocator(&tracker), limit}
+		fork, fork_error := fork_artifact(original, mem.Allocator{return_failure_allocator_proc, &state})
+		if fork_error == .None {
+			succeeded = true
+			destroy_artifact(&fork)
+		} else {
+			testing.expect_value(t, fork_error, Error.Allocation_Failed)
+			testing.expect(t, fork == nil)
+		}
+		testing.expect_value(t, len(tracker.allocation_map), 0)
+		if succeeded {break}
+	}
+	testing.expect(t, succeeded)
+}

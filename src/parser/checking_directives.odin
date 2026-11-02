@@ -21,7 +21,7 @@ checking_kind :: proc "contextless" (name: string) -> Checking_Kind {
 }
 
 @(private="package", require_results)
-checking_value :: proc "contextless" (data: ^Expression_Data, node: int) -> int {
+directive_value :: proc "contextless" (data: ^Expression_Data, node: int) -> int {
 	hash := data.nodes[node - 1].first
 	if hash == 0 {return 0}
 	name := data.nodes[hash - 1].next
@@ -31,7 +31,7 @@ checking_value :: proc "contextless" (data: ^Expression_Data, node: int) -> int 
 @(private="package", require_results)
 statement_policy_child :: proc "contextless" (data: ^Expression_Data, node: int) -> int {
 	#partial switch data.nodes[node - 1].node.kind {
-	case .Checking_Statement, .Checking_Expression, .Control_Directive_Statement: return checking_value(data, node)
+	case .Checking_Statement, .Checking_Expression, .Control_Directive_Statement: return directive_value(data, node)
 	case .Attributed_Declaration, .Labeled_Statement:
 		first := data.nodes[node - 1].first
 		return data.nodes[first - 1].next if first != 0 else 0
@@ -118,7 +118,16 @@ expression_checking_phase :: proc(data: ^Expression_Data, frame: ^Expression_Fra
 	seen := checking_inner_policies(data, value, snapshot)
 	point := int(data.nodes[d.name - 1].node.tokens.start)
 	if d.kind in seen {
-		expression_message(data, "PAR123", "This checking policy has already been applied to the same construct.", "Remove the repeated checking directive.", point)
+		repeated := ""
+		switch d.kind {
+		case .Bounds_Check: repeated = "Syntax Error: #bounds_check has been applied multiple times"
+		case .No_Bounds_Check: repeated = "Syntax Error: #no_bounds_check has been applied multiple times"
+		case .Type_Assert: repeated = "Syntax Error: #type_assert has been applied multiple times"
+		case .No_Type_Assert: repeated = "Syntax Error: #no_type_assert has been applied multiple times"
+		case .Unknown:
+		}
+		expression_message(data, "PAR123", repeated, "Remove the repeated checking directive.", point)
+		data.messages[data.result.diagnostic_count - 1].primary.end = data.messages[data.result.diagnostic_count - 1].primary.start
 	}
 	opposite: Checking_Kind
 	switch d.kind {
@@ -129,7 +138,10 @@ expression_checking_phase :: proc(data: ^Expression_Data, frame: ^Expression_Fra
 	case .Unknown:
 	}
 	if opposite in seen {
-		expression_message(data, "PAR124", "Opposite checking policies cannot apply to the same construct.", "Choose one policy for each kind of check.", point)
+		message := "Syntax Error: #bounds_check and #no_bounds_check cannot be applied together"
+		if d.kind == .Type_Assert || d.kind == .No_Type_Assert {message = "Syntax Error: #type_assert and #no_type_assert cannot be applied together"}
+		expression_message(data, "PAR124", message, "Choose one policy for each kind of check.", point)
+		data.messages[data.result.diagnostic_count - 1].primary.end = data.messages[data.result.diagnostic_count - 1].primary.start
 	}
 	target := statement_policy_target(data, value)
 	valid := false

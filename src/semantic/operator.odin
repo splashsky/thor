@@ -5824,12 +5824,14 @@ emit_bit_set_operator :: proc(state: ^name_check_state, span: source.Span, op: B
 DIVISION_BY_ZERO_TEXT :: "Division by zero not allowed"
 @(private="package")
 REMAINDER_BY_ZERO_TEXT :: "Division by zero through '%' not allowed"
+@(private="package")
+MODULO_BY_ZERO_TEXT :: "Division by zero through '%%' not allowed"
 
 // Identifies division or remainder by zero in a semantic diagnostic batch.
 @(require_results)
 reported_zero_divisor :: proc(messages: []diagnostic.Message) -> bool {
 	for message in messages {
-		if message.code == "SEM009" && (message.message == DIVISION_BY_ZERO_TEXT || message.message == REMAINDER_BY_ZERO_TEXT) {return true}
+		if message.code == "SEM009" && (message.message == DIVISION_BY_ZERO_TEXT || message.message == REMAINDER_BY_ZERO_TEXT || message.message == MODULO_BY_ZERO_TEXT) {return true}
 	}
 	return false
 }
@@ -5838,6 +5840,11 @@ reported_zero_divisor :: proc(messages: []diagnostic.Message) -> bool {
 emit_division_by_zero :: proc(state: ^name_check_state, span: source.Span, remainder: bool) {
 	text := DIVISION_BY_ZERO_TEXT
 	if remainder {text = REMAINDER_BY_ZERO_TEXT}
+	emit_zero_divisor(state, span, text)
+}
+
+@(private="package")
+emit_zero_divisor :: proc(state: ^name_check_state, span: source.Span, text: string) {
 	message, message_ok := compose_message(state, text, "", "")
 	if !message_ok {
 		state.exhausted = true

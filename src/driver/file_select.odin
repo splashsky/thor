@@ -494,6 +494,7 @@ Foreign_Lib :: struct {
 @(private="package")
 Foreign_Kind :: enum {
 	None,
+	Block_Header,
 	Var,
 	Proc_Sig,
 	Proc_Body,
@@ -515,6 +516,8 @@ Select_State :: struct {
 	when_count:    int,
 	libs:          []Foreign_Lib,
 	lib_count:     int,
+	lib_names_done: bool,
+	import_syntax_error: bool,
 	bufs:          [][]syntax.Node,
 	buf_count:     int,
 	pending:       []string,
@@ -607,6 +610,11 @@ check_file_when_parts :: proc(state: ^Check_State, nodes: []syntax.Node, id: syn
 // the unchecked path.
 @(private="package", require_results)
 check_select_parse :: proc(state: ^Check_State, range: syntax.Token_Range) -> (syntax.Node_ID, bool) {
+	if region, found := parsed_unit_region(state.parsed, .Expression, range); found {
+		if region.diagnostics > 0 || len(region.nodes) > len(state.nodes) {return 0, false}
+		state.active = region.nodes
+		return region.root, true
+	}
 	scratch_messages: [8]diagnostic.Message
 	parsed, parse_error := parser.parse_expression(state.snapshot, state.tokens, range, state.workspace, false, false, state.nodes, scratch_messages[:])
 	if parse_error != .None || parsed.has_errors || parsed.diagnostic_count > 0 || parsed.expression == 0 {
@@ -1296,6 +1304,7 @@ check_foreign_path_value :: proc(state: ^Check_State, node: syntax.Node, value: 
 						before := "Invalid import path: ''"
 						if single_form {
 							before = "Syntax Error: Invalid import path: ''"
+							state.select.import_syntax_error = true
 						}
 						if message, message_ok := check_pool_compose(state, before, "", ""); message_ok {
 							check_report(state, empty_span, "SEM025", message)
@@ -1354,18 +1363,25 @@ check_foreign_path_spelling :: proc(state: ^Check_State, node: syntax.Node) -> (
 	return true, false
 }
 
-// Parses one foreign body brace range into a retained buffer,
-// registering the buffer for pass-end release. Grammar findings go
-// to a scratch buffer and are discarded: the discharge pass owns
-// them, and selection only needs the tree. Parse failures answer
-// false with no findings.
+// Borrows a discharged file-scope foreign body when available; otherwise
+// parses it into a pass-owned buffer. Both paths use one selection-buffer
+// slot. Grammar findings remain owned by discharge; failures answer false.
 @(private="package")
-check_consume_foreign_body :: proc(state: ^Check_State, open, close: int) -> (nodes: []syntax.Node, body: syntax.Node_ID, ok: bool) {
+check_consume_foreign_body :: proc(state: ^Check_State, open, close: int, foreign_scope := parser.Foreign_Body_Scope.File) -> (nodes: []syntax.Node, body: syntax.Node_ID, ok: bool) {
 	select := &state.select
 	if select.buf_count >= len(select.bufs) {
 		return nil, 0, false
 	}
-	measured, measure_error := parser.measure_foreign_body(state.snapshot, state.tokens, syntax.Token_Range{start = syntax.Token_Index(open), end = syntax.Token_Index(close + 1)}, state.workspace, false, .File)
+	range := syntax.Token_Range{start = syntax.Token_Index(open), end = syntax.Token_Index(close + 1)}
+	scratch_messages: [64]diagnostic.Message
+	capacity, workspace_valid := parser.expression_workspace_capacity(state.workspace)
+	if region, found := parsed_unit_region(state.parsed, .Foreign_Body, range, foreign_scope); found && (foreign_scope == .File || (workspace_valid && range.start <= range.end && u64(range.end - range.start) <= u64(capacity))) {
+		if region.diagnostics > len(scratch_messages) {return nil, 0, false}
+		select.bufs[select.buf_count] = nil
+		select.buf_count += 1
+		return region.nodes, region.root, true
+	}
+	measured, measure_error := parser.measure_foreign_body(state.snapshot, state.tokens, range, state.workspace, false, .File)
 	if measure_error != .None || measured.node_count <= 0 {
 		return nil, 0, false
 	}
@@ -1373,8 +1389,7 @@ check_consume_foreign_body :: proc(state: ^Check_State, open, close: int) -> (no
 	if buf == nil {
 		return nil, 0, false
 	}
-	scratch_messages: [64]diagnostic.Message
-	parsed, parse_error := parser.parse_foreign_body(state.snapshot, state.tokens, syntax.Token_Range{start = syntax.Token_Index(open), end = syntax.Token_Index(close + 1)}, state.workspace, false, .File, buf, scratch_messages[:])
+	parsed, parse_error := parser.parse_foreign_body(state.snapshot, state.tokens, range, state.workspace, false, .File, buf, scratch_messages[:])
 	if parse_error != .None || parsed.body == 0 {
 		delete(buf, state.allocator)
 		return nil, 0, false
@@ -1395,7 +1410,7 @@ check_consume_foreign_body :: proc(state: ^Check_State, open, close: int) -> (no
 // so the declaration checks without the tree. Anything outside the
 // reference-pinned shapes answers false with no findings.
 @(private="package")
-check_classify_foreign_value :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax.Node_ID) -> (decl: Check_Decl, kind: Foreign_Kind, ok: bool) {
+check_classify_foreign_value :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax.Node_ID, allow_grouped := false) -> (decl: Check_Decl, kind: Foreign_Kind, ok: bool) {
 	node, node_ok := check_at(nodes, id)
 	if !node_ok || node.kind != .Foreign_Value_Declaration {
 		return {}, .None, false
@@ -1405,8 +1420,8 @@ check_classify_foreign_value :: proc(state: ^Check_State, nodes: []syntax.Node, 
 	if count < 0 {
 		return {}, .None, false
 	}
-	names: [4]string
-	name_spans: [4]source.Span
+	name: string
+	name_span: source.Span
 	name_count := 0
 	ops: [4]string
 	op_count := 0
@@ -1418,16 +1433,16 @@ check_classify_foreign_value :: proc(state: ^Check_State, nodes: []syntax.Node, 
 		}
 		#partial switch child.kind {
 		case .Name_List:
-			grand: [8]syntax.Node_ID
+			grand: [BODY_KIDS]syntax.Node_ID
 			grand_count := check_children(nodes, kids[i], grand[:])
+			if grand_count < 0 {return {}, .None, false}
 			for j in 0..<grand_count {
 				grand_node, grand_ok := check_at(nodes, grand[j])
-				if !grand_ok || grand_node.kind != .Name || name_count >= len(names) {
+				if !grand_ok || grand_node.kind != .Name {
 					return {}, .None, false
 				}
 				if text, text_ok := check_node_text(state, grand_node); text_ok {
-					names[name_count] = text
-					name_spans[name_count] = grand_node.span
+					if name == "" && text != "_" {name = text; name_span = grand_node.span}
 					name_count += 1
 				} else {
 					return {}, .None, false
@@ -1455,12 +1470,14 @@ check_classify_foreign_value :: proc(state: ^Check_State, nodes: []syntax.Node, 
 			type_child = kids[i]
 		}
 	}
-	if name_count != 1 || names[0] == "" || names[0] == "_" {
+	if name_count == 0 || (!allow_grouped && name_count != 1) {
 		return {}, .None, false
 	}
+	if name_count > 1 && (op_count != 1 || ops[0] != ":" || value_child != 0 || type_child == 0) {return {}, .None, false}
+	if name == "" {return {}, .None, false}
 	decl.node = id
-	decl.name = names[0]
-	decl.name_span = name_spans[0]
+	decl.name = name
+	decl.name_span = name_span
 	decl.decl_span = node.span
 	decl.value_span = node.span
 	if op_count == 1 && ops[0] == ":" && value_child == 0 && type_child != 0 {
@@ -1604,7 +1621,7 @@ check_register_names :: proc(state: ^Check_State, nodes: []syntax.Node, id: synt
 			if child.kind == .Name {
 				check_register_name_node(state, child)
 			} else if child.kind == .Name_List {
-				grand: [8]syntax.Node_ID
+				grand: [BODY_KIDS]syntax.Node_ID
 				grand_count := check_children(nodes, kids[i], grand[:])
 				for j in 0..<grand_count {
 					grand_node, grand_ok := check_at(nodes, grand[j])
@@ -1773,10 +1790,48 @@ check_collect_branch :: proc(state: ^Check_State, nodes: []syntax.Node, branch: 
 	return true
 }
 
-// Consumes one foreign block region: matches its library name,
-// parses its body, and collects its direct declarations while
-// registering inner whens. Anonymous and blank blocks skip
-// matching; library mismatches report the reference wordings.
+// Checks a foreign library name in its enclosing scope. A local binding
+// shadows file imports; otherwise the import table takes precedence over
+// ordinary file names. Source findings do not prevent body checking.
+@(private="package")
+check_foreign_library_name :: proc(state: ^Check_State, scope: semantic.Scope_ID, name: string, span: source.Span) -> bool {
+	file_scope := check_file_scope(state, scope)
+	found, lookup_error := semantic.lookup_name(state.artifact, scope, name)
+	if lookup_error != .None && lookup_error != .Unresolved {state.error = .Artifact_Failure; return false}
+	if check_foreign_library_alias(state, found) {return true}
+	local := false
+	if found != 0 {
+		owner, owner_error := semantic.symbol_scope(state.artifact, found)
+		if owner_error != .None {state.error = .Artifact_Failure; return false}
+		local = owner != file_scope
+	}
+	if !local {
+		matched, plain := check_match_foreign_lib(state, name)
+		if matched {return true}
+		if !plain && found == 0 {
+			saved := state.scope
+			state.scope = scope
+			value := check_ident(state, syntax.Node{kind = .Identifier_Expression, span = span}, name)
+			state.scope = saved
+			if state.error != .None {return false}
+			if value.poisoned {return true}
+			if value.deferred {
+				_, diagnostics, use_error := semantic.check_use(state.artifact, scope, name, span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+				if use_error == .Exhausted {state.error = .Capacity; return false}
+				if use_error != .None {state.error = .Artifact_Failure; return false}
+				return check_drain(state, diagnostics)
+			}
+			if !value.ok {state.error = .Artifact_Failure; return false}
+		}
+	}
+	text, text_ok := check_pool_compose(state, "'", name, "' cannot be used as a library name")
+	if !text_ok {state.error = .Capacity; return false}
+	check_report(state, span, "SEM025", text)
+	return state.error == .None
+}
+
+// Consumes one foreign block region and collects declarations while
+// registering inner whens. Named headers join the declaration fixpoint.
 @(private="package")
 check_collect_foreign_region :: proc(state: ^Check_State, start, end: int, decls: []Check_Decl, symbols: []semantic.Symbol_ID, recorded: ^int, scratch: mem.Allocator) -> bool {
 	lib, span, named, open, close, scan_ok := check_scan_foreign_block(state, start, end)
@@ -1784,23 +1839,10 @@ check_collect_foreign_region :: proc(state: ^Check_State, start, end: int, decls
 		return true
 	}
 	if named {
-		matched, plain := check_match_foreign_lib(state, lib)
-		if !matched && !plain {
-			found, use_diagnostics, use_error := semantic.check_use(state.artifact, state.scope, lib, span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
-			_ = found
-			if use_error == .Exhausted {
-				state.error = .Capacity
-				return false
-			}
-			check_drain(state, use_diagnostics)
-			return true
-		}
-		if !matched && plain {
-			if text, text_ok := check_pool_compose(state, "'", lib, "' cannot be used as a library name"); text_ok {
-				check_report(state, span, "SEM025", text)
-			}
-			return true
-		}
+		if recorded^ < 0 || recorded^ >= len(decls) || recorded^ >= len(symbols) {state.error = .Capacity; return false}
+		decls[recorded^] = Check_Decl{name = lib, name_span = span, foreign_kind = .Block_Header}
+		symbols[recorded^] = 0
+		recorded^ += 1
 	}
 	nodes, body, consume_ok := check_consume_foreign_body(state, open, close)
 	if !consume_ok {
@@ -1912,13 +1954,32 @@ check_foreign_proc_span :: proc(nodes: []syntax.Node, id: syntax.Node_ID) -> (sp
 
 @(private="package")
 check_record_foreign :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax.Node_ID, wrapper: syntax.Node_ID, decls: []Check_Decl, symbols: []semantic.Symbol_ID, recorded: ^int) -> bool {
-	shape, kind, class_ok := check_classify_foreign_value(state, nodes, id)
+	shape, kind, class_ok := check_classify_foreign_value(state, nodes, id, wrapper == 0)
 	if !class_ok {
 		return true
 	}
 	shape.foreign_kind = kind
 	shape.attr_wrapper = wrapper
 	shape.attr_nodes = nodes
+	if kind == .Var && wrapper == 0 {
+		for list, list_index in nodes {
+			if list.parent != id || list.kind != .Name_List {continue}
+			name_count := 0
+			for name_node in nodes {if name_node.parent == syntax.Node_ID(list_index + 1) && name_node.kind == .Name {name_count += 1}}
+			if name_count <= 1 {break}
+			shape.foreign_group = recorded^ + 1
+			for name_node in nodes {
+				if name_node.parent != syntax.Node_ID(list_index + 1) || name_node.kind != .Name {continue}
+				name, name_ok := check_node_text(state, name_node)
+				if !name_ok {return false}
+				if name == "_" {continue}
+				shape.name = name
+				shape.name_span = name_node.span
+				if !check_record_shape(state, shape, decls, symbols, recorded) {return false}
+			}
+			return true
+		}
+	}
 	if kind == .Var || kind == .Proc_Sig {
 		return check_record_shape(state, shape, decls, symbols, recorded)
 	}
@@ -1946,16 +2007,87 @@ check_file_root :: proc(nodes: []syntax.Node, count: int) -> syntax.Node_ID {
 	return 0
 }
 
-// Matches one block library name against the file's foreign
-// imports, answering whether a foreign import matched and whether
-// a plain import holds the name.
+// Matches a name against the file's foreign imports.
+@(private="package", require_results)
+check_foreign_import_name :: proc(state: ^Check_State, name: string) -> bool {
+	for i in 0..<state.select.lib_count {
+		if state.select.libs[i].named && state.select.libs[i].name == name {return true}
+	}
+	return false
+}
+
+@(private="package", require_results)
+check_foreign_library_alias :: proc(state: ^Check_State, symbol: semantic.Symbol_ID) -> bool {
+	if symbol == 0 {return false}
+	for alias in state.foreign_library_aliases {if alias == symbol {return true}}
+	return false
+}
+
+@(private="package")
+check_record_foreign_library_alias :: proc(state: ^Check_State, symbol: semantic.Symbol_ID) -> bool {
+	if symbol == 0 {state.error = .Artifact_Failure; return false}
+	if check_foreign_library_alias(state, symbol) {return true}
+	if state.foreign_library_aliases == nil {
+		state.foreign_library_aliases = make([dynamic]semantic.Symbol_ID, 0, 8, state.allocator)
+		if state.foreign_library_aliases == nil {state.error = .Capacity; return false}
+	}
+	if reserve(&state.foreign_library_aliases, len(state.foreign_library_aliases) + 1) != nil {state.error = .Capacity; return false}
+	if append(&state.foreign_library_aliases, symbol) != 1 {state.error = .Capacity; return false}
+	return true
+}
+
+// Resolves whether a visible name denotes a library, without reporting a use.
+@(private="package")
+check_foreign_library_binding :: proc(state: ^Check_State, scope: semantic.Scope_ID, name: string, symbol: semantic.Symbol_ID) -> bool {
+	if check_foreign_library_alias(state, symbol) {return true}
+	if !check_foreign_import_name(state, name) {return false}
+	if symbol != 0 {
+		owner, err := semantic.symbol_scope(state.artifact, symbol)
+		if err != .None {state.error = .Artifact_Failure; return false}
+		if owner != check_file_scope(state, scope) {return false}
+	}
+	return true
+}
+
+// A constant alias can name a library without using it as a value.
+@(private="package")
+check_foreign_library_alias_target :: proc(state: ^Check_State, scope: semantic.Scope_ID, nodes: []syntax.Node, root: syntax.Node_ID, local_constant := false) -> bool {
+	inner := body_unwrap_value(nodes, root)
+	node, ok := check_at(nodes, inner)
+	if !ok || node.kind != .Identifier_Expression {return false}
+	name, name_ok := check_node_text(state, node)
+	if !name_ok {return false}
+	symbol, err := semantic.lookup_name(state.artifact, scope, name)
+	if err != .None && err != .Unresolved {state.error = .Artifact_Failure; return false}
+	effective_scope := scope
+	if local_constant && symbol != 0 {
+		saved_scope, saved_const := state.scope, state.const_eval
+		state.scope, state.const_eval = scope, true
+		skipped, parent, skip_ok := check_skip_block_var(state, symbol, name)
+		state.scope, state.const_eval = saved_scope, saved_const
+		if !skip_ok {state.error = .Artifact_Failure; return false}
+		symbol, effective_scope = skipped, parent
+	}
+	return check_foreign_library_binding(state, effective_scope, name, symbol)
+}
+
+// Reports a foreign-library name used as a value or type unless a local
+// symbol shadows it. The caller supplies the visible symbol (or zero).
+@(private="package")
+check_foreign_library_use :: proc(state: ^Check_State, scope: semantic.Scope_ID, name: string, span: source.Span, symbol: semantic.Symbol_ID) -> bool {
+	if !check_foreign_library_binding(state, scope, name, symbol) {return state.error != .None}
+	message, ok := check_pool_compose(state, "Use of library '", name, "' not in foreign block")
+	if !ok {state.error = .Capacity; return true}
+	check_report(state, span, "SEM025", message)
+	return true
+}
+
+// Matches one block library name against the file's foreign imports,
+// answering whether a foreign import matched and whether a plain import
+// holds the name.
 @(private="package", require_results)
 check_match_foreign_lib :: proc(state: ^Check_State, lib: string) -> (matched, plain: bool) {
-	for i in 0..<state.select.lib_count {
-		if state.select.libs[i].named && state.select.libs[i].name == lib {
-			return true, false
-		}
-	}
+	if check_foreign_import_name(state, lib) {return true, false}
 	return check_match_plain_import(state, lib)
 }
 
@@ -2082,6 +2214,24 @@ check_attempt_selection :: proc(state: ^Check_State, decls: []Check_Decl, symbol
 		}
 		check_attempt_lib(state, j, scratch)
 	}
+	if !select.lib_names_done {
+		settled := true
+		for lib in select.libs[:select.lib_count] {if !lib.paths_done {settled = false; break}}
+		if settled {
+			select.lib_names_done = true
+			if !select.import_syntax_error {
+				for lib, lib_index in select.libs[:select.lib_count] {
+					if !lib.named || lib.name == "_" {continue}
+					for previous in select.libs[:lib_index] {
+						if previous.named && previous.name == lib.name {
+							if !check_report_redeclare(state, lib.name, lib.span, previous.span) {return false}
+							break
+						}
+					}
+				}
+			}
+		}
+	}
 	return true
 }
 
@@ -2122,6 +2272,10 @@ check_foreign_one :: proc(state: ^Check_State, index: int, scratch: mem.Allocato
 		_ = attr_reported
 	}
 	switch decl.foreign_kind {
+	case .Block_Header:
+		if !state.foreign_headers_ready {return true, .Deferred}
+		if !check_foreign_library_name(state, state.scope, decl.name, decl.name_span) {return true, .Skipped}
+		return true, .Checked
 	case .None, .Var:
 		return false, .Checked
 	case .Proc_Sig:
@@ -2180,9 +2334,13 @@ body_declare_foreign :: proc(walker: ^Body_Walker, name: string, span: source.Sp
 		state.error = .Artifact_Failure
 		return false
 	}
-	if assign_error := semantic.artifact_assign_symbol_type(state.artifact, symbol, type); assign_error != .None {
-		state.error = .Artifact_Failure
-		return false
+	if type == 0 {
+		if !check_mark_stubbed(state, symbol) {return false}
+	} else {
+		if assign_error := semantic.artifact_assign_symbol_type(state.artifact, symbol, type); assign_error != .None {
+			state.error = .Artifact_Failure
+			return false
+		}
 	}
 	if append(&walker.declared, name) != 1 {
 		state.error = .Capacity
@@ -2191,22 +2349,38 @@ body_declare_foreign :: proc(walker: ^Body_Walker, name: string, span: source.Sp
 	return true
 }
 
+// Retrieves or parses one foreign declaration's type without publishing grammar
+// findings. Standalone scratch remains valid only until the next parse.
+@(private="package")
+check_foreign_parse_type :: proc(state: ^Check_State, range: syntax.Token_Range, origin: []syntax.Node = nil, declaration: syntax.Node_ID = 0, signature := true) -> (nodes: []syntax.Node, root: syntax.Node_ID, ok: bool) {
+	capacity, valid := parser.expression_workspace_capacity(state.workspace)
+	if valid && range.start <= range.end && u64(range.end - range.start) <= u64(capacity) {
+		retained, needed, found := parsed_foreign_type(state.parsed, origin, declaration, range, signature)
+		if found {
+			if needed > len(state.nodes) || range.start >= range.end || u64(range.end) >= u64(len(state.tokens)) {return nil, 0, false}
+			return origin, retained, true
+		}
+	}
+	scratch_messages: [8]diagnostic.Message
+	parsed, parse_error := parser.parse_type(state.snapshot, state.tokens, range, state.workspace, false, state.nodes, scratch_messages[:])
+	if parse_error != .None || parsed.has_errors || parsed.diagnostic_count > 0 || parsed.type_node == 0 {
+		return nil, 0, false
+	}
+	if parsed.node_count <= 0 || parsed.node_count > len(state.nodes) {
+		return nil, 0, false
+	}
+	return state.nodes[:parsed.node_count], parsed.type_node, true
+}
+
 // Resolves one foreign signature's procedure type and declares the
 // procedure with no body walk. Deferred types retry; anything else
 // concludes through the shared procedure-type path.
 @(private="package")
 check_foreign_sig :: proc(state: ^Check_State, index: int, scratch: mem.Allocator) -> (bool, Check_Step) {
 	decl := state.decls[index]
-	scratch_messages: [8]diagnostic.Message
-	parsed, parse_error := parser.parse_type(state.snapshot, state.tokens, decl.type_range, state.workspace, false, state.nodes, scratch_messages[:])
-	if parse_error != .None || parsed.has_errors || parsed.diagnostic_count > 0 || parsed.type_node == 0 {
-		return false, .Skipped
-	}
-	if parsed.node_count <= 0 || parsed.node_count > len(state.nodes) {
-		return false, .Skipped
-	}
-	nodes := state.nodes[:parsed.node_count]
-	made, made_ok := check_proc_type(state, decl.name, state.scope, nodes, parsed.type_node, "\"c\"", scratch)
+	nodes, root, parsed := check_foreign_parse_type(state, decl.type_range, decl.attr_nodes, decl.node)
+	if !parsed {return false, .Skipped}
+	made, made_ok := check_proc_type(state, decl.name, state.scope, nodes, root, "\"c\"", scratch)
 	if state.error != .None {
 		return true, .Skipped
 	}
@@ -2290,33 +2464,14 @@ check_body_foreign :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synt
 	if region == 0 {
 		return
 	}
-	if named {
-		matched, plain := check_match_foreign_lib(state, lib)
-		if !matched && !plain {
-			file_scope := check_file_scope(state, walker.scope)
-			found, use_diagnostics, use_error := semantic.check_use(state.artifact, file_scope, lib, span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
-			_ = found
-			if use_error == .Exhausted {
-				state.error = .Capacity
-				return
-			}
-			check_drain(state, use_diagnostics)
-			return
-		}
-		if !matched && plain {
-			if text, text_ok := check_pool_compose(state, "'", lib, "' cannot be used as a library name"); text_ok {
-				check_report(state, span, "SEM025", text)
-			}
-			return
-		}
-	}
+	if named && !check_foreign_library_name(state, walker.scope, lib, span) {return}
 	region_node, region_ok := check_at(active, region)
 	if !region_ok {
 		return
 	}
 	open := int(region_node.tokens.start)
 	close := int(region_node.tokens.end) - 1
-	nodes, body, consume_ok := check_consume_foreign_body(state, open, close)
+	nodes, body, consume_ok := check_consume_foreign_body(state, open, close, .Procedure)
 	if !consume_ok {
 		return
 	}
@@ -2490,7 +2645,7 @@ body_declare_foreign_value :: proc(walker: ^Body_Walker, nodes: []syntax.Node, i
 	if node, node_ok := check_at(nodes, id); node_ok && node.kind == .Attributed_Declaration {
 		unwrapped, wrapper = body_unwrap_attr(nodes, id)
 	}
-	shape, kind, class_ok := check_classify_foreign_value(state, nodes, unwrapped)
+	shape, kind, class_ok := check_classify_foreign_value(state, nodes, unwrapped, true)
 	if !class_ok {
 		return
 	}
@@ -2502,7 +2657,13 @@ body_declare_foreign_value :: proc(walker: ^Body_Walker, nodes: []syntax.Node, i
 		if span, span_ok := check_foreign_proc_span(nodes, unwrapped); span_ok {
 			proc_span = span
 		}
-		policy_flags, attr_reported, attr_wait := check_foreign_attr_policy(state, nodes, wrapper, shape.decl_span, shape.name_span, proc_span, is_proc, recognized, walker.scratch)
+		policy_flags: Attr_Flags
+		attr_reported, attr_wait: bool
+		if kind == .Var || kind == .Var_Default {
+			policy_flags, attr_reported, attr_wait = check_body_attr_policy(state, nodes, wrapper, shape.decl_span, false, walker.scratch, true)
+		} else {
+			policy_flags, attr_reported, attr_wait = check_foreign_attr_policy(state, nodes, wrapper, shape.decl_span, shape.name_span, proc_span, is_proc, recognized, walker.scratch)
+		}
 		if state.error != .None {
 			return
 		}
@@ -2514,21 +2675,26 @@ body_declare_foreign_value :: proc(walker: ^Body_Walker, nodes: []syntax.Node, i
 		flags = policy_flags
 	}
 	switch kind {
-	case .None, .Var:
-		if kind == .None {
-			return
+	case .None, .Block_Header:
+		return
+	case .Var:
+		type_id, type_ok, reported := body_foreign_type(walker, shape, nodes)
+		if !type_ok && !reported {return}
+		for list, list_index in nodes {
+			if list.parent != unwrapped || list.kind != .Name_List {continue}
+			for name_node in nodes {
+				if name_node.parent != syntax.Node_ID(list_index + 1) || name_node.kind != .Name {continue}
+				name, name_ok := check_node_text(state, name_node)
+				if !name_ok {return}
+				if name == "_" {continue}
+				if !body_declare_foreign(walker, name, name_node.span, type_id, .Variable) {return}
+				body_record_foreign_flags(walker, name, flags)
+			}
 		}
-		type_id, type_ok := body_foreign_type(walker, shape)
-		if !type_ok {
-			return
-		}
-		if !body_declare_foreign(walker, shape.name, shape.name_span, type_id, .Variable) {
-			return
-		}
-		body_record_foreign_flags(walker, shape.name, flags)
 	case .Proc_Sig:
-		type_id, type_ok := body_foreign_proc_type(walker, shape)
+		type_id, type_ok, reported := body_foreign_proc_type(walker, shape, nodes)
 		if !type_ok {
+			if reported {_ = body_declare_foreign(walker, shape.name, shape.name_span, 0, .Procedure)}
 			return
 		}
 		if wrapper != 0 && (flags.init_attr || flags.fini_attr || flags.require_results) {
@@ -2567,57 +2733,44 @@ body_declare_foreign_value :: proc(walker: ^Body_Walker, nodes: []syntax.Node, i
 // dependencies retry the walk, reported ones conclude without
 // declaring.
 @(private="package")
-body_foreign_type :: proc(walker: ^Body_Walker, shape: Check_Decl) -> (semantic.Type_ID, bool) {
+body_foreign_type :: proc(walker: ^Body_Walker, shape: Check_Decl, origin: []syntax.Node) -> (semantic.Type_ID, bool, bool) {
 	state := walker.state
-	scratch_messages: [8]diagnostic.Message
-	parsed, parse_error := parser.parse_type(state.snapshot, state.tokens, shape.type_range, state.workspace, false, state.nodes, scratch_messages[:])
-	if parse_error != .None || parsed.has_errors || parsed.diagnostic_count > 0 || parsed.type_node == 0 {
-		return 0, false
-	}
-	if parsed.node_count <= 0 || parsed.node_count > len(state.nodes) {
-		return 0, false
-	}
+	nodes, root, parsed := check_foreign_parse_type(state, shape.type_range, origin, shape.node, false)
+	if !parsed {return 0, false, false}
 	saved := state.active
-	state.active = state.nodes[:parsed.node_count]
-	resolved, _, reported := body_resolve_type(walker, state.active, parsed.type_node, shape.name)
+	state.active = nodes
+	resolved, _, reported := body_resolve_type(walker, state.active, root, shape.name)
 	state.active = saved
 	if state.error != .None {
-		return 0, false
+		return 0, false, false
 	}
 	if resolved == 0 {
 		if !reported {
 			walker.deferred = true
 		}
-		return 0, false
+		return 0, false, reported
 	}
-	return resolved, true
+	return resolved, true, false
 }
 
 // Resolves one foreign signature type in the walk scope: deferred
 // dependencies retry the walk, reported ones conclude without
 // declaring.
 @(private="package")
-body_foreign_proc_type :: proc(walker: ^Body_Walker, shape: Check_Decl) -> (semantic.Type_ID, bool) {
+body_foreign_proc_type :: proc(walker: ^Body_Walker, shape: Check_Decl, origin: []syntax.Node) -> (semantic.Type_ID, bool, bool) {
 	state := walker.state
-	scratch_messages: [8]diagnostic.Message
-	parsed, parse_error := parser.parse_type(state.snapshot, state.tokens, shape.type_range, state.workspace, false, state.nodes, scratch_messages[:])
-	if parse_error != .None || parsed.has_errors || parsed.diagnostic_count > 0 || parsed.type_node == 0 {
-		return 0, false
-	}
-	if parsed.node_count <= 0 || parsed.node_count > len(state.nodes) {
-		return 0, false
-	}
-	nodes := state.nodes[:parsed.node_count]
+	nodes, root, parsed := check_foreign_parse_type(state, shape.type_range, origin, shape.node)
+	if !parsed {return 0, false, false}
 	before := state.msg_used
-	made, made_ok := check_proc_type(state, shape.name, walker.scope, nodes, parsed.type_node, "\"c\"", walker.scratch)
+	made, made_ok := check_proc_type(state, shape.name, walker.scope, nodes, root, "\"c\"", walker.scratch)
 	if state.error != .None {
-		return 0, false
+		return 0, false, false
 	}
 	if !made_ok {
 		if state.msg_used == before {
 			walker.deferred = true
 		}
-		return 0, false
+		return 0, false, semantic.reported_zero_divisor(state.messages[before:state.msg_used])
 	}
-	return made, true
+	return made, true, false
 }

@@ -76,6 +76,103 @@ clean_declarations_check_without_findings :: proc(t: ^testing.T) {
 }
 
 @(test)
+earlier_parameters_shadow_type_names_in_later_types :: proc(t: ^testing.T) {
+	cases := [?]struct {text, message: string}{
+		{"package main\nf :: proc(int: bool, a: [2]int) {}\nmain :: proc() {}\n", "'int' used as a type when not a type"},
+		{"package main\nf :: proc(int: bool, a: ^int) {}\nmain :: proc() {}\n", "'int' used as a type when not a type"},
+		{"package main\nT :: int\nf :: proc(T: bool, a: []T) {}\nmain :: proc() {}\n", "'T' used as a type when not a type"},
+		{"package main\nf :: proc(Missing: bool, a: Missing) {}\nmain :: proc() {}\n", "'Missing' used as a type when not a type"},
+		{"package main\nf :: proc(int: int) {}\nmain :: proc() {}\n", ""},
+		{"package main\nf :: proc(a: [2]int, int: bool) {}\nmain :: proc() {}\n", ""},
+		{"package main\nf :: proc(int, a: int) {}\nmain :: proc() {}\n", ""},
+	}
+	for item in cases {
+		c: check_case
+		result, ok := check_source(t, &c, item.text)
+		if !ok {continue}
+		testing.expect_value(t, result.error, Check_Error.None)
+		count := 0 if item.message == "" else 1
+		if testing.expect_value(t, result.diagnostics, count) && count == 1 {
+			testing.expect_value(t, c.messages[0].message, item.message)
+		}
+	}
+}
+
+@(test)
+file_library_aliases_are_used_lazily :: proc(t: ^testing.T) {
+	cases := [?]struct {text, message: string}{
+		{"package main\nforeign import libc \"system:c\"\na :: libc\nmain :: proc() {}\n", ""},
+		{"package main\nforeign import libc \"system:c\"\na :: libc\nmain :: proc() { _ = a }\n", "Use of library 'a' not in foreign block"},
+		{"package main\nforeign import libc \"system:c\"\na :: b\nb :: libc\nforeign a { x: int }\nmain :: proc() { _ = x }\n", ""},
+	}
+	for item in cases {
+		c: check_case
+		result, ok := check_source(t, &c, item.text)
+		if !ok {continue}
+		testing.expect_value(t, result.error, Check_Error.None)
+		count := 0 if item.message == "" else 1
+		if testing.expect_value(t, result.diagnostics, count) && count == 1 {testing.expect_value(t, c.messages[0].message, item.message)}
+	}
+}
+
+@(test)
+foreign_library_value_uses_respect_local_shadowing :: proc(t: ^testing.T) {
+	cases := [?]struct {text, message: string}{
+		{"package main\nforeign import libc \"system:c\"\nmain :: proc() { _ = libc }\n", "Use of library 'libc' not in foreign block"},
+		{"package main\nforeign import libc \"system:c\"\nx: libc\nmain :: proc() {}\n", "Use of library 'libc' not in foreign block"},
+		{"package main\nforeign import libc \"system:c\"\nmain :: proc() { libc := 1; _ = libc }\n", ""},
+	}
+	for item in cases {
+		c: check_case
+		result, ok := check_source(t, &c, item.text)
+		if !ok {continue}
+		testing.expect_value(t, result.error, Check_Error.None)
+		count := 0 if item.message == "" else 1
+		if testing.expect_value(t, result.diagnostics, count) && count == 1 {testing.expect_value(t, c.messages[0].message, item.message)}
+	}
+}
+
+@(test)
+foreign_header_checking_preserves_declaration_counts :: proc(t: ^testing.T) {
+	cases := [?]struct {text, message: string}{
+		{"package main\nforeign libc { x: int }\nforeign import libc \"system:c\"\nmain :: proc() { _ = x }\n", ""},
+		{"package main\nforeign missing { x: int }\nmain :: proc() { _ = x }\n", "Undeclared name: missing"},
+	}
+	for item in cases {
+		c: check_case
+		result, ok := check_source(t, &c, item.text)
+		if !ok {continue}
+		testing.expect_value(t, result.error, Check_Error.None)
+		testing.expect_value(t, result.declarations, 2)
+		testing.expect_value(t, result.checked, 2)
+		count := 0 if item.message == "" else 1
+		if testing.expect_value(t, result.diagnostics, count) && count == 1 {testing.expect_value(t, c.messages[0].message, item.message)}
+	}
+}
+
+@(test)
+local_foreign_variables_use_body_attribute_policy :: proc(t: ^testing.T) {
+	cases := [?]struct {text, message: string, start, end: u64}{
+		{"package main\nmain :: proc() { foreign { @(link_name = \"x\") x: int } }\n", "Only a variable at file scope can have a 'link_name'", 42, 57},
+		{"package main\nmain :: proc() { foreign { @(thread_local) x: int } }\n", "A foreign block variable cannot be thread local", 42, 54},
+		{"package main\nmain :: proc() { foreign { @(private) x: int } }\n", "Attribute 'private' is not allowed on a non file scope entity", 51, 57},
+		{"package main\nmain :: proc() { foreign { @(static) x: int } }\n", "", 0, 0},
+	}
+	for item in cases {
+		c: check_case
+		result, ok := check_source(t, &c, item.text)
+		if !ok {continue}
+		testing.expect_value(t, result.error, Check_Error.None)
+		count := 0 if item.message == "" else 1
+		if testing.expect_value(t, result.diagnostics, count) && count == 1 {
+			testing.expect_value(t, c.messages[0].message, item.message)
+			testing.expect_value(t, c.messages[0].primary.start, item.start)
+			testing.expect_value(t, c.messages[0].primary.end, item.end)
+		}
+	}
+}
+
+@(test)
 dynamic_missing_recovery_checks_body :: proc(t: ^testing.T) {
 	c: check_case
 	result, ok := check_source(t, &c, "package main\nf :: proc(x: [dynamic]Missing) { _ = bad }\nmain :: proc() {}\n")
@@ -2860,6 +2957,34 @@ body_defer_grouped_call_is_clean :: proc(t: ^testing.T) {
 	testing.expect_value(t, result.error, Check_Error.None)
 	testing.expect_value(t, result.skipped, 0)
 	testing.expect_value(t, result.diagnostics, 0)
+}
+
+@(test)
+body_unwrap_preserves_malformed_start_fallback :: proc(t: ^testing.T) {
+	nodes := [?]syntax.Node{
+		{kind = .Parenthesized_Expression, span = {1, 1, 10}},
+		{kind = .Operator, parent = 1, span = {1, 1, 2}},
+		{kind = .Parenthesized_Expression, parent = 1, span = {1, 2, 9}},
+		{kind = .Call_Expression, parent = 3, span = {1, 3, 8}},
+	}
+	testing.expect_value(t, body_unwrap_value(nodes[:], 1), syntax.Node_ID(4))
+	testing.expect_value(t, body_unwrap_value_start(nodes[:], 1, 77), u64(3))
+	malformed := [?]syntax.Node{
+		{kind = .Parenthesized_Expression, span = {1, 1, 10}},
+		{kind = .Operator, parent = 1, span = {1, 1, 2}},
+	}
+	testing.expect_value(t, body_unwrap_value(malformed[:], 1), syntax.Node_ID(1))
+	testing.expect_value(t, body_unwrap_value_start(malformed[:], 1, 77), u64(77))
+	testing.expect_value(t, body_unwrap_value_start(malformed[:], 99, 77), u64(77))
+	nested_malformed := [?]syntax.Node{
+		{kind = .Parenthesized_Expression, span = {1, 1, 10}},
+		{kind = .Parenthesized_Expression, parent = 1, span = {1, 2, 9}},
+	}
+	testing.expect_value(t, body_unwrap_value_start(nested_malformed[:], 1, 77), u64(77))
+	wide: [BODY_KIDS + 2]syntax.Node
+	wide[0] = {kind = .Parenthesized_Expression, span = {1, 1, 10}}
+	for i in 1..<len(wide) {wide[i] = {kind = .Operator, parent = 1}}
+	testing.expect_value(t, body_unwrap_value_start(wide[:], 1, 77), u64(77))
 }
 
 @(test)

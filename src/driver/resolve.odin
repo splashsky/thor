@@ -607,11 +607,8 @@ resolve_node :: proc(resolver: ^Resolver, id: syntax.Node_ID, depth: int) -> (pa
 	}
 }
 
-// Unwraps one `#simd` directive to its array/slice operand type:
-// the parser already enforces array/slice syntax after `#simd`,
-// and vector elements check exactly like their array. Every other
-// type directive keeps the unchecked path; simd-specific indexing
-// rules stay with their owning box.
+// Resolves the array operand of a `#simd` directive. Slices do not
+// provide a valid SIMD array type and must not resolve as plain slices.
 @(private="package", require_results)
 resolve_type_directive :: proc(resolver: ^Resolver, id: syntax.Node_ID, depth: int) -> (pattern, spec: semantic.Type_ID) {
 	children, count, children_ok := resolve_children(resolver.nodes, id)
@@ -630,7 +627,15 @@ resolve_type_directive :: proc(resolver: ^Resolver, id: syntax.Node_ID, depth: i
 	if !text_ok || text != "simd" {
 		return resolve_fail(resolver)
 	}
-	return resolve_node(resolver, children[2], depth + 1)
+	pattern, spec = resolve_node(resolver, children[2], depth + 1)
+	if resolver.error != .None || spec != 0 || pattern == 0 {return pattern, spec}
+	info, info_error := semantic.type_info(resolver.artifact, pattern)
+	if info_error != .None {
+		resolver.error = .Artifact_Failure
+		return 0, 0
+	}
+	if info.kind != .Array {return resolve_fail(resolver)}
+	return pattern, spec
 }
 
 // Dissects one Matrix_Type node into its row, column, and element
@@ -724,10 +729,9 @@ Matrix_Dim_Value :: struct {
 	name:     string,
 }
 
-// Accepts decimal literal arithmetic without names. Division and remainder
-// require a divisor proven nonzero by the ordinary constant checker.
+// Accepts decimal literal arithmetic without names for the constant checker.
 @(private="package")
-array_count_pure_literal :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax.Node_ID, scratch: mem.Allocator, depth: int) -> bool {
+array_count_pure_literal :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax.Node_ID, depth: int) -> bool {
 	if depth >= 8 {return false}
 	inner := offset_strip_parens(state, id)
 	node, ok := check_at(nodes, inner)
@@ -745,7 +749,7 @@ array_count_pure_literal :: proc(state: ^Check_State, nodes: []syntax.Node, id: 
 		if !text_ok || (text != "+" && text != "-") {return false}
 		side: [1]syntax.Node_ID
 		if check_operands(state, inner, side[:]) != 1 {return false}
-		return array_count_pure_literal(state, nodes, side[0], scratch, depth + 1)
+		return array_count_pure_literal(state, nodes, side[0], depth + 1)
 	}
 	if node.kind != .Binary_Expression {return false}
 	op, op_ok := check_operator_child(state, inner)
@@ -754,22 +758,12 @@ array_count_pure_literal :: proc(state: ^Check_State, nodes: []syntax.Node, id: 
 	if !text_ok || (text != "+" && text != "-" && text != "*" && text != "/" && text != "%") {return false}
 	sides: [2]syntax.Node_ID
 	if check_operands(state, inner, sides[:]) != 2 {return false}
-	if !array_count_pure_literal(state, nodes, sides[0], scratch, depth + 1) || !array_count_pure_literal(state, nodes, sides[1], scratch, depth + 1) {return false}
-	if text == "/" || text == "%" {
-		before := state.msg_used
-		divisor := check_eval(state, sides[1], scratch)
-		if state.error != .None || !divisor.ok || divisor.poisoned || divisor.deferred || divisor.operand.constant == 0 || state.msg_used != before {return false}
-		folded := check_folded(state, divisor.operand.constant)
-		order, err := semantic.const_cmp(folded, "0", scratch)
-		if err == .Exhausted {state.error = .Capacity; return false}
-		if err != .None || order == 0 {return false}
-	}
-	return true
+	return array_count_pure_literal(state, nodes, sides[0], depth + 1) && array_count_pure_literal(state, nodes, sides[1], depth + 1)
 }
 
 // Evaluates a proven pure array count through the ordinary constant checker.
-// Successful counts and diagnosed negative counts are cached; other rejected
-// or deferred shapes retain their existing resolution path.
+// Successful counts and diagnosed negative counts are cached; zero-divisor
+// findings stay reported, and other rejected or deferred shapes keep their path.
 @(private="package")
 check_array_pure_count :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax.Node_ID) {
 	node, ok := check_at(nodes, id)
@@ -801,7 +795,11 @@ check_array_pure_count :: proc(state: ^Check_State, nodes: []syntax.Node, id: sy
 	mem.dynamic_arena_init(&arena, state.allocator, state.allocator)
 	defer mem.dynamic_arena_destroy(&arena)
 	scratch := mem.dynamic_arena_allocator(&arena)
-	if !array_count_pure_literal(state, nodes, bound[0], scratch, 0) {return}
+	if !array_count_pure_literal(state, nodes, bound[0], 0) {return}
+	for i in 0..<state.msg_used {
+		message := state.messages[i]
+		if message.primary.file == written.span.file && message.primary.start >= written.span.start && message.primary.end <= written.span.end && semantic.reported_zero_divisor(state.messages[i:i+1]) {return}
+	}
 	before := state.msg_used
 	value := check_eval(state, bound[0], scratch)
 	if state.error != .None || !value.ok || value.poisoned || value.deferred || value.operand.constant == 0 || state.msg_used != before {return}

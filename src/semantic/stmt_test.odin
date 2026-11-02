@@ -98,6 +98,48 @@ when_taken_folds_constant_booleans :: proc(t: ^testing.T) {
 }
 
 @(test)
+distinct_booleans_work_as_conditions :: proc(t: ^testing.T) {
+	artifact, error := create_artifact(context.allocator)
+	if !testing.expect_value(t, error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	boolean, _ := artifact_type(artifact, .Boolean)
+	wrapped, _ := artifact_distinct(artifact, boolean)
+	nested, _ := artifact_distinct(artifact, wrapped)
+	truth, _ := artifact_constant_boolean(artifact, nested, "true")
+	falsity, _ := artifact_constant_boolean(artifact, nested, "false")
+	for item in ([?]struct {value: Constant_ID, expected: Body_When}{{truth, .True}, {falsity, .False}}) {
+		operand := Operand{type = nested, constant = item.value}
+		diagnostics: stmt_case
+		if_found, if_error := check_if(artifact, operand, {}, stmt_description(), diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+		testing.expect_value(t, if_error, Error.None)
+		testing.expect_value(t, if_found, 0)
+		for_found, for_error := check_for_cond(artifact, operand, {}, stmt_description(), diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+		testing.expect_value(t, for_error, Error.None)
+		testing.expect_value(t, for_found, 0)
+		when_found, when_error := check_when(artifact, operand, {}, stmt_description(), diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+		testing.expect_value(t, when_error, Error.None)
+		testing.expect_value(t, when_found, 0)
+		taken, taken_error := check_when_taken(artifact, operand, stmt_description())
+		testing.expect_value(t, taken_error, Error.None)
+		testing.expect_value(t, taken, item.expected)
+	}
+	diagnostics: stmt_case
+	found, when_error := check_when(artifact, Operand{type = nested}, {}, stmt_description(), diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, when_error, Error.None)
+	testing.expect_value(t, found, 1)
+	integer := operator_int(t, artifact, true, 0)
+	integer_distinct, _ := artifact_distinct(artifact, integer)
+	integer_value := operator_const(t, artifact, integer_distinct, "1")
+	invalid := Operand{type = integer_distinct, constant = integer_value}
+	invalid_found, invalid_error := check_if(artifact, invalid, {}, stmt_description(), diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	testing.expect_value(t, invalid_error, Error.None)
+	testing.expect_value(t, invalid_found, 1)
+	taken, taken_error := check_when_taken(artifact, invalid, stmt_description())
+	testing.expect_value(t, taken_error, Error.None)
+	testing.expect_value(t, taken, Body_When.Unknown)
+}
+
+@(test)
 defer_declaration_reports :: proc(t: ^testing.T) {
 	diagnostics: stmt_case
 	found, check_error := check_defer_declaration({}, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])

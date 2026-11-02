@@ -101,7 +101,7 @@ Argument_Error :: enum {
 	Extra_Arguments,
 }
 
-// Parses `os.args` including the program name. `thor check
+// Parses process arguments including the program name. `thor check
 // <source> [-file] [--json-errors]` checks input while `thor version`
 // writes the version line; anything else explains itself through
 // the returned error. Both `--json-errors` and `-json-errors`
@@ -304,11 +304,15 @@ check_text :: proc(name, text: string, allocator: mem.Allocator, package_suffix 
 		bundle.tool_failure = "outline"
 		return bundle
 	}
+	package_grammar_only := false
 	if package_suffix != "" {
 		file := driver.Package_File{name, snapshot, input[:normalized.token_count], raw[:lexical.token_count], nodes[:outlined.node_count], outlined, lexical.has_errors || normalized.has_errors}
 		if !driver.single_file_package_proven(file, package_suffix) {
-			bundle.tool_failure = "package"
-			return bundle
+			if !driver.single_file_grammar_source_proven(file, package_suffix) {
+				bundle.tool_failure = "package"
+				return bundle
+			}
+			package_grammar_only = true
 		}
 	}
 	// The declaration check pass runs after discharge on a retained
@@ -323,12 +327,29 @@ check_text :: proc(name, text: string, allocator: mem.Allocator, package_suffix 
 		copy(outline_copy, nodes[:outlined.node_count])
 		bundle.outline_copy = outline_copy
 	}
-	result := driver.discharge_unit(snapshot, input[:normalized.token_count], raw[:lexical.token_count], nodes[:outlined.node_count], outlined, lexical.has_errors || normalized.has_errors, workspace, nodes, messages[discharge_base:], outcomes, stack, digits, literals)
+	parsed, parsed_ok := driver.create_parsed_unit(allocator)
+	if !parsed_ok {
+		bundle.tool_failure = "allocate"
+		return bundle
+	}
+	defer driver.destroy_parsed_unit(&parsed)
+	result := driver.discharge_unit(snapshot, input[:normalized.token_count], raw[:lexical.token_count], nodes[:outlined.node_count], outlined, lexical.has_errors || normalized.has_errors, workspace, nodes, messages[discharge_base:], outcomes, stack, digits, literals, parsed)
 	if !result.api_ok || result.capacity_exceeded || result.diagnostics < outlined.diagnostic_count || result.diagnostics - outlined.diagnostic_count > len(messages) - discharge_base {
 		bundle.tool_failure = "discharge"
 		return bundle
 	}
 	check_tail := base + result.diagnostics
+	if package_grammar_only {
+		reported_error := false
+		for message in messages[:check_tail] {
+			if message.severity == .Error {reported_error = true; break}
+		}
+		if !result.has_errors || !result.complete || result.literal_errors != 0 || !reported_error {
+			bundle.tool_failure = "package"
+			return bundle
+		}
+	}
+	checking_complete := true
 	// Declaration checking needs a complete unit with no errors; the
 	// driver owns the semantic pass and appends ordered findings.
 	if !result.has_errors && result.complete {
@@ -352,16 +373,23 @@ check_text :: proc(name, text: string, allocator: mem.Allocator, package_suffix 
 		bundle.check_notes = check_notes
 		bundle.check_pool = check_pool
 		host_os, host_arch := host_build_words()
-		checked := driver.check_unit(snapshot, input[:normalized.token_count], raw[:lexical.token_count], bundle.outline_copy, outlined, workspace, driver.check_description_for_host(host_os, host_arch), allocator, nodes, digits, literals, messages[check_tail:], check_labels, check_notes, check_pool)
+		checked := driver.check_unit(snapshot, input[:normalized.token_count], raw[:lexical.token_count], bundle.outline_copy, outlined, workspace, driver.check_description_for_host(host_os, host_arch), allocator, nodes, digits, literals, messages[check_tail:], check_labels, check_notes, check_pool, parsed)
 		if checked.error != .None {
 			bundle.tool_failure = "check"
 			return bundle
 		}
-		if package_suffix != "" && checked.skipped != 0 {
-			bundle.tool_failure = "package"
-			return bundle
-		}
 		check_tail += checked.diagnostics
+		if package_suffix != "" && checked.skipped != 0 {
+			checking_complete = false
+			reported_error := false
+			for message in messages[:check_tail] {
+				if message.severity == .Error {reported_error = true; break}
+			}
+			if !reported_error {
+				bundle.tool_failure = "package"
+				return bundle
+			}
+		}
 	}
 	bundle.finding_count = check_tail
 	bundle.has_errors = result.has_errors
@@ -371,7 +399,7 @@ check_text :: proc(name, text: string, allocator: mem.Allocator, package_suffix 
 			break
 		}
 	}
-	bundle.complete = result.complete
+	bundle.complete = result.complete && checking_complete
 	return bundle
 }
 
@@ -530,6 +558,22 @@ json_severity :: proc(severity: diagnostic.Severity) -> (string, bool) {
 	return "", false
 }
 
+@(private="package")
+json_primary_lines :: proc(buffer: ^Json_Buffer, text: string) -> bool {
+	start := 0
+	for i := 0; i <= len(text); i += 1 {
+		if i < len(text) && text[i] != '\n' {continue}
+		if i == start {return true}
+		end := i
+		for end > start && (text[end - 1] == ' ' || text[end - 1] == '\t' || text[end - 1] == '\r' || text[end - 1] == 0) {end -= 1}
+		if start > 0 {json_write(buffer, ",\n\t\t\t\t")}
+		json_string(buffer, text[start:end], false)
+		if i == len(text) {return false}
+		start = i + 1
+	}
+	return false
+}
+
 // Appends one finding in the reference shape: severity, byte
 // offset with located line and columns, then the primary
 // message, label locations, and verbatim notes. Bare labels
@@ -574,7 +618,10 @@ json_finding :: proc(buffer: ^Json_Buffer, message: diagnostic.Message, snapshot
 	json_number(buffer, end_column)
 	json_write(buffer, "\n\t\t\t},\n\t\t\t\"msgs\": [\n")
 	json_write(buffer, "\t\t\t\t")
-	json_string(buffer, message.message, false)
+	if json_primary_lines(buffer, message.message) {
+		json_write(buffer, "\n\t\t\t]\n\t\t}")
+		return
+	}
 	for label in message.labels {
 		if label.span.file != view.file {
 			buffer.failed = true

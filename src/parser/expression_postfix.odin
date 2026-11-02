@@ -160,7 +160,12 @@ expression_call_append :: proc(data: ^Expression_Data, frame: ^Expression_Frame,
 		data.position += 1
 		if expression_peek(data) != .Close_Paren {
 			data.position = point
-			expression_message(data, "PAR019", "Arguments on separate lines need a comma between them.", "Add a comma after the preceding argument.")
+			expression_message(data, "PAR019", "Syntax Error: Expected a comma, got a newline", "Add a comma after the preceding argument.")
+			if arg != 0 {
+				message := &data.messages[data.result.diagnostic_count - 1]
+				message.primary = data.nodes[arg - 1].node.span
+				message.primary.start = message.primary.end
+			}
 			data.position += 1
 			frame.phase = .Call_Next
 		} else {

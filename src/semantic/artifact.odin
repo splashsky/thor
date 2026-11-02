@@ -100,6 +100,9 @@ Artifact_Data :: struct {
 	defaults:    [dynamic]Symbol_Default,
 	group_members: [dynamic]Proc_Group_Member,
 	proc_signatures: [dynamic]Proc_Signature_Text,
+	constant_returns: [dynamic]Constant_Return,
+	call_returns: [dynamic]Call_Return,
+	empty_procedures: [dynamic]Empty_Procedure,
 	pool:        [dynamic]u8,
 	published:   bool,
 }
@@ -182,6 +185,9 @@ destroy_artifact :: proc(artifact: ^Artifact) {
 	delete(data.defaults)
 	delete(data.group_members)
 	delete(data.proc_signatures)
+	delete(data.constant_returns)
+	delete(data.call_returns)
+	delete(data.empty_procedures)
 	delete(data.pool)
 	free(data, allocator)
 	artifact^ = nil
@@ -200,6 +206,15 @@ publish_artifact :: proc(artifact: Artifact) -> Error {
 		return .None
 	}
 	if error := validate_artifact(data); error != .None {
+		return error
+	}
+	if error := validate_constant_returns(data); error != .None {
+		return error
+	}
+	if error := validate_call_returns(data); error != .None {
+		return error
+	}
+	if error := validate_empty_procedures(data); error != .None {
 		return error
 	}
 	data.published = true
@@ -700,6 +715,15 @@ symbol_kind :: proc "contextless" (artifact: Artifact, id: Symbol_ID) -> (Symbol
 	return data.symbols[int(id) - 1].kind, .None
 }
 
+// Answers the source span recorded for a symbol.
+@(require_results)
+symbol_span :: proc "contextless" (artifact: Artifact, id: Symbol_ID) -> (source.Span, Error) {
+	data, data_error := artifact_data(artifact)
+	if data_error != .None {return {}, data_error}
+	if id == 0 || u64(id) > u64(len(data.symbols)) {return {}, .Invalid_Symbol}
+	return data.symbols[int(id) - 1].span, .None
+}
+
 // Answers whether a symbol is a transparent alias formed from a
 // type-name reference rather than a nominal definition.
 @(require_results)
@@ -805,6 +829,7 @@ validate_artifact :: proc "contextless" (data: ^Artifact_Data) -> Error {
 	   u64(len(data.defaults)) > u64(max(u32)) ||
 	   u64(len(data.group_members)) > u64(max(u32)) ||
 	   u64(len(data.proc_signatures)) > u64(max(u32)) ||
+	   u64(len(data.constant_returns)) > u64(max(u32)) ||
 	   u64(len(data.pool)) > u64(max(u32)) {
 		return .Too_Large
 	}

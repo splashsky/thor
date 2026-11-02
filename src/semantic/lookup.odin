@@ -290,8 +290,12 @@ check_scope_names :: proc(data: ^Artifact_Data, state: ^name_check_state, scope:
 				continue
 			}
 			if member_name(data, previous) == name {
-				point := source.Span{symbol.span.file, symbol.span.start, symbol.span.start}
-				emit_redeclaration(state, "SEM001", point, previous.span, "", name, "Give each declaration in a scope a distinct name.")
+				later, earlier := symbol.span, previous.span
+				if later.file != 0 && later.file == earlier.file && later.start < earlier.start {
+					later, earlier = earlier, later
+				}
+				point := source.Span{later.file, later.start, later.start}
+				emit_redeclaration(state, "SEM001", point, earlier, "", name, "Give each declaration in a scope a distinct name.")
 				break
 			}
 		}

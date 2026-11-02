@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import argparse
 from copy import deepcopy
+import hashlib
 import io
 import json
 import os
@@ -294,31 +295,59 @@ class ComparisonTests(unittest.TestCase):
         self.assertTrue(corpus.expectations(self.case, result))
 
     def test_case_validation_rejects_duplicates_and_traversal(self):
-        manifest = ROOT / "tests/corpus/manifest.json"
-        cases = corpus.load_cases(manifest, load_config()["source_suffix"])
-        self.assertGreater(len(cases), 1)
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "manifest.json"
             package = path.parent / "fixture"
             package.mkdir()
             suffix = load_config()["source_suffix"]
             (package / f"main{suffix}").write_text("package main\n", encoding="utf-8")
-            valid = {**cases[0], "path": "fixture"}
+            valid = {"id": "fixture", "category": "test", "path": "fixture", "mode": "check",
+                     "compile_exit": 0, "flags": []}
             for invalid, message in (([valid, valid], "duplicate"), ([{**valid, "path": "../"}], "within the corpus"),
                                      ([{**valid, "mode": "unexpected"}], "mode check/run"),
-                                     ([{**valid, "compile_exit": 999}], "compiler exit")):
+                                     ([{**valid, "compile_exit": 999}], "compiler exit"),
+                                     *[([{**valid, "source_directory": name}], "safe directory") for name in ("", "..", "a/b", "a\\b", "candidate", "REFERENCE", "CON", "lpt1", "a\x00b")]):
                 path.write_text(json.dumps({"cases": invalid}), encoding="utf-8")
                 with self.subTest(invalid=invalid), self.assertRaisesRegex(ToolError, message):
                     corpus.load_cases(path, suffix)
 
+    def test_unicode_source_directory_is_passed_to_both_compilers(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            package = root / "fixture"
+            package.mkdir()
+            suffix = load_config()["source_suffix"]
+            (package / f"main{suffix}").write_text("package main\n", encoding="utf-8")
+            case = {"id": "unicode", "category": "test", "path": "fixture", "mode": "check",
+                    "compile_exit": 0, "flags": [], "source_directory": "source_\u03bb"}
+            manifest = root / "manifest.json"
+            manifest.write_text(json.dumps({"cases": [case]}), encoding="utf-8")
+            self.assertEqual(corpus.load_cases(manifest, suffix), [case])
+            seen = []
+
+            def fake_run(_case, *, source, output_dir, **_kwargs):
+                seen.append(source)
+                return {"compile": process_record(), "output_dir": str(output_dir)}
+
+            with patch("corpus.run_case", side_effect=fake_run):
+                result = corpus.evaluate_case(case, directory=root / "results", manifest_path=manifest,
+                                              reference=Path("reference"), candidate=Path("candidate"),
+                                              candidate_protocol={}, config=load_config(), env={}, single_file=False)
+            self.assertTrue(result["passed"])
+            self.assertEqual([path.name for path in seen], ["source_\u03bb", "source_\u03bb"])
+            self.assertEqual(seen[0], seen[1])
+
     def test_compliance_mode_rejects_the_reference_binary(self):
         args = argparse.Namespace(mode="compare", candidate=sys.executable, reference=None, case=None)
-        with patch("corpus.reference_executable", return_value=Path(sys.executable)), self.assertRaisesRegex(ToolError, "self-test"):
-            corpus.run(args)
-        args.case = ["tag_warning_align"]
-        args.single_file = True
-        with patch("corpus.reference_executable", return_value=Path(sys.executable)), self.assertRaisesRegex(ToolError, "self-test"):
-            corpus.run(args)
+        case = {"id": "tag_warning_align", "path": "cases/tag_warning_align", "mode": "check"}
+        with patch("corpus.load_cases", return_value=[case]), \
+             patch("corpus.reference_executable", return_value=Path(sys.executable)):
+            with self.assertRaisesRegex(ToolError, "self-test"):
+                corpus.run(args)
+            args.case = [case["id"]]
+            args.single_file = True
+            with self.assertRaisesRegex(ToolError, "self-test"):
+                corpus.run(args)
 
     def test_single_file_mode_requires_one_top_level_source_and_check(self):
         suffix = load_config()["source_suffix"]
@@ -375,6 +404,118 @@ class ComparisonTests(unittest.TestCase):
         with self.assertRaisesRegex(ToolError, "explicitly selected"):
             corpus.run(args)
 
+    def test_case_list_requires_explicit_valid_utf8_ids(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "selection.txt"
+            for data in (b"", b"\n", b"first\n\nsecond\n", b"first \n", b"../first\n", b"first\vsecond", b"first\rsecond", b"\xff"):
+                path.write_bytes(data)
+                with self.subTest(data=data), self.assertRaises(ToolError):
+                    corpus.read_case_list(path)
+            data = b"second\r\nfirst\r\nsecond\r\n"
+            path.write_bytes(data)
+            names, raw = corpus.read_case_list(path)
+            self.assertEqual(names, ["second", "first", "second"])
+            self.assertEqual(raw, data)
+
+    def test_case_list_combines_ids_and_keeps_failures_and_evidence(self):
+        config = load_config()
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            fixture_root = root / "tests/corpus"
+            fixture_root.mkdir(parents=True)
+            (root / "config").mkdir()
+            (root / "config/toolchain.json").write_text("{}", encoding="utf-8")
+            cases = []
+            for name in ("first", "second", "third"):
+                fixture = fixture_root / name
+                fixture.mkdir()
+                (fixture / f"main{config['source_suffix']}").write_text("package main\n", encoding="utf-8")
+                cases.append({"id": name, "category": "test", "path": name, "mode": "check",
+                              "compile_exit": 0, "flags": []})
+            (fixture_root / "manifest.json").write_text(json.dumps({"cases": cases}), encoding="utf-8")
+            reference = root / "reference"
+            candidate = root / "candidate"
+            reference.write_bytes(b"reference")
+            candidate.write_bytes(b"candidate")
+            selection = root / "cases.txt"
+            data = b"third\r\nfirst\r\nthird\r\n"
+            selection.write_bytes(data)
+            args = argparse.Namespace(mode="compare", candidate=str(candidate), reference=None,
+                                      case=["second"], case_list=selection, single_file=True)
+            seen = []
+
+            def evaluate(case, **kwargs):
+                seen.append((case["id"], kwargs["single_file"]))
+                failed = case["id"] == "second"
+                return {"id": case["id"], "passed": not failed, "failures": ["mismatch"] if failed else []}
+
+            with patch.object(corpus, "ROOT", root), patch("corpus.reference_executable", return_value=reference), \
+                 patch("corpus.executable", return_value=candidate), patch("corpus.fingerprint", return_value={}), \
+                 patch("corpus.evaluate_case", side_effect=evaluate), patch("sys.stdout", new_callable=io.StringIO):
+                self.assertEqual(corpus.run(args), 1)
+            report_path = next((root / "artifacts/corpus").glob("*/report.json"))
+            report = json.loads(report_path.read_text(encoding="utf-8"))
+            self.assertEqual(seen, [("first", True), ("second", True), ("third", True)])
+            self.assertEqual(report["selected_cases"], ["first", "second", "third"])
+            self.assertEqual(report["case_list_sha256"], hashlib.sha256(data).hexdigest())
+            self.assertEqual(base64.b64decode(report["case_list_base64"]), data)
+            self.assertFalse(report["passed"])
+            self.assertEqual(report["cases"][1]["failures"], ["mismatch"])
+
+    def test_case_list_rejects_unknown_ids_before_compiler_launch(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "cases.txt"
+            path.write_text("unknown\n", encoding="utf-8")
+            args = argparse.Namespace(mode="reference", candidate=None, reference=None,
+                                      case=None, case_list=path, single_file=True)
+            with patch("corpus.load_cases", return_value=[{"id": "known"}]), \
+                 patch("corpus.reference_executable") as reference, \
+                 self.assertRaisesRegex(ToolError, "Unknown corpus cases: unknown"):
+                corpus.run(args)
+            reference.assert_not_called()
+
+    def test_case_list_does_not_skip_ineligible_single_file_cases(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "cases.txt"
+            path.write_text("runtime\n", encoding="utf-8")
+            args = argparse.Namespace(mode="reference", candidate=None, reference=None,
+                                      case=None, case_list=path, single_file=True)
+            with patch("corpus.load_cases", return_value=[{"id": "runtime", "mode": "run", "path": "unused"}]), \
+                 patch("corpus.reference_executable") as reference, \
+                 self.assertRaisesRegex(ToolError, "only check cases"):
+                corpus.run(args)
+            reference.assert_not_called()
+
+    def test_case_list_evidence_survives_interrupted_run(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            manifest = root / "tests/corpus/manifest.json"
+            manifest.parent.mkdir(parents=True)
+            manifest.write_text("{}", encoding="utf-8")
+            (root / "config").mkdir()
+            (root / "config/toolchain.json").write_text("{}", encoding="utf-8")
+            selection = root / "cases.txt"
+            data = b"second\nfirst\n"
+            selection.write_bytes(data)
+            cases = [{"id": "first"}, {"id": "second"}]
+            completed = {"id": "first", "passed": True, "failures": []}
+            args = argparse.Namespace(mode="reference", candidate=None, reference=None,
+                                      case=None, case_list=selection)
+            with patch.object(corpus, "ROOT", root), patch("corpus.load_cases", return_value=cases), \
+                 patch("corpus.reference_executable", return_value=root / "reference"), \
+                 patch("corpus.fingerprint", return_value={}), \
+                 patch("corpus.evaluate_case", side_effect=[completed, ToolError("case failed")]), \
+                 patch("sys.stdout", new_callable=io.StringIO), self.assertRaisesRegex(ToolError, "case failed"):
+                corpus.run(args)
+            report_path = next((root / "artifacts/corpus").glob("*/report.json"))
+            report = json.loads(report_path.read_text(encoding="utf-8"))
+            self.assertEqual(report["selected_cases"], ["first", "second"])
+            self.assertEqual(report["case_list_sha256"], hashlib.sha256(data).hexdigest())
+            self.assertEqual(base64.b64decode(report["case_list_base64"]), data)
+            self.assertEqual(report["cases"], [completed])
+            self.assertEqual(report["error"], "case failed")
+            self.assertFalse(report["passed"])
+
     def test_source_digest_covers_names_and_contents(self):
         with tempfile.TemporaryDirectory() as temp:
             directory = Path(temp)
@@ -427,9 +568,11 @@ class ComparisonTests(unittest.TestCase):
             with patch.object(corpus, "ROOT", root), patch("corpus.reference_executable", return_value=reference), \
                  patch("corpus.executable", return_value=candidate), \
                  patch("corpus.fingerprint", return_value={}), patch("corpus.run_case", side_effect=fake_run), \
+                 patch("corpus.write_json", wraps=corpus.write_json) as write, \
                  patch("sys.stdout", new_callable=io.StringIO):
                 self.assertEqual(corpus.run(args), 1)
             report_path = next((root / "artifacts/corpus").glob("*/report.json"))
+            self.assertEqual(sum(call.args[0] == report_path for call in write.call_args_list), 2)
             report = json.loads(report_path.read_text())
             self.assertEqual(report["jobs"], 2)
             self.assertEqual([case["id"] for case in report["cases"]], ["first", "second"])
@@ -443,6 +586,29 @@ class ComparisonTests(unittest.TestCase):
                 self.assertEqual([tool for case_id, tool, _ in calls if case_id == name], [reference, candidate])
             self.assertNotEqual(next(source for name, _, source in calls if name == "first"),
                                 next(source for name, _, source in calls if name == "second"))
+
+    def test_failed_run_saves_completed_cases_in_summary(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            manifest = root / "tests/corpus/manifest.json"
+            manifest.parent.mkdir(parents=True)
+            manifest.write_text("{}", encoding="utf-8")
+            (root / "config").mkdir()
+            (root / "config/toolchain.json").write_text("{}", encoding="utf-8")
+            cases = [{"id": "first"}, {"id": "second"}]
+            completed = {"id": "first", "passed": True, "failures": []}
+            args = argparse.Namespace(mode="reference", candidate=None, reference=None, case=None)
+            with patch.object(corpus, "ROOT", root), patch("corpus.load_cases", return_value=cases), \
+                 patch("corpus.reference_executable", return_value=root / "reference"), \
+                 patch("corpus.fingerprint", return_value={}), \
+                 patch("corpus.evaluate_case", side_effect=[completed, ToolError("case failed")]), \
+                 patch("sys.stdout", new_callable=io.StringIO), self.assertRaisesRegex(ToolError, "case failed"):
+                corpus.run(args)
+            report_path = next((root / "artifacts/corpus").glob("*/report.json"))
+            report = json.loads(report_path.read_text())
+            self.assertEqual(report["cases"], [completed])
+            self.assertEqual(report["error"], "case failed")
+            self.assertFalse(report["passed"])
 
     def test_parallel_runner_rejects_invalid_jobs(self):
         args = argparse.Namespace(mode="reference", candidate=None, reference=None, case=None, jobs=0)

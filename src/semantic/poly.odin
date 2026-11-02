@@ -101,13 +101,10 @@ check_poly_result :: proc(artifact: Artifact, declared: []Type_ID, result: Type_
 	return drained(&state)
 }
 
-// Reports a repeated `$` declaration inside one signature scope with
-// the plain variable name, matching the direct-redeclaration shape:
-// the repeat span is primary and the first declaration rides along
-// as a bare previous label. The driver detects the repeat from
-// syntax order; resolution itself reuses the first variable.
+// Reports a direct redeclaration using a caller-supplied primary span and
+// previous declaration span. The caller owns the name and ordering policy.
 @(require_results)
-check_poly_redeclare :: proc(name: string, span, prev_span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
+check_name_redeclaration :: proc(name: string, span, prev_span: source.Span, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
 	state := name_check_state{messages = messages, labels = labels, text = text}
 	emit_redeclaration(&state, "SEM001", span, prev_span, "", name, "Give each declaration in a scope a distinct name.")
 	return drained(&state)

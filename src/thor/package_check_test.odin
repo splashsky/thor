@@ -74,8 +74,73 @@ single_file_package_checks_the_entry_body :: proc(t: ^testing.T) {
 }
 
 @(test)
+single_file_package_checks_dynamic_parameter_prefixes_without_proving_skipped_types :: proc(t: ^testing.T) {
+	cases := [?]struct {text, message: string}{
+		{"package main\nf :: proc(#no_alias p: [dynamic]int) {}\nmain :: proc() {}\n", "'#no_alias' can only be applied to pointer-like type parameters"},
+		{"package main\nf :: proc(#no_capture p: [dynamic][dynamic]bool) {}\nmain :: proc() {}\n", "'#no_capture' can only be applied to pointer-like types"},
+	}
+	for item in cases {
+		bundle := check_text("input.odin", item.text, context.allocator, ".odin")
+		testing.expect_value(t, bundle.tool_failure, "")
+		testing.expect_value(t, exit_for(&bundle), EXIT_FAILURE)
+		testing.expect_value(t, bundle.finding_count, 1)
+		if bundle.finding_count == 1 {testing.expect_value(t, bundle.messages[0].message, item.message)}
+		check_free(&bundle)
+	}
+	bundle := check_text("input.odin", "package main\nf :: proc(#by_ptr p: [dynamic]int) {}\nmain :: proc() {}\n", context.allocator, ".odin")
+	defer check_free(&bundle)
+	testing.expect_value(t, bundle.tool_failure, "package")
+	testing.expect_value(t, exit_for(&bundle), EXIT_FAILURE)
+}
+
+@(test)
 single_file_package_rejects_unproven_entry_and_import :: proc(t: ^testing.T) {
 	for text in ([?]string{"package main\nx :: 1\n", "package main\nmain :: proc(x: int) {}\n", "package main\nimport \"core:fmt\"\nmain :: proc() {}\n", "#+build ignore\npackage main\nmain :: proc() {}\n"}) {
+		bundle := check_text("input.odin", text, context.allocator, ".odin")
+		testing.expect_value(t, bundle.tool_failure, "package")
+		testing.expect_value(t, exit_for(&bundle), EXIT_FAILURE)
+		check_free(&bundle)
+	}
+}
+
+@(test)
+single_file_package_reports_complete_grammar_errors_before_semantic_proof :: proc(t: ^testing.T) {
+	cases := [?]struct {text, message: string}{
+		{"package main\nmain :: proc() { #unroll for i in 0..<3 do\n_=i }\n", "Syntax Error: The body of a 'do' must be on the same line as the for statement"},
+		{"package main\nf :: proc() {}\nmain :: proc() { #unroll for i in 0..<2 do { _ = i } }\n", "Syntax Error: Expected a normal statement rather than a block statement"},
+	}
+	for item in cases {
+		bundle := check_text("input.odin", item.text, context.allocator, ".odin")
+		testing.expect_value(t, bundle.tool_failure, "")
+		testing.expect_value(t, exit_for(&bundle), EXIT_FAILURE)
+		testing.expect_value(t, bundle.finding_count, 1)
+		if bundle.finding_count == 1 {testing.expect_value(t, bundle.messages[0].message, item.message)}
+		check_free(&bundle)
+	}
+}
+
+@(test)
+package_grammar_errors_do_not_bypass_file_selection :: proc(t: ^testing.T) {
+	text := "package main\nmain :: proc() { #unroll for i in 0..<3 do\n_=i }\n"
+	for item in ([?]struct {path, source: string}{
+		{"input_linux.odin", text},
+		{".hidden.odin", text},
+		{"input.odin", "#+build ignore\npackage main\nmain :: proc() { #unroll for i in 0..<3 do\n_=i }\n"},
+		{"input.odin", "package main\nimport \"core:fmt\"\nmain :: proc() { #unroll for i in 0..<3 do\n_=i }\n"},
+	}) {
+		bundle := check_text(item.path, item.source, context.allocator, ".odin")
+		testing.expect_value(t, bundle.tool_failure, "package")
+		testing.expect_value(t, exit_for(&bundle), EXIT_FAILURE)
+		check_free(&bundle)
+	}
+}
+
+@(test)
+package_grammar_only_does_not_hide_unrendered_errors :: proc(t: ^testing.T) {
+	for text in ([?]string{
+		"package main\nx :: \"\\U00110000\"\n",
+		"package main\nx :: \"\\U00110000\"\nmain :: proc() { #unroll for i in 0..<3 do\n_=i }\n",
+	}) {
 		bundle := check_text("input.odin", text, context.allocator, ".odin")
 		testing.expect_value(t, bundle.tool_failure, "package")
 		testing.expect_value(t, exit_for(&bundle), EXIT_FAILURE)
@@ -90,6 +155,19 @@ single_file_package_rejects_unchecked_declarations :: proc(t: ^testing.T) {
 	defer check_free(&bundle)
 	testing.expect_value(t, bundle.tool_failure, "package")
 	testing.expect_value(t, exit_for(&bundle), EXIT_FAILURE)
+}
+
+@(test)
+incomplete_check_keeps_existing_source_errors :: proc(t: ^testing.T) {
+	text := "package main\nf :: proc(p: ^(1/0)) {}\nmain :: proc() {}\n"
+	bundle := check_text("input.odin", text, context.allocator, ".odin")
+	defer check_free(&bundle)
+	testing.expect_value(t, bundle.tool_failure, "")
+	testing.expect_value(t, bundle.complete, false)
+	testing.expect_value(t, bundle.has_errors, true)
+	testing.expect_value(t, exit_for(&bundle), EXIT_FAILURE)
+	testing.expect_value(t, bundle.finding_count, 1)
+	if bundle.finding_count == 1 {testing.expect_value(t, bundle.messages[0].message, "Division by zero not allowed")}
 }
 
 @(test)

@@ -3,36 +3,48 @@ package driver
 import "../source"
 import "../syntax"
 
-// Establishes only the written entry and file-selection facts; parsing and
-// semantic checking remain separate obligations.
-@(require_results)
-single_file_package_proven :: proc(file: Package_File, suffix: string) -> bool {
+@(private="package", require_results)
+single_file_source_facts :: proc(file: Package_File, suffix: string) -> (ok, has_directive: bool) {
 	if suffix == "" || len(file.path) <= len(suffix) || file.path[len(file.path) - len(suffix):] != suffix {
-		return false
+		return false, false
 	}
 	base := 0
 	for i in 0..<len(file.path) {
 		if file.path[i] == '/' || file.path[i] == '\\' {base = i + 1}
 	}
-	if base >= len(file.path) - len(suffix) || file.path[base] == '.' {return false}
+	if base >= len(file.path) - len(suffix) || file.path[base] == '.' {return false, false}
 	for i in base..<len(file.path) - len(suffix) {
-		if file.path[i] == '_' {return false}
+		if file.path[i] == '_' {return false, false}
 	}
-	if file.upstream_has_errors || file.outline.has_errors || file.outline.node_count <= 0 || file.outline.node_count > len(file.nodes) {
-		return false
-	}
-	if syntax.validate_tokens(file.snapshot, file.tokens) != .None {return false}
-	view, view_error := source.view(file.snapshot)
-	if view_error != .None {return false}
-	has_directive := false
+	if syntax.validate_tokens(file.snapshot, file.tokens) != .None {return false, false}
 	for token in file.tokens {
 		#partial switch token.kind {
 		case .File_Tag, .Dollar, .Kw_Bit_Set, .Kw_Using, .Kw_Import, .Kw_Foreign:
-			return false
+			return false, false
 		case .Hash:
 			has_directive = true
 		}
 	}
+	return true, has_directive
+}
+
+// Establishes file-selection facts without asserting semantic completeness.
+@(require_results)
+single_file_grammar_source_proven :: proc(file: Package_File, suffix: string) -> bool {
+	ok, _ := single_file_source_facts(file, suffix)
+	return ok
+}
+
+// Establishes only the written entry and file-selection facts; parsing and
+// semantic checking remain separate obligations.
+@(require_results)
+single_file_package_proven :: proc(file: Package_File, suffix: string) -> bool {
+	ok, has_directive := single_file_source_facts(file, suffix)
+	if !ok || file.upstream_has_errors || file.outline.has_errors || file.outline.node_count <= 0 || file.outline.node_count > len(file.nodes) {
+		return false
+	}
+	view, view_error := source.view(file.snapshot)
+	if view_error != .None {return false}
 	nodes := file.nodes[:file.outline.node_count]
 	if nodes[0].kind != .File {return false}
 	for node, i in nodes {
@@ -142,7 +154,7 @@ single_file_prefix_signature_proven :: proc(file: Package_File, text: string, en
 			nil_default := value.kind == .Identifier && literal == "nil"
 			boolean_default := value.kind == .Identifier && (literal == "true" || literal == "false")
 			if !digit && !nil_default && !boolean_default {return false}
-		} else if !single_file_prefix_parameter_type(file, text, word, type_start, end, named, directive == "any_int") {return false}
+		} else if !single_file_prefix_parameter_type(file, text, word, type_start, end, named) {return false}
 		span := value.span
 		if span.start > span.end || span.end > u64(len(text)) {return false}
 		for b in int(span.start)..<int(span.end) {
@@ -154,7 +166,7 @@ single_file_prefix_signature_proven :: proc(file: Package_File, text: string, en
 
 // Proves one complete parameter type and an empty procedure body or type tail.
 @(private="package", require_results)
-single_file_prefix_parameter_type :: proc(file: Package_File, text, procedure_name: string, start, end: int, named, dynamic_any_int: bool) -> bool {
+single_file_prefix_parameter_type :: proc(file: Package_File, text, procedure_name: string, start, end: int, named: bool) -> bool {
 	tokens := file.tokens
 	if start < 0 || start >= end || end > len(tokens) {return false}
 	at := start
@@ -172,7 +184,7 @@ single_file_prefix_parameter_type :: proc(file: Package_File, text, procedure_na
 		} else if tokens[at].kind == .Open_Bracket {
 			wrapped = true
 			if at + 2 >= end {return false}
-			if dynamic_any_int && tokens[at + 1].kind == .Kw_Dynamic && tokens[at + 2].kind == .Close_Bracket {
+			if tokens[at + 1].kind == .Kw_Dynamic && tokens[at + 2].kind == .Close_Bracket {
 				at += 3
 				dynamic_array = true
 			} else if tokens[at + 1].kind == .Close_Bracket {
@@ -365,22 +377,39 @@ single_file_assertion_body_proven :: proc(file: Package_File, text: string, star
 				close += 2
 			}
 		}
+		multiline_message: source.Span
 		if !invalid_form && tokens[close].kind == .Comma {
 			if close + 2 >= end - 1 {return false}
-			message := tokens[close + 1]
-			if message.kind != .String && message.kind != .Raw_String {
-				if !nonboolean || (message.kind != .Identifier && message.kind != .Integer && message.kind != .Rune) {return false}
+			message_at := close + 1
+			groups := 0
+			for message_at < end - 1 && tokens[message_at].kind == .Open_Paren {
+				groups += 1
+				if groups > 64 {return false}
+				message_at += 1
+			}
+			if message_at >= end - 1 {return false}
+			message := tokens[message_at]
+			multiline := message.kind == .Multiline_String || message.kind == .Multiline_Raw_String
+			if message.kind != .String && message.kind != .Raw_String && !multiline {
+				if groups != 0 || !nonboolean || (message.kind != .Identifier && message.kind != .Integer && message.kind != .Rune) {return false}
 			}
 			if message.span.start > message.span.end || message.span.end > u64(len(text)) {return false}
 			for i in int(message.span.start)..<int(message.span.end) {
+				if multiline && (text[i] == '\n' || text[i] == '\r' || text[i] == '\t') {continue}
 				if text[i] < 0x20 || text[i] > 0x7e || text[i] == '\\' {return false}
 			}
-			close += 2
+			if multiline {multiline_message = message.span}
+			close = message_at + 1
+			for _ in 0..<groups {
+				if close >= end - 1 || tokens[close].kind != .Close_Paren {return false}
+				close += 1
+			}
 		}
 		if tokens[close].kind != .Close_Paren {return false}
 		call_start, call_end := tokens[at].span.start, tokens[close].span.end
 		if call_start > call_end || call_end > u64(len(text)) {return false}
 		for i in int(call_start)..<int(call_end) {
+			if u64(i) >= multiline_message.start && u64(i) < multiline_message.end && (text[i] == '\n' || text[i] == '\r' || text[i] == '\t') {continue}
 			if text[i] >= 0x7f || text[i] == '\n' || text[i] == '\r' || ((invalid_form || nonboolean) && text[i] < 0x20) {return false}
 		}
 		count += 1

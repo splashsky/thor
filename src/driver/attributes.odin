@@ -326,6 +326,54 @@ check_attr_message :: proc(state: ^Check_State, a, name, c: string) -> (string, 
 	return check_pool_compose(state, a, name, c)
 }
 
+// Finds the last attribute group's source span for a constant alias.
+@(private="package", require_results)
+check_alias_attribute_span :: proc(state: ^Check_State, nodes: []syntax.Node, wrapper: syntax.Node_ID) -> (source.Span, bool) {
+	kids: [8]syntax.Node_ID
+	count := check_children(nodes, wrapper, kids[:])
+	if count < 0 {return {}, false}
+	for i in 0..<count {
+		list, list_ok := check_at(nodes, kids[i])
+		if !list_ok || list.kind != .Attribute_List {continue}
+		groups: [64]syntax.Node_ID
+		group_count := check_children(nodes, kids[i], groups[:])
+		if group_count <= 0 {return {}, false}
+		group, group_ok := check_at(nodes, groups[group_count - 1])
+		if !group_ok || group.kind != .Attribute_Group {return {}, false}
+		start, end := int(group.tokens.start), int(group.tokens.end)
+		if start < 0 || start + 1 >= end || end > len(state.tokens) {return {}, false}
+		if state.tokens[start + 1].kind == .Identifier {return state.tokens[start].span, true}
+		return group.span, true
+	}
+	return {}, false
+}
+
+// Alias attributes accept only a directly written private string literal.
+@(private="package")
+check_alias_private_value :: proc(state: ^Check_State, nodes: []syntax.Node, entry: ^Attr_Entry, scratch: mem.Allocator) -> bool {
+	if !entry.has_value {return false}
+	region := entry.value_region
+	if entry.value_node != 0 {
+		if node, ok := check_at(nodes, entry.value_node); ok {region = node.tokens}
+	}
+	start, end := int(region.start), int(region.end)
+	direct := start >= 0 && end == start + 1 && end <= len(state.tokens)
+	if direct {
+		kind := state.tokens[start].kind
+		direct = kind == .String || kind == .Raw_String || kind == .Multiline_String || kind == .Multiline_Raw_String
+	}
+	valid := false
+	if direct {
+		value, _ := check_foreign_attr_value(state, nodes, entry, scratch)
+		if text, ok := check_attr_string_text(state, value); ok {valid = text == "file" || text == "package"}
+	}
+	if !valid && state.error == .None {
+		check_report(state, entry.value_span, ATTR_SEM, "'private' expects no parameter, or a string literal containing \"file\" or \"package\"")
+		return true
+	}
+	return false
+}
+
 // Answers whether entries[i] repeats an earlier name, with the
 // reference span: repeats inside one group locate the second
 // entry; repeats across chained groups locate the first entry,
@@ -349,7 +397,7 @@ check_attr_dup_span :: proc(entries: []Attr_Entry, i: int) -> (source.Span, bool
 // result-dependent findings. Answers flags for recorded policy,
 // whether any finding reported, and whether evaluation deferred.
 @(private="package")
-check_file_attr_policy :: proc(state: ^Check_State, nodes: []syntax.Node, wrapper: syntax.Node_ID, decl_span, proc_span: source.Span, is_proc, is_const: bool, scratch: mem.Allocator) -> (flags: Attr_Flags, reported, deferred: bool) {
+check_file_attr_policy :: proc(state: ^Check_State, nodes: []syntax.Node, wrapper: syntax.Node_ID, decl_span, proc_span: source.Span, is_proc, is_const: bool, scratch: mem.Allocator, alias_only := false) -> (flags: Attr_Flags, reported, deferred: bool) {
 	entries: [64]Attr_Entry
 	count, collect_ok := check_collect_attr_entries(state, nodes, wrapper, true, entries[:])
 	if !collect_ok {
@@ -359,6 +407,7 @@ check_file_attr_policy :: proc(state: ^Check_State, nodes: []syntax.Node, wrappe
 	private_span: source.Span
 	for i in 0..<count {
 		entry := entries[i]
+		if alias_only && entry.name != "private" {continue}
 		if dup_span, is_dup := check_attr_dup_span(entries[:], i); is_dup {
 			if message, message_ok := check_attr_message(state, "Previous declaration of '", entry.name, "'"); message_ok {
 				check_report(state, dup_span, ATTR_SEM, message)
@@ -373,6 +422,15 @@ check_file_attr_policy :: proc(state: ^Check_State, nodes: []syntax.Node, wrappe
 			has_private = true
 			private_span = decl_span
 			if entry.has_value {
+				if alias_only {
+					if check_alias_private_value(state, nodes, &entry, scratch) {
+						reported = true
+					} else {
+						flags.private = true
+					}
+					if state.error != .None {return flags, reported, false}
+					continue
+				}
 				value, value_wait := check_attr_file_value(state, entry.value_region, scratch)
 				if state.error != .None {
 					return flags, reported, false
@@ -771,12 +829,30 @@ body_check_attr_local :: proc(walker: ^Body_Walker, active: []syntax.Node, wrapp
 		return true
 	}
 	name_span := first_name.span
+	alias_only := false
+	_, type_node, values, _, is_const, split_ok := body_classify_local(state, active, inner)
+	if split_ok && is_const && type_node == 0 && name_count == 1 && values != 0 {
+		probe: [BODY_KIDS]syntax.Node_ID
+		if body_expr_ids(active, values, probe[:]) == 1 {
+			alias_only = check_foreign_library_alias_target(state, walker.scope, active, probe[0], true)
+			if !alias_only {
+				_, alias_only = body_proc_alias_target(walker, active, probe[0])
+			}
+		}
+	}
+	if state.error != .None {return false}
+	if alias_only {
+		if span, ok := check_alias_attribute_span(state, active, wrapper); ok {
+			check_report(state, span, ATTR_SEM, "Constant alias declarations cannot have attributes")
+			walker.reported = true
+		}
+		if decl, ok := check_at(active, inner); ok {name_span = decl.span}
+	}
 	// Nested-procedure detection: values holding a lone
 	// procedure literal share file value rules.
 	is_proc := false
 	proc_expr: syntax.Node_ID
 	{
-		_, _, values, _, _, split_ok := body_classify_local(state, active, inner)
 		if split_ok && values != 0 {
 			probe: [BODY_KIDS]syntax.Node_ID
 			if body_expr_ids(active, values, probe[:]) == 1 {
@@ -787,7 +863,7 @@ body_check_attr_local :: proc(walker: ^Body_Walker, active: []syntax.Node, wrapp
 			}
 		}
 	}
-	flags, reported, deferred := check_body_attr_policy(state, active, wrapper, name_span, is_proc, walker.scratch)
+	flags, reported, deferred := check_body_attr_policy(state, active, wrapper, name_span, is_proc, walker.scratch, alias_only = alias_only)
 	if state.error != .None {
 		return false
 	}
@@ -801,8 +877,8 @@ body_check_attr_local :: proc(walker: ^Body_Walker, active: []syntax.Node, wrapp
 	// Result-use arity for nested procedures reports at the
 	// procedure-type span like file scope.
 	if flags.require_results && is_proc && proc_expr != 0 {
-		proc_type, _, parts_ok := body_proc_parts(active, proc_expr)
-		if parts_ok {
+		proc_type, body, _, parts_ok := body_proc_parts(state, active, proc_expr)
+		if parts_ok && body != 0 {
 			made := body_literal_proc_type(walker, active, proc_expr, "")
 			if state.error != .None {
 				return false
@@ -832,15 +908,21 @@ body_check_attr_local :: proc(walker: ^Body_Walker, active: []syntax.Node, wrapp
 // findings. Answers flags, whether any finding reported, and whether
 // evaluation deferred.
 @(private="package")
-check_body_attr_policy :: proc(state: ^Check_State, active: []syntax.Node, wrapper: syntax.Node_ID, name_span: source.Span, is_proc: bool, scratch: mem.Allocator) -> (flags: Attr_Flags, reported, deferred: bool) {
+check_body_attr_policy :: proc(state: ^Check_State, active: []syntax.Node, wrapper: syntax.Node_ID, name_span: source.Span, is_proc: bool, scratch: mem.Allocator, foreign_var := false, alias_only := false) -> (flags: Attr_Flags, reported, deferred: bool) {
 	entries: [64]Attr_Entry
 	count, collect_ok := check_collect_attr_entries(state, active, wrapper, false, entries[:])
 	if !collect_ok {
 		return {}, false, false
 	}
+	if foreign_var {
+		for &entry in entries[:count] {
+			if entry.has_value {entry.entry_span.end = entry.value_span.end}
+		}
+	}
 	has_static, has_thread := false, false
 	for i in 0..<count {
 		entry := entries[i]
+		if alias_only && entry.name != "private" {continue}
 		if dup_span, is_dup := check_attr_dup_span(entries[:], i); is_dup {
 			if message, message_ok := check_attr_message(state, "Previous declaration of '", entry.name, "'"); message_ok {
 				check_report(state, dup_span, ATTR_SEM, message)
@@ -852,6 +934,11 @@ check_body_attr_policy :: proc(state: ^Check_State, active: []syntax.Node, wrapp
 		case "static":
 			has_static = true
 			if entry.has_value {
+				if foreign_var {
+					check_report(state, entry.entry_span, ATTR_SEM, "'static' does not have any parameters")
+					reported = true
+					continue
+				}
 				if message, message_ok := check_attr_message(state, "Unknown attribute element name '", entry.name, "'"); message_ok {
 					check_report(state, entry.entry_span, ATTR_SEM, message)
 					reported = true
@@ -861,6 +948,11 @@ check_body_attr_policy :: proc(state: ^Check_State, active: []syntax.Node, wrapp
 			flags.static_attr = true
 		case "thread_local":
 			has_thread = true
+			if foreign_var {
+				check_report(state, entry.entry_span, ATTR_SEM, "A foreign block variable cannot be thread local")
+				reported = true
+				continue
+			}
 			if entry.has_value {
 				if message, message_ok := check_attr_message(state, "Unknown attribute element name '", entry.name, "'"); message_ok {
 					check_report(state, entry.entry_span, ATTR_SEM, message)
@@ -870,6 +962,7 @@ check_body_attr_policy :: proc(state: ^Check_State, active: []syntax.Node, wrapp
 			}
 			flags.thread_local = true
 		case "private":
+			if alias_only && check_alias_private_value(state, active, &entry, scratch) {reported = true}
 			check_report(state, name_span, ATTR_SEM, "Attribute 'private' is not allowed on a non file scope entity")
 			reported = true
 		case "require_results":
@@ -919,7 +1012,7 @@ check_body_attr_policy :: proc(state: ^Check_State, active: []syntax.Node, wrapp
 		}
 		_ = scratch
 	}
-	if has_static && has_thread {
+	if has_static && has_thread && !foreign_var {
 		check_report(state, name_span, ATTR_SEM, "The 'static' attribute is not needed if 'thread_local' is applied")
 		reported = true
 	}

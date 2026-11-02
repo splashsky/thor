@@ -531,7 +531,7 @@ arithmetic_shr :: proc(result, value: ^big.Int, bits: int, scratch: mem.Allocato
 			return map_big_error(length_error)
 		}
 		if bits >= length {
-			return map_big_error(big.int_mul_digit(result, &magnitude, 0, scratch))
+			return map_big_error(big.int_set_from_integer(result, -1, false, scratch))
 		}
 		// floor(-m / 2^bits) with m > 0: negate the ceiling of m / 2^bits.
 		ceiling, ceiling_error := shr_ceiling(&magnitude, bits, scratch)

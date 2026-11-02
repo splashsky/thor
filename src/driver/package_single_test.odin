@@ -38,12 +38,34 @@ single_file_package_proof_fails_closed_on_invalid_inputs :: proc(t: ^testing.T) 
 	if !package_add_file(t, &c, "pkg/main.odin", "package main\nmain :: proc() {}\n") {return}
 	file := c.files[0]
 	testing.expect(t, !single_file_package_proven(file, ""))
+	testing.expect(t, !single_file_grammar_source_proven(file, ""))
 	testing.expect(t, !single_file_package_proven(file, ".other"))
+	testing.expect(t, !single_file_grammar_source_proven(file, ".other"))
 	file.tokens = nil
 	testing.expect(t, !single_file_package_proven(file, ".odin"))
+	testing.expect(t, !single_file_grammar_source_proven(file, ".odin"))
 	file = c.files[0]
 	file.outline.node_count = len(file.nodes) + 1
 	testing.expect(t, !single_file_package_proven(file, ".odin"))
+}
+
+@(test)
+single_file_grammar_proof_does_not_authorize_semantics :: proc(t: ^testing.T) {
+	cases := [?]struct {path, text: string, proven: bool}{
+		{"pkg/main.odin", "package main\nx :: 1\n", true},
+		{"pkg/main.odin", "package main\nmain :: proc() { #unroll for i in 0..<3 do\n_=i }\n", true},
+		{"pkg/main_linux.odin", "package main\nx :: 1\n", false},
+		{"pkg/.hidden.odin", "package main\nx :: 1\n", false},
+		{"pkg/main.odin", "#+build ignore\npackage main\nx :: 1\n", false},
+		{"pkg/main.odin", "package main\nimport \"core:fmt\"\n", false},
+	}
+	for item in cases {
+		c: Package_Case
+		if package_add_file(t, &c, item.path, item.text) {
+			testing.expect(t, single_file_grammar_source_proven(c.files[0], ".odin") == item.proven, item.text)
+		}
+		package_destroy_case(&c)
+	}
 }
 
 @(test)
@@ -104,6 +126,11 @@ single_file_package_proof_literal_assertions :: proc(t: ^testing.T) {
 		{"package main\nmain :: proc() { #assert(true, \"x\") }\n", true},
 		{"package main\nmain :: proc() { #assert(false, \"broken\") }\n", true},
 		{"package main\nmain :: proc() { #assert(false, `broken`) }\n", true},
+		{"package main\nmain :: proc() { #assert(true, \"\"\"\ntext\n\"\"\") }\n", true},
+		{"package main\nmain :: proc() { #assert(false, \"\"\"\n\n\"\"\") }\n", true},
+		{"package main\nmain :: proc() { #assert(false, ```\r\ntext\r\n```) }\n", true},
+		{"package main\nmain :: proc() { #assert(false, \"\"\"\ntext\n\"\"\"); _ := missing }\n", false},
+		{"package main\nmain :: proc() { #assert(false, \"\"\"\ntext\n\"\"\" + missing) }\n", false},
 		{"package main\nmain :: proc() { #assert(false, \"x#y\") }\n", true},
 		{"package main\nmain :: proc() { #assert(true, \"\"); #assert(false) }\n", true},
 		{"package main\nmain :: proc() { #assert(false, \"x\\n\") }\n", false},
@@ -111,7 +138,10 @@ single_file_package_proof_literal_assertions :: proc(t: ^testing.T) {
 		{"package main\nmain :: proc() { #assert(false, `a\nb`) }\n", false},
 		{"package main\nmain :: proc() { #assert(false, 42) }\n", false},
 		{"package main\nmain :: proc() { #assert(false, \"x\" + \"y\") }\n", false},
-		{"package main\nmain :: proc() { #assert(false, (\"x\")) }\n", false},
+		{"package main\nmain :: proc() { #assert(false, (\"x\")) }\n", true},
+		{"package main\nmain :: proc() { #assert(true, ((`x`))) }\n", true},
+		{"package main\nmain :: proc() { #assert(true, (missing)) }\n", false},
+		{"package main\nmain :: proc() { #assert(true, (\"x\" + \"y\")) }\n", false},
 		{"package main\nmain :: proc() { #assert(..true) }\n", false},
 		{"package main\nmain :: proc() { (#assert(false)) }\n", false},
 		{"package main\nmain :: proc() { #assert(1 < 2) }\n", false},
@@ -249,7 +279,11 @@ single_file_package_proof_parameter_prefix :: proc(t: ^testing.T) {
 		{"package main\nf :: proc(#any_int p: [dynamic]^f32) {}\nmain :: proc() {}\n", true},
 		{"package main\nf :: proc(#any_int p: [dynamic]Missing) {}\nmain :: proc() {}\n", false},
 		{"package main\nf :: proc(#any_int p: [dynamic][dynamic]^int) {}\nmain :: proc() {}\n", false},
-		{"package main\nf :: proc(#no_alias p: [dynamic]int) {}\nmain :: proc() {}\n", false},
+		{"package main\nf :: proc(#no_alias p: [dynamic]int) {}\nmain :: proc() {}\n", true},
+		{"package main\nf :: proc(#by_ptr p: [dynamic]^int) {}\nmain :: proc() {}\n", true},
+		{"package main\nf :: proc(#no_capture [dynamic][dynamic]bool)\nmain :: proc() {}\n", true},
+		{"package main\nf :: proc(#no_alias p: [dynamic]Missing) {}\nmain :: proc() {}\n", false},
+		{"package main\nf :: proc(#by_ptr p: [dynamic]int) { _ = missing }\nmain :: proc() {}\n", false},
 		{"package main\nf :: proc(#any_int p: f) {}\nmain :: proc() {}\n", true},
 		{"package main\nf :: proc(#any_int p: ^f) {}\nmain :: proc() {}\n", true},
 		{"package main\nf :: proc(#no_alias p: []f) {}\nmain :: proc() {}\n", true},

@@ -340,6 +340,10 @@ allocator and zeros the handle; nil pointers/handles are safe. Handles must not 
 forged, copied for independent ownership, or used after destruction. `core:mem`
 is allowlisted solely for this explicit scratch lifecycle. No context allocator is
 used by parsing, measurement, or destruction.
+`expression_workspace_capacity` borrows a live workspace exclusively for the
+call and returns its token capacity and true; nil returns zero and false. It
+allocates and retains nothing, has no cancellation points, and does not alter
+the workspace. Forged or destroyed handles are invalid input.
 
 `measure_expression` and `parse_expression` borrow the authentic complete normalized
 stream and snapshot, selecting exactly one expression with a half-open
@@ -399,7 +403,9 @@ report `PAR013` and skip one token instead of handing off silently, which used
 to fail the pipeline with no finding at all. Type context keeps the opaque
 handoff so declarations, headers, and opaque directives stay distinct. Findings `PAR013` through `PAR017` identify
 missing operands, trailing tokens, group/conditional separators, and invalid
-increment/decrement expressions, in deterministic emission order.
+increment/decrement expressions, in deterministic emission order. `PAR013` from
+expression parsing and missing file-attribute values points at the unexpected
+token with a zero-width span and reports `Syntax Error: Expected an operand`.
 
 Literal leaves retain kind, exact source spans, and raw origins; they do not decode,
 round, resolve, evaluate, or prune values. The driver composes the separate literal
@@ -421,6 +427,8 @@ syntax, and prefix `..` spread wrappers in written order. Commas separate argume
 one trailing comma is allowed. A final synthetic separator before ')' is allowed,
 but a synthetic separator between arguments requires a comma, even when the call
 appears within outer parentheses. Calls reset newline policy for argument grammar;
+the missing-comma diagnostic points immediately after the preceding argument,
+before intervening whitespace or comments, and uses the reference wording.
 parenthesized argument subexpressions establish their own newline policy.
 Explicit semicolons remain significant. Repeated empty arguments, missing closing
 delimiters, arguments after a spread, and a spread before a named field name are
@@ -546,7 +554,10 @@ child consumes its own terminator and retains the enclosing placement context.
 Missing/empty/newline or mismatched attachments produce `PAR125`. Repeating one
 control directive on the same valid attachment produces `PAR126`; traversal
 follows control/checking, label, and attribute roles without entering a nested
-statement body. Opposite checking flags keep their own findings and scope.
+statement body. Both use a zero-width span at the directive's hash, except that
+`#partial` applied to an empty statement or followed by a newline points at the
+directive name. Messages identify the directive and its attachment constraint.
+Opposite checking flags keep their own findings and scope.
 
 Labels recognize the exact token forms 'name: #partial switch' and
 'name: #reverse for', retaining a label wrapper around the directive and target.
@@ -606,7 +617,8 @@ contents do not accumulate policy flags on the block itself.
 `PAR123` identifies a repeated policy on the same attachment; `PAR124` identifies
 opposite policies from one family on that attachment. Different families can
 coexist. Nested wrappers retain every written entry and its ordering even when a
-finding applies. The private spelling classifier is shared with procedure suffix
+finding applies. Repetition and conflict findings name the relevant policy or
+policy pair and use a zero-width span at the outer directive name. The private spelling classifier is shared with procedure suffix
 tags, while suffix lists retain their distinct scope, findings, and body artifact.
 Other hash productions and opaque children retain whole-selection handoff,
 discard provisional findings, preserve upstream errors, and remain counted.

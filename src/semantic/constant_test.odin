@@ -85,6 +85,22 @@ shifts_are_arithmetic_with_guarded_counts :: proc(t: ^testing.T) {
 	testing.expect_value(t, left, "1606938044258990275541962092341162602522202993782792835301376")
 	right, _ := const_shr("-8", "1", buffer.text[:], scratch)
 	testing.expect_value(t, right, "-4")
+	for item in ([?]struct {value, count, expected: string}{
+		{"-1", "0", "-1"},
+		{"-1", "1", "-1"},
+		{"-1", "4", "-1"},
+		{"-8", "3", "-1"},
+		{"-8", "4", "-1"},
+		{"-9", "3", "-2"},
+		{"-9", "4", "-1"},
+		{"0", "4", "0"},
+		{"8", "4", "0"},
+		{"-123456789012345678901234567890", "200", "-1"},
+	}) {
+		shifted, error := const_shr(item.value, item.count, buffer.text[:], scratch)
+		testing.expect_value(t, error, Error.None)
+		testing.expect_value(t, shifted, item.expected)
+	}
 	_, negative_shift := const_shl("1", "-1", buffer.text[:], scratch)
 	testing.expect_value(t, negative_shift, Error.Negative_Shift)
 	_, huge_shift := const_shl("1", "99999999999999999999999", buffer.text[:], scratch)

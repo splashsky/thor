@@ -1239,12 +1239,13 @@ generic_scan_poly :: proc(state: ^Check_State, nodes: []syntax.Node, root: synta
 	return true
 }
 
-// Reports a repeated `$` declaration with the plain variable name
-// at the repeat span and the first declaration as a bare previous
-// label, matching the direct-redeclaration shape.
+// Reports a repeated declaration at the start of the repeated name,
+// with the first declaration as a bare previous label.
 @(private="package")
-generic_report_redeclare :: proc(state: ^Check_State, name: string, span, prev_span: source.Span) -> bool {
-	found, error := semantic.check_poly_redeclare(name, span, prev_span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+check_report_redeclare :: proc(state: ^Check_State, name: string, span, prev_span: source.Span) -> bool {
+	point := span
+	point.end = point.start
+	found, error := semantic.check_name_redeclaration(name, point, prev_span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
 	if error == .Exhausted {
 		state.error = .Capacity
 		return false
@@ -2409,7 +2410,7 @@ generic_length_action :: proc(state: ^Check_State, info: ^Sig_Info, name_sites: 
 			if site.name != bound.name {
 				continue
 			}
-			if !generic_report_redeclare(state, bound.name, bound.span, site.span) {
+			if !check_report_redeclare(state, bound.name, bound.span, site.span) {
 				return .Resolve_Normal, -1, -1, false
 			}
 			return .Done_Reported, -1, -1, true
@@ -2492,7 +2493,7 @@ generic_resolve_part :: proc(state: ^Check_State, scope: semantic.Scope_ID, node
 	check_type_conventions(state, nodes, root)
 	pattern, resolve_error := resolve_pattern(state.artifact, scope, state.snapshot, nodes, root, minted, state.description, scratch, &state.matrix_dims)
 	if resolve_error == .Undeclared_Name {
-		if !generic_report_undeclared(state, pattern.missing_name, pattern.missing_span) {
+		if !check_proc_report_undeclared(state, scope, pattern.missing_name, pattern.missing_span) {
 			return {}, .Failed
 		}
 		return {}, .Reported
@@ -2519,39 +2520,17 @@ generic_declare :: proc(state: ^Check_State, index: int, root: syntax.Node_ID, s
 	if !root_ok || root_node.kind != .Procedure_Expression {
 		return false, .Checked
 	}
-	kids: [4]syntax.Node_ID
-	count := check_children(nodes, root, kids[:])
-	if count < 0 {
-		return true, .Skipped
-	}
-	proc_type: syntax.Node_ID
-	body: syntax.Node_ID
-	dash_found := false
-	for i in 0..<count {
-		child, child_ok := check_at(nodes, kids[i])
-		if !child_ok {
-			return true, .Skipped
-		}
-		if child.kind == .Procedure_Type {
-			if proc_type != 0 {
-				return true, .Skipped
-			}
-			proc_type = kids[i]
-		} else if child.kind == .Region {
-			if body != 0 {
-				return true, .Skipped
-			}
-			body = kids[i]
-		} else if child.kind == .Operator {
-			if text, text_ok := check_node_text(state, child); text_ok && text == "---" {
-				dash_found = true
-			}
-		}
-	}
-	if dash_found && body == 0 && proc_type != 0 {
+	proc_type, body, bodyless, parts_ok := body_proc_parts(state, nodes, root)
+	if !parts_ok {return true, .Skipped}
+	if bodyless {
 		// A `---` signature outside a foreign block never
 		// declares: only foreign procedures may lack bodies.
-		check_report(state, state.decls[index].decl_span, TAG_SEM, "Only a foreign procedure cannot have a body")
+		if state.decls[index].form == .Constant {
+			if !check_bodyless_constant(state, nodes, proc_type, state.decls[index].name_span) {return true, .Skipped}
+		} else {
+			value := check_eval(state, root, scratch)
+			if state.error != .None || !value.ok {return true, .Skipped}
+		}
 		return true, .Checked
 	}
 	// Conventions validate at declaration even when nested `$`
@@ -2624,7 +2603,7 @@ generic_declare :: proc(state: ^Check_State, index: int, root: syntax.Node_ID, s
 			if site_buffer[i].name != site_buffer[j].name {
 				continue
 			}
-			if !generic_report_redeclare(state, site_buffer[i].name, site_buffer[i].span, site_buffer[j].span) {
+			if !check_report_redeclare(state, site_buffer[i].name, site_buffer[i].span, site_buffer[j].span) {
 				return true, .Skipped
 			}
 			return true, .Checked
@@ -2635,7 +2614,7 @@ generic_declare :: proc(state: ^Check_State, index: int, root: syntax.Node_ID, s
 			if name_buffer[i].name != name_buffer[j].name {
 				continue
 			}
-			if !generic_report_redeclare(state, name_buffer[i].name, name_buffer[i].span, name_buffer[j].span) {
+			if !check_report_redeclare(state, name_buffer[i].name, name_buffer[i].span, name_buffer[j].span) {
 				return true, .Skipped
 			}
 			return true, .Checked
@@ -2702,6 +2681,7 @@ generic_declare :: proc(state: ^Check_State, index: int, root: syntax.Node_ID, s
 			return true, .Checked
 		}
 		if info.params[i].types != 0 {
+			recorded_length := false
 			bound, bound_ok := generic_length_bound(state, nodes, info.params[i].types)
 			if bound_ok {
 				action, n_param, n_name, action_ok := generic_length_action(state, &info, name_buffer[:name_count], sig_scope, bound, i)
@@ -2719,32 +2699,42 @@ generic_declare :: proc(state: ^Check_State, index: int, root: syntax.Node_ID, s
 					if record_outcome == .Failed {
 						return true, .Skipped
 					}
-					continue
+					recorded_length = true
 				}
 			}
-			resolved, outcome := generic_resolve_part(state, sig_scope, nodes, info.params[i].types, &minted, scratch, info.params[i].any_int)
-			if outcome == .Reported {
-				return true, .Checked
+			if !recorded_length {
+				resolved, outcome := generic_resolve_part(state, sig_scope, nodes, info.params[i].types, &minted, scratch, info.params[i].any_int)
+				if outcome == .Reported {
+					return true, .Checked
+				}
+				if outcome == .Failed {
+					return true, .Skipped
+				}
+				patterns[i] = resolved
+				if info.params[i].by_ptr && !check_by_ptr_type(state, info.params[i], nodes, resolved.pattern) {
+					if state.error != .None { return true, .Skipped }
+					invalid_no_alias = true
+				}
+				if info.params[i].no_alias && !check_no_alias_type(state, info.params[i], nodes, resolved.pattern) {
+					if state.error != .None { return true, .Skipped }
+					invalid_no_alias = true
+				}
+				if info.params[i].no_capture && !check_no_capture_type(state, info.params[i], nodes, resolved.pattern) {
+					if state.error != .None { return true, .Skipped }
+					invalid_no_alias = true
+				}
+				if info.params[i].any_int && !check_any_int_type(state, info.params[i], nodes, resolved.pattern, resolved.spec, scratch) {
+					if state.error != .None { return true, .Skipped }
+					invalid_no_alias = true
+				}
 			}
-			if outcome == .Failed {
+		}
+		for j in 0..<info.params[i].name_count {
+			if info.params[i].names[j].poly { continue }
+			_, symbol_error := semantic.artifact_symbol(state.artifact, info.params[i].names[j].text, sig_scope, .Variable, patterns[i].pattern, false, info.params[i].names[j].span)
+			if symbol_error != .None {
+				state.error = .Artifact_Failure
 				return true, .Skipped
-			}
-			patterns[i] = resolved
-			if info.params[i].by_ptr && !check_by_ptr_type(state, info.params[i], nodes, resolved.pattern) {
-				if state.error != .None { return true, .Skipped }
-				invalid_no_alias = true
-			}
-			if info.params[i].no_alias && !check_no_alias_type(state, info.params[i], nodes, resolved.pattern) {
-				if state.error != .None { return true, .Skipped }
-				invalid_no_alias = true
-			}
-			if info.params[i].no_capture && !check_no_capture_type(state, info.params[i], nodes, resolved.pattern) {
-				if state.error != .None { return true, .Skipped }
-				invalid_no_alias = true
-			}
-			if info.params[i].any_int && !check_any_int_type(state, info.params[i], nodes, resolved.pattern, resolved.spec, scratch) {
-				if state.error != .None { return true, .Skipped }
-				invalid_no_alias = true
 			}
 		}
 	}
@@ -3096,50 +3086,14 @@ generic_walk_called :: proc(state: ^Check_State, index: int, mat_params: []seman
 		state.active = saved_active
 		return
 	}
-	// Twin of the declaration scan above: the re-parsed value is
-	// the same procedure expression, so the same shape answers
-	// the signature and body nodes. Anything else keeps the
-	// unchecked path without findings.
-	root_node, root_ok := check_at(state.active, root)
-	if !root_ok || root_node.kind != .Procedure_Expression {
-		state.active = saved_active
-		return
-	}
-	kids: [4]syntax.Node_ID
-	count := check_children(state.active, root, kids[:])
-	if count < 0 {
-		state.active = saved_active
-		return
-	}
-	proc_type: syntax.Node_ID
-	body: syntax.Node_ID
-	for i in 0..<count {
-		child, child_ok := check_at(state.active, kids[i])
-		if !child_ok {
-			state.active = saved_active
-			return
-		}
-		if child.kind == .Procedure_Type {
-			if proc_type != 0 {
-				state.active = saved_active
-				return
-			}
-			proc_type = kids[i]
-		} else if child.kind == .Region {
-			if body != 0 {
-				state.active = saved_active
-				return
-			}
-			body = kids[i]
-		}
-	}
-	if proc_type == 0 || body == 0 {
+	proc_type, body, _, parts_ok := body_proc_parts(state, state.active, root)
+	if !parts_ok || body == 0 {
 		state.active = saved_active
 		return
 	}
 	inst := Generic_Inst{patterns = inst_patterns, variables = inst_variables}
 	state.generic_record = record
-	check_proc_body_walk(state, state.decls[index].name, record.scope, false, proc_type, body, state.active, scratch, index, inst)
+	check_proc_body_walk(state, state.decls[index].name, record.scope, false, proc_type, body, state.active, scratch, index, inst, 0)
 	state.generic_record = saved_record
 	state.active = saved_active
 	for i in before..<state.msg_used {

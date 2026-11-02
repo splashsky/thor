@@ -109,7 +109,7 @@ outline_attribute_arguments :: proc(state: ^Outline_State, parent: syntax.Node_I
 			i += 1
 			end := outline_attribute_value_end(state, i)
 			if end == i {
-				outline_message(state, i, "PAR013", "An expression needs an operand here.", "Write a value after '='.")
+				outline_point_message(state, i, "PAR013", "Syntax Error: Expected an operand", "Write a value after '='.")
 			} else {
 				_ = outline_node(state, .Value_Region, entry, i, end)
 			}

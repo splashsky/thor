@@ -88,6 +88,33 @@ checking_duplicates_and_opposites_apply_only_to_the_same_attachment :: proc(t: ^
 }
 
 @(test)
+checking_repetition_and_conflict_diagnostics_identify_policy :: proc(t: ^testing.T) {
+	cases := [?]struct {text, code, message: string}{
+		{"{#bounds_check #bounds_check {}}", "PAR123", "Syntax Error: #bounds_check has been applied multiple times"},
+		{"{#no_bounds_check #no_bounds_check {}}", "PAR123", "Syntax Error: #no_bounds_check has been applied multiple times"},
+		{"{#type_assert #type_assert {}}", "PAR123", "Syntax Error: #type_assert has been applied multiple times"},
+		{"{#no_type_assert #no_type_assert {}}", "PAR123", "Syntax Error: #no_type_assert has been applied multiple times"},
+		{"{#bounds_check #no_bounds_check {}}", "PAR124", "Syntax Error: #bounds_check and #no_bounds_check cannot be applied together"},
+		{"{#no_bounds_check #bounds_check {}}", "PAR124", "Syntax Error: #bounds_check and #no_bounds_check cannot be applied together"},
+		{"{#type_assert #no_type_assert {}}", "PAR124", "Syntax Error: #type_assert and #no_type_assert cannot be applied together"},
+		{"{#no_type_assert #type_assert {}}", "PAR124", "Syntax Error: #type_assert and #no_type_assert cannot be applied together"},
+	}
+	for item in cases {
+		f: Expression_Fixture
+		if make_expression(t, item.text, &f, body_context = true) {
+			testing.expect_value(t, f.result.diagnostic_count, 1)
+			if f.result.diagnostic_count == 1 {
+				testing.expect_value(t, f.messages[0].code, item.code)
+				testing.expect_value(t, f.messages[0].message, item.message)
+				testing.expect_value(t, f.messages[0].primary.start, u64(2))
+				testing.expect_value(t, f.messages[0].primary.end, u64(2))
+			}
+		}
+		destroy_expression_fixture(&f)
+	}
+}
+
+@(test)
 checking_applicability_keeps_constant_empty_branch_and_value_findings :: proc(t: ^testing.T) {
 	for text in ([?]string{"{#bounds_check X::1}", "{#no_bounds_check X:int:1}", "{#type_assert using X::1}", "{#bounds_check call()}", "{#type_assert break}", "{#bounds_check #assert(true)}", "{#bounds_check;}", "{#bounds_check\nx:=1}", "{#bounds_check}", "{when false {#bounds_check X::1}}"}) {
 		f: Expression_Fixture

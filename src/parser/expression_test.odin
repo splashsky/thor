@@ -254,6 +254,28 @@ expression_recovery_is_distinct_from_api_failure :: proc(t: ^testing.T) {
 }
 
 @(test)
+missing_operand_diagnostics_point_at_the_unexpected_token :: proc(t: ^testing.T) {
+	cases := [?]struct {text: string, offset: u64}{
+		{"1 + )", 4},
+		{"= 1", 0},
+		{"return 1", 0},
+	}
+	for item in cases {
+		f: Expression_Fixture
+		if make_expression(t, item.text, &f) {
+			testing.expect(t, f.result.diagnostic_count > 0)
+			if f.result.diagnostic_count > 0 {
+				testing.expect_value(t, f.messages[0].code, "PAR013")
+				testing.expect_value(t, f.messages[0].message, "Syntax Error: Expected an operand")
+				testing.expect_value(t, f.messages[0].primary.start, item.offset)
+				testing.expect_value(t, f.messages[0].primary.end, item.offset)
+			}
+		}
+		destroy_expression_fixture(&f)
+	}
+}
+
+@(test)
 expression_api_failures_leave_all_output_unchanged :: proc(t: ^testing.T) {
 	f: Expression_Fixture
 	defer destroy_expression_fixture(&f)
@@ -281,6 +303,19 @@ expression_api_failures_leave_all_output_unchanged :: proc(t: ^testing.T) {
 	testing.expect_value(t, short_workspace, Expression_Error.Insufficient_Workspace)
 	testing.expect_value(t, nodes[0].kind, syntax.Kind.Invalid)
 	testing.expect_value(t, messages[0].code, "sentinel")
+}
+
+@(test)
+expression_workspace_reports_its_token_capacity :: proc(t: ^testing.T) {
+	capacity, ok := expression_workspace_capacity(nil)
+	testing.expect(t, !ok)
+	testing.expect_value(t, capacity, 0)
+	workspace, err := create_expression_workspace(17, context.allocator)
+	if !testing.expect_value(t, err, Expression_Error.None) {return}
+	defer destroy_expression_workspace(&workspace)
+	capacity, ok = expression_workspace_capacity(workspace)
+	testing.expect(t, ok)
+	testing.expect_value(t, capacity, 17)
 }
 
 @(test)

@@ -142,6 +142,12 @@ destroy_expression_workspace :: proc(workspace: ^Expression_Workspace) {
 	workspace^ = nil
 }
 
+@(require_results)
+expression_workspace_capacity :: proc(workspace: Expression_Workspace) -> (int, bool) {
+	if workspace == nil {return 0, false}
+	return (^Expression_Data)(workspace).capacity, true
+}
+
 @(private="package", require_results)
 expression_precedence :: proc "contextless" (kind: lexer.Kind, allow_ranges: bool) -> int {
 	#partial switch kind {
@@ -181,6 +187,13 @@ expression_message :: proc(data: ^Expression_Data, code, message, help: string, 
 	}
 	data.result.diagnostic_count += 1
 	if severity == .Error {data.result.has_errors = true}
+}
+
+@(private="package")
+expression_missing_operand :: proc(data: ^Expression_Data) {
+	expression_message(data, "PAR013", "Syntax Error: Expected an operand", "Write a value, name, or parenthesized expression.")
+	message := &data.messages[data.result.diagnostic_count - 1]
+	message.primary.end = message.primary.start
 }
 
 @(private="package", require_results)
@@ -331,14 +344,14 @@ expression_parse :: proc(data: ^Expression_Data, snapshot: source.Snapshot) {
 				if frame.type_context {
 					expression_message(data, "PAR025", "A type is needed here.", "Write a type name or a type constructor.")
 				} else {
-					expression_message(data, "PAR013", "An expression needs an operand here.", "Write a value, name, or parenthesized expression.")
+					expression_missing_operand(data)
 				}
 				expression_finish(data, 0)
 			} else if kind == .Increment || kind == .Decrement {
 				expression_message(data, "PAR017", "Increment and decrement operators cannot be used in expressions.", "Use an assignment to change the value.")
 				data.position += 1
 			} else if kind == .Assign || kind == .Range {
-				expression_message(data, "PAR013", "An expression needs an operand here.", "Write a value, name, or parenthesized expression.")
+				expression_missing_operand(data)
 				data.position += 1
 			} else if kind == .Kw_Defer || kind == .Kw_Return || kind == .Kw_Break || kind == .Kw_Continue || kind == .Kw_Fallthrough || kind == .Kw_If || kind == .Kw_When || kind == .Kw_For || kind == .Kw_Switch {
 				// Control statements can never start a value operand
@@ -350,7 +363,7 @@ expression_parse :: proc(data: ^Expression_Data, snapshot: source.Snapshot) {
 				// context keeps the opaque handoff so declarations,
 				// headers, and opaque directives stay distinct.
 				if !frame.type_context {
-					expression_message(data, "PAR013", "An expression needs an operand here.", "Write a value, name, or parenthesized expression.")
+					expression_missing_operand(data)
 					data.position += 1
 					expression_finish(data, 0)
 				} else {

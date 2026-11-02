@@ -79,6 +79,7 @@ Unit_State :: struct {
 	digit_used:    int,
 	text_pool:     []u8,
 	text_used:     int,
+	parsed:        Parsed_Unit,
 	result:        Unit_Result,
 	api_ok:        bool,
 	stop:          bool,
@@ -287,22 +288,27 @@ unit_process :: proc(state: ^Unit_State, snapshot: source.Snapshot, tokens: []pa
 			continue
 		case .Expression:
 			result, error := parser.parse_expression(snapshot, tokens, pending.range, workspace, state.result.has_errors, false, state.nodes, state.messages[state.message_count:])
-			unit_record(state, pending, result.node_count, result.diagnostic_count, result.region_count, result.has_errors, error)
+			unit_record(state, pending, result.node_count, result.diagnostic_count, result.region_count, result.has_errors, error, result.expression)
 		case .Type:
 			result, error := parser.parse_type(snapshot, tokens, pending.range, workspace, state.result.has_errors, state.nodes, state.messages[state.message_count:])
-			unit_record(state, pending, result.node_count, result.diagnostic_count, result.region_count, result.has_errors, error)
+			unit_record(state, pending, result.node_count, result.diagnostic_count, result.region_count, result.has_errors, error, result.type_node)
 		case .Body:
 			result, error := parser.parse_body(snapshot, tokens, pending.range, workspace, state.result.has_errors, state.nodes, state.messages[state.message_count:])
-			unit_record(state, pending, result.node_count, result.diagnostic_count, result.region_count, result.has_errors, error)
+			unit_record(state, pending, result.node_count, result.diagnostic_count, result.region_count, result.has_errors, error, result.body)
 		case .Foreign:
 			result, error := parser.parse_foreign(snapshot, tokens, pending.range, workspace, state.result.has_errors, state.nodes, state.messages[state.message_count:])
-			unit_record(state, pending, result.node_count, result.diagnostic_count, result.region_count, result.has_errors, error)
+			unit_record(state, pending, result.node_count, result.diagnostic_count, result.region_count, result.has_errors, error, 0)
 		case .Foreign_Body:
 			result, error := parser.parse_foreign_body(snapshot, tokens, pending.range, workspace, state.result.has_errors, pending.foreign_scope, state.nodes, state.messages[state.message_count:])
-			unit_record(state, pending, result.node_count, result.diagnostic_count, result.region_count, result.has_errors, error)
+			root := result.body
+			if pending.foreign_scope == .Procedure {
+				root = 0
+				if state.parsed != nil && error == .None && result.node_count >= 0 && result.node_count <= len(state.nodes) && result.diagnostic_count == 0 && unit_direct_foreign_body(state.nodes[:result.node_count], result.body) {root = result.body}
+			}
+			unit_record(state, pending, result.node_count, result.diagnostic_count, result.region_count, result.has_errors, error, root)
 		case .Attribute_Group:
 			result, error := parser.parse_attribute_group(snapshot, tokens, pending.range, workspace, state.result.has_errors, state.nodes, state.messages[state.message_count:])
-			unit_record(state, pending, result.node_count, result.diagnostic_count, result.region_count, result.has_errors, error)
+			unit_record(state, pending, result.node_count, result.diagnostic_count, result.region_count, result.has_errors, error, 0)
 		case .Asm_Body:
 			unit_record_asm_body(state, pending)
 		}
@@ -310,6 +316,29 @@ unit_process :: proc(state: ^Unit_State, snapshot: source.Snapshot, tokens: []pa
 	unit_sort_messages(state.messages[:state.message_count])
 	state.result.api_ok = state.api_ok
 	state.result.complete = state.api_ok && !state.stop && state.result.regions_opaque == 0
+}
+
+// Direct foreign declarations and their attribute wrappers share the same grammar
+// in both placement contexts.
+@(private="package", require_results)
+unit_direct_foreign_body :: proc(nodes: []syntax.Node, root: syntax.Node_ID) -> bool {
+	if root == 0 || int(root) > len(nodes) || nodes[int(root) - 1].kind != .Foreign_Declaration_Block {return false}
+	for node, i in nodes {
+		if node.parent != root {continue}
+		if node.kind == .Foreign_Value_Declaration || node.kind == .Empty_Statement {continue}
+		if node.kind != .Attributed_Declaration {return false}
+		lists, declarations := 0, 0
+		for child in nodes {
+			if child.parent != syntax.Node_ID(i + 1) {continue}
+			#partial switch child.kind {
+			case .Attribute_List: lists += 1
+			case .Foreign_Value_Declaration: declarations += 1
+			case: return false
+			}
+		}
+		if lists != 1 || declarations != 1 {return false}
+	}
+	return true
 }
 
 @(private="package")
@@ -345,7 +374,7 @@ unit_record_asm_body :: proc(state: ^Unit_State, pending: Unit_Pending) {
 // Records one discharge outcome, then collects nested obligations and
 // literal leaves from the artifact still owned by the scratch buffers.
 @(private="package")
-unit_record :: proc(state: ^Unit_State, pending: Unit_Pending, node_count, diagnostic_count, nested: int, has_errors: bool, error: parser.Expression_Error) {
+unit_record :: proc(state: ^Unit_State, pending: Unit_Pending, node_count, diagnostic_count, nested: int, has_errors: bool, error: parser.Expression_Error, root: syntax.Node_ID) {
 	outcome := Unit_Outcome{pending.entry, pending.range, node_count, diagnostic_count, nested, has_errors, error}
 	state.outcomes[state.outcome_count] = outcome
 	state.outcome_count += 1
@@ -361,6 +390,12 @@ unit_record :: proc(state: ^Unit_State, pending: Unit_Pending, node_count, diagn
 	}
 	state.result.diagnostics += diagnostic_count
 	state.message_count += diagnostic_count
+	if !has_errors && root != 0 && !parsed_unit_add(state.parsed, pending.entry, pending.range, root, diagnostic_count, state.nodes[:node_count], pending.foreign_scope) {
+		state.api_ok = false
+		state.stop = true
+		state.result.capacity_exceeded = true
+		return
+	}
 	// Regions nested under a procedure body check as procedure
 	// placement; anything else inherits the pending scope.
 	nested_scope := pending.foreign_scope
@@ -378,11 +413,14 @@ unit_record :: proc(state: ^Unit_State, pending: Unit_Pending, node_count, diagn
 // buffers: `nodes` and `messages` are reused scratch, `outcomes` records one
 // entry per discharged region, `stack` bounds nested obligations, and the
 // pools bound literal decoding. Exhausting any caller buffer fails the gate
-// without hiding collected findings. No allocation, no I/O, no semantic
-// decisions; import paths are skipped as package policy, not grammar.
+// without hiding collected findings. Retaining parsed regions allocates through
+// their owner; otherwise the call allocates nothing. Import paths are skipped
+// as package policy. No I/O or semantic decisions occur here.
 @(require_results)
-discharge_unit :: proc(snapshot: source.Snapshot, tokens: []parser.Input_Token, raw: []lexer.Token, outline_nodes: []syntax.Node, outline: parser.Outline_Result, upstream_has_errors: bool, workspace: parser.Expression_Workspace, nodes: []syntax.Node, messages: []diagnostic.Message, outcomes: []Unit_Outcome, stack: []Unit_Pending, digit_pool: []u8, text_pool: []u8) -> Unit_Result {
-	state := Unit_State{nodes = nodes, messages = messages, outcomes = outcomes, stack = stack, digit_pool = digit_pool, text_pool = text_pool}
+discharge_unit :: proc(snapshot: source.Snapshot, tokens: []parser.Input_Token, raw: []lexer.Token, outline_nodes: []syntax.Node, outline: parser.Outline_Result, upstream_has_errors: bool, workspace: parser.Expression_Workspace, nodes: []syntax.Node, messages: []diagnostic.Message, outcomes: []Unit_Outcome, stack: []Unit_Pending, digit_pool: []u8, text_pool: []u8, parsed: Parsed_Unit = nil) -> Unit_Result {
+	if parsed != nil && !parsed_unit_begin(parsed, snapshot, tokens) {return {api_ok = false}}
+	state := Unit_State{nodes = nodes, messages = messages, outcomes = outcomes, stack = stack, digit_pool = digit_pool, text_pool = text_pool, parsed = parsed}
 	unit_process(&state, snapshot, tokens, raw, outline_nodes, outline, upstream_has_errors, workspace)
+	if parsed != nil {(^Parsed_Unit_Data)(parsed).ready = state.result.api_ok && state.result.complete && !state.result.has_errors}
 	return state.result
 }

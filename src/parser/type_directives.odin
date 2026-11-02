@@ -27,20 +27,12 @@ type_directive_kind :: proc "contextless" (name: string) -> Type_Directive_Kind 
 }
 
 @(private="package", require_results)
-type_directive_value :: proc "contextless" (data: ^Expression_Data, node: int) -> int {
-	hash := data.nodes[node - 1].first
-	if hash == 0 {return 0}
-	name := data.nodes[hash - 1].next
-	return data.nodes[name - 1].next if name != 0 else 0
-}
-
-@(private="package", require_results)
 type_directive_shape :: proc "contextless" (data: ^Expression_Data, value: int) -> syntax.Kind {
 	current := value
 	for current != 0 {
 		kind := data.nodes[current - 1].node.kind
 		if kind == .Parenthesized_Expression {current = data.nodes[current - 1].first} else if kind == .Type_Directive {
-			current = type_directive_value(data, current)
+			current = directive_value(data, current)
 		} else {return kind}
 	}
 	return .Invalid

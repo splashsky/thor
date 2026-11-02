@@ -61,7 +61,7 @@ partial_expression_target :: proc "contextless" (data: ^Expression_Data, node: i
 	for current != 0 {
 		#partial switch data.nodes[current - 1].node.kind {
 		case .Parenthesized_Expression: current = data.nodes[current - 1].first
-		case .Partial_Expression, .Checking_Expression: current = checking_value(data, current)
+		case .Partial_Expression, .Checking_Expression: current = directive_value(data, current)
 		case: return current
 		}
 	}
@@ -97,23 +97,30 @@ expression_control_directive_phase :: proc(data: ^Expression_Data, frame: ^Expre
 	if statement {
 		target := statement_policy_target(data, value)
 		valid := false
-		message := "The '#partial' directive needs a value or type switch."
+		message := "Syntax Error: #partial can only be applied to a switch statement"
 		help := "Write '#partial switch' followed by the switch header and cases."
 		if d.kind == .Reverse {
-			message = "The '#reverse' directive needs a 'for in' iteration loop."
+			message = "Syntax Error: #reverse can only be applied to a 'for in' statement"
 			help = "Write '#reverse for' followed by the iteration bindings, 'in', and collection."
 		}
 		if target != 0 {
 			node := data.nodes[target - 1].node
 			valid = node.kind == .Range_For_Statement if d.kind == .Reverse else node.kind == .Switch_Statement || node.kind == .Type_Switch_Statement
 			if d.kind == .Partial && node.kind == .Empty_Statement {
-				message = "The '#partial' directive cannot apply to an empty statement."
-				if data.tokens[int(node.tokens.start)].synthetic {message = "The '#partial' directive cannot be followed by a newline."}
+				point = int(data.nodes[d.name - 1].node.tokens.start)
+				message = "Syntax Error: #partial cannot be applied to an empty statement ';'"
+				if data.tokens[int(node.tokens.start)].synthetic {message = "Syntax Error: #partial cannot be followed by a newline"}
 			}
 		}
-		if !valid {expression_message(data, "PAR125", message, help, point)}
+		if !valid {
+			expression_message(data, "PAR125", message, help, point)
+			data.messages[data.result.diagnostic_count - 1].primary.end = data.messages[data.result.diagnostic_count - 1].primary.start
+		}
 		if valid && control_directive_repeated(data, value, d.kind, snapshot) {
-			expression_message(data, "PAR126", "This control directive has already been applied to the same construct.", "Remove the repeated directive.", point)
+			repeated := "Syntax Error: #partial already applied to a switch statement"
+			if d.kind == .Reverse {repeated = "Syntax Error: #reverse already applied to a 'for in' statement"}
+			expression_message(data, "PAR126", repeated, "Remove the repeated directive.", point)
+			data.messages[data.result.diagnostic_count - 1].primary.end = data.messages[data.result.diagnostic_count - 1].primary.start
 		}
 		children := [?]int{d.hash, d.name, value}
 		expression_finish(data, expression_node(data, .Control_Directive_Statement, frame.start, data.position, children[:]))

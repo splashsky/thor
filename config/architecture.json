@@ -29,8 +29,13 @@
     "literal": ["core:unicode/utf8"],
     "syntax": ["core:mem"],
     "parser": ["core:mem"],
-    "platform": ["core:io", "core:os"],
-    "semantic": ["core:mem", "core:math/big"]
+    "platform": ["core:io", "core:mem", "core:os", "core:sys/windows"],
+    "semantic": ["core:mem", "core:math/big"],
+    "machine": ["core:mem"],
+    "object": ["core:mem"],
+    "ir": ["core:mem"],
+    "codegen": ["core:mem"],
+    "lower": ["core:mem", "core:strconv"]
   },
   "test_imports": {
     "thor": ["core:testing"],
@@ -42,6 +47,12 @@
     "parser": ["core:testing"],
     "driver": ["core:os", "core:testing"],
     "platform": ["core:os", "core:testing"],
-    "semantic": ["core:mem", "core:testing"]
+    "semantic": ["core:mem", "core:testing"],
+    "machine": ["core:mem", "core:testing"],
+    "object": ["core:mem", "core:testing"],
+    "ir": ["core:mem", "core:testing"],
+    "codegen": ["core:mem", "core:testing"],
+    "lower": ["core:testing"],
+    "linker": ["core:testing"]
   }
 }

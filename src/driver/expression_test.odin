@@ -177,6 +177,31 @@ procedure_body_regions_prevent_signature_success_from_authorizing_compilation ::
 }
 
 @(test)
+procedure_expression_parts_keep_body_and_marker_distinct :: proc(t: ^testing.T) {
+	cases := [?]struct {text: string, valid, bodyless: bool}{
+		{"proc() {}", true, false},
+		{"proc(x: int) -> int {return x}", true, false},
+		{"proc() ---", true, true},
+		{"proc(x: int) #bounds_check ---", true, true},
+		{"proc()", false, false},
+		{"(proc() {})", false, false},
+	}
+	for item in cases {
+		p: Expression_Pipeline
+		if !expression_pipeline(t, item.text, &p) {destroy_expression_pipeline(&p); continue}
+		state := Check_State{text = item.text}
+		proc_type, body, bodyless, ok := body_proc_parts(&state, p.nodes[:p.result.node_count], p.result.expression)
+		testing.expect_value(t, ok, item.valid)
+		if ok {
+			testing.expect(t, proc_type != 0)
+			testing.expect_value(t, bodyless, item.bodyless)
+			testing.expect_value(t, body == 0, item.bodyless)
+		}
+		destroy_expression_pipeline(&p)
+	}
+}
+
+@(test)
 body_grammar_consumes_a_procedure_region_into_a_distinct_owned_tree :: proc(t: ^testing.T) {
 	p: Expression_Pipeline
 	defer destroy_expression_pipeline(&p)

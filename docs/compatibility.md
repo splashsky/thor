@@ -37,6 +37,10 @@ package into an isolated workspace once, then compiles the same immutable source
 with both tools into separate output directories. Runtime programs run from the
 same source directory with the same stdin, arguments, and environment. Inputs
 are deterministic, single-process, and do not access external state.
+An optional `source_directory` sets the copied package directory's single safe
+name, allowing path-encoding cases; it defaults to `source` and cannot collide
+with the reference or candidate output directories. Both compilers receive the
+same path, and the usual source-path diagnostic normalization applies.
 
 The reference must satisfy independently authored expectations. A matching
 candidate cannot excuse a broken reference fixture. Both compilers' statuses,
@@ -48,7 +52,12 @@ Different diagnostic styles fail comparison visibly.
 
 For focused frontend investigation, `--single-file` explicitly selects the
 configured file-check protocol instead of the package protocol. It requires
-one or more `--case` IDs, and each selected case must be check-only with exactly
+one or more explicit `--case` IDs or a `--case-list` UTF-8 file containing one
+ID per line. A case list can be combined with `--case`; duplicate IDs collapse,
+and the manifest order determines execution order. Empty, malformed, or unknown
+IDs fail before compilation. Case-list reports retain the exact file bytes,
+their SHA-256, and the complete selected IDs, including if execution later fails.
+Each selected case must be check-only with exactly
 one top-level source file; invalid selections fail rather than being skipped.
 Each compiler receives that same file, with its own configured file-mode
 arguments and the case's flags. The working directory and source digest still
@@ -69,6 +78,9 @@ not treated as rejection. A successful build without an executable is a failure.
 `self-test` intentionally uses the same tool twice and labels reports accordingly.
 
 Each run has a unique artifact directory with JSON process records and a report.
+Each completed case writes its own result immediately; the summary report is
+written at the start and when the run finishes or fails. Inspect the case records
+for progress during a run or after an interruption.
 Records include raw byte streams, statuses, duration, cwd, complete argv, input
 digest, compiler binary SHA-256, measured version, platform, machine, and
 environment digest. The full inherited environment is not stored because it can

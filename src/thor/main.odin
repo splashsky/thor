@@ -8,7 +8,14 @@ import "../platform"
 // `run` only wires injected capabilities: arguments, the file
 // system, the standard streams, and the exit code.
 main :: proc() {
-	os.exit(run(os.args))
+	arguments, error := platform.current_process_arguments(context.allocator)
+	if error != .None {
+		os.write_string(os.stderr, "Cannot read command-line arguments.\n")
+		os.exit(EXIT_FAILURE)
+	}
+	code := run(arguments)
+	platform.destroy_process_arguments(&arguments, context.allocator)
+	os.exit(code)
 }
 
 // Runs one command invocation to an exit code. The version

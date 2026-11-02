@@ -1,5 +1,8 @@
 # Driver–semantic bridge proposal
 
+Historical proposal: its starting-state and sequencing claims are not current.
+See `progress.md` and `frontend-todos.md` for the active status and plan.
+
 ## Goal
 
 Make `thor` compile end to end: source text in, checked

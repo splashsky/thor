@@ -15,6 +15,21 @@ fork_artifact :: proc(original: Artifact, allocator: mem.Allocator) -> (Artifact
 	defer if !succeeded { destroy_artifact(&fork) }
 	copy, copy_error := artifact_data(fork)
 	if copy_error != .None { return nil, copy_error }
+	if len(source.constant_returns) > 0 {
+		items, allocation_error := make([dynamic]Constant_Return, 0, len(source.constant_returns), allocator)
+		copy.constant_returns = items
+		if allocation_error != nil || cap(items) < len(source.constant_returns) {return nil, .Allocation_Failed}
+	}
+	if len(source.call_returns) > 0 {
+		items, allocation_error := make([dynamic]Call_Return, 0, len(source.call_returns), allocator)
+		copy.call_returns = items
+		if allocation_error != nil || cap(items) < len(source.call_returns) {return nil, .Allocation_Failed}
+	}
+	if len(source.empty_procedures) > 0 {
+		items, allocation_error := make([dynamic]Empty_Procedure, 0, len(source.empty_procedures), allocator)
+		copy.empty_procedures = items
+		if allocation_error != nil || cap(items) < len(source.empty_procedures) {return nil, .Allocation_Failed}
+	}
 	if !fork_table(&copy.scopes, source.scopes[:]) ||
 	   !fork_table(&copy.symbols, source.symbols[:]) ||
 	   !fork_table(&copy.types, source.types[:]) ||
@@ -30,6 +45,9 @@ fork_artifact :: proc(original: Artifact, allocator: mem.Allocator) -> (Artifact
 	   !fork_table(&copy.defaults, source.defaults[:]) ||
 	   !fork_table(&copy.group_members, source.group_members[:]) ||
 	   !fork_table(&copy.proc_signatures, source.proc_signatures[:]) ||
+	   !fork_table(&copy.constant_returns, source.constant_returns[:]) ||
+	   !fork_table(&copy.call_returns, source.call_returns[:]) ||
+	   !fork_table(&copy.empty_procedures, source.empty_procedures[:]) ||
 	   !fork_table(&copy.pool, source.pool[:]) {
 		return nil, .Allocation_Failed
 	}

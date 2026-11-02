@@ -8,9 +8,10 @@ reuses `diagnostic` message data.
 
 ## Responsibilities
 
-- Parse `os.args` into a command (`check` with a source path,
+- Read owned process arguments through `platform`, then parse them into a command (`check` with a source path,
   or bare `version`), plus flags for `check`. Anything else is
-  a usage error.
+  a usage error. Windows arguments are decoded from the UTF-16 command line
+  before parsing, and are released before process exit.
 - Read source through the injected `platform` `File_System` only.
   Directory discovery uses the driver and its explicitly injected
   source suffix. No other file or process access.
@@ -18,7 +19,9 @@ reuses `diagnostic` message data.
 - Run the driver front path (snapshot, scan, normalize,
   outline, discharge, declaration checking) over the file bytes.
   Declaration checking runs only on complete units with no
-  errors and appends source-ordered findings.
+  errors and appends source-ordered findings. The command owns the parsed-unit
+  artifact through checking, allowing discharged expression, type and body regions
+  to be reused before it is destroyed.
 - Resolve the tool host's operating-system and architecture
   words for the check description (documented compatibility
   default mirroring the reference's host-default target).
@@ -38,6 +41,9 @@ reuses `diagnostic` message data.
   no probed reference stream carries it. Clean runs emit
   zero bytes. Shape parity is structural; message wording
   and span conventions converge slice by slice.
+  Primary messages split at line feeds, trim trailing space, tab, carriage
+  return and NUL, and stop at an empty line, matching the reference's
+  structured output. An empty line also suppresses later labels and notes.
 - `-file` selects file input explicitly; it can occur before or after
   the JSON flag. The file-check path also accepts an explicit file
   without that flag. Directory input checks one unqualified regular
@@ -47,11 +53,13 @@ tokens. For the assertion forms, the entry is the only file declaration and
 every hash belongs to its body. One proven body contains only direct empty `#assert` calls, single named boolean
 literal calls, or calls with `nil` or a boolean, integer, float, rune, string,
 or raw-string literal followed by an optional direct string or raw-string
-literal, and no hashes elsewhere. When the first operand is non-boolean, the
+literal, optionally parenthesized up to 64 times, including multiline literals with ASCII text and line-feed, carriage-return
+or tab whitespace, and no hashes elsewhere. When the first operand is non-boolean, the
 ignored second operand may also be an identifier, integer, or rune. Literal
-spellings contain only printable ASCII without backslashes.
-Call spans contain no non-ASCII bytes or line breaks; empty, named, and
-non-boolean calls contain only printable ASCII. Non-boolean literal condition
+spellings contain only printable ASCII without backslashes except for that
+multiline-message whitespace. Call spans contain no non-ASCII bytes or line
+breaks outside a multiline message; empty, named, and non-boolean calls
+otherwise contain only printable ASCII. Non-boolean literal condition
 spellings are at most 1024 bytes, and float conditions contain no exponent marker.
 The same body proof also accepts `==` or `!=` between single decimal digits,
 with exactly one space on each side of the operator and the same optional
@@ -63,7 +71,9 @@ that name, in either order. The name is at most 1024 bytes, cannot be `_`,
 A separate ASCII-only form accepts an empty entry and one empty procedure
 literal with a single named parameter of at most 64 bytes using one of `#no_alias`,
 `#by_ptr`, `#no_capture`, or `#any_int`, over a driver-proven builtin,
-`^int`, `[^]int`, `[]int`, single-digit `[N]int`, or `proc()` type. Up to 16 additional independent pointer-type
+`^int`, `[^]int`, `[]int`, single-digit `[N]int`, or `proc()` type. The four
+prefixes also permit `[dynamic]T`, `[dynamic]^T`, and `[dynamic][dynamic]T`
+for the driver's proven builtin element names. Up to 16 additional independent pointer-type
 definitions are accepted under the driver's constrained proof and may be named
 as parameter types. Its separate self-name proof admits a restricted procedure
 name directly or under the documented pointer, slice, and array forms. Name, declaration, and spelling restrictions are
@@ -74,9 +84,13 @@ own declaration name.
 For the empty procedure literal, the named parameter may instead infer its type
 from a single decimal digit or direct unshadowed boolean literal, or use direct unshadowed `nil` with `#no_alias`,
 `#by_ptr`, or `#any_int`; other defaults remain outside this proof.
-A failed proof, missing build
-  suffix, multiple files, or a skipped semantic declaration fails as a
-  tool failure rather than authorizing success.
+A failed semantic proof may still publish grammar diagnostics when the driver
+proves conservative single-file source selection and discharge completes with
+renderable source errors and no literal-decoding errors. Otherwise a failed proof, missing build suffix, or multiple files
+fails as a tool failure. This grammar-only path never authorizes success.
+Skipped semantic declarations never authorize success. When checking has already
+reported a source error, those findings are retained and rendered with an
+incomplete result; otherwise a skipped declaration is a tool failure.
 
 ## Contract
 

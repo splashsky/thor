@@ -14,6 +14,11 @@ import "core:mem"
 // The void-call-as-value rule belongs with expression checking and
 // stays open.
 
+@(private="package", require_results)
+condition_is_boolean :: proc(artifact: Artifact, side: Side) -> bool {
+	return side.class == .Bool || side.class == .Untyped_Bool || (side.type != 0 && is_boolean_goal(artifact, side.type))
+}
+
 // Checks an `if` condition: any boolean value, constant or not.
 @(require_results)
 check_if :: proc(artifact: Artifact, condition: Operand, span: source.Span, description: target.Description, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (diagnostics: int, error: Error) {
@@ -22,7 +27,7 @@ check_if :: proc(artifact: Artifact, condition: Operand, span: source.Span, desc
 	if side_error != .None {
 		return state.diagnostics, side_error
 	}
-	if side.class != .Bool && side.class != .Untyped_Bool {
+	if !condition_is_boolean(artifact, side) {
 		emit_nonboolean_if(&state, span)
 	}
 	return drained(&state)
@@ -41,7 +46,7 @@ check_when_taken :: proc(artifact: Artifact, condition: Operand, description: ta
 	if side.constant == 0 {
 		return .Unknown, .None
 	}
-	if side.class != .Bool && side.class != .Untyped_Bool {
+	if !condition_is_boolean(artifact, side) {
 		return .Unknown, .None
 	}
 	if side.has_text && side.text == "true" {
@@ -64,7 +69,7 @@ check_when :: proc(artifact: Artifact, condition: Operand, span: source.Span, de
 	if side_error != .None {
 		return state.diagnostics, side_error
 	}
-	if side.class != .Bool && side.class != .Untyped_Bool {
+	if !condition_is_boolean(artifact, side) {
 		emit_nonboolean_when(&state, span)
 		return drained(&state)
 	}
@@ -802,7 +807,7 @@ check_for_cond :: proc(artifact: Artifact, condition: Operand, span: source.Span
 	if side_error != .None {
 		return state.diagnostics, side_error
 	}
-	if side.class != .Bool && side.class != .Untyped_Bool {
+	if !condition_is_boolean(artifact, side) {
 		emit_nonboolean_for(&state, span)
 	}
 	return drained(&state)

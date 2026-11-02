@@ -47,7 +47,7 @@ call_policy_call_target :: proc "contextless" (data: ^Expression_Data, node: int
 		case .Parenthesized_Expression:
 			current = data.nodes[current - 1].first
 		case .Call_Policy_Expression, .Checking_Expression, .Partial_Expression:
-			current = checking_value(data, current)
+			current = directive_value(data, current)
 		case .Binary_Expression, .Or_Else_Expression, .Range_Expression,
 		     .Or_Return_Expression, .Or_Branch_Expression, .Dereference_Expression,
 		     .Selector_Expression, .Index_Expression, .Slice_Expression,
@@ -81,7 +81,7 @@ call_policy_inner_policies :: proc(data: ^Expression_Data, node: int, snapshot: 
 		kind := data.nodes[current - 1].node.kind
 		if kind == .Call_Policy_Statement || kind == .Call_Policy_Expression {
 			seen += {call_policy_wrapper_kind(data, current, snapshot)}
-			current = checking_value(data, current)
+			current = directive_value(data, current)
 			continue
 		}
 		if kind == .Parenthesized_Expression {
@@ -93,7 +93,7 @@ call_policy_inner_policies :: proc(data: ^Expression_Data, node: int, snapshot: 
 			continue
 		}
 		if kind == .Checking_Expression || kind == .Partial_Expression {
-			current = checking_value(data, current)
+			current = directive_value(data, current)
 			continue
 		}
 		if kind == .Binary_Expression || kind == .Or_Else_Expression || kind == .Range_Expression ||
@@ -151,7 +151,7 @@ expression_call_policy_phase :: proc(data: ^Expression_Data, frame: ^Expression_
 		for target != 0 {
 			node_kind := data.nodes[target - 1].node.kind
 			if node_kind == .Call_Policy_Statement {
-				target = checking_value(data, target)
+				target = directive_value(data, target)
 				continue
 			}
 			if node_kind == .Labeled_Statement || node_kind == .Attributed_Declaration {

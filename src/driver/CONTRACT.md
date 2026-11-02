@@ -26,6 +26,194 @@ Procedure body reparsing likewise continues past discharged warnings, so subsequ
 statements remain checked; parser API failures fail the check rather than silently
 skipping the body.
 
+`create_parsed_unit` creates an opaque owner using the supplied allocator, or
+returns nil and false on invalid allocator or allocation failure.
+`destroy_parsed_unit` frees its retained nodes and zeros the handle; nil is safe.
+Pass a fresh owner to `discharge_unit` to retain clean expression, type and body
+regions and file-scope foreign bodies by entry and complete token range. A
+warning-free procedure-scope foreign body containing only direct declarations,
+attributes attached directly to such declarations, and empty statements is also
+retained with its placement context: those items have the same parse in both
+contexts. Checking borrows that body rather than reparsing it, while conditionals,
+other statements and warning-bearing procedure bodies use the existing fallback. Context is part of
+foreign-body lookup, so a procedure parse is never returned as a file-scope one.
+The procedure-body reuse requires a live workspace with enough token capacity
+and preserves the checker's selection-buffer limit. The owner is usable by `check_unit`
+only after a complete discharge without errors. It borrows the same snapshot and
+normalized token array until the check finishes; their identity, backing address,
+contents, and lifetime must not change. `check_unit` rejects mismatched or
+incomplete owners as bad input. Its internal queries borrow retained nodes only
+for the check call; missing regions use the ordinary parser path. Ownership is
+exclusive during discharge and destruction; cancellation is between calls.
+Retention allocation failure fails discharge closed without discarding findings.
+Foreign-body selection borrows retained nodes only while the parsed-unit owner
+is alive and consumes the same bounded selection slot as the reparsing path;
+its 64-diagnostic scratch limit remains in effect.
+Retained diagnostic counts preserve the type and conditional-selection checks'
+separate policies for warning-bearing parses.
+For a file-scope or eligible procedure-scope foreign variable or signature, a warning-free
+retained body can also supply its type subtree. Checking borrows that subtree directly using its
+original node IDs; the retained owner keeps it immutable during the check.
+Reuse requires a live workspace with enough token capacity and preserves the
+standalone node-buffer limit; otherwise the ordinary parse or capacity failure
+applies. Opaque roots and warning-bearing bodies do not use this path. The borrowed
+subtree lives only through the check. Standalone
+fallback nodes remain scratch-owned and are invalidated by the next parse.
+Procedure signature checking temporarily activates the tree that owns its node
+IDs, including for default evaluation, and restores the prior active tree on
+every exit; this applies to retained and standalone signatures alike.
+File declarations, nested bodies, literal checking and generic instantiation
+share one procedure-expression shape scan. It identifies the signature and
+either a body region or the foreign-only marker without checking their semantics;
+the nodes remain borrowed from their owning tree for the call.
+Deferred-call recognition and declaration diagnostic spans share the same
+parenthesis unwrapping. Malformed or oversized wrapper shapes retain the
+caller's original fallback span and do not become calls.
+For a non-generic signature, the existing type-convention walk runs once for
+each parameter before parameter type resolution. An unresolved earlier parameter
+therefore cannot prevent independent pure array-bound findings in later
+parameters. Result-type checking retains its existing scope and order.
+Parameter types resolve in a signature scope populated in declaration order:
+each parameter group is bound after its own type is resolved, and the same
+scope is retained in the procedure type. Earlier parameter values shadow outer
+types for later groups, but cannot shadow the type in their own group. A local
+parameter value is not deferred as an unresolved outer type. Failed parameter
+types retain their ordinary invalid-type stubs for later checking.
+When a procedure-local foreign variable's type has a reported name error, the
+walker declares its name as an invalid-type stub. Later uses remain poisoned
+instead of producing spurious undeclared-name findings; independently invalid
+sibling declarations are still checked. Unreported or deferred types do not
+use this recovery.
+The same recovery applies to procedure-local foreign variables and signatures
+whose type checking reports a zero divisor in a pure array bound. Sibling
+declarations remain checked; the stub does not establish a valid type.
+Attributes on a procedure-local foreign variable use the local-variable policy,
+with foreign-specific `static` and `thread_local` rules. Rejected attribute
+entries retain their complete written value span, while declaration-level
+findings use the foreign declaration span. Attribute errors do not suppress
+independent type findings or prevent subsequent declarations from being checked.
+For a procedure-local typed foreign declaration with at most 64 names and at least
+one nonblank name,
+the shared type resolves before any name is bound. Each nonblank name is then
+declared in source order using that type, or as an invalid-type stub after a
+reported type error; the type finding is reported once. Duplicate names remain
+available for ordinary scope validation, and attributes are checked once for the
+declaration. Deferred or unreported types do not create stubs.
+An unattributed file-scope typed foreign group with at most 64 names and at
+least one nonblank name registers every nonblank name in declaration order.
+The first name owns the shared type check; later names wait for its conclusion
+and receive the same type identity, or an invalid-type stub after a reported
+name or zero-divisor error. Forward type dependencies still defer. Name
+collisions use ordinary package scope validation; attributes and initialized
+foreign groups retain their separate checking paths.
+
+A body value that cannot be evaluated and produces no conclusive finding marks
+the body incomplete. Its containing declaration is skipped rather than reported
+as checked. Deferred values remain eligible for retry; reported source errors
+remain independently available to the caller.
+
+Pure integer or rune literal expressions, including nested arithmetic and
+parentheses, check constant `%%` through semantic floored modulo. A zero divisor
+retains its operand span and the modulo-specific diagnostic; error propagation
+uses the existing zero-divisor path. Typed, runtime, named, and otherwise
+unproven operands do not use this path and cannot establish a successful check.
+
+`check_unit` may transfer its sealed semantic artifact through an optional,
+initially nil `artifact_out`. A transfer requires the matching completed parsed
+unit, a clean outline, no skipped declarations, no checker errors, and no error
+diagnostics. Otherwise the output stays nil; invalid output ownership or a missing
+parsed unit returns `Bad_Input`. On transfer `Check_Result.package_scope` is the
+artifact-scoped package handle and the caller destroys the artifact. Without a
+transfer it is zero. Findings remain in caller-owned buffers; this option does
+not alter their order, severity, or contents. The artifact owns its symbols,
+types, constants, and recorded bodies independently of the snapshot and parser.
+Foreign-library aliases retain checker-owned symbol identities and
+prevent artifact transfer, since the artifact does not carry their dependencies.
+It is not proof of executable completeness, resolved imports, runtime startup,
+whole-program checking, or root policy.
+
+When that output is requested, a file-scope non-generic procedure with exactly
+one direct return statement can record its checked integer constant return.
+Only integer or rune literals, parentheses, and pure unary/binary combinations
+of those literals qualify. The ordinary return checker must have accepted the expression,
+the result type must be an integer, and the complete body walk must be clean.
+Calls, names, additional statements, unresolved types, reported errors, and
+unhandled bodies cannot supply such a record. The record carries artifact-scoped
+procedure/type/constant handles and the expression's source span, not syntax
+storage or a declaration of entry/export status. Failure to allocate aborts
+the requested handoff. This record alone cannot justify dropping other checks,
+initializers, roots, or effects.
+
+The same opt-in handoff can record a file-scope procedure whose complete body is
+one checked return of a direct no-argument call to a distinct procedure in the
+same package scope. Parentheses around the call are transparent. The callee
+must resolve to the checked procedure symbol, have no parameters, and return the
+same integer type as the caller. The callee must be a directly declared
+procedure literal or foreign signature, not a procedure alias whose underlying
+dependency has not been recorded. Calls through variables, overload groups,
+arguments or defaults, recursive self-calls, extra statements and unchecked or
+errored bodies do not supply this record. The caller and callee handles form an
+explicit dependency with conservative call effects; no root, linkage spelling,
+initialization or whole-program completeness is inferred. The handoff does not
+alter checking diagnostics or completion, and allocation failure aborts it.
+
+The same checked handoff may record a file-scope zero-result procedure whose
+complete body is one checked direct no-argument call to a distinct zero-result
+procedure in the same package. The callee must be a directly declared
+procedure or foreign signature, not an alias, variable or overload group.
+Arguments, defaults, extra statements, deferred calls and unproven bodies retain
+the ordinary path. Its explicit dependency conservatively retains the call's
+effects and traps; it establishes no root, startup or package completeness.
+
+When that handoff is requested, a file-scope non-generic zero-result procedure
+whose entire checked body contains no statements may record an empty-procedure
+handle and its body span. The body walk must be complete and clean; nested,
+generic, nonempty, deferred and erroneous bodies cannot supply the record.
+The record does not establish calling convention, roots, initialization,
+runtime startup or whole-program completeness. Failure to allocate aborts the
+requested handoff without changing ordinary checking.
+
+`emit_reachable_fragments` composes checked i32 constant-return and direct-call,
+void direct-call and empty void-procedure records from a nonempty ordered list of explicit
+entry/export roots, walking call edges until a leaf, an explicitly external
+binding, or an already visited symbol. Each emitted procedure must satisfy its
+lowering contract, including the C convention and zero-parameter requirements.
+It emits each reached definition once in first-visit order; every explicit root retains its
+requested reason even when first reached from another root. Other definitions carry `Dependency`, with their first
+retaining caller recorded in `Fragment_Object.retained_by`. External callees are
+left as object fixups, not emitted definitions. A cycle terminates without
+dropping its call edges. Unreachable bindings are not emitted.
+Root IDs must refer to non-external bindings, and each record carries an entry or
+export reason. The same symbol may occur once for each reason; the emitted
+artifact then carries `Entry_Export` and remains a single definition. Repeating
+the same reason for the same symbol is invalid.
+
+The caller supplies immutable, unique nonempty linker names and artifact-scoped
+procedure handles, including every reached definition and external callee. It
+must establish correct symbol-to-linker-name mappings and which bindings are
+truly external, as well as all package checking, initialization, other roots,
+reflection and runtime obligations. This function emits only the selected
+fragment graph, not a complete program or a build command. Unhandled reachable
+bodies fail closed. Inputs are borrowed for the call; the output slice must be
+initially empty, not alias inputs, and have one slot per reached definition.
+Successful object artifacts belong to the caller, which must destroy them.
+Their bytes and retained names are independent of the semantic artifact; the
+returned `symbol` and `retained_by` IDs are scoped to that artifact and may be
+resolved only while it remains alive. External bindings must be supplied by the
+eventual link rather than being treated as emitted definitions.
+Failure clears and releases every produced output and returns count zero;
+buffer exhaustion, allocation failure, invalid input, unsupported forms and
+stage failures remain distinct. Cancellation is between calls. Graph order and
+output bytes are deterministic for the same inputs; no I/O occurs here.
+
+Contextual implicit selectors use the declared enum type, or the unique enum
+variant of a union that defines the member. They retain the selected operand and
+constant for the ordinary declaration, assignment, argument, and return checks.
+Unknown enum members use the semantic selector diagnostics and suggestions;
+unresolved or ambiguous union selectors do not authorize semantic success.
+The source spelling and scratch are borrowed for the check; findings copy into
+the caller-owned diagnostic pools.
+
 Basic directive operands preserve hash/name provenance separately from ordinary
 call arguments, nested procedure-body regions, and literal findings. Signature
 defaults and consumed bodies remain distinct immutable artifacts; decoded path/
@@ -41,61 +229,27 @@ A bare `#assert` in an evaluated value position reports that it must be called,
 with the hash token as the primary span. The checker copies the finding into
 caller-owned diagnostic storage, poisons the value, and latches capacity errors.
 
-In a named, non-generic zero-parameter, zero-result default-convention body,
-an empty `#assert()` reports `SEM038`; a call with one or two named arguments
-reports the builtin-field `SEM013` without evaluating those arguments. These
-forms require a printable-ASCII call spelling, report at the whole call, and
-poison the resulting value. Direct statements after an exit still check;
-inactive `when` branches do not. Findings use caller-owned pools, with buffer
-and artifact failures propagated by the normal checking path.
+In procedure bodies, an empty `#assert()` reports `SEM038`; named-only calls
+report the builtin-field `SEM013` without evaluating their arguments. Positional
+calls with more than two arguments report their arity and evaluate the first
+operand for independent findings, without evaluating later operands. The call
+is poisoned after a finding. Ordinary bodies, called generic bodies and direct
+statements after an exit retain their respective checking rules; inactive
+`when` branches and uncalled generic bodies do not evaluate the call. Findings
+use caller-owned pools, with buffer and artifact failures propagated normally.
 
-In that same body context, a direct non-boolean literal resolved by the
-ordinary operand evaluator, or `nil` outside the direct local boolean proof,
-with a printable-ASCII call spelling
-reports `SEM038` at the whole call and poisons its value. Its first operand uses ordinary literal checking;
-when it is invalid as a boolean, a second positional operand is not evaluated.
-Mixed named and positional arguments retain their independent call-form rules.
-Direct assertion statements after an exit still check; inactive `when` branches
-do not. Findings use caller-owned pools, with buffer and artifact failures
-propagated by the normal checking path.
-
-Binary assertion conditions with printable-ASCII call spellings evaluate through
-the ordinary expression checker.
-An unknown or non-boolean result reports the written condition as not a
-constant boolean without evaluating a second positional operand; true and false
-constant booleans use the existing assertion verdict and direct-message rules.
-
-A positional `#assert(true)` or `#assert(false)` with unshadowed boolean names,
-optionally followed by a
-direct printable-ASCII string or raw-string literal, evaluated in a named,
-non-generic zero-parameter, zero-result default-convention procedure body
-returns the untyped boolean constant. The message literal decodes through the
-ordinary literal checker. A false call reports `SEM038` at its whole span with
-the written message in parentheses, when supplied, and the enclosing
-procedure's `proc()` note. A direct literal
-assertion statement after an exit still checks. Nested signature defaults use
-the enclosing body context; inactive `when` branches do not check. The body
-walker borrows the procedure name for the walk, and findings copy into the
-caller pools; exhaustion or artifact failure aborts checking.
-
-When either boolean name resolves to a visible declaration, a positional
-`#assert` with printable-ASCII call spelling first evaluates that binding. A
-constant boolean supplies the assertion verdict and its result is an untyped
-boolean; a direct message spelling is at most 1024 bytes. Non-constant or
-non-boolean values report `SEM038` at the call without
-evaluating a second positional operand; a type additionally reports that it is
-not an expression at the operand span. Deferred names defer the enclosing walk.
-Mixed named forms and non-literal message expressions retain their call rules.
-
-A positional `#assert(name)` in that same body context also checks when
-`name` resolves to the direct body's unique, unannotated, unattributed,
-single-name constant initialized by an unshadowed boolean literal. Its name
-may be `nil`. Its name and call spelling must contain only printable ASCII, and the name and optional
-direct message spelling are each at most 1024 bytes. It returns an untyped
-boolean, and a false value reports the written name and optional message with
-the same call span and procedure note. Forward uses and direct statements
-after an exit use the same local proof; other scopes, values, and message
-forms retain their own checking obligations.
+For one or two positional arguments in a named, non-generic, zero-parameter,
+zero-result default-convention body, `#assert` evaluates its condition through
+the ordinary expression checker. A nonconstant or nonboolean condition reports
+at the call while retaining independent operand findings, and does not evaluate
+the message. A direct string literal is accepted as the optional message; other
+message expressions report that they are not constant strings. Parentheses around
+a string literal are transparent for validity; a successful assertion diagnostic
+retains their trivia-free spelling, while invalid grouped message expressions report
+their innermost spelling. A false condition
+reports the assertion and enclosing-procedure note. Forward and shadowed names
+use ordinary lookup; inactive `when` branches are not evaluated. Unhandled forms
+remain incomplete rather than proving semantic success.
 
 Checking wrappers retain ordered policy names, attachment context, applicability/
 duplicate/conflict findings, and nested grammar obligations. Procedure suffix
@@ -269,6 +423,10 @@ signature names report once and stub to type 0 so the procedure
 still records and its body still checks; declared-but-untyped
 dependencies defer for retry. A resolved value used as a signature type reports
 the value-used-as-type finding rather than being treated as an absent name.
+During body signature checking, earlier parameters are visible to later type
+expressions. If a type name resolves to one of those values, the ordinary
+value-used-as-type finding is reported; a parameter is not visible in its own
+type or in an earlier parameter type. Composite types use the same lookup.
 For a file-scope procedure-type declaration, the first absent or non-type
 signature name reports at its type-use span, as does the first such name in
 each independently resolvable parameter. A named dependency still awaiting
@@ -513,8 +671,8 @@ unchecked path. Builtin type names answer in value position
 like declared type names, so builtin-headed composites
 proceed to the scalar shapes. Unresolvable field types still
 evaluate but skip conversion. A `#simd` wrapper resolves to its
-array/slice operand (the parser already enforces array/slice
-syntax there), so vector literals check with array rules;
+array operand; a slice operand remains unresolved rather than being
+mistaken for a valid SIMD type. Vector literals check with array rules;
 simd-specific indexing and literal-arity rules stay with their
 owning box. Bare literals elaborate against
 the enclosing goal in declarations, assignments, returns, and
@@ -734,9 +892,83 @@ File-scope foreign regions keep their opaque outline shape for discharge;
 checking consumes them separately by header scan without patching the outline.
 Named blocks match their library name against the file's foreign imports
 (order-independent); missing libraries report the ordinary undeclared shape
-at the name, and names held only by plain imports report the
-cannot-be-used-as-a-library shape there. Anonymous and blank blocks skip
-matching. Taken declarations check like ordinary ones: signature-only
+at the name, and ordinary resolved values, types, and plain imports report the
+cannot-be-used-as-a-library shape there. A procedure-local binding shadows a
+file-level library import. Anonymous and blank blocks skip matching. Library
+name findings do not suppress independent checking of the block's declarations
+or cause later uses of those declarations to appear undeclared. File-scope block
+headers are checked as fixpoint obligations after direct declarations and the
+available selection attempts, so later foreign declarations can supply their names. Their
+borrowed names and spans live only through the check; header obligations do not
+increase declaration or checked-declaration counts. Procedure-local headers keep
+their lexical walk scope. Direct foreign imports register during the declaration
+scan before any block is matched. An evaluated identifier or unresolved type name
+that denotes a foreign import reports its library-use error unless a local binding
+shadows it; the operand is poisoned so enclosing checks do not invent a value.
+An unannotated file-scope constant binding to a library or another such alias
+records its symbol as a library alias without evaluating it as a value.
+Parentheses are transparent; alias chains defer until their target is known. A
+later value or unresolved type use reports at the written alias name, while a
+foreign block can use the alias as its library. Alias bookkeeping is owned by one
+check call and is not an output or a reachability proof.
+An attributed unannotated file-scope procedure or library alias reports the
+constant-alias attribute error at the last written attribute group, then
+retains the alias for later checking. For this shape only, `private` entries
+still validate and require a direct string literal when given a value; other
+attribute entries do not add findings or evaluate their values. Literal
+constants and type aliases keep their ordinary attribute policy. Once attribute
+checking completes, a resolved alias binds through its previously resolved
+symbol instead of reparsing its value; unresolved procedure types retain the
+ordinary parse and retry path. The borrowed syntax does not outlive the check.
+The same attribute rule applies to eligible unannotated local procedure and
+library aliases, with an additional non-file `private` finding at the local
+declaration. Local library alias hoisting includes attributed declarations,
+so forward library aliases and foreign headers keep their lexical bindings.
+An unannotated single-name local constant initialized by a resolved procedure
+name binds the same procedure type, so later aliases and calls use ordinary
+procedure checking. The existing constant-hoisting fixpoint resolves direct
+forward chains when their ultimate procedure type is available, so earlier
+calls receive the same checking. This records neither an executable dependency
+nor an emission root; cycles and unresolved chains retain the ordinary path.
+For a single-name unannotated local constant whose non-generic procedure literal
+has a resolved signature, the existing nested-body walk still checks that body.
+The resulting local binding retains procedure identity and its signature for
+aliases and calls, including when independent body findings were reported. The
+constant-hoisting fixpoint resolves eligible signatures before statement checks;
+the declaration reuses that type rather than checking the signature again.
+Unresolved signatures keep the declaration's ordinary checking path.
+This does not establish a dependency or permit emission from that binding.
+An unattributed single-name unannotated local constant whose procedure
+expression has the `---` marker reports the declaration-level body requirement
+at the name point. Polymorphic signatures use the polymorphic wording; an
+unknown calling convention reports at the convention point instead. Resolved
+non-generic signatures are eligible for the existing constant-hoisting fixpoint,
+so earlier and later calls and direct aliases receive independent call checking.
+An unknown convention is left to declaration checking without speculative
+signature diagnostics; generic and attributed declarations retain their own paths.
+In ordinary value positions the same marker reports the literal's signature,
+or the tag-specific finding when suffix tags are present; non-generic signature
+checking still reports independent findings. Constant declarations and foreign
+procedure signatures retain their separate policies.
+For a procedure body with at most 64 direct statements, unannotated,
+unattributed single-name constant aliases use the same library binding.
+Direct-body constants are hoisted before their alias chains are resolved. A
+hoisted symbol is reused only by the declaration with the same source span and
+scope; nested shadows and distinct redeclarations retain their own symbols.
+Ordinary nested blocks use the same direct-constant hoist in their lexical scope;
+selected `when` blocks use the enclosing scope after selection. Deferred blocks
+keep their statement-order lookup. Inactive branches are not hoisted or checked.
+Value- and type-switch case bodies use the same hoist in each case's own scope,
+after any type-switch binding is installed. Cases inside deferred blocks retain
+statement-order lookup; declarations never leak into sibling cases.
+Constant lookup skips typed
+same-scope runtime variables, but not outer variables. A pending file constant
+defers this path only when its direct-name chain can be followed to a known
+library; cycles and other expressions keep ordinary checking. Retained syntax is
+used when available, and standalone parsing keeps its existing failure policy.
+Duplicate named imports report at each repeated name with
+the first as a label after import paths settle; a single-form invalid-path
+syntax error suppresses those duplicate findings. Taken declarations check like ordinary ones: signature-only
 procedures resolve their procedure type with no body walk (signatures check
 even when unused), variables declare by type with no value, calls and other
 non-declaration statements stay unchecked, and nested `when` selections
@@ -773,6 +1005,12 @@ multiline ones). Nested selections recurse with pending-name
 registration for later uses; deferred dependencies retry the walk.
 Foreign regions nested under procedure bodies discharge as procedure
 placement so direct items skip file-placement findings.
+File-level foreign signatures reuse their retained type subtree when eligible;
+otherwise they and procedure-body foreign variables and signatures use the
+same standalone type-parse path. It borrows the snapshot,
+tokens, workspace and scratch nodes for the call, rejects parser errors and
+any findings, and returns scratch nodes only until the next parse. Its fixed
+eight-message buffer and existing failure behavior are unchanged.
 
 The foreign-body entry consumes an exact header body range into a separate owned
 artifact. The driver supplies enclosing file/procedure placement explicitly and
@@ -1011,6 +1249,14 @@ imports, crosses directories, or allocates, so cleanup is caller buffer
 reuse and I/O failures stay distinguishable from source and configuration
 failures.
 
+`single_file_grammar_source_proven` borrows one `Package_File` and configured
+source suffix for the call. It verifies authentic normalized tokens and the
+same conservative filename and excluded-token facts as the package proof below,
+without requiring a valid outline or proving an entry or semantic completeness.
+It allocates and retains nothing; invalid inputs answer false, deterministically.
+Callers may use this result only for source selection, not to authorize checking
+success or assume complete diagnostics.
+
 `single_file_package_proven` borrows one `Package_File` with an authentic
 parser outline and a configured
 source suffix for the call. It proves only a narrow set of source facts:
@@ -1021,12 +1267,14 @@ files retain their previous path. For the assertion forms below, the entry must
 be the only file declaration and every hash must belong to its body. One proven
 form has only direct `#assert()` calls, single named boolean-literal calls,
 or calls with `nil`, a boolean, integer, float, rune, string, or raw-string
-literal as their first operand and an optional direct printable-ASCII string or
-raw-string literal as their second. When the first operand is non-boolean,
+literal as their first operand and an optional direct string or raw-string
+literal as their second, including multiline literals whose contents contain
+only printable ASCII, line feeds, carriage returns and tabs. When the first operand is non-boolean,
 the ignored second operand may also be an identifier, integer, or rune. Literal
-spellings contain no backslash and only printable ASCII. Call spans contain no
-non-ASCII bytes or line breaks; empty, named, and non-boolean calls additionally
-contain only printable ASCII. Non-boolean literal conditions have at most 1024
+spellings contain no backslash and only printable ASCII except for those
+multiline-message whitespace bytes. Call spans contain no non-ASCII bytes or
+line breaks outside a multiline message; empty, named, and non-boolean calls
+otherwise contain only printable ASCII. Non-boolean literal conditions have at most 1024
 bytes of spelling, and float conditions contain no exponent marker.
 It also admits a binary `==` or `!=` between single decimal digits separated
 from the operator by exactly one space, with the same direct-message restriction.
@@ -1060,7 +1308,11 @@ with an empty body and one named parameter. The parameter name is at most 64 byt
 and exactly one `#no_alias`, `#by_ptr`, `#no_capture`, or `#any_int` prefix;
 its type is one of `int`, `i32`, `bool`, `b32`, `f32`, `string`, `rawptr`,
 `uintptr`, `cstring`, `any`, `typeid`, `^int`, `[^]int`, `[]int`,
-`[N]int` with a single decimal digit `N`, or `proc()`. The procedure name is at most
+`[N]int` with a single decimal digit `N`, or `proc()`.
+The same four prefixes accept `[dynamic]T`, `[dynamic]^T`, and
+`[dynamic][dynamic]T` when `T` is one of the listed identifier-spelled builtin
+types. Other dynamic element forms remain unproven.
+The procedure name is at most
 64 bytes; either name may match the other but neither may be `_`, `true`, `false`, `nil`,
 `context`, or a listed builtin type, and the procedure spelling contains only
 printable ASCII. Up to 16 further single-name constant type definitions may use
@@ -1132,8 +1384,8 @@ Each parse appends after prior findings. A parser API failure stops discharge,
 keeps the successfully published prefix, and leaves `api_ok` false;
 insufficient parser buffers or workspace additionally set `capacity_exceeded`.
 Semantic input requires a complete unit with no errors. No stage but
-the driver performs this composition; no allocation, I/O, semantic lookup,
-or target policy is involved.
+the driver performs this composition; without a `Parsed_Unit` owner it allocates
+nothing. It performs no I/O, semantic lookup, or target policy decisions.
 
 Instruction bodies discharge through a dedicated `Asm_Body` entry that
 retains the region without validating mnemonics, operands, or encodings.
@@ -1295,7 +1547,14 @@ first-appearance order, the single result type (0 for void;
 multi-result keeps the unchecked path), the procedure type, and one
 `$N` length dependency per dependent slot with a `[0]` placeholder
 pattern, all allocated from
-the caller allocator and freed with the unit. Calls resolving to a
+the caller allocator and freed with the unit. The signature-resolution scope
+binds each ordinary parameter group after resolving its type, so later
+parameter and result types observe earlier values. Polymorphic names and
+array-length dependencies retain their separate resolution paths; the stored
+procedure parameter scope owns its independently recorded call parameters.
+Repeated polymorphic declaration findings use a zero-width primary span at
+the repeated identifier and label the first declaration's identifier.
+Calls resolving to a
 recorded generic materialize `$N` lengths to their bound goals
 first, reporting constness at the argument and domain failures at
 the declaring length, then evaluate their arguments in order and
@@ -1303,12 +1562,12 @@ answer the instantiated result through the semantic poly call
 checker, so arity and conversion findings surface at the call span.
 The record also retains the enclosing scope, walked
 instantiation hashes, and reported body spans. Each successful
-call with evaluated arguments re-parses the declaration value
-into declaration scratch and walks the body inline once per
+call with evaluated arguments obtains the parsed declaration value
+and walks the body inline once per
 unique instantiation: slot patterns substitute with the call's
 inferred types over the length-materialized parameters, type
 variables bind to their inferred types, and findings drain at
-the instantiation site. Reparse failures remain latched and fail the
+the instantiation site. Parser failures remain latched and fail the
 enclosing call. Reported spans suppress repeat findings
 at already-reported spans across instantiations, first wording
 wins; recursion and call retries never re-walk, and a bounded
@@ -1450,8 +1709,9 @@ For fixed-array lengths containing only decimal literals of at most nine
 digits, grouping, unary `+` or `-`, and binary `+`, `-`, `*`, `/`, or `%`, the type walk
 evaluates the bounded expression through the semantic constant checker. Successful counts
 within semantic array limits are cached by source span for that check run and
-used to construct the array type. Division and remainder require a divisor
-proven nonzero by the same constant checker. Expression depth is limited to
+used to construct the array type. Division and remainder by zero retain the
+ordinary constant-checker findings rather than producing a count. Repeated
+visits do not repeat an already reported bound failure. Expression depth is limited to
 eight; other shapes, invalid counts, and deferred values retain their existing handling.
 The cache borrows no evaluation scratch or syntax storage, and allocation
 failures report as capacity failures.

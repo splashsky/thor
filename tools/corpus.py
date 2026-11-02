@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import base64
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from functools import partial
@@ -30,7 +31,7 @@ def load_cases(path: Path, suffix: str) -> list[dict]:
         raise ToolError("The corpus must contain at least one case.")
     for case in cases:
         required = {"id", "category", "path", "mode", "compile_exit", "flags"}
-        optional = {"diagnostic_contains", "diagnostic_position", "diagnostic_severity", "runtime"}
+        optional = {"diagnostic_contains", "diagnostic_position", "diagnostic_severity", "runtime", "source_directory"}
         if not isinstance(case, dict) or not required <= case.keys() or case.keys() - required - optional:
             raise ToolError("Every corpus case needs explicit identity, category, path, mode, exit, and flags.")
         name = case["id"]
@@ -45,6 +46,10 @@ def load_cases(path: Path, suffix: str) -> list[dict]:
             raise ToolError(f"Case '{name}' flags must be explicit option strings.")
         if not isinstance(case["path"], str):
             raise ToolError(f"Case '{name}' needs a relative package path.")
+        source_directory = case.get("source_directory", "source")
+        reserved = {"reference", "candidate", "con", "prn", "aux", "nul"} | {f"{prefix}{number}" for prefix in ("com", "lpt") for number in range(1, 10)}
+        if not isinstance(source_directory, str) or not source_directory or source_directory.casefold() in reserved or not all(ch.isalnum() or ch in "_-" for ch in source_directory):
+            raise ToolError(f"Case '{name}' source_directory must be a single safe directory name.")
         package = (path.parent / case["path"]).resolve()
         if not package.is_relative_to(path.parent.resolve()) or not package.is_dir():
             raise ToolError(f"Case '{name}' package must be a directory within the corpus.")
@@ -216,7 +221,7 @@ def evaluate_case(case: dict, *, directory: Path, manifest_path: Path, reference
                   candidate: Path | None, candidate_protocol: dict, config: dict,
                   env: dict[str, str], single_file: bool) -> dict:
     case_dir = directory / case["id"]
-    source = case_dir / "source"
+    source = case_dir / case.get("source_directory", "source")
     shutil.copytree(manifest_path.parent / case["path"], source)
     original_digest = tree_digest(source)
     record = {"id": case["id"], "category": case["category"], "input_sha256": original_digest}
@@ -240,6 +245,20 @@ def evaluate_case(case: dict, *, directory: Path, manifest_path: Path, reference
     return record
 
 
+def read_case_list(path: Path) -> tuple[list[str], bytes]:
+    data = path.read_bytes()
+    try:
+        text = data.decode("utf-8").replace("\r\n", "\n")
+    except UnicodeDecodeError as error:
+        raise ToolError("The case list must be UTF-8 text.") from error
+    if text.endswith("\n"):
+        text = text[:-1]
+    names = text.split("\n")
+    if any(not re.fullmatch(r"[a-z][a-z0-9_]*", name) for name in names):
+        raise ToolError("The case list must contain one valid case ID per line and no empty lines.")
+    return names, data
+
+
 def run(args: argparse.Namespace) -> int:
     config = load_config()
     manifest_path = ROOT / "tests/corpus/manifest.json"
@@ -248,10 +267,15 @@ def run(args: argparse.Namespace) -> int:
     jobs = getattr(args, "jobs", 1)
     if type(jobs) is not int or jobs < 1:
         raise ToolError("The number of corpus jobs must be a positive integer.")
-    if single_file and not args.case:
-        raise ToolError("Single-file comparison requires explicitly selected --case IDs.")
-    if args.case:
-        selected = set(args.case)
+    requested = list(args.case or [])
+    case_list_data = None
+    if case_list := getattr(args, "case_list", None):
+        names, case_list_data = read_case_list(case_list)
+        requested.extend(names)
+    if single_file and not requested:
+        raise ToolError("Single-file comparison requires explicitly selected case IDs.")
+    if requested:
+        selected = set(requested)
         unknown = selected - {c["id"] for c in cases}
         if unknown:
             raise ToolError(f"Unknown corpus cases: {', '.join(sorted(unknown))}.")
@@ -285,6 +309,10 @@ def run(args: argparse.Namespace) -> int:
         "environment_sha256": hashlib.sha256(repr(sorted(env.items())).encode("utf-8")).hexdigest(),
         "jobs": jobs, "cases": [], "passed": False,
     }
+    if case_list_data is not None:
+        report["case_list_sha256"] = hashlib.sha256(case_list_data).hexdigest()
+        report["case_list_base64"] = base64.b64encode(case_list_data).decode("ascii")
+        report["selected_cases"] = [case["id"] for case in cases]
     report_path = directory / "report.json"
     # Write an initial report so metadata/process failures still leave a useful location.
     write_json(report_path, report)
@@ -302,7 +330,6 @@ def run(args: argparse.Namespace) -> int:
             for record in records:
                 failures = record["failures"]
                 report["cases"].append({"id": record["id"], "passed": record["passed"], "failures": failures})
-                write_json(report_path, report)
                 print(f"{'PASS' if not failures else 'FAIL'} {record['id']}", flush=True)
                 for message in failures:
                     print(f"  {message}", flush=True)
@@ -326,6 +353,7 @@ def main() -> int:
     parser.add_argument("--reference", help="Reference compiler executable path or PATH name")
     parser.add_argument("--candidate", help="Candidate compiler executable path or PATH name")
     parser.add_argument("--case", action="append", help="Run a case ID; repeat to select several")
+    parser.add_argument("--case-list", type=Path, help="Read explicit case IDs from a UTF-8 file, one per line")
     parser.add_argument("--jobs", type=int, default=1, help="Number of independent cases to run concurrently (default: 1)")
     parser.add_argument("--single-file", action="store_true", help="Compare explicitly selected check cases as single source files")
     try:

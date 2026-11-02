@@ -13,6 +13,9 @@ of each affected component before changing compiler code.
 
 Never trade correctness for speed or tracing convenience. Never infer complete
 compatibility from the corpus or from a reference-versus-reference run.
+Prefer general semantic rules over special cases. Remove duplicate passes and
+ceremony when their ownership and observable behavior can be preserved; do not
+add abstractions, exhaustive planning, or tests that repeat the same obligation.
 
 ## Strict seams
 

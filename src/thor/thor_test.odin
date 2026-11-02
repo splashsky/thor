@@ -180,6 +180,23 @@ json_string_escapes_delimiters_and_controls :: proc(t: ^testing.T) {
 }
 
 @(test)
+json_primary_messages_follow_reference_line_splitting :: proc(t: ^testing.T) {
+	cases := [?]struct {text, encoded: string, stopped: bool}{
+		{"first\nsecond", "\"first\",\n\t\t\t\t\"second\"", false},
+		{"first\n\nthird", "\"first\"", true},
+		{"first \t\r\nsecond\x00", "\"first\",\n\t\t\t\t\"second\"", false},
+		{"first\n", "\"first\"", true},
+	}
+	for item in cases {
+		buffer := Json_Buffer{allocator = context.allocator}
+		stopped := json_primary_lines(&buffer, item.text)
+		testing.expect_value(t, stopped, item.stopped)
+		testing.expect_value(t, string(buffer.data[:buffer.length]), item.encoded)
+		if buffer.data != nil {delete(buffer.data, context.allocator)}
+	}
+}
+
+@(test)
 body_findings_survive_discharge :: proc(t: ^testing.T) {
 	bundle := check_text("main.odin", "package main\nmain :: proc() {\nx := ;\n}\n", context.allocator)
 	defer check_free(&bundle)

@@ -51,6 +51,7 @@ Check_Result :: struct {
 	skipped:      int,
 	diagnostics:  int,
 	error:        Check_Error,
+	package_scope: semantic.Scope_ID,
 }
 
 // Per-call wire buffers. One declaration or validation call composes at
@@ -105,6 +106,8 @@ Check_Decl :: struct {
 	// reference wording and concludes.
 	foreign_kind: Foreign_Kind,
 	foreign_body: source.Span,
+	// One-based declaration index for the owner of a shared foreign type.
+	foreign_group: int,
 }
 
 // Proves that no other identifier token spells this declaration's name.
@@ -257,6 +260,7 @@ Address_Mark :: enum {
 @(private="package")
 Check_State :: struct {
 	artifact:    semantic.Artifact,
+	retain_semantics: bool,
 	scope:       semantic.Scope_ID,
 	snapshot:    source.Snapshot,
 	text:        string,
@@ -265,6 +269,7 @@ Check_State :: struct {
 	outline:     []syntax.Node,
 	node_count:  int,
 	workspace:   parser.Expression_Workspace,
+	parsed:      Parsed_Unit,
 	description: target.Description,
 	allocator:   mem.Allocator,
 	nodes:       []syntax.Node,
@@ -284,6 +289,7 @@ Check_State :: struct {
 	symbols:     []semantic.Symbol_ID,
 	done:        []bool,
 	map_key_settling: bool,
+	foreign_headers_ready: bool,
 	generics:    []Generic_Sig,
 	groups:      []Group_Sig,
 	// Effective `#bounds_check` policy for index, slice, and
@@ -312,6 +318,9 @@ Check_State :: struct {
 	// Saved and restored around nested walks.
 	generic_record: ^Generic_Sig,
 	const_values: map[semantic.Symbol_ID]semantic.Operand,
+	// Checked library aliases are checker-owned until a semantic handoff
+	// can preserve their dependencies.
+	foreign_library_aliases: [dynamic]semantic.Symbol_ID,
 	// Declared names `&` must reject: procedure parameters and
 	// loop iteration variables by symbol, so shadowing locals
 	// stay addressable. Nil until the first mark.
@@ -596,7 +605,7 @@ check_record_const :: proc(state: ^Check_State, symbol: semantic.Symbol_ID, type
 // Answers the named procedure when a value root is a bare identifier
 // resolving to one in scope.
 @(private="package", require_results)
-check_proc_symbol :: proc(state: ^Check_State, root: syntax.Node_ID) -> (symbol: semantic.Symbol_ID, ok: bool) {
+check_proc_symbol :: proc(state: ^Check_State, root: syntax.Node_ID, local_constant := false) -> (symbol: semantic.Symbol_ID, ok: bool) {
 	node, node_ok := check_at(state.active, root)
 	if !node_ok || node.kind != .Identifier_Expression {
 		return 0, false
@@ -608,6 +617,15 @@ check_proc_symbol :: proc(state: ^Check_State, root: syntax.Node_ID) -> (symbol:
 	found, lookup_error := semantic.lookup_name(state.artifact, state.scope, name)
 	if lookup_error != .None || found == 0 {
 		return 0, false
+	}
+	if local_constant {
+		saved_const := state.const_eval
+		state.const_eval = true
+		skipped, _, skip_ok := check_skip_block_var(state, found, name)
+		state.const_eval = saved_const
+		if !skip_ok {state.error = .Artifact_Failure; return 0, false}
+		found = skipped
+		if found == 0 {return 0, false}
 	}
 	kind, kind_error := semantic.symbol_kind(state.artifact, found)
 	if kind_error != .None {
@@ -684,10 +702,6 @@ check_binary_op :: proc(text: string) -> (semantic.Binary_Op, bool) {
 		return .Quo, true
 	case "%":
 		return .Rem, true
-	// `%%` (floored modulo) has no operator-vocabulary counterpart,
-	// so it stays unsupported rather than borrowing remainder.
-	case "%%":
-		return .Invalid, false
 	case "&":
 		return .Bit_And, true
 	case "|":
@@ -1097,6 +1111,14 @@ check_ident :: proc(state: ^Check_State, node: syntax.Node, spelling: string) ->
 			return {ok = false}
 		}
 		found, use_scope = skipped, skip_scope
+	}
+	if lookup_error != .None && lookup_error != .Unresolved {
+		state.error = .Artifact_Failure
+		return {ok = false}
+	}
+	if check_foreign_library_use(state, use_scope, text, node.span, found) {
+		if state.error != .None {return {ok = false}}
+		return Check_Value{spelling = spelling, name = text, poisoned = true, ok = true}
 	}
 	if lookup_error == .Unresolved || (lookup_error == .None && found == 0) {
 		// Names that conditional selection may still declare
@@ -1624,8 +1646,10 @@ check_apply_binary :: proc(state: ^Check_State, node: syntax.Node, id: syntax.No
 		return {ok = false}
 	}
 	op, op_mapped := check_binary_op(op_text)
+	constant_modulo := op_text == "%%"
 	if !op_mapped {
-		return {ok = false}
+		if !constant_modulo || !body_pure_integer_expression(state, state.active, sides[0], 0) || !body_pure_integer_expression(state, state.active, sides[1], 0) {return {ok = false}}
+		op = .Rem
 	}
 	// A bare composite on the right elaborates against the left
 	// side's typed value (`x == {1, 2, 3}` checks the literal
@@ -1737,7 +1761,17 @@ check_apply_binary :: proc(state: ^Check_State, node: syntax.Node, id: syntax.No
 			}
 		}
 	}
-	result, check_diagnostics, check_error := semantic.check_binary_wide(state.artifact, op, lhs.operand, rhs.operand, state.bool_type, operator.span, node.span, left_node.span, right_span, lhs.spelling, right_spelling, state.description, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	result: semantic.Operand
+	check_diagnostics: int
+	check_error: semantic.Error
+	if constant_modulo {
+		handled: bool
+		result, handled, check_diagnostics, check_error = semantic.check_constant_modulo(state.artifact, lhs.operand, rhs.operand, right_span, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		if !handled && check_error == .None {return {ok = false}}
+		if check_error != .None && check_error != .Exhausted {state.error = .Artifact_Failure; return {ok = false}}
+	} else {
+		result, check_diagnostics, check_error = semantic.check_binary_wide(state.artifact, op, lhs.operand, rhs.operand, state.bool_type, operator.span, node.span, left_node.span, right_span, lhs.spelling, right_spelling, state.description, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	}
 	if check_error == .Exhausted {
 		state.error = .Capacity
 		return {ok = false}
@@ -2825,7 +2859,15 @@ check_apply_unary :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Nod
 	if side.poisoned {
 		return Check_Value{spelling = spelling, poisoned = true, ok = true}
 	}
-	result, check_diagnostics, check_error := semantic.check_unary(state.artifact, op, side.operand, node.span, side.spelling, state.description, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+	unary_span := node.span
+	if op_text == "!" && state.default_zero_span.file == 0 && state.array_extra_site.file == 0 && check_unary_point_context(state.active, node) {
+		if side_node, side_ok := check_at(state.active, sides[0]); side_ok && side_node.kind == .Literal_Expression && int(side_node.tokens.start) < len(state.tokens) {
+			#partial switch state.tokens[int(side_node.tokens.start)].kind {
+			case .Integer, .Rune: unary_span.end = unary_span.start
+			}
+		}
+	}
+	result, check_diagnostics, check_error := semantic.check_unary(state.artifact, op, side.operand, unary_span, side.spelling, state.description, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
 	if check_error == .Exhausted {
 		state.error = .Capacity
 		return {ok = false}
@@ -2845,6 +2887,23 @@ check_apply_unary :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Nod
 		folded = check_folded(state, result.constant)
 	}
 	return Check_Value{operand = result, spelling = spelling, folded = folded, ok = true}
+}
+
+// Finds nested expression contexts that require their own diagnostic recovery.
+@(private="package")
+check_unary_point_context :: proc(nodes: []syntax.Node, node: syntax.Node) -> bool {
+	parent := node.parent
+	for _ in 0..<64 {
+		if parent == 0 {return true}
+		ancestor, ok := check_at(nodes, parent)
+		if !ok {return false}
+		#partial switch ancestor.kind {
+		case .Unary_Expression, .Binary_Expression, .Parenthesized_Expression, .Call_Expression, .Composite_Expression:
+			return false
+		}
+		parent = ancestor.parent
+	}
+	return false
 }
 
 // Composes one addressability diagnostic line from fixed text and
@@ -3189,6 +3248,23 @@ check_eval :: proc(state: ^Check_State, id: syntax.Node_ID, scratch: mem.Allocat
 		return {ok = false}
 	}
 	#partial switch node.kind {
+	case .Procedure_Expression:
+		if state.const_eval {return {ok = false}}
+		proc_type, _, bodyless, _ := body_proc_parts(state, state.active, id)
+		if !bodyless {return {ok = false}}
+		before := state.msg_used
+		if !check_proc_convention(state, state.active, proc_type, true) {return {ok = false}}
+		if state.msg_used == before {
+			span, tags, span_ok := body_bodyless_literal_span(state, state.active, proc_type)
+			message := "A procedure literal must have a body"
+			if tags {message = "A procedure literal cannot have tags"}
+			if !span_ok || !check_report(state, span, TAG_SEM, message) {return {ok = false}}
+			if !resolve_has_poly(state.active, proc_type, 0) {
+				_, _ = check_proc_type(state, "", state.scope, state.active, proc_type, "", scratch)
+				if state.error != .None {return {ok = false}}
+			}
+		}
+		return {spelling = spelling, poisoned = true, ok = true}
 	case .Basic_Directive:
 		kids: [2]syntax.Node_ID
 		if check_children(state.active, id, kids[:]) != 2 {return {ok = false}}
@@ -3328,6 +3404,14 @@ Check_Step :: enum {
 // been published by discharge; only errors or API failures abort this pass.
 @(private="package")
 check_clean_parse :: proc(state: ^Check_State, range: syntax.Token_Range) -> (root: syntax.Node_ID, ok: bool) {
+	if region, found := parsed_unit_region(state.parsed, .Expression, range); found {
+		if len(region.nodes) > len(state.nodes) {
+			state.error = .Artifact_Failure
+			return 0, false
+		}
+		state.active = region.nodes
+		return region.root, true
+	}
 	parsed, parse_error := parser.parse_expression(state.snapshot, state.tokens, range, state.workspace, false, false, state.nodes, state.messages[state.msg_used:])
 	if parse_error != .None || parsed.has_errors {
 		state.error = .Artifact_Failure
@@ -3381,6 +3465,7 @@ check_defer_name :: proc(state: ^Check_State, self: string, name: string) -> boo
 	if lookup_error != .None || found == 0 {
 		return false
 	}
+	if check_foreign_library_alias(state, found) {return false}
 	symbol_type, type_error := semantic.symbol_type(state.artifact, found)
 	return type_error == .None && symbol_type == 0
 }
@@ -4507,6 +4592,23 @@ check_invalid_proctype_default :: proc(state: ^Check_State, parameters: []Sig_Pa
 @(private="package")
 check_one :: proc(state: ^Check_State, index: int) -> Check_Step {
 	decl := state.decls[index]
+	if decl.foreign_group != 0 && decl.foreign_group - 1 != index {
+		owner := decl.foreign_group - 1
+		if owner < 0 || owner >= len(state.decls) || !state.done[owner] {return .Deferred}
+		type_id, type_error := semantic.symbol_type(state.artifact, state.symbols[owner])
+		if type_error != .None {state.error = .Artifact_Failure; return .Skipped}
+		if type_id == 0 {
+			if state.stubbed != nil {
+				if _, marked := state.stubbed[state.symbols[owner]]; marked {
+					if !check_mark_stubbed(state, state.symbols[index]) {return .Skipped}
+					return .Checked
+				}
+			}
+			return .Skipped
+		}
+		if semantic.artifact_assign_symbol_type(state.artifact, state.symbols[index], type_id) != .None {state.error = .Artifact_Failure; return .Skipped}
+		return .Checked
+	}
 	// Declaration-local scratch grows with the checked expression.
 	scratch_arena: mem.Dynamic_Arena
 	mem.dynamic_arena_init(&scratch_arena, state.allocator, state.allocator)
@@ -4521,6 +4623,30 @@ check_one :: proc(state: ^Check_State, index: int) -> Check_Step {
 		handled, status := check_foreign_one(state, index, scratch)
 		_ = handled
 		return status
+	}
+	attributed_alias := false
+	attributed_library := false
+	attributed_proc: semantic.Symbol_ID
+	if decl.foreign_kind == .None && decl.form == .Constant && !decl.has_type && decl.has_value && decl.attr_wrapper != 0 {
+		saved_active := state.active
+		root, parsed := check_clean_parse(state, decl.value_range)
+		if !parsed {return .Skipped}
+		library := check_foreign_library_alias_target(state, state.scope, state.active, root)
+		procedure, is_procedure := check_proc_symbol(state, body_unwrap_value(state.active, root))
+		state.active = saved_active
+		if state.error != .None {return .Skipped}
+		if library || is_procedure {
+			span, span_ok := check_alias_attribute_span(state, state.outline, decl.attr_wrapper)
+			if span_ok {
+				attributed_alias = true
+				attributed_library, attributed_proc = library, procedure
+				already := false
+				for message in state.messages[:state.msg_used] {
+					if message.code == ATTR_SEM && message.primary == span && message.message == "Constant alias declarations cannot have attributes" {already = true; break}
+				}
+				if !already && !check_report(state, span, ATTR_SEM, "Constant alias declarations cannot have attributes") {return .Skipped}
+			}
+		}
 	}
 	// File attributes on non-procedure values validate now;
 	// procedures validate with their signature in generic_declare.
@@ -4560,7 +4686,7 @@ check_one :: proc(state: ^Check_State, index: int) -> Check_Step {
 				}
 				_ = attr_reported
 			} else {
-				flags, attr_reported, attr_wait := check_file_attr_policy(state, state.outline, decl.attr_wrapper, decl.decl_span, decl.value_span, false, decl.form == .Constant, scratch)
+				flags, attr_reported, attr_wait := check_file_attr_policy(state, state.outline, decl.attr_wrapper, decl.decl_span, decl.value_span, false, decl.form == .Constant, scratch, attributed_alias)
 				if state.error != .None {
 					return .Skipped
 				}
@@ -4577,27 +4703,66 @@ check_one :: proc(state: ^Check_State, index: int) -> Check_Step {
 			}
 		}
 	}
+	if attributed_alias {
+		if attributed_library {
+			if !check_record_foreign_library_alias(state, state.symbols[index]) {return .Skipped}
+			return .Checked
+		}
+	}
 	is_const := decl.form == .Constant
 	declared: semantic.Type_ID
 	declared_spelling := ""
 	if decl.has_type {
 		scratch: [8]diagnostic.Message
-		parsed, parse_error := parser.parse_type(state.snapshot, state.tokens, decl.type_range, state.workspace, false, state.nodes, scratch[:])
-		if parse_error != .None || parsed.has_errors || parsed.diagnostic_count > 0 || parsed.node_count > len(state.nodes) {
+		parsed: parser.Type_Result
+		parse_error: parser.Expression_Error
+		type_nodes: []syntax.Node
+		foreign_root: syntax.Node_ID
+		foreign_needed := 0
+		foreign_retained := false
+		if decl.foreign_kind == .Var {
+			capacity, valid := parser.expression_workspace_capacity(state.workspace)
+			if valid && decl.type_range.start <= decl.type_range.end && u64(decl.type_range.end - decl.type_range.start) <= u64(capacity) {
+				foreign_root, foreign_needed, foreign_retained = parsed_foreign_type(state.parsed, decl.attr_nodes, decl.node, decl.type_range, false)
+			}
+		}
+		if retained, found := parsed_unit_region(state.parsed, .Type, decl.type_range); found {
+			parsed = {node_count = len(retained.nodes), diagnostic_count = retained.diagnostics, type_node = retained.root}
+			type_nodes = retained.nodes
+		} else if foreign_retained {
+			parsed = {node_count = foreign_needed, type_node = foreign_root}
+			if foreign_needed <= len(state.nodes) {
+				if decl.type_range.start >= decl.type_range.end || u64(decl.type_range.end) >= u64(len(state.tokens)) {state.error = .Artifact_Failure; return .Skipped}
+				type_nodes = decl.attr_nodes
+			}
+		} else {
+			parsed, parse_error = parser.parse_type(state.snapshot, state.tokens, decl.type_range, state.workspace, false, state.nodes, scratch[:])
+			if parse_error == .None && parsed.node_count >= 0 && parsed.node_count <= len(state.nodes) {type_nodes = state.nodes[:parsed.node_count]}
+		}
+		if parse_error != .None || parsed.has_errors || parsed.diagnostic_count > 0 || parsed.node_count < 0 || parsed.node_count > len(state.nodes) {
 			state.error = .Artifact_Failure
 			return .Skipped
 		}
-		if check_pending_map_key(state, state.scope, state.nodes[:parsed.node_count], parsed.type_node, decl.name, decl_scratch, 0) { return .Deferred }
+		if check_pending_map_key(state, state.scope, type_nodes, parsed.type_node, decl.name, decl_scratch, 0) { return .Deferred }
+		before_type := state.msg_used
 		zero_array := false
 		if decl.form == .Zero || (check_decl_empty_composite(state, decl) && check_decl_name_unreferenced(state, decl)) {
-			zero_array = check_array_annotation_zero(state, state.nodes[:parsed.node_count], parsed.type_node, decl_scratch)
+			zero_array = check_array_annotation_zero(state, type_nodes, parsed.type_node, decl_scratch)
 		}
-		zero_divisor := check_pointer_annotation_zero(state, state.nodes[:parsed.node_count], parsed.type_node, decl_scratch)
+		zero_divisor := check_pointer_annotation_zero(state, type_nodes, parsed.type_node, decl_scratch)
 		if state.error != .None {return .Skipped}
-		check_type_conventions(state, state.nodes[:parsed.node_count], parsed.type_node)
-		resolved, resolve_error := resolve_type(state.artifact, state.scope, state.snapshot, state.nodes[:parsed.node_count], parsed.type_node, state.description, decl_scratch, &state.matrix_dims)
+		check_type_conventions(state, type_nodes, parsed.type_node)
+		resolved, resolve_error := resolve_type(state.artifact, state.scope, state.snapshot, type_nodes, parsed.type_node, state.description, decl_scratch, &state.matrix_dims)
 		if resolve_error == .Undeclared_Name {
-			if check_defer_name(state, decl.name, resolved.missing_name) {
+			group_self := false
+			if decl.foreign_group != 0 {
+				found, lookup_error := semantic.lookup_name(state.artifact, state.scope, resolved.missing_name)
+				if lookup_error != .None && lookup_error != .Unresolved {state.error = .Artifact_Failure; return .Skipped}
+				for member, member_index in state.decls {
+					if found != 0 && member.foreign_group == decl.foreign_group && state.symbols[member_index] == found {group_self = true; break}
+				}
+			}
+			if !group_self && check_defer_name(state, decl.name, resolved.missing_name) {
 				return .Deferred
 			}
 			// The implicit `context` name never resolves as a type:
@@ -4607,9 +4772,13 @@ check_one :: proc(state: ^Check_State, index: int) -> Check_Step {
 					state.error = .Capacity
 					return .Skipped
 				}
+			} else if group_self {
+				found, err := semantic.check_failed_type_name(resolved.missing_name, resolved.missing_span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+				if !check_reported(state, found, err) {return .Skipped}
 			} else if !check_proc_report_undeclared(state, state.scope, resolved.missing_name, resolved.missing_span) {
 				return .Skipped
 			}
+			if decl.foreign_group != 0 && !check_mark_stubbed(state, state.symbols[index]) {return .Skipped}
 			if decl.form != .Zero {
 				value_root, value_ok := check_clean_parse(state, decl.value_range)
 				if !value_ok { return .Skipped }
@@ -4684,6 +4853,10 @@ check_one :: proc(state: ^Check_State, index: int) -> Check_Step {
 			return .Checked
 		}
 		if resolve_error != .None || resolved.spec != 0 {
+			if decl.foreign_group != 0 && semantic.reported_zero_divisor(state.messages[before_type:state.msg_used]) {
+				if !check_mark_stubbed(state, state.symbols[index]) {return .Skipped}
+				return .Checked
+			}
 			if resolve_error == .Unsupported_Shape && zero_array && check_decl_name_unreferenced(state, decl) {return .Checked}
 			if resolve_error == .Unsupported_Shape && zero_divisor {
 				if decl.form == .Zero {return .Checked}
@@ -4705,7 +4878,7 @@ check_one :: proc(state: ^Check_State, index: int) -> Check_Step {
 			return .Skipped
 		}
 		declared = resolved.pattern
-		declared_spelling = check_alias_goal(state, state.scope, state.nodes[:parsed.node_count], parsed.type_node, resolved.pattern, resolved.spelling, decl_scratch)
+		declared_spelling = check_alias_goal(state, state.scope, type_nodes, parsed.type_node, resolved.pattern, resolved.spelling, decl_scratch)
 	}
 	names := [1]semantic.Declare_Name{{decl.name, decl.name_span}}
 	types: [1]semantic.Type_ID
@@ -4733,37 +4906,46 @@ check_one :: proc(state: ^Check_State, index: int) -> Check_Step {
 		}
 		return .Checked
 	}
-	root, parse_ok := check_clean_parse(state, decl.value_range)
-	if !parse_ok {
-		return .Skipped
+	root: syntax.Node_ID
+	proc_target := attributed_proc
+	if !attributed_alias {
+		parsed, parse_ok := check_clean_parse(state, decl.value_range)
+		if !parse_ok {return .Skipped}
+		root = parsed
+		if decl.form == .Constant && !decl.has_type && decl.attr_wrapper == 0 {
+			if check_foreign_library_alias_target(state, state.scope, state.active, root) {
+				if !check_record_foreign_library_alias(state, state.symbols[index]) {return .Skipped}
+				return .Checked
+			}
+			if state.error != .None {return .Skipped}
+		}
+		proc_target, _ = check_proc_symbol(state, body_unwrap_value(state.active, root))
 	}
-	if proc_target, proc_ok := check_proc_symbol(state, root); proc_ok && decl.form == .Constant {
+	if proc_target != 0 && decl.form == .Constant {
 		// Constant bindings of a bare procedure name record the
 		// procedure type directly: untyped ones, and typed ones
 		// whose goal matches, conclude as procedure bindings.
 		// Mismatched typed goals keep their form and check through
 		// the normal typed paths, which render the signature.
 		proc_type, type_error := semantic.symbol_type(state.artifact, proc_target)
-		if type_error != .None {
-			state.error = .Artifact_Failure
-			return .Skipped
-		}
+		if type_error != .None {state.error = .Artifact_Failure; return .Skipped}
 		matched := !decl.has_type
 		if decl.has_type && declared != 0 && proc_type != 0 {
 			equal, equal_error := semantic.types_equal(state.artifact, declared, proc_type)
 			matched = equal_error == .None && equal
 		}
 		if proc_type != 0 && matched {
-			if kind_error := semantic.artifact_assign_symbol_kind(state.artifact, state.symbols[index], .Procedure); kind_error != .None {
-				state.error = .Artifact_Failure
-				return .Skipped
-			}
-			if assign_error := semantic.artifact_assign_symbol_type(state.artifact, state.symbols[index], proc_type); assign_error != .None {
+			if semantic.artifact_assign_symbol_kind(state.artifact, state.symbols[index], .Procedure) != .None || semantic.artifact_assign_symbol_type(state.artifact, state.symbols[index], proc_type) != .None {
 				state.error = .Artifact_Failure
 				return .Skipped
 			}
 			return .Checked
 		}
+	}
+	if root == 0 {
+		parsed, parse_ok := check_clean_parse(state, decl.value_range)
+		if !parse_ok {return .Skipped}
+		root = parsed
 	}
 	if decl.form != .Typed {
 		handled, generic_status := generic_declare(state, index, root, scratch)
@@ -5048,7 +5230,7 @@ check_drive_range :: proc(state: ^Check_State, result: ^Check_Result, lo, hi: in
 				state.done[i] = true
 				remaining -= 1
 				progress = true
-				result.checked += 1
+				if state.decls[i].foreign_kind != .Block_Header {result.checked += 1}
 			case .Deferred:
 				continue
 			case .Skipped:
@@ -5092,13 +5274,21 @@ check_drive_range :: proc(state: ^Check_State, result: ^Check_Result, lo, hi: in
 	return false
 }
 
-check_unit :: proc(snapshot: source.Snapshot, tokens: []parser.Input_Token, raw: []lexer.Token, outline_nodes: []syntax.Node, outline: parser.Outline_Result, workspace: parser.Expression_Workspace, description: target.Description, allocator: mem.Allocator, nodes: []syntax.Node, digits, strings: []u8, messages: []diagnostic.Message, labels: []diagnostic.Label, notes: []string, pool: []u8) -> Check_Result {
+check_unit :: proc(snapshot: source.Snapshot, tokens: []parser.Input_Token, raw: []lexer.Token, outline_nodes: []syntax.Node, outline: parser.Outline_Result, workspace: parser.Expression_Workspace, description: target.Description, allocator: mem.Allocator, nodes: []syntax.Node, digits, strings: []u8, messages: []diagnostic.Message, labels: []diagnostic.Label, notes: []string, pool: []u8, parsed: Parsed_Unit = nil, artifact_out: ^semantic.Artifact = nil) -> Check_Result {
 	result := Check_Result{}
+	if artifact_out != nil && (artifact_out^ != nil || parsed == nil || outline.has_errors) {
+		result.error = .Bad_Input
+		return result
+	}
 	if len(tokens) == 0 || len(raw) == 0 || len(nodes) == 0 || len(digits) == 0 || len(strings) == 0 || len(messages) == 0 || len(labels) == 0 || len(notes) == 0 || len(pool) == 0 {
 		result.error = .Bad_Input
 		return result
 	}
 	if outline.node_count > len(outline_nodes) {
+		result.error = .Bad_Input
+		return result
+	}
+	if parsed != nil && !parsed_unit_matches(parsed, snapshot, tokens) {
 		result.error = .Bad_Input
 		return result
 	}
@@ -5112,7 +5302,8 @@ check_unit :: proc(snapshot: source.Snapshot, tokens: []parser.Input_Token, raw:
 		result.error = .Artifact_Failure
 		return result
 	}
-	defer semantic.destroy_artifact(&artifact)
+	transferred := false
+	defer if !transferred {semantic.destroy_artifact(&artifact)}
 	scope, scope_error := semantic.artifact_scope(artifact, 0, .Package)
 	if scope_error != .None || scope == 0 {
 		result.error = .Artifact_Failure
@@ -5120,6 +5311,7 @@ check_unit :: proc(snapshot: source.Snapshot, tokens: []parser.Input_Token, raw:
 	}
 	state := Check_State{
 		artifact = artifact,
+		retain_semantics = artifact_out != nil,
 		scope = scope,
 		snapshot = snapshot,
 		text = view.text,
@@ -5128,6 +5320,7 @@ check_unit :: proc(snapshot: source.Snapshot, tokens: []parser.Input_Token, raw:
 		outline = outline_nodes,
 		node_count = outline.node_count,
 		workspace = workspace,
+		parsed = parsed,
 		description = description,
 		allocator = allocator,
 		nodes = nodes,
@@ -5142,6 +5335,9 @@ check_unit :: proc(snapshot: source.Snapshot, tokens: []parser.Input_Token, raw:
 	state.dynamic_literals = check_file_feature(&state, "dynamic-literals")
 	defer if state.const_values != nil {
 		delete(state.const_values)
+	}
+	defer if state.foreign_library_aliases != nil {
+		delete(state.foreign_library_aliases)
 	}
 	defer if state.unaddressable != nil {
 		delete(state.unaddressable)
@@ -5291,6 +5487,7 @@ check_unit :: proc(snapshot: source.Snapshot, tokens: []parser.Input_Token, raw:
 			}
 			delete(record.params, allocator)
 			delete(record.vars, allocator)
+			delete(record.lengths, allocator)
 		}
 		delete(generics, allocator)
 	}
@@ -5327,15 +5524,18 @@ check_unit :: proc(snapshot: source.Snapshot, tokens: []parser.Input_Token, raw:
 	state.select.pending = pending
 	recorded := 0
 	for node, i in state.outline[:state.node_count] {
+		if node.parent != file_id {continue}
 		id := syntax.Node_ID(i + 1)
 		inner_id := id
+		inner_node := node
 		wrapper: syntax.Node_ID
-		if node.kind == .Attributed_Declaration && node.parent == file_id {
+		if node.kind == .Attributed_Declaration {
 			unwrapped, wrap := check_unwrap_file_attr(state.outline, id)
-			inner_node, inner_ok := check_at(state.outline, unwrapped)
+			unwrapped_node, inner_ok := check_at(state.outline, unwrapped)
 			if !inner_ok {
 				continue
 			}
+			inner_node = unwrapped_node
 			if inner_node.kind == .Value_Declaration {
 				inner_id, wrapper = unwrapped, wrap
 			} else if inner_node.kind == .Import_Declaration {
@@ -5345,13 +5545,22 @@ check_unit :: proc(snapshot: source.Snapshot, tokens: []parser.Input_Token, raw:
 					return result
 				}
 				continue
-			} else {
-				// Foreign regions inside wrappers join the
-				// foreign pass below; attributes there stay
-				// with foreign policy.
-				continue
 			}
-		} else if node.kind != .Value_Declaration || node.parent != file_id {
+		}
+		if inner_node.kind == .Region {
+			start, end := int(inner_node.tokens.start), int(inner_node.tokens.end)
+			if end - start >= 2 && start < len(state.tokens) && state.tokens[start].kind == .Kw_Foreign {
+				second, second_ok := check_foreign_token(&state, start + 1, end)
+				if second_ok && second.kind == .Kw_Import && state.select.lib_count < len(state.select.libs) {
+					if lib, lib_ok := check_scan_foreign_import(&state, start, end); lib_ok {
+						state.select.libs[state.select.lib_count] = lib
+						state.select.lib_count += 1
+					}
+				}
+			}
+			continue
+		}
+		if inner_node.kind != .Value_Declaration {
 			continue
 		}
 		shape, shape_ok := check_form(&state, inner_id)
@@ -5397,16 +5606,11 @@ check_unit :: proc(snapshot: source.Snapshot, tokens: []parser.Input_Token, raw:
 			continue
 		}
 		if second.kind == .Kw_Import {
-			if state.select.lib_count < len(state.select.libs) {
-				if lib, lib_ok := check_scan_foreign_import(&state, start, end); lib_ok {
-					state.select.libs[state.select.lib_count] = lib
-					state.select.lib_count += 1
-				}
-			}
 			continue
 		}
 		if !check_collect_foreign_region(&state, start, end, decls, symbols, &recorded, select_scratch) {
-			result.error = .Artifact_Failure
+			result.error = state.error if state.error != .None else .Artifact_Failure
+			result.diagnostics = state.msg_used
 			return result
 		}
 		if state.error != .None {
@@ -5416,7 +5620,8 @@ check_unit :: proc(snapshot: source.Snapshot, tokens: []parser.Input_Token, raw:
 		}
 	}
 	if !check_attempt_selection(&state, decls, symbols, &recorded, select_scratch) {
-		result.error = .Artifact_Failure
+		result.error = state.error if state.error != .None else .Artifact_Failure
+		result.diagnostics = state.msg_used
 		return result
 	}
 	if state.error != .None {
@@ -5434,7 +5639,8 @@ check_unit :: proc(snapshot: source.Snapshot, tokens: []parser.Input_Token, raw:
 		return result
 	}
 	if !check_attempt_selection(&state, decls, symbols, &recorded, select_scratch) {
-		result.error = .Artifact_Failure
+		result.error = state.error if state.error != .None else .Artifact_Failure
+		result.diagnostics = state.msg_used
 		return result
 	}
 	if state.error != .None {
@@ -5453,6 +5659,7 @@ check_unit :: proc(snapshot: source.Snapshot, tokens: []parser.Input_Token, raw:
 	// Selection settled: absent pending names report instead of
 	// deferring, so the final drive concludes use sites.
 	state.select.pending_count = 0
+	state.foreign_headers_ready = true
 	state.decls = decls[:recorded]
 	state.symbols = symbols[:recorded]
 	state.done = done[:recorded]
@@ -5462,6 +5669,7 @@ check_unit :: proc(snapshot: source.Snapshot, tokens: []parser.Input_Token, raw:
 		return result
 	}
 	result.declarations = recorded
+	for decl in state.decls {if decl.foreign_kind == .Block_Header {result.declarations -= 1}}
 	if !generic_group_validate(&state) {
 		result.error = state.error
 		result.diagnostics = state.msg_used
@@ -5491,5 +5699,16 @@ check_unit :: proc(snapshot: source.Snapshot, tokens: []parser.Input_Token, raw:
 	check_sort(state.messages[:state.msg_used])
 	state.msg_used = check_dedup(state.messages[:state.msg_used])
 	result.diagnostics = state.msg_used
+	if artifact_out != nil && result.skipped == 0 && len(state.foreign_library_aliases) == 0 {
+		has_error := false
+		for message in state.messages[:state.msg_used] {
+			if message.severity == .Error {has_error = true; break}
+		}
+		if !has_error {
+			artifact_out^ = artifact
+			result.package_scope = scope
+			transferred = true
+		}
+	}
 	return result
 }

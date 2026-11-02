@@ -523,6 +523,70 @@ foreign_local_missing_library_reports :: proc(t: ^testing.T) {
 }
 
 @(test)
+foreign_local_signature_defaults_use_signature_tree :: proc(t: ^testing.T) {
+	cases := [?]struct {text, message: string}{
+		{"package main\nmain :: proc() { foreign { f :: proc(x: int = 1) --- }; _ = f }\n", ""},
+		{"package main\nmain :: proc() { foreign { f :: proc(x: int = false) --- }; _ = f }\n", "Cannot convert untyped value 'false' to 'int' from 'untyped bool' - Did you want '{}'?"},
+		{"package main\nmain :: proc() { foreign { f :: proc(x: int = missing) --- }; _ = f }\n", "Undeclared name: missing"},
+	}
+	for item in cases {
+		c: check_case
+		result, ok := check_source_with_description(t, &c, item.text, select_description())
+		if !ok {continue}
+		testing.expect_value(t, result.error, Check_Error.None)
+		count := 0 if item.message == "" else 1
+		if testing.expect_value(t, result.diagnostics, count) && count == 1 {
+			testing.expect_value(t, c.messages[0].message, item.message)
+		}
+	}
+}
+
+@(test)
+foreign_local_reported_type_error_keeps_binding_for_recovery :: proc(t: ^testing.T) {
+	cases := [?]struct {text, first, second: string}{
+		{"package main\nmain :: proc() { foreign { x: Missing }; _ = x; _ = x }\n", "Undeclared name: Missing", ""},
+		{"package main\nmain :: proc() { foreign { x: ^Missing }; x = nil }\n", "Undeclared name: Missing", ""},
+		{"package main\nmain :: proc() { foreign { x: Missing; y: Other }; _ = x; _ = y }\n", "Undeclared name: Missing", "Undeclared name: Other"},
+	}
+	for item in cases {
+		c: check_case
+		result, ok := check_source_with_description(t, &c, item.text, select_description())
+		if !ok {continue}
+		testing.expect_value(t, result.error, Check_Error.None)
+		count := 1 if item.second == "" else 2
+		if testing.expect_value(t, result.diagnostics, count) {
+			testing.expect_value(t, c.messages[0].message, item.first)
+			if count == 2 {testing.expect_value(t, c.messages[1].message, item.second)}
+		}
+	}
+}
+
+@(test)
+foreign_local_array_bounds_report_before_invalid_binding_uses :: proc(t: ^testing.T) {
+	cases := [?]struct {text, first, second: string}{
+		{"package main\nmain :: proc() { foreign { x: [1 / 0]int }; _ = x }\n", "Division by zero not allowed", ""},
+		{"package main\nmain :: proc() { foreign { x: [3 % 0]int } }\n", "Division by zero through '%' not allowed", ""},
+		{"package main\nmain :: proc() { foreign { x: ^[1 / 0]int }; _ = x }\n", "Division by zero not allowed", ""},
+		{"package main\nmain :: proc() { foreign { f :: proc(p: ^[1 / 0]int) --- }; _ = f }\n", "Division by zero not allowed", ""},
+		{"package main\nmain :: proc() { foreign { f :: proc(a: [1 / 0]int, b: [2 / 0]int) --- }; _ = f }\n", "Division by zero not allowed", "Division by zero not allowed"},
+		{"package main\nmain :: proc() { foreign { f :: proc(a: ^[1 / 0]int, b: [2 / 0]int) --- }; _ = f }\n", "Division by zero not allowed", "Division by zero not allowed"},
+		{"package main\nmain :: proc() { foreign { x: [1 / 0]Missing }; _ = x }\n", "Division by zero not allowed", "Undeclared name: Missing"},
+		{"package main\nmain :: proc() { foreign { x: [(1 / 0) + (2 / 0)]int }; _ = x }\n", "Division by zero not allowed", "Division by zero not allowed"},
+	}
+	for item in cases {
+		c: check_case
+		result, ok := check_source_with_description(t, &c, item.text, select_description())
+		if !ok {continue}
+		testing.expect_value(t, result.error, Check_Error.None)
+		count := 1 if item.second == "" else 2
+		if testing.expect_value(t, result.diagnostics, count) {
+			testing.expect_value(t, c.messages[0].message, item.first)
+			if count == 2 {testing.expect_value(t, c.messages[1].message, item.second)}
+		}
+	}
+}
+
+@(test)
 foreign_local_variable_default_reports :: proc(t: ^testing.T) {
 	c: check_case
 	result, ok := check_source_with_description(t, &c, "package main\nmain :: proc() {\nforeign {\nx : int = 1\n}\n}\n", select_description())

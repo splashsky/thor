@@ -4,6 +4,12 @@
 
 Zero IDs are invalid. IDs are scoped to the semantic artifact and must not be compared across sessions. Type identity is semantic, not a pointer/address or host layout. The artifact owns symbol/type storage. Its published values are immutable. Static errors emit diagnostics and prevent lowering of erroneous expressions. Constant evaluation must reproduce reference behavior and target widths.
 
+`check_if`, `check_for_cond`, and `check_when` accept boolean types through
+transparent aliases and distinct wrappers. `check_when` additionally requires a
+constant; `check_when_taken` returns true or false only for a constant boolean,
+otherwise unknown. These calls borrow the artifact and diagnostic buffers for the
+call, allocate nothing, and report artifact or buffer failures through `Error`.
+
 `check_ambiguous_type_value` reports a type expression used where its value
 interpretation is ambiguous. It borrows the spelling and caller diagnostic
 buffers for the call, copies its message into those buffers, retains and
@@ -31,6 +37,55 @@ fails one append closed and leaves the recorded prefix valid. Publishing
 seals the artifact after re-checking ID ranges, kind validity, reference
 ordering, and pool bounds; only published artifacts enter lowering.
 
+`artifact_record_constant_return` records an artifact-scoped procedure, its
+single integer result type, integer constant, and ordered nonempty-file source
+span. The producer must have established that the whole body consists of the
+checked return with no runtime effects or traps; the record does not establish
+entry/export status or whole-program completeness. IDs, procedure kind and
+signature, integer constant/type, span ordering, and duplicate records are
+validated on insertion and again on publication. Retries with the same type,
+canonical integer value, and span are idempotent even if the constant ID differs;
+conflicting bodies fail. Storage belongs to the artifact and uses
+its allocator; allocation failure preserves the recorded prefix.
+`constant_return_info` returns a copy only from a published artifact and reports
+`Unresolved` for an absent record. `published_proc_is_cdecl` tests the normalized
+calling convention of a published procedure without exposing its pooled storage.
+Both queries borrow the artifact for the call, allocate and retain nothing, and
+fail on invalid handles. Cancellation is between calls; results are deterministic.
+
+`artifact_record_call_return` records a checked direct no-argument call as the
+sole body operation of a procedure, with caller and callee symbol IDs, a result
+type, and its source span. A nonzero result type denotes a returned integer;
+zero denotes a void call followed by a void return. Both symbols must be distinct
+procedures in the same package scope. The callee has no parameters; both
+procedures have one matching integer result or both have zero results. The
+producer establishes the complete body and call
+checking before recording, and must establish that the callee handle denotes
+the actual called declaration rather than an alias with an unrecorded dependency;
+this record is not proof of package completeness,
+roots, symbol spelling, initialization, or calling-convention compatibility.
+It preserves the callee edge and conservatively represents arbitrary call
+effects and traps. Mutual call dependencies may form cycles, so liveness
+consumers must traverse them safely. Conflicting records fail, identical retries
+are idempotent, and a procedure cannot have both call-return and constant-return
+records or both call-return and empty-procedure records. The artifact owns the record through its allocator; allocation failure
+preserves the prior prefix. Publication revalidates the record and seals it.
+`call_return_info` returns a copy only from a published artifact; it allocates
+nothing, borrows for the call, and returns `Unresolved` for an absent record.
+Calls are deterministic and cancellation is between calls.
+
+`artifact_record_empty_procedure` records an artifact-scoped package procedure
+with zero results and an ordered, nonzero-file body span. The producer must have
+established that the complete checked body has no statements, runtime effects,
+or traps. The record establishes neither entry/export status nor package or
+runtime completeness. Symbol kind, package scope, result count and span are
+validated on insertion and publication; identical retries are idempotent and
+conflicting records fail. The artifact owns the record; allocation failure
+preserves its prior prefix. `empty_procedure_info` returns a copy only from a
+published artifact and reports `Unresolved` for an absent record. Both calls
+borrow their inputs, perform no I/O, are deterministic, and permit cancellation
+between calls; insertion alone allocates through the artifact allocator.
+
 Checking obligations record what must be checked, in append order, with
 the context that decides when: ordinary, generic, instantiation, selected,
 inactive, and foreign. Table order is the diagnostic order and never
@@ -50,13 +105,23 @@ names keep resolving. `validate_names` reports SEM001 direct redeclarations,
 SEM002 direct-against-using collisions, and SEM003 using-against-using
 collisions with previous locations as bare labels; import aliases stay with
 assembly. The SEM001 primary collapses the later name to a point,
-matching the reference. `check_result_shadow` reports SEM030 when a
+matching the reference. When the previously recorded and current declaration
+have the same nonzero file ID, their source byte positions determine which of
+that pair is later; other files and absent file IDs retain recorded order.
+This changes diagnostics only, not symbol lookup or cross-file input order.
+`check_result_shadow` reports SEM030 when a
 procedure body directly redeclares a named result, carrying the result
 declaration as the label; the caller owns the shadowing decision.
 Lookup resolves only valid programs and never silences a
 collision. `check_use` resolves one value use or reports SEM025:
 blank `_` is never a value and anything unresolvable is an undeclared
 name, so callers never fabricate operands for unknown names.
+`check_name_redeclaration` reports the same direct redeclaration message at
+caller-supplied spans, with the previous span as a bare label. The caller
+establishes both the collision and its ordering. The call borrows the name and
+output buffers, copies its message and label into those buffers, allocates and
+retains nothing, reports exhaustion normally, and is deterministic; cancellation
+is between calls.
 
 Types build structural identity over fresh IDs with no interning.
 `type_identity` resolves transparent aliases to canonical IDs while
@@ -125,6 +190,10 @@ owning scope, and kind, so consumers of declaration checkers can
 implement declared-type lookups on Handles. Read-only
 `scope_parent` answers a scope's parent (zero for roots), so
 declaration checkers can walk the scope chain on Handles.
+`symbol_span` returns the recorded source span by value for an artifact-scoped
+symbol. It borrows the artifact for the call, allocates and retains nothing,
+reports invalid artifacts and symbols, and is deterministic; cancellation is
+between calls.
 Invalid symbols fail with Invalid_Symbol and contribute no findings.
 `artifact_assign_symbol_type` fills a recorded-but-uninferred type once
 its value checks, so drivers can record names before values and keep
@@ -135,8 +204,11 @@ as one.
 
 Constants evaluate exactly over canonical text: arbitrary-precision
 integers and normalized rationals with truncated division, floored
-modulo, arithmetic shifts, and exact cross-kind comparisons. `big` values
-live in explicit scratch allocators for one call and never escape;
+modulo, arithmetic shifts, and exact cross-kind comparisons. Right-shifting a
+negative integer by at least the bit length of its magnitude produces -1,
+including counts much larger than the magnitude; non-negative integers produce
+zero at or beyond their bit length. `big` values live in explicit scratch
+allocators for one call and never escape;
 every scratch-taking entry point pins `context.allocator` to scratch
 first, because `big` frees through the ambient allocator and any other
 allocator would corrupt or leak across mismatched alloc/free pairs;
@@ -145,6 +217,17 @@ never the host. Conversions constrain integers to target widths with
 overflow errors, report rationals as truncation, and round floats to
 nearest even with subnormals. Creation composes literal digit values
 without re-lexing.
+
+`check_constant_modulo` accepts two untyped integer constants and computes
+`%%` in a writable artifact using the shared exact floored-modulo operation, with a nonzero result's
+sign following the divisor. A zero divisor reports `SEM009` at the caller's
+divisor span. Typed, runtime, nil, boolean, and other operands return
+`handled = false` without findings or allocation. The artifact and diagnostic
+buffers are borrowed for the call; the folded constant belongs to the artifact.
+Temporary arithmetic uses the supplied scratch allocator and does not escape;
+invalid handles, allocation failures, size overflow, or exhausted diagnostic
+buffers return errors. The caller supplies a valid source span. The operation
+is deterministic and cancellation is between calls.
 
 Enums build over a member scope with an integer base and record each
 value as an `Enum_Value` row pairing the `Constant`-kind member symbol
@@ -1377,6 +1460,11 @@ artifact using the supplied allocator, even if the source was published.
 Every pre-fork handle maps to the same numeric handle in the copy; new handles
 belong only to the artifact that creates them. The copy owns all tables and
 text, retains no source storage, and remains valid after source destruction.
+Checked constant-return and call-return records are copied with their
+artifact-scoped procedure handles and source spans; call dependency edges are
+preserved. Empty-procedure records are copied with their handles and spans as
+well, and independently added records remain local to the fork. Copying
+these records does not establish package completeness or root policy.
 The caller destroys it. Invalid handles and allocators and allocation failures
 return errors with no fork; partially allocated storage is released. It performs
 no I/O and is deterministic for the same source and allocator behavior.

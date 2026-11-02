@@ -1,6 +1,1472 @@
 {
   "cases": [
     {
+      "id": "runtime_void_call_chain",
+      "category": "runtime",
+      "path": "cases/runtime_void_call_chain",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {"stdin": "", "arguments": [], "stdout": "before after\n", "stderr": "", "exit": 0}
+    },
+    {
+      "id": "runtime_mixed_void_i32_calls",
+      "category": "runtime",
+      "path": "cases/runtime_mixed_void_i32_calls",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {"stdin": "", "arguments": [], "stdout": "42\n", "stderr": "", "exit": 0}
+    },
+    {
+      "id": "runtime_empty_c_void_call",
+      "category": "runtime",
+      "path": "cases/runtime_empty_c_void_call",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {"stdin": "", "arguments": [], "stdout": "before after\n", "stderr": "", "exit": 0}
+    },
+    {
+      "id": "switch_case_forward_procedure_reject",
+      "category": "switch_error",
+      "path": "cases/switch_case_forward_procedure_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Too many arguments for 'q'",
+      "diagnostic_position": {"offset": 49, "line": 2, "column": 37}
+    },
+    {
+      "id": "switch_case_forward_constant_clean",
+      "category": "switch",
+      "path": "cases/switch_case_forward_constant_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-json-errors"]
+    },
+    {
+      "id": "switch_case_defer_forward_reject",
+      "category": "switch_error",
+      "path": "cases/switch_case_defer_forward_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Undeclared name: q",
+      "diagnostic_position": {"offset": 57, "line": 2, "column": 45}
+    },
+    {
+      "id": "type_switch_case_forward_procedure_reject",
+      "category": "switch_error",
+      "path": "cases/type_switch_case_forward_procedure_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Too many arguments for 'q'",
+      "diagnostic_position": {"offset": 91, "line": 3, "column": 54}
+    },
+    {
+      "id": "type_switch_case_binding_shadow_reject",
+      "category": "switch_error",
+      "path": "cases/type_switch_case_binding_shadow_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot call a non-procedure",
+      "diagnostic_position": {"offset": 91, "line": 3, "column": 54}
+    },
+    {
+      "id": "switch_case_sibling_name_reject",
+      "category": "switch_error",
+      "path": "cases/switch_case_sibling_name_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Undeclared name: q",
+      "diagnostic_position": {"offset": 49, "line": 2, "column": 37}
+    },
+    {
+      "id": "switch_case_forward_bodyless_reject",
+      "category": "switch_error",
+      "path": "cases/switch_case_forward_bodyless_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Only a foreign procedure cannot have a body",
+      "diagnostic_position": {"offset": 55, "line": 2, "column": 43}
+    },
+    {
+      "id": "nested_block_forward_procedure_reject",
+      "category": "procedure_error",
+      "path": "cases/nested_block_forward_procedure_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Too many arguments for 'q'",
+      "diagnostic_position": {"offset": 32, "line": 2, "column": 20}
+    },
+    {
+      "id": "nested_block_forward_constant_clean",
+      "category": "local",
+      "path": "cases/nested_block_forward_constant_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-json-errors"]
+    },
+    {
+      "id": "nested_block_forward_shadow_clean",
+      "category": "local",
+      "path": "cases/nested_block_forward_shadow_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-json-errors"]
+    },
+    {
+      "id": "nested_defer_forward_name_reject",
+      "category": "local",
+      "path": "cases/nested_defer_forward_name_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Undeclared name: q",
+      "diagnostic_position": {"offset": 38, "line": 2, "column": 26}
+    },
+    {
+      "id": "nested_when_forward_procedure_reject",
+      "category": "procedure_error",
+      "path": "cases/nested_when_forward_procedure_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Too many arguments for 'q'",
+      "diagnostic_position": {"offset": 42, "line": 2, "column": 30}
+    },
+    {
+      "id": "nested_inactive_forward_procedure_clean",
+      "category": "procedure",
+      "path": "cases/nested_inactive_forward_procedure_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-json-errors"]
+    },
+    {
+      "id": "nested_if_false_forward_procedure_reject",
+      "category": "procedure_error",
+      "path": "cases/nested_if_false_forward_procedure_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Too many arguments for 'q'",
+      "diagnostic_position": {"offset": 41, "line": 2, "column": 29}
+    },
+    {
+      "id": "nested_forward_bodyless_signature_reject",
+      "category": "procedure_error",
+      "path": "cases/nested_forward_bodyless_signature_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Only a foreign procedure cannot have a body",
+      "diagnostic_position": {"offset": 38, "line": 2, "column": 26}
+    },
+    {
+      "id": "local_bodyless_forward_alias_reject",
+      "category": "procedure_error",
+      "path": "cases/local_bodyless_forward_alias_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Only a foreign procedure cannot have a body",
+      "diagnostic_position": {"offset": 52, "line": 2, "column": 40}
+    },
+    {
+      "id": "local_bodyless_forward_signature_reject",
+      "category": "procedure_error",
+      "path": "cases/local_bodyless_forward_signature_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Only a foreign procedure cannot have a body",
+      "diagnostic_position": {"offset": 36, "line": 2, "column": 24}
+    },
+    {
+      "id": "local_bodyless_forward_parentheses_reject",
+      "category": "procedure_error",
+      "path": "cases/local_bodyless_forward_parentheses_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Only a foreign procedure cannot have a body",
+      "diagnostic_position": {"offset": 36, "line": 2, "column": 24}
+    },
+    {
+      "id": "local_bodyless_forward_bad_convention_reject",
+      "category": "procedure_error",
+      "path": "cases/local_bodyless_forward_bad_convention_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Unknown procedure calling convention",
+      "diagnostic_position": {"offset": 46, "line": 2, "column": 34}
+    },
+    {
+      "id": "local_bodyless_literal_tag_reject",
+      "category": "procedure_error",
+      "path": "cases/local_bodyless_literal_tag_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "A procedure literal cannot have tags",
+      "diagnostic_position": {"offset": 34, "line": 2, "column": 22}
+    },
+    {
+      "id": "local_bodyless_literal_signature_reject",
+      "category": "procedure_error",
+      "path": "cases/local_bodyless_literal_signature_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "A procedure literal must have a body",
+      "diagnostic_position": {"offset": 35, "line": 2, "column": 23}
+    },
+    {
+      "id": "file_bodyless_procedure_reject",
+      "category": "procedure_error",
+      "path": "cases/file_bodyless_procedure_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Only a foreign procedure cannot have a body",
+      "diagnostic_position": {"offset": 13, "line": 2, "column": 1}
+    },
+    {
+      "id": "local_bodyless_procedure_reject",
+      "category": "procedure_error",
+      "path": "cases/local_bodyless_procedure_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Only a foreign procedure cannot have a body",
+      "diagnostic_position": {"offset": 30, "line": 2, "column": 18}
+    },
+    {
+      "id": "local_bodyless_generic_reject",
+      "category": "generic_error",
+      "path": "cases/local_bodyless_generic_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Polymorphic procedures must have a body",
+      "diagnostic_position": {"offset": 30, "line": 2, "column": 18}
+    },
+    {
+      "id": "local_bodyless_signature_call_reject",
+      "category": "procedure_error",
+      "path": "cases/local_bodyless_signature_call_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Only a foreign procedure cannot have a body",
+      "diagnostic_position": {"offset": 30, "line": 2, "column": 18}
+    },
+    {
+      "id": "local_bodyless_inactive_clean",
+      "category": "procedure",
+      "path": "cases/local_bodyless_inactive_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-json-errors"]
+    },
+    {
+      "id": "local_bodyless_wrong_convention_reject",
+      "category": "procedure_error",
+      "path": "cases/local_bodyless_wrong_convention_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Unknown procedure calling convention",
+      "diagnostic_position": {"offset": 40, "line": 2, "column": 28}
+    },
+    {
+      "id": "local_bodyless_variable_reject",
+      "category": "procedure_error",
+      "path": "cases/local_bodyless_variable_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "A procedure literal must have a body",
+      "diagnostic_position": {"offset": 35, "line": 2, "column": 23}
+    },
+    {
+      "id": "local_bodyless_forward_call_reject",
+      "category": "procedure_error",
+      "path": "cases/local_bodyless_forward_call_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Only a foreign procedure cannot have a body",
+      "diagnostic_position": {"offset": 36, "line": 2, "column": 24}
+    },
+    {
+      "id": "local_literal_forward_alias_call_reject",
+      "category": "call_error",
+      "path": "cases/local_literal_forward_alias_call_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Too many arguments for 'a'",
+      "diagnostic_position": {"offset": 30, "line": 2, "column": 18}
+    },
+    {
+      "id": "local_literal_forward_call_body_reject",
+      "category": "call_error",
+      "path": "cases/local_literal_forward_call_body_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Too many arguments for 'q'",
+      "diagnostic_position": {"offset": 30, "line": 2, "column": 18}
+    },
+    {
+      "id": "local_literal_signature_variable_shadow_clean",
+      "category": "procedure",
+      "path": "cases/local_literal_signature_variable_shadow_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-json-errors"]
+    },
+    {
+      "id": "local_literal_alias_call_arity_reject",
+      "category": "call_error",
+      "path": "cases/local_literal_alias_call_arity_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Too many arguments for 'a'",
+      "diagnostic_position": {"offset": 54, "line": 2, "column": 42}
+    },
+    {
+      "id": "local_literal_alias_body_and_call_reject",
+      "category": "call_error",
+      "path": "cases/local_literal_alias_body_and_call_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Too many arguments for 'a'",
+      "diagnostic_position": {"offset": 67, "line": 2, "column": 55}
+    },
+    {
+      "id": "local_literal_alias_attribute_reject",
+      "category": "attribute_error",
+      "path": "cases/local_literal_alias_attribute_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Constant alias declarations cannot have attributes",
+      "diagnostic_position": {"offset": 46, "line": 2, "column": 34}
+    },
+    {
+      "id": "local_literal_forward_call_arity_reject",
+      "category": "call_error",
+      "path": "cases/local_literal_forward_call_arity_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Too many arguments for 'q'",
+      "diagnostic_position": {"offset": 30, "line": 2, "column": 18}
+    },
+    {
+      "id": "local_procedure_alias_forward_call_arity_reject",
+      "category": "call_error",
+      "path": "cases/local_procedure_alias_forward_call_arity_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Too many arguments for 'q'",
+      "diagnostic_position": {"offset": 45, "line": 3, "column": 18}
+    },
+    {
+      "id": "local_procedure_alias_forward_attribute_reject",
+      "category": "attribute_error",
+      "path": "cases/local_procedure_alias_forward_attribute_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Constant alias declarations cannot have attributes",
+      "diagnostic_position": {"offset": 45, "line": 3, "column": 18}
+    },
+    {
+      "id": "local_procedure_alias_chain_clean",
+      "category": "procedure",
+      "path": "cases/local_procedure_alias_chain_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-json-errors"]
+    },
+    {
+      "id": "local_procedure_alias_call_arity_reject",
+      "category": "call_error",
+      "path": "cases/local_procedure_alias_call_arity_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Too many arguments for 'q'",
+      "diagnostic_position": {"offset": 53, "line": 3, "column": 26}
+    },
+    {
+      "id": "local_procedure_alias_chain_attribute_reject",
+      "category": "attribute_error",
+      "path": "cases/local_procedure_alias_chain_attribute_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Constant alias declarations cannot have attributes",
+      "diagnostic_position": {"offset": 53, "line": 3, "column": 26}
+    },
+    {
+      "id": "local_procedure_alias_private_attribute_reject",
+      "category": "attribute_error",
+      "path": "cases/local_procedure_alias_private_attribute_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Constant alias declarations cannot have attributes",
+      "diagnostic_position": {"offset": 45, "line": 3, "column": 18}
+    },
+    {
+      "id": "local_library_alias_nonliteral_private_reject",
+      "category": "foreign_local",
+      "path": "cases/local_library_alias_nonliteral_private_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Constant alias declarations cannot have attributes",
+      "diagnostic_position": {"offset": 61, "line": 3, "column": 18}
+    },
+    {
+      "id": "local_library_alias_attributed_forward_reject",
+      "category": "foreign_local",
+      "path": "cases/local_library_alias_attributed_forward_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Constant alias declarations cannot have attributes",
+      "diagnostic_position": {"offset": 83, "line": 3, "column": 40}
+    },
+    {
+      "id": "procedure_alias_attribute_reject",
+      "category": "attribute_error",
+      "path": "cases/procedure_alias_attribute_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Constant alias declarations cannot have attributes",
+      "diagnostic_position": {"offset": 28, "line": 3, "column": 1}
+    },
+    {
+      "id": "procedure_alias_unknown_attribute_reject",
+      "category": "attribute_error",
+      "path": "cases/procedure_alias_unknown_attribute_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Constant alias declarations cannot have attributes",
+      "diagnostic_position": {"offset": 28, "line": 3, "column": 1}
+    },
+    {
+      "id": "foreign_library_alias_private_nonliteral_reject",
+      "category": "foreign_error",
+      "path": "cases/foreign_library_alias_private_nonliteral_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Constant alias declarations cannot have attributes",
+      "diagnostic_position": {"offset": 44, "line": 3, "column": 1}
+    },
+    {
+      "id": "foreign_library_alias_unknown_used_reject",
+      "category": "foreign_error",
+      "path": "cases/foreign_library_alias_unknown_used_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Use of library 'a' not in foreign block",
+      "diagnostic_position": {"offset": 82, "line": 4, "column": 22}
+    },
+    {
+      "id": "typed_procedure_alias_attribute_reject",
+      "category": "attribute_error",
+      "path": "cases/typed_procedure_alias_attribute_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Constant alias declarations cannot have attributes",
+      "diagnostic_position": {"offset": 28, "line": 3, "column": 1}
+    },
+    {
+      "id": "local_library_alias_private_attribute_reject",
+      "category": "foreign_local",
+      "path": "cases/local_library_alias_private_attribute_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Constant alias declarations cannot have attributes",
+      "diagnostic_position": {"offset": 61, "line": 3, "column": 18}
+    },
+    {
+      "id": "local_library_alias_when_duplicate_reject",
+      "category": "foreign_local",
+      "path": "cases/local_library_alias_when_duplicate_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Redeclaration of 'a' in this scope",
+      "diagnostic_position": {"offset": 84, "line": 3, "column": 41}
+    },
+    {
+      "id": "local_library_alias_inactive_shadow_reject",
+      "category": "foreign_local",
+      "path": "cases/local_library_alias_inactive_shadow_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Use of library 'a' not in foreign block",
+      "diagnostic_position": {"offset": 99, "line": 3, "column": 56}
+    },
+    {
+      "id": "local_library_alias_duplicate_after_value_reject",
+      "category": "foreign_local",
+      "path": "cases/local_library_alias_duplicate_after_value_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Redeclaration of 'a' in this scope",
+      "diagnostic_position": {"offset": 69, "line": 3, "column": 26}
+    },
+    {
+      "id": "local_library_alias_shadows_outer_value_reject",
+      "category": "foreign_local",
+      "path": "cases/local_library_alias_shadows_outer_value_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Use of library 'a' not in foreign block",
+      "diagnostic_position": {"offset": 86, "line": 3, "column": 43}
+    },
+    {
+      "id": "local_foreign_library_alias_use_reject",
+      "category": "foreign_local",
+      "path": "cases/local_foreign_library_alias_use_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Use of library 'a' not in foreign block",
+      "diagnostic_position": {"offset": 76, "line": 3, "column": 33}
+    },
+    {
+      "id": "local_foreign_library_alias_forward_use_reject",
+      "category": "foreign_local",
+      "path": "cases/local_foreign_library_alias_forward_use_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Use of library 'a' not in foreign block",
+      "diagnostic_position": {"offset": 65, "line": 3, "column": 22}
+    },
+    {
+      "id": "local_foreign_library_alias_header_clean",
+      "category": "foreign_local",
+      "path": "cases/local_foreign_library_alias_header_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-json-errors"]
+    },
+    {
+      "id": "local_foreign_library_alias_forward_file_reject",
+      "category": "foreign_local",
+      "path": "cases/local_foreign_library_alias_forward_file_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Use of library 'a' not in foreign block",
+      "diagnostic_position": {"offset": 73, "line": 3, "column": 30}
+    },
+    {
+      "id": "local_foreign_library_alias_file_cycle_reject",
+      "category": "foreign_local",
+      "path": "cases/local_foreign_library_alias_file_cycle_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Illegal declaration cycle of `x`",
+      "diagnostic_position": {"offset": 77, "line": 4, "column": 1}
+    },
+    {
+      "id": "local_foreign_library_alias_nested_shadow_reject",
+      "category": "foreign_local",
+      "path": "cases/local_foreign_library_alias_nested_shadow_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Use of library 'a' not in foreign block",
+      "diagnostic_position": {"offset": 95, "line": 3, "column": 52}
+    },
+    {
+      "id": "local_foreign_library_alias_unused_clean",
+      "category": "foreign_local",
+      "path": "cases/local_foreign_library_alias_unused_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-json-errors"]
+    },
+    {
+      "id": "foreign_library_alias_attribute_reject",
+      "category": "foreign_error",
+      "path": "cases/foreign_library_alias_attribute_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Constant alias declarations cannot have attributes",
+      "diagnostic_position": {"offset": 44, "line": 3, "column": 1}
+    },
+    {
+      "id": "foreign_library_alias_header_clean",
+      "category": "foreign_bodies",
+      "path": "cases/foreign_library_alias_header_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-json-errors"]
+    },
+    {
+      "id": "foreign_library_alias_forward_use_reject",
+      "category": "foreign_error",
+      "path": "cases/foreign_library_alias_forward_use_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Use of library 'a' not in foreign block",
+      "diagnostic_position": {"offset": 82, "line": 5, "column": 22}
+    },
+    {
+      "id": "foreign_library_body_value_reject",
+      "category": "foreign_error",
+      "path": "cases/foreign_library_body_value_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Use of library 'libc' not in foreign block",
+      "diagnostic_position": {"offset": 65, "line": 3, "column": 22}
+    },
+    {
+      "id": "foreign_library_type_use_reject",
+      "category": "foreign_error",
+      "path": "cases/foreign_library_type_use_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Use of library 'libc' not in foreign block",
+      "diagnostic_position": {"offset": 47, "line": 3, "column": 4}
+    },
+    {
+      "id": "foreign_library_local_shadow_clean",
+      "category": "foreign_local",
+      "path": "cases/foreign_library_local_shadow_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-json-errors"]
+    },
+    {
+      "id": "foreign_library_alias_unused_clean",
+      "category": "foreign_bodies",
+      "path": "cases/foreign_library_alias_unused_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-json-errors"]
+    },
+    {
+      "id": "foreign_library_alias_use_reject",
+      "category": "foreign_error",
+      "path": "cases/foreign_library_alias_use_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Use of library 'x' not in foreign block",
+      "diagnostic_position": {"offset": 75, "line": 4, "column": 22}
+    },
+    {
+      "id": "foreign_library_builtin_type_use_reject",
+      "category": "foreign_error",
+      "path": "cases/foreign_library_builtin_type_use_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Use of library 'int' not in foreign block",
+      "diagnostic_position": {"offset": 63, "line": 3, "column": 21}
+    },
+    {
+      "id": "foreign_block_self_value_library_reject",
+      "category": "foreign_error",
+      "path": "cases/foreign_block_self_value_library_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'fake' cannot be used as a library name",
+      "diagnostic_position": {"offset": 21, "line": 2, "column": 9}
+    },
+    {
+      "id": "foreign_block_selected_value_library_reject",
+      "category": "foreign_error",
+      "path": "cases/foreign_block_selected_value_library_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'fake' cannot be used as a library name",
+      "diagnostic_position": {"offset": 21, "line": 2, "column": 9}
+    },
+    {
+      "id": "foreign_block_conditional_value_library_reject",
+      "category": "foreign_error",
+      "path": "cases/foreign_block_conditional_value_library_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'fake' cannot be used as a library name",
+      "diagnostic_position": {"offset": 21, "line": 2, "column": 9}
+    },
+    {
+      "id": "foreign_block_library_value_use_reject",
+      "category": "foreign_error",
+      "path": "cases/foreign_block_library_value_use_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Use of library 'libc' not in foreign block",
+      "diagnostic_position": {"offset": 118, "line": 5, "column": 29}
+    },
+    {
+      "id": "foreign_block_value_library_reject",
+      "category": "foreign_error",
+      "path": "cases/foreign_block_value_library_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'fake' cannot be used as a library name",
+      "diagnostic_position": {"offset": 31, "line": 3, "column": 9}
+    },
+    {
+      "id": "foreign_block_missing_library_type_reject",
+      "category": "foreign_error",
+      "path": "cases/foreign_block_missing_library_type_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Undeclared name: missing",
+      "diagnostic_position": {"offset": 21, "line": 2, "column": 9}
+    },
+    {
+      "id": "foreign_block_builtin_library_reject",
+      "category": "foreign_error",
+      "path": "cases/foreign_block_builtin_library_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'int' cannot be used as a library name",
+      "diagnostic_position": {"offset": 21, "line": 2, "column": 9}
+    },
+    {
+      "id": "local_foreign_block_shadow_library_reject",
+      "category": "foreign_local",
+      "path": "cases/local_foreign_block_shadow_library_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'libc' cannot be used as a library name",
+      "diagnostic_position": {"offset": 80, "line": 3, "column": 37}
+    },
+    {
+      "id": "local_foreign_block_forward_constant_library_reject",
+      "category": "foreign_local",
+      "path": "cases/local_foreign_block_forward_constant_library_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'fake' cannot be used as a library name",
+      "diagnostic_position": {"offset": 38, "line": 2, "column": 26}
+    },
+    {
+      "id": "foreign_block_later_foreign_value_library_reject",
+      "category": "foreign_error",
+      "path": "cases/foreign_block_later_foreign_value_library_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'fake' cannot be used as a library name",
+      "diagnostic_position": {"offset": 21, "line": 2, "column": 9}
+    },
+    {
+      "id": "foreign_forward_library_clean",
+      "category": "foreign_bodies",
+      "path": "cases/foreign_forward_library_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-json-errors"]
+    },
+    {
+      "id": "foreign_forward_library_bad_type_reject",
+      "category": "foreign_error",
+      "path": "cases/foreign_forward_library_bad_type_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Undeclared name: Missing",
+      "diagnostic_position": {"offset": 31, "line": 2, "column": 19}
+    },
+    {
+      "id": "foreign_forward_duplicate_library_reject",
+      "category": "foreign_error",
+      "path": "cases/foreign_forward_duplicate_library_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Redeclaration of 'libc' in this scope",
+      "diagnostic_position": {"offset": 83, "line": 4, "column": 16}
+    },
+    {
+      "id": "foreign_duplicate_library_invalid_path_reject",
+      "category": "foreign_error",
+      "path": "cases/foreign_duplicate_library_invalid_path_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Syntax Error: Invalid import path: ''",
+      "diagnostic_position": {"offset": 13, "line": 2, "column": 1}
+    },
+    {
+      "id": "file_when_earlier_redeclaration_reject",
+      "category": "file_when",
+      "path": "cases/file_when_earlier_redeclaration_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Redeclaration of 'x' in this scope",
+      "diagnostic_position": {"offset": 34, "line": 3, "column": 1}
+    },
+    {
+      "id": "foreign_grouped_variable_later_type_collision_reject",
+      "category": "foreign_error",
+      "path": "cases/foreign_grouped_variable_later_type_collision_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'T' is not a type",
+      "diagnostic_position": {"offset": 29, "line": 2, "column": 17}
+    },
+    {
+      "id": "foreign_grouped_variable_selected_duplicate_reject",
+      "category": "foreign_error",
+      "path": "cases/foreign_grouped_variable_selected_duplicate_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Redeclaration of 'y' in this scope",
+      "diagnostic_position": {"offset": 48, "line": 2, "column": 36}
+    },
+    {
+      "id": "foreign_grouped_variable_self_pointer_reject",
+      "category": "foreign_error",
+      "path": "cases/foreign_grouped_variable_self_pointer_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "^ is used for pointer types, did you mean '&y'?",
+      "diagnostic_position": {"offset": 29, "line": 2, "column": 17}
+    },
+    {
+      "id": "foreign_grouped_variables_forward_clean",
+      "category": "foreign_bodies",
+      "path": "cases/foreign_grouped_variables_forward_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-json-errors"]
+    },
+    {
+      "id": "foreign_grouped_variables_anonymous_type_clean",
+      "category": "foreign_bodies",
+      "path": "cases/foreign_grouped_variables_anonymous_type_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-json-errors"]
+    },
+    {
+      "id": "foreign_grouped_variable_type_reject",
+      "category": "foreign_error",
+      "path": "cases/foreign_grouped_variable_type_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Undeclared name: Missing",
+      "diagnostic_position": {"offset": 29, "line": 2, "column": 17}
+    },
+    {
+      "id": "foreign_grouped_variable_duplicate_reject",
+      "category": "foreign_error",
+      "path": "cases/foreign_grouped_variable_duplicate_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Redeclaration of 'x' in this scope",
+      "diagnostic_position": {"offset": 26, "line": 2, "column": 14}
+    },
+    {
+      "id": "local_foreign_grouped_variables_clean",
+      "category": "foreign_local",
+      "path": "cases/local_foreign_grouped_variables_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-json-errors"]
+    },
+    {
+      "id": "local_foreign_grouped_variable_type_reject",
+      "category": "foreign_local",
+      "path": "cases/local_foreign_grouped_variable_type_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Undeclared name: Missing",
+      "diagnostic_position": {"offset": 46, "line": 2, "column": 34}
+    },
+    {
+      "id": "local_foreign_grouped_variable_duplicate_reject",
+      "category": "foreign_local",
+      "path": "cases/local_foreign_grouped_variable_duplicate_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Redeclaration of 'x' in this scope",
+      "diagnostic_position": {"offset": 43, "line": 2, "column": 31}
+    },
+    {
+      "id": "local_foreign_grouped_variable_attribute_reject",
+      "category": "foreign_local",
+      "path": "cases/local_foreign_grouped_variable_attribute_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Only a variable at file scope can have a 'link_name'",
+      "diagnostic_position": {"offset": 42, "line": 2, "column": 30}
+    },
+    {
+      "id": "foreign_grouped_variables_clean",
+      "category": "foreign_bodies",
+      "path": "cases/foreign_grouped_variables_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-json-errors"]
+    },
+    {
+      "id": "local_foreign_variable_thread_local_reject",
+      "category": "foreign_local",
+      "path": "cases/local_foreign_variable_thread_local_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "A foreign block variable cannot be thread local",
+      "diagnostic_position": {"offset": 42, "line": 2, "column": 30}
+    },
+    {
+      "id": "local_foreign_variable_static_clean",
+      "category": "foreign_local",
+      "path": "cases/local_foreign_variable_static_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-json-errors"]
+    },
+    {
+      "id": "local_foreign_variable_private_reject",
+      "category": "foreign_local",
+      "path": "cases/local_foreign_variable_private_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Attribute 'private' is not allowed on a non file scope entity",
+      "diagnostic_position": {"offset": 51, "line": 2, "column": 39}
+    },
+    {
+      "id": "local_foreign_variable_attribute_type_reject",
+      "category": "foreign_local",
+      "path": "cases/local_foreign_variable_attribute_type_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Only a variable at file scope can have a 'link_name'",
+      "diagnostic_position": {"offset": 42, "line": 2, "column": 30}
+    },
+    {
+      "id": "local_foreign_variable_attribute_reject",
+      "category": "foreign_local",
+      "path": "cases/local_foreign_variable_attribute_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Only a variable at file scope can have a 'link_name'",
+      "diagnostic_position": {"offset": 42, "line": 2, "column": 30}
+    },
+    {
+      "id": "poly_type_redeclare_position_reject",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/poly_type_redeclare_position_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Redeclaration of 'Thing' in this scope",
+      "diagnostic_position": {"offset": 38, "line": 2, "column": 26}
+    },
+    {
+      "id": "poly_value_redeclare_position_reject",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/poly_value_redeclare_position_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Redeclaration of 'Count' in this scope",
+      "diagnostic_position": {"offset": 37, "line": 2, "column": 25}
+    },
+    {
+      "id": "generic_parameter_pointer_shadow_reject",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/generic_parameter_pointer_shadow_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'Missing' used as a type when not a type",
+      "diagnostic_position": {"offset": 42, "line": 2, "column": 30}
+    },
+    {
+      "id": "generic_parameter_result_shadow_reject",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/generic_parameter_result_shadow_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'int' used as a type when not a type",
+      "diagnostic_position": {"offset": 44, "line": 2, "column": 32}
+    },
+    {
+      "id": "local_foreign_parameter_shadow_reject",
+      "category": "foreign_local",
+      "path": "cases/local_foreign_parameter_shadow_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'Missing' used as a type when not a type",
+      "diagnostic_position": {"offset": 68, "line": 2, "column": 56}
+    },
+    {
+      "id": "foreign_parameter_shadow_reject",
+      "category": "foreign_error",
+      "path": "cases/foreign_parameter_shadow_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'Missing' used as a type when not a type",
+      "diagnostic_position": {"offset": 51, "line": 2, "column": 39}
+    },
+    {
+      "id": "local_foreign_failed_parameter_type_reject",
+      "category": "foreign_local",
+      "path": "cases/local_foreign_failed_parameter_type_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'P' is not a type",
+      "diagnostic_position": {"offset": 65, "line": 2, "column": 53}
+    },
+    {
+      "id": "parameter_unbound_name_shadow_reject",
+      "category": "parameter_rejection",
+      "path": "cases/parameter_unbound_name_shadow_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'Missing' used as a type when not a type",
+      "diagnostic_position": {"offset": 41, "line": 2, "column": 29}
+    },
+    {
+      "id": "generic_parameter_type_shadow_reject",
+      "category": "polymorphic_procedure_rejection",
+      "path": "cases/generic_parameter_type_shadow_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'int' used as a type when not a type",
+      "diagnostic_position": {"offset": 40, "line": 2, "column": 28}
+    },
+    {
+      "id": "parameter_map_key_shadow_reject",
+      "category": "parameter_rejection",
+      "path": "cases/parameter_map_key_shadow_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'int' used as a type when not a type",
+      "diagnostic_position": {"offset": 41, "line": 2, "column": 29}
+    },
+    {
+      "id": "local_foreign_forward_type_bound_reject",
+      "category": "foreign_local",
+      "path": "cases/local_foreign_forward_type_bound_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Division by zero not allowed",
+      "diagnostic_position": {"offset": 68, "line": 2, "column": 56}
+    },
+    {
+      "id": "parameter_type_shadow_array_reject",
+      "category": "parameter_rejection",
+      "path": "cases/parameter_type_shadow_array_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'int' used as a type when not a type",
+      "diagnostic_position": {"offset": 44, "line": 2, "column": 32}
+    },
+    {
+      "id": "parameter_type_shadow_zero_array_reject",
+      "category": "parameter_rejection",
+      "path": "cases/parameter_type_shadow_zero_array_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'int' used as a type when not a type",
+      "diagnostic_position": {"offset": 44, "line": 2, "column": 32}
+    },
+    {
+      "id": "local_foreign_bound_zero_reject",
+      "category": "foreign_local",
+      "path": "cases/local_foreign_bound_zero_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Division by zero not allowed",
+      "diagnostic_position": {"offset": 48, "line": 2, "column": 36}
+    },
+    {
+      "id": "local_foreign_bound_unused_reject",
+      "category": "foreign_local",
+      "path": "cases/local_foreign_bound_unused_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Division by zero not allowed",
+      "diagnostic_position": {"offset": 48, "line": 2, "column": 36}
+    },
+    {
+      "id": "local_foreign_bound_remainder_reject",
+      "category": "foreign_local",
+      "path": "cases/local_foreign_bound_remainder_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Division by zero through '%' not allowed",
+      "diagnostic_position": {"offset": 48, "line": 2, "column": 36}
+    },
+    {
+      "id": "local_foreign_signature_bound_reject",
+      "category": "foreign_local",
+      "path": "cases/local_foreign_signature_bound_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Division by zero not allowed",
+      "diagnostic_position": {"offset": 59, "line": 2, "column": 47}
+    },
+    {
+      "id": "local_foreign_two_signature_bounds_reject",
+      "category": "foreign_local",
+      "path": "cases/local_foreign_two_signature_bounds_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Division by zero not allowed",
+      "diagnostic_position": {"offset": 58, "line": 2, "column": 46}
+    },
+    {
+      "id": "local_foreign_bound_missing_reject",
+      "category": "foreign_local",
+      "path": "cases/local_foreign_bound_missing_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Undeclared name: missing",
+      "diagnostic_position": {"offset": 44, "line": 2, "column": 32}
+    },
+    {
+      "id": "local_foreign_missing_type_reject",
+      "category": "foreign_local",
+      "path": "cases/local_foreign_missing_type_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Undeclared name: Missing",
+      "diagnostic_position": {"offset": 43, "line": 2, "column": 31}
+    },
+    {
+      "id": "local_foreign_missing_pointer_type_reject",
+      "category": "foreign_local",
+      "path": "cases/local_foreign_missing_pointer_type_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Undeclared name: Missing",
+      "diagnostic_position": {"offset": 44, "line": 2, "column": 32}
+    },
+    {
+      "id": "local_foreign_missing_types_reject",
+      "category": "foreign_local",
+      "path": "cases/local_foreign_missing_types_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Undeclared name: Missing",
+      "diagnostic_position": {"offset": 43, "line": 2, "column": 31}
+    },
+    {
+      "id": "local_foreign_default_missing_reject",
+      "category": "foreign_local",
+      "path": "cases/local_foreign_default_missing_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Undeclared name: missing",
+      "diagnostic_position": {"offset": 59, "line": 2, "column": 47}
+    },
+    {
+      "id": "local_foreign_default_by_ptr_clean",
+      "category": "foreign_local",
+      "path": "cases/local_foreign_default_by_ptr_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-json-errors"]
+    },
+    {
+      "id": "local_foreign_default_clean",
+      "category": "foreign_local",
+      "path": "cases/local_foreign_default_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-json-errors"]
+    },
+    {
+      "id": "local_foreign_default_bool_reject",
+      "category": "foreign_local",
+      "path": "cases/local_foreign_default_bool_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Cannot convert untyped value 'false' to 'int'",
+      "diagnostic_position": {"offset": 59, "line": 2, "column": 47}
+    },
+    {
+      "id": "runtime_exported_procedure_exit",
+      "category": "runtime",
+      "path": "cases/runtime_exported_procedure_exit",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {"stdin": "", "arguments": [], "stdout": "", "stderr": "", "exit": 42}
+    },
+    {
+      "id": "call_newline_before_comma_reject",
+      "category": "expression_rejection",
+      "path": "cases/call_newline_before_comma_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Expected a comma, got a newline",
+      "diagnostic_position": {"offset": 33, "line": 2, "column": 21}
+    },
+    {
+      "id": "call_newline_minimal_reject",
+      "category": "expression_rejection",
+      "path": "cases/call_newline_minimal_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Expected a comma, got a newline",
+      "diagnostic_position": {"offset": 33, "line": 2, "column": 21}
+    },
+    {
+      "id": "call_newline_comment_nested_reject",
+      "category": "expression_rejection",
+      "path": "cases/call_newline_comment_nested_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Expected a comma, got a newline",
+      "diagnostic_position": {"offset": 43, "line": 2, "column": 31}
+    },
+    {
+      "id": "runtime_zero_write",
+      "category": "runtime",
+      "path": "cases/runtime_zero_write",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {"stdin": "", "arguments": [], "stdout": "ok\n", "stderr": "", "exit": 0}
+    },
+    {
+      "id": "unicode_source_directory",
+      "category": "command_line",
+      "path": "cases/unicode_source_directory",
+      "source_directory": "source_\u03bb",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-json-errors"]
+    },
+    {
+      "id": "runtime_call_chain",
+      "category": "runtime",
+      "path": "cases/runtime_call_chain",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {"stdin": "", "arguments": [], "stdout": "", "stderr": "", "exit": 42}
+    },
+    {
+      "id": "runtime_branch_call",
+      "category": "runtime",
+      "path": "cases/runtime_branch_call",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {"stdin": "", "arguments": [], "stdout": "", "stderr": "", "exit": 7}
+    },
+    {
+      "id": "runtime_procedure_alias",
+      "category": "runtime",
+      "path": "cases/runtime_procedure_alias",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {"stdin": "", "arguments": [], "stdout": "", "stderr": "", "exit": 7}
+    },
+    {
+      "id": "runtime_direct_call",
+      "category": "runtime",
+      "path": "cases/runtime_direct_call",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {"stdin": "", "arguments": [], "stdout": "", "stderr": "", "exit": 7}
+    },
+    {
+      "id": "runtime_negative_shift_floor",
+      "category": "runtime",
+      "path": "cases/runtime_negative_shift_floor",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {"stdin": "", "arguments": [], "stdout": "", "stderr": "", "exit": 0}
+    },
+    {
+      "id": "modulo_constant_floor_clean",
+      "category": "constant_evaluation",
+      "path": "cases/modulo_constant_floor_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "modulo_constant_zero_reject",
+      "category": "constant_evaluation",
+      "path": "cases/modulo_constant_zero_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Division by zero through '%%' not allowed",
+      "diagnostic_position": {"offset": 40, "line": 2, "column": 28},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "runtime_modulo_floor",
+      "category": "runtime",
+      "path": "cases/runtime_modulo_floor",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {"stdin": "", "arguments": [], "stdout": "", "stderr": "", "exit": 2}
+    },
+    {
+      "id": "runtime_rune_exit",
+      "category": "runtime",
+      "path": "cases/runtime_rune_exit",
+      "mode": "run",
+      "compile_exit": 0,
+      "flags": [],
+      "runtime": {"stdin": "", "arguments": [], "stdout": "", "stderr": "", "exit": 65}
+    },
+    {
+      "id": "package_no_alias_dynamic_reject",
+      "category": "parameter_rejection",
+      "path": "cases/package_no_alias_dynamic_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'#no_alias' can only be applied to pointer-like type parameters",
+      "diagnostic_position": {"offset": 33, "line": 2, "column": 21},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "package_by_ptr_dynamic_clean",
+      "category": "parameter_acceptance",
+      "path": "cases/package_by_ptr_dynamic_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "package_no_capture_nested_dynamic_reject",
+      "category": "parameter_rejection",
+      "path": "cases/package_no_capture_nested_dynamic_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'#no_capture' can only be applied to pointer-like types",
+      "diagnostic_position": {"offset": 35, "line": 2, "column": 23},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "compile_assert_grouped_message_clean",
+      "category": "basic_directives",
+      "path": "cases/compile_assert_grouped_message_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "compile_assert_grouped_message_reject",
+      "category": "basic_directive_error",
+      "path": "cases/compile_assert_grouped_message_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Compile time assertion: false ((`raw`))",
+      "diagnostic_position": {"offset": 30, "line": 2, "column": 18},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "compile_assert_grouped_multiline_reject",
+      "category": "basic_directive_error",
+      "path": "cases/compile_assert_grouped_multiline_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Compile time assertion: false",
+      "diagnostic_position": {"offset": 30, "line": 2, "column": 18},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "unroll_do_checked_block",
       "category": "unroll_error",
       "path": "cases/unroll_do_checked_block",
@@ -50857,6 +52323,136 @@
       "compile_exit": 1,
       "flags": ["-json-errors"],
       "diagnostic_contains": "A parameter with '#any_int' must be an integer, got [dynamic]^f32"
+    },
+    {
+      "id": "contextual_enum_local_clean",
+      "category": "type_checking",
+      "path": "cases/contextual_enum_local_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-json-errors"]
+    },
+    {
+      "id": "contextual_enum_local_missing_reject",
+      "category": "type_checking",
+      "path": "cases/contextual_enum_local_missing_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Undeclared name 'C' for type 'E'"
+    },
+    {
+      "id": "contextual_enum_union_clean",
+      "category": "type_checking",
+      "path": "cases/contextual_enum_union_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-json-errors"]
+    },
+    {
+      "id": "contextual_enum_grouped_clean",
+      "category": "type_checking",
+      "path": "cases/contextual_enum_grouped_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-json-errors"]
+    },
+    {
+      "id": "distinct_boolean_conditions_clean",
+      "category": "type_checking",
+      "path": "cases/distinct_boolean_conditions_clean",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-json-errors"]
+    },
+    {
+      "id": "control_directive_mixed_invalid_reject",
+      "category": "control_directive_error",
+      "path": "cases/control_directive_mixed_invalid_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "#partial can only be applied to a switch statement",
+      "diagnostic_position": {"offset": 30, "line": 2, "column": 18},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "expression_assignment_as_operand_reject",
+      "category": "expression_rejection",
+      "path": "cases/expression_assignment_as_operand_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Syntax Error: Expected an operand",
+      "diagnostic_position": {"offset": 39, "line": 2, "column": 27},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "checking_directive_type_assert_reverse_conflict_reject",
+      "category": "checking_directive_error",
+      "path": "cases/checking_directive_type_assert_reverse_conflict_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "#type_assert and #no_type_assert cannot be applied together",
+      "diagnostic_position": {"offset": 31, "line": 2, "column": 19},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "compile_assert_first_operand_missing_reject",
+      "category": "basic_directive_error",
+      "path": "cases/compile_assert_first_operand_missing_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'missing' is not a constant boolean"
+    },
+    {
+      "id": "compile_assert_multiline_message_reject",
+      "category": "basic_directive_error",
+      "path": "cases/compile_assert_multiline_message_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Compile time assertion: false"
+    },
+    {
+      "id": "compile_assert_blank_line_message_reject",
+      "category": "basic_directive_error",
+      "path": "cases/compile_assert_blank_line_message_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Compile time assertion: false"
+    },
+    {
+      "id": "compile_assert_extra_first_error_reject",
+      "category": "basic_directive_error",
+      "path": "cases/compile_assert_extra_first_error_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "'#assert' expects either 1 or 2 arguments, got 3",
+      "diagnostic_position": {"offset": 30, "line": 2, "column": 18},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "file_unary_not_integer_position_reject",
+      "category": "expression_rejection",
+      "path": "cases/file_unary_not_integer_position_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Operator '!' is only allowed on boolean expressions"
+    },
+    {
+      "id": "local_unary_not_rune_position_reject",
+      "category": "expression_rejection",
+      "path": "cases/local_unary_not_rune_position_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Operator '!' is only allowed on boolean expressions"
     }
   ]
 }

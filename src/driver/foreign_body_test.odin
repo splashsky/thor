@@ -129,3 +129,32 @@ foreign_body_placement_is_explicit_and_keeps_prior_source_errors :: proc(t: ^tes
 	testing.expect(t, inherited.has_errors)
 	testing.expect_value(t, inherited.diagnostic_count, 0)
 }
+
+@(test)
+foreign_type_parse_preserves_scratch_and_warning_policy :: proc(t: ^testing.T) {
+	cases := [?]struct {text: string, accepted: bool}{
+		{"int", true},
+		{"proc(x: int) -> int", true},
+		{"struct #align 16 {x: u8}", false},
+	}
+	for item in cases {
+		fixture: Resolve_Fixture
+		if !make_resolve_fixture(t, item.text, &fixture) {destroy_resolve_fixture(&fixture); continue}
+		end := len(fixture.input) - 1
+		if end > 0 && fixture.input[end - 1].synthetic {end -= 1}
+		scratch: [512]syntax.Node
+		active: [1]syntax.Node
+		state := Check_State{snapshot = fixture.snapshot, tokens = fixture.input, workspace = fixture.workspace, nodes = scratch[:], active = active[:]}
+		nodes, root, ok := check_foreign_parse_type(&state, {0, syntax.Token_Index(end)})
+		testing.expect_value(t, ok, item.accepted)
+		testing.expect(t, len(state.active) == 1 && &state.active[0] == &active[0])
+		if ok {
+			testing.expect(t, root != 0 && int(root) <= len(nodes))
+			testing.expect(t, len(nodes) > 0 && &nodes[0] == &scratch[0])
+		}
+		state.workspace = nil
+		_, _, missing_workspace := check_foreign_parse_type(&state, {0, syntax.Token_Index(end)})
+		testing.expect(t, !missing_workspace)
+		destroy_resolve_fixture(&fixture)
+	}
+}

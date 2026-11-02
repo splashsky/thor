@@ -99,6 +99,10 @@ Body_Walker :: struct {
 	type_switches: int,
 	reported: bool,
 	deferred: bool,
+	incomplete: bool,
+	return_constant: semantic.Constant_ID,
+	return_callee: semantic.Symbol_ID,
+	return_span: source.Span,
 	// Inline `#unroll` loop depth: unlabeled `break` and `continue`
 	// directly inside report the inline restriction instead of
 	// binding, while labeled branches resolve normally. Held at
@@ -623,7 +627,7 @@ default_render_expression :: proc(state: ^Check_State, nodes: []syntax.Node, id:
 		op_text, op_text_ok := check_node_text(state, op)
 		if !op_text_ok {return false}
 		_, mapped := check_binary_op(op_text)
-		return mapped && default_render_expression(state, nodes, kids[0], out, at, visited, depth + 1) && default_render_piece(out, at, " ") && default_render_piece(out, at, op_text) && default_render_piece(out, at, " ") && default_render_expression(state, nodes, kids[2], out, at, visited, depth + 1)
+		return (mapped || op_text == "%%") && default_render_expression(state, nodes, kids[0], out, at, visited, depth + 1) && default_render_piece(out, at, " ") && default_render_piece(out, at, op_text) && default_render_piece(out, at, " ") && default_render_expression(state, nodes, kids[2], out, at, visited, depth + 1)
 	}
 	return false
 }
@@ -658,6 +662,9 @@ default_render_piece :: proc(out: []u8, at: ^int, text: string) -> bool {
 // stored type matches the reference, plain procedures pass empty.
 @(private="package")
 check_proc_type :: proc(state: ^Check_State, self: string, scope: semantic.Scope_ID, nodes: []syntax.Node, proc_type: syntax.Node_ID, default_conv: string, scratch: mem.Allocator) -> (type: semantic.Type_ID, ok: bool) {
+	saved_active := state.active
+	state.active = nodes
+	defer state.active = saved_active
 	if resolve_has_poly(nodes, proc_type, 0) {
 		return 0, false
 	}
@@ -686,17 +693,27 @@ check_proc_type :: proc(state: ^Check_State, self: string, scope: semantic.Scope
 	}
 	for i in 0..<info.param_count {
 		_ = check_pointer_annotation_zero(state, nodes, info.params[i].types, scratch)
+		check_type_conventions(state, nodes, info.params[i].types)
+		if state.error != .None {return 0, false}
 	}
 	for i in 0..<info.result_count {
 		_ = check_pointer_annotation_zero(state, nodes, info.results[i].types, scratch)
 	}
 	if state.error != .None {return 0, false}
+	params_scope, params_error := semantic.artifact_scope(state.artifact, scope, .Block)
+	if params_error == .Exhausted {
+		state.error = .Capacity
+		return 0, false
+	}
+	if params_error != .None {return 0, false}
 	patterns: [32]semantic.Type_ID
 	spellings: [32]string
 	no_alias_valid: [32]bool
 	by_ptr_valid: [32]bool
 	no_capture_valid: [32]bool
 	any_int_valid: [32]bool
+	param_symbols: [32][16]semantic.Symbol_ID
+	param_counts: [32]int
 	for i in 0..<info.param_count {
 		if info.params[i].types == 0 {
 			if (!info.params[i].no_alias && !info.params[i].by_ptr && !info.params[i].no_capture && !info.params[i].any_int) || info.params[i].default == 0 { return 0, false }
@@ -719,58 +736,39 @@ check_proc_type :: proc(state: ^Check_State, self: string, scope: semantic.Scope
 			no_capture_valid[i] = check_no_capture_type(state, info.params[i], nodes, inferred)
 			any_int_valid[i] = check_any_int_type(state, info.params[i], nodes, inferred, 0, scratch)
 			if state.error != .None { return 0, false }
-			continue
-		}
-		check_type_conventions(state, nodes, info.params[i].types)
-		resolved, resolve_error := resolve_type(state.artifact, scope, state.snapshot, nodes, info.params[i].types, state.description, scratch, &state.matrix_dims)
-		if resolve_error == .None && resolved.spec == 0 && resolved.pattern != 0 {
-			patterns[i] = resolved.pattern
-			spellings[i] = check_alias_goal(state, scope, nodes, info.params[i].types, resolved.pattern, resolved.spelling, scratch)
-			no_alias_valid[i] = check_no_alias_type(state, info.params[i], nodes, resolved.pattern)
-			by_ptr_valid[i] = check_by_ptr_type(state, info.params[i], nodes, resolved.pattern)
-			no_capture_valid[i] = check_no_capture_type(state, info.params[i], nodes, resolved.pattern)
-			any_int_valid[i] = check_any_int_type(state, info.params[i], nodes, resolved.pattern, 0, scratch)
-			if state.error != .None { return 0, false }
-			continue
-		}
-		if resolve_error == .Undeclared_Name && check_defer_name(state, self, resolved.missing_name) {
-			return 0, false
-		}
-		if resolve_error == .Undeclared_Name {
-			bare_type := signature_bare_type_name(nodes, info.params[i].types)
-			if bare_type != 0 && (info.params[i].any_int || resolved.missing_name == self) {
-				if info.params[i].no_capture { check_no_capture_shape(state, info.params[i], nodes, false) }
-				if info.params[i].any_int { check_any_int_invalid(state, info.params[i], nodes) }
-			} else if info.params[i].any_int && resolved.missing_name == self {
-				if !check_any_int_unresolved(state, info.params[i], nodes, proc_type, resolved) { return 0, false }
-			}
-			if !check_proc_report_signature_type(state, scope, self, resolved.missing_name, resolved.missing_span) {
+		} else {
+			resolved, resolve_error := resolve_type(state.artifact, params_scope, state.snapshot, nodes, info.params[i].types, state.description, scratch, &state.matrix_dims)
+			if resolve_error == .None && resolved.spec == 0 && resolved.pattern != 0 {
+				patterns[i] = resolved.pattern
+				spellings[i] = check_alias_goal(state, params_scope, nodes, info.params[i].types, resolved.pattern, resolved.spelling, scratch)
+				no_alias_valid[i] = check_no_alias_type(state, info.params[i], nodes, resolved.pattern)
+				by_ptr_valid[i] = check_by_ptr_type(state, info.params[i], nodes, resolved.pattern)
+				no_capture_valid[i] = check_no_capture_type(state, info.params[i], nodes, resolved.pattern)
+				any_int_valid[i] = check_any_int_type(state, info.params[i], nodes, resolved.pattern, 0, scratch)
+				if state.error != .None { return 0, false }
+			} else if resolve_error == .Undeclared_Name {
+				found, lookup_error := semantic.lookup_name(state.artifact, params_scope, resolved.missing_name)
+				if lookup_error != .None && lookup_error != .Unresolved {state.error = .Artifact_Failure; return 0, false}
+				local := false
+				if found != 0 {
+					owner, owner_error := semantic.symbol_scope(state.artifact, found)
+					if owner_error != .None {state.error = .Artifact_Failure; return 0, false}
+					local = owner == params_scope
+				}
+				if !local && check_defer_name(state, self, resolved.missing_name) {return 0, false}
+				bare_type := signature_bare_type_name(nodes, info.params[i].types)
+				if bare_type != 0 && (info.params[i].any_int || resolved.missing_name == self) {
+					if info.params[i].no_capture { check_no_capture_shape(state, info.params[i], nodes, false) }
+					if info.params[i].any_int { check_any_int_invalid(state, info.params[i], nodes) }
+				} else if info.params[i].any_int && resolved.missing_name == self {
+					if !check_any_int_unresolved(state, info.params[i], nodes, proc_type, resolved) { return 0, false }
+				}
+				if !check_proc_report_signature_type(state, params_scope, self, resolved.missing_name, resolved.missing_span) {return 0, false}
+				patterns[i] = 0
+			} else {
 				return 0, false
 			}
-			patterns[i] = 0
-			continue
 		}
-		return 0, false
-	}
-	params_scope, params_error := semantic.artifact_scope(state.artifact, scope, .Block)
-	if params_error == .Exhausted {
-		state.error = .Capacity
-		return 0, false
-	}
-	if params_error != .None {
-		return 0, false
-	}
-	results_scope, results_error := semantic.artifact_scope(state.artifact, scope, .Block)
-	if results_error == .Exhausted {
-		state.error = .Capacity
-		return 0, false
-	}
-	if results_error != .None {
-		return 0, false
-	}
-	param_symbols: [32][16]semantic.Symbol_ID
-	param_counts: [32]int
-	for i in 0..<info.param_count {
 		for j in 0..<info.params[i].name_count {
 			id, symbol_error := semantic.artifact_symbol(state.artifact, info.params[i].names[j].text, params_scope, .Variable, patterns[i], false, info.params[i].names[j].span)
 			if symbol_error == .Exhausted {
@@ -813,6 +811,12 @@ check_proc_type :: proc(state: ^Check_State, self: string, scope: semantic.Scope
 			param_counts[i] += 1
 		}
 	}
+	results_scope, results_error := semantic.artifact_scope(state.artifact, scope, .Block)
+	if results_error == .Exhausted {
+		state.error = .Capacity
+		return 0, false
+	}
+	if results_error != .None {return 0, false}
 	for i in 0..<info.param_count {
 		if info.params[i].default == 0 {
 			continue
@@ -1015,6 +1019,7 @@ check_proc_report_undeclared :: proc(state: ^Check_State, scope: semantic.Scope_
 		state.error = .Artifact_Failure
 		return false
 	}
+	if check_foreign_library_use(state, scope, name, span, symbol) {return state.error == .None}
 	if use_diagnostics != 0 || symbol == 0 { return check_drain(state, use_diagnostics) }
 	if state.stubbed != nil {
 		if _, marked := state.stubbed[symbol]; marked {
@@ -1033,9 +1038,10 @@ check_proc_report_undeclared :: proc(state: ^Check_State, scope: semantic.Scope_
 // continues with the stored spelling so callers and bodies keep
 // their own findings. Anything else, including absent
 // conventions, passes silently so later stages keep their own
-// paths. Answers false only on tool failure.
+// paths. Normal calls answer false only on tool failure; quiet calls
+// also answer false for an unknown decoded convention without reporting.
 @(private="package")
-check_proc_convention :: proc(state: ^Check_State, nodes: []syntax.Node, proc_type: syntax.Node_ID) -> bool {
+check_proc_convention :: proc(state: ^Check_State, nodes: []syntax.Node, proc_type: syntax.Node_ID, point := false, quiet := false) -> bool {
 	kids: [10]syntax.Node_ID
 	count := check_children(nodes, proc_type, kids[:])
 	if count < 0 {
@@ -1060,7 +1066,10 @@ check_proc_convention :: proc(state: ^Check_State, nodes: []syntax.Node, proc_ty
 		if check_calling_kind(decoded) {
 			return true
 		}
-		check_report_bad_convention(state, child.span, written)
+		if quiet {return false}
+		span := child.span
+		if point {span.end = span.start}
+		check_report_bad_convention(state, span, written)
 		return state.error == .None
 	}
 	return true
@@ -1586,7 +1595,7 @@ check_proc_completion :: proc(state: ^Check_State, index: int, proc_type, body: 
 			_ = sig_reported
 		}
 	}
-	return check_proc_body_walk(state, state.decls[index].name, state.scope, false, proc_type, body, nodes, scratch, -1, {})
+	return check_proc_body_walk(state, state.decls[index].name, state.scope, false, proc_type, body, nodes, scratch, -1, {}, state.symbols[index])
 }
 
 // Shared procedure body walk for file-level procedures and nested
@@ -1597,7 +1606,7 @@ check_proc_completion :: proc(state: ^Check_State, index: int, proc_type, body: 
 // variables while sibling and self procedures, other constants,
 // and package names keep resolving.
 @(private="package")
-check_proc_body_walk :: proc(state: ^Check_State, name: string, scope_parent: semantic.Scope_ID, nested: bool, proc_type, body: syntax.Node_ID, nodes: []syntax.Node, scratch: mem.Allocator, generic_index: int, inst: Generic_Inst) -> (handled: bool, status: Check_Step) {
+check_proc_body_walk :: proc(state: ^Check_State, name: string, scope_parent: semantic.Scope_ID, nested: bool, proc_type, body: syntax.Node_ID, nodes: []syntax.Node, scratch: mem.Allocator, generic_index: int, inst: Generic_Inst, owner: semantic.Symbol_ID) -> (handled: bool, status: Check_Step) {
 	saved_generic := state.generic_body
 	state.generic_body = generic_index >= 0
 	defer {
@@ -1726,6 +1735,7 @@ check_proc_body_walk :: proc(state: ^Check_State, name: string, scope_parent: se
 	if state.error != .None {
 		return true, .Skipped
 	}
+	if !params_ok && !walker.deferred {walker.incomplete = true}
 	body_resolve_results(&walker, nodes, proc_type)
 	if state.error != .None {
 		return true, .Skipped
@@ -1745,36 +1755,41 @@ check_proc_body_walk :: proc(state: ^Check_State, name: string, scope_parent: se
 		return true, .Skipped
 	}
 	walker.body_scope = walker.scope
-	buffer := make([]syntax.Node, BODY_NODES, state.allocator)
-	if buffer == nil {
-		state.error = .Capacity
-		return true, .Skipped
-	}
+	retained, region_found := parsed_unit_region(state.parsed, .Body, region.tokens)
+	active, body_root := retained.nodes, retained.root
+	buffer: []syntax.Node
 	defer if buffer != nil {
 		delete(buffer, state.allocator)
 	}
-	parsed, parse_error := parser.parse_body(state.snapshot, state.tokens, region.tokens, state.workspace, false, buffer, state.messages[state.msg_used:])
-	if parse_error != .None {
-		state.error = .Artifact_Failure
-		if parse_error == .Insufficient_Buffers {
+	if region_found && len(active) > BODY_NODES {
+		state.error = .Capacity
+		return true, .Skipped
+	}
+	if !region_found {
+		buffer = make([]syntax.Node, BODY_NODES, state.allocator)
+		if buffer == nil {
 			state.error = .Capacity
+			return true, .Skipped
 		}
-		return true, .Skipped
+		parsed, parse_error := parser.parse_body(state.snapshot, state.tokens, region.tokens, state.workspace, false, buffer, state.messages[state.msg_used:])
+		if parse_error != .None {
+			state.error = .Artifact_Failure
+			if parse_error == .Insufficient_Buffers {state.error = .Capacity}
+			return true, .Skipped
+		}
+		if parsed.has_errors || parsed.node_count == 0 || parsed.node_count > len(buffer) || parsed.body == 0 {
+			return true, .Skipped
+		}
+		active = buffer[:parsed.node_count]
+		body_root = parsed.body
 	}
-	if parsed.has_errors {
-		return true, .Skipped
-	}
-	if parsed.node_count == 0 || parsed.node_count > len(buffer) || parsed.body == 0 {
-		return true, .Skipped
-	}
-	active := buffer[:parsed.node_count]
-	root, root_ok := check_at(active, parsed.body)
+	root, root_ok := check_at(active, body_root)
 	if !root_ok || root.kind != .Block_Statement {
 		return true, .Skipped
 	}
 	stmt_count := 0
 	for node in active {
-		if node.parent == parsed.body {
+		if node.parent == body_root {
 			stmt_count += 1
 		}
 	}
@@ -1795,13 +1810,17 @@ check_proc_body_walk :: proc(state: ^Check_State, name: string, scope_parent: se
 		state.scope = saved_scope
 	}
 	walker.active = active
-	walker.body_root = parsed.body
-	body_hoist_consts(&walker, active, parsed.body)
+	walker.body_root = body_root
+	body_hoist_consts(&walker, active, body_root)
 	if state.error != .None {
 		return true, .Skipped
 	}
-	completed := body_walk_statements(&walker, active, parsed.body, stmts, params_ok)
+	completed := body_walk_statements(&walker, active, body_root, stmts, params_ok)
 	if state.error != .None {
+		return true, .Skipped
+	}
+	if walker.incomplete {
+		if walker.deferred {return true, .Deferred}
 		return true, .Skipped
 	}
 	if !completed {
@@ -1820,6 +1839,25 @@ check_proc_body_walk :: proc(state: ^Check_State, name: string, scope_parent: se
 		return true, .Deferred
 	}
 	if results.count == 0 {
+		if state.retain_semantics && !nested && generic_index < 0 && owner != 0 && stmt_count == 0 {
+			type, type_error := semantic.symbol_type(state.artifact, owner)
+			if type_error != .None {state.error = .Artifact_Failure; return true, .Skipped}
+			if type != 0 {
+				if semantic.artifact_record_empty_procedure(state.artifact, {owner, region.span}) != .None {state.error = .Artifact_Failure; return true, .Skipped}
+			}
+		}
+		if state.retain_semantics && !nested && generic_index < 0 && owner != 0 && stmt_count == 1 && walker.return_callee != 0 && walker.return_callee != owner {
+			direct := false
+			for node in active {if node.parent == body_root && node.kind == .Expression_Statement {direct = true; break}}
+			owner_scope, owner_error := semantic.symbol_scope(state.artifact, owner)
+			callee_scope, callee_error := semantic.symbol_scope(state.artifact, walker.return_callee)
+			owner_type, type_error := semantic.symbol_type(state.artifact, owner)
+			owner_kind, kind_error := semantic.symbol_kind(state.artifact, owner)
+			if owner_error != .None || callee_error != .None || type_error != .None || kind_error != .None {state.error = .Artifact_Failure; return true, .Skipped}
+			if direct && owner_scope == callee_scope && owner_kind == .Procedure && owner_type != 0 {
+				if semantic.artifact_record_call_return(state.artifact, {owner, walker.return_callee, 0, walker.return_span}) != .None {state.error = .Artifact_Failure; return true, .Skipped}
+			}
+		}
 		return true, .Checked
 	}
 	if region.span.end == 0 || region.span.end - 1 < region.span.start {
@@ -1838,54 +1876,117 @@ check_proc_body_walk :: proc(state: ^Check_State, name: string, scope_parent: se
 	if !check_drain(state, found) {
 		return true, .Skipped
 	}
+	if state.retain_semantics && !nested && generic_index < 0 && owner != 0 && found == 0 && stmt_count == 1 && walker.return_constant != 0 && walker.results.type_count == 1 {
+		for node in active {
+			if node.parent != body_root || node.kind != .Return_Statement {continue}
+			type, type_error := semantic.symbol_type(state.artifact, owner)
+			if type_error != .None {state.error = .Artifact_Failure; return true, .Skipped}
+			if type != 0 {
+				record := semantic.Constant_Return{owner, walker.results.types[0], walker.return_constant, walker.return_span}
+				if semantic.artifact_record_constant_return(state.artifact, record) != .None {state.error = .Artifact_Failure; return true, .Skipped}
+			}
+		}
+	}
+	if state.retain_semantics && !nested && generic_index < 0 && owner != 0 && found == 0 && stmt_count == 1 && walker.return_callee != 0 && walker.return_callee != owner && walker.results.type_count == 1 {
+		direct_return := false
+		for node in active {if node.parent == body_root && node.kind == .Return_Statement {direct_return = true; break}}
+		owner_scope, owner_error := semantic.symbol_scope(state.artifact, owner)
+		callee_scope, callee_error := semantic.symbol_scope(state.artifact, walker.return_callee)
+		if owner_error != .None || callee_error != .None {state.error = .Artifact_Failure; return true, .Skipped}
+		owner_type, type_error := semantic.symbol_type(state.artifact, owner)
+		owner_kind, kind_error := semantic.symbol_kind(state.artifact, owner)
+		if type_error != .None || kind_error != .None {state.error = .Artifact_Failure; return true, .Skipped}
+		results: [1]semantic.Type_ID
+		matches := false
+		if owner_type != 0 {
+			result_count, result_error := semantic.proc_result_types(state.artifact, owner_type, results[:])
+			if result_error == .None && result_count == 1 {
+				match, match_error := semantic.types_equal(state.artifact, results[0], walker.results.types[0])
+				matches = match_error == .None && match
+			}
+		}
+		if direct_return && owner_scope == callee_scope && owner_kind == .Procedure && matches {
+			record := semantic.Call_Return{owner, walker.return_callee, walker.results.types[0], walker.return_span}
+			if semantic.artifact_record_call_return(state.artifact, record) != .None {state.error = .Artifact_Failure; return true, .Skipped}
+		}
+	}
 	return true, .Checked
 }
 
-// Splits one procedure literal into its signature and body.
-// Anything outside the plain literal shape answers unhappy;
-// both the nested walk and literal typing share this split so
-// they classify identically.
-body_proc_parts :: proc(active: []syntax.Node, id: syntax.Node_ID) -> (proc_type, body: syntax.Node_ID, ok: bool) {
-	node, node_ok := check_at(active, id)
-	if !node_ok || node.kind != .Procedure_Expression {
-		return 0, 0, false
-	}
+// Splits one procedure expression into its signature and body or marker.
+@(private="package", require_results)
+body_proc_parts :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax.Node_ID) -> (proc_type, body: syntax.Node_ID, bodyless, ok: bool) {
+	node, node_ok := check_at(nodes, id)
+	if !node_ok || node.kind != .Procedure_Expression {return 0, 0, false, false}
 	kids: [4]syntax.Node_ID
-	count := check_children(active, id, kids[:])
-	if count < 0 {
-		return 0, 0, false
-	}
+	count := check_children(nodes, id, kids[:])
+	if count < 0 {return 0, 0, false, false}
+	marker := false
 	for i in 0..<count {
-		child, child_ok := check_at(active, kids[i])
-		if !child_ok {
-			return 0, 0, false
-		}
+		child, child_ok := check_at(nodes, kids[i])
+		if !child_ok {return 0, 0, false, false}
 		if child.kind == .Procedure_Type {
-			if proc_type != 0 {
-				return 0, 0, false
-			}
+			if proc_type != 0 {return 0, 0, false, false}
 			proc_type = kids[i]
 		} else if child.kind == .Region {
-			if body != 0 {
-				return 0, 0, false
-			}
+			if body != 0 {return 0, 0, false, false}
 			body = kids[i]
+		} else if child.kind == .Operator {
+			if text, text_ok := check_node_text(state, child); text_ok && text == "---" {marker = true}
 		}
 	}
-	if proc_type == 0 || body == 0 {
-		return 0, 0, false
-	}
-	return proc_type, body, true
+	bodyless = marker && body == 0 && proc_type != 0
+	return proc_type, body, bodyless, proc_type != 0 && (body != 0 || bodyless)
 }
 
-// Answers one nested procedure literal's type row for its name:
+// Locates a bodyless literal's signature, excluding suffix tags and the
+// closing delimiter of a nonempty parameter or result list.
+@(private="package")
+body_bodyless_literal_span :: proc(state: ^Check_State, nodes: []syntax.Node, proc_type: syntax.Node_ID) -> (span: source.Span, tags: bool, ok: bool) {
+	node, node_ok := check_at(nodes, proc_type)
+	if !node_ok {return {}, false, false}
+	span = node.span
+	end := int(node.tokens.end)
+	kids: [10]syntax.Node_ID
+	count := check_children(nodes, proc_type, kids[:])
+	if count < 0 {return {}, false, false}
+	for i in 0..<count {
+		child, child_ok := check_at(nodes, kids[i])
+		if child_ok && child.kind == .Procedure_Tag_List {end, tags = int(child.tokens.start), true; break}
+	}
+	if end <= int(node.tokens.start) || end > len(state.tokens) {return {}, false, false}
+	last := end - 1
+	if state.tokens[last].kind == .Close_Paren {
+		before := last - 1
+		for before >= int(node.tokens.start) && (state.tokens[before].kind == .Comma || (state.tokens[before].kind == .Semicolon && state.tokens[before].synthetic)) {before -= 1}
+		if before >= int(node.tokens.start) && state.tokens[before].kind != .Open_Paren {last = before}
+	}
+	span.end = state.tokens[last].span.end
+	return span, tags, true
+}
+
+// Reports the declaration-level body requirement after convention validation.
+@(private="package")
+check_bodyless_constant :: proc(state: ^Check_State, nodes: []syntax.Node, proc_type: syntax.Node_ID, span: source.Span) -> bool {
+	before := state.msg_used
+	if !check_proc_convention(state, nodes, proc_type, true) {return false}
+	if state.msg_used != before {return true}
+	point := source.Span{span.file, span.start, span.start}
+	message := "Only a foreign procedure cannot have a body"
+	if resolve_has_poly(nodes, proc_type, 0) {message = "Polymorphic procedures must have a body"}
+	return check_report(state, point, TAG_SEM, message)
+}
+
+// Answers one nested procedure's type row for its name, optionally including
+// an unannotated bodyless constant while its declaration remains checked:
 // a recorded procedure type, or zero when the signature defers,
 // fails silently, or is generic. Truly absent signature names
 // report through the shared row entry exactly like file-level
 // procedures, so callers check against the stub on retry.
-body_literal_proc_type :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.Node_ID, name: string) -> semantic.Type_ID {
+body_literal_proc_type :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.Node_ID, name: string, allow_bodyless := false) -> semantic.Type_ID {
 	state := walker.state
-	proc_type, _, parts_ok := body_proc_parts(active, id)
+	proc_type, _, bodyless, parts_ok := body_proc_parts(state, active, id)
+	if bodyless && (!allow_bodyless || !check_proc_convention(state, active, proc_type, quiet = true)) {return 0}
 	if !parts_ok || resolve_has_poly(active, proc_type, 0) {
 		return 0
 	}
@@ -1905,11 +2006,13 @@ body_literal_proc_type :: proc(walker: ^Body_Walker, active: []syntax.Node, id: 
 @(private="package")
 body_walk_nested_proc :: proc(walker: ^Body_Walker, active: []syntax.Node, name_kids: [BODY_KIDS]syntax.Node_ID, name_count, value_index: int, id: syntax.Node_ID) -> bool {
 	state := walker.state
-	proc_type, body, parts_ok := body_proc_parts(active, id)
-	if !parts_ok {
+	proc_type, body, _, parts_ok := body_proc_parts(state, active, id)
+	if !parts_ok || body == 0 {
+		walker.incomplete = true
 		return false
 	}
 	if resolve_has_poly(active, proc_type, 0) {
+		walker.incomplete = true
 		return false
 	}
 	name_id := name_kids[0]
@@ -1918,10 +2021,12 @@ body_walk_nested_proc :: proc(walker: ^Body_Walker, active: []syntax.Node, name_
 	}
 	name_node, name_ok := check_at(active, name_id)
 	if !name_ok {
+		walker.incomplete = true
 		return false
 	}
 	name_text, text_ok := check_node_text(state, name_node)
 	if !text_ok {
+		walker.incomplete = true
 		return false
 	}
 	// Suffix-tag policy for nested procedures reports here so
@@ -1939,7 +2044,8 @@ body_walk_nested_proc :: proc(walker: ^Body_Walker, active: []syntax.Node, name_
 		return false
 	}
 	before := state.msg_used
-	_, status := check_proc_body_walk(state, name_text, walker.scope, true, proc_type, body, active, walker.scratch, -1, {})
+	_, status := check_proc_body_walk(state, name_text, walker.scope, true, proc_type, body, active, walker.scratch, -1, {}, 0)
+	if status == .Skipped {walker.incomplete = true}
 	if state.msg_used > before {
 		walker.reported = true
 	}
@@ -2063,6 +2169,7 @@ body_resolve_type :: proc(walker: ^Body_Walker, nodes: []syntax.Node, id: syntax
 		walker.deferred = true
 		return 0, false, false
 	}
+	before_type := state.msg_used
 	check_type_conventions(state, nodes, id)
 	resolved, resolve_error := resolve_type(state.artifact, walker.scope, state.snapshot, nodes, id, walker.state.description, walker.scratch, &walker.state.matrix_dims)
 	if resolve_error == .None && resolved.spec == 0 && resolved.pattern != 0 {
@@ -2085,9 +2192,13 @@ body_resolve_type :: proc(walker: ^Body_Walker, nodes: []syntax.Node, id: syntax
 			}
 			return 0, false, true
 		}
-		body_report_use(walker, resolved.missing_name, resolved.missing_span)
+		if !check_proc_report_undeclared(state, walker.scope, resolved.missing_name, resolved.missing_span) {
+			return 0, false, false
+		}
+		walker.reported = true
 		return 0, false, true
 	}
+	if semantic.reported_zero_divisor(state.messages[before_type:state.msg_used]) {return 0, false, true}
 	return 0, false, false
 }
 
@@ -2913,6 +3024,7 @@ body_return_completes :: proc(walker: ^Body_Walker, active: []syntax.Node, id: s
 // conclude it without follow-ons.
 body_fold_value :: proc(walker: ^Body_Walker, value: Check_Value) -> bool {
 	if !value.ok {
+		walker.incomplete = true
 		return false
 	}
 	if value.deferred {
@@ -2924,6 +3036,16 @@ body_fold_value :: proc(walker: ^Body_Walker, value: Check_Value) -> bool {
 		return false
 	}
 	return true
+}
+
+@(private="package")
+body_record_completion :: proc(walker: ^Body_Walker, before: int, complete: bool) {
+	state := walker.state
+	if complete || state.error != .None || walker.deferred {return}
+	for message in state.messages[before:state.msg_used] {
+		if message.severity == .Error {return}
+	}
+	walker.incomplete = true
 }
 
 // Marks the walk reported when a checker batch carries errors.
@@ -3146,6 +3268,117 @@ body_hoist_consts :: proc(walker: ^Body_Walker, active: []syntax.Node, root: syn
 			}
 		}
 	}
+	// Resolve procedure literals and direct aliases after all constant names are hoisted.
+	// Each pass can add at least one symbol, so the body-size bound suffices.
+	for _ in 0..<count {
+		progress := false
+		for i in 0..<count {
+			stmt, stmt_ok := check_at(active, kids[i])
+			if !stmt_ok {continue}
+			target := kids[i]
+			if stmt.kind == .Attributed_Declaration {
+				target, _ = body_unwrap_attr(active, target)
+				stmt, stmt_ok = check_at(active, target)
+			}
+			if !stmt_ok || stmt.kind != .Local_Declaration {continue}
+			names, type_node, values, _, is_const, split_ok := body_classify_local(state, active, target)
+			if !split_ok || !is_const || type_node != 0 || values == 0 {continue}
+			name_kids, value_kids: [BODY_KIDS]syntax.Node_ID
+			if body_child_ids(active, names, name_kids[:]) != 1 || body_expr_ids(active, values, value_kids[:]) != 1 {continue}
+			name_node, name_ok := check_at(active, name_kids[0])
+			if !name_ok || name_node.kind != .Name {continue}
+			name, text_ok := check_node_text(state, name_node)
+			if !text_ok || name == "" || name == "_" {continue}
+			symbol, reuse_ok := body_reuse_symbol(walker, name, name_node.span)
+			if !reuse_ok || check_foreign_library_alias(state, symbol) {continue}
+			kind, kind_error := semantic.symbol_kind(state.artifact, symbol)
+			if kind_error != .None {state.error = .Artifact_Failure; return}
+			if kind != .Constant {continue}
+			value_id := value_kids[0]
+			if target == kids[i] {
+				unwrapped := body_unwrap_value(active, value_id)
+				if _, _, bodyless, _ := body_proc_parts(state, active, unwrapped); bodyless {value_id = unwrapped}
+			}
+			value, value_ok := check_at(active, value_id)
+			if value_ok && value.kind == .Procedure_Expression {
+				proc_type := body_literal_proc_type(walker, active, value_id, name, target == kids[i])
+				if state.error != .None {return}
+				if proc_type != 0 {
+					if semantic.artifact_assign_symbol_kind(state.artifact, symbol, .Procedure) != .None || semantic.artifact_assign_symbol_type(state.artifact, symbol, proc_type) != .None {
+						state.error = .Artifact_Failure
+						return
+					}
+					progress = true
+				}
+			} else if state.select.lib_count > 0 && check_foreign_library_alias_target(state, walker.scope, active, value_kids[0], true) {
+				if !check_record_foreign_library_alias(state, symbol) {return}
+				progress = true
+			} else if target, target_ok := body_proc_alias_target(walker, active, value_kids[0]); target_ok {
+				proc_type, type_error := semantic.symbol_type(state.artifact, target)
+				if type_error != .None {state.error = .Artifact_Failure; return}
+				if proc_type != 0 {
+					if semantic.artifact_assign_symbol_kind(state.artifact, symbol, .Procedure) != .None || semantic.artifact_assign_symbol_type(state.artifact, symbol, proc_type) != .None {
+						state.error = .Artifact_Failure
+						return
+					}
+					progress = true
+				}
+			}
+			if state.error != .None {return}
+		}
+		if !progress {break}
+	}
+}
+
+// A local constant can depend on a pending file library alias. Follow only
+// direct constant-name edges; cycles and other values keep the ordinary path.
+@(private="package", require_results)
+body_pending_file_constant :: proc(walker: ^Body_Walker, nodes: []syntax.Node, root: syntax.Node_ID) -> bool {
+	state := walker.state
+	node, ok := check_at(nodes, body_unwrap_value(nodes, root))
+	if !ok || node.kind != .Identifier_Expression {return false}
+	name, name_ok := check_node_text(state, node)
+	if !name_ok {return false}
+	symbol, err := semantic.lookup_name(state.artifact, walker.scope, name)
+	if err != .None || symbol == 0 {return false}
+	owner, owner_error := semantic.symbol_scope(state.artifact, symbol)
+	kind, kind_error := semantic.symbol_kind(state.artifact, symbol)
+	if owner_error != .None || kind_error != .None {state.error = .Artifact_Failure; return false}
+	file_scope := check_file_scope(state, walker.scope)
+	if owner != file_scope || kind != .Constant {return false}
+	if len(nodes) > 0 && len(state.nodes) > 0 && &nodes[0] == &state.nodes[0] {return false}
+	saved_active := state.active
+	defer state.active = saved_active
+	for _ in 0..<len(state.decls) {
+		index := -1
+		for recorded, i in state.symbols {if recorded == symbol {index = i; break}}
+		if index < 0 || index >= len(state.done) || state.done[index] {return false}
+		decl := state.decls[index]
+		if decl.form != .Constant || decl.has_type || decl.attr_wrapper != 0 || !decl.has_value {return false}
+		value, parsed := check_clean_parse(state, decl.value_range)
+		if !parsed {return false}
+		value_node, value_ok := check_at(state.active, body_unwrap_value(state.active, value))
+		if !value_ok || value_node.kind != .Identifier_Expression {return false}
+		value_name, value_name_ok := check_node_text(state, value_node)
+		if !value_name_ok {return false}
+		target, target_error := semantic.lookup_name(state.artifact, file_scope, value_name)
+		if target_error != .None && target_error != .Unresolved {state.error = .Artifact_Failure; return false}
+		if check_foreign_library_binding(state, file_scope, value_name, target) {return true}
+		if state.error != .None || target == 0 {return false}
+		symbol = target
+	}
+	return false
+}
+
+// Resolves a procedure name under the local constant lookup rules.
+@(private="package", require_results)
+body_proc_alias_target :: proc(walker: ^Body_Walker, active: []syntax.Node, root: syntax.Node_ID) -> (semantic.Symbol_ID, bool) {
+	state := walker.state
+	saved_active, saved_scope := state.active, state.scope
+	state.active, state.scope = active, walker.scope
+	target, ok := check_proc_symbol(state, body_unwrap_value(active, root), true)
+	state.active, state.scope = saved_active, saved_scope
+	return target, ok
 }
 
 @(private="package", require_results)
@@ -3261,12 +3494,11 @@ body_result_shadowed :: proc(walker: ^Body_Walker, name: string, span: source.Sp
 	return true
 }
 
-// Answers one same-scope still-untyped symbol for a name, or zero.
-// Constant pre-recording leaves untyped stubs behind; declarations
-// reuse the stub instead of recording a duplicate the lookup would
-// never reach, since lookup answers the oldest same-scope symbol.
-// Outer scopes never match, so shadowing still declares fresh.
-body_reuse_symbol :: proc(walker: ^Body_Walker, name: string) -> (semantic.Symbol_ID, bool) {
+// Reuses a same-scope stub only for the declaration that created it.
+// Typed stubs are eligible only when the caller establishes the declaration identity.
+// Other declarations retain their own symbols for
+// duplicate validation; outer scopes never match.
+body_reuse_symbol :: proc(walker: ^Body_Walker, name: string, span: source.Span, allow_typed := false) -> (semantic.Symbol_ID, bool) {
 	state := walker.state
 	if len(name) == 0 || name == "_" {
 		return 0, false
@@ -3279,11 +3511,28 @@ body_reuse_symbol :: proc(walker: ^Body_Walker, name: string) -> (semantic.Symbo
 	if scope_error != .None || own != walker.scope {
 		return 0, false
 	}
+	recorded_span, span_error := semantic.symbol_span(state.artifact, found)
+	if span_error != .None {state.error = .Artifact_Failure; return 0, false}
+	if recorded_span != span {return 0, false}
 	symbol_type, type_error := semantic.symbol_type(state.artifact, found)
-	if type_error != .None || symbol_type != 0 {
+	if type_error != .None || (symbol_type != 0 && !allow_typed) {
 		return 0, false
 	}
 	return found, true
+}
+
+// Retrieves a procedure type already assigned to this declaration's symbol.
+@(private="package")
+body_stored_proc_type :: proc(walker: ^Body_Walker, name: string, span: source.Span) -> semantic.Type_ID {
+	state := walker.state
+	symbol, reused := body_reuse_symbol(walker, name, span, true)
+	if !reused {return 0}
+	kind, kind_error := semantic.symbol_kind(state.artifact, symbol)
+	if kind_error != .None {state.error = .Artifact_Failure; return 0}
+	if kind != .Procedure {return 0}
+	type, type_error := semantic.symbol_type(state.artifact, symbol)
+	if type_error != .None {state.error = .Artifact_Failure; return 0}
+	return type
 }
 
 // Answers one declaration entry's invalid-type rendering: a type
@@ -3303,6 +3552,9 @@ declare_invalid_text :: proc(is_const: bool, entry: Expanded_Entry) -> string {
 // declare untyped names so later uses defer instead of misreporting.
 body_check_local :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.Node_ID) {
 	state := walker.state
+	before := state.msg_used
+	complete := false
+	defer {body_record_completion(walker, before, complete)}
 	inner, wrapper := body_unwrap_attr(active, id)
 	node, node_ok := check_at(active, inner)
 	if !node_ok {
@@ -3339,6 +3591,40 @@ body_check_local :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax
 			return
 		}
 	}
+	if is_const && type_node == 0 && name_count == 1 && values != 0 && wrapper == 0 {
+		parent, parent_ok := check_at(active, node.parent)
+		if parent_ok && parent.kind != .Attributed_Declaration {
+			probe: [BODY_KIDS]syntax.Node_ID
+			if body_expr_ids(active, values, probe[:]) == 1 {
+				proc_type, _, bodyless, _ := body_proc_parts(state, active, body_unwrap_value(active, probe[0]))
+				if bodyless {
+					name_node, name_ok := check_at(active, name_kids[0])
+					if !name_ok {return}
+					before_policy := state.msg_used
+					if !check_bodyless_constant(state, active, proc_type, name_node.span) {return}
+					walker.reported = true
+					if state.msg_used == before_policy {return}
+					if !resolve_has_poly(active, proc_type, 0) && state.messages[state.msg_used - 1].code == TAG_SEM {
+						name, text_ok := check_node_text(state, name_node)
+						if !text_ok {return}
+						made := body_stored_proc_type(walker, name, name_node.span)
+						if state.error != .None {return}
+						made_ok := made != 0
+						if !made_ok {made, made_ok = check_proc_type(state, name, walker.scope, active, proc_type, "", walker.scratch)}
+						if state.error != .None {return}
+						if made_ok && made != 0 {
+							body_declare_untyped(walker, active, name_kids[:name_count], made, true, true)
+							if symbol, reused := body_reuse_symbol(walker, name, name_node.span, true); reused {
+								if semantic.artifact_assign_symbol_kind(state.artifact, symbol, .Procedure) != .None {state.error = .Artifact_Failure; return}
+							}
+						}
+					}
+					complete = true
+					return
+				}
+			}
+		}
+	}
 	// A lone procedure literal carries its own type row: callers
 	// check against it once declared. Annotated declarations keep
 	// their annotation; anything else stays untyped as before.
@@ -3349,7 +3635,11 @@ body_check_local :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax
 			if proc_node, proc_ok := check_at(active, probe_kids[0]); proc_ok && proc_node.kind == .Procedure_Expression {
 				if first_node, first_found := check_at(active, name_kids[0]); first_found {
 					if first_text, text_found := check_node_text(state, first_node); text_found {
-						proc_made = body_literal_proc_type(walker, active, probe_kids[0], first_text)
+						if is_const && name_count == 1 {
+							proc_made = body_stored_proc_type(walker, first_text, first_node.span)
+							if state.error != .None {return}
+						}
+						if proc_made == 0 {proc_made = body_literal_proc_type(walker, active, probe_kids[0], first_text)}
 						if state.error != .None {
 							return
 						}
@@ -3388,6 +3678,7 @@ body_check_local :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax
 							state.const_eval = saved_const
 							return
 						}
+						if !value.ok {walker.incomplete = true}
 						if value.deferred {
 							walker.deferred = true
 							break
@@ -3401,6 +3692,7 @@ body_check_local :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax
 		}
 		if values == 0 && is_const {
 			body_declare_alias(walker, active, name_kids[:name_count], declared, 0)
+			complete = true
 			return
 		}
 	}
@@ -3416,6 +3708,58 @@ body_check_local :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax
 			body_declare_untyped(walker, active, name_kids[:name_count], declared, is_const)
 			return
 		}
+		if state.select.lib_count > 0 && is_const && type_node == 0 && name_count == 1 && value_total == 1 {
+			name_node, name_ok := check_at(active, name_kids[0])
+			name, text_ok := check_node_text(state, name_node)
+			eligible := name_ok && text_ok
+			if eligible && check_foreign_library_alias_target(state, walker.scope, active, value_kids[0], true) {
+				if body_result_shadowed(walker, name, name_node.span, true) {return}
+				if !body_note_name(walker, name) {return}
+				symbol, reused := body_reuse_symbol(walker, name, name_node.span)
+				if !reused {
+					made, err := semantic.artifact_symbol(state.artifact, name, walker.scope, .Constant, 0, false, name_node.span)
+					if err != .None || made == 0 {state.error = .Artifact_Failure; return}
+					symbol = made
+				}
+				if !check_record_foreign_library_alias(state, symbol) {return}
+				complete = true
+				return
+			}
+			if state.error != .None {return}
+			if eligible && body_pending_file_constant(walker, active, value_kids[0]) {
+				walker.deferred = true
+				body_declare_untyped(walker, active, name_kids[:name_count], declared, true)
+				return
+			}
+			if state.error != .None {return}
+		}
+		if is_const && type_node == 0 && name_count == 1 && value_total == 1 {
+			target, target_ok := body_proc_alias_target(walker, active, value_kids[0])
+			if state.error != .None {return}
+			if target_ok {
+				proc_type, type_error := semantic.symbol_type(state.artifact, target)
+				if type_error != .None {state.error = .Artifact_Failure; return}
+				if proc_type != 0 {
+					name_node, name_ok := check_at(active, name_kids[0])
+					name, text_ok := check_node_text(state, name_node)
+					if !name_ok || !text_ok {return}
+					if body_result_shadowed(walker, name, name_node.span, true) {return}
+					if !body_note_name(walker, name) {return}
+					symbol, reused := body_reuse_symbol(walker, name, name_node.span, true)
+					if !reused {
+						made, err := semantic.artifact_symbol(state.artifact, name, walker.scope, .Constant, 0, false, name_node.span)
+						if err != .None || made == 0 {state.error = .Artifact_Failure; return}
+						symbol = made
+					}
+					if semantic.artifact_assign_symbol_kind(state.artifact, symbol, .Procedure) != .None || semantic.artifact_assign_symbol_type(state.artifact, symbol, proc_type) != .None {
+						state.error = .Artifact_Failure
+						return
+					}
+					complete = true
+					return
+				}
+			}
+		}
 		if is_const && value_total == 1 {
 			if enum_root, enum_ok := check_at(active, value_kids[0]); enum_ok && enum_root.kind == .Enum_Type {
 				name_node, name_ok := check_at(active, name_kids[0])
@@ -3428,9 +3772,10 @@ body_check_local :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax
 					return
 				}
 				switch step {
-				case .Resolved:
-					body_declare_alias(walker, active, name_kids[:name_count], made, 0)
-					return
+			case .Resolved:
+				body_declare_alias(walker, active, name_kids[:name_count], made, 0)
+				complete = true
+				return
 				case .Deferred:
 					walker.deferred = true
 					body_declare_untyped(walker, active, name_kids[:name_count], declared, is_const)
@@ -3448,6 +3793,7 @@ body_check_local :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax
 		if is_const && declared == 0 && value_total == 1 {
 			if alias_node, alias_ok := check_at(active, value_kids[0]); alias_ok && alias_node.kind != .Procedure_Expression {
 				if body_try_type_alias(walker, active, name_kids[:name_count], value_kids[0]) {
+					complete = true
 					return
 				}
 				if state.error != .None {
@@ -3566,7 +3912,19 @@ body_check_local :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax
 		if typed == 0 {
 			typed = proc_made
 		}
-		body_declare_untyped(walker, active, name_kids[:name_count], typed, is_const)
+		body_declare_untyped(walker, active, name_kids[:name_count], typed, is_const, proc_made != 0 && name_count == 1)
+		// The nested walk checked this literal separately; preserve its
+		// procedure identity for later aliases and calls.
+		if state.error == .None && type_node == 0 && name_count == 1 && proc_made != 0 {
+			name_node, name_ok := check_at(active, name_kids[0])
+			name, text_ok := check_node_text(state, name_node)
+			if name_ok && text_ok {
+				if symbol, reused := body_reuse_symbol(walker, name, name_node.span, true); reused {
+					if semantic.artifact_assign_symbol_kind(state.artifact, symbol, .Procedure) != .None {state.error = .Artifact_Failure; return}
+				}
+			}
+		}
+		complete = true
 		return
 	}
 	// Optional-result calls in single-name positions take their
@@ -3715,7 +4073,7 @@ body_check_local :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax
 			return
 		}
 		symbol: semantic.Symbol_ID
-		if reused, reuse_ok := body_reuse_symbol(walker, name_text); is_const && reuse_ok {
+		if reused, reuse_ok := body_reuse_symbol(walker, name_text, name_node.span); is_const && reuse_ok {
 			symbol = reused
 			// A concluded `::` name is a constant even when its
 			// symbol started as a hoisted untyped variable, so
@@ -3746,6 +4104,7 @@ body_check_local :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax
 			}
 		}
 	}
+	complete = true
 }
 
 // Records names without types so later uses defer instead of
@@ -3753,7 +4112,7 @@ body_check_local :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax
 // Declares names without value types, recording constant bindings
 // as constants so nested bodies keep seeing them past the
 // procedure boundary, matching file-level declarations.
-body_declare_untyped :: proc(walker: ^Body_Walker, active: []syntax.Node, name_kids: []syntax.Node_ID, declared: semantic.Type_ID, is_const: bool) {
+body_declare_untyped :: proc(walker: ^Body_Walker, active: []syntax.Node, name_kids: []syntax.Node_ID, declared: semantic.Type_ID, is_const: bool, allow_typed := false) {
 	state := walker.state
 	for i := 0; i < len(name_kids); i += 1 {
 		name_node, name_ok := check_at(active, name_kids[i])
@@ -3774,7 +4133,7 @@ body_declare_untyped :: proc(walker: ^Body_Walker, active: []syntax.Node, name_k
 			return
 		}
 		symbol: semantic.Symbol_ID
-		if reused, reuse_ok := body_reuse_symbol(walker, name_text); is_const && reuse_ok {
+		if reused, reuse_ok := body_reuse_symbol(walker, name_text, name_node.span, allow_typed); is_const && reuse_ok {
 			symbol = reused
 		} else {
 			made, symbol_error := semantic.artifact_symbol(state.artifact, name_text, walker.scope, .Constant if is_const else .Variable, 0, false, name_node.span)
@@ -3892,7 +4251,7 @@ body_declare_alias :: proc(walker: ^Body_Walker, active: []syntax.Node, name_kid
 			return
 		}
 		symbol: semantic.Symbol_ID
-		if reused, reuse_ok := body_reuse_symbol(walker, name_text); reuse_ok {
+		if reused, reuse_ok := body_reuse_symbol(walker, name_text, name_node.span); reuse_ok {
 			symbol = reused
 		} else {
 			made, symbol_error := semantic.artifact_symbol(state.artifact, name_text, walker.scope, .Constant, 0, false, name_node.span)
@@ -3972,6 +4331,9 @@ body_gate_compound :: proc(walker: ^Body_Walker, value: Check_Value, span: sourc
 // paired value type; anything unresolvable skips the statement.
 body_check_assign :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.Node_ID) {
 	state := walker.state
+	before := state.msg_used
+	complete := false
+	defer {body_record_completion(walker, before, complete)}
 	node, node_ok := check_at(active, id)
 	if !node_ok {
 		return
@@ -4075,6 +4437,7 @@ body_check_assign :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 			value.assert_second = 0
 		}
 		if !value.ok {
+			walker.incomplete = true
 			evaluated[i] = Check_Value{poisoned = true}
 			target, target_ok := check_at(active, value_kids[i])
 			if target_ok {
@@ -4317,6 +4680,7 @@ body_check_assign :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 			}
 		}
 	}
+	complete = true
 }
 
 // Finds an array-parameter literal or name index, preserving groups and signs without trivia.
@@ -4499,6 +4863,9 @@ body_report_parameter_assignment :: proc(walker: ^Body_Walker, symbol_type: sema
 // take the ordinary void-use path instead.
 body_check_expr :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.Node_ID) -> bool {
 	state := walker.state
+	completion_start := state.msg_used
+	complete := false
+	defer {body_record_completion(walker, completion_start, complete)}
 	kids: [BODY_KIDS]syntax.Node_ID
 	count := body_child_ids(active, id, kids[:])
 	if count < 0 {
@@ -4553,6 +4920,12 @@ body_check_expr :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.
 		if (value.invalid_or_fallback || value.or_statement_failed || grouped_or_failure || invalid_or) && !body_report_or_else_unused(walker, active, values[i], invalid_or) {return false}
 		if !body_fold_value(walker, value) {
 			return false
+		}
+		if state.retain_semantics && value_count == 1 && walker.results.count == 0 {
+			walker.return_callee = body_direct_call_target(walker, active, values[i], value, true)
+			if walker.return_callee != 0 {
+				if call_node, call_ok := check_at(active, values[i]); call_ok {walker.return_span = call_node.span}
+			}
 		}
 		if value.diverging && !body_is_or_else(active, values[i]) {
 			diverged = true
@@ -4617,6 +4990,7 @@ body_check_expr :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.
 			}
 		}
 	}
+	complete = true
 	return diverged
 }
 
@@ -4626,6 +5000,9 @@ body_check_expr :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.
 // control statements, and anything else stay silent.
 body_check_defer :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.Node_ID) {
 	state := walker.state
+	before := state.msg_used
+	complete := false
+	defer {body_record_completion(walker, before, complete)}
 	node, node_ok := check_at(active, id)
 	if !node_ok {
 		return
@@ -4681,6 +5058,7 @@ body_check_defer :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax
 	case .Assignment_Statement:
 		body_check_assign(walker, active, child)
 		if walker.reported || walker.deferred || state.error != .None {
+			complete = !walker.incomplete && !walker.deferred && state.error == .None
 			return
 		}
 		body_defer_clean(walker, node.span)
@@ -4691,6 +5069,7 @@ body_check_defer :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax
 	case:
 		return
 	}
+	complete = true
 }
 
 // Reports one `return` inside a deferred block. The walk never
@@ -4733,6 +5112,7 @@ body_check_defer_block :: proc(walker: ^Body_Walker, active: []syntax.Node, id: 
 		return
 	}
 	if !ok {
+		walker.incomplete = true
 		return
 	}
 }
@@ -4755,6 +5135,9 @@ body_defer_clean :: proc(walker: ^Body_Walker, span: source.Span) {
 // unused expression. Evaluation failures skip the report.
 body_check_deferred_value :: proc(walker: ^Body_Walker, active: []syntax.Node, defer_span: source.Span, id: syntax.Node_ID) {
 	state := walker.state
+	before := state.msg_used
+	complete := false
+	defer {body_record_completion(walker, before, complete)}
 	kids: [BODY_KIDS]syntax.Node_ID
 	count := body_child_ids(active, id, kids[:])
 	if count < 0 {
@@ -4786,13 +5169,18 @@ body_check_deferred_value :: proc(walker: ^Body_Walker, active: []syntax.Node, d
 	if value_count == 0 {
 		return
 	}
-	if value_count == 1 && body_unwrap_call(active, values[0]) {
-		body_check_expr(walker, active, id)
-		if walker.reported || walker.deferred || state.error != .None {
+	if value_count == 1 {
+		call, call_ok := check_at(active, body_unwrap_value(active, values[0]))
+		if call_ok && call.kind == .Call_Expression {
+			body_check_expr(walker, active, id)
+			if walker.reported || walker.deferred || state.error != .None {
+				complete = !walker.incomplete && !walker.deferred && state.error == .None
+				return
+			}
+			body_defer_clean(walker, defer_span)
+			complete = true
 			return
 		}
-		body_defer_clean(walker, defer_span)
-		return
 	}
 	spelling := ""
 	span := source.Span{}
@@ -4804,7 +5192,7 @@ body_check_deferred_value :: proc(walker: ^Body_Walker, active: []syntax.Node, d
 		if !body_fold_value(walker, value) {
 			return
 		}
-		if value.single_or_statement {return}
+		if value.single_or_statement {complete = true; return}
 		target, target_ok := check_at(active, values[i])
 		if !target_ok {
 			return
@@ -4826,45 +5214,17 @@ body_check_deferred_value :: proc(walker: ^Body_Walker, active: []syntax.Node, d
 	if !check_drain(state, found) {
 		return
 	}
+	complete = true
 }
 
 // Answers one value's innermost span start through parentheses,
 // mirroring the evaluator's transparency. Malformed shapes keep
 // the caller's start.
 body_unwrap_value_start :: proc(active: []syntax.Node, id: syntax.Node_ID, start: u64) -> u64 {
-	current := id
-	for {
-		node, node_ok := check_at(active, current)
-		if !node_ok || node.kind != .Parenthesized_Expression {
-			if !node_ok {
-				return start
-			}
-			return node.span.start
-		}
-		kids: [BODY_KIDS]syntax.Node_ID
-		count := body_child_ids(active, current, kids[:])
-		if count < 0 {
-			return start
-		}
-		inner: syntax.Node_ID
-		for i := 0; i < count; i += 1 {
-			inner_node, inner_ok := check_at(active, kids[i])
-			if !inner_ok {
-				return start
-			}
-			if inner_node.kind == .Operator {
-				continue
-			}
-			if inner != 0 {
-				return start
-			}
-			inner = kids[i]
-		}
-		if inner == 0 {
-			return start
-		}
-		current = inner
-	}
+	inner := body_unwrap_value(active, id)
+	node, node_ok := check_at(active, inner)
+	if !node_ok || (inner == id && node.kind == .Parenthesized_Expression) {return start}
+	return node.span.start
 }
 
 // Answers one value's innermost node through parentheses,
@@ -4901,47 +5261,6 @@ body_unwrap_value :: proc(active: []syntax.Node, id: syntax.Node_ID) -> syntax.N
 		}
 		if inner == 0 {
 			return id
-		}
-		current = inner
-	}
-}
-
-// Reports whether one deferred value unwraps through parentheses
-// to a call expression.
-body_unwrap_call :: proc(active: []syntax.Node, id: syntax.Node_ID) -> bool {
-	current := id
-	for {
-		node, node_ok := check_at(active, current)
-		if !node_ok {
-			return false
-		}
-		if node.kind == .Call_Expression {
-			return true
-		}
-		if node.kind != .Parenthesized_Expression {
-			return false
-		}
-		kids: [BODY_KIDS]syntax.Node_ID
-		count := body_child_ids(active, current, kids[:])
-		if count < 0 {
-			return false
-		}
-		inner: syntax.Node_ID
-		for i := 0; i < count; i += 1 {
-			inner_node, inner_ok := check_at(active, kids[i])
-			if !inner_ok {
-				return false
-			}
-			if inner_node.kind == .Operator {
-				continue
-			}
-			if inner != 0 {
-				return false
-			}
-			inner = kids[i]
-		}
-		if inner == 0 {
-			return false
 		}
 		current = inner
 	}
@@ -5028,6 +5347,10 @@ body_walk_branch :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax
 	if node.kind == .Do_Body && value_count != 1 {
 		return nil, false
 	}
+	if node.kind == .Block_Statement && walker.defers == 0 {
+		body_hoist_consts(walker, active, id)
+		if state.error != .None {return nil, false}
+	}
 	tree := make([]semantic.Body_Stmt, value_count, state.allocator)
 	if value_count > 0 && tree == nil {
 		state.error = .Capacity
@@ -5055,6 +5378,9 @@ body_walk_branch :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax
 // chained-conditional branches keeps the unchecked path.
 body_check_if :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.Node_ID, stmt: ^semantic.Body_Stmt) {
 	state := walker.state
+	before := state.msg_used
+	complete := false
+	defer {body_record_completion(walker, before, complete)}
 	stmt^ = semantic.Body_Stmt{kind = .Plain}
 	node, node_ok := check_at(active, id)
 	if !node_ok {
@@ -5194,6 +5520,7 @@ body_check_if :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.No
 		resize(&walker.declared, saved_declared)
 	}
 	done = true
+	complete = true
 }
 
 // Checks one `when` statement: the condition answers check_when
@@ -5204,6 +5531,9 @@ body_check_if :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.No
 // unchecked path.
 body_check_when :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.Node_ID, stmt: ^semantic.Body_Stmt) {
 	state := walker.state
+	before := state.msg_used
+	complete := false
+	defer {body_record_completion(walker, before, complete)}
 	stmt^ = semantic.Body_Stmt{kind = .Plain}
 	node, node_ok := check_at(active, id)
 	if !node_ok {
@@ -5284,6 +5614,7 @@ body_check_when :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.
 	if !take_then {
 		if alternative == 0 {
 			stmt^ = semantic.Body_Stmt{kind = .When, taken = taken}
+			complete = true
 			return
 		}
 		branch_id = alternative
@@ -5323,6 +5654,7 @@ body_check_when :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.
 	} else {
 		stmt^ = semantic.Body_Stmt{kind = .When, taken = taken, else_body = taken_body}
 	}
+	complete = true
 }
 
 // Checks one labeled statement: declares the label, then walks
@@ -5334,6 +5666,9 @@ body_check_when :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.
 // unchecked path.
 body_check_labeled :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.Node_ID, stmt: ^semantic.Body_Stmt) {
 	state := walker.state
+	before := state.msg_used
+	complete := false
+	defer {body_record_completion(walker, before, complete)}
 	stmt^ = semantic.Body_Stmt{kind = .Plain}
 	kids: [BODY_KIDS]syntax.Node_ID
 	count := body_child_ids(active, id, kids[:])
@@ -5397,6 +5732,7 @@ body_check_labeled :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synt
 	if label == "_" {
 		for seen in walker.label_names[:] {
 			if seen == "_" {
+				complete = true
 				return
 			}
 		}
@@ -5448,6 +5784,7 @@ body_check_labeled :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synt
 		if !block_ok {
 			return
 		}
+		complete = true
 		return
 	}
 	inner_ok = body_walk_single(walker, active, kids[1], stmt, true, false)
@@ -5458,6 +5795,7 @@ body_check_labeled :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synt
 	if !inner_ok {
 		return
 	}
+	complete = true
 }
 
 // Checks one branch statement: unlabeled breaks and continues
@@ -5467,6 +5805,9 @@ body_check_labeled :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synt
 // anything else stays silent after reporting.
 body_check_branch :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.Node_ID, is_last: bool) {
 	state := walker.state
+	before := state.msg_used
+	complete := false
+	defer {body_record_completion(walker, before, complete)}
 	node, node_ok := check_at(active, id)
 	if !node_ok {
 		return
@@ -5524,6 +5865,7 @@ body_check_branch :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 	}
 	if label != 0 {
 		body_check_labeled_branch(walker, active, label, kind, node.span)
+		complete = true
 		return
 	}
 	// Unlabeled `break` and `continue` directly inside `#unroll`
@@ -5539,6 +5881,7 @@ body_check_branch :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 		if !check_drain(state, found) {
 			return
 		}
+		complete = true
 		return
 	}
 	// `fallthrough` never runs inside a type switch: it reports
@@ -5556,6 +5899,7 @@ body_check_branch :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 		if !check_drain(state, found) {
 			return
 		}
+		complete = true
 		return
 	}
 	found, branch_error := semantic.check_branch(kind, walker.loops > 0, walker.switches > 0, is_last, node.span, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
@@ -5568,6 +5912,7 @@ body_check_branch :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 	if found == 0 {
 		body_note_diverged(walker, node.span, kind)
 	}
+	complete = true
 }
 
 // Checks one labeled branch: the name resolves against the
@@ -5577,6 +5922,9 @@ body_check_branch :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 // not-a-label entry when declared. Clean branches diverge.
 body_check_labeled_branch :: proc(walker: ^Body_Walker, active: []syntax.Node, label: syntax.Node_ID, kind: semantic.Branch_Kind, span: source.Span) {
 	state := walker.state
+	before := state.msg_used
+	complete := false
+	defer {body_record_completion(walker, before, complete)}
 	name_node, name_ok := check_at(active, label)
 	if !name_ok {
 		return
@@ -5596,6 +5944,7 @@ body_check_labeled_branch :: proc(walker: ^Body_Walker, active: []syntax.Node, l
 		if !check_drain(state, found) {
 			return
 		}
+		complete = true
 		return
 	}
 	target: semantic.Label_Target = .None
@@ -5619,6 +5968,7 @@ body_check_labeled_branch :: proc(walker: ^Body_Walker, active: []syntax.Node, l
 			// Unresolved branches still diverge: later statements
 			// report unreachable exactly like resolved ones.
 			body_note_diverged(walker, span, kind)
+			complete = true
 			return
 		}
 		if lookup_error != .None {
@@ -5636,6 +5986,7 @@ body_check_labeled_branch :: proc(walker: ^Body_Walker, active: []syntax.Node, l
 	if found == 0 {
 		body_note_diverged(walker, span, kind)
 	}
+	complete = true
 }
 
 // Checks one `for` statement: the header declares in the loop
@@ -5873,6 +6224,9 @@ body_check_unroll_input :: proc(walker: ^Body_Walker, active: []syntax.Node, id:
 
 body_check_for :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.Node_ID, stmt: ^semantic.Body_Stmt) {
 	state := walker.state
+	before := state.msg_used
+	complete := false
+	defer {body_record_completion(walker, before, complete)}
 	stmt^ = semantic.Body_Stmt{kind = .Plain}
 	node, node_ok := check_at(active, id)
 	if !node_ok {
@@ -6058,6 +6412,7 @@ body_check_for :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.N
 		resize(&walker.declared, saved_declared)
 	}
 	done = true
+	complete = true
 }
 
 // Checks one `for` condition value through check_for_cond at the
@@ -6700,6 +7055,10 @@ body_walk_case :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.N
 		values[value_count] = kids[i]
 		value_count += 1
 	}
+	if walker.defers == 0 {
+		body_hoist_consts(walker, active, id)
+		if state.error != .None {return nil, false}
+	}
 	grown := make([]semantic.Body_Stmt, value_count, state.allocator)
 	if value_count > 0 && grown == nil {
 		state.error = .Capacity
@@ -6914,6 +7273,9 @@ body_check_directive :: proc(walker: ^Body_Walker, active: []syntax.Node, id: sy
 // keeps the unchecked path.
 body_check_type_switch :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.Node_ID, stmt: ^semantic.Body_Stmt, partial: bool) {
 	state := walker.state
+	before := state.msg_used
+	complete := false
+	defer {body_record_completion(walker, before, complete)}
 	stmt^ = semantic.Body_Stmt{kind = .Plain}
 	node, node_ok := check_at(active, id)
 	if !node_ok {
@@ -7241,6 +7603,7 @@ body_check_type_switch :: proc(walker: ^Body_Walker, active: []syntax.Node, id: 
 		resize(&walker.declared, saved_declared)
 	}
 	done = true
+	complete = true
 }
 
 // Resolves one type-switch case item: `nil` answers the union
@@ -7288,6 +7651,9 @@ body_case_item_type :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syn
 // case clauses keeps the unchecked path.
 body_check_switch :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.Node_ID, stmt: ^semantic.Body_Stmt, partial: bool) {
 	state := walker.state
+	before := state.msg_used
+	complete := false
+	defer {body_record_completion(walker, before, complete)}
 	stmt^ = semantic.Body_Stmt{kind = .Plain}
 	node, node_ok := check_at(active, id)
 	if !node_ok {
@@ -7600,6 +7966,7 @@ body_check_switch :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 		resize(&walker.declared, saved_declared)
 	}
 	done = true
+	complete = true
 }
 
 // Copies one folded spelling out of the shared digit buffer so
@@ -7770,6 +8137,91 @@ body_hold_folded :: proc(walker: ^Body_Walker, value: ^Check_Value) -> bool {
 	return true
 }
 
+@(private="package", require_results)
+body_pure_integer_expression :: proc(state: ^Check_State, nodes: []syntax.Node, id: syntax.Node_ID, depth: int) -> bool {
+	if depth > 64 {return false}
+	node, ok := check_at(nodes, id)
+	if !ok {return false}
+	#partial switch node.kind {
+	case .Literal_Expression:
+		if int(node.tokens.start) >= len(state.tokens) {return false}
+		kind := state.tokens[int(node.tokens.start)].kind
+		return kind == .Integer || kind == .Rune
+	case .Parenthesized_Expression:
+		inner := body_unwrap_value(nodes, id)
+		return inner != id && body_pure_integer_expression(state, nodes, inner, depth + 1)
+	case .Unary_Expression:
+		kids: [2]syntax.Node_ID
+		if check_children(nodes, id, kids[:]) != 2 {return false}
+		op, op_ok := check_at(nodes, kids[0])
+		if !op_ok || op.kind != .Operator {return false}
+		text, text_ok := check_node_text(state, op)
+		return text_ok && (text == "+" || text == "-" || text == "~") && body_pure_integer_expression(state, nodes, kids[1], depth + 1)
+	case .Binary_Expression:
+		kids: [3]syntax.Node_ID
+		if check_children(nodes, id, kids[:]) != 3 {return false}
+		op, op_ok := check_at(nodes, kids[1])
+		if !op_ok || op.kind != .Operator {return false}
+		text, text_ok := check_node_text(state, op)
+		if !text_ok {return false}
+		_, mapped := check_binary_op(text)
+		return (mapped || text == "%%") && body_pure_integer_expression(state, nodes, kids[0], depth + 1) && body_pure_integer_expression(state, nodes, kids[2], depth + 1)
+	}
+	return false
+}
+
+@(private="package", require_results)
+body_direct_call_target :: proc(walker: ^Body_Walker, nodes: []syntax.Node, id: syntax.Node_ID, value: Check_Value, void_result := false) -> semantic.Symbol_ID {
+	if !value.ok || value.poisoned || value.deferred || value.gated || value.call_binding_failed || value.call_proc == 0 {return 0}
+	if !void_result && walker.results.type_count != 1 {return 0}
+	state := walker.state
+	call := body_unwrap_value(nodes, id)
+	node, ok := check_at(nodes, call)
+	if !ok || node.kind != .Call_Expression {return 0}
+	kids: [2]syntax.Node_ID
+	if check_children(nodes, call, kids[:]) != 2 {return 0}
+	callee, callee_ok := check_at(nodes, kids[0])
+	args, args_ok := check_at(nodes, kids[1])
+	if !callee_ok || callee.kind != .Identifier_Expression || !args_ok || args.kind != .Argument_List {return 0}
+	items: [1]syntax.Node_ID
+	if check_children(nodes, kids[1], items[:]) != 0 {return 0}
+	name, name_ok := check_node_text(state, callee)
+	if !name_ok {return 0}
+	symbol, lookup_error := semantic.lookup_name(state.artifact, walker.scope, name)
+	if lookup_error != .None || symbol == 0 {return 0}
+	kind, kind_error := semantic.symbol_kind(state.artifact, symbol)
+	proc_type, type_error := semantic.symbol_type(state.artifact, symbol)
+	if kind_error != .None || type_error != .None || kind != .Procedure || proc_type == 0 {return 0}
+	direct_declaration := false
+	for declared, i in state.symbols {
+		if declared != symbol || i >= len(state.decls) {continue}
+		decl := state.decls[i]
+		if decl.foreign_kind == .Proc_Sig {
+			direct_declaration = true
+		} else if decl.foreign_kind == .None && decl.form == .Constant && decl.has_value && int(decl.value_range.start) < len(state.tokens) && state.tokens[int(decl.value_range.start)].kind == .Kw_Proc {
+			direct_declaration = true
+		}
+		break
+	}
+	if !direct_declaration {return 0}
+	equal_proc, proc_error := semantic.types_equal(state.artifact, proc_type, value.call_proc)
+	if proc_error != .None || !equal_proc {return 0}
+	count, param_error := semantic.proc_param_types(state.artifact, proc_type, nil)
+	if param_error != .None || count != 0 {return 0}
+	results: [1]semantic.Type_ID
+	result_count, result_error := semantic.proc_result_types(state.artifact, proc_type, results[:])
+	if result_error != .None {return 0}
+	if void_result {return symbol if result_count == 0 else 0}
+	if result_count != 1 {return 0}
+	equal_result, equal_error := semantic.types_equal(state.artifact, results[0], walker.results.types[0])
+	if equal_error != .None || !equal_result {return 0}
+	base, base_error := semantic.type_identity(state.artifact, results[0])
+	if base_error != .None || base == 0 {return 0}
+	info, info_error := semantic.type_info(state.artifact, base)
+	if info_error != .None || info.kind != .Integer {return 0}
+	return symbol
+}
+
 // Checks one return statement's values for findings. Arity against
 // the signature stays outside; completion owns the paths.
 // Checks one return statement: values evaluate and convert
@@ -7778,6 +8230,9 @@ body_hold_folded :: proc(walker: ^Body_Walker, value: ^Check_Value) -> bool {
 // anything else evaluates for findings only.
 body_check_return :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax.Node_ID) {
 	state := walker.state
+	before := state.msg_used
+	complete := false
+	defer {body_record_completion(walker, before, complete)}
 	node, node_ok := check_at(active, id)
 	if !node_ok {
 		return
@@ -7814,6 +8269,7 @@ body_check_return :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 		if walker.results.count == 1 && !walker.results.all_named {
 			body_check_bare_arity(walker, node.span)
 		}
+		complete = true
 		return
 	}
 	evaluated: [BODY_KIDS]Check_Value
@@ -7835,6 +8291,7 @@ body_check_return :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 			value.assert_second = 0
 		}
 		if !value.ok {
+			walker.incomplete = true
 			evaluated[i] = Check_Value{poisoned = true}
 			target, target_ok := check_at(active, values[i])
 			if target_ok {
@@ -7865,6 +8322,7 @@ body_check_return :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 	}
 	if walker.results.count == 0 {
 		body_check_void_values(walker, node.span, evaluated[:value_count], evaluated_spans[:value_count])
+		complete = true
 		return
 	}
 	total := 0
@@ -7931,6 +8389,20 @@ body_check_return :: proc(walker: ^Body_Walker, active: []syntax.Node, id: synta
 	if !check_drain(state, found) {
 		return
 	}
+	if state.retain_semantics && found == 0 && value_count == 1 && total == 1 && walker.results.count == 1 && evaluated[0].ok && !evaluated[0].poisoned && evaluated[0].operand.constant != 0 && body_pure_integer_expression(state, active, values[0], 0) {
+		constant, constant_error := semantic.constant_info(state.artifact, evaluated[0].operand.constant)
+		type_id, type_error := semantic.type_identity(state.artifact, walker.results.types[0])
+		result_type, result_error := semantic.type_info(state.artifact, type_id)
+		if constant_error == .None && constant.kind == .Integer && type_error == .None && result_error == .None && result_type.kind == .Integer {
+			walker.return_constant = evaluated[0].operand.constant
+			walker.return_span = evaluated_spans[0]
+		}
+	}
+	if state.retain_semantics && found == 0 && value_count == 1 && total == 1 && walker.results.count == 1 {
+		walker.return_callee = body_direct_call_target(walker, active, values[0], evaluated[0])
+		if walker.return_callee != 0 {walker.return_span = evaluated_spans[0]}
+	}
+	complete = true
 }
 
 // Reports values returned from a void procedure. Void calls

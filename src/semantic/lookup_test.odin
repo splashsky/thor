@@ -115,6 +115,53 @@ direct_duplicates_report_point_primary :: proc(t: ^testing.T) {
 }
 
 @(test)
+direct_duplicate_pairs_use_same_file_source_order :: proc(t: ^testing.T) {
+	cases := [?]struct {first, second, primary, previous: source.Span}{
+		{{1, 20, 21}, {1, 10, 11}, {1, 20, 20}, {1, 10, 11}},
+		{{1, 10, 11}, {1, 20, 21}, {1, 20, 20}, {1, 10, 11}},
+		{{1, 20, 21}, {2, 10, 11}, {2, 10, 10}, {1, 20, 21}},
+		{{0, 20, 21}, {0, 10, 11}, {0, 10, 10}, {0, 20, 21}},
+	}
+	for item in cases {
+		artifact, error := create_artifact(context.allocator)
+		if !testing.expect_value(t, error, Error.None) {continue}
+		root := lookup_scope(t, artifact, 0, .Package)
+		integer, _ := artifact_integer(artifact, true, 0)
+		first, first_error := artifact_symbol(artifact, "x", root, .Variable, integer, false, item.first)
+		_, second_error := artifact_symbol(artifact, "x", root, .Variable, integer, false, item.second)
+		testing.expect_value(t, first_error, Error.None)
+		testing.expect_value(t, second_error, Error.None)
+		found, lookup_error := lookup_name(artifact, root, "x")
+		testing.expect_value(t, lookup_error, Error.None)
+		testing.expect_value(t, found, first)
+		c: lookup_case
+		count, check_error := validate_names(artifact, c.messages[:], c.labels[:], c.text[:])
+		testing.expect_value(t, check_error, Error.None)
+		if testing.expect_value(t, count, 1) {
+			testing.expect_value(t, c.messages[0].primary, item.primary)
+			if testing.expect_value(t, len(c.messages[0].labels), 1) {testing.expect_value(t, c.messages[0].labels[0].span, item.previous)}
+		}
+		destroy_artifact(&artifact)
+	}
+}
+
+@(test)
+explicit_redeclaration_reports_caller_spans :: proc(t: ^testing.T) {
+	c: lookup_case
+	primary := source.Span{1, 25, 25}
+	previous := source.Span{1, 10, 14}
+	count, error := check_name_redeclaration("libc", primary, previous, c.messages[:], c.labels[:], c.text[:])
+	testing.expect_value(t, error, Error.None)
+	if testing.expect_value(t, count, 1) {
+		testing.expect_value(t, c.messages[0].message, "Redeclaration of 'libc' in this scope")
+		testing.expect_value(t, c.messages[0].primary, primary)
+		if testing.expect_value(t, len(c.messages[0].labels), 1) {testing.expect_value(t, c.messages[0].labels[0].span, previous)}
+	}
+	_, exhausted := check_name_redeclaration("libc", primary, previous, c.messages[:], c.labels[:0], c.text[:])
+	testing.expect_value(t, exhausted, Error.Exhausted)
+}
+
+@(test)
 result_shadow_reports_sem030 :: proc(t: ^testing.T) {
 	artifact, _ := create_artifact(context.allocator)
 	defer destroy_artifact(&artifact)

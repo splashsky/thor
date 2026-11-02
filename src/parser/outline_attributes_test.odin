@@ -92,6 +92,20 @@ file_attribute_recovery_preserves_later_declarations_and_reports_attachment_erro
 }
 
 @(test)
+file_attribute_missing_operand_points_at_the_closing_token :: proc(t: ^testing.T) {
+	f: Outline_Fixture
+	defer source.destroy_snapshot(&f.snapshot)
+	if !make_outline(t, "package main\n@(custom=) x::1\n", &f) {return}
+	testing.expect(t, f.result.diagnostic_count > 0)
+	if f.result.diagnostic_count > 0 {
+		testing.expect_value(t, f.messages[0].code, "PAR013")
+		testing.expect_value(t, f.messages[0].message, "Syntax Error: Expected an operand")
+		testing.expect_value(t, f.messages[0].primary.start, u64(22))
+		testing.expect_value(t, f.messages[0].primary.end, u64(22))
+	}
+}
+
+@(test)
 file_attribute_values_retain_independent_grammar_and_semantic_obligations :: proc(t: ^testing.T) {
 	for text in ([?]string{
 		"package main; @(unknown=1 +, unknown=2) x::3",

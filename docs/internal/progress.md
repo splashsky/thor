@@ -1,77 +1,63 @@
-﻿# Internal implementation notes
+# Implementation status
 
-See [Frontend remaining work](frontend-todos.md) for the ordered checklist from
-the remaining grammar obligations through semantic checking, default reachability/
-DCE, and the validated typed IR handoff.
+Thor has a check command and substantial lexer, parser, and semantic checking
+code. The command's package path is currently restricted to a single source file
+and rejects packages whose required checking is not established. File-mode
+checking has separate limits and can still return success with unchecked semantic
+declarations. The existing IR, lowering, and backend contracts do not constitute
+a working native compiler. Reference parity is not established.
 
-Reachability and dead-code elimination must be default, first-class compiler
-capabilities in every normal build mode. Correctness remains first: explicit
-roots, dependency graphs, effect/trap preservation, and reference-required checking
-must guide the design from semantic analysis through linking. See
-`reachability.md` for the implementation plan; no liveness analysis is implemented
-yet. Lexical and syntax stages preserve all source information for those analyses.
+An opt-in checker result can retain a checked single-statement pure integer return
+and lower a selected C-convention i32 function fragment into directly encoded
+Windows AMD64 COFF. This is not a complete source-to-native compiler: root policy,
+runtime startup, general statements, linking integration and whole-program
+semantics still require implementation.
 
-The repository has component contracts, dependency enforcement, a differential
-harness, and source/diagnostic foundations. No compiler command is provided, and
-the repository never forwards compilation to the reference as an implementation.
+The machine and COFF layers retain explicit external symbol references and
+AMD64 relative relocations. This permits cross-object references; source-level
+call lowering and complete runtime initialization are still separate obligations.
+An explicitly constructed single-call IR fragment can now emit a Win64 call
+with unwind metadata; it is not a source-to-executable path.
+The optional checked handoff also retains selected direct no-argument integer
+call edges, and can lower C-convention i32 fragments through that backend.
+This does not establish a complete package, root policy, or executable build.
+An explicit fragment root can now drive compiler-owned traversal of those call
+edges and emission of reached objects; external bindings remain linker inputs.
+An opt-in checked empty zero-result procedure can also lower to a directly
+encoded Windows AMD64 C-convention void leaf. This is a function fragment,
+not an entry-point or runtime initialization implementation.
+Explicit fragment traversal accepts mixed i32-call/return and empty-void roots,
+preserving reachable dependencies and excluding unrooted fragments; it is still
+not a package-completeness or runtime-startup proof.
+Checked direct no-argument C void calls also retain their callee edges and effects
+through that traversal, including explicitly external bindings.
 
-## Current status
+An injected COFF linker adapter constructs explicit root and library arguments
+and uses a transactional output capability. A Windows provider supports explicit
+unlimited-wait process execution, and a native test publisher exercises real
+linking. Finite deadlines, cancellation, a production output publisher and
+end-to-end build integration remain separate obligations.
 
-- HEAD: blockers fixed (`thor version` unblocks the compare
-  gate mechanics; `import_package_mismatch_reject` relaxed to
-  its order-independent fragment after the reference showed
-  file-load-order nondeterminism; 0 fixed, 0 regressed).
-- Reference: `dev-2026-10-nightly:84bc3fc`.
-- Gates: `python tools/check.py` green; `python tools/corpus.py reference`
-  1786/1786; `compare` runs end-to-end since `thor version`
-  landed, with systematic candidate divergence (file-mode CLI
-  cannot read package directories yet), so message-and-span
-  differentials still substitute per slice. History stays
-  append-only.
+Clean expression, type, procedure-body and file-scope foreign-body regions can
+be retained during grammar discharge and reused during checking. Other regions and standalone checker calls
+still use parser entry points separately. This is a partial migration, not a
+complete single-parse frontend; the driver still contains semantic checking.
+Warning-free procedure-local foreign blocks with only direct declarations and
+empty statements can also reuse the discharged body; other local foreign blocks
+still use the existing parse path.
+Warning-free file-scope foreign variable and signature type subtrees can now be
+borrowed directly from the retained body without a scratch copy or another type parse;
+the same is true for eligible direct procedure-scope foreign variables and
+signatures. Signature checking activates the owning syntax tree while evaluating
+defaults and restores the caller's active tree afterwards.
 
-## What is done (summary)
+The differential harness records the reference and candidate binaries, inputs,
+raw outputs, and independent expectations. Run it against a freshly built,
+distinct candidate to measure the current state; old reports and topic notes
+are historical evidence, not current compatibility claims. Topic notes under
+this directory retain probes and decisions. Earlier versions of the milestone
+checklist and this status are available in Git history.
 
-- Lexing, normalization, exact literal decoding, immutable syntax storage, and
-  structural declaration outlining, each with focused ownership/failure tests.
-- Grammar: expressions, postfix, types, aggregates, bodies, conditionals, loops,
-  switches, labels, polymorphic/record/specialized headers, tags, prefixes,
-  shared names, attributes, foreign declarations/bodies, directives (basic,
-  checking, control, call-policy), unroll, procedure groups, `when` selections,
-  full-unit discharge, package inputs, file selection, discovery, and request
-  validation. See the per-topic notes (`lexing.md`, `expressions.md`,
-  `postfix.md`, `types.md`, `aggregates.md`, `bodies.md`, `conditionals.md`,
-  `loops.md`, `switches.md`, `labels.md`, `polymorphic-procedures.md`,
-  `record-headers.md`, `specialized-types.md`, `aggregate-tags.md`,
-  `procedure-tags.md`, `parameter-prefixes.md`, `shared-names.md`,
-  `local-attributes.md`, `file-attributes.md`, `foreign-declarations.md`,
-  `foreign-bodies.md`, `type-directives.md`, `basic-directives.md`,
-  `checking-directives.md`, `control-directives.md`, `unroll-loops.md`,
-  `call-policies.md`, `procedure-groups.md`, `attribute-groups.md`,
-  `file-when.md`, `full-unit.md`, `package-inputs.md`, `file-selection.md`,
-  `source-discovery.md`, `request-validation.md`, `file-composition.md`,
-  `unknown-directives.md`, `lexical-audit.md`, `asm-grammar.md`).
-- Semantics (Milestone 3): artifact tables, obligations/provenance, name lookup
-  (`SEM001`/`SEM002`/`SEM003`), type identity, exact constants, aggregate/member
-  checking (`SEM004`–`SEM008`).
-- Language checking (Milestone 4): operators, strings, selection/slice/swizzle,
-  casts, calls/groups, declarations, signatures, returns, conditions/loops,
-  switches/branches, defer, body completion, generics/instantiation, builtins,
-  foreign selection, and file-level composition (`SEM009`–`SEM031` plus group,
-  gate, and conversion shapes). See `operator-checking.md`,
-  `select-checking.md`, `cast-checking.md`, `call-checking.md`,
-  `declare-checking.md`, `signature-checking.md`, `return-checking.md`,
-  `statement-checking.md`, `body-checking.md`, `polymorphism-checking.md`.
-- Each slice landed with reference probes, focused tests, corpus regressions,
-  and a HEAD-baseline exit differential with zero crashes; deltas and open
-  items were recorded per slice.
-
-## History
-
-The per-slice log that used to live in this file is preserved in git history
-(`git log -- docs/internal/progress.md`). Do not re-append slice narratives
-here; record new slices in their topic note and in `frontend-todos.md`.
-
-Next: the remaining frontend items per `frontend-todos.md` (19 boxes). Choose
-and document the first explicit target/ABI before encoding machine code. Extend
-the corpus with each semantic addition. Keep accepted public contracts narrow;
-add APIs only when ownership and failure semantics are testable.
+The active plan is `frontend-todos.md`. Reachability and DCE remain requirements;
+`reachability.md` describes their correctness obligations. Do not duplicate
+per-case progress here or treat a unit-test count as a coverage claim.

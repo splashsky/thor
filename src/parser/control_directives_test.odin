@@ -108,6 +108,31 @@ control_attachment_errors_preserve_label_and_statement_context :: proc(t: ^testi
 }
 
 @(test)
+control_attachment_diagnostics_match_directive_and_location :: proc(t: ^testing.T) {
+	cases := [?]struct {text, code, message: string, offset: u64}{
+		{"{#reverse for {break}}", "PAR125", "Syntax Error: #reverse can only be applied to a 'for in' statement", 1},
+		{"{#partial for {}}", "PAR125", "Syntax Error: #partial can only be applied to a switch statement", 1},
+		{"{#partial;}", "PAR125", "Syntax Error: #partial cannot be applied to an empty statement ';'", 2},
+		{"{#partial\nswitch x {case:}}", "PAR125", "Syntax Error: #partial cannot be followed by a newline", 2},
+		{"{#partial #partial switch x {case:}}", "PAR126", "Syntax Error: #partial already applied to a switch statement", 1},
+		{"{#reverse #reverse for x in values {_=x}}", "PAR126", "Syntax Error: #reverse already applied to a 'for in' statement", 1},
+	}
+	for item in cases {
+		f: Expression_Fixture
+		if make_expression(t, item.text, &f, body_context = true) {
+			testing.expect_value(t, f.result.diagnostic_count, 1)
+			if f.result.diagnostic_count == 1 {
+				testing.expect_value(t, f.messages[0].code, item.code)
+				testing.expect_value(t, f.messages[0].message, item.message)
+				testing.expect_value(t, f.messages[0].primary.start, item.offset)
+				testing.expect_value(t, f.messages[0].primary.end, item.offset)
+			}
+		}
+		destroy_expression_fixture(&f)
+	}
+}
+
+@(test)
 control_wrappers_keep_attribute_foreign_and_defer_constraints_explicit :: proc(t: ^testing.T) {
 	for text in ([?]string{"{@() #reverse for x in values {_=x}}", "{@() #partial switch x {case:}}"}) {
 		f: Expression_Fixture

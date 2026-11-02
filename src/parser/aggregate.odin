@@ -11,7 +11,7 @@ expression_literal_type :: proc "contextless" (data: ^Expression_Data, node: int
 		case .Parenthesized_Expression:
 			current = data.nodes[current - 1].first
 		case .Type_Directive:
-			current = type_directive_value(data, current)
+			current = directive_value(data, current)
 		case .Identifier_Expression:
 			return data.tokens[int(data.nodes[current - 1].node.tokens.start)].kind == .Identifier
 		case .Selector_Expression, .Call_Expression,

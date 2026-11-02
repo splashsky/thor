@@ -70,6 +70,29 @@ call_newlines_obey_argument_separator_rules_independently_of_outer_groups :: pro
 }
 
 @(test)
+call_newline_error_points_after_the_preceding_argument :: proc(t: ^testing.T) {
+	cases := [?]struct {text: string, offset: u64}{
+		{"f(1\n2)", 3},
+		{"f(1 // comment\n2)", 3},
+		{"f(g(1)\r\n2)", 6},
+		{"f(name = 1 \n2)", 10},
+	}
+	for item in cases {
+		f: Expression_Fixture
+		if make_expression(t, item.text, &f) {
+			testing.expect(t, f.result.has_errors, item.text)
+			if testing.expect_value(t, f.result.diagnostic_count, 1) {
+				testing.expect_value(t, f.messages[0].code, "PAR019")
+				testing.expect_value(t, f.messages[0].message, "Syntax Error: Expected a comma, got a newline")
+				testing.expect_value(t, f.messages[0].primary.start, item.offset)
+				testing.expect_value(t, f.messages[0].primary.end, item.offset)
+			}
+		}
+		destroy_expression_fixture(&f)
+	}
+}
+
+@(test)
 subscript_kinds_and_omitted_slice_bounds_remain_explicit :: proc(t: ^testing.T) {
 	Example :: struct {text: string, kind: syntax.Kind, children: int}
 	examples := [?]Example{
