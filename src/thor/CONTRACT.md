@@ -26,6 +26,9 @@ reuses `diagnostic` message data.
   which mint no configuration names.
 - Render every finding to stderr and exit nonzero when any
   finding is an error or the pipeline cannot complete.
+- Directory and single-file findings share text and JSON rendering. Parse-phase
+  text excerpts are cropped around the finding with reference ellipses and
+  adjusted carets; semantic findings retain diagnostic text presentation.
 - Standard output carries no findings in `check` mode; in
   `version` mode it carries exactly the version line.
 - `--json-errors` (also `-json-errors`) selects the reference

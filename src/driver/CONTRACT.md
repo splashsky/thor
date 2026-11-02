@@ -59,11 +59,13 @@ whitespace are rejected before directory lookup.
 `compose_source` checks one named source text using the same front and semantic
 composition with explicit target words. A nonempty suffix applies the existing
 single-file package proofs. Its `Source_Result` carries read-only findings,
-snapshot, completion and failure state; `destroy_source_result` releases the
+snapshot, whether errors arose before semantic checking, completion and failure
+state; `destroy_source_result` releases the
 opaque owner and zeros the value. The input text is borrowed only for the call;
 source bytes and names are copied into the owned snapshot. Allocation failures
 are tool failures, cancellation is between calls, and results are deterministic
-for identical inputs.
+for identical inputs. Outline and grammar findings use the same ownership
+reconciliation as package composition.
 
 Expression composition retains lexer/normalizer findings, structural results,
 expression `region_count`, and literal value findings as separate obligations.

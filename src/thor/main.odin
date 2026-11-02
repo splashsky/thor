@@ -133,11 +133,9 @@ run_directory :: proc(parsed: Arguments, fs: platform.File_System, environment: 
 	output: []u8
 	rendered := false
 	if parsed.json_errors {
-		output, rendered = graph_json(result.findings, context.allocator)
-	} else if result.semantic_mode {
-		output, rendered = package_semantic_output(result.findings, context.allocator)
+		output, rendered = render_json_output(result.findings, context.allocator)
 	} else {
-		output, rendered = graph_text_output(result.findings, context.allocator)
+		output, rendered = render_text_output(result.findings, result.semantic_mode, context.allocator)
 	}
 	defer if output != nil {delete(output, context.allocator)}
 	if !rendered {

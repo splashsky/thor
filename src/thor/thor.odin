@@ -431,6 +431,14 @@ json_finding :: proc(buffer: ^Json_Buffer, message: diagnostic.Message, snapshot
 		buffer.failed = true
 		return
 	}
+	if snapshot == nil {
+		json_write(buffer, "\t\t{\n\t\t\t\"type\": ")
+		json_string(buffer, word, false)
+		json_write(buffer, ",\n\t\t\t\"pos\": null,\n\t\t\t\"msgs\": [\n\t\t\t\t")
+		json_string(buffer, message.message, false)
+		json_write(buffer, "\n\t\t\t]\n\t\t}")
+		return
+	}
 	view, view_error := source.view(snapshot)
 	if view_error != .None {
 		buffer.failed = true
@@ -518,41 +526,34 @@ json_finding :: proc(buffer: ^Json_Buffer, message: diagnostic.Message, snapshot
 	json_write(buffer, "\n\t\t\t]\n\t\t}")
 }
 
-// Encodes every finding in the reference `-json-errors` shape.
-// Clean runs encode to zero bytes, exactly like the reference.
-// The returned bytes are caller-owned. Any invalid message,
-// unlocatable span, or allocation failure reports false.
+// Adapts the owned single-source result to the common finding representation.
+// The returned array is caller-owned; its contents borrow the source result.
 @(private="package", require_results)
-encode_json_errors :: proc(bundle: ^driver.Source_Result, allocator: mem.Allocator) -> (output: []u8, ok: bool) {
-	buffer := Json_Buffer{allocator = allocator}
-	if bundle.finding_count == 0 {
-		return nil, true
-	}
+source_findings :: proc(bundle: ^driver.Source_Result, allocator: mem.Allocator) -> ([]driver.Package_Finding, bool) {
+	if bundle.finding_count == 0 {return nil, true}
+	findings := make([]driver.Package_Finding, bundle.finding_count, allocator)
+	if findings == nil {return nil, false}
+	view, err := source.view(bundle.snapshot)
+	if err != .None {delete(findings, allocator); return nil, false}
 	for message in bundle.messages[:bundle.finding_count] {
 		if !diagnostic.validate(message) {
+			delete(findings, allocator)
 			return nil, false
 		}
 	}
-	json_write(&buffer, "{\n\t\"error_count\": ")
-	json_number(&buffer, u64(bundle.finding_count))
-	json_write(&buffer, ",\n\t\"errors\": [\n")
 	for message, i in bundle.messages[:bundle.finding_count] {
-		if i > 0 {
-			json_write(&buffer, ",\n")
-		}
-		json_finding(&buffer, message, bundle.snapshot)
-		if buffer.failed {
-			break
-		}
+		eof := bundle.parse_phase && message.primary.start == message.primary.end && message.primary.start == u64(len(view.text))
+		findings[i] = driver.Package_Finding{message, bundle.snapshot, eof}
 	}
-	json_write(&buffer, "\n\t]\n}\n")
-	if buffer.failed {
-		if buffer.data != nil {
-			delete(buffer.data, allocator)
-		}
-		return nil, false
-	}
-	return buffer.data[:buffer.length], true
+	return findings, true
+}
+
+@(private="package", require_results)
+encode_json_errors :: proc(bundle: ^driver.Source_Result, allocator: mem.Allocator) -> (output: []u8, ok: bool) {
+	findings, valid := source_findings(bundle, allocator)
+	if !valid {return nil, false}
+	defer if findings != nil {delete(findings, allocator)}
+	return render_json_output(findings, allocator)
 }
 
 // Renders every finding with its source location. The returned
@@ -560,27 +561,8 @@ encode_json_errors :: proc(bundle: ^driver.Source_Result, allocator: mem.Allocat
 // until deleted with the same allocator.
 @(private="package", require_results)
 render_findings :: proc(bundle: ^driver.Source_Result, allocator: mem.Allocator) -> (output: []u8, ok: bool) {
-	snapshots := [1]source.Snapshot{bundle.snapshot}
-	need := 0
-	for message in bundle.messages[:bundle.finding_count] {
-		size, measure_error := diagnostic.measure_text(message, snapshots[:])
-		if measure_error != .None {
-			return nil, false
-		}
-		need += size
-	}
-	output = make([]u8, need, allocator)
-	if need > 0 && output == nil {
-		return nil, false
-	}
-	at := 0
-	for message in bundle.messages[:bundle.finding_count] {
-		written, render_error := diagnostic.render_text(message, snapshots[:], output[at:])
-		if render_error != .None {
-			delete(output, allocator)
-			return nil, false
-		}
-		at += written
-	}
-	return output, true
+	findings, valid := source_findings(bundle, allocator)
+	if !valid {return nil, false}
+	defer if findings != nil {delete(findings, allocator)}
+	return render_text_output(findings, !bundle.parse_phase, allocator)
 }

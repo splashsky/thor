@@ -1,6 +1,24 @@
 {
   "cases": [
     {
+      "id": "review_long_diagnostic",
+      "category": "package_loading",
+      "path": "cases/review_long_diagnostic",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Syntax Error: Expected an operand"
+    },
+    {
+      "id": "review_long_diagnostic_tail",
+      "category": "package_loading",
+      "path": "cases/review_long_diagnostic_tail",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Syntax Error: Expected an operand"
+    },
+    {
       "id": "review_missing_initializer",
       "category": "package_loading",
       "path": "cases/review_missing_initializer",

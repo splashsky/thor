@@ -7,7 +7,7 @@ import "../driver"
 import "../source"
 
 @(private="package", require_results)
-graph_json :: proc(findings: []driver.Package_Finding, allocator: mem.Allocator) -> ([]u8, bool) {
+render_json_output :: proc(findings: []driver.Package_Finding, allocator: mem.Allocator) -> ([]u8, bool) {
 	if len(findings) == 0 {return nil, true}
 	buffer := Json_Buffer{allocator = allocator}
 	json_write(&buffer, "{\n\t\"error_count\": ")
@@ -15,13 +15,7 @@ graph_json :: proc(findings: []driver.Package_Finding, allocator: mem.Allocator)
 	json_write(&buffer, ",\n\t\"errors\": [\n")
 	for finding, i in findings {
 		if i > 0 {json_write(&buffer, ",\n")}
-		if finding.snapshot == nil {
-			json_write(&buffer, "\t\t{\n\t\t\t\"type\": \"error\",\n\t\t\t\"pos\": null,\n\t\t\t\"msgs\": [\n\t\t\t\t")
-			json_string(&buffer, finding.message.message, false)
-			json_write(&buffer, "\n\t\t\t]\n\t\t}")
-		} else {
-			json_finding(&buffer, finding.message, finding.snapshot, finding.eof_point)
-		}
+		json_finding(&buffer, finding.message, finding.snapshot, finding.eof_point)
 	}
 	json_write(&buffer, "\n\t]\n}\n")
 	if buffer.failed {
@@ -32,9 +26,25 @@ graph_json :: proc(findings: []driver.Package_Finding, allocator: mem.Allocator)
 }
 
 @(private="package", require_results)
-graph_text_output :: proc(findings: []driver.Package_Finding, allocator: mem.Allocator) -> ([]u8, bool) {
+render_text_output :: proc(findings: []driver.Package_Finding, semantic_mode: bool, allocator: mem.Allocator) -> ([]u8, bool) {
 	buffer := Json_Buffer{allocator = allocator}
 	for finding in findings {
+		if semantic_mode {
+			snapshots := [1]source.Snapshot{finding.snapshot}
+			size, err := diagnostic.measure_text(finding.message, snapshots[:])
+			if err != .None {buffer.failed = true; break}
+			item := make([]u8, size, allocator)
+			if size > 0 && item == nil {buffer.failed = true; break}
+			written, render_error := diagnostic.render_text(finding.message, snapshots[:], item)
+			if render_error != .None {
+				if item != nil {delete(item, allocator)}
+				buffer.failed = true
+				break
+			}
+			json_write(&buffer, string(item[:written]))
+			if item != nil {delete(item, allocator)}
+			continue
+		}
 		if finding.snapshot == nil {
 			json_write(&buffer, finding.message.message)
 			json_write(&buffer, " \n")
@@ -47,7 +57,9 @@ graph_text_output :: proc(findings: []driver.Package_Finding, allocator: mem.All
 			buffer.failed = true
 			break
 		}
-		json_write(&buffer, view.name)
+		for i in 0..<len(view.name) {
+			json_write(&buffer, "/" if view.name[i] == '\\' else view.name[i:i + 1])
+		}
 		json_write(&buffer, "(")
 		json_number(&buffer, position.line)
 		json_write(&buffer, ":")
@@ -68,9 +80,28 @@ graph_text_output :: proc(findings: []driver.Package_Finding, allocator: mem.All
 		for leading < len(text) && (text[leading] == ' ' || text[leading] == '\t') {leading += 1}
 		end := len(text)
 		for end > leading && (text[end - 1] == ' ' || text[end - 1] == '\t' || text[end - 1] == '\r') {end -= 1}
-		json_write(&buffer, text[leading:end])
-		json_write(&buffer, " \n\t")
+		text = text[leading:end]
 		column := int(position.column) - 1 - leading
+		runes := 0
+		for _ in text {runes += 1}
+		start_rune, end_rune := 0, runes
+		if runes > 64 {
+			end_rune = min(runes, max(column, 0) + 55)
+			width := 63 if end_rune < runes else 64
+			start_rune = max(0, end_rune - width)
+		}
+		start_byte, end_byte := 0, len(text)
+		rune_index := 0
+		for _, byte_index in text {
+			if rune_index == start_rune {start_byte = byte_index}
+			if rune_index == end_rune {end_byte = byte_index; break}
+			rune_index += 1
+		}
+		if start_rune > 0 {json_write(&buffer, "... ")}
+		json_write(&buffer, text[start_byte:end_byte])
+		if end_rune < runes {json_write(&buffer, " ...")}
+		json_write(&buffer, " \n\t")
+		column = column - start_rune + (4 if start_rune > 0 else 0)
 		for _ in 0..<max(column, 0) {json_write(&buffer, " ")}
 		json_write(&buffer, "^")
 		width := int(finding.message.primary.end - finding.message.primary.start)
@@ -89,28 +120,4 @@ graph_text_output :: proc(findings: []driver.Package_Finding, allocator: mem.All
 		return nil, false
 	}
 	return buffer.data[:buffer.length], true
-}
-
-@(private="package", require_results)
-package_semantic_output :: proc(findings: []driver.Package_Finding, allocator: mem.Allocator) -> ([]u8, bool) {
-	need := 0
-	for finding in findings {
-		snapshots := [1]source.Snapshot{finding.snapshot}
-		size, err := diagnostic.measure_text(finding.message, snapshots[:])
-		if err != .None {return nil, false}
-		need += size
-	}
-	output := make([]u8, need, allocator)
-	if need > 0 && output == nil {return nil, false}
-	at := 0
-	for finding in findings {
-		snapshots := [1]source.Snapshot{finding.snapshot}
-		written, err := diagnostic.render_text(finding.message, snapshots[:], output[at:])
-		if err != .None {
-			delete(output, allocator)
-			return nil, false
-		}
-		at += written
-	}
-	return output, true
 }

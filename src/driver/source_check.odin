@@ -45,6 +45,7 @@ Check_Bundle :: struct {
 	front_upstream_errors: bool,
 	finding_count: int,
 	has_errors:    bool,
+	parse_phase:   bool,
 	complete:      bool,
 	tool_failure:  string,
 	allocator:     mem.Allocator,
@@ -243,8 +244,8 @@ check_text :: proc(name, text: string, allocator: mem.Allocator, config: Build_C
 		return bundle
 	}
 	check_tail := base + result.diagnostics
+	check_tail = compose_owned_findings(input[:normalized.token_count], outcomes[:result.regions_discharged], messages, outline_start, outline_start + outlined.diagnostic_count, discharge_base, check_tail)
 	if inspect_package {
-		check_tail = compose_owned_findings(input[:normalized.token_count], outcomes[:result.regions_discharged], messages, outline_start, outline_start + outlined.diagnostic_count, discharge_base, check_tail)
 		if bundle.has_parse_stop {
 			write := 0
 			for message in messages[:check_tail] {
@@ -265,6 +266,9 @@ check_text :: proc(name, text: string, allocator: mem.Allocator, config: Build_C
 			bundle.tool_failure = "package"
 			return bundle
 		}
+	}
+	for message in messages[:check_tail] {
+		if message.severity == .Error {bundle.parse_phase = true; break}
 	}
 	checking_complete := true
 	if !inspect_package && !result.has_errors && result.complete {
