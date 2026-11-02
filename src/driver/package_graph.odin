@@ -218,29 +218,29 @@ graph_add_collection :: proc(graph: ^Package_Graph, name, path, spelling: string
 }
 
 @(private="package")
-graph_prepare :: proc(graph: ^Package_Graph, environment: platform.Environment, build_root, input: string, flags: []string) {
-	if graph.tool_failure {return}
+graph_prepare_collections :: proc(graph: ^Package_Graph, environment: platform.Environment, build_root: string, flags: []string) -> string {
+	if graph.tool_failure {return ""}
 	root_buffer: [8192]u8
 	root_size, root_error := environment.read("ODIN_ROOT", root_buffer[:])
 	if root_error != .None && root_error != .Not_Found {
 		graph.tool_failure = true
-		return
+		return ""
 	}
 	from_environment := root_error == .None && root_size > 0
 	root := build_root
 	if from_environment {root = string(root_buffer[:root_size])}
-	if root == "" {graph.tool_failure = true; return}
+	if root == "" {graph.tool_failure = true; return ""}
 	if from_environment && (root[len(root) - 1] == '/' || root[len(root) - 1] == '\\' || graph_directory_error(graph, root) != .None) {
 		graph.tool_message = graph_text(graph, []string{"Invalid ODIN_ROOT, directory does not exist, got ", root, "\n"})
 		graph.tool_failure = true
-		return
+		return ""
 	}
 	canonical_root := graph_canonical(graph, root)
-	if graph.tool_failure {return}
+	if graph.tool_failure {return ""}
 	for name in ([?]string{"base", "core", "vendor", "shared"}) {
 		path := graph_text(graph, []string{canonical_root, "/", name})
 		graph_add_collection(graph, name, path, "", false)
-		if graph.tool_failure {return}
+		if graph.tool_failure {return ""}
 	}
 	for flag in flags {
 		prefix := ""
@@ -253,10 +253,17 @@ graph_prepare :: proc(graph: ^Package_Graph, environment: platform.Environment, 
 		value := flag[len(prefix):]
 		equal := 0
 		for equal < len(value) && value[equal] != '=' {equal += 1}
-		if equal == 0 || equal >= len(value) - 1 {graph.tool_failure = true; return}
+		if equal == 0 || equal >= len(value) - 1 {graph.tool_failure = true; return ""}
 		graph_add_collection(graph, value[:equal], value[equal + 1:], value[equal + 1:], true)
-		if graph.tool_failure {return}
+		if graph.tool_failure {return ""}
 	}
+	return canonical_root
+}
+
+@(private="package")
+graph_prepare :: proc(graph: ^Package_Graph, environment: platform.Environment, build_root, input: string, flags: []string) {
+	canonical_root := graph_prepare_collections(graph, environment, build_root, flags)
+	if graph.tool_failure {return}
 	if graph_package(graph, input, true) < 0 {return}
 	runtime := graph_text(graph, []string{canonical_root, "/base/runtime"})
 	if graph_directory_error(graph, runtime) != .None {graph.tool_failure = true; return}

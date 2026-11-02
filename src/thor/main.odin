@@ -77,6 +77,12 @@ run :: proc(args: []string) -> int {
 			return run_directory(parsed, system, platform.default_environment())
 		}
 	}
+	validation := driver.validate_collections(system, platform.default_environment(), LIBRARY_ROOT, parsed.flags, context.allocator)
+	defer driver.destroy_package_result(&validation)
+	if validation.tool_failure {
+		os.write_string(os.stderr, validation.tool_message if validation.tool_message != "" else "thor: check pipeline failed\n")
+		return EXIT_FAILURE
+	}
 	buffer := make([]u8, MAX_FILE_BYTES, context.allocator)
 	if buffer == nil {
 		os.write_string(os.stderr, "thor: out of memory reading input\n")

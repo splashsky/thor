@@ -1,6 +1,24 @@
 {
   "cases": [
     {
+      "id": "review_collection_missing_directory",
+      "category": "command_line",
+      "path": "cases/review_thread_flags",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-collection:foo=does_not_exist"],
+      "diagnostic_contains": "Library collection 'foo' path must be a directory"
+    },
+    {
+      "id": "review_collection_duplicate",
+      "category": "command_line",
+      "path": "cases/review_thread_flags",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-collection:foo=.", "-collection:foo=."],
+      "diagnostic_contains": "Library collection 'foo' already exists with path '.'"
+    },
+    {
       "id": "review_collection_underscore",
       "category": "command_line",
       "path": "cases/review_thread_flags",

@@ -47,7 +47,8 @@ reuses `diagnostic` message data.
   invalid. Zero and signed-negative results emit the reference warning and continue. Missing,
   malformed, or repeated flags emit the reference flag error and fail.
 - `-collection:name=path` configures a named collection relative to the
-  process working directory, with reference flag validation.
+  process working directory, with reference flag validation in both directory
+  and file modes.
 - Collection roots `base`, `core`, `vendor`, and `shared` are relative to
   `ODIN_ROOT` read through the injected platform environment. If the variable
   is absent or empty, `THOR_LIBRARY_ROOT` build metadata supplies the root.

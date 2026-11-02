@@ -85,6 +85,15 @@ package_sort_findings :: proc(graph: ^Package_Graph) -> bool {
 }
 
 @(require_results)
+validate_collections :: proc(fs: platform.File_System, environment: platform.Environment, build_root: string, flags: []string, allocator: mem.Allocator) -> Package_Graph_Result {
+	graph, err := new(Package_Graph, allocator)
+	if err != nil || graph == nil {return Package_Graph_Result{tool_failure = true}}
+	graph^ = graph_create(fs, allocator)
+	_ = graph_prepare_collections(graph, environment, build_root, flags)
+	return Package_Graph_Result{owner = Package_Owner(graph), tool_failure = graph.tool_failure, tool_message = graph.tool_message}
+}
+
+@(require_results)
 compose_package :: proc(fs: platform.File_System, environment: platform.Environment, input, suffix, build_root: string, config: Build_Config, flags: []string, allocator: mem.Allocator) -> Package_Graph_Result {
 	graph, err := new(Package_Graph, allocator)
 	if err != nil || graph == nil {return Package_Graph_Result{tool_failure = true}}

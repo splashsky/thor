@@ -41,6 +41,13 @@ fail closed rather than becoming source findings. The graph admits at most
 source files, 16 MiB of file contents, and 8192 directory entries. Results are
 deterministic for identical capabilities, input data, target, flags and metadata.
 
+`validate_collections` applies the same root and collection-flag validation
+without reading source files. It borrows the injected filesystem, environment,
+build root and flags for the call, allocates a `Package_Graph_Result`, and
+returns its owned tool-failure state and optional message. The caller releases it
+with `destroy_package_result`; capacity and allocation failures fail closed,
+cancellation is between calls, and equal inputs produce equal results.
+
 `compose_source` checks one named source text using the same front and semantic
 composition with explicit target words. A nonempty suffix applies the existing
 single-file package proofs. Its `Source_Result` carries read-only findings,
