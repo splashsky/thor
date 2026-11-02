@@ -124,6 +124,21 @@ check_text :: proc(name, text: string, allocator: mem.Allocator, config: Build_C
 		bundle.tool_failure = "lex"
 		return bundle
 	}
+	if inspect_package {
+		empty := true
+		for token in raw[:lexical.token_count] {
+			#partial switch token.kind {
+			case .Whitespace, .Newline, .Byte_Order_Mark, .EOF:
+			case:
+				empty = false
+			}
+		}
+		if empty {
+			bundle.excluded = true
+			bundle.complete = true
+			return bundle
+		}
+	}
 	base := lexical.diagnostic_count
 	if base > len(messages) {
 		bundle.tool_failure = "lex"

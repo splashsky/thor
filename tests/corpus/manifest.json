@@ -1,6 +1,14 @@
 {
   "cases": [
     {
+      "id": "review_empty_siblings",
+      "category": "package_loading",
+      "path": "cases/review_empty_siblings",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "review_import_backslash",
       "category": "package_loading",
       "path": "cases/review_import_backslash",

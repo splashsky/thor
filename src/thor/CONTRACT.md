@@ -111,8 +111,8 @@ incomplete result; otherwise a skipped declaration is a tool failure.
   packages, 8192 files, 16384 import links, and 256 collections, with an
   8 MiB graph string pool. A discovery call admits at most 4096 source files,
   16 MiB of file contents, and 8192 directory entries per package.
-  Ranges: empty files
-  check clean; files over the limit fail as tool errors,
+  Ranges: empty and whitespace-only sibling files are ignored; an isolated
+  source still requires an entry point. Files over the limit fail as tool errors,
   never as language findings.
 - Lifetimes and ownership: the caller `main` owns the process allocator.
   Driver results own their snapshots and findings until destruction; rendered

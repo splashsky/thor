@@ -112,9 +112,13 @@ compose_package :: proc(fs: platform.File_System, environment: platform.Environm
 		for finding in graph.findings[:graph.finding_count] {
 			if finding.message.severity == .Error {result.has_errors = true; break}
 		}
+		roots_have_names := true
+		for pkg in graph.packages[:graph.package_count] {
+			if pkg.root && pkg.name == "" {roots_have_names = false; break}
+		}
 		if result.has_errors {
 			if !package_sort_findings(graph) {graph.tool_failure = true}
-		} else if graph.root_files != 1 || graph.root_imports != 0 {
+		} else if graph.root_files != 1 || graph.root_imports != 0 || !roots_have_names {
 			graph.tool_failure = true
 		} else {
 			found := false

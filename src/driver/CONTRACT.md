@@ -12,7 +12,9 @@ front paths, and returns a `Package_Graph_Result`. Root packages, including the
 implicit runtime, report empty or target-ineligible directories directly; an
 explicit edge to a root does not duplicate that finding. Excluded files retain
 package-header findings, while their bodies and imports are not checked. A tag
-after the package clause stops processing that file. Findings carry their source
+after the package clause stops processing that file. Empty or whitespace-only
+siblings are ignored; a root without any package name cannot authorize success.
+Findings carry their source
 snapshot handles and are ordered by the sequential-reference parse comparator;
 target-selected filenames beginning with `_` produce source-free findings before
 content findings, even when a file tag excludes them. Source findings at the same
