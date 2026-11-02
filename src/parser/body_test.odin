@@ -5,6 +5,18 @@ import "../diagnostic"
 import "core:testing"
 
 @(test)
+recovered_group_separator_ends_its_statement :: proc(t: ^testing.T) {
+	f: Expression_Fixture
+	defer destroy_expression_fixture(&f)
+	if !make_expression(t, "{a := (1 + ); b := 2;}", &f, body_context = true) {return}
+	testing.expect(t, f.result.has_errors)
+	if testing.expect_value(t, f.result.diagnostic_count, 2) {
+		testing.expect_value(t, f.messages[0].code, "PAR013")
+		testing.expect_value(t, f.messages[1].code, "PAR015")
+	}
+}
+
+@(test)
 bodies_preserve_blocks_declarations_assignments_and_returns :: proc(t: ^testing.T) {
 	f: Expression_Fixture
 	defer destroy_expression_fixture(&f)

@@ -190,6 +190,17 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "m1_operand_recovery_separator",
+      "category": "package_loading",
+      "path": "cases/m1_operand_recovery_separator",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors", "-thread-count:1"],
+      "diagnostic_contains": "Syntax Error: Expected ')', got ';'",
+      "diagnostic_position": {"offset": 40, "line": 2, "column": 28},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m1_eof_operand_json",
       "category": "package_loading",
       "path": "cases/m1_eof_operand",

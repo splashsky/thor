@@ -88,7 +88,7 @@ Expression_Data :: struct {
 	frames: []Expression_Frame,
 	messages: []diagnostic.Message,
 	tokens: []Input_Token,
-	position, end, used, depth, returned, root: int,
+	position, end, used, depth, returned, root, recovery_separator_end: int,
 	allow_ranges, handoff: bool,
 	entry: Grammar_Context,
 	result: Expression_Result,
@@ -421,7 +421,11 @@ expression_parse :: proc(data: ^Expression_Data, snapshot: source.Snapshot) {
 				} else {
 					expression_message(data, "PAR015", "The parenthesized expression needs a closing ')'.", "Close the expression with ')'.")
 				}
-				if data.position < data.end {data.position += 1}
+				if data.position < data.end {
+					separator := data.tokens[data.position].kind == .Semicolon
+					data.position += 1
+					if separator {data.recovery_separator_end = data.position}
+				}
 			}
 			children := [?]int{data.returned}
 			frame.left = expression_node(data, .Parenthesized_Expression, frame.start, data.position, children[:])
@@ -494,7 +498,7 @@ measure_grammar :: proc(snapshot: source.Snapshot, tokens: []Input_Token, range:
 	data.tokens = tokens
 	defer data.tokens = nil
 	data.position, data.end = int(range.start), int(range.end)
-	data.used, data.depth, data.returned, data.root = 0, 0, 0, 0
+	data.used, data.depth, data.returned, data.root, data.recovery_separator_end = 0, 0, 0, 0, 0
 	data.allow_ranges, data.handoff = allow_ranges, false
 	data.entry = entry
 	data.result = Expression_Result{has_errors = upstream_has_errors}

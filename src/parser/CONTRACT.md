@@ -386,7 +386,9 @@ resynchronizes at a statement boundary, retaining a case boundary for an
 enclosing switch. A parenthesized expression reports a recognized statement
 boundary when its closing parenthesis is absent, consumes the unexpected token
 when it belongs to the selected range, and publishes point locations for the
-recognized boundary diagnostics.
+recognized boundary diagnostics. A separator consumed by closing-parenthesis
+recovery remains the enclosing statement's separator rather than causing a
+second missing-separator diagnostic.
 
 Measurement mutates only scratch, retaining no borrowed token/source pointers after
 the call. Publication measures and checks all capacities before writing; short

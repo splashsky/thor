@@ -96,6 +96,8 @@ statement_complete :: proc(data: ^Expression_Data, frame: ^Expression_Frame, nod
 	kind := expression_peek(data)
 	if kind == .Semicolon {
 		data.position += 1
+	} else if data.recovery_separator_end == data.position && data.position > 0 {
+		data.recovery_separator_end = 0
 	} else if !statement_end(kind) {
 		expression_message(data, "PAR048", "The statement needs a separator before the next tokens.", "Start the next statement on a new line or add ';'.")
 	}
