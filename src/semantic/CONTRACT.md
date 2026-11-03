@@ -353,6 +353,39 @@ duplicate fields remain uncovered. Field names and symbols are artifact-owned.
 Legacy publication rejects retained structs before older consumers interpret
 their identity.
 
+The package-private retained enum constructors use an initially empty,
+exclusive block scope and an explicitly supplied target description.
+`retained_enum_type` accepts a typed integer base other than a 128-bit integer
+or another enum, including a distinct integer base. `retained_enum_add` takes
+an ordered name, exact numeric value, source span and an `implicit` flag.
+The value type is either zero for the anonymous enum or a completed named
+wrapper around that enum. It checks explicit values against the base; implicit
+nonnegative integer values use the reference's full unsigned base-width limit,
+including for signed bases. A blank name advances the source index and last
+value but creates no member. Other names must be unique. Each addition copies
+its name and canonical value to the artifact and uses caller scratch only for
+the call. The base width from the supplied description must match the one
+used at construction. Failed additions do not record a member or advance the
+index. `retained_enum_finish` closes the sequence; anonymous enum identity
+compares base, ordered names and values, and raw minimum/maximum source indices.
+Named wrappers remain nominal. `retained_enum_member_exact` copies an enum
+member's value into checker-owned exact storage on first lookup and returns a
+stable checker-scoped ID thereafter. A member must belong to that enum. Calls
+are deterministic, permit cancellation between calls, and report allocation
+failure instead of retaining borrowed source or scratch storage.
+
+`retained_enum_bit_set` constructs an enum-element bit set from a completed
+retained enum, retaining its named element identity and optional integer or
+integer-array backing. It uses the target description for backing extent,
+forces the lower bound to zero for a positive enum range when backing is
+explicit, and rejects negative lower bounds with explicit backing. Enum bounds
+must fit signed 64-bit values. The unbacked maximum width is 128 bits; explicit
+backing must cover the range. Inputs and scratch are borrowed for the call;
+the artifact owns the result and failures leave no bit-set type appended. Both
+enum and bit-set constructions reject legacy publication until its consumers
+support these representations. They do not resolve type syntax, evaluate
+expressions, report source diagnostics, or establish complete checking.
+
 The retained type resolver constructs dynamic arrays with an element type.
 Their identity is structural in that element and distinct from slice identity.
 Legacy publication rejects retained dynamic arrays. Composite layout uses

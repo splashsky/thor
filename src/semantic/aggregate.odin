@@ -1613,8 +1613,7 @@ extent_rec :: proc "contextless" (data: ^Artifact_Data, id: Type_ID, description
 	case .Poly:
 		return 0, 0, .Invalid_Kind
 	case .Enum:
-		base := data.types[int(info.elem_a) - 1] if info.elem_a != 0 && u64(info.elem_a) <= u64(len(data.types)) else Type_Info{}
-		return primitive_extent(base, description)
+		return extent_rec(data, info.elem_a, description, depth)
 	case .Array:
 		if depth >= MAX_LAYOUT_DEPTH {
 			return 0, 0, .Invalid_Type

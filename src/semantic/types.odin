@@ -425,7 +425,11 @@ shape_equal :: proc "contextless" (data: ^Artifact_Data, a, b: Type_ID) -> bool 
 		return match_scope_shapes(data, a_info.params, b_info.params) && match_scope_shapes(data, a_info.results, b_info.results)
 	case .Struct:
 		return retained_struct_members_equal(data, a_id, b_id, a_info, b_info, true)
-	case .Alias, .Distinct, .Union, .Enum, .Bit_Set, .Poly:
+	case .Enum:
+		return retained_enum_equal(data, a_id, b_id, a_info, b_info)
+	case .Bit_Set:
+		return a_info.retained_bit_set && b_info.retained_bit_set && equal_infos(data, a_id, b_id, a_info, b_info)
+	case .Alias, .Distinct, .Union, .Poly:
 		return false
 	}
 	return false
@@ -541,7 +545,7 @@ equal_infos :: proc "contextless" (data: ^Artifact_Data, a_id, b_id: Type_ID, a,
 	case .Proc:
 		return proc_types_equal(data, a, b)
 	case .Enum:
-		return false
+		return retained_enum_equal(data, a_id, b_id, a, b)
 	case .Bit_Set:
 		if a.elem_a != 0 || b.elem_a != 0 {
 			return operands_equal(data, a.elem_a, b.elem_a) && operands_equal(data, a.elem_b, b.elem_b) && a.count == b.count
@@ -684,6 +688,7 @@ validate_types :: proc "contextless" (data: ^Artifact_Data) -> Error {
 				return .Dangling_Reference
 			}
 		case .Enum:
+			if info.retained_enum {return .Invalid_Kind}
 			if info.members == 0 || u64(info.members) > u64(len(data.scopes)) {
 				return .Dangling_Reference
 			}
@@ -697,6 +702,7 @@ validate_types :: proc "contextless" (data: ^Artifact_Data) -> Error {
 				return .Dangling_Reference
 			}
 		case .Bit_Set:
+			if info.retained_bit_set {return .Invalid_Kind}
 			if info.elem_a != 0 {
 				if u64(info.elem_a) >= id || u64(info.elem_a) > u64(len(data.types)) {
 					return .Dangling_Reference

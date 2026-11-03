@@ -78,6 +78,14 @@ queries consume the driver-supplied `target.Description` and its basic layout
 table. Composite layout belongs to semantic checking; queries cannot infer
 target policy from the host or silently guess it.
 
+Retained enum construction owns member names and canonical exact integers in
+the artifact. Named wrappers provide nominal member types; anonymous enum
+identity compares its integer base, ordered members and values, and the raw
+indices of its extrema, including blank entries in index counting. Completed
+enum members can be copied into checker-owned exact values for expression
+checking. Enum-element bit sets preserve the element and optional backing
+type, with widths computed from the member bounds and supplied target.
+
 An operand distinguishes invalid, type, builtin, constant, value, variable,
 procedure group, and other reference addressing modes as required by checking.
 It carries a type handle, source provenance and, for constants, an exact-value

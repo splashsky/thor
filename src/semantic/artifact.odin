@@ -67,6 +67,16 @@ Type_Info :: struct {
 	poly_len: u32,
 	basic: Retained_Basic,
 	retained_struct: bool,
+	retained_enum: bool,
+	retained_bit_set: bool,
+	enum_complete: bool,
+	enum_base_size: u16,
+	enum_next_index: u32,
+	enum_min_index: u32,
+	enum_max_index: u32,
+	enum_min: Constant_ID,
+	enum_max: Constant_ID,
+	enum_last: Constant_ID,
 }
 
 Constant :: struct {
