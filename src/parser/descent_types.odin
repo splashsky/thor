@@ -22,6 +22,7 @@ descent_optional_type :: proc(state: ^Descent) -> int {
 
 @(private="package", require_results)
 descent_type :: proc(state: ^Descent) -> int {
+	previous_messages := state.message_count
 	result := descent_optional_type(state)
 	if result == 0 && !state.halted && !state.capacity_exceeded {
 		start := state.position
@@ -34,7 +35,7 @@ descent_type :: proc(state: ^Descent) -> int {
 	} else if result != 0 && state.nodes[result - 1].kind == .Parenthesized_Expression {
 		inner := result
 		for inner != 0 && state.nodes[inner - 1].kind == .Parenthesized_Expression {inner = state.nodes[inner - 1].first}
-		if inner == 0 {
+		if inner == 0 && state.message_count == previous_messages {
 			node := state.nodes[result - 1]
 			span := state.tokens[node.start].span
 			if node.end > node.start {span.end = state.tokens[node.end - 1].span.end}

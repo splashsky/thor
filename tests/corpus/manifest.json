@@ -1,6 +1,33 @@
 {
   "cases": [
     {
+      "id": "m2_paren_missing_close",
+      "category": "syntax_rejection",
+      "path": "cases/m2_paren_missing_close",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [],
+      "diagnostic_contains": "Syntax Error: Expected ')', got 'EOF'"
+    },
+    {
+      "id": "m2_foreign_blankline",
+      "category": "syntax_rejection",
+      "path": "cases/m2_foreign_blankline",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [],
+      "diagnostic_contains": "Syntax Error: Expected '{', got 'newline'"
+    },
+    {
+      "id": "m2_foreign_commentline",
+      "category": "syntax_rejection",
+      "path": "cases/m2_foreign_commentline",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [],
+      "diagnostic_contains": "Syntax Error: Expected '{', got 'newline'"
+    },
+    {
       "id": "m2_unicode_escape_columns",
       "category": "literal_rejection",
       "path": "cases/m2_unicode_escape_columns",

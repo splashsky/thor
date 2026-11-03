@@ -77,6 +77,9 @@ their findings are not republished as file parse diagnostics.
 An initial bare `in` in a `for` header reports a missing binding at `in` and
 continues parsing the iterable and body as an iteration clause. A missing
 binding after an initializer follows the ordinary operand-recovery path.
+An empty parenthesized type does not add a separate empty-type finding when
+parsing its parentheses already produced a finding. A foreign block's opening
+brace may follow on the next line, but not after an intervening line.
 
 `normalize_import_path` trims surrounding spaces, tabs, CR, and LF and validates decoded
 ordinary or single foreign import paths without filesystem access. It returns

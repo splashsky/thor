@@ -69,7 +69,7 @@ descent_foreign :: proc(state: ^Descent, file_scope, in_procedure: bool) -> int 
 		name = descent_node(state, .Name, state.position, state.position + 1)
 		descent_advance(state)
 	}
-	if state.tokens[state.position].synthetic && state.tokens[state.position + 1].kind == .Open_Brace {descent_advance(state)}
+	if state.tokens[state.position].synthetic && state.tokens[state.position + 1].kind == .Open_Brace {descent_literal_newline(state)}
 	body_start := state.position
 	previous_foreign := state.foreign_scope
 	state.foreign_scope = true
