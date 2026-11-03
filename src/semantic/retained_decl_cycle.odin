@@ -72,6 +72,15 @@ retained_declaration_cycle :: proc(input: Retained_Check_Input, repeated: int, r
 		if file_index < 0 {return {}, retained_uncovered_node(input, report)}
 		file := input.declaration_files[file_index]
 		if file.scope != declaration.file_scope {return {}, .Invalid_Scope}
+		decl_node, decl_error := syntax.node(file.tree, declaration.collected.declaration)
+		if decl_error != .None {return {}, .Invalid_Value}
+		if decl_node.parent != 0 {
+			parent_node, parent_error := syntax.node(file.tree, decl_node.parent)
+			if parent_error != .None {return {}, .Invalid_Value}
+			if parent_node.kind == .Attributed_Declaration {
+				return {}, retained_uncovered_node(input, report)
+			}
+		}
 		view, view_error := source.view(file.snapshot)
 		if view_error != .None {return {}, .Invalid_Value}
 		current := declaration.value_node

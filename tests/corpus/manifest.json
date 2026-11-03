@@ -1,6 +1,17 @@
 {
   "cases": [
     {
+      "id": "m3decl_attributed_cycle",
+      "category": "checker_constants",
+      "path": "cases/m3decl_attributed_cycle",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Unknown attribute element name 'strange'",
+      "diagnostic_position": {"offset": 15, "line": 2, "column": 3},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3decl_lexical_context",
       "category": "checker_constants",
       "path": "cases/m3decl_lexical_context",

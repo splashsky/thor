@@ -354,9 +354,19 @@ exact conversion and expression seams as package constants.
 
 Registered single-name constant declarations check duplicate, unknown,
 forbidden and configured custom attributes after their initializers. Attribute
-findings are atomic on failure. Collection still reports non-private
-attributed declarations as uncovered, and other declaration kinds and
-attribute effects require their own resolution paths.
+findings are atomic on failure. The retained-specific collector records
+non-private attributed values for later checking; mixed private groups,
+attributed overflow and attributed cycles remain uncovered. Other declaration
+kinds and attribute effects require their own resolution paths.
+
+Runtime core lookup uses an explicitly supplied runtime package scope and
+entity identities, including `Context`; a type lookup remains unresolved until
+the corresponding declaration has a checked type. `no_rtti` defaults to false
+and supplies the universe `ODIN_NO_RTTI` value. Lexical variable operands are
+registered after their initializer and retrieved through ordinary scope lookup.
+They do not yet record usage or implement parameter-specific write diagnostics.
+Declaration replay resets implicit-context availability to unknown instead of
+inheriting the use site's scope flags.
 
 ## Statement checkpoint
 

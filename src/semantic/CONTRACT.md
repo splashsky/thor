@@ -247,6 +247,7 @@ multi-name forms remain uncovered. After recording attribute findings, cached
 resolution requires the same logical diagnostic collection, including those
 findings; a subsequent call without a sink is uncovered. Attributed integer
 overflow is uncovered rather than omitting or misordering attribute findings.
+Declaration cycles involving attributes are also uncovered for that reason.
 
 `retained_collect_when` checks one file-scope `when` node after the caller
 has collected and registered the unconditional declarations needed by its
