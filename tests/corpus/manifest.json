@@ -201,8 +201,8 @@
       "compile_exit": 1,
       "flags": ["-thread-count:1"],
       "diagnostic_contains": "Invalid type of a key for a map"
-     },
-     {
+    },
+    {
       "id": "m3expr_blank_value",
       "category": "checker_expressions",
       "path": "cases/m3expr_blank_value",
@@ -212,6 +212,52 @@
       "diagnostic_contains": "'_' cannot be used as a value",
       "diagnostic_position": {"offset": 28, "line": 2, "column": 19},
       "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3expr_default_types",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_default_types",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1"]
+    },
+    {
+      "id": "m3expr_basic_conversion",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_basic_conversion",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1"]
+    },
+    {
+      "id": "m3expr_conversion_overflow",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_conversion_overflow",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Cannot convert numeric value '256' from '256' to 'u8' from 'untyped integer'",
+      "diagnostic_position": {"offset": 18, "line": 2, "column": 9},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3expr_bool_order",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_bool_order",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Cannot compare expression. Operator '<' not defined between the types 'bool' and 'bool'.",
+      "diagnostic_position": {"offset": 39, "line": 2, "column": 30},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3expr_assignability",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_assignability",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1"]
     },
     {
       "id": "m3_recursive_named_type",

@@ -322,6 +322,45 @@ allocator. Invalid inputs and reader, arithmetic, allocation, or size failures
 return an error without adding a value. Buffer growth is deterministic,
 performs no I/O, and permits cancellation between calls.
 
+`retained_default_type(artifact, type)` returns the reference default type for
+an untyped basic type and leaves other types unchanged, including untyped nil
+and uninitialized values. The input and result are artifact-scoped handles;
+defaulting allocates a fresh basic type in a writable artifact, while an
+unchanged result allocates nothing. Invalid handles and allocation failures
+propagate as errors. It borrows no storage after return, performs no I/O, and
+has deterministic results modulo the artifact's handle allocation order.
+
+`retained_convert_to_typed(input, operand, destination)` accepts a valid
+value operand, an artifact-scoped destination and an explicit valid target
+description. It converts untyped basic constants with `exact_convert`,
+checks representability, and copies a successful converted value into
+checker-owned exact storage. Nonconstant untyped basic values are retagged;
+already typed operands are preserved unchanged, without checking assignment.
+The source operand is unchanged, and the result preserves its provenance.
+Unsupported categories return `Invalid_Kind`; incompatible values,
+truncation, overflow, invalid handles, allocation, and target errors propagate
+as errors without a diagnostic. Input storage and scratch are borrowed only
+for the call. Successful exact values live until checker destruction.
+
+`retained_is_assignable_to(input, operand, destination, allow_array_programming)`
+checks identity, nil and uninitialized values, basic constant representability,
+basic nonconstant categories, `any`, pointer/multi-pointer conversion and
+array or square-matrix scalar broadcast. It borrows the operand and inputs
+without changing either or retaining scratch; its boolean result is valid only
+when the error is `None`. Cases requiring unresolved type properties, subtype,
+union, polymorphic, or other unsupported rules return `Invalid_Kind` rather
+than a potentially incorrect answer. Invalid handles, targets, exact values,
+and allocation failures are errors. No diagnostic is recorded.
+
+`retained_unary_allowed`, `retained_binary_allowed`, and
+`retained_comparison_allowed` classify one basic type, including distinct
+types through their underlying type, against an exact-engine operator. They
+return a category-level answer only: callers must separately check operand
+identity, shift counts, untyped complement restrictions, constant-only string
+concatenation, and other contextual conditions. Unsupported types return
+`Invalid_Kind` rather than a negative answer. These helpers borrow the
+artifact only for the call, allocate nothing, and perform no I/O.
+
 The package-private `retained_integer_zero_policy` maps the supplied checking
 options to the exact engine's integer zero-divisor policy. `Unspecified`
 selects the reference default, `Trap`; invalid enum values return
