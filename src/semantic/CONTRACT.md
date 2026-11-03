@@ -993,6 +993,11 @@ element type, or preserve a matching contextual array type when all values are
 assignable to its element. Zero arguments report arity using the written callee.
 Tuple values, heterogeneous inferred results, contextual structs, `any` element
 conversions and unrepresented diagnostics fail closed.
+The retained `expand_values` handler returns a value operand of the element
+type for a one-element fixed array or the sole field type of a represented
+one-field struct, including distinct wrappers. It accepts identifier callees
+except the legacy `expand_to_tuple` spelling; other callee forms, other
+aggregate sizes and unrepresented diagnostics fail closed.
 The retained `abs` handler preserves the type of represented basic integer and
 floating values and folds constants through the exact-value engine. Typed
 constant results are checked for representability; failures whose diagnostic

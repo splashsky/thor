@@ -1,6 +1,23 @@
 {
   "cases": [
     {
+      "id": "m3builtin_expand_single",
+      "category": "type_acceptance",
+      "path": "cases/m3builtin_expand_single",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3builtin_expand_alias",
+      "category": "type_rejection",
+      "path": "cases/m3builtin_expand_alias",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "'expand_to_tuple' has been replaced with 'expand_values'"
+    },
+    {
       "id": "m3builtin_compress",
       "category": "type_acceptance",
       "path": "cases/m3builtin_compress",
