@@ -4,6 +4,11 @@
 
 Zero IDs are invalid. IDs are scoped to the semantic artifact and must not be compared across sessions. Type identity is semantic, not a pointer/address or host layout. The artifact owns symbol/type storage. Its published values are immutable. Static errors emit diagnostics and prevent lowering of erroneous expressions. Constant evaluation must reproduce reference behavior and target widths.
 
+The package-private exact-value engine consumes decoded `literal.Number`
+descriptors rather than reparsing literal digits. The semantic-to-literal
+dependency permits that direct consumption. Its values and buffers are confined
+to semantic checking and do not cross the component boundary.
+
 `check_if`, `check_for_cond`, and `check_when` accept boolean types through
 transparent aliases and distinct wrappers. `check_when` additionally requires a
 constant; `check_when_taken` returns true or false only for a constant boolean,

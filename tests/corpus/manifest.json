@@ -663,6 +663,31 @@
       "flags": []
     },
     {
+      "id": "m3exact_arithmetic",
+      "category": "constant_evaluation",
+      "path": "cases/m3exact_arithmetic",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3exact_imaginary",
+      "category": "constant_evaluation",
+      "path": "cases/m3exact_imaginary",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3exact_u8_overflow",
+      "category": "constant_rejection",
+      "path": "cases/m3exact_u8_overflow",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Cannot convert numeric value '256' from '256' to 'u8' from 'untyped integer'"
+    },
+    {
       "id": "m2_budget_excluded",
       "category": "syntax_rejection",
       "path": "cases/m2_budget_excluded",

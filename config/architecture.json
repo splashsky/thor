@@ -8,7 +8,7 @@
     "syntax": ["source", "lexer"],
     "parser": ["source", "diagnostic", "lexer", "syntax"],
     "target": [],
-    "semantic": ["source", "diagnostic", "syntax", "target"],
+    "semantic": ["source", "diagnostic", "literal", "syntax", "target"],
     "ir": ["source", "target"],
     "lower": ["diagnostic", "semantic", "ir", "target"],
     "machine": ["target"],
