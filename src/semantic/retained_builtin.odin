@@ -32,6 +32,7 @@ RETAINED_BUILTINS :: [?]Retained_Builtin_Entry{
 	{Builtin_ID(Builtin_Kind.Quaternion), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Compress_Values), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Expand_Values), retained_builtin_query},
+	{Builtin_ID(Builtin_Kind.Unreachable), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Intrinsic_Mem_Copy), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Intrinsic_Mem_Copy_Non_Overlapping), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Intrinsic_Mem_Zero), retained_builtin_query},

@@ -392,7 +392,9 @@ assignments and non-pointer diagnostics; tuple arguments fail closed.
 pointers and integer byte counts, including basic-domain and negative-count
 diagnostics; tuple operands and unrepresented conversions fail closed.
 `trap` accepts no arguments and returns no value; its runtime effect remains
-the responsibility of graph composition.
+the responsibility of graph composition. `unreachable` also accepts no
+arguments and returns no value; graph composition must preserve its
+control-flow semantics.
 `overflow_add`, `overflow_sub` and `overflow_mul` produce typed result/boolean
 tuples for matching native-endian integers and report represented basic-domain
 and mismatch errors; other conversions and tuple inputs remain uncovered.

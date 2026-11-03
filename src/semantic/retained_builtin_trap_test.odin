@@ -4,21 +4,25 @@ import "../diagnostic"
 import "../source"
 import "core:testing"
 
-// Reference: m3builtin_intrinsic_trap and m3builtin_intrinsic_trap_arity.
+// Reference: m3builtin_intrinsic_trap, m3builtin_intrinsic_trap_arity,
+// m3builtin_unreachable and m3builtin_unreachable_arity.
 @(test)
-retained_builtin_trap_checks_arity :: proc(t: ^testing.T) {
-	for text in ([2]string{"L()", "L(x)"}) {
+retained_builtin_diverging_checks_arity :: proc(t: ^testing.T) {
+	for example in ([?]struct {kind: Builtin_Kind, text: string}{
+		{.Intrinsic_Trap, "L()"}, {.Intrinsic_Trap, "L(x)"},
+		{.Unreachable, "L()"}, {.Unreachable, "L(x)"},
+	}) {
 		f: Retained_Builtin_Test
-		if !retained_builtin_test_make(t, &f, text, .Identifier) {retained_builtin_test_destroy(&f); return}
+		if !retained_builtin_test_make(t, &f, example.text, .Identifier) {retained_builtin_test_destroy(&f); return}
 		input := retained_builtin_test_input(&f)
 		messages: [1]diagnostic.Message
 		diagnostic_text: [128]u8
 		sink := Retained_Diagnostic_Sink{messages = messages[:], text = diagnostic_text[:]}
 		input.diagnostics = &sink
 		report: Uncovered_Report
-		result, error := check_retained_builtin(input, Builtin_ID(Builtin_Kind.Intrinsic_Trap), &report)
+		result, error := check_retained_builtin(input, Builtin_ID(example.kind), &report)
 		if testing.expect_value(t, error, Error.None) {
-			if text == "L()" {
+			if example.text == "L()" {
 				testing.expect_value(t, result.mode, Addressing_Mode.No_Value)
 				testing.expect_value(t, sink.message_count, 0)
 			} else {
