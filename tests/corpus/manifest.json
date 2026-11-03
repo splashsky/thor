@@ -1,6 +1,32 @@
 {
   "cases": [
     {
+      "id": "m3builtin_raw_data_literal",
+      "category": "checker_builtins",
+      "path": "cases/m3builtin_raw_data_literal",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'raw_data' expects a string, slice, dynamic array, or pointer to array type, got untyped string"
+    },
+    {
+      "id": "m3builtin_raw_data",
+      "category": "checker_builtins",
+      "path": "cases/m3builtin_raw_data",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3builtin_raw_data_invalid",
+      "category": "checker_builtins",
+      "path": "cases/m3builtin_raw_data_invalid",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'raw_data' expects a string, slice, dynamic array, or pointer to array type, got untyped integer"
+    },
+    {
       "id": "m3builtin_runtime",
       "category": "checker_builtins",
       "path": "cases/m3builtin_runtime",

@@ -98,6 +98,9 @@ retained_builtin_query :: proc(input: Retained_Check_Input, id: Builtin_ID, repo
 	if id == Builtin_ID(Builtin_Kind.Len) || id == Builtin_ID(Builtin_Kind.Cap) {
 		return retained_builtin_length(input, id, report, node, operand)
 	}
+	if id == Builtin_ID(Builtin_Kind.Raw_Data) {
+		return retained_builtin_raw_data(input, id, report, node, operand)
+	}
 	data := (^Retained_Checker_Data)(input.checker)
 	if !target.valid_description(input.description) {return {}, .Invalid_Value}
 	type, default_error := retained_default_type(data.artifact, operand.type)

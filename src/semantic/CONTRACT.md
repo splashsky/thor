@@ -492,6 +492,14 @@ the pointer-size warning form fail closed as uncovered. Generated constants
 are owned by the checker; syntax, diagnostics, target and scratch are borrowed
 for the call. Existing allocation, failure, determinism and cancellation rules
 apply.
+The retained `raw_data` handler returns a value of multi-pointer type for
+slices, dynamic arrays, typed strings and UTF-16 strings, and pointers or
+multi-pointers to arrays or matrices. Container element identity is preserved;
+strings use `u8` or `u16`. Basic values outside those domains report the
+reference-shaped error; untyped string literals are not defaulted first.
+Other operands whose diagnostic or type rules are not represented fail closed.
+Constructed pointer types belong to the semantic artifact. Input lifetimes,
+allocation, determinism, cancellation and failure follow the dispatch contract.
 An identifier resolves the symbol selected by ordinary scope lookup, preserving
 shadowing. Installed universe symbols produce their type, constant, value or
 builtin operand; other registered constants resolve in their declaring-file
