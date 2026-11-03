@@ -97,6 +97,41 @@ package_composition_accepts_large_source :: proc(t: ^testing.T) {
 	testing.expect_value(t, result.root_files, 1)
 }
 
+@(test)
+package_graph_storage_grows_without_invalidating_values :: proc(t: ^testing.T) {
+	graph := graph_create(graph_test_fs(), context.allocator)
+	defer graph_free(&graph)
+	path: [11]u8
+	copy(path[:], "/pkg/000000")
+	for i in 0..<4100 {
+		number := i
+		for digit := len(path) - 1; digit >= 5; digit -= 1 {
+			path[digit] = u8('0' + number % 10)
+			number /= 10
+		}
+		testing.expect_value(t, graph_package(&graph, string(path[:])), i)
+	}
+	early_path := graph.packages[0].path
+	early_notes := graph_note_space(&graph, 1)
+	early_notes[0] = "first note"
+	for _ in 0..<9000 {
+		notes := graph_note_space(&graph, 1)
+		if graph.tool_failure {break}
+		notes[0] = "later note"
+	}
+	for _ in 0..<2200 {
+		graph_add_finding(&graph, {code = "T", severity = .Error, message = early_path, notes = early_notes}, nil)
+	}
+	large := make([]u8, (8 << 20) + 1, context.allocator)
+	defer delete(large, context.allocator)
+	_ = graph_text(&graph, []string{string(large)})
+	testing.expect(t, !graph.tool_failure)
+	testing.expect_value(t, graph.package_count, 4100)
+	testing.expect_value(t, graph.finding_count, 2200)
+	testing.expect_value(t, graph.findings[0].message.message, "/pkg/000000")
+	testing.expect_value(t, graph.findings[0].message.notes[0], "first note")
+}
+
 @(private="package")
 graph_test_canonical :: proc(path: string, out: []u8) -> (int, platform.File_Error) {
 	if len(path) > len(out) {return 0, .Too_Large}

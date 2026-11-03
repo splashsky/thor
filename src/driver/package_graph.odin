@@ -7,9 +7,6 @@ import "../platform"
 import "../source"
 
 @(private="package")
-MAX_FINDINGS :: 2048
-
-@(private="package")
 Graph_Package_Status :: enum {Queued, Loaded, Empty, No_Sources, No_Target_Sources}
 
 @(private="package")
@@ -45,6 +42,8 @@ Package_Graph :: struct {
 	allocator: mem.Allocator,
 	pool: []u8,
 	pool_used: int,
+	pool_chunks: [][]u8,
+	pool_chunk_count: int,
 	packages: []Graph_Package,
 	package_count: int,
 	files: []Graph_File,
@@ -55,6 +54,8 @@ Package_Graph :: struct {
 	finding_count: int,
 	merged_notes: []string,
 	merged_note_count: int,
+	note_chunks: [][]string,
+	note_chunk_count: int,
 	collections: []Search_Collection,
 	collection_spellings: []string,
 	collection_count: int,
@@ -69,43 +70,53 @@ Package_Graph :: struct {
 @(private="package", require_results)
 graph_create :: proc(fs: platform.File_System, allocator: mem.Allocator) -> Package_Graph {
 	graph := Package_Graph{fs = fs, allocator = allocator}
-	graph.pool = make([]u8, 8 << 20, allocator)
-	graph.packages = make([]Graph_Package, 4096, allocator)
-	graph.files = make([]Graph_File, 8192, allocator)
-	graph.links = make([]Graph_Link, 16384, allocator)
-	graph.findings = make([]Package_Finding, MAX_FINDINGS, allocator)
-	graph.merged_notes = make([]string, MAX_FINDINGS * 4, allocator)
-	graph.collections = make([]Search_Collection, 256, allocator)
-	graph.collection_spellings = make([]string, 256, allocator)
 	graph.notes[0] = "\tSuggestion: Is this a single-file package? If so, try compiling using the `-file` flag."
-	if graph.pool == nil || graph.packages == nil || graph.files == nil || graph.links == nil || graph.findings == nil || graph.merged_notes == nil || graph.collections == nil || graph.collection_spellings == nil {
-		graph.tool_failure = true
-	}
 	return graph
 }
 
 @(private="package")
 graph_free :: proc(graph: ^Package_Graph) {
 	for i in 0..<graph.file_count {check_free(&graph.files[i].unit)}
-	if graph.pool != nil {delete(graph.pool, graph.allocator)}
+	for chunk in graph.pool_chunks[:graph.pool_chunk_count] {delete(chunk, graph.allocator)}
+	if graph.pool_chunks != nil {delete(graph.pool_chunks, graph.allocator)}
 	if graph.packages != nil {delete(graph.packages, graph.allocator)}
 	if graph.files != nil {delete(graph.files, graph.allocator)}
 	if graph.links != nil {delete(graph.links, graph.allocator)}
 	if graph.findings != nil {delete(graph.findings, graph.allocator)}
-	if graph.merged_notes != nil {delete(graph.merged_notes, graph.allocator)}
+	for chunk in graph.note_chunks[:graph.note_chunk_count] {delete(chunk, graph.allocator)}
+	if graph.note_chunks != nil {delete(graph.note_chunks, graph.allocator)}
 	if graph.collections != nil {delete(graph.collections, graph.allocator)}
 	if graph.collection_spellings != nil {delete(graph.collection_spellings, graph.allocator)}
 	graph^ = {}
 }
 
 @(private="package", require_results)
+graph_new_text_chunk :: proc(graph: ^Package_Graph, required: int) -> bool {
+	if graph.pool_chunk_count == max(int) ||
+	   !grow_buffer(&graph.pool_chunks, graph.pool_chunk_count + 1, graph.allocator) {return false}
+	chunk := make([]u8, max(4096, required), graph.allocator)
+	if chunk == nil {return false}
+	graph.pool_chunks[graph.pool_chunk_count] = chunk
+	graph.pool_chunk_count += 1
+	graph.pool = chunk
+	graph.pool_used = 0
+	return true
+}
+
+@(private="package", require_results)
 graph_text :: proc(graph: ^Package_Graph, parts: []string) -> string {
+	required := 0
+	for part in parts {
+		if len(part) > max(int) - required {graph.tool_failure = true; return ""}
+		required += len(part)
+	}
+	if required == 0 {return ""}
+	if required > len(graph.pool) - graph.pool_used && !graph_new_text_chunk(graph, required) {
+		graph.tool_failure = true
+		return ""
+	}
 	start := graph.pool_used
 	for part in parts {
-		if len(part) > len(graph.pool) - graph.pool_used {
-			graph.tool_failure = true
-			return ""
-		}
 		copy(graph.pool[graph.pool_used:], part)
 		graph.pool_used += len(part)
 	}
@@ -114,14 +125,44 @@ graph_text :: proc(graph: ^Package_Graph, parts: []string) -> string {
 
 @(private="package", require_results)
 graph_canonical :: proc(graph: ^Package_Graph, path: string) -> string {
-	size, error := graph.fs.canonicalize(path, graph.pool[graph.pool_used:])
-	if error != .None {
-		graph.tool_failure = true
-		return ""
+	required := max(256, len(path))
+	for {
+		if required > len(graph.pool) - graph.pool_used && !graph_new_text_chunk(graph, required) {
+			graph.tool_failure = true
+			return ""
+		}
+		size, error := graph.fs.canonicalize(path, graph.pool[graph.pool_used:])
+		if error == .None {
+			start := graph.pool_used
+			graph.pool_used += size
+			return string(graph.pool[start:graph.pool_used])
+		}
+		if error != .Too_Large || len(graph.pool) - graph.pool_used > max(int) / 2 {
+			graph.tool_failure = true
+			return ""
+		}
+		required = max(256, (len(graph.pool) - graph.pool_used) * 2)
 	}
-	start := graph.pool_used
-	graph.pool_used += size
-	return string(graph.pool[start:graph.pool_used])
+}
+
+@(private="package", require_results)
+graph_note_space :: proc(graph: ^Package_Graph, required: int) -> []string {
+	if required > len(graph.merged_notes) - graph.merged_note_count {
+		if graph.note_chunk_count == max(int) ||
+		   !grow_buffer(&graph.note_chunks, graph.note_chunk_count + 1, graph.allocator) {
+			graph.tool_failure = true
+			return nil
+		}
+		chunk := make([]string, max(256, required), graph.allocator)
+		if chunk == nil {graph.tool_failure = true; return nil}
+		graph.note_chunks[graph.note_chunk_count] = chunk
+		graph.note_chunk_count += 1
+		graph.merged_notes = chunk
+		graph.merged_note_count = 0
+	}
+	start := graph.merged_note_count
+	graph.merged_note_count += required
+	return graph.merged_notes[start:graph.merged_note_count]
 }
 
 @(private="package", require_results)
@@ -135,7 +176,7 @@ graph_directory_error :: proc(graph: ^Package_Graph, path: string) -> platform.F
 
 @(private="package")
 graph_add_finding :: proc(graph: ^Package_Graph, message: diagnostic.Message, snapshot: source.Snapshot, parse_phase := true) {
-	if graph.finding_count >= len(graph.findings) {
+	if graph.finding_count == max(int) || !grow_buffer(&graph.findings, graph.finding_count + 1, graph.allocator) {
 		graph.tool_failure = true
 		return
 	}
@@ -184,7 +225,7 @@ graph_package :: proc(graph: ^Package_Graph, path: string, root := false) -> int
 			return i
 		}
 	}
-	if graph.package_count >= len(graph.packages) {
+	if graph.package_count == max(int) || !grow_buffer(&graph.packages, graph.package_count + 1, graph.allocator) {
 		graph.tool_failure = true
 		return -1
 	}
@@ -203,7 +244,9 @@ graph_add_collection :: proc(graph: ^Package_Graph, name, path, spelling: string
 			return
 		}
 	}
-	if graph.collection_count >= len(graph.collections) {
+	if graph.collection_count == max(int) ||
+	   !grow_buffer(&graph.collections, graph.collection_count + 1, graph.allocator) ||
+	   !grow_buffer(&graph.collection_spellings, graph.collection_count + 1, graph.allocator) {
 		graph.tool_failure = true
 		return
 	}
@@ -332,7 +375,7 @@ graph_resolve_file :: proc(graph: ^Package_Graph, package_index, file_index: int
 			}
 			target := graph_package(graph, resolution.identity)
 			if target < 0 {return}
-			if graph.link_count >= len(graph.links) {graph.tool_failure = true; return}
+			if graph.link_count == max(int) || !grow_buffer(&graph.links, graph.link_count + 1, graph.allocator) {graph.tool_failure = true; return}
 			graph.links[graph.link_count] = Graph_Link{target, file_index, import_index}
 			graph.link_count += 1
 		}
@@ -372,8 +415,7 @@ graph_load :: proc(graph: ^Package_Graph, suffix: string, config: Build_Config) 
 	} else {
 		index := 0
 		for index < graph.package_count && !graph.tool_failure {
-			pkg := &graph.packages[index]
-			found := discover_sources(graph.fs, pkg.path, suffix, files, identities, contents, entries, names, scratch, config, true)
+			found := discover_sources(graph.fs, graph.packages[index].path, suffix, files, identities, contents, entries, names, scratch, config, true)
 			if found.error != .None || found.truncated {
 				graph.tool_failure = true
 				break
@@ -381,12 +423,12 @@ graph_load :: proc(graph: ^Package_Graph, suffix: string, config: Build_Config) 
 			if found.files == 0 {
 				total := found.skipped
 				if total == 0 {
-					pkg.status = .Empty
+					graph.packages[index].status = .Empty
 				} else {
-					pkg.status = .No_Sources
+					graph.packages[index].status = .No_Sources
 					for entry in entries[:total] {
 						if entry.kind == .File && graph_has_suffix(entry.name, suffix) {
-							pkg.status = .No_Target_Sources
+							graph.packages[index].status = .No_Target_Sources
 							break
 						}
 					}
@@ -394,7 +436,7 @@ graph_load :: proc(graph: ^Package_Graph, suffix: string, config: Build_Config) 
 				index += 1
 				continue
 			}
-			pkg.status = .Loaded
+			graph.packages[index].status = .Loaded
 			for file in files[:found.files] {
 				start := 0
 				for j in 0..<len(file.identity) {
@@ -407,7 +449,7 @@ graph_load :: proc(graph: ^Package_Graph, suffix: string, config: Build_Config) 
 			}
 			for i := found.files - 1; i >= 0; i -= 1 {
 				file := files[i]
-				if graph.file_count >= len(graph.files) {
+				if graph.file_count >= int(max(u32)) || !grow_buffer(&graph.files, graph.file_count + 1, graph.allocator) {
 					graph.tool_failure = true
 					break
 				}
@@ -433,10 +475,10 @@ graph_load :: proc(graph: ^Package_Graph, suffix: string, config: Build_Config) 
 					graph.root_imports += len(unit.imports)
 				}
 				if unit.package_name != "" {
-					if pkg.name == "" {
-						pkg.name = unit.package_name
-					} else if pkg.name != unit.package_name {
-						text := graph_text(graph, []string{"Syntax Error: Different package name, expected '", pkg.name, "', got '", unit.package_name, "'"})
+					if graph.packages[index].name == "" {
+						graph.packages[index].name = unit.package_name
+					} else if graph.packages[index].name != unit.package_name {
+						text := graph_text(graph, []string{"Syntax Error: Different package name, expected '", graph.packages[index].name, "', got '", unit.package_name, "'"})
 						graph_add_finding(graph, diagnostic.Message{code = "PKGREF", severity = .Error, primary = unit.package_span, message = text, notes = graph.notes[:]}, unit.snapshot)
 					}
 				}
@@ -477,11 +519,10 @@ graph_load :: proc(graph: ^Package_Graph, suffix: string, config: Build_Config) 
 		for i in 0..<graph.finding_count {
 			finding := &graph.findings[i]
 			if finding.snapshot != file.unit.snapshot || finding.message.code != "PAR002" || finding.message.message != "Syntax Error: Expected a package declaration at the beginning of the file" {continue}
-			if graph.merged_note_count >= len(graph.merged_notes) {graph.tool_failure = true; return}
-			at := graph.merged_note_count
-			graph.merged_notes[at] = graph_text(graph, []string{"\tSuggestion: Add 'package ", name, "' to the top of the file"})
-			graph.merged_note_count += 1
-			finding.message.notes = graph.merged_notes[at:at + 1]
+			notes := graph_note_space(graph, 1)
+			if graph.tool_failure {return}
+			notes[0] = graph_text(graph, []string{"\tSuggestion: Add 'package ", name, "' to the top of the file"})
+			finding.message.notes = notes
 		}
 	}
 }

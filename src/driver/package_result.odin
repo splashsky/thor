@@ -57,24 +57,25 @@ package_sort_findings :: proc(graph: ^Package_Graph) -> bool {
 		if write > 0 && finding.snapshot != nil && graph.findings[write - 1].snapshot == finding.snapshot && graph.findings[write - 1].message.primary.start == finding.message.primary.start && graph.findings[write - 1].eof_point == finding.eof_point {
 			previous := &graph.findings[write - 1].message
 			if len(finding.message.notes) > 0 {
-				start := graph.merged_note_count
+				if len(finding.message.notes) > max(int) - len(previous.notes) {return false}
+				notes := graph_note_space(graph, len(previous.notes) + len(finding.message.notes))
+				if graph.tool_failure {return false}
+				count := 0
 				for note in previous.notes {
-					if graph.merged_note_count == len(graph.merged_notes) {return false}
-					graph.merged_notes[graph.merged_note_count] = note
-					graph.merged_note_count += 1
+					notes[count] = note
+					count += 1
 				}
 				for note in finding.message.notes {
 					duplicate := false
-					for old in graph.merged_notes[start:graph.merged_note_count] {
+					for old in notes[:count] {
 						if old == note {duplicate = true; break}
 					}
 					if !duplicate {
-						if graph.merged_note_count == len(graph.merged_notes) {return false}
-						graph.merged_notes[graph.merged_note_count] = note
-						graph.merged_note_count += 1
+						notes[count] = note
+						count += 1
 					}
 				}
-				previous.notes = graph.merged_notes[start:graph.merged_note_count]
+				previous.notes = notes[:count]
 			}
 			continue
 		}

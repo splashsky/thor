@@ -37,10 +37,10 @@ findings, their message data and snapshots are read-only and live until
 `destroy_package_result`, which releases the opaque owner and zeros the result.
 Neither filesystem contents nor environment are retained by reference.
 Cancellation is between calls. Allocation, capacity, and platform failures
-fail closed rather than becoming source findings. The graph admits at most
-4096 packages, 8192 files, 16384 import links, 256 collections, 2048 findings,
-8192 retained merged-note slots,
-and an 8 MiB string pool. Per-package discovery admits 4096
+fail closed rather than becoming source findings. Graph packages, files, links,
+collections, findings, retained notes and string storage grow using the supplied
+allocator; source file IDs are limited to nonzero 32-bit values. Retained strings
+and notes have stable storage for the result lifetime. Per-package discovery admits 4096
 source files, 16 MiB of file contents, and 8192 directory entries. Results are
 deterministic for identical capabilities, input data, target, flags and metadata.
 
