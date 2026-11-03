@@ -71,6 +71,9 @@ Unnamed composite identity follows the reference's component, field, tag, and
 policy rules, including the structural comparison of unnamed aggregates. Named
 types must be reservable before their bases are resolved so legal pointer
 recursion works, while invalid declaration and inline-type cycles are diagnosed.
+Declaration RHS shape classification is separate from general type resolution:
+explicit `distinct` and direct struct, union, enum, procedure and bit-field
+definitions are nominal; other forms are alias candidates.
 Procedure identity includes its signature and relevant convention and flags.
 The full vocabulary also includes dynamic and enumerated arrays, tuples,
 bit fields, SIMD, SOA, matrices, and polymorphic types. Layout and alignment

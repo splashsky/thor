@@ -70,6 +70,21 @@ artifact allocator; failure leaves the artifact writable. Publication is not
 a source diagnostic or a substitute for declaration-cycle checking. Calls are
 deterministic and cancellation is between calls. Forking preserves reservations.
 
+For a declaration RHS, `retained_decl_type_shape(tree, expression)` returns
+the innermost type-expression node and whether it defines a nominal type. It
+unwraps top-level parentheses, `#type`, and `distinct`; direct struct, union,
+enum, procedure and bit-field type syntax is also nominal. Other syntax is
+classified as an alias candidate, not proven to denote a type. A nested
+`distinct` inside another type is not unwrapped or accepted by this helper.
+`retained_decl_type_allowed(artifact, base)` follows aliases and completed
+named types and rejects `any` and `typeid`; untyped basics and unresolved named
+bases fail closed. These procedures borrow their tree/artifact,
+allocate and retain nothing, return invalid handles as errors, and are
+deterministic with cancellation between calls. Declaration resolution owns
+symbol binding, cycle handling and diagnostics. A named enum literal must bind
+its members to the reserved nominal identity; wrapping a finished anonymous
+enum alone does not provide that binding.
+
 `artifact_record_constant_return` records an artifact-scoped procedure, its
 single integer result type, integer constant, and ordered nonempty-file source
 span. The producer must have established that the whole body consists of the
