@@ -2,6 +2,7 @@ package driver
 
 import "../platform"
 import "../source"
+import "../diagnostic"
 import "core:testing"
 
 @(private="package")
@@ -28,6 +29,8 @@ graph_test_list :: proc(path: string, entries: []platform.Directory_Entry, pool:
 		names = []string{"runtime.odin"}
 	case "/project":
 		names = []string{"bad_linux.odin", "main.odin"}
+	case "/multi":
+		names = []string{"a.odin", "b.odin"}
 	case "/large", "/huge":
 		names = []string{"main.odin"}
 	case "/broken":
@@ -80,6 +83,10 @@ graph_test_read :: proc(path: string, out: []u8) -> (int, platform.File_Error) {
 		text = "package main\nmain :: proc() {}\n"
 	case "/project/bad_linux.odin":
 		text = "package main\nbad :: )\n"
+	case "/multi/a.odin":
+		text = "package main\na :: 1\n"
+	case "/multi/b.odin":
+		text = "package main\nb :: 2\n"
 	case "/broken/main.odin":
 		text = "package main\nimport \"./missing\"\nmain :: proc() {}\n"
 	case "/explicit/main.odin":
@@ -110,6 +117,31 @@ graph_test_read :: proc(path: string, out: []u8) -> (int, platform.File_Error) {
 	if len(text) > len(out) {return 0, .Too_Large}
 	copy(out, text)
 	return len(text), .None
+}
+
+@(test)
+package_graph_can_retain_every_selected_file :: proc(t: ^testing.T) {
+	for retain_all in ([?]bool{false, true}) {
+		graph := graph_create(graph_test_fs(), context.allocator)
+		budget := diagnostic.Budget{limit = 36}
+		graph.budget = &budget
+		graph_prepare(&graph, platform.Environment{graph_test_environment}, "/libs", "/multi", nil)
+		graph_load(&graph, ".odin", Build_Config{"windows", "amd64"}, retain_all)
+		if testing.expect(t, !graph.tool_failure) &&
+		   testing.expect_value(t, graph.package_count, 2) &&
+		   testing.expect_value(t, graph.file_count, 3) {
+			for file, i in graph.files[:graph.file_count] {
+				retained := file.unit.front_parsed != nil
+				testing.expect_value(t, retained, retain_all || i == 0)
+				if retained {
+					nodes := (^Parsed_Unit_Data)(file.unit.front_parsed).file_nodes
+					testing.expect(t, len(nodes) > 0 && nodes[0].kind == .File)
+					testing.expect(t, parsed_unit_matches(file.unit.front_parsed, file.unit.snapshot, file.unit.front_input[:file.unit.front_input_count]))
+				}
+			}
+		}
+		graph_free(&graph)
+	}
 }
 
 @(test)

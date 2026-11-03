@@ -93,7 +93,7 @@ reference's phase, position, and ordering rules.
 The driver loads the graph, then supplies immutable source snapshots, complete
 file syntax trees, ordered packages, and resolved import edges to semantic
 checking. The current graph retains a parsed tree only for the first root file;
-the development checker must request retention for every selected file without
+the development checker requests retention for every selected file without
 changing the production diagnostic path. Syntax node IDs are paired with their
 tree/file and borrowed only for the check; no pointer into driver or syntax
 storage is retained in semantic output. Semantic storage, copied names,

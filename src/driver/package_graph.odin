@@ -485,7 +485,7 @@ graph_directory_finding_prefix :: proc(graph: ^Package_Graph, status: Graph_Pack
 }
 
 @(private="package")
-graph_load :: proc(graph: ^Package_Graph, suffix: string, config: Build_Config) {
+graph_load :: proc(graph: ^Package_Graph, suffix: string, config: Build_Config, retain_all := false) {
 	files := make([]Discovery_File, 16, graph.allocator)
 	identities := make([]u8, 4096, graph.allocator)
 	contents := make([]u8, 65536, graph.allocator)
@@ -564,7 +564,7 @@ graph_load :: proc(graph: ^Package_Graph, suffix: string, config: Build_Config) 
 				item.package_index = index
 				import_context := Import_Context{graph = graph, package_index = index}
 				defer if import_context.entries != nil {delete(import_context.entries, graph.allocator)}
-				item.unit = check_text(file.identity, string(file.bytes), graph.allocator, config, inspect_package = true, file_id = source.File_ID(file_index + 1), keep_parsed = index == 0 && graph.root_files == 0, budget = graph.budget, allow_runtime = index == graph.runtime_index, import_context = &import_context)
+				item.unit = check_text(file.identity, string(file.bytes), graph.allocator, config, inspect_package = true, file_id = source.File_ID(file_index + 1), keep_parsed = retain_all || index == 0 && graph.root_files == 0, budget = graph.budget, allow_runtime = index == graph.runtime_index, import_context = &import_context)
 				unit := &item.unit
 				if unit.tool_failure != "" {graph.tool_failure = true; break}
 				if unit.excluded {
