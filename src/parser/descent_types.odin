@@ -332,7 +332,13 @@ descent_parameters :: proc(state: ^Descent, result_list: bool, subject := "param
 		prefixes := descent_parameter_prefixes(state)
 		names, colon, name_count := 0, 0, 0
 		polymorphic_names := false
-		if named_fields || descent_parameter_names(state) {
+		if !named_fields && prefixes == 0 && state.tokens[state.position].kind == .Colon {
+			named_fields = true
+			descent_error(state, state.position, "Syntax Error: Empty field declaration")
+			names = descent_list(state, .Name_List, state.position, state.position, 0)
+			colon = descent_node(state, .Operator, state.position, state.position + 1)
+			descent_expect_after(state, .Colon, ":", "field list")
+		} else if named_fields || descent_parameter_names(state) {
 			subsequent := named_fields
 			named_fields = true
 			name_start := state.position
