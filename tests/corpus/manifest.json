@@ -663,6 +663,82 @@
       "flags": []
     },
     {
+      "id": "m3exact_rational_precision",
+      "category": "constant_evaluation",
+      "path": "cases/m3exact_rational_precision",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3exact_exponent_limit",
+      "category": "constant_rejection",
+      "path": "cases/m3exact_exponent_limit",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Syntax Error: Invalid integer literal"
+    },
+    {
+      "id": "m3exact_fraction_exponent_limit",
+      "category": "constant_rejection",
+      "path": "cases/m3exact_fraction_exponent_limit",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Syntax Error: Invalid float literal"
+    },
+    {
+      "id": "m3exact_bit_patterns",
+      "category": "constant_evaluation",
+      "path": "cases/m3exact_bit_patterns",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3exact_division_zero_trap",
+      "category": "constant_rejection",
+      "path": "cases/m3exact_division_zero_trap",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-integer-division-by-zero:trap"],
+      "diagnostic_contains": "Division by zero not allowed"
+    },
+    {
+      "id": "m3exact_division_zero_zero",
+      "category": "constant_evaluation",
+      "path": "cases/m3exact_division_zero_zero",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-integer-division-by-zero:zero"]
+    },
+    {
+      "id": "m3exact_division_zero_self",
+      "category": "constant_evaluation",
+      "path": "cases/m3exact_division_zero_self",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-integer-division-by-zero:self"]
+    },
+    {
+      "id": "m3exact_division_zero_all_bits",
+      "category": "constant_evaluation",
+      "path": "cases/m3exact_division_zero_all_bits",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-integer-division-by-zero:all-bits"]
+    },
+    {
+      "id": "m3exact_shift_limit",
+      "category": "constant_rejection",
+      "path": "cases/m3exact_shift_limit",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Shift amount '1025' must be <= 1024"
+    },
+    {
       "id": "m3exact_arithmetic",
       "category": "constant_evaluation",
       "path": "cases/m3exact_arithmetic",

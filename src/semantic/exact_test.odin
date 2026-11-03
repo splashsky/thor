@@ -40,3 +40,35 @@ exact_imaginary_comparison_keeps_invalid_components :: proc(t: ^testing.T) {
 		testing.expect_value(t, equal, true)
 	}
 }
+
+// Reference: m3exact_exponent_limit and m3exact_fraction_exponent_limit.
+@(test)
+exact_decimal_exponent_limits :: proc(t: ^testing.T) {
+	buffer: [128]u8
+	digits := []u8{1}
+	positive := literal.Number{kind = .Decimal, base = 10, digits = digits, exponent_digits = []u8{5, 1, 3}}
+	_, error := exact_number(positive, false, buffer[:], context.allocator)
+	testing.expect_value(t, error, Error.Invalid_Value)
+	negative := literal.Number{kind = .Decimal, base = 10, digits = digits, exponent_negative = true, exponent_digits = []u8{6, 5, 5, 3, 7}}
+	_, error = exact_number(negative, false, buffer[:], context.allocator)
+	testing.expect_value(t, error, Error.Invalid_Value)
+	negative.imaginary = .I
+	value, value_error := exact_number(negative, false, buffer[:], context.allocator)
+	error = value_error
+	testing.expect_value(t, error, Error.None)
+	testing.expect_value(t, value.kind, Exact_Kind.Complex)
+	testing.expect_value(t, value.components[1].kind, Exact_Kind.Invalid)
+}
+
+// Reference: m3exact_bit_patterns.
+@(test)
+exact_bit_pattern_float_widths :: proc(t: ^testing.T) {
+	buffer: [64]u8
+	for digits in ([?][]u8{{3, 12, 0, 0}, {3, 15, 8, 0, 0, 0, 0, 0}, {3, 15, 15, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}}) {
+		number := literal.Number{kind = .Bit_Pattern, base = 16, digits = digits}
+		value, error := exact_number(number, false, buffer[:], context.allocator)
+		testing.expect_value(t, error, Error.None)
+		testing.expect_value(t, value.kind, Exact_Kind.Float)
+		testing.expect_value(t, value.components[0].float, f64(1))
+	}
+}

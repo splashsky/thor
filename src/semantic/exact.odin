@@ -86,9 +86,17 @@ exact_number :: proc(number: literal.Number, has_decimal_point: bool, out: []u8,
 		if error != .None {return {}, error}
 		scalar = {kind = .Integer, text = text}
 	case .Decimal:
+		exponent, exponent_error := decimal_exponent(number.exponent_negative, number.exponent_digits, number.fraction_digits)
+		integer_form := !has_decimal_point && !number.exponent_negative
+		if exponent_error != .None || integer_form && exponent > 512 || !integer_form && (exponent > 65536 || exponent < -65536) {
+			if number.imaginary != .None {
+				return exact_imaginary(number.imaginary, {}), .None
+			}
+			return {}, .Invalid_Value
+		}
 		text, error := const_rational_from_parts(number.digits, number.fraction_digits, number.exponent_negative, number.exponent_digits, false, out, scratch)
 		if error != .None {return {}, error}
-		if !has_decimal_point && !number.exponent_negative {
+		if integer_form {
 			scalar = {kind = .Integer, text = text}
 		} else if text == "0" {
 			scalar = {kind = .Float, float = 0}
