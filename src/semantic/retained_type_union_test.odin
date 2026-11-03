@@ -127,7 +127,6 @@ retained_type_resolves_union_variants :: proc(t: ^testing.T) {
 		{kind = .EOF, span = {1, 16, 16}, origin = 7},
 	}
 
-	@(test)
 	retained_type_resolves_union_nil_tag :: proc(t: ^testing.T) {
 		text := "union #no_nil {u32, ^u8}"
 		snapshot, source_error := source.create_snapshot(1, "input.odin", text, context.allocator)
@@ -188,6 +187,7 @@ retained_type_resolves_union_variants :: proc(t: ^testing.T) {
 		testing.expect(t, equal)
 		testing.expect_value(t, report.node_total, u64(0))
 	}
+	retained_type_resolves_union_nil_tag(t)
 	nodes := [?]syntax.Node{
 		{kind = .File, span = {1, 0, 16}, tokens = {0, 8}},
 		{kind = .Union_Type, parent = 1, span = {1, 0, 16}, tokens = {0, 7}},

@@ -211,7 +211,6 @@ retained_struct_alignment_requires_integer_power_of_two :: proc(t: ^testing.T) {
 		if covered {testing.expect_value(t, value, item.alignment)}
 	}
 
-	@(test)
 	retained_type_resolves_custom_struct_alignment :: proc(t: ^testing.T) {
 		text := "struct #align(4) {a:u32}"
 		snapshot, source_error := source.create_snapshot(1, "input.odin", text, context.allocator)
@@ -278,7 +277,6 @@ retained_struct_alignment_requires_integer_power_of_two :: proc(t: ^testing.T) {
 		testing.expect_value(t, report.node_total, u64(0))
 	}
 
-	@(test)
 	retained_struct_alignment_target_survives_artifact_fork :: proc(t: ^testing.T) {
 		artifact, artifact_error := create_artifact(context.allocator)
 		if !testing.expect_value(t, artifact_error, Error.None) {return}
@@ -301,4 +299,6 @@ retained_struct_alignment_requires_integer_power_of_two :: proc(t: ^testing.T) {
 		_, mixed_error := retained_struct_type(fork, members, alignment = 2, description = alternate)
 		testing.expect_value(t, mixed_error, Error.Invalid_Kind)
 	}
+	retained_type_resolves_custom_struct_alignment(t)
+	retained_struct_alignment_target_survives_artifact_fork(t)
 }
