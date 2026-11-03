@@ -45,14 +45,20 @@ descent_control_body :: proc(state: ^Descent, file_scope, in_procedure: bool, an
 	operator := descent_node(state, .Operator, start, start + 1)
 	descent_advance(state)
 	body_start := state.position
-	if state.tokens[body_start].kind == .Open_Brace {
-		descent_error(state, body_start, "Syntax Error: Expected a normal statement rather than a block statement")
-	}
 	body := descent_statement(state, file_scope, in_procedure)
+	span := state.tokens[body_start].span
+	span.end = span.start
+	if body != 0 {
+		body_node := state.nodes[body - 1]
+		if body_node.end > body_node.start {span.end = state.tokens[body_node.end - 1].span.end}
+		if body_node.kind == .Block_Statement {
+			parts := [?]string{"Syntax Error: Expected a normal statement rather than a block statement"}
+			descent_message(state, span, parts[:])
+		}
+	}
 	if !descent_same_line(state, anchor, body_start) {
-		token := state.tokens[body_start]
 		parts := [?]string{"Syntax Error: The body of a 'do' must be on the same line as ", body_context}
-		descent_message(state, {token.span.file, token.span.start, token.span.start}, parts[:])
+		descent_message(state, span, parts[:])
 	}
 	children := [?]int{operator, body}
 	return descent_node(state, .Do_Body, start, state.position, children[:])

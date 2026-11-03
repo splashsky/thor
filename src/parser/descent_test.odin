@@ -333,3 +333,56 @@ descent_file_retains_control_statements :: proc(t: ^testing.T) {
 	defer syntax.destroy_tree(&tree)
 	testing.expect_value(t, tree_error, syntax.Error.None)
 }
+
+@(test)
+descent_missing_value_reports_operand :: proc(t: ^testing.T) {
+	fixture: Outline_Fixture
+	defer source.destroy_snapshot(&fixture.snapshot)
+	if !make_outline(t, "package p\nx ::\n", &fixture) {return}
+	messages: [8]diagnostic.Message
+	text: [1024]u8
+	nodes: [64]Descent_Node
+	state := Descent{snapshot = fixture.snapshot, tokens = fixture.tokens[:fixture.input.token_count], messages = messages[:], text = text[:], nodes = nodes[:]}
+	_ = descent_file(&state)
+	testing.expect_value(t, state.message_count, 1)
+	testing.expect_value(t, messages[0].message, "Syntax Error: Expected an operand")
+}
+
+@(test)
+descent_do_block_reports_whole_block :: proc(t: ^testing.T) {
+	fixture: Outline_Fixture
+	defer source.destroy_snapshot(&fixture.snapshot)
+	text := "package p\nf :: proc() { if true do { _ = 1 } }\n"
+	if !make_outline(t, text, &fixture) {return}
+	messages: [8]diagnostic.Message
+	message_text: [1024]u8
+	nodes: [128]Descent_Node
+	state := Descent{snapshot = fixture.snapshot, tokens = fixture.tokens[:fixture.input.token_count], messages = messages[:], text = message_text[:], nodes = nodes[:]}
+	_ = descent_file(&state)
+	testing.expect_value(t, state.message_count, 1)
+	testing.expect_value(t, messages[0].message, "Syntax Error: Expected a normal statement rather than a block statement")
+	view, _ := source.view(fixture.snapshot)
+	testing.expect_value(t, view.text[int(messages[0].primary.start):int(messages[0].primary.end)], "{ _ = 1 }")
+}
+
+@(test)
+descent_file_retains_aggregates_and_literals :: proc(t: ^testing.T) {
+	fixture: Outline_Fixture
+	defer source.destroy_snapshot(&fixture.snapshot)
+	text := "package p\nA :: struct { a: int, b: [3]int }\nU :: union { int, string }\nE :: enum { One, Two = 1 }\nf :: proc() { x := A{a = 1, b = {1, 2, 3}}; _ = x }\n"
+	if !make_outline(t, text, &fixture) {return}
+	messages: [8]diagnostic.Message
+	message_text: [2048]u8
+	nodes: [256]Descent_Node
+	state := Descent{snapshot = fixture.snapshot, tokens = fixture.tokens[:fixture.input.token_count], messages = messages[:], text = message_text[:], nodes = nodes[:]}
+	root := descent_file(&state)
+	if !testing.expect(t, root != 0 && !state.capacity_exceeded) {return}
+	testing.expect_value(t, state.message_count, 0)
+	output: [256]syntax.Node
+	stack: [256]Descent_Write_Frame
+	count, ok := descent_write_nodes(&state, root, output[:], stack[:])
+	if !testing.expect(t, ok) {return}
+	tree, tree_error := syntax.create_tree(fixture.snapshot, state.tokens, output[:count], context.allocator)
+	defer syntax.destroy_tree(&tree)
+	testing.expect_value(t, tree_error, syntax.Error.None)
+}

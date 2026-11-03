@@ -29,7 +29,7 @@ descent_expect_after :: proc(state: ^Descent, expected: lexer.Kind, spelling, af
 descent_starts_expression :: proc "contextless" (kind: lexer.Kind) -> bool {
 	if expression_literal(kind) || expression_unary(kind) {return true}
 	#partial switch kind {
-	case .Identifier, .Kw_Context, .Kw_Typeid, .Open_Paren, .Open_Bracket, .Dot, .Pointer,
+	case .Identifier, .Kw_Context, .Kw_Typeid, .Open_Paren, .Open_Bracket, .Open_Brace, .Dot, .Pointer,
 	     .Kw_Proc, .Kw_Struct, .Kw_Union, .Kw_Enum, .Kw_Bit_Set, .Kw_Bit_Field,
 	     .Kw_Map, .Kw_Matrix, .Kw_Distinct:
 		return true
@@ -38,16 +38,19 @@ descent_starts_expression :: proc "contextless" (kind: lexer.Kind) -> bool {
 }
 
 @(private="package", require_results)
-descent_expression_list :: proc(state: ^Descent) -> (int, int) {
+descent_expression_list :: proc(state: ^Descent, required := false) -> (int, int) {
 	start := state.position
 	first, last, count := 0, 0, 0
-	for descent_starts_expression(state.tokens[state.position].kind) && !state.halted && !state.capacity_exceeded {
+	need := required
+	for (need || descent_starts_expression(state.tokens[state.position].kind)) && !state.halted && !state.capacity_exceeded {
+		item_start := state.position
 		node := descent_expression(state, 1)
-		if node == 0 {break}
+		if node == 0 {node = descent_node(state, .Invalid, item_start, state.position)}
 		descent_append(state, &first, &last, node)
 		count += 1
 		if state.tokens[state.position].kind != .Comma {break}
 		descent_advance(state)
+		need = true
 	}
 	if count == 0 {return 0, 0}
 	return descent_list(state, .Expression_List, start, state.position, first), count
@@ -120,7 +123,7 @@ descent_simple_statement :: proc(state: ^Descent, file_scope: bool) -> int {
 			initializer = descent_node(state, .Operator, state.position, state.position + 1)
 			descent_advance(state)
 			value_start = state.position
-			values, value_count = descent_expression_list(state)
+			values, value_count = descent_expression_list(state, true)
 			if value_count > left_count {
 				descent_error(state, state.position, "Syntax Error: Too many values on the right hand side of the declaration")
 			} else if value_count < left_count && initializer_kind == .Colon {
@@ -153,9 +156,13 @@ descent_simple_statement :: proc(state: ^Descent, file_scope: bool) -> int {
 		return descent_node(state, .Local_Declaration, start, state.position, children[:])
 	}
 	if descent_assignment(kind) {
+		if file_scope {
+			descent_error(state, state.position, "Syntax Error: You cannot use a simple statement in the file scope")
+			return descent_node(state, .Invalid, start, state.position)
+		}
 		operator := descent_node(state, .Operator, state.position, state.position + 1)
 		descent_advance(state)
-		right, _ := descent_expression_list(state)
+		right, _ := descent_expression_list(state, true)
 		children := [?]int{left, operator, right}
 		return descent_node(state, .Assignment_Statement, start, state.position, children[:])
 	}
@@ -298,6 +305,12 @@ descent_file :: proc(state: ^Descent) -> int {
 			if state.position == before && state.tokens[state.position].kind != .EOF && !descent_recovery_starter(state.tokens[state.position].kind) {
 				descent_advance(state)
 			}
+		}
+	}
+	for child := first; child != 0; child = state.nodes[child - 1].next {
+		node := state.nodes[child - 1]
+		if node.kind == .Expression_Statement {
+			descent_error(state, node.start, "Syntax Error: Only declarations are allowed at file scope, got expression statement")
 		}
 	}
 	return descent_list(state, .File, 0, len(state.tokens), first)

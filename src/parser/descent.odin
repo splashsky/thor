@@ -306,6 +306,9 @@ descent_postfix :: proc(state: ^Descent, initial: int) -> int {
 			left = descent_call(state, left)
 		case .Open_Bracket:
 			left = descent_subscript(state, left)
+		case .Open_Brace:
+			if state.expression_level < 0 || !descent_literal_type(state, left) {return left}
+			left = descent_composite(state, left)
 		case .Dot, .Arrow:
 			operator := descent_node(state, .Operator, state.position, state.position + 1)
 			descent_advance(state)
@@ -396,6 +399,10 @@ descent_operand :: proc(state: ^Descent) -> int {
 		return descent_postfix(state, leaf)
 	}
 	if kind == .Kw_Proc {return descent_postfix(state, descent_procedure(state))}
+	if kind == .Open_Brace {return descent_postfix(state, descent_composite(state, 0))}
+	if kind == .Kw_Struct || kind == .Kw_Union || kind == .Kw_Enum || kind == .Kw_Bit_Field {
+		return descent_postfix(state, descent_aggregate(state))
+	}
 	if kind == .Pointer || kind == .Open_Bracket || kind == .Kw_Map || kind == .Kw_Matrix || kind == .Kw_Bit_Set || kind == .Kw_Distinct {
 		return descent_postfix(state, descent_type_constructor(state))
 	}
