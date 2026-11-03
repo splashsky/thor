@@ -531,4 +531,5 @@ procedure-expression boundary. Bare returns handle void and named-result
 signatures, or diagnose an unnamed result count; a single scalar result is
 assigned to its declared type. Returns in a defer are rejected before their
 operands are evaluated. Body termination, multi-result unpacking, and traversal
-through blocks containing returns remain separate obligations.
+through nested blocks containing returns remain separate obligations. A direct
+procedure-body block can check a final return followed only by empty statements.

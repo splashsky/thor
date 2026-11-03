@@ -2859,8 +2859,10 @@ an unnamed result list reports its expected count. One scalar return expression
 is checked against a single result through the assignment checker, or reports
 that no values are expected for a void signature. Calls, optional values,
 multiple expressions and other result arities report uncovered. Return dispatch
-does not establish control-flow termination or missing-return behavior, so block
-traversal continues to reject return statements.
+does not establish control-flow termination or missing-return behavior. Block
+traversal checks a return only when it is the last nonempty statement of the
+direct procedure body; nested returns and any later nonempty statements remain
+uncovered until termination and unreachable-statement checking are modeled.
 
 Malformed tree roles return `Invalid_Value`. Scope and expression allocations
 use the artifact, checker and supplied scratch allocators; an error can leave
