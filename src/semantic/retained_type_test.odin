@@ -84,6 +84,43 @@ retained_type_resolves_recursive_names_through_wrappers :: proc(t: ^testing.T) {
 	multi_equal, multi_equal_error := types_equal(artifact, multi_actual, multi_expected)
 	testing.expect_value(t, multi_equal_error, Error.None)
 	testing.expect(t, multi_equal)
+	dynamic_snapshot, dynamic_source_error := source.create_snapshot(3, "dynamic.odin", "[dynamic]T", context.allocator)
+	if !testing.expect_value(t, dynamic_source_error, source.Error.None) {return}
+	defer source.destroy_snapshot(&dynamic_snapshot)
+	dynamic_tokens := [?]syntax.Token{
+		{kind = .Open_Bracket, span = {3, 0, 1}, origin = 0},
+		{kind = .Kw_Dynamic, span = {3, 1, 8}, origin = 1},
+		{kind = .Close_Bracket, span = {3, 8, 9}, origin = 2},
+		{kind = .Identifier, span = {3, 9, 10}, origin = 3},
+		{kind = .EOF, span = {3, 10, 10}, origin = 4},
+	}
+	dynamic_nodes := [?]syntax.Node{
+		{kind = .File, span = {3, 0, 10}, tokens = {0, 5}},
+		{kind = .Dynamic_Array_Type, parent = 1, span = {3, 0, 10}, tokens = {0, 4}},
+		{kind = .Type_Parameters, parent = 2, span = {3, 0, 9}, tokens = {0, 3}},
+		{kind = .Operator, parent = 3, span = {3, 1, 8}, tokens = {1, 2}},
+		{kind = .Identifier_Expression, parent = 2, span = {3, 9, 10}, tokens = {3, 4}},
+	}
+	dynamic_tree, dynamic_tree_error := syntax.create_tree(dynamic_snapshot, dynamic_tokens[:], dynamic_nodes[:], context.allocator)
+	if !testing.expect_value(t, dynamic_tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&dynamic_tree)
+	dynamic_input := input
+	dynamic_input.snapshot = dynamic_snapshot
+	dynamic_input.tree = dynamic_tree
+	dynamic_input.scope, _ = artifact_scope(artifact, pkg, .File)
+	dynamic_actual, dynamic_error := retained_resolve_type(dynamic_input, &report)
+	testing.expect_value(t, dynamic_error, Error.None)
+	dynamic_expected, _ := retained_dynamic_array(artifact, named)
+	dynamic_equal, dynamic_equal_error := types_equal(artifact, dynamic_actual, dynamic_expected)
+	testing.expect_value(t, dynamic_equal_error, Error.None)
+	testing.expect(t, dynamic_equal)
+	dynamic_slice, _ := artifact_slice(artifact, named)
+	unequal, _ := types_equal(artifact, dynamic_actual, dynamic_slice)
+	testing.expect(t, !unequal)
+	size, alignment, extent_error := type_extent(artifact, dynamic_actual, target.windows_amd64())
+	testing.expect_value(t, extent_error, Error.None)
+	testing.expect_value(t, size, u64(40))
+	testing.expect_value(t, alignment, u64(8))
 	_, _ = artifact_symbol(artifact, "T", file, .Variable, 0, false, {1, 3, 4})
 	_, shadowed_error := retained_resolve_type(input, &report)
 	testing.expect_value(t, shadowed_error, Error.Uncovered_Construct)

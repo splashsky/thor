@@ -1376,8 +1376,8 @@ MAX_LAYOUT_DEPTH :: 64
 
 // Size and align in bytes of a type from artifact content and the
 // explicit target description. Aliases and distinct
-// bindings resolve transparently; slices, maps, and procedures have
-// lowering-owned representations and fail here.
+// bindings resolve transparently; composite representations use the
+// explicit target metrics.
 @(require_results)
 type_extent :: proc "contextless" (artifact: Artifact, id: Type_ID, description: target.Description) -> (size: u64, align: u64, error: Error) {
 	data, data_error := artifact_data(artifact)
@@ -1605,7 +1605,8 @@ extent_rec :: proc "contextless" (data: ^Artifact_Data, id: Type_ID, description
 	switch info.kind {
 	case .Basic:
 		return primitive_extent(info, description)
-	case .Boolean, .Integer, .Float, .Pointer, .Multi_Pointer, .Raw_Pointer:
+	case .Boolean, .Integer, .Float, .Pointer, .Multi_Pointer, .Raw_Pointer,
+	     .String, .Any, .CString, .Typeid:
 		return primitive_extent(info, description)
 	case .Alias, .Distinct:
 		return extent_rec(data, info.elem_a, description, depth)
@@ -1626,6 +1627,18 @@ extent_rec :: proc "contextless" (data: ^Artifact_Data, id: Type_ID, description
 			return 0, 0, .Overflow
 		}
 		return info.count * elem_size, elem_align, .None
+	case .Slice, .Dynamic_Array:
+		integer_size := u64(description.layout.int_size)
+		pointer_size := u64(description.layout.pointer_size)
+		if integer_size == 0 || pointer_size == 0 {return 0, 0, .Invalid_Kind}
+		if info.kind == .Slice {return 2 * integer_size, integer_size, .None}
+		return 3 * integer_size + 2 * pointer_size, integer_size, .None
+	case .Map:
+		pointer_size := u64(description.layout.pointer_size)
+		if pointer_size == 0 {return 0, 0, .Invalid_Kind}
+		return 4 * pointer_size, pointer_size, .None
+	case .Proc:
+		return primitive_extent(Type_Info{kind = .Raw_Pointer}, description)
 	case .Matrix:
 		if depth >= MAX_LAYOUT_DEPTH {
 			return 0, 0, .Invalid_Type
@@ -1683,7 +1696,7 @@ extent_rec :: proc "contextless" (data: ^Artifact_Data, id: Type_ID, description
 			return 0, 0, size_error
 		}
 		return size, payload_align, .None
-	case .Void, .Slice, .Map, .String, .Proc, .Any, .CString, .Typeid, .Invalid:
+	case .Void, .Invalid:
 		return 0, 0, .Invalid_Kind
 	}
 	return 0, 0, .Invalid_Kind
@@ -1725,10 +1738,14 @@ primitive_extent :: proc "contextless" (info: Type_Info, description: target.Des
 		}
 	case .Pointer, .Multi_Pointer, .Raw_Pointer:
 		basic = .Rawptr
+	case .String: basic = .String
+	case .Any: basic = .Any
+	case .CString: basic = .CString
+	case .Typeid: basic = .Typeid
 	// Matrices are composites, never primitives.
 	case .Matrix:
 		return 0, 0, .Invalid_Kind
-	case .Void, .Alias, .Distinct, .Poly, .Slice, .Array, .Map, .Struct, .Union, .Enum, .Bit_Set, .String, .Proc, .Any, .CString, .Typeid, .Invalid:
+	case .Void, .Alias, .Distinct, .Poly, .Slice, .Dynamic_Array, .Array, .Map, .Struct, .Union, .Enum, .Bit_Set, .Proc, .Invalid:
 		return 0, 0, .Invalid_Kind
 	}
 	extent := target.basic_layout(description, basic)

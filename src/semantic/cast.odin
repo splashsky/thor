@@ -120,7 +120,7 @@ check_cast :: proc(artifact: Artifact, goal: Type_ID, value: Operand, spelling: 
 		}
 	}
 	switch info.kind {
-	case .Basic:
+	case .Basic, .Dynamic_Array:
 		return {}, state.diagnostics, .Invalid_Kind
 	case .Integer:
 		return cast_to_integer(artifact, goal, info.signed, info.bits, side, target_name, shown, Cast_Note_Rule{mode = .Integer, signed = info.signed, bits = info.bits}, span, description, scratch, &state)
@@ -189,7 +189,7 @@ cast_distinct :: proc(artifact: Artifact, goal, canonical: Type_ID, side: Side, 
 		return {}, state.diagnostics, base_error
 	}
 	switch base_info.kind {
-	case .Basic:
+	case .Basic, .Dynamic_Array:
 		return {}, state.diagnostics, .Invalid_Kind
 	case .Integer:
 		return cast_to_integer(artifact, goal, base_info.signed, base_info.bits, side, target_name, shown, Cast_Note_Rule{mode = .Integer, signed = base_info.signed, bits = base_info.bits}, span, description, scratch, state)
@@ -746,8 +746,8 @@ append_cast_uintptr_guidance :: proc(state: ^name_check_state, to_pointer: bool,
 }
 
 // Transmute size in bytes: aggregate layout where it exists, target basic
-// extents for strings, `any`, cstrings, and typeids, and pointer-based
-// headers for slices and maps. Procedures have no agreed size here and fail.
+// extents for strings, `any`, cstrings, typeids, slices, and maps.
+// Procedures fail here.
 @(private="package", require_results)
 transmute_size :: proc(artifact: Artifact, id: Type_ID, description: target.Description) -> (u64, Error) {
 	canonical, canonical_error := type_identity(artifact, id)
@@ -767,13 +767,10 @@ transmute_size :: proc(artifact: Artifact, id: Type_ID, description: target.Desc
 		size := target.basic_layout(description, basic).size
 		if size == 0 {return 0, .Invalid_Type}
 		return u64(size), .None
-	case .Slice:
-		pointer_size := u64(target.basic_layout(description, .Rawptr).size)
-		if pointer_size == 0 {
-			return 0, .Invalid_Type
-		}
-		return 2 * pointer_size, .None
-	case .Map, .CString, .Typeid, .Raw_Pointer:
+	case .Slice, .Map:
+		size, _, extent_error := type_extent(artifact, canonical, description)
+		return size, extent_error
+	case .CString, .Typeid, .Raw_Pointer:
 		basic := target.Basic_Kind.Rawptr
 		if info.kind == .CString {basic = .CString}
 		if info.kind == .Typeid {basic = .Typeid}
@@ -782,7 +779,7 @@ transmute_size :: proc(artifact: Artifact, id: Type_ID, description: target.Desc
 			return 0, .Invalid_Type
 		}
 		return u64(size), .None
-	case .Proc, .Void, .Invalid:
+	case .Dynamic_Array, .Proc, .Void, .Invalid:
 		return 0, .Invalid_Kind
 	case .Boolean, .Integer, .Float, .Alias, .Distinct, .Poly, .Pointer, .Multi_Pointer, .Array, .Matrix, .Struct, .Union, .Enum, .Bit_Set:
 		size, _, extent_error := type_extent(artifact, canonical, description)
@@ -807,7 +804,7 @@ target_spelling :: proc(artifact: Artifact, goal: Type_ID, description: target.D
 		return "the operand type"
 	}
 	switch info.kind {
-	case .Basic:
+	case .Basic, .Dynamic_Array:
 		return "the operand type"
 	case .Integer:
 		if info.bits == UINTPTR_BITS {

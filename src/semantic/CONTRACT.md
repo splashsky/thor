@@ -275,6 +275,12 @@ duplicate fields remain uncovered. Field names and symbols are artifact-owned.
 Legacy publication rejects retained structs before older consumers interpret
 their identity.
 
+The retained type resolver constructs dynamic arrays with an element type.
+Their identity is structural in that element and distinct from slice identity.
+Legacy publication rejects retained dynamic arrays. Composite layout uses
+the supplied target's integer and pointer sizes for slices, dynamic arrays,
+and maps; scalar and procedure extents use the target's basic layout table.
+
 `Retained_Check_Input` supplies the checker, scope, tree and node, its matching
 snapshot, an explicit target description, literal readers, and scratch
 allocator. `options` borrows the caller's option strings and slices for the
@@ -573,9 +579,8 @@ target before checking. Queries borrow the artifact and description for the
 call, retain nothing, and report missing extents or overflow as `Error`;
 `type_extent`, `field_offset`, and `union_tag` allocate nothing. Results are
 deterministic and cancellation is between calls. `check_transmute` takes the
-same description instead of a separate primitive table;
-slices, maps, and procedures have lowering-owned representations and
-fail layout here. `struct_field_location` resolves one named field to
+same description instead of a separate primitive table.
+`struct_field_location` resolves one named field to
 its cumulative byte offset following `using` promotion, flagging
 resolutions that cross a pointer instead of offsetting. Construction errors carry no span; drivers attach
 expression sites when rendering diagnostics. Struct composite

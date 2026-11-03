@@ -40,6 +40,7 @@ retained_resolve_type :: proc(input: Retained_Check_Input, report: ^Uncovered_Re
 			case .Pointer_Type: result, error = artifact_pointer(data.artifact, result)
 			case .Multi_Pointer_Type: result, error = artifact_multi_pointer(data.artifact, result)
 			case .Slice_Type: result, error = artifact_slice(data.artifact, result)
+			case .Dynamic_Array_Type: result, error = retained_dynamic_array(data.artifact, result)
 			case .Struct_Type:
 				field_error := retained_struct_add_field(input, frame.value, frame.members, result, report)
 				if field_error != .None {return 0, field_error}
@@ -99,7 +100,7 @@ retained_resolve_type :: proc(input: Retained_Check_Input, report: ^Uncovered_Re
 			next, next_error := syntax.next_sibling(input.tree, child)
 			if next_error != .None || next != 0 {return 0, .Invalid_Value}
 			current = child
-		case .Pointer_Type, .Multi_Pointer_Type, .Slice_Type:
+		case .Pointer_Type, .Multi_Pointer_Type, .Slice_Type, .Dynamic_Array_Type:
 			first, first_error := syntax.first_child(input.tree, current)
 			if first_error != .None || first == 0 {return 0, .Invalid_Value}
 			prefix, prefix_error := syntax.node(input.tree, first)
@@ -111,7 +112,7 @@ retained_resolve_type :: proc(input: Retained_Check_Input, report: ^Uncovered_Re
 			if node.kind != .Pointer_Type {
 				marker, marker_error := syntax.first_child(input.tree, first)
 				if marker_error != .None {return 0, .Invalid_Value}
-				if node.kind == .Slice_Type && marker != 0 || node.kind == .Multi_Pointer_Type && marker == 0 {
+				if node.kind == .Slice_Type && marker != 0 || node.kind != .Slice_Type && marker == 0 {
 					return 0, .Invalid_Value
 				}
 				if marker != 0 {

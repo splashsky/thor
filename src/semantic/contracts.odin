@@ -113,6 +113,7 @@ Type_Kind :: enum {
 	Proc,
 	Poly,
 	Basic,
+	Dynamic_Array,
 }
 
 // Validated layout policy for one struct or union. Plain is default;

@@ -128,6 +128,8 @@ collect_poly_refs :: proc(artifact: Artifact, id: Type_ID, depth: int, refs: ^[d
 	}
 	info := data.types[int(id) - 1]
 	switch info.kind {
+	case .Dynamic_Array:
+		return .Invalid_Kind
 	case .Basic:
 		return .None
 	case .Poly:
@@ -173,6 +175,8 @@ substitute_poly :: proc(artifact: Artifact, id: Type_ID, vars, types: []Type_ID,
 	}
 	info := data.types[int(id) - 1]
 	switch info.kind {
+	case .Dynamic_Array:
+		return 0, .Invalid_Kind
 	case .Basic:
 		return id, .None
 	case .Poly:
@@ -287,7 +291,7 @@ match_poly_spec :: proc(artifact: Artifact, spec: Type_ID, spelling: string, sid
 		return false, arg_error
 	}
 	switch spec_info.kind {
-	case .Basic:
+	case .Basic, .Dynamic_Array:
 		return false, .Invalid_Kind
 	case .Array:
 		if arg_info.kind != .Array {
@@ -381,6 +385,8 @@ pattern_has_poly_var :: proc(artifact: Artifact, id: Type_ID, depth: int) -> boo
 		return true
 	}
 	switch info.kind {
+	case .Dynamic_Array:
+		return true
 	case .Basic:
 		return false
 	case .Poly:
@@ -434,7 +440,7 @@ infer_poly_pattern :: proc(artifact: Artifact, pattern: Type_ID, side: Side, var
 		return false, arg_error
 	}
 	switch pattern_info.kind {
-	case .Basic:
+	case .Basic, .Dynamic_Array:
 		return false, .Invalid_Kind
 	case .Array:
 		if arg_info.kind != .Array {

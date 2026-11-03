@@ -1,6 +1,23 @@
 {
   "cases": [
     {
+      "id": "m3_map_transmute_size",
+      "category": "type_acceptance",
+      "path": "cases/m3_map_transmute_size",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3_map_transmute_small_reject",
+      "category": "type_rejection",
+      "path": "cases/m3_map_transmute_small_reject",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Cannot transmute 'values' to 'uintptr', 32 vs 8 bytes"
+    },
+    {
       "id": "m3_retained_struct_identity",
       "category": "type_acceptance",
       "path": "cases/m3_retained_struct_identity",
