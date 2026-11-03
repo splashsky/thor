@@ -321,6 +321,20 @@ report state and allow cancellation between calls. Handler implementations
 may allocate through the supplied checker and scratch allocators and report
 failures as `Error`; an uncovered event is a tool failure, not a language error.
 
+`Retained_Diagnostic_Sink` is caller-owned storage for an ordered sequence of
+structured findings. Its message, label, note, and byte buffers are writable,
+nonoverlapping, and remain live and immutable while findings are consumed.
+The caller initializes all counters to zero and provides exclusive access during
+checking. The package-private `retained_record_diagnostic` validates one finding
+whose input storage must not overlap those buffers and copies its strings,
+labels, and notes into them; the recorded
+messages borrow only sink storage, never the input. Invalid sink state or an
+invalid finding returns `Invalid_Value`. Insufficient capacity returns
+`Exhausted` without changing the sink or its buffers. The call allocates
+nothing, performs no I/O, is deterministic, and permits cancellation between
+calls. This is diagnostic collection, not source-error recovery or proof of
+successful checking; ordering and publication belong to the driver.
+
 Types build structural identity over fresh IDs with no interning.
 `type_identity` resolves transparent aliases to canonical IDs while
 `types_equal` compares canonical structure, so identical composites match
