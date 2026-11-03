@@ -1,6 +1,32 @@
 {
   "cases": [
     {
+      "id": "m3builtin_swizzle_simd_limit",
+      "category": "type_rejection",
+      "path": "cases/m3builtin_swizzle_simd_limit",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "'swizzle' constructs a #simd vector beyond the maximum element count of 64, got 128"
+    },
+    {
+      "id": "m3builtin_swizzle_simd",
+      "category": "type_acceptance",
+      "path": "cases/m3builtin_swizzle_simd",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3builtin_swizzle_simd_power",
+      "category": "type_rejection",
+      "path": "cases/m3builtin_swizzle_simd_power",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "'swizzle' with a #simd vector must have a power of two arguments, got 3"
+    },
+    {
       "id": "m3_retained_range_bit_set",
       "category": "type_acceptance",
       "path": "cases/m3_retained_range_bit_set",

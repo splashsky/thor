@@ -958,8 +958,11 @@ and insufficient index counts. A result with the original element count
 preserves the input array type; an applicable contextual array type takes
 precedence, otherwise a new array type is owned by the artifact. Variable
 arrays produce swizzle-variable operands and other values produce swizzle-value
-operands. SIMD, unrepresented array/operand forms and other diagnostics fail
-closed. Inputs and failure behavior follow the builtin dispatch contract.
+operands. SIMD swizzles return a newly constructed SIMD value and require a
+power-of-two result length within the retained SIMD type limit; invalid
+lengths report the corresponding diagnostics after checking all indices.
+Unrepresented array/operand forms and other diagnostics fail closed. Inputs
+and failure behavior follow the builtin dispatch contract.
 The retained `offset_of` handler accepts a struct type and field name or a
 value selector on a struct or single pointer to one. It resolves direct and
 promoted non-pointer fields with the selected target layout and produces a

@@ -33,7 +33,7 @@ retained_builtin_swizzle :: proc(input: Retained_Check_Input, id: Builtin_ID, re
 	if underlying_error != .None {return {}, underlying_error}
 	info, info_error := type_info(data.artifact, underlying)
 	if info_error != .None {return {}, info_error}
-	if info.kind != .Array {return {}, retained_uncovered_builtin(input, id, report)}
+	if info.kind != .Array && info.kind != .SIMD {return {}, retained_uncovered_builtin(input, id, report)}
 
 	arg, sibling_error := syntax.next_sibling(input.tree, first)
 	if sibling_error != .None {return {}, .Invalid_Value}
@@ -81,6 +81,25 @@ retained_builtin_swizzle :: proc(input: Retained_Check_Input, id: Builtin_ID, re
 		message := "Not enough 'swizzle' indices, 0 < 2"
 		if count == 2 {message = "Not enough 'swizzle' indices, 1 < 2"}
 		return retained_builtin_swizzle_finding(input, id, report, node, node.span, message)
+	}
+	if info.kind == .SIMD {
+		length := u64(count - 1)
+		prefix := ""
+		if length & (length - 1) != 0 {
+			prefix = "'swizzle' with a #simd vector must have a power of two arguments, got "
+		} else {
+			type, type_error := retained_simd_type(data.artifact, info.elem_a, length)
+			if type_error == .None {
+				return Retained_Operand{mode = .Value, type = type, provenance = {input.node, node.span}}, .None
+			}
+			if type_error == .Invalid_Kind {return {}, retained_uncovered_builtin(input, id, report)}
+			if type_error != .Invalid_Value {return {}, type_error}
+			prefix = "'swizzle' constructs a #simd vector beyond the maximum element count of 64, got "
+		}
+		buffer: [192]u8
+		at := copy(buffer[:], prefix)
+		at += copy(buffer[at:], render_u64(length, digits[:]))
+		return retained_builtin_swizzle_finding(input, id, report, node, node.span, string(buffer[:at]))
 	}
 	result_type: Type_ID
 	if input.expected_type != 0 {

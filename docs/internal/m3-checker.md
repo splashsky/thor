@@ -311,8 +311,9 @@ queried type and use the selected target. Mixed typed domains, conversion
 diagnostics and runtime strings remain uncovered.
 `clamp` reuses covered ordered-value checking, with its own fixed arity and
 constant selection order, including reversed bounds.
-`swizzle` covers fixed arrays, constant integer indices, result type hints and
-array swizzle addressing modes; SIMD and other operand domains remain uncovered.
+`swizzle` covers fixed arrays and SIMD vectors with constant integer indices,
+array result hints, addressing modes, and SIMD result-length diagnostics.
+Other operand domains remain uncovered.
 `offset_of` covers direct and non-pointer-promoted struct fields for its
 type-and-field and value-selector forms; missing/indirect field diagnostics
 and other operand domains remain uncovered.
