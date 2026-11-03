@@ -68,7 +68,7 @@ retained_union_has_nil :: proc "contextless" (data: ^Artifact_Data, id: Type_ID)
 			       info.basic.typed == .CString || info.basic.typed == .CString16 ||
 			       info.basic.typed == .Typeid, .None
 		case .Raw_Pointer, .Any, .CString, .Typeid, .Enum, .Bit_Set,
-		     .Slice, .Proc, .Pointer, .Multi_Pointer, .Dynamic_Array, .Map:
+		     .Slice, .Proc, .Pointer, .Multi_Pointer, .SOA_Pointer, .Dynamic_Array, .Map:
 			return true, .None
 		case .Union:
 			policy := Nil_Policy.Tagged

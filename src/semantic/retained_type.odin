@@ -99,7 +99,14 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 							uncovered.node = frame.node
 							return 0, retained_uncovered_node(uncovered, report)
 						}
-					} else if !info.retained_soa {
+					} else if info.kind == .Pointer {
+						result, error = retained_soa_pointer(data.artifact, info.elem_a)
+						if error == .Invalid_Kind || error == .Invalid_Type {
+							uncovered := input
+							uncovered.node = frame.node
+							return 0, retained_uncovered_node(uncovered, report)
+						}
+					} else if info.kind != .SOA_Pointer && !info.retained_soa {
 						uncovered := input
 						uncovered.node = frame.node
 						return 0, retained_uncovered_node(uncovered, report)

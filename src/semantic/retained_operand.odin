@@ -293,7 +293,7 @@ retained_nilable :: proc(artifact: Artifact, type: Type_ID) -> (bool, Error) {
 		case .Rawptr, .Any, .CString, .CString16, .Typeid: return true, .None
 		case: return false, .None
 		}
-	case .Pointer, .Multi_Pointer, .Slice, .Map, .Proc, .Enum, .Bit_Set, .Raw_Pointer, .Any, .CString, .Typeid:
+	case .Pointer, .Multi_Pointer, .SOA_Pointer, .Slice, .Map, .Proc, .Enum, .Bit_Set, .Raw_Pointer, .Any, .CString, .Typeid:
 		return true, .None
 	case .Boolean, .Integer, .Float, .String, .Array, .Matrix:
 		return false, .None

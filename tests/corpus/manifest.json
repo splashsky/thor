@@ -1,6 +1,14 @@
 {
   "cases": [
     {
+      "id": "m3_retained_soa_pointer",
+      "category": "type_acceptance",
+      "path": "cases/m3_retained_soa_pointer",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3_retained_dynamic_soa",
       "category": "type_acceptance",
       "path": "cases/m3_retained_dynamic_soa",

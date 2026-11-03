@@ -766,8 +766,16 @@ description. Identity compares the SOA form, count, source element identity,
 and generated field identities; slice and dynamic forms are nilable and fixed forms are not.
 The resolver accepts the corresponding fixed, slice and dynamic syntax, including
 repeated `#soa`. Dynamic syntax requires an already resolved `Allocator` in the
-explicitly selected runtime scope; otherwise it is uncovered. SOA pointers require
-additional representation. `retained_lookup_field` and `using` return
+explicitly selected runtime scope; otherwise it is uncovered.
+`retained_soa_pointer` constructs `Type_Kind.SOA_Pointer` for a named or
+unnamed SOA record, retaining the original element identity. It borrows the
+artifact exclusively, allocates with its allocator, and rejects other elements.
+SOA pointer identity compares that element, not an ordinary pointer's element.
+Its extent is two target machine integers, aligned to one target machine integer;
+it is nilable. The resolver accepts `#soa^` and repeated directives on such
+pointers. Dereference, field selection and other pointer operations remain
+uncovered; legacy publication and consumers reject the new kind.
+`retained_lookup_field` and `using` return
 `Invalid_Kind` for SOA records. Calls are deterministic and cancellation is
 between calls; retained SOA records cannot be published to legacy consumers.
 

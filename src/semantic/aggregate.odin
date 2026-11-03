@@ -1650,11 +1650,11 @@ extent_rec :: proc "contextless" (data: ^Artifact_Data, id: Type_ID, description
 		alignment := u64(1)
 		for alignment < size && alignment < limit {alignment *= 2}
 		return size, min(alignment, limit), .None
-	case .Slice, .Dynamic_Array:
+	case .Slice, .Dynamic_Array, .SOA_Pointer:
 		integer_size := u64(description.layout.int_size)
 		pointer_size := u64(description.layout.pointer_size)
 		if integer_size == 0 || pointer_size == 0 {return 0, 0, .Invalid_Kind}
-		if info.kind == .Slice {return 2 * integer_size, integer_size, .None}
+		if info.kind == .Slice || info.kind == .SOA_Pointer {return 2 * integer_size, integer_size, .None}
 		return 3 * integer_size + 2 * pointer_size, integer_size, .None
 	case .Map:
 		pointer_size := u64(description.layout.pointer_size)
@@ -1791,7 +1791,7 @@ primitive_extent :: proc "contextless" (info: Type_Info, description: target.Des
 	// Matrices are composites, never primitives.
 	case .Matrix:
 		return 0, 0, .Invalid_Kind
-	case .Void, .Alias, .Distinct, .Poly, .Slice, .Dynamic_Array, .Array, .SIMD, .Tuple, .Map, .Struct, .Union, .Enum, .Bit_Set, .Bit_Field, .Proc, .Invalid:
+	case .Void, .Alias, .Distinct, .Poly, .Slice, .Dynamic_Array, .SOA_Pointer, .Array, .SIMD, .Tuple, .Map, .Struct, .Union, .Enum, .Bit_Set, .Bit_Field, .Proc, .Invalid:
 		return 0, 0, .Invalid_Kind
 	}
 	extent := target.basic_layout(description, basic)

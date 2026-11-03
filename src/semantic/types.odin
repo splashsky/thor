@@ -417,7 +417,7 @@ shape_equal :: proc "contextless" (data: ^Artifact_Data, a, b: Type_ID) -> bool 
 		return a_info.bits == b_info.bits && a_info.signed == b_info.signed
 	case .Float:
 		return a_info.bits == b_info.bits
-	case .Pointer, .Multi_Pointer, .Slice, .Dynamic_Array:
+	case .Pointer, .Multi_Pointer, .SOA_Pointer, .Slice, .Dynamic_Array:
 		return shape_equal(data, a_info.elem_a, b_info.elem_a)
 	case .Array, .SIMD:
 		return a_info.count == b_info.count && shape_equal(data, a_info.elem_a, b_info.elem_a)
@@ -547,7 +547,7 @@ equal_infos :: proc "contextless" (data: ^Artifact_Data, a_id, b_id: Type_ID, a,
 		return false
 	case .Alias:
 		return a.elem_a == b.elem_a
-	case .Pointer, .Multi_Pointer, .Slice, .Dynamic_Array:
+	case .Pointer, .Multi_Pointer, .SOA_Pointer, .Slice, .Dynamic_Array:
 		return operands_equal(data, a.elem_a, b.elem_a)
 	case .Array, .SIMD:
 		return a.count == b.count && operands_equal(data, a.elem_a, b.elem_a)
@@ -631,7 +631,7 @@ validate_types :: proc "contextless" (data: ^Artifact_Data) -> Error {
 			}
 		}
 		switch info.kind {
-		case .Basic, .Dynamic_Array, .Bit_Field, .SIMD, .Tuple:
+		case .Basic, .Dynamic_Array, .SOA_Pointer, .Bit_Field, .SIMD, .Tuple:
 			return .Invalid_Kind
 		case .Boolean:
 			if info.elem_a != 0 || info.elem_b != 0 || info.count != 0 {

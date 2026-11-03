@@ -4,6 +4,17 @@ import "../source"
 import "core:mem"
 
 @(private="package", require_results)
+retained_soa_pointer :: proc(artifact: Artifact, element: Type_ID) -> (Type_ID, Error) {
+	data, error := artifact_writable(artifact)
+	if error != .None {return 0, error}
+	base, base_error := retained_underlying_type(artifact, element)
+	if base_error != .None {return 0, base_error}
+	info := data.types[int(base) - 1]
+	if info.kind != .Struct || !info.retained_soa {return 0, .Invalid_Kind}
+	return append_type(data, Type_Info{kind = .SOA_Pointer, elem_a = element})
+}
+
+@(private="package", require_results)
 retained_soa_type :: proc(artifact: Artifact, element: Type_ID, count: u64, slice: bool, scratch: mem.Allocator, dynamic_form := false, allocator_type := Type_ID(0)) -> (Type_ID, Error) {
 	if scratch.procedure == nil {return 0, .Invalid_Allocator}
 	if count > u64(max(i32)) || (slice || dynamic_form) && count != 0 || slice && dynamic_form ||

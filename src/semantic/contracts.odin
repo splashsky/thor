@@ -92,6 +92,7 @@ Type_Kind :: enum {
 	// `mp[0]` instead) while indexing, nilability, and rendering
 	// follow the slice/pointer rules at each use site.
 	Multi_Pointer,
+	SOA_Pointer,
 	Slice,
 	Array,
 	Map,
