@@ -79,6 +79,13 @@ retained_stmt_declaration :: proc(input: Retained_Check_Input, report: ^Uncovere
 	next, next_error = syntax.next_sibling(input.tree, expression)
 	if next_error != .None {return .Invalid_Value}
 	if next != 0 {return retained_uncovered_node(input, report)}
+	scalar, scalar_error := retained_stmt_scalar_expression(input.tree, expression)
+	if scalar_error != .None {return scalar_error}
+	if !scalar {
+		uncovered := input
+		uncovered.node = expression
+		return retained_uncovered_node(uncovered, report)
+	}
 
 	if name == "_" {
 		if input.diagnostics == nil {return retained_uncovered_node(input, report)}
@@ -110,6 +117,9 @@ retained_stmt_declaration :: proc(input: Retained_Check_Input, report: ^Uncovere
 	nested.node = expression
 	operand, check_error := check_retained_expression(nested, report)
 	if check_error != .None {return check_error}
+	if operand.mode == .Map_Index || operand.mode == .Optional_Ok || operand.mode == .Optional_Ok_Pointer {
+		return retained_uncovered_node(nested, report)
+	}
 	assigned, assignment_error := retained_check_assignment(nested, operand, destination, "variable declaration", false, report)
 	if assignment_error != .None {return assignment_error}
 	if assigned.mode == .Invalid {return retained_uncovered_node(nested, report)}

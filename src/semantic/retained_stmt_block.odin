@@ -10,7 +10,8 @@ retained_stmt_block :: proc(input: Retained_Check_Input, report: ^Uncovered_Repo
 		node, node_error := syntax.node(input.tree, current)
 		if node_error != .None {return .Invalid_Value}
 		if node.kind != .Empty_Statement && node.kind != .Block_Statement &&
-		   node.kind != .Expression_Statement && node.kind != .If_Statement {
+		   node.kind != .Expression_Statement && node.kind != .If_Statement &&
+		   node.kind != .Assignment_Statement {
 			uncovered := input
 			uncovered.node = current
 			return retained_uncovered_node(uncovered, report)

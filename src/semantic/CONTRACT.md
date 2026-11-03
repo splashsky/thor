@@ -2806,7 +2806,8 @@ uncovered for `Unknown` and also enforce any independent calling-convention
 rules; a signature alone does not establish context availability.
 
 Statement dispatch accepts empty statements and checks ordinary blocks containing
-empty statements, nested blocks, expression statements and if statements. Each checked block
+empty statements, nested blocks, expression statements, simple blank assignments
+and if statements. Each checked block
 creates an artifact-owned block scope with the supplied scope as parent. The
 checker first rejects other direct statement kinds as uncovered, before checking
 the block's contents: declaration precollection, control flow, and scope-exit
@@ -2840,6 +2841,15 @@ added until initializer checking succeeds. Procedure-level declaration
 precollection, usage checks and local variable operand lookup remain the
 caller's obligations; block checking therefore still rejects local declarations
 before traversal. No syntax or source pointer is retained in the symbol.
+
+For simple assignment to `_`, the statement checker evaluates the right-hand
+side and applies the assignment checker without evaluating `_` as a value.
+It preserves a right-hand-side diagnostic without adding a duplicate. Other
+assignment targets, compound assignments, and multiple operands remain
+uncovered. Both this assignment path and initialized local declarations accept
+single-valued literal, identifier, unary and binary expressions, including
+parentheses around them. Calls and other expression forms and optional-value
+operands report uncovered until assignment arity and unpacking are represented.
 
 Malformed tree roles return `Invalid_Value`. Scope and expression allocations
 use the artifact, checker and supplied scratch allocators; an error can leave

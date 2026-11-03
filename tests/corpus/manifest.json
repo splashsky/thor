@@ -1,6 +1,33 @@
 {
   "cases": [
     {
+      "id": "m3stmt_local_call_initializer",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_local_call_initializer",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3stmt_blank_assignment",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_blank_assignment",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3stmt_blank_assignment_invalid",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_blank_assignment_invalid",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'_' cannot be used as a value",
+      "diagnostic_position": {"offset": 63, "line": 4, "column": 6},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3stmt_local_variable",
       "category": "checker_statements",
       "path": "cases/m3stmt_local_variable",

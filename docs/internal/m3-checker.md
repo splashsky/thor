@@ -491,3 +491,6 @@ resolver currently registers constants only in file/package scopes, and
 identifier expressions currently route variables through constant resolution.
 Lexical constant precollection, variable operands, body control and usage
 tracking are prerequisites for enabling local declarations in blocks.
+Direct assignments of one value to `_` now also check inside blocks. Both
+paths conservatively reject calls and optional-value operands pending the
+assignment-unpacking seam.
