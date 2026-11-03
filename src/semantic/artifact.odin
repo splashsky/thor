@@ -66,6 +66,7 @@ Type_Info :: struct {
 	poly_off: u32,
 	poly_len: u32,
 	basic: Retained_Basic,
+	retained_struct: bool,
 }
 
 Constant :: struct {

@@ -1,6 +1,14 @@
 {
   "cases": [
     {
+      "id": "m3_retained_struct_identity",
+      "category": "type_acceptance",
+      "path": "cases/m3_retained_struct_identity",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "vet_tag_negation_text",
       "category": "file_tags",
       "path": "cases/vet_tag_negation",

@@ -135,7 +135,9 @@ classified by spelling. Counts of zero therefore do not imply builtin coverage.
 The package-private `retained_resolve_type(input, report)` entry resolves a
 type-expression node using the input's file scope and returns a `Type_ID`.
 It currently resolves already-bound type names through pointer, multi-pointer,
-slice, map, type-region and parenthesized wrappers. Map keys are covered only
+slice, map, plain named-field struct, type-region and parenthesized wrappers.
+Plain anonymous structs compare their ordered field names and types structurally;
+tags, prefixes, embedded fields and duplicate names remain uncovered. Map keys are covered only
 when their resolved basic, pointer or procedure type is known nonzero-sized
 and comparable; other keys are uncovered. Key and value resolution precede
 key validation. Missing, unresolved, or non-type

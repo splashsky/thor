@@ -268,6 +268,13 @@ recorded prefix. These calls borrow their inputs, are deterministic, and
 permit cancellation between calls. Publication rejects retained basic types
 before an older consumer can interpret them.
 
+The retained type resolver constructs plain anonymous structs with ordered
+named fields. Separate retained structs compare structurally by field name and
+type; named wrappers retain nominal identity. Tagged, prefixed, unnamed and
+duplicate fields remain uncovered. Field names and symbols are artifact-owned.
+Legacy publication rejects retained structs before older consumers interpret
+their identity.
+
 `Retained_Check_Input` supplies the checker, scope, tree and node, its matching
 snapshot, an explicit target description, literal readers, and scratch
 allocator. `options` borrows the caller's option strings and slices for the

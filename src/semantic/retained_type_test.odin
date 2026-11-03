@@ -171,3 +171,116 @@ retained_type_resolves_nested_maps_and_rejects_unchecked_keys :: proc(t: ^testin
 	testing.expect_value(t, report.node_first[int(syntax.Kind.Identifier_Expression)], nodes[11].span)
 	testing.expect_value(t, report.node_counts[int(syntax.Kind.Map_Type)], u64(1))
 }
+
+@(test)
+retained_type_resolves_plain_struct_fields :: proc(t: ^testing.T) {
+	snapshot, source_error := source.create_snapshot(1, "input.odin", "struct {a: T, b: ^T}", context.allocator)
+	if !testing.expect_value(t, source_error, source.Error.None) {return}
+	defer source.destroy_snapshot(&snapshot)
+	tokens := [?]syntax.Token{
+		{kind = .Kw_Struct, span = {1, 0, 6}, origin = 0},
+		{kind = .Open_Brace, span = {1, 7, 8}, origin = 1},
+		{kind = .Identifier, span = {1, 8, 9}, origin = 2},
+		{kind = .Colon, span = {1, 9, 10}, origin = 3},
+		{kind = .Identifier, span = {1, 11, 12}, origin = 4},
+		{kind = .Comma, span = {1, 12, 13}, origin = 5},
+		{kind = .Identifier, span = {1, 14, 15}, origin = 6},
+		{kind = .Colon, span = {1, 15, 16}, origin = 7},
+		{kind = .Pointer, span = {1, 17, 18}, origin = 8},
+		{kind = .Identifier, span = {1, 18, 19}, origin = 9},
+		{kind = .Close_Brace, span = {1, 19, 20}, origin = 10},
+		{kind = .EOF, span = {1, 20, 20}, origin = 11},
+	}
+	nodes := [?]syntax.Node{
+		{kind = .File, span = {1, 0, 20}, tokens = {0, 12}},
+		{kind = .Struct_Type, parent = 1, span = {1, 0, 20}, tokens = {0, 11}},
+		{kind = .Operator, parent = 2, span = {1, 0, 6}, tokens = {0, 1}},
+		{kind = .Field_List, parent = 2, span = {1, 7, 20}, tokens = {1, 11}},
+		{kind = .Field_Declaration, parent = 4, span = {1, 8, 12}, tokens = {2, 5}},
+		{kind = .Name_List, parent = 5, span = {1, 8, 9}, tokens = {2, 3}},
+		{kind = .Name, parent = 6, span = {1, 8, 9}, tokens = {2, 3}},
+		{kind = .Operator, parent = 5, span = {1, 9, 10}, tokens = {3, 4}},
+		{kind = .Identifier_Expression, parent = 5, span = {1, 11, 12}, tokens = {4, 5}},
+		{kind = .Field_Declaration, parent = 4, span = {1, 14, 19}, tokens = {6, 10}},
+		{kind = .Name_List, parent = 10, span = {1, 14, 15}, tokens = {6, 7}},
+		{kind = .Name, parent = 11, span = {1, 14, 15}, tokens = {6, 7}},
+		{kind = .Operator, parent = 10, span = {1, 15, 16}, tokens = {7, 8}},
+		{kind = .Pointer_Type, parent = 10, span = {1, 17, 19}, tokens = {8, 10}},
+		{kind = .Operator, parent = 14, span = {1, 17, 18}, tokens = {8, 9}},
+		{kind = .Identifier_Expression, parent = 14, span = {1, 18, 19}, tokens = {9, 10}},
+	}
+	tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
+	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&tree)
+	artifact, artifact_error := create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	universe, _ := artifact_scope(artifact, 0, .Universe)
+	pkg, _ := artifact_scope(artifact, universe, .Package)
+	file, _ := artifact_scope(artifact, pkg, .File)
+	integer, _ := retained_typed_basic(artifact, .Int)
+	_, _ = artifact_symbol(artifact, "T", pkg, .Type_Name, integer, false, {1, 11, 12})
+	checker, checker_error := create_retained_checker(artifact, context.allocator)
+	if !testing.expect_value(t, checker_error, Error.None) {return}
+	defer destroy_retained_checker(&checker)
+	report: Uncovered_Report
+	input := Retained_Check_Input{
+		checker = checker, tree = tree, scope = file, node = 2, snapshot = snapshot,
+		description = target.windows_amd64(), scratch = context.allocator,
+	}
+	first, first_error := retained_resolve_type(input, &report)
+	second, second_error := retained_resolve_type(input, &report)
+	testing.expect_value(t, first_error, Error.None)
+	testing.expect_value(t, second_error, Error.None)
+	equal, equal_error := types_equal(artifact, first, second)
+	testing.expect_value(t, equal_error, Error.None)
+	testing.expect(t, equal)
+	named_a, _ := artifact_reserve_named(artifact)
+	named_b, _ := artifact_reserve_named(artifact)
+	testing.expect_value(t, artifact_complete_named(artifact, named_a, first), Error.None)
+	testing.expect_value(t, artifact_complete_named(artifact, named_b, second), Error.None)
+	equal, equal_error = types_equal(artifact, named_a, named_b)
+	testing.expect_value(t, equal_error, Error.None)
+	testing.expect(t, !equal)
+	size, alignment, extent_error := type_extent(artifact, first, input.description)
+	testing.expect_value(t, extent_error, Error.None)
+	testing.expect_value(t, size, u64(16))
+	testing.expect_value(t, alignment, u64(8))
+	other_scope, _ := artifact_scope(artifact, file, .Block)
+	pointer, _ := artifact_pointer(artifact, integer)
+	_, _ = artifact_symbol(artifact, "b", other_scope, .Variable, integer, false, {})
+	_, _ = artifact_symbol(artifact, "a", other_scope, .Variable, pointer, false, {})
+	other, _ := retained_struct_type(artifact, other_scope)
+	equal, equal_error = types_equal(artifact, first, other)
+	testing.expect_value(t, equal_error, Error.None)
+	testing.expect(t, !equal)
+	other_scope, _ = artifact_scope(artifact, file, .Block)
+	_, _ = artifact_symbol(artifact, "a", other_scope, .Variable, integer, false, {})
+	_, _ = artifact_symbol(artifact, "b", other_scope, .Variable, integer, false, {})
+	other, _ = retained_struct_type(artifact, other_scope)
+	equal, equal_error = types_equal(artifact, first, other)
+	testing.expect_value(t, equal_error, Error.None)
+	testing.expect(t, !equal)
+	testing.expect_value(t, report.node_total, u64(0))
+
+	duplicate_snapshot, duplicate_source_error := source.create_snapshot(1, "duplicate.odin", "struct {a: T, a: ^T}", context.allocator)
+	if !testing.expect_value(t, duplicate_source_error, source.Error.None) {return}
+	defer source.destroy_snapshot(&duplicate_snapshot)
+	duplicate_tree, duplicate_tree_error := syntax.create_tree(duplicate_snapshot, tokens[:], nodes[:], context.allocator)
+	if !testing.expect_value(t, duplicate_tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&duplicate_tree)
+	input.snapshot = duplicate_snapshot
+	input.tree = duplicate_tree
+	_, duplicate_error := retained_resolve_type(input, &report)
+	testing.expect_value(t, duplicate_error, Error.Uncovered_Construct)
+	testing.expect_value(t, report.node_counts[int(syntax.Kind.Name)], u64(1))
+	testing.expect_value(t, report.node_first[int(syntax.Kind.Name)], nodes[11].span)
+
+	legacy_artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&legacy_artifact)
+	legacy_scope, _ := artifact_scope(legacy_artifact, 0, .Block)
+	legacy_integer, _ := artifact_integer(legacy_artifact, true, 0)
+	_, _ = artifact_symbol(legacy_artifact, "a", legacy_scope, .Variable, legacy_integer, false, {})
+	_, _ = retained_struct_type(legacy_artifact, legacy_scope)
+	testing.expect_value(t, publish_artifact(legacy_artifact), Error.Invalid_Kind)
+}
