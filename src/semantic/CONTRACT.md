@@ -219,6 +219,27 @@ no pointers into them. It allocates only through the artifact allocator and
 returns the recorded prefix on capacity, validation, or allocation failure;
 the caller must discard or account for that prefix before retrying.
 
+`retained_check_constant_attributes` checks the attribute groups of one
+`Attributed_Declaration` whose underlying declaration the caller has already
+established is a compile-time constant. It checks groups and entries in source
+order, diagnoses repeated names, rejects the reference's forbidden constant
+attributes, and accepts configured custom names without evaluating their
+values. Unknown names produce the reference-shaped error and suggestion.
+`private`, `tag`, and package-sensitive `builtin` forms not handled by this
+call are uncovered, not unknown; other declaration kinds must not be passed as constants. It
+returns false when it recorded any error, and rolls back all diagnostics
+from this call on uncovered, capacity, validation, or allocation failure.
+Input trees, options, report, diagnostic buffers and scratch are borrowed for
+the call; temporary name storage uses scratch, and the diagnostic sink owns
+copied finding text. The operation retains nothing, performs no I/O, is
+deterministic for identical input, and supports cancellation between calls.
+File collection still excludes attributed declarations other than its
+single-private form. When an attributed constant was registered by a caller,
+single-name resolution checks these attributes after its initializer; other
+multi-name forms remain uncovered. After recording attribute findings, cached
+resolution requires the same logical diagnostic collection, including those
+findings; a subsequent call without a sink is uncovered.
+
 `retained_collect_when` checks one file-scope `when` node after the caller
 has collected and registered the unconditional declarations needed by its
 conditions, including those in other files. It evaluates conditions as

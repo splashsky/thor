@@ -352,6 +352,12 @@ inserting that block's variables, as the reference does; local cycle reporting
 remains uncovered. Typed and untyped local constant initializers use the same
 exact conversion and expression seams as package constants.
 
+Registered single-name constant declarations check duplicate, unknown,
+forbidden and configured custom attributes after their initializers. Attribute
+findings are atomic on failure. Collection still reports non-private
+attributed declarations as uncovered, and other declaration kinds and
+attribute effects require their own resolution paths.
+
 ## Statement checkpoint
 
 Empty statements and blocks containing only empty, nested-block, expression, or

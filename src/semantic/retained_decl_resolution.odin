@@ -31,6 +31,7 @@ Retained_Declaration :: struct {
 	parent: int,
 	value_node: syntax.Node_ID,
 	typed: bool,
+	attribute_errors: bool,
 }
 
 @(require_results)
@@ -209,7 +210,9 @@ retained_resolve_declaration :: proc(input: Retained_Check_Input, symbol: Symbol
 	if index < 0 {return {}, .Unresolved}
 	entry := data.declarations[index]
 	switch entry.state {
-	case .Resolved: return entry.operand, .None
+	case .Resolved:
+		if entry.attribute_errors && input.diagnostics == nil {return {}, retained_uncovered_node(input, report)}
+		return entry.operand, .None
 	case .Failed:
 		if input.diagnostics == nil {return {}, retained_uncovered_node(input, report)}
 		return entry.operand, .None
@@ -294,6 +297,38 @@ retained_resolve_declaration :: proc(input: Retained_Check_Input, symbol: Symbol
 		if !equal {return {}, retained_uncovered_node(declaration_input, report)}
 		operand = assigned
 		operand.type = destination
+	}
+	declaration_node, declaration_node_error := syntax.node(declaration_input.tree, entry.collected.declaration)
+	if declaration_node_error != .None {return {}, .Invalid_Value}
+	if declaration_node.parent != 0 {
+		parent_node, parent_node_error := syntax.node(declaration_input.tree, declaration_node.parent)
+		if parent_node_error != .None {return {}, .Invalid_Value}
+		if parent_node.kind == .Attributed_Declaration {
+			attribute_input := declaration_input
+			attribute_input.node = declaration_node.parent
+			if declaration_node.kind != .Value_Declaration {return {}, retained_uncovered_node(attribute_input, report)}
+			view, view_error := source.view(declaration_input.snapshot)
+			if view_error != .None {return {}, .Invalid_Value}
+			file_private := false
+			_, only_private, private_error := private_declaration(declaration_input.tree, declaration_node.parent, view.text, declaration_input.text_reader, &file_private)
+			if private_error != .None {return {}, private_error}
+			if !only_private {
+				part, part_error := syntax.first_child(declaration_input.tree, entry.collected.declaration)
+				if part_error != .None {return {}, .Invalid_Value}
+				name_count := 0
+				for part != 0 {
+					part_node, part_node_error := syntax.node(declaration_input.tree, part)
+					if part_node_error != .None {return {}, .Invalid_Value}
+					if part_node.kind == .Name {name_count += 1}
+					part, part_error = syntax.next_sibling(declaration_input.tree, part)
+					if part_error != .None {return {}, .Invalid_Value}
+				}
+				if name_count != 1 {return {}, retained_uncovered_node(attribute_input, report)}
+				attributes_valid, attribute_error := retained_check_constant_attributes(attribute_input, report)
+				if attribute_error != .None {return {}, attribute_error}
+				data.declarations[index].attribute_errors = !attributes_valid
+			}
+		}
 	}
 	type_error := artifact_assign_symbol_type(data.artifact, symbol, operand.type)
 	if type_error != .None {return {}, type_error}
