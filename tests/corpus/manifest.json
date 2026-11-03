@@ -1,6 +1,32 @@
 {
   "cases": [
     {
+      "id": "m3builtin_size_of_tuple",
+      "category": "type_rejection",
+      "path": "cases/m3builtin_size_of_tuple",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "2-valued expression found where single value expected"
+    },
+    {
+      "id": "m3builtin_simd_add_tuple",
+      "category": "type_rejection",
+      "path": "cases/m3builtin_simd_add_tuple",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "2-valued expression found where single value expected"
+    },
+    {
+      "id": "m3builtin_expand_tuple",
+      "category": "type_acceptance",
+      "path": "cases/m3builtin_expand_tuple",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3builtin_simd_add",
       "category": "type_acceptance",
       "path": "cases/m3builtin_simd_add",

@@ -54,7 +54,7 @@ retained_builtin_expand_requires_represented_shape_and_callee :: proc(t: ^testin
 	if !retained_builtin_expand_test_make(t, &f) {return}
 	data := (^Retained_Checker_Data)(f.checker)
 	element, _ := retained_typed_basic(f.artifact, .I32)
-	array, _ := artifact_array(f.artifact, element, 2)
+	array, _ := artifact_array(f.artifact, element, 0)
 	_, _ = retained_universe_add(data, "x", .Variable, {mode = .Variable, type = array})
 	entries: [1]Builtin_Uncovered
 	report := Uncovered_Report{builtins = entries[:]}
@@ -66,6 +66,70 @@ retained_builtin_expand_requires_represented_shape_and_callee :: proc(t: ^testin
 	report = {builtins = entries[:]}
 	_, error = retained_builtin_expand(input, Builtin_ID(Builtin_Kind.Expand_Values), &report, node, operand)
 	testing.expect_value(t, error, Error.Uncovered_Construct)
+}
+
+// Reference: m3builtin_expand_tuple.
+@(test)
+retained_builtin_expand_constructs_tuples :: proc(t: ^testing.T) {
+	for kind in ([?]Type_Kind{.Array, .Struct}) {
+		f: Retained_Builtin_Test
+		if !retained_builtin_expand_test_make(t, &f) {retained_builtin_test_destroy(&f); return}
+		data := (^Retained_Checker_Data)(f.checker)
+		integer, _ := retained_typed_basic(f.artifact, .Int)
+		boolean, _ := retained_typed_basic(f.artifact, .Bool)
+		second := integer
+		container: Type_ID
+		if kind == .Array {
+			container, _ = artifact_array(f.artifact, integer, 2)
+		} else {
+			second = boolean
+			members, _ := artifact_scope(f.artifact, 0, .Block)
+			_, _ = artifact_symbol(f.artifact, "number", members, .Variable, integer, false, {})
+			_, _ = artifact_symbol(f.artifact, "truth", members, .Variable, boolean, false, {})
+			container, _ = retained_struct_type(f.artifact, members)
+		}
+		_, add_error := retained_universe_add(data, "x", .Variable, {mode = .Variable, type = container})
+		if !testing.expect_value(t, add_error, Error.None) {retained_builtin_test_destroy(&f); return}
+		input := retained_builtin_test_input(&f)
+		report: Uncovered_Report
+		result, error := check_retained_builtin(input, Builtin_ID(Builtin_Kind.Expand_Values), &report)
+		if testing.expect_value(t, error, Error.None) {
+			testing.expect_value(t, result.mode, Addressing_Mode.Value)
+			count, count_error := tuple_count(f.artifact, result.type)
+			testing.expect_value(t, count_error, Error.None)
+			testing.expect_value(t, count, 2)
+			for want, i in ([2]Type_ID{integer, second}) {
+				got, got_error := tuple_element(f.artifact, result.type, i)
+				testing.expect_value(t, got_error, Error.None)
+				testing.expect_value(t, got, want)
+				buffer: [16]u8
+				length, name_error := tuple_element_name(f.artifact, result.type, i, buffer[:])
+				testing.expect_value(t, name_error, Error.None)
+				name := ""
+				if kind == .Struct {name = "number" if i == 0 else "truth"}
+				testing.expect_value(t, string(buffer[:length]), name)
+			}
+		}
+		retained_builtin_test_destroy(&f)
+	}
+}
+
+// Reference: m3builtin_size_of_tuple.
+@(test)
+retained_builtin_layout_queries_defer_tuple_diagnostics :: proc(t: ^testing.T) {
+	f: Retained_Builtin_Test
+	defer retained_builtin_test_destroy(&f)
+	if !retained_builtin_expand_test_make(t, &f) {return}
+	data := (^Retained_Checker_Data)(f.checker)
+	element, _ := retained_typed_basic(f.artifact, .Int)
+	tuple, _ := artifact_tuple(f.artifact, []Tuple_Element{{type = element}, {type = element}})
+	_, _ = retained_universe_add(data, "x", .Variable, {mode = .Value, type = tuple})
+	for kind in ([2]Builtin_Kind{.Size_Of, .Align_Of}) {
+		entries: [1]Builtin_Uncovered
+		report := Uncovered_Report{builtins = entries[:]}
+		_, error := check_retained_builtin(retained_builtin_test_input(&f), Builtin_ID(kind), &report)
+		testing.expect_value(t, error, Error.Uncovered_Construct)
+	}
 }
 
 // Reference: m3builtin_expand_alias.

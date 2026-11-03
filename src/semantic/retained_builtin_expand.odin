@@ -27,21 +27,66 @@ retained_builtin_expand :: proc(input: Retained_Check_Input, id: Builtin_ID, rep
 	info, info_error := type_info(data.artifact, base)
 	if info_error != .None {return {}, info_error}
 	element: Type_ID
-	if info.kind == .Array && info.count == 1 {
-		element = info.elem_a
+	result_type: Type_ID
+	result_error: Error
+	if info.kind == .Array {
+		if info.count == 1 {
+			element = info.elem_a
+		} else if info.count == 0 {
+			return {}, retained_uncovered_builtin(input, id, report)
+		} else {
+			if info.count > u64(max(int)) {return {}, .Too_Large}
+			elements := make([]Tuple_Element, int(info.count), input.scratch)
+			if elements == nil {return {}, .Allocation_Failed}
+			defer delete(elements, input.scratch)
+			for &part in elements {part.type = info.elem_a}
+			result_type, result_error = artifact_tuple(data.artifact, elements)
+			if result_error != .None {return {}, result_error}
+		}
 	} else if info.kind == .Struct && info.retained_struct {
 		artifact, artifact_error := artifact_data(data.artifact)
 		if artifact_error != .None {return {}, artifact_error}
 		count := 0
-		for symbol in artifact.symbols {
+		name_bytes := 0
+		for symbol, index in artifact.symbols {
 			if symbol.scope != info.members || symbol.kind != .Variable {continue}
 			element = symbol.type
 			count += 1
+			name, name_error := symbol_name(data.artifact, Symbol_ID(index + 1))
+			if name_error != .None {return {}, name_error}
+			if name == "_" {continue}
+			if len(name) > max(int) - name_bytes {return {}, .Too_Large}
+			name_bytes += len(name)
 		}
-		if count != 1 {return {}, retained_uncovered_builtin(input, id, report)}
+		if count == 0 {return {}, retained_uncovered_builtin(input, id, report)}
+		if count > 1 {
+			elements := make([]Tuple_Element, count, input.scratch)
+			if elements == nil {return {}, .Allocation_Failed}
+			defer delete(elements, input.scratch)
+			names: []u8
+			if name_bytes > 0 {
+				names = make([]u8, name_bytes, input.scratch)
+				if names == nil {return {}, .Allocation_Failed}
+			}
+			defer delete(names, input.scratch)
+			offset, field := 0, 0
+			for symbol, index in artifact.symbols {
+				if symbol.scope != info.members || symbol.kind != .Variable {continue}
+				name, name_error := symbol_name(data.artifact, Symbol_ID(index + 1))
+				if name_error != .None {return {}, name_error}
+				if name == "_" {name = ""}
+				start := offset
+				offset += copy(names[offset:], name)
+				elements[field] = {type = symbol.type, name = string(names[start:offset])}
+				field += 1
+			}
+			result_type, result_error = artifact_tuple(data.artifact, elements)
+			if result_error != .None {return {}, result_error}
+		}
 	} else {
 		return {}, retained_uncovered_builtin(input, id, report)
 	}
-	if element == 0 {return {}, .Invalid_Type}
-	return Retained_Operand{mode = .Value, type = element, provenance = {input.node, node.span}}, .None
+	if result_type == 0 {result_type = element}
+	if result_type == 0 {return {}, .Invalid_Type}
+	return Retained_Operand{mode = .Value, type = result_type, provenance = {input.node, node.span}}, .None
 }

@@ -145,6 +145,10 @@ retained_builtin_query :: proc(input: Retained_Check_Input, id: Builtin_ID, repo
 	if operand.type == 0 || operand.mode == .Builtin || operand.mode == .No_Value {
 		return {}, retained_uncovered_builtin(input, id, report)
 	}
+	data := (^Retained_Checker_Data)(input.checker)
+	operand_info, info_error := type_info(data.artifact, operand.type)
+	if info_error != .None {return {}, info_error}
+	if operand_info.kind == .Tuple {return {}, retained_uncovered_builtin(input, id, report)}
 	if id == Builtin_ID(Builtin_Kind.Len) || id == Builtin_ID(Builtin_Kind.Cap) {
 		return retained_builtin_length(input, id, report, node, operand)
 	}
@@ -170,7 +174,6 @@ retained_builtin_query :: proc(input: Retained_Check_Input, id: Builtin_ID, repo
 	if id == Builtin_ID(Builtin_Kind.Intrinsic_Byte_Swap) {
 		return retained_builtin_byte_swap(input, id, report, node, first)
 	}
-	data := (^Retained_Checker_Data)(input.checker)
 	if !target.valid_description(input.description) {return {}, .Invalid_Value}
 	type, default_error := retained_default_type(data.artifact, operand.type)
 	if default_error != .None {return {}, default_error}

@@ -329,9 +329,9 @@ forms and other diagnostics remain uncovered.
 arrays and matching contextual arrays with represented assignments. Tuples,
 heterogeneous inferred structs, contextual structs, `any` element conversions
 and other diagnostics remain uncovered.
-`expand_values` covers one-element arrays and one-field structs for ordinary
-identifier callees. Tuple-producing shapes and the legacy-alias diagnostic
-remain uncovered pending their owning seams.
+`expand_values` covers nonempty arrays and represented structs for ordinary
+identifier callees, producing tuples for multiple fields or elements. Empty
+aggregates and the legacy-alias diagnostic remain uncovered.
 `byte_swap` covers basic scalar integer, boolean and floating operands,
 defaulted untyped values, and one-byte basic-type diagnostics. Vector, enum,
 bit-set and other diagnostics remain uncovered.

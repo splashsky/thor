@@ -16,13 +16,19 @@ retained_builtin_simd_add :: proc(input: Retained_Check_Input, id: Builtin_ID, r
 	if x_error != .None {return {}, x_error}
 	if x.mode == .Invalid || x.mode == .Type || x.mode == .No_Value || x.mode == .Builtin ||
 	   x.mode == .Procedure_Group || x.type == 0 {return {}, retained_uncovered_builtin(input, id, report)}
+	data := (^Retained_Checker_Data)(input.checker)
+	x_direct, x_direct_error := type_info(data.artifact, x.type)
+	if x_direct_error != .None {return {}, x_direct_error}
+	if x_direct.kind == .Tuple {return {}, retained_uncovered_builtin(input, id, report)}
 	nested.node = second
 	nested.expected_type = x.type
 	y, y_error := check_retained_expression(nested, report)
 	if y_error != .None {return {}, y_error}
 	if y.mode == .Invalid || y.mode == .Type || y.mode == .No_Value || y.mode == .Builtin ||
 	   y.mode == .Procedure_Group || y.type == 0 {return {}, retained_uncovered_builtin(input, id, report)}
-	data := (^Retained_Checker_Data)(input.checker)
+	y_direct, y_direct_error := type_info(data.artifact, y.type)
+	if y_direct_error != .None {return {}, y_direct_error}
+	if y_direct.kind == .Tuple {return {}, retained_uncovered_builtin(input, id, report)}
 	y_basic, y_basic_error := retained_basic_info(data.artifact, y.type)
 	if y_basic_error != .None && y_basic_error != .Invalid_Kind {return {}, y_basic_error}
 	if y_basic_error == .None && y_basic.untyped != .Invalid {
