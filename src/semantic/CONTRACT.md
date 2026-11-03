@@ -1092,22 +1092,59 @@ The package-private `retained_enum_selector` borrows the input, node and member
 spelling for the call. The node must describe `input.node`; the enum type is an
 artifact-scoped handle. It uses that outer node for provenance and resolves the
 type through named wrappers. Missing members, incomplete or unsupported types
-report uncovered; handle and allocation failures propagate.
+report uncovered; handle and allocation failures propagate. When the input has
+a retention owner, the resolved enumerator is recorded as a reference dependency
+at the selector's span.
 An implicit selector without a hint records the reference diagnostic at the
 written name, or fails closed if the sink is absent. Missing members, union
-hints and other implicit-selector type rules remain uncovered. Binary
-expressions with a direct or parenthesized implicit-selector operand and
-unhinted runtime conditionals with such a branch fail closed because
-opposite-operand type inference is not established. A unary operator whose
-child is invalid fails closed because the reference can add an enclosing
-recovery diagnostic.
+hints and other implicit-selector type rules remain uncovered. Comparisons
+accept operands of the same complete retained enum type, folding constants
+through exact comparison and yielding an untyped boolean. If exactly one
+comparison operand is a direct or parenthesized implicit selector, its hint
+is inferred from the opposite complete enum operand, which is checked first
+when the implicit selector is on the left. An unhinted runtime conditional
+similarly infers a single implicit enum branch from its opposite branch.
+An explicit matching enum hint allows both conditional branches to use it.
+Other implicit comparison and unhinted conditional inference cases fail
+closed. In enum runtime conditional paths, branches containing calls fail
+closed because associated deferred procedures are not represented; the
+reference diagnoses calls with associated deferred procedures inside runtime
+conditionals.
+`retained_expression_contains_call` borrows a live syntax tree and root ID,
+walks the subtree without allocation, and reports malformed handles separately.
+`retained_complete_enum_operand` borrows the artifact and operand,
+allocates and retains nothing, and returns whether a value, variable, context
+or constant has a complete retained enum type through named wrappers;
+invalid handles propagate. A unary operator whose child is invalid fails
+closed because the reference can add an enclosing recovery diagnostic.
+
+Standalone `#assert`, `#defined`, `#config`, `#exists`, `#load`, `#load_hash`,
+`#load_directory`, `#load_or`, and unknown basic directives record their
+reference error at the hash token and return an invalid operand. They allocate message scratch
+only for the call; a missing sink fails closed and recording failures propagate.
+Location, caller and other context-dependent directives remain uncovered.
+
+Fixed-array composite literals with an explicit or contextual type, scalar
+basic element type, and exactly the required number of positional values are
+checked in source order. Each value receives the element hint and must have
+the identical element type after covered untyped conversion. If at least one
+element is nonconstant, the result is a runtime value of the array type with
+whole-literal provenance. Fully constant compounds, empty arrays, keyed values,
+tuple expansion, assignment failures and other composite forms fail closed.
+Explicitly typed composites also fail closed with a nonzero retention owner:
+the type-expression resolver does not record written type-name dependencies.
+The caller supplies contextual type hints and is responsible for dependencies
+from their written declaration or type expression.
+Checking borrows the tree, hint and readers for the call and retains no source
+buffers; child exact conversions use checker-owned values.
 
 Call dispatch routes a direct `#config` directive by its parsed name to
 `retained_decl_config`, including when whitespace follows `#`. Other direct
 directive calls remain uncovered. Ordinary call dispatch checks the callee
-without a result-type hint. A resolved builtin
-operand is routed by its stored ID to `check_retained_builtin` with the original
-call input; argument checking belongs to that builtin. The package-private
+without a result-type hint. After a successful callee check, a resolved builtin
+operand is routed by its stored ID to `retained_check_builtin_after_callee` with
+the original call input; argument checking belongs to that builtin. The public
+direct builtin entry remains conservative. The package-private
 `retained_check_builtin_callee` uses the resolved builtin symbol to diagnose
 the replaced `expand_to_tuple` spelling before dispatch. It borrows the input
 and argument list, records no diagnostic for mixed named and positional
@@ -1121,6 +1158,10 @@ procedure type can be called with the exact number of positional and named
 arguments. Named arguments follow positional arguments, name distinct
 parameters, and may be reordered. Each argument receives its parameter's expected-type hint; covered
 arguments must have the identical type after representable untyped conversion.
+Mismatched `#any_int` arguments remain uncovered because this seam has no
+artifact-owned record of the runtime argument conversion.
+Variadic signatures fail closed before fixed-arity argument matching; their
+slice-shaped last parameter does not authorize an unspread slice argument.
 One positional argument may supply all parameters as a multiple-result tuple;
 its elements must have identical parameter types in order.
 The result is no-value for a void procedure, or a value with the plain result
@@ -1128,6 +1169,17 @@ type or artifact-owned named tuple from `procedure_result_type`. A tuple denotes
 multiple result values, not a scalar; consumers must account for its arity.
 Binary expressions and runtime/compile-time conditional branches fail closed
 on tuple-valued operands rather than treating them as single values.
+`or_else` supports a two-result value whose last type is boolean, using the
+first type as the fallback hint and producing a value of that type. Supported
+fallbacks have the same type after representable untyped conversion; calls in
+the fallback remain uncovered because associated deferred procedures are not represented.
+Other tuple arities, optional values, nilable status types, diverging fallbacks,
+and mismatched or unsupported conversions remain uncovered.
+Type assertions diagnose constant or untyped operands before resolving the
+asserted type when the operand spelling can be rendered by
+`retained_simple_expression_text`. These findings require a diagnostic sink;
+valid assertions remain uncovered because this seam does not represent
+type-information or runtime-helper retention.
 Arity mismatches, invalid or spread arguments, unsupported conversions,
 polymorphism and other tuple argument expansion fail closed. Odin-convention calls require
 proven available context and a resolved injected runtime `Context` type;

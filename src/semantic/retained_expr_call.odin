@@ -50,7 +50,7 @@ retained_expr_call :: proc(input: Retained_Check_Input, report: ^Uncovered_Repor
 		if callee_error := retained_check_builtin_callee(input, report, callee, args_id); callee_error != .None {
 			return {}, callee_error
 		}
-		return check_retained_builtin(input, callee.builtin, report)
+		return retained_check_builtin_after_callee(input, callee.builtin, report)
 	}
 	if (callee.mode != .Value && callee.mode != .Variable) || callee.type == 0 {
 		return retained_expr_uncovered(input, report)
@@ -60,7 +60,9 @@ retained_expr_call :: proc(input: Retained_Check_Input, report: ^Uncovered_Repor
 	if type_error != .None {return {}, type_error}
 	info, info_error := type_info(checker.artifact, type)
 	if info_error != .None {return {}, info_error}
-	if info.kind != .Proc || !info.retained_proc {return retained_expr_uncovered(input, report)}
+	if info.kind != .Proc || !info.retained_proc || info.retained_proc_variadic {
+		return retained_expr_uncovered(input, report)
+	}
 	artifact, artifact_error := artifact_data(checker.artifact)
 	if artifact_error != .None {return {}, artifact_error}
 	convention, convention_ok := conv_canonical(artifact, info.conv_off, info.conv_len)

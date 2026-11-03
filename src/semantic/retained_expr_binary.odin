@@ -146,17 +146,35 @@ retained_expr_binary :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 	if left_implicit_error != .None {return {}, left_implicit_error}
 	right_implicit, right_implicit_error := retained_is_implicit_selector(input.tree, right_id)
 	if right_implicit_error != .None {return {}, right_implicit_error}
-	if left_implicit || right_implicit {return retained_expr_uncovered(input, report)}
-	left_input := input
-	left_input.node = left_id
-	left, check_error := check_retained_expression(left_input, report)
-	if check_error != .None {return {}, check_error}
-	right_input := input
-	right_input.node = right_id
-	if is_comparison {right_input.expected_type = 0}
-	right, right_check_error := check_retained_expression(right_input, report)
-	if right_check_error != .None {return {}, right_check_error}
 	data := (^Retained_Checker_Data)(input.checker)
+	left, right: Retained_Operand
+	if left_implicit || right_implicit {
+		if !is_comparison || left_implicit && right_implicit {return retained_expr_uncovered(input, report)}
+		other_input := input
+		other_input.node = right_id if left_implicit else left_id
+		if left_implicit || comparison == .Equal || comparison == .Not_Equal {other_input.expected_type = 0}
+		other, other_error := check_retained_expression(other_input, report)
+		if other_error != .None {return {}, other_error}
+		is_enum, enum_error := retained_complete_enum_operand(data.artifact, other)
+		if enum_error != .None {return {}, enum_error}
+		if !is_enum {return retained_expr_uncovered(input, report)}
+		implicit_input := input
+		implicit_input.node = left_id if left_implicit else right_id
+		implicit_input.expected_type = other.type
+		implicit, implicit_error := check_retained_expression(implicit_input, report)
+		if implicit_error != .None {return {}, implicit_error}
+		if left_implicit {left, right = implicit, other} else {left, right = other, implicit}
+	} else {
+		left_input := input
+		left_input.node = left_id
+		left, error = check_retained_expression(left_input, report)
+		if error != .None {return {}, error}
+		right_input := input
+		right_input.node = right_id
+		if is_comparison {right_input.expected_type = 0}
+		right, error = check_retained_expression(right_input, report)
+		if error != .None {return {}, error}
+	}
 	left_tuple, left_tuple_error := retained_operand_is_tuple(data.artifact, left)
 	right_tuple, right_tuple_error := retained_operand_is_tuple(data.artifact, right)
 	if left_tuple_error != .None {return {}, left_tuple_error}
@@ -168,6 +186,32 @@ retained_expr_binary :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 	if left.mode == .Type || left.mode == .No_Value || left.mode == .Builtin || left.mode == .Procedure_Group ||
 	   right.mode == .Type || right.mode == .No_Value || right.mode == .Builtin || right.mode == .Procedure_Group {
 		return retained_expr_uncovered(input, report)
+	}
+	if is_comparison {
+		left_enum, left_enum_error := retained_complete_enum_operand(data.artifact, left)
+		right_enum, right_enum_error := retained_complete_enum_operand(data.artifact, right)
+		if left_enum_error != .None {return {}, left_enum_error}
+		if right_enum_error != .None {return {}, right_enum_error}
+		if left_enum || right_enum {
+			if !left_enum || !right_enum {return retained_expr_uncovered(input, report)}
+			equal, equal_error := types_equal(data.artifact, left.type, right.type)
+			if equal_error != .None {return {}, equal_error}
+			if !equal {return retained_expr_uncovered(input, report)}
+			result_type, type_error := retained_untyped_basic(data.artifact, .Bool)
+			if type_error != .None {return {}, type_error}
+			result := Retained_Operand{mode = .Value, type = result_type, provenance = {input.node, node.span}}
+			if left.mode != .Constant || right.mode != .Constant {return result, .None}
+			if left.exact == 0 || u64(left.exact) > u64(len(data.values)) ||
+			   right.exact == 0 || u64(right.exact) > u64(len(data.values)) {return {}, .Invalid_Value}
+			left_value := data.values[int(left.exact) - 1].value
+			right_value := data.values[int(right.exact) - 1].value
+			value, compare_error := exact_compare(comparison, left_value, right_value, input.scratch)
+			if compare_error != .None {return {}, compare_error}
+			result.exact, error = retained_store_exact(data, 0, exact_bool(value))
+			if error != .None {return {}, error}
+			result.mode = .Constant
+			return result, .None
+		}
 	}
 	left_basic, left_basic_error := retained_basic_info(data.artifact, left.type)
 	right_basic, right_basic_error := retained_basic_info(data.artifact, right.type)

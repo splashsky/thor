@@ -4,6 +4,34 @@ import "../diagnostic"
 import "../syntax"
 
 @(private="package")
+retained_expression_contains_call :: proc(tree: syntax.Tree, root: syntax.Node_ID) -> (bool, Error) {
+	current := root
+	for {
+		node, node_error := syntax.node(tree, current)
+		if node_error != .None {return false, .Invalid_Value}
+		if node.kind == .Call_Expression {return true, .None}
+		child, child_error := syntax.first_child(tree, current)
+		if child_error != .None {return false, .Invalid_Value}
+		if child != 0 {
+			current = child
+			continue
+		}
+		for current != root {
+			next, next_error := syntax.next_sibling(tree, current)
+			if next_error != .None {return false, .Invalid_Value}
+			if next != 0 {
+				current = next
+				break
+			}
+			parent, parent_error := syntax.node(tree, current)
+			if parent_error != .None || parent.parent == 0 {return false, .Invalid_Value}
+			current = parent.parent
+		}
+		if current == root {return false, .None}
+	}
+}
+
+@(private="package")
 retained_conditional_condition_error :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, condition: syntax.Node_ID, message: string) -> Error {
 	if input.diagnostics == nil {return retained_uncovered_node(input, report)}
 	node, error := syntax.node(input.tree, condition)
@@ -91,21 +119,43 @@ retained_expr_conditional :: proc(input: Retained_Check_Input, report: ^Uncovere
 		diagnostic_error := retained_conditional_condition_error(input, report, condition, "Non-boolean condition in ternary if expression")
 		if diagnostic_error != .None {return {}, diagnostic_error}
 	}
-	if input.expected_type == 0 {
-		left_implicit, left_implicit_error := retained_is_implicit_selector(input.tree, chosen)
-		if left_implicit_error != .None {return {}, left_implicit_error}
-		right_implicit, right_implicit_error := retained_is_implicit_selector(input.tree, children[4])
-		if right_implicit_error != .None {return {}, right_implicit_error}
-		if left_implicit || right_implicit {return retained_expr_uncovered(input, report)}
+	left_implicit, left_implicit_error := retained_is_implicit_selector(input.tree, chosen)
+	if left_implicit_error != .None {return {}, left_implicit_error}
+	right_implicit, right_implicit_error := retained_is_implicit_selector(input.tree, children[4])
+	if right_implicit_error != .None {return {}, right_implicit_error}
+	if left_implicit || right_implicit {
+		left_call, left_call_error := retained_expression_contains_call(input.tree, chosen)
+		right_call, right_call_error := retained_expression_contains_call(input.tree, children[4])
+		if left_call_error != .None {return {}, left_call_error}
+		if right_call_error != .None {return {}, right_call_error}
+		if left_call || right_call {return retained_expr_uncovered(input, report)}
 	}
-	left_input := input
-	left_input.node = chosen
-	left, left_error := check_retained_expression(left_input, report)
-	if left_error != .None {return {}, left_error}
-	right_input := input
-	right_input.node = children[4]
-	right, right_error := check_retained_expression(right_input, report)
-	if right_error != .None {return {}, right_error}
+	left, right: Retained_Operand
+	if input.expected_type == 0 && (left_implicit || right_implicit) {
+		if left_implicit && right_implicit {return retained_expr_uncovered(input, report)}
+		other_input := input
+		other_input.node = children[4] if left_implicit else chosen
+		other, other_error := check_retained_expression(other_input, report)
+		if other_error != .None {return {}, other_error}
+		is_enum, enum_error := retained_complete_enum_operand(data.artifact, other)
+		if enum_error != .None {return {}, enum_error}
+		if !is_enum {return retained_expr_uncovered(input, report)}
+		implicit_input := input
+		implicit_input.node = chosen if left_implicit else children[4]
+		implicit_input.expected_type = other.type
+		implicit, implicit_error := check_retained_expression(implicit_input, report)
+		if implicit_error != .None {return {}, implicit_error}
+		if left_implicit {left, right = implicit, other} else {left, right = other, implicit}
+	} else {
+		left_input := input
+		left_input.node = chosen
+		left, error = check_retained_expression(left_input, report)
+		if error != .None {return {}, error}
+		right_input := input
+		right_input.node = children[4]
+		right, error = check_retained_expression(right_input, report)
+		if error != .None {return {}, error}
+	}
 	left_tuple, left_tuple_error := retained_operand_is_tuple(data.artifact, left)
 	right_tuple, right_tuple_error := retained_operand_is_tuple(data.artifact, right)
 	if left_tuple_error != .None {return {}, left_tuple_error}
@@ -150,7 +200,19 @@ retained_expr_conditional :: proc(input: Retained_Check_Input, report: ^Uncovere
 	}
 	if input.expected_type != 0 {
 		hint, hint_error := retained_underlying_basic(data.artifact, input.expected_type)
-		if hint_error == .Invalid_Kind {return retained_expr_uncovered(input, report)}
+		if hint_error == .Invalid_Kind {
+			is_enum, enum_error := retained_complete_enum_operand(data.artifact, left)
+			if enum_error != .None {return {}, enum_error}
+			equal, equal_error := types_equal(data.artifact, left.type, input.expected_type)
+			if equal_error != .None {return {}, equal_error}
+			if !is_enum || !equal {return retained_expr_uncovered(input, report)}
+			left_call, left_call_error := retained_expression_contains_call(input.tree, chosen)
+			right_call, right_call_error := retained_expression_contains_call(input.tree, children[4])
+			if left_call_error != .None {return {}, left_call_error}
+			if right_call_error != .None {return {}, right_call_error}
+			if left_call || right_call {return retained_expr_uncovered(input, report)}
+			return Retained_Operand{mode = .Value, type = input.expected_type, provenance = {input.node, node.span}}, .None
+		}
 		if hint_error != .None {return {}, hint_error}
 		if hint.untyped != .Invalid {return retained_expr_uncovered(input, report)}
 		if hint.typed != .Any {

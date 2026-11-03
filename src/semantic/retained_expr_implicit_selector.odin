@@ -20,6 +20,18 @@ retained_is_implicit_selector :: proc(tree: syntax.Tree, id: syntax.Node_ID) -> 
 }
 
 @(private="package")
+retained_complete_enum_operand :: proc(artifact: Artifact, operand: Retained_Operand) -> (bool, Error) {
+	if operand.mode != .Constant && operand.mode != .Value &&
+	   operand.mode != .Variable && operand.mode != .Context {return false, .None}
+	if operand.type == 0 {return false, .None}
+	type, error := retained_underlying_type(artifact, operand.type)
+	if error != .None {return false, error}
+	info, info_error := type_info(artifact, type)
+	if info_error != .None {return false, info_error}
+	return info.kind == .Enum && info.retained_enum && info.enum_complete, .None
+}
+
+@(private="package")
 retained_enum_selector :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, node: syntax.Node, enum_type: Type_ID, spelling: string) -> (Retained_Operand, Error) {
 	data := (^Retained_Checker_Data)(input.checker)
 	type, type_error := retained_underlying_type(data.artifact, enum_type)
@@ -36,6 +48,9 @@ retained_enum_selector :: proc(input: Retained_Check_Input, report: ^Uncovered_R
 	if value_type_error != .None {return {}, value_type_error}
 	exact, exact_error := retained_enum_member_exact(input.checker, enum_type, symbol)
 	if exact_error != .None {return {}, exact_error}
+	if dependency_error := retained_reference_dependency(input, symbol, node.span); dependency_error != .None {
+		return {}, dependency_error
+	}
 	return {mode = .Constant, type = value_type, symbol = symbol, exact = exact, provenance = {input.node, node.span}}, .None
 }
 

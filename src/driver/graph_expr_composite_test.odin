@@ -1,0 +1,77 @@
+package driver
+
+import "../semantic"
+import "../source"
+import "../syntax"
+import "core:testing"
+
+// Reference: array_constant_runtime_literal and m3expr_array_runtime.
+@(test)
+retained_runtime_array_composite_from_parsed_source :: proc(t: ^testing.T) {
+	bundle := check_text("input.odin", "package p\nf :: proc(x: int) {\n _ = [2]int{1,x}\n value: [2]int = {1,x}\n _ = value\n _ = [2]int{1,2}\n _ = [2]int{x}\n}\n", context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
+	defer check_free(&bundle)
+	if !testing.expect(t, bundle.front_parsed != nil) {return}
+	nodes := (^Parsed_Unit_Data)(bundle.front_parsed).file_nodes
+	tree, tree_error := syntax.create_tree(bundle.snapshot, bundle.front_input[:bundle.front_input_count], nodes, context.allocator)
+	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&tree)
+	artifact, artifact_error := semantic.create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, semantic.Error.None) {return}
+	defer semantic.destroy_artifact(&artifact)
+	checker, checker_error := semantic.create_retained_checker(artifact, context.allocator)
+	if !testing.expect_value(t, checker_error, semantic.Error.None) {return}
+	defer semantic.destroy_retained_checker(&checker)
+	universe, _ := semantic.artifact_scope(artifact, 0, .Universe)
+	pkg, _ := semantic.artifact_scope(artifact, universe, .Package)
+	file, _ := semantic.artifact_scope(artifact, pkg, .File)
+	scope, _ := semantic.artifact_scope(artifact, file, .Block)
+	description := default_check_description()
+	if !testing.expect_value(t, semantic.retained_initialize_universe(checker, universe, description, {}), semantic.Error.None) {return}
+	integer_symbol, lookup_error := semantic.lookup_name(artifact, scope, "int")
+	if !testing.expect_value(t, lookup_error, semantic.Error.None) {return}
+	integer, integer_error := semantic.symbol_type(artifact, integer_symbol)
+	if !testing.expect_value(t, integer_error, semantic.Error.None) {return}
+	array, array_error := semantic.artifact_array(artifact, integer, 2)
+	if !testing.expect_value(t, array_error, semantic.Error.None) {return}
+	x, symbol_error := semantic.artifact_symbol(artifact, "x", scope, .Variable, integer, false, {})
+	if !testing.expect_value(t, symbol_error, semantic.Error.None) {return}
+	if !testing.expect_value(t, semantic.retained_register_lexical_operand(checker, x, .Value), semantic.Error.None) {return}
+	view, view_error := source.view(bundle.snapshot)
+	if !testing.expect_value(t, view_error, source.Error.None) {return}
+	input := semantic.Retained_Check_Input{
+		checker = checker, tree = tree, scope = scope, snapshot = bundle.snapshot,
+		description = description, scratch = context.allocator,
+		number_reader = {user_data = &bundle, decode = graph_decode_number_literal},
+	}
+	found := 0
+	for node, i in nodes {
+		if node.kind != .Composite_Expression {continue}
+		spelling := view.text[int(node.span.start):int(node.span.end)]
+		input.node = syntax.Node_ID(i + 1)
+		input.expected_type = 0
+		if spelling == "{1,x}" {input.expected_type = array}
+		report: semantic.Uncovered_Report
+		result, error := semantic.check_retained_expression(input, &report)
+		switch spelling {
+		case "[2]int{1,x}", "{1,x}":
+			if !testing.expect_value(t, error, semantic.Error.None) {return}
+			testing.expect_value(t, result.mode, semantic.Addressing_Mode.Value)
+			equal, equal_error := semantic.types_equal(artifact, result.type, array)
+			testing.expect_value(t, equal_error, semantic.Error.None)
+			testing.expect(t, equal)
+			testing.expect_value(t, result.provenance, syntax.Node_Ref{input.node, node.span})
+			testing.expect_value(t, report.node_total, u64(0))
+			if spelling == "[2]int{1,x}" {
+				input.retention_owner = x
+				_, retention_error := semantic.check_retained_expression(input, &report)
+				testing.expect_value(t, retention_error, semantic.Error.Uncovered_Construct)
+				input.retention_owner = 0
+			}
+		case "[2]int{1,2}", "[2]int{x}":
+			testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+		case: continue
+		}
+		found += 1
+	}
+	testing.expect_value(t, found, 4)
+}

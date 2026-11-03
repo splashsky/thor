@@ -1016,6 +1016,85 @@
       "flags": ["-no-entry-point", "-thread-count:1"]
     },
     {
+      "id": "m3expr_enum_comparison",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_enum_comparison",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1"]
+    },
+    {
+      "id": "m3expr_array_runtime",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_array_runtime",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1"]
+    },
+    {
+      "id": "m3expr_or_else_pair",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_or_else_pair",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1"]
+    },
+    {
+      "id": "m3expr_expand_alias_variable",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_expand_alias_variable",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'expand_to_tuple' has been replaced with 'expand_values'",
+      "diagnostic_position": {"offset": 47, "line": 5, "column": 6},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3expr_variadic_unspread",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_variadic_unspread",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Cannot assign value 'items' of type '[]int' to 'int'",
+      "diagnostic_position": {"offset": 82, "line": 5, "column": 4},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3expr_directive_uncalled",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_directive_uncalled",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'#config' must be used as a call",
+      "diagnostic_position": {"offset": 30, "line": 4, "column": 6},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3expr_directive_unknown",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_directive_unknown",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Unknown directive: #missing",
+      "diagnostic_position": {"offset": 30, "line": 4, "column": 6},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3expr_ternary_deferred_call",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_ternary_deferred_call",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Procedure calls that have an associated deferred procedure are not allowed within ternary expressions",
+      "diagnostic_position": {"offset": 161, "line": 8, "column": 27},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3expr_transmute_untyped",
       "category": "checker_expressions",
       "path": "cases/m3expr_transmute_untyped",
