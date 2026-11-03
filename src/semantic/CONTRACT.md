@@ -2826,6 +2826,21 @@ unused-expression error; a basic type produces its type-as-statement error using
 the resolved type identity. A child finding is preserved without a duplicate
 statement finding. Other spellings and operand modes report uncovered; a missing
 sink also reports uncovered when a statement finding is required.
+
+Direct local-declaration dispatch checks one mutable name with one initializer
+in a procedure, nested-procedure, or block scope. It resolves an explicit basic
+type if present, evaluates the initializer in the existing scope, and uses the
+assignment checker before adding an artifact-owned variable symbol with its
+declared or inferred type. A blank name records the no-new-declarations finding
+and its suggestion, still checks the initializer, and adds no binding.
+Redeclarations, using imports in the same scope, constants, multiple names or
+values, omitted initializers, and unsupported conversions report uncovered.
+An error can leave diagnostics, types, or exact values, but no new symbol is
+added until initializer checking succeeds. Procedure-level declaration
+precollection, usage checks and local variable operand lookup remain the
+caller's obligations; block checking therefore still rejects local declarations
+before traversal. No syntax or source pointer is retained in the symbol.
+
 Malformed tree roles return `Invalid_Value`. Scope and expression allocations
 use the artifact, checker and supplied scratch allocators; an error can leave
 valid scope, type, value or diagnostic prefixes. The checker and all syntax,

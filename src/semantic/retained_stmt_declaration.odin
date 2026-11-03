@@ -1,3 +1,121 @@
 package semantic
+
+import "../diagnostic"
+import "../source"
+import "../syntax"
+
 @(private="package")
-retained_stmt_declaration :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> Error {return retained_uncovered_node(input, report)}
+retained_stmt_declaration :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> Error {
+	data := (^Retained_Checker_Data)(input.checker)
+	artifact, artifact_error := artifact_writable(data.artifact)
+	if artifact_error != .None {return artifact_error}
+	scope := artifact.scopes[int(input.scope) - 1]
+	if scope.kind != .Procedure && scope.kind != .Block && scope.kind != .Nested {
+		return retained_uncovered_node(input, report)
+	}
+
+	names, error := syntax.first_child(input.tree, input.node)
+	if error != .None || names == 0 {return .Invalid_Value}
+	names_node, names_error := syntax.node(input.tree, names)
+	if names_error != .None {return .Invalid_Value}
+	if names_node.kind != .Name_List {return retained_uncovered_node(input, report)}
+	name_node_id, name_error := syntax.first_child(input.tree, names)
+	if name_error != .None || name_node_id == 0 {return .Invalid_Value}
+	next, next_error := syntax.next_sibling(input.tree, name_node_id)
+	if next_error != .None {return .Invalid_Value}
+	if next != 0 {return retained_uncovered_node(input, report)}
+	name_node, node_error := syntax.node(input.tree, name_node_id)
+	if node_error != .None {return .Invalid_Value}
+	if name_node.kind != .Name {return retained_uncovered_node(input, report)}
+	view, view_error := source.view(input.snapshot)
+	if view_error != .None || name_node.span.end < name_node.span.start ||
+	   name_node.span.end > u64(len(view.text)) {return .Invalid_Value}
+	name := view.text[int(name_node.span.start):int(name_node.span.end)]
+	if name == "" {return .Invalid_Value}
+	if name != "_" {
+		if scope_member(artifact, input.scope, name, false) != 0 {
+			return retained_uncovered_node(input, report)
+		}
+		for edge in artifact.usings {
+			if edge.scope == input.scope {return retained_uncovered_node(input, report)}
+		}
+	}
+
+	colon, colon_error := syntax.next_sibling(input.tree, names)
+	if colon_error != .None || colon == 0 {return .Invalid_Value}
+	colon_node, colon_node_error := syntax.node(input.tree, colon)
+	if colon_node_error != .None || colon_node.kind != .Operator ||
+	   u64(colon_node.tokens.end) != u64(colon_node.tokens.start) + 1 {return .Invalid_Value}
+	colon_token, colon_token_error := syntax.token(input.tree, colon_node.tokens.start)
+	if colon_token_error != .None || colon_token.kind != .Colon {return .Invalid_Value}
+	part, part_error := syntax.next_sibling(input.tree, colon)
+	if part_error != .None || part == 0 {return .Invalid_Value}
+	part_node, part_node_error := syntax.node(input.tree, part)
+	if part_node_error != .None {return .Invalid_Value}
+	type_node := syntax.Node_ID(0)
+	if part_node.kind != .Operator {
+		type_node = part
+		part, part_error = syntax.next_sibling(input.tree, part)
+		if part_error != .None {return .Invalid_Value}
+		if part == 0 {return retained_uncovered_node(input, report)}
+		part_node, part_node_error = syntax.node(input.tree, part)
+		if part_node_error != .None {return .Invalid_Value}
+	}
+	if part_node.kind != .Operator || u64(part_node.tokens.end) != u64(part_node.tokens.start) + 1 {
+		return retained_uncovered_node(input, report)
+	}
+	operator, operator_error := syntax.token(input.tree, part_node.tokens.start)
+	if operator_error != .None {return .Invalid_Value}
+	if operator.kind != .Assign {return retained_uncovered_node(input, report)}
+	list, list_error := syntax.next_sibling(input.tree, part)
+	if list_error != .None || list == 0 {return .Invalid_Value}
+	list_node, list_node_error := syntax.node(input.tree, list)
+	if list_node_error != .None {return .Invalid_Value}
+	if list_node.kind != .Expression_List {return retained_uncovered_node(input, report)}
+	next, next_error = syntax.next_sibling(input.tree, list)
+	if next_error != .None || next != 0 {return .Invalid_Value}
+	expression, expression_error := syntax.first_child(input.tree, list)
+	if expression_error != .None || expression == 0 {return .Invalid_Value}
+	next, next_error = syntax.next_sibling(input.tree, expression)
+	if next_error != .None {return .Invalid_Value}
+	if next != 0 {return retained_uncovered_node(input, report)}
+
+	if name == "_" {
+		if input.diagnostics == nil {return retained_uncovered_node(input, report)}
+		node, statement_error := syntax.node(input.tree, input.node)
+		if statement_error != .None {return .Invalid_Value}
+		notes := [1]string{"\tSuggestion: Try changing the declaration (:=) to an assignment (=)"}
+		if record_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+			code = "SEM010", severity = .Error, primary = node.span,
+			message = "No new declarations on the left hand side", notes = notes[:],
+		}); record_error != .None {return record_error}
+	}
+
+	nested := input
+	nested.expected_type = 0
+	destination := Type_ID(0)
+	if type_node != 0 {
+		nested.node = type_node
+		type_error: Error
+		destination, type_error = retained_resolve_type(nested, report)
+		if type_error != .None {return type_error}
+		basic, basic_error := retained_underlying_basic(data.artifact, destination)
+		if basic_error == .Invalid_Kind {return retained_uncovered_node(nested, report)}
+		if basic_error != .None {return basic_error}
+		if basic.typed == .Invalid || basic.untyped != .Invalid {
+			return retained_uncovered_node(nested, report)
+		}
+		nested.expected_type = destination
+	}
+	nested.node = expression
+	operand, check_error := check_retained_expression(nested, report)
+	if check_error != .None {return check_error}
+	assigned, assignment_error := retained_check_assignment(nested, operand, destination, "variable declaration", false, report)
+	if assignment_error != .None {return assignment_error}
+	if assigned.mode == .Invalid {return retained_uncovered_node(nested, report)}
+	if name == "_" {return .None}
+	type := destination if destination != 0 else assigned.type
+	if type == 0 {return .Invalid_Type}
+	_, symbol_error := artifact_symbol(data.artifact, name, input.scope, .Variable, type, false, name_node.span)
+	return symbol_error
+}

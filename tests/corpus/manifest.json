@@ -1,6 +1,36 @@
 {
   "cases": [
     {
+      "id": "m3stmt_local_variable",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_local_variable",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3stmt_blank_declaration",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_blank_declaration",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "No new declarations on the left hand side",
+      "diagnostic_position": {"offset": 52, "line": 4, "column": 2},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3stmt_blank_declaration_type_mismatch",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_blank_declaration_type_mismatch",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "No new declarations on the left hand side",
+      "diagnostic_position": {"offset": 66, "line": 4, "column": 2},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3_struct_type_flags",
       "category": "type_acceptance",
       "path": "cases/m3_struct_type_flags",

@@ -481,3 +481,13 @@ to that condition and produces `Undeclared name: x`. The direct
 statement-checking path alone has different condition wording, so these phases
 must not be conflated. The measured source and JSON streams are retained as
 `build\m3stmt\when-nonboolean.*` and `build\m3stmt\when-var.*`.
+
+Direct dispatch now checks a single-name mutable local with one initializer,
+including basic explicit types and inferred default types, without enabling
+locals in block traversal. The initializer is checked before a named variable
+enters scope; a blank name produces the reference's no-new-declarations
+finding and suggestion, then still checks the initializer. The declaration
+resolver currently registers constants only in file/package scopes, and
+identifier expressions currently route variables through constant resolution.
+Lexical constant precollection, variable operands, body control and usage
+tracking are prerequisites for enabling local declarations in blocks.
