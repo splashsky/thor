@@ -16,13 +16,16 @@ descent_spelling :: proc(state: ^Descent, index: int) -> string {
 @(private="package")
 descent_vet_tag :: proc(state: ^Descent, index: int) {
 	text := descent_spelling(state, index)
-	if text == "#+vet" {
+	if len(text) < 2 || text[:2] != "#+" {return}
+	text = text[2:]
+	for len(text) > 0 && (text[0] == ' ' || text[0] == '\t') {text = text[1:]}
+	if text == "vet" {
 		state.options.vet_deprecated = true
 		return
 	}
-	if len(text) <= len("#+vet") || text[:len("#+vet")] != "#+vet" ||
-	   (text[len("#+vet")] != ' ' && text[len("#+vet")] != '\t') {return}
-	start := len("#+vet")
+	if len(text) <= len("vet") || text[:len("vet")] != "vet" ||
+	   (text[len("vet")] != ' ' && text[len("vet")] != '\t') {return}
+	start := len("vet")
 	for start < len(text) && (text[start] == ' ' || text[start] == '\t') {start += 1}
 	if start == len(text) {state.options.vet_deprecated = true; return}
 	for start < len(text) {

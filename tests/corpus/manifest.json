@@ -27,6 +27,15 @@
       "diagnostic_contains": "cycle"
     },
     {
+      "id": "cli_vet_tag_whitespace",
+      "category": "cli",
+      "path": "cases/cli_vet_tag_whitespace",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Syntax Error: No need for a trailing comma"
+    },
+    {
       "id": "cli_multiple_flag_errors",
       "category": "cli",
       "path": "cases/cli_checker_options",
