@@ -30,11 +30,9 @@ can insert one final semicolon. Explicit semicolons prevent duplicate insertion.
 Synthetic separators have empty spans at the LF byte (including CRLF) or EOF and
 point to the raw newline/EOF token. Original tokens preserve spans and indices.
 
-Backslashes suppress insertion across whitespace/newlines. Their next observable
-token, including comments and tags, must start on a later source line. Chained
-continuations are checked against the token they ultimately expose. Invalid
-continuations produce structured `PAR001` findings while retaining grammar input
-for recovery. Raw lexical errors also set `has_errors`; original messages remain
+Backslashes suppress insertion across whitespace/newlines. The whole-file parser
+checks continuation placement using the raw stream. Raw lexical errors set
+`has_errors`; original messages remain
 owned by the lexer caller instead of being duplicated. A source error is not an
 API failure: `Input_Error.None` alone never authorizes success. The driver combines
 and orders findings before rendering. Test-only memory/testing imports verify
@@ -42,7 +40,7 @@ allocation freedom, cross-component origins, and failure atomicity.
 
 ## Whole-file grammar
 
-`parse_recursive_file` borrows the snapshot, authentic complete raw and
+`parse_file` borrows the snapshot, authentic complete raw and
 normalized token streams, nonaliasing output arrays, text buffer, decoder and
 allocator for the call. It validates source and streams, allocates bounded
 scratch through the supplied allocator, and releases it before returning.
@@ -50,174 +48,39 @@ The decoder receives the snapshot, the original raw text token and a temporary
 byte buffer. It returns the decoded byte count and true when valid, including
 counts larger than the buffer; false denotes an invalid literal. It must not
 retain its arguments. The driver separately owns literal diagnostics.
-`File_Result` counts nodes and findings and records source errors. Successful
-nodes cover the file in depth-first order; diagnostics borrow message bytes
-from the caller's text buffer, which must outlive their consumption. On an API
-failure output buffers may have changed, but no output is published. Capacity,
-allocation, stream, and source failures are distinct from source errors.
+`File_Result` counts nodes and findings and records whether any finding is an
+error. Successful nodes cover the file in depth-first order. Findings borrow
+message and suggestion bytes from the caller's text buffer, which must outlive
+their consumption. Warnings do not set `has_errors`. On an API failure output
+buffers may have changed, but no output is published. Capacity, allocation,
+stream, and source failures are distinct from source errors.
+Continuation findings use `PAR001` at the byte after the backslash, including
+EOF. `PAR148` identifies a synthetic-newline finding whose displayed position
+is the preceding byte. Consumers preserve these positions when ordering and
+presenting findings.
 Input and output storage must remain immutable and alive during the call;
 cancellation is between calls. No I/O or target policy occurs here.
 
-`measure_file` and `parse_file` borrow an immutable snapshot, its complete
-normalized token stream, and an `Expression_Workspace` with capacity for every
-non-EOF token. They validate input as the regional grammar entries do, allocate
-nothing, perform no I/O, and are deterministic; cancellation is between calls.
-The caller owns the workspace and output arrays, which must not alias each other
-or the inputs. Destruction or mutation requires exclusive ownership.
-
-`File_Result` gives node and diagnostic counts, unresolved region count,
-`has_errors`, and `complete`. A complete result contains a file root covering
-all tokens, including EOF, with package, declaration, expression, type, and
-procedure-body descendants in depth-first source order. The nodes can be copied
-into `syntax.create_tree`; the caller owns the diagnostics and source separately.
-Named declarations, ordinary and file-scope foreign imports, foreign blocks,
-file tags, `when` branches, attributes on these declarations, and
-expression/type grammar are handled directly. When a file item cannot be claimed, the result is incomplete
-and publishes no nodes or findings. A retained tree with outstanding nested
-regions is also incomplete. Neither completeness nor a nonzero root authorizes
-semantic success; callers must separately check `has_errors`.
-
-File attribute entries retain a `Value_Region` with its parsed expression child;
-the surrounding attribute list and declaration use the same roles as outlines.
-Chained groups and attributes in file-level `when` branches retain written
-order. Invalid attachments and unclaimed nested grammar retain the existing
-whole-file handoff.
-
-File-scope foreign imports and foreign blocks retain a parsed declaration inside
-their file-level `Region`. Import paths are expressions in written order; a
-block's `Foreign_Body_Region` contains a `Foreign_Declaration_Block` parsed
-in file context. The outer region preserves the file consumer's attachment and
-token-range roles and does not represent an outstanding foreign grammar
-obligation in a complete tree. Imports outside the root scope and unclaimed
-nested grammar retain the existing handoff.
-
-`parse_file` checks output capacities after parsing into workspace scratch.
-Insufficient output buffers return the required counts and leave both output
-arrays unchanged. Other API failures and unclaimed file items publish no output.
-Output spans and token origins remain tied to the input snapshot. Reusing the
-workspace does not mutate previously published output.
-
-## Declaration outlines
-
-`Input_Token` aliases `syntax.Token`, the storage vocabulary for normalized input.
-`measure_outline` and `outline` borrow the authentic normalized token stream and
-snapshot, plus caller-owned scratch `[]syntax.Token_Index` of at least token count.
-Both validate through `syntax.validate_tokens` before using input. Scratch is
-disposable and may change even when output capacity is insufficient; it must not
-alias source, input, nodes, or messages. No allocation, I/O, callbacks, target policy,
-or recursive nesting is involved. Calls are deterministic and cancellation is
-between calls. Counts are limited to `(max(u32)-1)/4` tokens and `(max(int)-1)/4`
-tokens to bound node/diagnostic arithmetic before writing.
-
-The required `upstream_has_errors` argument carries the OR of lexer, normalization,
-and other prior source-error results. It must not be cleared. `Outline_Result`
-reports exact node/diagnostic counts and structural `has_errors`, including upstream
-errors and invalid tokens. `Outline_Error` distinguishes invalid source/stream,
-short workspace, short outputs, and size overflow. Source findings are successful
-API calls with `has_errors = true`. A false flag means only that these structural
-checks found no errors; it never authorizes full grammar or semantic success.
-
-Measurement writes only scratch. `outline` first measures and checks capacities;
-API failure leaves node/message arrays untouched. Short outputs return exact
-required counts. Success writes only returned prefixes; inputs and arrays remain
-caller-owned. Output nodes use depth-first IDs starting at one and can be copied
-into `syntax.create_tree`, including recovered outlines. The caller owns the error
-result and diagnostics independently of that tree. Original findings are not copied
-or rendered by this stage.
-
-Outlining checks the initial package clause/name/separator, optional import alias
-and quoted path, prohibited `using import`, name-list declaration prefixes,
-type/value separator presence, and matching delimiters. It retains file tags,
-all named declarations, and other file-level regions. Expression/type/body regions
-retain their tokens; their grammar requires separate validation. Attribute chains
-attach to value/import declarations and token-only foreign regions through
-`Attributed_Declaration`. Known directives cannot head a file item: assert and
-panic statements keep their discharge path while every other known directive
-name before a foreign form, selection, import, or declaration reports `PAR146`
-at the directive name and retains a failing region; basic operand names and
-unknown directives keep the opaque handoff. Conditional constructs outline
-through their own entries. Import path values and package-wide consistency
-are separate from structural import recognition.
-Package-name token findings identify token categories directly; findings for
-other unexpected tokens retain their source spans for the composing driver to
-complete their spelling without allocating in the parser.
-When a recognized token follows the initial package name without a separator,
-the separator finding uses its reference token-kind wording at a zero-width
-point immediately after the name.
-No reference compilation is invoked. Recovered nodes do not imply valid syntax.
-
-If the first token after leading file tags is not `package`, outlining reports
-at that token and stops before publishing tags or other file items. A later
-`package` token produces the pre-package-content diagnostic; otherwise the
-missing-package diagnostic permits a package-level suggestion from other files.
-String and comment text does not count as a `package` token. Prior lexical
-errors remain independent findings.
-
-Balanced top-level semicolons synchronize items. A synthetic separator followed by
-an opening brace remains within a region, retaining next-line body structure,
-as does one followed by a `where` constraint clause, keeping multi-line
-procedure signatures whole. Items that are not packages, imports,
-colon declarations, recognized statements, foreign forms, directives,
-or closers fail with the shared `PAR117`; closers already reported
-while scanning, foreign forms, and directive statements keep their
-silent regions. Mismatched closing delimiters consume one opening delimiter; unmatched openings
-are reported at EOF. Unterminated groups may retain the remaining file as one
-region. No declarations or bytes are removed according to presumed reachability.
-Raw trivia is still accessible through source/raw origins. Findings `PAR002` through
-`PAR012` identify package/import/declaration/delimiter constraints; emission order
-is deterministic and driver publication uses the diagnostic ordering contract.
-
-File attributes share the body's ordered `Attribute_List`, `Attribute_Group`,
-`Attribute_Argument_List`, and `Attribute_Entry` roles. Each group retains its '@'
-operator and either one shorthand name or a parenthesized entry list. Entries
-retain names and optional '=' operators, but their nonempty values are
-`Value_Region` children, not parsed expressions. Each such region requires a
-separate `parse_expression` call in ordinary value context (`allow_ranges = false`)
-and its own findings, literal checks, nested body/opaque-region obligations, and
-semantic policy. Outline success does not discharge these obligations. Bare,
-empty, trailing-comma, and final-synthetic-newline groups preserve source order.
-Arbitrary names and duplicates remain visible without attribute policy lookup.
-
-Synthetic separators can connect groups and their declaration; explicit semicolons
-attach an `Empty_Statement` with `PAR108` instead of consuming the next declaration.
-The list excludes the final connecting separator; its wrapper covers through the
-attached declaration, excluding that declaration's terminating separator. File
-value/import declarations retain their ordinary outline layouts under the wrapper.
-Foreign blocks/imports retain whole `Region` children, with independent grammar
-obligations. Invalid attached constructs remain regions with `PAR108`; an absent
-declaration is omitted. Consumers must traverse wrapper roles, not assume every
-declaration is a direct file child or flatten metadata names into binding names.
-
-`PAR105` through `PAR108` cover attribute introducers/names, group separators and
-closers, and attachments. An omitted value after '=' uses `PAR013`. Delimiters
-inside value regions use `PAR011`/`PAR012`. Commas, closers, and top-level separators
-bound value regions; nested delimiters use the caller's same iterative scratch.
-A synthetic separator before a braced body remains in its value region. Recovery
-may retain an unterminated value through EOF; it never invents a declaration.
-The existing token-count bound, allocation freedom, two-pass sizing, atomic
-publication, upstream-error propagation, and call-only ownership remain unchanged.
-File structural attachment and body grammar remain separate entry contexts.
-
-A top-level 'where' in an attribute value makes comma ownership depend on value
-grammar. Such a parenthesized group retains one whole `Region` after the group's
-'@' operator instead of an argument list; delimiters are checked, but entry/value
-and constraint grammar remain explicit obligations. Recognition happens before
-node/message publication, preserving exact sizing and atomic capacities. Other
-groups and the attached declaration retain their ordinary roles. Consumers must
-not count only `Value_Region` nodes when collecting file grammar obligations;
-the attribute-group entry below discharges whole-group regions.
+The output includes a file root covering all tokens, including EOF, and retains
+declarations, statements, expressions, types, attributes, and all written
+conditional branches. Recovery nodes remain distinguishable from clean input.
+The caller may copy the output into `syntax.create_tree`; neither the root nor
+`complete` authorizes semantic success without checking `has_errors`. This entry
+is the whole-file grammar producer in package and file modes. The regional
+entries below provide checker scratch for a previously parsed syntax-clean file;
+their findings are not republished as file parse diagnostics.
 
 ## Attribute groups with constraints
 
-`measure_attribute_group` and `parse_attribute_group` consume the exact
-parenthesized range of a whole-group outline `Region` through the shared grammar
+`measure_attribute_group` and `parse_attribute_group` consume an exact
+parenthesized group range through the shared grammar
 workspace and publication contract, including its four-allocation lifecycle,
 capacity bounds, call-only borrows, and failure-atomic sizing. Output node one
 is the full file wrapper; node two is `Attribute_Group` for the exact selection,
 with its `Attribute_Argument_List` at node three when published. The list holds
 `Attribute_Entry` children with written `Name`, optional '=' operator, and
 parsed value expression in source order; `Attribute_Group_Result.group` carries
-the list ID, or zero for a handoff. A successful call or nonzero list cannot
+the list ID, or zero for an unresolved selection. A successful call or nonzero list cannot
 authorize compilation: literal findings, nested regions, policy, and semantic
 checks remain independent obligations.
 
@@ -226,9 +89,9 @@ inheriting outer newline permission. A comma separates entries only after a
 complete value, so constraint commas inside 'where' clauses and nested
 delimiters remain inside their values without guessed boundaries. Bare names
 are valid entries; empty groups publish an empty list. Missing names, separator
-violations, and missing closers reuse the outline `PAR106`/`PAR107` vocabulary,
+violations, and missing closers use the `PAR106`/`PAR107` vocabulary,
 and missing values reuse `PAR013`; recovery consumes one token per finding and
-never invents entries. Opaque values retain whole-selection handoff, discard
+never invents entries. Opaque values leave the selection unresolved, discard
 provisional findings, preserve upstream errors, and remain counted. Nested
 procedure bodies remain counted independent regions.
 
@@ -237,35 +100,6 @@ or target default is added. Semantic analysis owns entry applicability, value
 validity, duplicate processing order, generic declaration/instantiation timing,
 and effects before lowering or default reachability/DCE. Spelling alone grants
 no retention or removal permission.
-
-## File-level `when` selections
-
-File outlining structures `when` selections through `outline_file_when` and
-its helpers instead of retaining them as opaque regions. `When_Statement`
-nodes hold the `when` operator, a `Condition` wrapper, the branch body, and
-any `else` operator with its alternative in written order; `else when` chains
-nest as alternatives. Conditions stay `Value_Region` children for the ordinary
-expression entry without range permission. Braced branches hold recursively
-outlined file items; `do` branches hold one file item. Every branch stays
-available for required checking; structure alone selects, evaluates, retains,
-or removes nothing.
-
-Branch bodies share one file-item rule with top-level items: value/import
-declarations keep their outline layouts, attributes attach through the existing
-wrapper, foreign forms stay whole regions, and nested selections recurse with
-an explicit depth bound of 512 levels before handing off as regions. Imports
-in branches carry `PAR137` at the import path; file-placement violations carry
-the shared `PAR117` code with the reference's per-kind nouns at zero-width
-points (`return` at the operand position, assignments at the operator);
-missing conditions and bodies carry `PAR138`/`PAR139`;
-misplaced `do` bodies carry the shared `PAR059` line rule. Composite-literal
-conditions validate by trying each condition-level brace as the branch body in
-order and accepting only bodies followed by `else` or the selection end.
-Newlines may precede branch braces and `else`; a `do` body must share its
-`when` or `else` line. Unstructured selections fall back to whole-selection
-regions. Measurement and publication count identically, use caller-owned
-buffers and scratch only, and never retain source borrows. No allocator,
-recursion beyond the depth bound, target policy, or semantic decision is added.
 
 ## Foreign declarations
 
@@ -305,7 +139,7 @@ Braced paths require commas; trailing commas and a final synthetic separator
 before '}' are accepted. An explicit semicolon is a finding. A synthetic separator
 between a written import name and its path cannot join a following braced list.
 Path expressions establish ordinary independent value/newline context. Unknown
-or opaque operand grammar hands off the whole selection as one `Region`, with
+or opaque operand grammar retains the whole selection as one `Region`, with
 zero declaration ID and one remaining region, discarding provisional findings
 while preserving upstream errors. This is a grammar obligation, never acceptance.
 
@@ -392,7 +226,7 @@ finding (`PAR144`, blank names `PAR145`) and consume through their item,
 while blocks match braces into a token-only body region with its own
 counted obligation and continue parsing. Attributed blocks, malformed
 headers, nested foreign declarations, other directive statements and
-opaque operands retain whole-body handoff, a zero body ID, and one
+opaque operands leave the whole body unresolved, a zero body ID, and one
 counted region, discarding provisional findings while preserving
 upstream errors and supplied placement. Nested procedure regions
 remain counted in parsed bodies. Neither a clean body nor zero remaining regions
@@ -489,7 +323,7 @@ and immediately after unary `!`; explicit semicolons remain significant.
 
 Other directive forms and opaque
 operand grammar are retained as a single `Region` for the entire
-selection. Such a handoff publishes no expression ID, sets `region_count = 1`, and
+selection. An unresolved selection publishes no expression ID, sets `region_count = 1`, and
 discards provisional operator findings while preserving upstream errors. This is
 a grammar obligation, never acceptance or a source rejection. A region consumer
 must validate it before semantic use. Control statements (`defer`, `return`,
@@ -497,7 +331,7 @@ must validate it before semantic use. Control statements (`defer`, `return`,
 start a value operand — Odin has no if/for/switch/when expressions — so they
 report `PAR013` and skip one token instead of handing off silently, which used
 to fail the pipeline with no finding at all. Type context keeps the opaque
-handoff so declarations, headers, and opaque directives stay distinct. Findings `PAR013` through `PAR017` identify
+unresolved selection so declarations, headers, and opaque directives stay distinct. Findings `PAR013` through `PAR017` identify
 missing operands, trailing tokens, group/conditional separators, and invalid
 increment/decrement expressions, in deterministic emission order. `PAR013` from
 expression parsing and missing file-attribute values points at the unexpected
@@ -564,7 +398,7 @@ reused across entry points without retaining borrowed source/token pointers.
 
 Node one remains the full-file wrapper; node two is the selected `Type_Region`.
 `type_node` is the first parsed child (ID three), or zero for an empty/recovered
-selection with no type node or a grammar handoff. Remaining productions retain the
+selection with no type node or an unresolved selection. Remaining productions retain the
 whole range as a counted region, preserving upstream errors. Success requires zero
 regions, no source errors, and separate literal/name/type validation. A type node
 or storage owner alone never authorizes semantic use.
@@ -718,7 +552,7 @@ coexist. Nested wrappers retain every written entry and its ordering even when a
 finding applies. Repetition and conflict findings name the relevant policy or
 policy pair and use a zero-width span at the outer directive name. The private spelling classifier is shared with procedure suffix
 tags, while suffix lists retain their distinct scope, findings, and body artifact.
-Other hash productions and opaque children retain whole-selection handoff,
+Other hash productions and opaque children leave the selection unresolved,
 discard provisional findings, preserve upstream errors, and remain counted.
 
 All iterative workspace bounds, four explicit allocations, call-only borrows,
@@ -751,7 +585,7 @@ policies are otherwise ordered syntax without an eager duplication finding.
 
 `PAR133` identifies missing, empty, newline, non-call, or non-literal attachments.
 `PAR134` identifies opposite inlining policies on the same call. Other hash
-productions and opaque children retain whole-selection handoff, discard provisional
+productions and opaque children leave the selection unresolved, discard provisional
 findings, preserve upstream errors, and remain counted.
 
 The existing four-allocation iterative scratch, capacity bounds, call-only borrows,
@@ -776,7 +610,7 @@ operators, and local newline rules apply. It cannot directly supply a composite
 literal's type. Bare forms and semantically invalid arguments remain syntax;
 call requirements, arity, constness, identifier roles, scope, and types require
 separate semantic validation. Unrecognized or ambiguous hash grammar retains
-whole-selection handoff and prior source errors. `directive_known_name`
+an unresolved selection and prior source errors. `directive_known_name`
 composes every directive family's own matcher (basic, checking, control,
 call-policy, unroll, type) with no duplicated vocabulary; it classifies
 names for inventory only and never authorizes parsing or findings on its
@@ -834,7 +668,7 @@ type validity, layout, and required checking timing remain semantic obligations.
 
 Directives remain separate from parameter prefixes. Leading list recognition stops
 before a type directive and lets type grammar consume it, including after actual
-prefixes. Mixed later-name/type productions retain explicit handoff. Union and
+prefixes. Mixed later-name/type productions retain unresolved selections. Union and
 value lists delegate hash operands to expression/type grammar; unknown hash
 productions still hand off the whole selection, discarding provisional findings
 while retaining prior errors. Opaque bit-field header/field directives retain their
@@ -888,7 +722,7 @@ Every dimension, domain, backing type, field, tag, width, and initializer remain
 available for reference-required checking and later explicit roots/dependencies,
 effects/traps, and default first-class reachability/DCE. Apparent non-use cannot
 authorize removal or determine which checks depend on instantiation. Opaque
-directives still retain whole-selection handoff and prior source errors.
+directives still leave the selection unresolved with prior source errors.
 
 ## Aggregate types and composite literals
 
@@ -944,7 +778,7 @@ After named declarations begin, a missing ':' produces `PAR080`. An unnamed
 field tag produces `PAR081`; unnamed 'using' requires a single field (`PAR035`).
 If a type cannot start without consuming a token, recovery advances over an
 invalid child or completes at a delimiter; it never repeats an empty field.
-Mixed complex type-to-name productions retain the whole-selection handoff.
+Mixed complex type-to-name productions leave the selection unresolved.
 
 Record constraints use the same ordered expression list as procedure constraints.
 Header braces cannot become typed-literal suffixes, but a bare composite can
@@ -1056,8 +890,8 @@ count is positive. Several procedure literals can contribute several body
 regions. Signature findings and prior errors survive body-region publication.
 A body region must be discharged by statement/body grammar, never by interpreting
 its braces as a composite value. Other directives, mixed unnamed-to-named field
-forms, and other opaque productions still hand off the whole selected
-expression/type. That handoff
+forms, and other opaque productions retain the whole selected expression/type
+as an unresolved region. That region
 replaces all provisional nodes/regions/findings with one region and preserves
 prior errors. Every semantic consumer requires zero remaining regions and no
 source/value/type errors. Source order and all body tokens remain available for
@@ -1073,7 +907,7 @@ Entries are ordinary value expressions without range permission, so member
 access and calls remain visible for classification. Identifier and selector
 entries are valid members; grouped names stay transparent. A newline between
 `proc` and `{` keeps ordinary signature grammar, and type-context groups retain
-the whole-selection handoff with prior errors preserved.
+an unresolved selection with prior errors preserved.
 
 Each entry list owns its comma/newline policy. A trailing comma or final
 synthetic separator before `}` is allowed; entries on separate lines still
@@ -1102,7 +936,7 @@ reachability/DCE.
 procedure list machinery: named or unnamed parameters, an optional `->`
 result list, then a brace body. `asm` followed by `{` opens a group of
 ordinary value expressions instead. A newline may separate `asm` from either
-opener, and type-context `asm` retains the whole-selection handoff with prior
+opener, and type-context `asm` leaves the selection unresolved with prior
 errors preserved. The template completes as one `Asm_Template` node holding
 the `asm` operator, parameter and result lists, retained `where`/tag children
 when written, and the token-only `Asm_Body_Region`; the group completes as
@@ -1127,7 +961,7 @@ The existing four-allocation iterative scratch, capacity bounds, call-only
 borrows, exact measurement, failure-atomic node/message publication,
 deterministic recovery, allocation-free calls, and cancellation rules apply.
 No public API, allocator, import allowance, checking policy, or target default
-is added. Instruction bodies remain counted handoff regions, never statement
+is added. Instruction bodies remain counted regions, never statement
 grammar. Semantic analysis owns placement, legality, validation, and encoding
 before lowering; spelling alone grants no retention or removal permission
 under default reachability/DCE.
@@ -1155,7 +989,7 @@ Commas between declarations, explicit semicolons, and default/type operand rules
 keep their existing local context. Prefixes never consume an argument production.
 Type directives ('simd', 'type', 'row_major', 'column_major', 'sparse', and 'soa')
 remain distinct from prefixes and enter type grammar, including when preceded by
-prefixes. Mixed later-name/type forms and opaque operands retain explicit handoff,
+prefixes. Mixed later-name/type forms and opaque operands leave selections unresolved,
 which discards provisional findings and preserves prior source errors.
 
 The same four-allocation workspace, call-only source views, immutable borrowed
@@ -1319,7 +1153,7 @@ across expression, type, and body entry points cannot change published output.
 
 Node one remains the full file wrapper; node two is `Body_Region` covering the
 selection. `body` is node three when a parsed block is present, or zero for an
-empty/recovered selection without a body or a whole-selection grammar handoff.
+empty/recovered selection without a body or an unresolved selection.
 Output can be copied into a distinct immutable syntax tree; IDs are scoped to
 that artifact. Selected body spans and normalized indices retain full-stream
 coordinates and raw origins. The source tree/region/result is never mutated or
@@ -1331,7 +1165,7 @@ statements remain nodes; redundant synthetic separators remain tokens. Simple
 statements record expression lists, plain/compound assignments, local declarations
 with names, optional type and ':'/'=' initializer, 'using' statements/declarations,
 returns, break/continue with optional labels, fallthrough, and deferred statements
-or blocks. Local declarations use distinct syntax from file outlines. Recovered
+or blocks. Local declarations use distinct syntax from file declarations. Recovered
 name lists retain non-identifier expressions in local variable declarations for
 semantic checking; constant and foreign declarations retain the existing finding.
 No operand,
@@ -1400,9 +1234,8 @@ recovery, atomic capacities, and cancellation between calls apply. No public API
 dependency, mutable context, policy flag, or target default is added. Bare groups
 do not invent entry/list wrappers, keeping repeated shorthand chains within the
 shared bounds. Opaque values or attached foreign/import/header forms retain whole-
-selection handoff and prior errors. File outlines retain ordered attribute
-attachment with value-expression and foreign grammar obligations as described
-above; body success never validates a compilation unit.
+selection and prior errors. File trees retain ordered attribute
+attachments and parsed values; body success never validates a compilation unit.
 
 Attribute applicability, duplicate checking order, required values/types/constness,
 private/link/export policy, result-use rules, feature policy, and required generic

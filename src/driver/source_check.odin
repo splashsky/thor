@@ -4,6 +4,7 @@ import "core:mem"
 
 import "../diagnostic"
 import "../lexer"
+import "../literal"
 import "../parser"
 import "../source"
 import "../syntax"
@@ -18,6 +19,7 @@ MAX_FINDINGS :: 2048
 Check_Bundle :: struct {
 	snapshot:      source.Snapshot,
 	messages:      []diagnostic.Message,
+	parse_text:    []u8,
 	outline_copy:  []syntax.Node,
 	check_labels:  []diagnostic.Label,
 	check_notes:   []string,
@@ -39,7 +41,7 @@ Check_Bundle :: struct {
 	front_literals: []u8,
 	front_workspace: parser.Expression_Workspace,
 	front_parsed: Parsed_Unit,
-	front_outline: parser.Outline_Result,
+	front_outline: parser.File_Result,
 	front_raw_count: int,
 	front_input_count: int,
 	front_upstream_errors: bool,
@@ -62,6 +64,7 @@ check_free :: proc(bundle: ^Check_Bundle) {
 	if bundle.front_literals != nil {delete(bundle.front_literals, bundle.allocator)}
 	if bundle.snapshot != nil {source.destroy_snapshot(&bundle.snapshot)}
 	if bundle.messages != nil {delete(bundle.messages, bundle.allocator)}
+	if bundle.parse_text != nil {delete(bundle.parse_text, bundle.allocator)}
 	if bundle.outline_copy != nil {delete(bundle.outline_copy, bundle.allocator)}
 	if bundle.check_labels != nil {delete(bundle.check_labels, bundle.allocator)}
 	if bundle.check_notes != nil {delete(bundle.check_notes, bundle.allocator)}
@@ -71,6 +74,16 @@ check_free :: proc(bundle: ^Check_Bundle) {
 	if bundle.import_pool != nil {delete(bundle.import_pool, bundle.allocator)}
 	if bundle.tag_pool != nil {delete(bundle.tag_pool, bundle.allocator)}
 	bundle^ = {}
+}
+
+@(private="package")
+decode_parser_text :: proc(snapshot: source.Snapshot, token: lexer.Token, output: []u8) -> (int, bool) {
+	measured, error := literal.measure_text(snapshot, token)
+	if error != .None || measured.has_errors {return 0, false}
+	if measured.byte_count > len(output) {return measured.byte_count, true}
+	decoded, decode_error := literal.decode_text(snapshot, token, output)
+	if decode_error != .None || decoded.has_errors {return 0, false}
+	return decoded.byte_count, true
 }
 
 @(private="package", require_results)
@@ -94,18 +107,12 @@ check_text :: proc(name, text: string, allocator: mem.Allocator, config: Build_C
 	raw := make([]lexer.Token, token_cap, allocator)
 	input := make([]parser.Input_Token, token_cap, allocator)
 	nodes := make([]syntax.Node, token_cap*2, allocator)
-	scratch := make([]syntax.Token_Index, token_cap, allocator)
-	outcomes := make([]Unit_Outcome, token_cap, allocator)
-	stack := make([]Unit_Pending, token_cap, allocator)
 	digits := make([]u8, literal_cap, allocator)
 	literals := make([]u8, literal_cap, allocator)
-	if raw == nil || input == nil || nodes == nil || scratch == nil || outcomes == nil || stack == nil || digits == nil || literals == nil {
+	if raw == nil || input == nil || nodes == nil || digits == nil || literals == nil {
 		if raw != nil {delete(raw, allocator)}
 		if input != nil {delete(input, allocator)}
 		if nodes != nil {delete(nodes, allocator)}
-		if scratch != nil {delete(scratch, allocator)}
-		if outcomes != nil {delete(outcomes, allocator)}
-		if stack != nil {delete(stack, allocator)}
 		if digits != nil {delete(digits, allocator)}
 		if literals != nil {delete(literals, allocator)}
 		bundle.tool_failure = "allocate"
@@ -115,9 +122,6 @@ check_text :: proc(name, text: string, allocator: mem.Allocator, config: Build_C
 	defer if !transferred {delete(raw, allocator)}
 	defer if !transferred {delete(input, allocator)}
 	defer if !transferred {delete(nodes, allocator)}
-	defer delete(scratch, allocator)
-	defer delete(outcomes, allocator)
-	defer delete(stack, allocator)
 	defer if !transferred {delete(digits, allocator)}
 	defer if !transferred {delete(literals, allocator)}
 	lexical, lexical_error := lexer.scan(snapshot, raw, messages)
@@ -161,32 +165,28 @@ check_text :: proc(name, text: string, allocator: mem.Allocator, config: Build_C
 		return bundle
 	}
 	defer if !transferred {parser.destroy_expression_workspace(&workspace)}
-	discharge_base := base
 	outline_start := base
-	outlined: parser.Outline_Result
-	file_parsed := false
-	if !lexical.has_errors && !normalized.has_errors {
-		file, file_error := parser.parse_file(snapshot, input[:normalized.token_count], workspace, false, nodes, messages[base:])
-		if file_error == .None && file.complete && !file.has_errors && file.diagnostic_count == 0 {
-			outlined = parser.Outline_Result{file.node_count, 0, false}
-			file_parsed = true
+	bundle.parse_text = make([]u8, max(len(text)*8, 262144), allocator)
+	if bundle.parse_text == nil {bundle.tool_failure = "allocate"; return bundle}
+	outlined, file_error := parser.parse_file(snapshot, raw[:lexical.token_count], input[:normalized.token_count], nodes, messages[base:], bundle.parse_text, decode_parser_text, allocator)
+	if file_error != .None {bundle.tool_failure = "parse"; return bundle}
+	discharge_base := base + outlined.diagnostic_count
+	for i in outline_start + 1..<discharge_base {
+		for j := i; j > outline_start; j -= 1 {
+			left, right := messages[j - 1], messages[j]
+			swap := left.primary.start > right.primary.start
+			if left.primary.start == right.primary.start && left.primary.start == u64(len(text)) && left.code == "PAR001" && right.code != "PAR001" {swap = true}
+			if !swap {break}
+			messages[j - 1], messages[j] = right, left
 		}
-	}
-	if !file_parsed {
-		outline_error: parser.Outline_Error
-		outlined, outline_error = parser.outline(snapshot, input[:normalized.token_count], scratch, lexical.has_errors || normalized.has_errors, nodes, messages[base:])
-		if outline_error != .None {
-			bundle.tool_failure = "outline"
-			return bundle
-		}
-	}
-	discharge_base += outlined.diagnostic_count
-	if discharge_base > len(messages) {
-		bundle.tool_failure = "outline"
-		return bundle
 	}
 	if inspect_package {
 		for message in messages[outline_start:discharge_base] {
+			if message.code == "PAR002" {
+				bundle.finding_count = discharge_base
+				bundle.has_errors, bundle.parse_phase, bundle.complete = true, true, true
+				return bundle
+			}
 			if message.code == "PAR141" && (!bundle.has_parse_stop || message.primary.start < bundle.parse_stop) {
 				bundle.has_parse_stop = true
 				bundle.parse_stop = message.primary.start
@@ -250,18 +250,15 @@ check_text :: proc(name, text: string, allocator: mem.Allocator, config: Build_C
 		}
 	}
 	defer if !transferred && parsed != nil {destroy_parsed_unit(&parsed)}
-	result: Unit_Result
-	if file_parsed {
-		result = unit_file(snapshot, input[:normalized.token_count], raw[:lexical.token_count], nodes[:outlined.node_count], messages[discharge_base:], digits, literals, parsed)
-	} else {
-		result = discharge_unit(snapshot, input[:normalized.token_count], raw[:lexical.token_count], nodes[:outlined.node_count], outlined, lexical.has_errors || normalized.has_errors, workspace, nodes, messages[discharge_base:], outcomes, stack, digits, literals, parsed)
-	}
-	if !result.api_ok || result.capacity_exceeded || result.diagnostics < outlined.diagnostic_count || result.diagnostics - outlined.diagnostic_count > len(messages) - discharge_base {
-		bundle.tool_failure = "discharge"
+	parse_errors := outlined.has_errors || lexical.has_errors || normalized.has_errors
+	literal_owner := parsed if !parse_errors else nil
+	result := unit_file(snapshot, input[:normalized.token_count], raw[:lexical.token_count], nodes[:outlined.node_count], messages[discharge_base:], digits, literals, literal_owner)
+	result.has_errors = result.has_errors || parse_errors
+	if !result.api_ok || result.capacity_exceeded || result.diagnostics > len(messages) - discharge_base {
+		bundle.tool_failure = "parse"
 		return bundle
 	}
-	check_tail := base + result.diagnostics
-	check_tail = compose_owned_findings(input[:normalized.token_count], outcomes[:result.regions_discharged], messages, outline_start, outline_start + outlined.diagnostic_count, discharge_base, check_tail)
+	check_tail := discharge_base + result.diagnostics
 	if inspect_package {
 		if bundle.has_parse_stop {
 			write := 0
@@ -297,7 +294,7 @@ check_text :: proc(name, text: string, allocator: mem.Allocator, config: Build_C
 	for message in messages[:base] {
 		if message.severity == .Error {bundle.has_errors = true}
 	}
-	for i in base + result.diagnostics..<check_tail {
+	for i in discharge_base + result.diagnostics..<check_tail {
 		if messages[i].severity == .Error {bundle.has_errors = true; break}
 	}
 	bundle.complete = result.complete && checking_complete
@@ -319,40 +316,7 @@ check_text :: proc(name, text: string, allocator: mem.Allocator, config: Build_C
 }
 
 @(private="package", require_results)
-compose_owned_findings :: proc(tokens: []parser.Input_Token, outcomes: []Unit_Outcome, messages: []diagnostic.Message, outline_start, outline_end, grammar_start, end: int) -> int {
-	write := outline_start
-	for read in outline_start..<outline_end {
-		finding := messages[read]
-		owned := false
-		if finding.code == "PAR011" || finding.code == "PAR012" {
-			for outcome in outcomes {
-				if outcome.api_error != .None || outcome.nested != 0 || outcome.diagnostic_count == 0 {continue}
-				start := tokens[int(outcome.tokens.start)].span.start
-				stop := tokens[int(outcome.tokens.end)].span.start
-				if finding.primary.start < start || finding.primary.start >= stop {continue}
-				for grammar in messages[grammar_start:end] {
-					if grammar.severity == .Error && grammar.primary.start >= start && grammar.primary.start <= stop {
-						owned = true
-						break
-					}
-				}
-				if owned {break}
-			}
-		}
-		if !owned {
-			messages[write] = finding
-			write += 1
-		}
-	}
-	for read in outline_end..<end {
-		messages[write] = messages[read]
-		write += 1
-	}
-	return write
-}
-
-@(private="package", require_results)
-check_semantics :: proc(bundle: ^Check_Bundle, config: Build_Config, input: []parser.Input_Token, raw: []lexer.Token, outlined: parser.Outline_Result, workspace: parser.Expression_Workspace, nodes: []syntax.Node, digits, literals: []u8, parsed: Parsed_Unit, tail: int, package_mode: bool) -> (int, bool) {
+check_semantics :: proc(bundle: ^Check_Bundle, config: Build_Config, input: []parser.Input_Token, raw: []lexer.Token, outlined: parser.File_Result, workspace: parser.Expression_Workspace, nodes: []syntax.Node, digits, literals: []u8, parsed: Parsed_Unit, tail: int, package_mode: bool) -> (int, bool) {
 	allocator := bundle.allocator
 	check_labels := make([]diagnostic.Label, 4096, allocator)
 	check_notes := make([]string, 4096, allocator)

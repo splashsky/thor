@@ -10,7 +10,7 @@ import "../syntax"
 Text_Decoder :: proc(source.Snapshot, lexer.Token, []u8) -> (int, bool)
 
 @(require_results)
-parse_recursive_file :: proc(snapshot: source.Snapshot, raw: []lexer.Token, tokens: []Input_Token, output: []syntax.Node, messages: []diagnostic.Message, text: []u8, decode: Text_Decoder, allocator: mem.Allocator) -> (File_Result, Expression_Error) {
+parse_file :: proc(snapshot: source.Snapshot, raw: []lexer.Token, tokens: []Input_Token, output: []syntax.Node, messages: []diagnostic.Message, text: []u8, decode: Text_Decoder, allocator: mem.Allocator) -> (File_Result, Expression_Error) {
 	validation := syntax.validate_tokens(snapshot, tokens)
 	if validation == .Invalid_Source {return {}, .Invalid_Source}
 	if validation != .None {return {}, .Invalid_Stream}
@@ -32,9 +32,75 @@ parse_recursive_file :: proc(snapshot: source.Snapshot, raw: []lexer.Token, toke
 	if stack_error != nil || len(stack) != count {return {}, .Allocation_Failed}
 	defer delete(stack, allocator)
 	state := Descent{snapshot = snapshot, raw = raw, tokens = tokens, nodes = nodes, messages = messages, text = text, decode_text = decode}
+	continuations := -1
+	for token, i in raw {
+		if token.kind == .Backslash {
+			if continuations < 0 {continuations = i}
+			continue
+		}
+		if token.kind == .Whitespace || token.kind == .Byte_Order_Mark || token.kind == .Newline {continue}
+		if continuations >= 0 {
+			position, _ := source.locate(snapshot, token.span.start)
+			for j in continuations..<i {
+				if raw[j].kind != .Backslash {continue}
+				previous, _ := source.locate(snapshot, raw[j].span.start)
+				if previous.line == position.line {
+					point := source.Span{raw[j].span.file, raw[j].span.end, raw[j].span.end}
+					parts := [?]string{"Syntax Error: Expected a newline after \\"}
+					descent_message(&state, point, parts[:])
+					if !state.capacity_exceeded {state.messages[state.message_count - 1].code = "PAR001"}
+				}
+			}
+			continuations = -1
+		}
+	}
 	root := descent_file(&state)
 	if state.capacity_exceeded {return {}, .Insufficient_Buffers}
+	if tokens[state.position].kind == .Kw_Package {
+		header_error := false
+		for message in messages[:state.message_count] {
+			if message.code == "PAR002" {header_error = true; break}
+		}
+		if header_error {
+			write := 0
+			for message in messages[:state.message_count] {
+				if message.code == "PAR001" && message.primary.start > tokens[state.position].span.start {continue}
+				messages[write] = message
+				write += 1
+			}
+			state.message_count = write
+		}
+	}
+	continuations = 0
+	for message in messages[:state.message_count] {
+		if message.code != "PAR001" {break}
+		continuations += 1
+	}
+	write := continuations
+	for message in messages[continuations:state.message_count] {
+		low, high := 0, continuations
+		for low < high {
+			mid := low + (high - low) / 2
+			if messages[mid].primary.start < message.primary.start {low = mid + 1} else {high = mid}
+		}
+		if low < continuations && messages[low].primary.start == message.primary.start &&
+		   message.primary.start < u64(len(view.text)) && message.code != "PAR148" {
+			continue
+		}
+		messages[write] = message
+		write += 1
+	}
+	state.message_count = write
 	written, ok := descent_write_nodes(&state, root, output, stack)
 	if !ok {return {}, .Insufficient_Buffers}
-	return {node_count = written, diagnostic_count = state.message_count, has_errors = state.message_count > 0, complete = true}, .None
+	has_errors := false
+	for message in messages[:state.message_count] {
+		if message.severity == .Error {has_errors = true; break}
+	}
+	return {node_count = written, diagnostic_count = state.message_count, has_errors = has_errors, complete = true}, .None
+}
+
+@(private="package", require_results)
+is_import_string :: proc "contextless" (kind: lexer.Kind) -> bool {
+	return kind == .String || kind == .Raw_String || kind == .Multiline_String || kind == .Multiline_Raw_String
 }

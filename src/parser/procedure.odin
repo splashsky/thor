@@ -267,11 +267,6 @@ procedure_signature_complete :: proc(data: ^Expression_Data, frame: ^Expression_
 			body = expression_node(data, .Operator, data.position, data.position + 1)
 			data.position += 1
 		} else if expression_peek(data) == .Open_Brace {
-			if data.entry == .File {
-				frame.phase = .Procedure_Body
-				statement_push(data)
-				return
-			}
 			start := data.position
 			depth := 0
 			for data.position < data.end {
@@ -311,16 +306,6 @@ expression_procedure_phase :: proc(data: ^Expression_Data, frame: ^Expression_Fr
 	#partial switch frame.phase {
 	case .Procedure_Group_Next, .Procedure_Group_Entry:
 		return expression_procedure_group_phase(data, frame, kind)
-	case .Procedure_Body:
-		if data.returned == 0 {data.handoff = true; return true}
-		start := int(data.nodes[data.returned - 1].node.tokens.start)
-		children := [?]int{data.returned}
-		body := expression_node(data, .Region, start, data.position, children[:])
-		parts := [?]int{frame.left, body}
-		frame.left = expression_node(data, .Procedure_Expression, frame.start, data.position, parts[:])
-		frame.phase = .Tail
-		frame.postfix = true
-		return true
 	case .Procedure_Next:
 		if kind == .Close_Paren || kind == .EOF || kind == .Close_Bracket || kind == .Close_Brace || kind == .Arrow || kind == .Kw_Case {
 			procedure_list_complete(data, frame)

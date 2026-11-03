@@ -29,6 +29,27 @@ render_json_output :: proc(findings: []driver.Package_Finding, allocator: mem.Al
 render_text_output :: proc(findings: []driver.Package_Finding, semantic_mode: bool, allocator: mem.Allocator) -> ([]u8, bool) {
 	buffer := Json_Buffer{allocator = allocator}
 	for finding in findings {
+		if finding.message.code == "PAR090" || finding.message.code == "PAR091" {
+			view, view_error := source.view(finding.snapshot)
+			position, position_error := source.locate(finding.snapshot, finding.message.primary.start)
+			if finding.message.code == "PAR148" && finding.message.primary.start > 0 {
+				position, position_error = source.locate(finding.snapshot, finding.message.primary.start - 1)
+			}
+			if view_error != .None || position_error != .None {buffer.failed = true; break}
+			for i in 0..<len(view.name) {json_write(&buffer, "/" if view.name[i] == '\\' else view.name[i:i + 1])}
+			json_write(&buffer, "(")
+			json_number(&buffer, position.line)
+			json_write(&buffer, ":")
+			json_number(&buffer, position.column)
+			json_write(&buffer, ") ")
+			json_write(&buffer, finding.message.message)
+			json_write(&buffer, " \n")
+			if finding.message.code == "PAR090" && finding.message.help != "" {
+				json_write(&buffer, finding.message.help)
+				json_write(&buffer, " \n")
+			}
+			continue
+		}
 		if semantic_mode {
 			snapshots := [1]source.Snapshot{finding.snapshot}
 			size, err := diagnostic.measure_text(finding.message, snapshots[:])

@@ -2,6 +2,7 @@ package driver
 
 import "../syntax"
 import "../diagnostic"
+import "core:mem"
 import "core:testing"
 
 @(test)
@@ -17,6 +18,38 @@ whole_file_validation_without_retaining_a_unit :: proc(t: ^testing.T) {
 	result := unit_file(bundle.snapshot, bundle.front_input[:bundle.front_input_count], bundle.front_raw[:bundle.front_raw_count], nodes, messages[:], digits[:], literals[:], nil)
 	testing.expect(t, result.api_ok && result.complete && !result.has_errors)
 	testing.expect_value(t, result.literals_decoded, 1)
+}
+
+@(test)
+whole_file_literal_capacity_and_owner_identity :: proc(t: ^testing.T) {
+	bundle := check_text("pkg/main.odin", "package main\nvalue :: 1234\nmain :: proc() { _ = value }\n", context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, keep_parsed = true)
+	defer check_free(&bundle)
+	if !testing.expect(t, bundle.front_parsed != nil && bundle.complete && !bundle.has_errors) {return}
+	tokens := bundle.front_input[:bundle.front_input_count]
+	nodes := (^Parsed_Unit_Data)(bundle.front_parsed).file_nodes
+	testing.expect(t, parsed_unit_matches(bundle.front_parsed, bundle.snapshot, tokens))
+	copied := make([]syntax.Token, len(tokens), context.allocator)
+	defer delete(copied, context.allocator)
+	copy(copied, tokens)
+	testing.expect(t, !parsed_unit_matches(bundle.front_parsed, bundle.snapshot, copied))
+	messages: [8]diagnostic.Message
+	text: [16]u8
+	short := unit_file(bundle.snapshot, tokens, bundle.front_raw[:bundle.front_raw_count], nodes, messages[:], nil, text[:], nil)
+	testing.expect(t, short.capacity_exceeded && !short.complete)
+	owner, ok := create_parsed_unit(mem.Allocator{})
+	testing.expect(t, !ok && owner == nil)
+	destroy_parsed_unit(&owner)
+}
+
+@(test)
+whole_file_literal_failures_are_reported :: proc(t: ^testing.T) {
+	bundle := check_text("pkg/main.odin", "package main\nx :: \"\\U00110000\"\n", context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, keep_parsed = true)
+	defer check_free(&bundle)
+	testing.expect(t, bundle.has_errors && bundle.front_parsed == nil)
+	if testing.expect_value(t, bundle.finding_count, 1) {
+		testing.expect_value(t, bundle.messages[0].code, "LIT003")
+		testing.expect_value(t, bundle.messages[0].message, "Syntax Error: Invalid string literal")
+	}
 }
 
 @(test)
@@ -107,57 +140,58 @@ whole_file_tree_supplies_expression_type_and_body_subtrees :: proc(t: ^testing.T
 			testing.expect_value(t, part.nodes[int(part.root) - 1].kind, syntax.Kind.Block_Statement)
 		}
 
-		@(test)
-		whole_file_tree_preserves_import_inspection :: proc(t: ^testing.T) {
-			text := "package main\nimport f \"./sub\"\nmain :: proc() {}\n"
-			bundle := check_text("pkg/main.odin", text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, keep_parsed = true)
-			defer check_free(&bundle)
-			if !testing.expect(t, bundle.front_parsed != nil && bundle.complete && !bundle.has_errors) {return}
-			testing.expect(t, len((^Parsed_Unit_Data)(bundle.front_parsed).file_nodes) > 0)
-			if !testing.expect_value(t, len(bundle.imports), 1) {return}
-			testing.expect_value(t, bundle.imports[0].alias, "f")
-			testing.expect_value(t, bundle.imports[0].path, "./sub")
-		}
-
-		@(test)
-		whole_file_tree_checks_selected_when_branches :: proc(t: ^testing.T) {
-			text := "package main\nwhen true { value :: 2 } else when false { value :: 3 } else { value :: 4 }\nmain :: proc() { _ = value }\n"
-			bundle := check_text("pkg/main.odin", text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, keep_parsed = true)
-			defer check_free(&bundle)
-			if !testing.expect(t, bundle.front_parsed != nil && bundle.complete && !bundle.has_errors) {return}
-			data := (^Parsed_Unit_Data)(bundle.front_parsed)
-			if !testing.expect(t, len(data.file_nodes) > 0) {return}
-			conditions := 0
-			for node, index in data.file_nodes {
-				if node.kind != .Condition {continue}
-				child, ok := parsed_file_child(data.file_nodes, syntax.Node_ID(index + 1))
-				if !testing.expect(t, ok) {continue}
-				region := data.file_nodes[int(child) - 1]
-				part, found := parsed_unit_region(bundle.front_parsed, .Expression, region.tokens)
-				if !testing.expect(t, found && &part.nodes[0] == &data.file_nodes[0]) {continue}
-				conditions += 1
-			}
-			testing.expect_value(t, conditions, 2)
-			check_retained(&bundle, ".odin", Build_Config{"windows", "amd64"})
-			testing.expect_value(t, bundle.tool_failure, "")
-			testing.expect(t, bundle.complete && !bundle.has_errors)
-		}
-
-		@(test)
-		whole_file_tree_checks_selected_when_do_declaration :: proc(t: ^testing.T) {
-			text := "package main\nwhen false do value :: 3\nelse do value :: 4\nmain :: proc() { _ = value }\n"
-			bundle := check_text("pkg/main.odin", text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, keep_parsed = true)
-			defer check_free(&bundle)
-			if !testing.expect(t, bundle.front_parsed != nil && bundle.complete && !bundle.has_errors) {return}
-			testing.expect(t, len((^Parsed_Unit_Data)(bundle.front_parsed).file_nodes) > 0)
-			check_retained(&bundle, ".odin", Build_Config{"windows", "amd64"})
-			testing.expect_value(t, bundle.tool_failure, "")
-			testing.expect(t, bundle.complete && !bundle.has_errors)
-		}
 	}
 	testing.expect_value(t, expressions, 2)
 	testing.expect_value(t, types, 1)
 	testing.expect_value(t, bodies, 1)
+	check_retained(&bundle, ".odin", Build_Config{"windows", "amd64"})
+	testing.expect_value(t, bundle.tool_failure, "")
+	testing.expect(t, bundle.complete && !bundle.has_errors)
+}
+
+@(test)
+whole_file_tree_preserves_import_inspection :: proc(t: ^testing.T) {
+	text := "package main\nimport f \"./sub\"\nmain :: proc() {}\n"
+	bundle := check_text("pkg/main.odin", text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, keep_parsed = true)
+	defer check_free(&bundle)
+	if !testing.expect(t, bundle.front_parsed != nil && bundle.complete && !bundle.has_errors) {return}
+	testing.expect(t, len((^Parsed_Unit_Data)(bundle.front_parsed).file_nodes) > 0)
+	if !testing.expect_value(t, len(bundle.imports), 1) {return}
+	testing.expect_value(t, bundle.imports[0].alias, "f")
+	testing.expect_value(t, bundle.imports[0].path, "./sub")
+}
+
+@(test)
+whole_file_tree_checks_selected_when_branches :: proc(t: ^testing.T) {
+	text := "package main\nwhen true { value :: 2 } else when false { value :: 3 } else { value :: 4 }\nmain :: proc() { _ = value }\n"
+	bundle := check_text("pkg/main.odin", text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, keep_parsed = true)
+	defer check_free(&bundle)
+	if !testing.expect(t, bundle.front_parsed != nil && bundle.complete && !bundle.has_errors) {return}
+	data := (^Parsed_Unit_Data)(bundle.front_parsed)
+	if !testing.expect(t, len(data.file_nodes) > 0) {return}
+	conditions := 0
+	for node, index in data.file_nodes {
+		if node.kind != .Condition {continue}
+		child, ok := parsed_file_child(data.file_nodes, syntax.Node_ID(index + 1))
+		if !testing.expect(t, ok) {continue}
+		region := data.file_nodes[int(child) - 1]
+		part, found := parsed_unit_region(bundle.front_parsed, .Expression, region.tokens)
+		if !testing.expect(t, found && &part.nodes[0] == &data.file_nodes[0]) {continue}
+		conditions += 1
+	}
+	testing.expect_value(t, conditions, 2)
+	check_retained(&bundle, ".odin", Build_Config{"windows", "amd64"})
+	testing.expect_value(t, bundle.tool_failure, "")
+	testing.expect(t, bundle.complete && !bundle.has_errors)
+}
+
+@(test)
+whole_file_tree_checks_selected_when_do_declaration :: proc(t: ^testing.T) {
+	text := "package main\nwhen false do value :: 3\nelse do value :: 4\nmain :: proc() { _ = value }\n"
+	bundle := check_text("pkg/main.odin", text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, keep_parsed = true)
+	defer check_free(&bundle)
+	if !testing.expect(t, bundle.front_parsed != nil && bundle.complete && !bundle.has_errors) {return}
+	testing.expect(t, len((^Parsed_Unit_Data)(bundle.front_parsed).file_nodes) > 0)
 	check_retained(&bundle, ".odin", Build_Config{"windows", "amd64"})
 	testing.expect_value(t, bundle.tool_failure, "")
 	testing.expect(t, bundle.complete && !bundle.has_errors)

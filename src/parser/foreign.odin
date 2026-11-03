@@ -20,7 +20,7 @@ parse_foreign :: proc(snapshot: source.Snapshot, tokens: []Input_Token, range: s
 @(private="package")
 Foreign_Frame :: struct {
 	operator, import_operator, name, list_start, first, last, item_start: int,
-	multiple, file_item: bool,
+	multiple: bool,
 }
 
 @(private="package")
@@ -53,12 +53,6 @@ foreign_block :: proc(data: ^Expression_Data, frame: ^Expression_Frame) {
 	body := 0
 	if expression_peek(data) == .Open_Brace {
 		start := data.position
-		if f.file_item {
-			f.item_start = start
-			frame.phase = .Foreign_Body
-			statement_block_push(data, .Foreign_File)
-			return
-		}
 		depth := 0
 		for data.position < data.end {
 			kind := data.tokens[data.position].kind
@@ -158,14 +152,6 @@ expression_foreign_phase :: proc(data: ^Expression_Data, frame: ^Expression_Fram
 		} else {
 			foreign_paths_complete(data, frame)
 		}
-		return true
-	case .Foreign_Body:
-		if data.returned == 0 {data.handoff = true; return true}
-		body_children := [?]int{data.returned}
-		body := expression_node(data, .Foreign_Body_Region, f.item_start, data.position, body_children[:])
-		children := [?]int{f.operator, f.name, body}
-		declaration := expression_node(data, .Foreign_Block_Declaration, frame.start, data.position, children[:])
-		expression_finish(data, declaration)
 		return true
 	}
 	return false

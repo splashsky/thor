@@ -135,7 +135,7 @@ foreign_type_parse_preserves_scratch_and_warning_policy :: proc(t: ^testing.T) {
 	cases := [?]struct {text: string, accepted: bool}{
 		{"int", true},
 		{"proc(x: int) -> int", true},
-		{"struct #align 16 {x: u8}", false},
+		{"struct #align 16 {x: u8}", true},
 	}
 	for item in cases {
 		fixture: Resolve_Fixture

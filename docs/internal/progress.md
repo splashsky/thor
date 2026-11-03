@@ -248,14 +248,11 @@ for `examples/all`, `examples/demo`, and `core/fmt`; the prior medians were
 do not measure successful compilation. Evidence is in `build/m2c-2/sweep.json`
 and `build/m2c-2/timings.json`.
 
-The recursive-parser switchover remains uncommitted. A switched candidate
-passed 3,169/4,375 corpus cases, with one regression and 252 improvements
-against `artifacts/corpus/20261102T233826Z-5424ea3c/report.json`; evidence is
-in `artifacts/corpus/20261103T014735Z-d9a8bdae/report.json`. A subsequent
-candidate passed five focused header/tag cases, including that regression
-(`artifacts/corpus/20261103T015031Z-01d85d0b/report.json`). The work-in-progress
-patch and its new test fixture are saved under `build/m2c-4/`; the production
-tree is restored pending warning support, test migration and contract updates.
-The switched driver suite still had two failing tests
-(`build/m2c-4/driver-final.log`). Repository checks passed on the restored
-tree (`build/m2c-4/check-restored.log`).
+The recursive-parser switchover passed 3,180/4,381 corpus cases, with zero
+regressions and 256 improvements against
+`artifacts/corpus/20261102T233826Z-5424ea3c/report.json`. Evidence is in
+`artifacts/corpus/20261103T020955Z-b274c508/report.json`; focused continuation,
+header and warning cases are in
+`artifacts/corpus/20261103T020950Z-0f58969c/report.json`. Repository checks
+passed (`build/m2c-4/check-switch-final.log`). Parser non-test lines fell from
+10,051 to 8,786 across the switchover (6,445 at `6190a0c5`).

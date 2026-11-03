@@ -38,8 +38,8 @@ reuses `diagnostic` message data.
   Directory parse findings marked as EOF points use the driver's reference
   column convention, including column zero after a final newline.
   Primary messages, `\tat`
-  label locations, and verbatim notes. Help text is omitted:
-  no probed reference stream carries it. Clean runs emit
+  label locations, verbatim notes, and parser alignment suggestions. Other help
+  text is omitted. Clean runs emit
   zero bytes. Shape parity is structural; message wording
   and span conventions converge slice by slice. Primary messages split at
   line feeds, trim trailing space, tab, carriage return and NUL, and stop at
@@ -126,8 +126,7 @@ incomplete result; otherwise a skipped declaration is a tool failure.
   any `Error` other than findings becomes exit 1 with a
   one-line stderr note naming the stage. Findings never mask
   tool failures: a tool failure exits 1 without rendering
-  partial findings as success. Incomplete discharge caused by a
-  parser API error or exhausted buffers is a tool failure.
+  partial findings as success. A parser API error or exhausted buffers is a tool failure.
 - Determinism: directory source findings follow the sequential-reference
   position ordering described in `docs/diagnostics.md`; single-file checking
   preserves its stage and declaration order. No wall-clock, thread, or locale

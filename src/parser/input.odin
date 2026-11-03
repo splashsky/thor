@@ -64,25 +64,6 @@ append_input :: proc(state: ^Input_State, token: lexer.Token, origin: int, synth
 	state.result.token_count += 1
 }
 
-@(private="package")
-continuation_error :: proc(state: ^Input_State, token: lexer.Token) {
-	if state.result.diagnostic_count == max(int) {
-		state.error = .Too_Large
-		return
-	}
-	if state.publish {
-		state.messages[state.result.diagnostic_count] = diagnostic.Message{
-			code = "PAR001",
-			severity = .Error,
-			primary = token.span,
-			message = "A line continuation must lead to a token on a later line.",
-			help = "Move the following token or comment to the next line, or remove the backslash.",
-		}
-	}
-	state.result.diagnostic_count += 1
-	state.result.has_errors = true
-}
-
 @(private="package", require_results)
 input_process :: proc(snapshot: source.Snapshot, raw: []lexer.Token, output: []Input_Token, messages: []diagnostic.Message, publish: bool) -> (Input_Result, Input_Error) {
 	view, source_error := source.view(snapshot)
@@ -94,14 +75,10 @@ input_process :: proc(snapshot: source.Snapshot, raw: []lexer.Token, output: []I
 	}
 	state := Input_State{output = output, messages = messages, publish = publish}
 	pending := false
-	continuations := -1
 	for token, i in raw {
 		state.result.has_errors = state.result.has_errors || token.malformed || token.kind == .Invalid
 		if token.kind == .Backslash {
 			pending = false
-			if continuations < 0 {
-				continuations = i
-			}
 			continue
 		}
 		if token.kind == .Whitespace || token.kind == .Byte_Order_Mark {
@@ -115,18 +92,6 @@ input_process :: proc(snapshot: source.Snapshot, raw: []lexer.Token, output: []I
 				pending = false
 			}
 			continue
-		}
-		if continuations >= 0 {
-			position, _ := source.locate(snapshot, token.span.start)
-			for j in continuations..<i {
-				if raw[j].kind == .Backslash {
-					previous, _ := source.locate(snapshot, raw[j].span.start)
-					if previous.line == position.line {
-						continuation_error(&state, raw[j])
-					}
-				}
-			}
-			continuations = -1
 		}
 		if token.kind == .Line_Comment || token.kind == .Block_Comment {
 			continue

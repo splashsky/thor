@@ -17,13 +17,13 @@ file_when_conditions_and_branch_values_compose_through_driver_ranges :: proc(t: 
 	tokens: [256]parser.Input_Token
 	nodes: [256]syntax.Node
 	messages: [64]diagnostic.Message
-	scratch: [256]syntax.Token_Index
+	parse_text: [8192]u8
 	lexical, lexical_error := lexer.scan(snapshot, raw[:], messages[:])
 	if !testing.expect_value(t, lexical_error, lexer.Error.None) {return}
 	input, input_error := parser.normalize_input(snapshot, raw[:lexical.token_count], tokens[:], messages[:])
 	if !testing.expect_value(t, input_error, parser.Input_Error.None) {return}
-	outlined, outline_error := parser.outline(snapshot, tokens[:input.token_count], scratch[:], lexical.has_errors || input.has_errors, nodes[:], messages[:])
-	if !testing.expect_value(t, outline_error, parser.Outline_Error.None) {return}
+	outlined, outline_error := parser.parse_file(snapshot, raw[:lexical.token_count], tokens[:input.token_count], nodes[:], messages[:], parse_text[:], decode_parser_text, context.allocator)
+	if !testing.expect_value(t, outline_error, parser.Expression_Error.None) {return}
 	testing.expect(t, !outlined.has_errors)
 	outline, tree_error := syntax.create_tree(snapshot, tokens[:input.token_count], nodes[:outlined.node_count], context.allocator)
 	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}

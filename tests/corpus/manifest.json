@@ -1,6 +1,60 @@
 {
   "cases": [
     {
+      "id": "recursive_continuation_collision",
+      "category": "package_loading",
+      "path": "cases/recursive_continuation_collision",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Syntax Error: Expected a newline after"
+    },
+    {
+      "id": "recursive_header_stops_continuations",
+      "category": "package_loading",
+      "path": "cases/recursive_header_stops_continuations",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Syntax Error: Expected only comments or lines starting with '#+' before the package declaration"
+    },
+    {
+      "id": "recursive_continuation_same_line",
+      "category": "lexer_rejection",
+      "path": "cases/recursive_continuation_same_line",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Syntax Error: Expected a newline after"
+    },
+    {
+      "id": "recursive_tag_warning_expressions",
+      "category": "aggregate_tag_warning",
+      "path": "cases/recursive_tag_warning_expressions",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Syntax Error: Expected an operand"
+    },
+    {
+      "id": "recursive_tag_warnings_text",
+      "category": "aggregate_tag_warning",
+      "path": "cases/recursive_tag_warnings_text",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Syntax Error: Expected an operand"
+    },
+    {
+      "id": "recursive_tag_warnings_json",
+      "category": "aggregate_tag_warning",
+      "path": "cases/recursive_tag_warnings_json",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Syntax Error: Expected an operand"
+    },
+    {
       "id": "file_statement_invalid_colon",
       "category": "statement_rejection",
       "path": "cases/file_statement_invalid_colon",

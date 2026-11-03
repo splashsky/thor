@@ -46,9 +46,9 @@ Immutable queries may run concurrently while the owner remains alive. Consumers
 retain their owning tree with all IDs.
 
 `Package_Clause`, `Import_Declaration`, `Value_Declaration`, and `Name` record
-declaration structure. `Type_Region`, `Value_Region`, and `Region` retain token
-ranges whose grammar must be validated before semantic use. A tree is a storage
-artifact: its existence proves neither grammatical nor semantic correctness.
+declaration structure. `Type_Region`, `Value_Region`, and `Region` retain token ranges and, in a
+whole-file parse, their parsed children. A tree is a storage artifact: its
+existence proves neither grammatical nor semantic correctness.
 `Invalid` can carry recovered syntax. Source-error authorization belongs to the
 producer's separate result and diagnostics, never to a nonzero node ID.
 An import path `Value_Region` may contain its written `Literal_Expression`;
@@ -60,8 +60,7 @@ operators, an optional written library `Name`, and `Foreign_Path_List`. The list
 contains value-expression children in written order; its range includes braces
 for a braced list or the literal token for a single path. An absent library name
 has no fabricated leaf; derivation and binding policy remain separate.
-In a complete file tree a file-level `Region` can contain a parsed foreign
-declaration, rather than representing an unparsed obligation.
+In a file tree a file-level `Region` contains a parsed foreign declaration.
 `Foreign_Block_Declaration` contains 'foreign', an optional written library name,
 and `Foreign_Body_Region` spanning its braces. In a separate foreign header
 artifact this body is token-only and is a foreign-
@@ -328,8 +327,7 @@ list, assignment operator, then right list. Compound operators retain their toke
 optional type, optional ':'/'=' initializer operator, and optional value list.
 Valid names are `Name` leaves; local variable declarations can retain other
 name expressions for semantic checking. Recovery can retain missing children
-and invalid constant/foreign names with producer findings. This layout is distinct from the file
-outliner's `Value_Declaration` layout.
+and invalid constant/foreign names with producer findings. This layout is distinct from the file-level `Value_Declaration` layout.
 
 `Return_Statement` has keyword operator and optional value list. `Branch_Statement`
 has break/continue/fallthrough operator and optional label name where allowed.
@@ -357,38 +355,26 @@ names remain distinct roles. These nodes do not choose semantic attribute policy
 duplicate-checking order, values/types/constness, roots, retention, purity, ABI,
 required checking timing, or liveness. Nested body obligations remain counted.
 
-File outlines use the same attribute list/group/entry vocabulary, with unparsed
-`Value_Region` entry values in place of expression children. Each requires an
-independently owned expression artifact and validation result; the outline cannot
-prove value grammar. In a complete file tree, the `Value_Region` instead contains
-its parsed expression child. Its `Attributed_Declaration` has the attribute list followed
-by a `Value_Declaration`, `Import_Declaration`, or whole foreign `Region`. Those
-declarations retain their ordinary outline layouts and distinct binding roles.
+File trees use the same attribute list/group/entry vocabulary, with a
+`Value_Region` containing each parsed value expression. An
+`Attributed_Declaration` has the attribute list followed by a
+`Value_Declaration`, `Import_Declaration`, or foreign `Region`. Those
+declarations retain distinct binding roles.
 Consumers must traverse wrappers instead of assuming declarations are file-root
 children. The list excludes its trailing connecting separator; the wrapper ends
 at the attached declaration, excluding that declaration's terminating separator.
 An explicit separator produces a recovered `Empty_Statement` attachment, and
-absent/invalid attachments carry producer findings. Opaque foreign grammar, file
-policy, and attribute value/name checking remain independent obligations. All
+absent/invalid attachments carry producer findings. File policy and attribute
+value/name checking remain independent obligations. All
 queries still return copied values with artifact-local IDs and authentic origins.
-A file group whose top-level value contains 'where' has a whole parenthesized
-`Region` in place of `Attribute_Argument_List`, because constraint and attribute
-commas need value grammar to distinguish them. That region carries a separate
-attribute/value grammar obligation; it cannot be treated as one value expression
-or as a validated entry list. Later groups and attachment roles remain explicit.
-A parsed group artifact instead holds `Attribute_Group` over the same range
-with an `Attribute_Argument_List` of entries whose values are parsed
-expressions, not `Value_Region` obligations; the outline keeps the '@'
-provenance while the artifact owns entry IDs.
 
 `If_Statement` has keyword operator, optional initializer statement and semicolon
 operator, `Condition`, then body, optional 'else' operator, and optional alternative
 body or nested `If_Statement`. `When_Statement` has the same branch layout without
 initializer/separator, and chains only to another `When_Statement`. `Condition`
 has one expression child for valid input. At file scope a `Condition`
-instead holds one `Value_Region`: an outline leaves it token-only for separate
-expression validation, while a complete file tree contains its expression
-child. Branch `Block_Statement` nodes hold file items rather than executable
+instead holds one `Value_Region` containing its parsed expression child.
+Branch `Block_Statement` nodes hold file items rather than executable
 statements; selection, checking, and retention remain separate
 semantic obligations that syntax storage cannot decide. Recovery can retain multiple expressions
 or a non-expression statement in the condition position, with producer findings.

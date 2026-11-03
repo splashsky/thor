@@ -18,21 +18,6 @@ Input_Error :: enum {
 	Too_Large,
 }
 
-Outline_Result :: struct {
-	node_count: int,
-	diagnostic_count: int,
-	has_errors: bool,
-}
-
-Outline_Error :: enum {
-	None,
-	Invalid_Source,
-	Invalid_Stream,
-	Insufficient_Workspace,
-	Insufficient_Buffers,
-	Too_Large,
-}
-
 Expression_Workspace :: distinct rawptr
 
 Expression_Result :: struct {

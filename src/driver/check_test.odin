@@ -17,8 +17,7 @@ check_case :: struct {
 	digits:   [512]u8,
 	strings:  [512]u8,
 	// Wide member lists (sixty-five enum members run past
-	// one hundred fifty tokens) need headroom here; node
-	// buffers stay small since outlines hold declarations.
+	// one hundred fifty tokens) need headroom here.
 	raw:      [256]lexer.Token,
 	input:    [256]parser.Input_Token,
 	outline:  [512]syntax.Node,
@@ -26,10 +25,21 @@ check_case :: struct {
 	probe:    [128]diagnostic.Message,
 }
 
-// Runs one source text through scan, normalize, outline, and the
-// declaration check pass, mirroring the command gate: the pass runs
-// only on clean outlines. Returns the check result with findings in
-// the case messages.
+// Returns parse findings directly, or checks a syntax-clean file.
+@(private="package")
+check_parse_findings :: proc(c: ^check_case, result: parser.File_Result) -> Check_Result {
+	used := 0
+	for message, i in c.probe[:result.diagnostic_count] {
+		c.messages[i] = message
+		size := len(message.message)
+		if size > len(c.pool) - used {return {error = .Capacity}}
+		copy(c.pool[used:], message.message)
+		c.messages[i].message = string(c.pool[used:used + size])
+		used += size
+	}
+	return {diagnostics = result.diagnostic_count}
+}
+
 @(private="package")
 check_source :: proc(t: ^testing.T, c: ^check_case, text: string) -> (Check_Result, bool) {
 	snapshot, source_error := source.create_snapshot(1, "input", text, context.allocator)
@@ -50,14 +60,22 @@ check_source :: proc(t: ^testing.T, c: ^check_case, text: string) -> (Check_Resu
 		return {}, false
 	}
 	defer parser.destroy_expression_workspace(&workspace)
-	outlined, outline_error := parser.outline(snapshot, c.input[:normalized.token_count], c.scratch[:], lexical.has_errors || normalized.has_errors, c.outline[:], c.probe[:])
-	if !testing.expect_value(t, outline_error, parser.Outline_Error.None) {
+	parse_text := make([]u8, 16384, context.allocator)
+	defer delete(parse_text)
+	outlined, outline_error := parser.parse_file(snapshot, c.raw[:lexical.token_count], c.input[:normalized.token_count], c.outline[:], c.probe[:], parse_text, decode_parser_text, context.allocator)
+	if !testing.expect_value(t, outline_error, parser.Expression_Error.None) {
 		return {}, false
 	}
-	if !testing.expect(t, !outlined.has_errors && !lexical.has_errors && !normalized.has_errors) {
+	if outlined.has_errors {return check_parse_findings(c, outlined), true}
+	if !testing.expect(t, !lexical.has_errors && !normalized.has_errors) {
 		return {}, false
 	}
-	result := check_unit(snapshot, c.input[:normalized.token_count], c.raw[:lexical.token_count], c.outline[:outlined.node_count], outlined, workspace, default_check_description(), context.allocator, c.nodes[:], c.digits[:], c.strings[:], c.messages[:], c.labels[:], c.notes[:], c.pool[:])
+	parsed, ok := create_parsed_unit(context.allocator)
+	if !testing.expect(t, ok) {return {}, false}
+	defer destroy_parsed_unit(&parsed)
+	unit := unit_file(snapshot, c.input[:normalized.token_count], c.raw[:lexical.token_count], c.outline[:outlined.node_count], c.probe[:], c.digits[:], c.strings[:], parsed)
+	if !testing.expect(t, unit.api_ok && unit.complete && !unit.has_errors) {return {}, false}
+	result := check_unit(snapshot, c.input[:normalized.token_count], c.raw[:lexical.token_count], c.outline[:outlined.node_count], outlined, workspace, default_check_description(), context.allocator, c.nodes[:], c.digits[:], c.strings[:], c.messages[:], c.labels[:], c.notes[:], c.pool[:], parsed)
 	return result, true
 }
 
@@ -1646,7 +1664,7 @@ body_if_else_completes_clean :: proc(t: ^testing.T) {
 	}
 	testing.expect_value(t, result.error, Check_Error.None)
 	testing.expect_value(t, result.skipped, 0)
-	testing.expect_value(t, result.diagnostics, 0)
+	testing.expect(t, result.diagnostics == 0, c.messages[0].message)
 }
 
 @(test)

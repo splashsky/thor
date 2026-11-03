@@ -55,15 +55,14 @@ checked_artifact_handoff_preserves_ownership_and_failure_gates :: proc(t: ^testi
 		if !testing.expect_value(t, normalize_error, parser.Input_Error.None) {source.destroy_snapshot(&snapshot); continue}
 		tokens := current.input[:normalized.token_count]
 		raw := current.raw[:lexical.token_count]
-		outlined, outline_error := parser.outline(snapshot, tokens, current.scratch[:], lexical.has_errors || normalized.has_errors, current.outline[:], current.probe[:])
+		parse_text: [16384]u8
+		outlined, outline_error := parser.parse_file(snapshot, raw, tokens, current.outline[:], current.probe[:], parse_text[:], decode_parser_text, context.allocator)
 		if !testing.expect(t, outline_error == .None && !outlined.has_errors) {source.destroy_snapshot(&snapshot); continue}
 		workspace, workspace_error := parser.create_expression_workspace(normalized.token_count, context.allocator)
 		if !testing.expect_value(t, workspace_error, parser.Expression_Error.None) {source.destroy_snapshot(&snapshot); continue}
 		parsed, parsed_ok := create_parsed_unit(context.allocator)
 		if !testing.expect(t, parsed_ok) {parser.destroy_expression_workspace(&workspace); source.destroy_snapshot(&snapshot); continue}
-		outcomes: [128]Unit_Outcome
-		stack: [128]Unit_Pending
-		discharged := discharge_unit(snapshot, tokens, raw, current.outline[:outlined.node_count], outlined, false, workspace, current.nodes[:], current.probe[:], outcomes[:], stack[:], current.digits[:], current.strings[:], parsed)
+		discharged := unit_file(snapshot, tokens, raw, current.outline[:outlined.node_count], current.probe[:], current.digits[:], current.strings[:], parsed)
 		if !testing.expect(t, discharged.api_ok && discharged.complete && !discharged.has_errors) {
 			destroy_parsed_unit(&parsed); parser.destroy_expression_workspace(&workspace); source.destroy_snapshot(&snapshot); continue
 		}

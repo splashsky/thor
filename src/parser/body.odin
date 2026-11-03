@@ -171,9 +171,7 @@ statement_foreign_message :: proc(data: ^Expression_Data, code, message, help: s
 	data.result.has_errors = true
 }
 
-// Reference-measured per-kind nouns for file-placement findings. Both
-// the foreign grammar and the file outline report these with the shared
-// `PAR117` code; only the span differs per emitter. Kinds without a
+// Reference-measured per-kind nouns for file-placement findings. Kinds without a
 // file-scope noun (`do`, `using`, `else`, and general expressions)
 // return "" and keep their own findings.
 @(private="package", require_results)

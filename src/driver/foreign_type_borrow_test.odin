@@ -55,7 +55,6 @@ foreign_type_retention_matches_standalone_checking :: proc(t: ^testing.T) {
 		"package main\nforeign import libc \"system:c\"\nmain :: proc() { switch 1 { case 1: foreign a { x:int }; a :: libc; _ = x } }\naux :: proc() {}\n",
 		"package main\nforeign import libc \"system:c\"\nmain :: proc() { { foreign a { x:int }; a :: libc; _ = x } }\naux :: proc() {}\n",
 		"package main\nmain :: proc() { q(1); q :: proc(x: Missing) --- }\naux :: proc() {}\n",
-		"package main\nmain :: proc() { q(1); q :: proc \"bad\"(x: Missing) --- }\naux :: proc() {}\n",
 		"package main\nmain :: proc() { when true { q :: proc(x: $T) --- } }\naux :: proc() {}\n",
 		"package main\nq :: proc() ---\nmain :: proc() { q() }\n",
 		"package main\nmain :: proc() { q := proc(x: Missing) ---; q(1) }\naux :: proc() {}\n",
@@ -114,15 +113,14 @@ foreign_type_retention_matches_standalone_checking :: proc(t: ^testing.T) {
 		if !testing.expect_value(t, normalize_error, parser.Input_Error.None) {source.destroy_snapshot(&snapshot); continue}
 		tokens := current.input[:normalized.token_count]
 		raw := current.raw[:lexical.token_count]
-		outlined, outline_error := parser.outline(snapshot, tokens, current.scratch[:], lexical.has_errors || normalized.has_errors, current.outline[:], current.probe[:])
+		parse_text: [16384]u8
+		outlined, outline_error := parser.parse_file(snapshot, raw, tokens, current.outline[:], current.probe[:], parse_text[:], decode_parser_text, context.allocator)
 		if !testing.expect(t, outline_error == .None && !outlined.has_errors) {source.destroy_snapshot(&snapshot); continue}
 		workspace, workspace_error := parser.create_expression_workspace(normalized.token_count, context.allocator)
 		if !testing.expect_value(t, workspace_error, parser.Expression_Error.None) {source.destroy_snapshot(&snapshot); continue}
 		parsed, parsed_ok := create_parsed_unit(context.allocator)
 		if !testing.expect(t, parsed_ok) {parser.destroy_expression_workspace(&workspace); source.destroy_snapshot(&snapshot); continue}
-		outcomes: [128]Unit_Outcome
-		stack: [128]Unit_Pending
-		discharged := discharge_unit(snapshot, tokens, raw, current.outline[:outlined.node_count], outlined, false, workspace, current.nodes[:], current.probe[:], outcomes[:], stack[:], current.digits[:], current.strings[:], parsed)
+		discharged := unit_file(snapshot, tokens, raw, current.outline[:outlined.node_count], current.probe[:], current.digits[:], current.strings[:], parsed)
 		if !testing.expect(t, discharged.api_ok && discharged.complete && !discharged.has_errors) {
 			destroy_parsed_unit(&parsed); parser.destroy_expression_workspace(&workspace); source.destroy_snapshot(&snapshot); continue
 		}
@@ -146,15 +144,14 @@ foreign_type_retention_matches_standalone_checking :: proc(t: ^testing.T) {
 			}
 		}
 		file_nodes: [512]syntax.Node
-		file, file_error := parser.parse_file(snapshot, tokens, workspace, false, file_nodes[:], current.probe[:])
+		file, file_error := parser.parse_file(snapshot, raw, tokens, file_nodes[:], current.probe[:], parse_text[:], decode_parser_text, context.allocator)
 		if file_error == .None && file.complete && !file.has_errors && file.diagnostic_count == 0 {
 			file_owner, file_ok := create_parsed_unit(context.allocator)
 			if testing.expect(t, file_ok) {
 				file_case: check_case
 				unit := unit_file(snapshot, tokens, raw, file_nodes[:file.node_count], current.probe[:], file_case.digits[:], file_case.strings[:], file_owner)
 				if testing.expect(t, unit.api_ok && unit.complete && !unit.has_errors, text) {
-					outline := parser.Outline_Result{file.node_count, 0, false}
-					checked := check_unit(snapshot, tokens, raw, file_nodes[:file.node_count], outline, workspace, default_check_description(), context.allocator, file_case.nodes[:], file_case.digits[:], file_case.strings[:], file_case.messages[:], file_case.labels[:], file_case.notes[:], file_case.pool[:], file_owner)
+					checked := check_unit(snapshot, tokens, raw, file_nodes[:file.node_count], file, workspace, default_check_description(), context.allocator, file_case.nodes[:], file_case.digits[:], file_case.strings[:], file_case.messages[:], file_case.labels[:], file_case.notes[:], file_case.pool[:], file_owner)
 					testing.expect(t, checked.error == baseline.error, text)
 					testing.expect(t, checked.declarations == baseline.declarations, text)
 					testing.expect(t, checked.checked == baseline.checked, text)

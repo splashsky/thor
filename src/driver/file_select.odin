@@ -505,7 +505,7 @@ Foreign_Kind :: enum {
 }
 
 // File-scope selection state: pending `when` records over the
-// outline or retained foreign parses, foreign imports and blocks,
+// file tree or retained foreign parses, foreign imports and blocks,
 // retained foreign-body buffers, and names that may still be
 // selected (uses of absent pending names defer until selection
 // settles instead of reporting early).
@@ -525,7 +525,7 @@ Select_State :: struct {
 }
 
 // One file-scope `when` awaiting selection: the tree holding it
-// (the outline or a retained foreign-body parse) and its id.
+// (the file tree or a retained foreign-body parse) and its id.
 // Resolved selections never retry, so diagnostics emit once.
 @(private="package")
 When_Record :: struct {
@@ -606,8 +606,7 @@ check_file_when_parts :: proc(state: ^Check_State, nodes: []syntax.Node, id: syn
 
 // Parses one condition token range into the shared scratch tree
 // without touching pass state on failure: conditions with grammar
-// findings stay the discharge pass's findings, and selection keeps
-// the unchecked path.
+// findings stay with the file parser, and selection keeps the unchecked path.
 @(private="package", require_results)
 check_select_parse :: proc(state: ^Check_State, range: syntax.Token_Range) -> (syntax.Node_ID, bool) {
 	if region, found := parsed_unit_region(state.parsed, .Expression, range); found {
@@ -795,8 +794,7 @@ check_select_condition :: proc(state: ^Check_State, nodes: []syntax.Node, id: sy
 	if !condition_ok || condition_node.kind != .Condition {
 		return .Unknown, .Ready
 	}
-	// Outline conditions hold a token-only value region to parse;
-	// foreign-body conditions hold the parsed expression directly.
+	// A condition may hold a parsed expression or a token-only value region.
 	region_node, expr_node: syntax.Node_ID
 	{
 		kids: [4]syntax.Node_ID
@@ -953,8 +951,7 @@ check_foreign_match :: proc(state: ^Check_State, open, end: int) -> (int, bool) 
 	return 0, false
 }
 
-// Skips synthetic separators (line breaks the outline kept as
-// tokens) from the index on.
+// Skips synthetic separators from the index on.
 @(private="package")
 check_foreign_seps :: proc(state: ^Check_State, i, end: int) -> int {
 	at := i
@@ -971,7 +968,7 @@ check_foreign_seps :: proc(state: ^Check_State, i, end: int) -> int {
 // Scans one file-level `foreign import` region consumed from a
 // token range starting at `foreign`. Records the library name when
 // written and the single path token or brace-list range. Anything
-// malformed answers false with no findings: the discharge pass owns
+// malformed answers false with no findings: the file parser owns
 // malformed-header diagnostics.
 @(private="package")
 check_scan_foreign_import :: proc(state: ^Check_State, start, end: int) -> (lib: Foreign_Lib, ok: bool) {
@@ -1363,9 +1360,9 @@ check_foreign_path_spelling :: proc(state: ^Check_State, node: syntax.Node) -> (
 	return true, false
 }
 
-// Borrows a discharged file-scope foreign body when available; otherwise
+// Borrows a retained file-scope foreign body when available; otherwise
 // parses it into a pass-owned buffer. Both paths use one selection-buffer
-// slot. Grammar findings remain owned by discharge; failures answer false.
+// slot. Grammar findings remain owned by the file parser; failures answer false.
 @(private="package")
 check_consume_foreign_body :: proc(state: ^Check_State, open, close: int, foreign_scope := parser.Foreign_Body_Scope.File) -> (nodes: []syntax.Node, body: syntax.Node_ID, ok: bool) {
 	select := &state.select
@@ -1601,7 +1598,7 @@ check_register_name_node :: proc(state: ^Check_State, node: syntax.Node) {
 }
 
 // Walks one subtree registering every declaration name as pending.
-// Outline declarations hold bare names; foreign trees wrap them in
+// File-tree declarations hold bare names; foreign trees wrap them in
 // name lists. Extra names only delay findings (the settled pass
 // reports survivors), so every name registers.
 @(private="package")
@@ -1992,7 +1989,7 @@ check_record_foreign :: proc(state: ^Check_State, nodes: []syntax.Node, id: synt
 	return true
 }
 
-// Answers the file root id of one outline, or zero.
+// Answers the file root id of one tree, or zero.
 @(private="package", require_results)
 check_file_root :: proc(nodes: []syntax.Node, count: int) -> syntax.Node_ID {
 	limit := count
@@ -2091,7 +2088,7 @@ check_match_foreign_lib :: proc(state: ^Check_State, lib: string) -> (matched, p
 	return check_match_plain_import(state, lib)
 }
 
-// Scans the outline for a plain import holding one name.
+// Scans the file tree for a plain import holding one name.
 @(private="package", require_results)
 check_match_plain_import :: proc(state: ^Check_State, lib: string) -> (matched, plain: bool) {
 	file := check_file_root(state.outline, state.node_count)
@@ -2128,7 +2125,7 @@ check_attempt_lib :: proc(state: ^Check_State, index: int, scratch: mem.Allocato
 		return false
 	}
 	// Header shapes (blank names, empty lists, single paths) stay
-	// the discharge pass's findings: malformed headers never reach
+	// the file parser's findings: malformed headers never reach
 	// checking. Brace-list paths check every slot; single paths
 	// check the one slot (empty paths are invalid). Deferred
 	// paths answer deferred for a later attempt.
@@ -2363,7 +2360,7 @@ check_foreign_parse_type :: proc(state: ^Check_State, range: syntax.Token_Range,
 	}
 	scratch_messages: [8]diagnostic.Message
 	parsed, parse_error := parser.parse_type(state.snapshot, state.tokens, range, state.workspace, false, state.nodes, scratch_messages[:])
-	if parse_error != .None || parsed.has_errors || parsed.diagnostic_count > 0 || parsed.type_node == 0 {
+	if parse_error != .None || parsed.has_errors || parsed.type_node == 0 {
 		return nil, 0, false
 	}
 	if parsed.node_count <= 0 || parsed.node_count > len(state.nodes) {

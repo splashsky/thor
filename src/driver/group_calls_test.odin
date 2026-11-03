@@ -104,8 +104,8 @@ group_empty_reports :: proc(t: ^testing.T) {
 	}
 	testing.expect_value(t, result.error, Check_Error.None)
 	testing.expect_value(t, result.diagnostics, 1)
-	testing.expect_value(t, c.messages[0].code, "SEM030")
-	testing.expect_value(t, c.messages[0].message, "Expected a least 1 argument in a procedure group")
+	testing.expect_value(t, c.messages[0].code, "PAR147")
+	testing.expect_value(t, c.messages[0].message, "Syntax Error: Expected a least 1 argument in a procedure group")
 }
 
 @(test)
@@ -117,7 +117,7 @@ group_empty_with_call_reports_once :: proc(t: ^testing.T) {
 	}
 	testing.expect_value(t, result.error, Check_Error.None)
 	testing.expect_value(t, result.diagnostics, 1)
-	testing.expect_value(t, c.messages[0].code, "SEM030")
+	testing.expect_value(t, c.messages[0].code, "PAR147")
 }
 
 @(test)
@@ -298,8 +298,8 @@ group_infer_empty_reports_only_empty :: proc(t: ^testing.T) {
 	}
 	testing.expect_value(t, result.error, Check_Error.None)
 	testing.expect_value(t, result.diagnostics, 1)
-	testing.expect_value(t, c.messages[0].code, "SEM030")
-	testing.expect_value(t, c.messages[0].message, "Expected a least 1 argument in a procedure group")
+	testing.expect_value(t, c.messages[0].code, "PAR147")
+	testing.expect_value(t, c.messages[0].message, "Syntax Error: Expected a least 1 argument in a procedure group")
 }
 
 @(test)

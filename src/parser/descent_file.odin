@@ -19,9 +19,15 @@ descent_expect_after :: proc(state: ^Descent, expected: lexer.Kind, spelling, af
 	token := state.tokens[state.position]
 	if token.kind != expected {
 		point := source.Span{token.span.file, token.span.start, token.span.start}
-		if token.synthetic && point.start > 0 {point.start -= 1; point.end = point.start}
+		newline := false
+		if token.synthetic && point.start > 0 {
+			view, error := source.view(state.snapshot)
+			newline = error == .None && point.start < u64(len(view.text))
+			if !newline {point.start -= 1; point.end = point.start}
+		}
 		parts := [?]string{"Syntax Error: Expected '", spelling, "' after ", after, ", got '", descent_token_text(state, state.position), "'"}
 		descent_message(state, point, parts[:])
+		if newline && !state.capacity_exceeded {state.messages[state.message_count - 1].code = "PAR148"}
 		if token.synthetic {descent_advance(state)}
 	}
 	descent_advance(state)
@@ -221,6 +227,7 @@ descent_statement :: proc(state: ^Descent, file_scope, in_procedure: bool) -> in
 		return descent_switch(state, file_scope, in_procedure)
 	case .File_Tag:
 		descent_error(state, start, "Syntax Error: Lines starting with #+ (file tags) are only allowed before the package line.")
+		if state.message_count > 0 {state.messages[state.message_count - 1].code = "PAR141"}
 		state.halted = true
 		return descent_node(state, .Invalid, start, state.position)
 	case .Kw_Else:
@@ -350,6 +357,7 @@ descent_file_declaration_check :: proc(state: ^Descent, child: int) {
 @(private="package", require_results)
 descent_file :: proc(state: ^Descent) -> int {
 	first, last := 0, 0
+	header_start := state.message_count
 	invalid := -1
 	for state.tokens[state.position].kind != .Kw_Package && state.tokens[state.position].kind != .EOF && !state.capacity_exceeded {
 		if state.tokens[state.position].kind == .File_Tag {
@@ -366,7 +374,7 @@ descent_file :: proc(state: ^Descent) -> int {
 		} else if first != 0 {
 			descent_error(state, state.position, "Syntax Error: Expected a package declaration at the beginning of the file")
 		}
-		if state.message_count > 0 {state.messages[state.message_count - 1].code = "PAR002"}
+		if state.message_count > header_start {state.messages[state.message_count - 1].code = "PAR002"}
 		return descent_list(state, .File, 0, len(state.tokens), first)
 	}
 	if invalid >= 0 {
@@ -391,7 +399,7 @@ descent_file :: proc(state: ^Descent) -> int {
 	clause := descent_node(state, .Package_Clause, start, state.position, children[:])
 	descent_append(state, &first, &last, clause)
 	descent_separator(state)
-	if state.message_count == 0 {
+	if state.message_count == header_start {
 		for state.tokens[state.position].kind != .EOF && !state.halted && !state.capacity_exceeded {
 			before := state.position
 			child := descent_statement(state, true, false)

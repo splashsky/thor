@@ -11,7 +11,7 @@ import "../diagnostic"
 // filesystem: lookup stays pure string matching over supplied paths, and
 // `discover_sources` owns directory discovery and byte loading. Files
 // keep input order (their snapshot IDs follow the same order), imports keep
-// outline order, and every traversal runs in index order, so repeated runs
+// source order, and every traversal runs in index order, so repeated runs
 // over the same inputs produce identical records and findings. Only
 // collisions provable from local spelling are reported: explicit alias
 // clashes, repeated unnamed paths, package clause mismatches, and import
@@ -25,7 +25,7 @@ Package_File :: struct {
 	tokens:              []parser.Input_Token,
 	raw:                 []lexer.Token,
 	nodes:               []syntax.Node,
-	outline:             parser.Outline_Result,
+	outline:             parser.File_Result,
 	upstream_has_errors: bool,
 }
 
@@ -116,7 +116,7 @@ package_node_text :: proc(file: Package_File, node: syntax.Node) -> (string, boo
 	return view.text[node.span.start:node.span.end], true
 }
 
-// Collects one file's imports in outline order. Undecodable paths are
+// Collects one file's imports in source order. Undecodable paths are
 // skipped: the lexer finding or a PKG005 covers them, and no edge or
 // duplicate verdict may rest on unknown bytes.
 @(private="package")
@@ -340,7 +340,7 @@ package_build_edges :: proc(state: ^Package_State, scratch: []u8) {
 }
 
 // Seeks a closed walk from one file back to itself through import edges in
-// outline order, using an explicit stack over caller trail storage. Reports
+// source order, using an explicit stack over caller trail storage. Reports
 // the first closing import; files off every cycle find nothing.
 @(private="package")
 package_seek_cycle :: proc(state: ^Package_State, start: int) {
@@ -401,7 +401,7 @@ package_check_cycles :: proc(state: ^Package_State) {
 }
 
 // Assembles owned package inputs from caller-supplied files. Snapshots,
-// token streams, and outline nodes stay caller-owned and live for the call;
+// token streams, and file-tree nodes stay caller-owned and live for the call;
 // decoded paths borrow the text pool, while names and aliases borrow
 // snapshot text. Imports, edges, messages, pools, and trail are all caller
 // bounds; exhausting any of them fails the composition without hiding

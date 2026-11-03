@@ -81,16 +81,16 @@ comments_preserve_pending_separators_without_using_interior_newlines :: proc(t: 
 }
 
 @(test)
-continuations_suppress_separators_and_validate_the_observed_token_line :: proc(t: ^testing.T) {
+continuations_suppress_separators :: proc(t: ^testing.T) {
 	expected := [?]lexer.Kind{.Identifier, .Add, .Identifier, .Semicolon, .EOF}
 	check_input(t, "a \\\n+ b", expected[:])
 	check_input(t, "a \\ \\\n+ b", expected[:])
 	check_input(t, "a \\\n\n+ b", expected[:])
-	check_input(t, "a \\ + b", expected[:], 1)
-	check_input(t, "a \\ // comment\n+ b", expected[:], 1)
-	check_input(t, "a \\ /*\n*/ + b", expected[:], 1)
+	check_input(t, "a \\ + b", expected[:])
+	check_input(t, "a \\ // comment\n+ b", expected[:])
+	check_input(t, "a \\ /*\n*/ + b", expected[:])
 	eof := [?]lexer.Kind{.Identifier, .EOF}
-	check_input(t, "a\\", eof[:], 1)
+	check_input(t, "a\\", eof[:])
 	check_input(t, "a\\\n", eof[:])
 }
 
@@ -134,7 +134,7 @@ invalid_streams_and_short_buffers_do_not_publish_output :: proc(t: ^testing.T) {
 }
 
 @(test)
-continuation_findings_require_capacity_before_any_output_is_written :: proc(t: ^testing.T) {
+continuations_do_not_require_normalizer_finding_capacity :: proc(t: ^testing.T) {
 	snapshot, creation_error := source.create_snapshot(1, "input", "a\\b", context.allocator)
 	if !testing.expect_value(t, creation_error, source.Error.None) {
 		return
@@ -146,9 +146,7 @@ continuation_findings_require_capacity_before_any_output_is_written :: proc(t: ^
 	sentinel := Input_Token{kind = .Kw_Return}
 	output := [?]Input_Token{sentinel, sentinel, sentinel, sentinel}
 	result, error := normalize_input(snapshot, raw[:lexical.token_count], output[:], nil)
-	testing.expect_value(t, error, Input_Error.Insufficient_Buffers)
-	testing.expect_value(t, result.diagnostic_count, 1)
-	for token in output {
-		testing.expect_value(t, token, sentinel)
-	}
+	testing.expect_value(t, error, Input_Error.None)
+	testing.expect_value(t, result.diagnostic_count, 0)
+	testing.expect_value(t, result.token_count, 4)
 }

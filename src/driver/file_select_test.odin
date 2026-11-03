@@ -31,14 +31,22 @@ check_source_with_description :: proc(t: ^testing.T, c: ^check_case, text: strin
 		return {}, false
 	}
 	defer parser.destroy_expression_workspace(&workspace)
-	outlined, outline_error := parser.outline(snapshot, c.input[:normalized.token_count], c.scratch[:], lexical.has_errors || normalized.has_errors, c.outline[:], c.probe[:])
-	if !testing.expect_value(t, outline_error, parser.Outline_Error.None) {
+	parse_text := make([]u8, 16384, context.allocator)
+	defer delete(parse_text)
+	outlined, outline_error := parser.parse_file(snapshot, c.raw[:lexical.token_count], c.input[:normalized.token_count], c.outline[:], c.probe[:], parse_text, decode_parser_text, context.allocator)
+	if !testing.expect_value(t, outline_error, parser.Expression_Error.None) {
 		return {}, false
 	}
-	if !testing.expect(t, !outlined.has_errors && !lexical.has_errors && !normalized.has_errors) {
+	if outlined.has_errors {return check_parse_findings(c, outlined), true}
+	if !testing.expect(t, !lexical.has_errors && !normalized.has_errors) {
 		return {}, false
 	}
-	result := check_unit(snapshot, c.input[:normalized.token_count], c.raw[:lexical.token_count], c.outline[:outlined.node_count], outlined, workspace, description, context.allocator, c.nodes[:], c.digits[:], c.strings[:], c.messages[:], c.labels[:], c.notes[:], c.pool[:])
+	parsed, ok := create_parsed_unit(context.allocator)
+	if !testing.expect(t, ok) {return {}, false}
+	defer destroy_parsed_unit(&parsed)
+	unit := unit_file(snapshot, c.input[:normalized.token_count], c.raw[:lexical.token_count], c.outline[:outlined.node_count], c.probe[:], c.digits[:], c.strings[:], parsed)
+	if !testing.expect(t, unit.api_ok && unit.complete && !unit.has_errors) {return {}, false}
+	result := check_unit(snapshot, c.input[:normalized.token_count], c.raw[:lexical.token_count], c.outline[:outlined.node_count], outlined, workspace, description, context.allocator, c.nodes[:], c.digits[:], c.strings[:], c.messages[:], c.labels[:], c.notes[:], c.pool[:], parsed)
 	return result, true
 }
 
@@ -624,17 +632,15 @@ foreign_local_multiline_if_reports_point :: proc(t: ^testing.T) {
 }
 
 @(test)
-foreign_local_import_skips_checking_after_discharge :: proc(t: ^testing.T) {
-	// The placement finding surfaces through discharge (covered by
-	// the foreign_local_import corpus case); check-only sees a
-	// skipped body with no findings.
+foreign_local_import_reports_during_parsing :: proc(t: ^testing.T) {
 	c: check_case
 	result, ok := check_source_with_description(t, &c, "package main\nmain :: proc() {\nforeign import lib \"system:example\"\n}\n", select_description())
 	if !ok {
 		return
 	}
 	testing.expect_value(t, result.error, Check_Error.None)
-	testing.expect_value(t, result.diagnostics, 0)
+	testing.expect_value(t, result.diagnostics, 1)
+	testing.expect_value(t, c.messages[0].message, "Syntax Error: You cannot use foreign import within a procedure. This must be done at the file scope")
 }
 
 @(test)

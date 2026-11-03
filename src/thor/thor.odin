@@ -422,8 +422,7 @@ json_primary_lines :: proc(buffer: ^Json_Buffer, text: string) -> bool {
 // offset with located line and columns, then the primary
 // message, label locations, and verbatim notes. Bare labels
 // render as `\tat` locations; labels carrying text render the
-// text first (`\t<text> at <location>`). Help text never
-// appears in any probed reference stream, so it is omitted.
+// text first (`\t<text> at <location>`).
 @(private="package")
 json_finding :: proc(buffer: ^Json_Buffer, message: diagnostic.Message, snapshot: source.Snapshot, eof_point := false) {
 	word, word_ok := json_severity(message.severity)
@@ -446,6 +445,10 @@ json_finding :: proc(buffer: ^Json_Buffer, message: diagnostic.Message, snapshot
 	}
 	start, start_error := source.locate(snapshot, message.primary.start)
 	end, end_error := source.locate(snapshot, message.primary.end)
+	if message.code == "PAR148" && message.primary.start > 0 {
+		start, start_error = source.locate(snapshot, message.primary.start - 1)
+		end, end_error = start, start_error
+	}
 	if start_error != .None || end_error != .None {
 		buffer.failed = true
 		return
@@ -523,6 +526,11 @@ json_finding :: proc(buffer: ^Json_Buffer, message: diagnostic.Message, snapshot
 		json_write(buffer, ",\n\t\t\t\t")
 		json_string(buffer, note, false)
 	}
+	suggestion_prefix := "\tSuggestion: #"
+	if len(message.help) >= len(suggestion_prefix) && message.help[:len(suggestion_prefix)] == suggestion_prefix {
+		json_write(buffer, ",\n\t\t\t\t")
+		json_string(buffer, message.help, false)
+	}
 	json_write(buffer, "\n\t\t\t]\n\t\t}")
 }
 
@@ -542,7 +550,7 @@ source_findings :: proc(bundle: ^driver.Source_Result, allocator: mem.Allocator)
 		}
 	}
 	for message, i in bundle.messages[:bundle.finding_count] {
-		eof := bundle.parse_phase && message.primary.start == message.primary.end && message.primary.start == u64(len(view.text))
+		eof := bundle.parse_phase && message.code != "PAR001" && message.primary.start == message.primary.end && message.primary.start == u64(len(view.text))
 		findings[i] = driver.Package_Finding{message, bundle.snapshot, eof}
 	}
 	return findings, true

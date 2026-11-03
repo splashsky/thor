@@ -28,15 +28,30 @@ recursive_file_publishes_tree_and_source_errors :: proc(t: ^testing.T) {
 	if !testing.expect_value(t, lex_error, lexer.Error.None) {return}
 	normalized, input_error := normalize_input(snapshot, raw[:lexed.token_count], input[:], messages[:])
 	if !testing.expect_value(t, input_error, Input_Error.None) {return}
-	result, parse_error := parse_recursive_file(snapshot, raw[:lexed.token_count], input[:normalized.token_count], nodes[:], messages[:], text[:], descent_test_decode, context.allocator)
+	result, parse_error := parse_file(snapshot, raw[:lexed.token_count], input[:normalized.token_count], nodes[:], messages[:], text[:], descent_test_decode, context.allocator)
 	if !testing.expect_value(t, parse_error, Expression_Error.None) {return}
 	testing.expect(t, result.has_errors && result.complete)
 	testing.expect_value(t, messages[0].message, "Syntax Error: Expected a type, got '{'")
 	testing.expect_value(t, nodes[0].kind, syntax.Kind.File)
-	_, short_error := parse_recursive_file(snapshot, raw[:lexed.token_count], input[:normalized.token_count], nodes[:0], messages[:], text[:], descent_test_decode, context.allocator)
+	_, short_error := parse_file(snapshot, raw[:lexed.token_count], input[:normalized.token_count], nodes[:0], messages[:], text[:], descent_test_decode, context.allocator)
 	testing.expect_value(t, short_error, Expression_Error.Insufficient_Buffers)
-	_, decoder_error := parse_recursive_file(snapshot, raw[:lexed.token_count], input[:normalized.token_count], nodes[:], messages[:], text[:], nil, context.allocator)
+	_, decoder_error := parse_file(snapshot, raw[:lexed.token_count], input[:normalized.token_count], nodes[:], messages[:], text[:], nil, context.allocator)
 	testing.expect_value(t, decoder_error, Expression_Error.Invalid_Stream)
+}
+
+@(test)
+recursive_file_preserves_warnings_without_marking_errors :: proc(t: ^testing.T) {
+	fixture: Outline_Fixture
+	defer source.destroy_snapshot(&fixture.snapshot)
+	if !make_outline(t, "package p\nT :: struct #field_align 8 {x: u8}\nU :: union #align 1<<4 {int}\n", &fixture) {return}
+	testing.expect(t, fixture.result.complete && !fixture.result.has_errors)
+	if !testing.expect_value(t, fixture.result.diagnostic_count, 2) {return}
+	testing.expect_value(t, fixture.messages[0].severity, diagnostic.Severity.Warning)
+	testing.expect_value(t, fixture.messages[0].message, "Syntax Warning: #field_align has been deprecated in favour of #min_field_align")
+	testing.expect_value(t, fixture.messages[0].help, "\tSuggestion: #min_field_align(8)")
+	testing.expect_value(t, fixture.messages[1].severity, diagnostic.Severity.Warning)
+	testing.expect_value(t, fixture.messages[1].message, "Syntax Warning: #align requires parentheses around the expression")
+	testing.expect_value(t, fixture.messages[1].help, "\tSuggestion: #align(1 << 4)")
 }
 
 @(test)

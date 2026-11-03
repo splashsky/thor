@@ -35,11 +35,10 @@ not outlive their owners; no pointer into another stage's mutable storage crosse
 a boundary. No universal shared compiler context is assumed across components.
 
 Source snapshots and raw tokens preserve text and trivia. The parser normalizes
-tokens and parses file or regional syntax; syntax stores node and token values.
-Grammar, literal decoding, and semantic validity are separate obligations.
-The current driver discharges regions and reparses some for checking; that is an
-implementation detail, not a desired requirement for future designs. Preserve
-diagnostic ordering, source provenance and failure semantics when changing it.
+tokens and parses each complete file; syntax stores node and token values.
+The driver retains the file tree for checking, and regional checker scratch never
+publishes parse-phase findings. Grammar, literal decoding, and semantic validity
+are separate obligations.
 
 Target layout, operating system, object format, ABI, runtime and library policy
 are explicit inputs, not inferred from the compiler host inside a stage. The

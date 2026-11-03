@@ -11,24 +11,14 @@ import "../diagnostic"
 import "../semantic"
 import "../target"
 
-// Declaration checking over retained outline structure: the driver walks
-// file-level value declarations, resolves declared types with the Slice A
-// resolver, evaluates single-value initializers into semantic operands,
-// and checks them with `check_declare`. Identifiers resolve through
-// `check_use`, so undeclared names and blank uses report SEM025 at the
-// use site. Findings merge in source order per the diagnostics contract.
-// Anything outside single-name, single-value, literal/identifier/binary/
-// unary shapes stays unchecked with no findings: calls, selectors, and
-// composite values belong to later slices, and multi-value declarations
-// still fail the discharge gate on grammar. The nil initializer is
-// driver-composed at the declaration site because semantic models no
-// nil operand; it reuses SEM025, the value-use family code.
+// Declaration checking over the retained file tree. Findings merge in
+// source order per the diagnostics contract.
 
 // How the check pass failed. Findings always carry the intended
 // language diagnostic; only these abort the pass as tool failures.
 Check_Error :: enum {
 	None,
-	// Caller buffers or the outline copy cannot back the pass.
+	// Caller buffers or the retained tree cannot back the pass.
 	Bad_Input,
 	// The semantic artifact or a construction step broke.
 	Artifact_Failure,
@@ -71,7 +61,7 @@ Check_Form :: enum {
 	Zero,     // `:` with a type and no value
 }
 
-// One collected file-level value declaration in outline order, with
+// One collected file-level value declaration in source order, with
 // its classified shape and region ranges resolved once at collection.
 Check_Decl :: struct {
 	node:         syntax.Node_ID,
@@ -85,14 +75,14 @@ Check_Decl :: struct {
 	has_type:     bool,
 	has_value:    bool,
 	symbol:       semantic.Symbol_ID,
-	// Attribute attachment: the outline wrapper holding the
+	// Attribute attachment: the file-tree wrapper holding the
 	// Attribute_List, or zero for a bare declaration. Policy
 	// checks run against the wrapper once the shape is known.
 	attr_wrapper: syntax.Node_ID,
-	// Attribute tree for the wrapper: the outline slice by
+	// Attribute tree for the wrapper: the file-tree slice by
 	// default, or the foreign region nodes for foreign
-	// declarations, whose outline holds no wrapper. Nil answers
-	// the outline.
+	// declarations, whose file tree holds no wrapper. Nil answers
+	// the file tree.
 	attr_nodes:   []syntax.Node,
 	// Validated attribute policy for this declaration. Set by
 	// check_one after the attribute pass; call sites read the
@@ -453,7 +443,7 @@ check_description_for_host :: proc(operating_system, architecture: string) -> ta
 	return description
 }
 
-// Answers one outline node by id. Id 0 and out-of-range ids fail.
+// Answers one file-tree node by id. Id 0 and out-of-range ids fail.
 @(private="package", require_results)
 check_at :: proc(nodes: []syntax.Node, id: syntax.Node_ID) -> (syntax.Node, bool) {
 	if id == 0 || u64(id) > u64(len(nodes)) {
@@ -491,14 +481,14 @@ check_node_text :: proc(state: ^Check_State, node: syntax.Node) -> (string, bool
 
 // Classifies one file-level declaration: its operator form plus the
 // single name and optional region children. Names and regions come
-// from outline children; the form comes from the tokens between the
+// from file-tree children; the form comes from the tokens between the
 // last name and the declaration end.
 @(private="package")
 check_form :: proc(state: ^Check_State, id: syntax.Node_ID) -> (decl: Check_Decl, ok: bool) {
 	return check_form_in(state, state.outline, id)
 }
 
-// Classifies one value declaration in an explicit tree (the outline
+// Classifies one value declaration in an explicit tree (the file tree
 // or a taken `when` branch walk over it). Selection shares this so
 // taken-branch declarations classify exactly like file-level ones.
 @(private="package")
@@ -3400,8 +3390,9 @@ Check_Step :: enum {
 	Skipped,
 }
 
-// Reparse a discharged region for semantic checking. Warnings have already
-// been published by discharge; only errors or API failures abort this pass.
+// Borrow a retained expression or use checker scratch for semantic checking.
+// The file parser already published warnings; only errors or API failures
+// abort this pass.
 @(private="package")
 check_clean_parse :: proc(state: ^Check_State, range: syntax.Token_Range) -> (root: syntax.Node_ID, ok: bool) {
 	if region, found := parsed_unit_region(state.parsed, .Expression, range); found {
@@ -4739,7 +4730,7 @@ check_one :: proc(state: ^Check_State, index: int) -> Check_Step {
 			parsed, parse_error = parser.parse_type(state.snapshot, state.tokens, decl.type_range, state.workspace, false, state.nodes, scratch[:])
 			if parse_error == .None && parsed.node_count >= 0 && parsed.node_count <= len(state.nodes) {type_nodes = state.nodes[:parsed.node_count]}
 		}
-		if parse_error != .None || parsed.has_errors || parsed.diagnostic_count > 0 || parsed.node_count < 0 || parsed.node_count > len(state.nodes) {
+		if parse_error != .None || parsed.has_errors || parsed.node_count < 0 || parsed.node_count > len(state.nodes) {
 			state.error = .Artifact_Failure
 			return .Skipped
 		}
@@ -5193,9 +5184,8 @@ check_dedup :: proc(messages: []diagnostic.Message) -> int {
 }
 
 // Checks one file's value declarations through a semantic artifact the
-// pass owns end to end. `outline_nodes` is a retained outline copy:
-// discharge reuses its own buffers, so the caller copies the outline
-// before discharging. `nodes`, `digits`, and `strings` are parse and
+// pass owns end to end. `outline_nodes` is the retained file tree.
+// `nodes`, `digits`, and `strings` are parse and
 // decode scratch reused per declaration; `messages`, `labels`, and
 // `pool` receive the ordered findings. Names record before values so
 // forward references resolve across fixpoint passes; stalled
@@ -5274,7 +5264,7 @@ check_drive_range :: proc(state: ^Check_State, result: ^Check_Result, lo, hi: in
 	return false
 }
 
-check_unit :: proc(snapshot: source.Snapshot, tokens: []parser.Input_Token, raw: []lexer.Token, outline_nodes: []syntax.Node, outline: parser.Outline_Result, workspace: parser.Expression_Workspace, description: target.Description, allocator: mem.Allocator, nodes: []syntax.Node, digits, strings: []u8, messages: []diagnostic.Message, labels: []diagnostic.Label, notes: []string, pool: []u8, parsed: Parsed_Unit = nil, artifact_out: ^semantic.Artifact = nil) -> Check_Result {
+check_unit :: proc(snapshot: source.Snapshot, tokens: []parser.Input_Token, raw: []lexer.Token, outline_nodes: []syntax.Node, outline: parser.File_Result, workspace: parser.Expression_Workspace, description: target.Description, allocator: mem.Allocator, nodes: []syntax.Node, digits, strings: []u8, messages: []diagnostic.Message, labels: []diagnostic.Label, notes: []string, pool: []u8, parsed: Parsed_Unit = nil, artifact_out: ^semantic.Artifact = nil) -> Check_Result {
 	result := Check_Result{}
 	if artifact_out != nil && (artifact_out^ != nil || parsed == nil || outline.has_errors) {
 		result.error = .Bad_Input

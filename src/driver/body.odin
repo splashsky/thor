@@ -1800,7 +1800,7 @@ check_proc_body_walk :: proc(state: ^Check_State, name: string, scope_parent: se
 	}
 	stmt_count := 0
 	for node in active {
-		if node.parent == body_root {
+		if node.parent == body_root && node.kind != .Empty_Statement {
 			stmt_count += 1
 		}
 	}
@@ -2686,15 +2686,18 @@ body_declare_results :: proc(walker: ^Body_Walker, nodes: []syntax.Node, proc_ty
 body_walk_statements :: proc(walker: ^Body_Walker, active: []syntax.Node, root: syntax.Node_ID, stmts: []semantic.Body_Stmt, params_ok: bool) -> bool {
 	kids: [BODY_KIDS]syntax.Node_ID
 	count := body_child_ids(active, root, kids[:])
-	if count < 0 || count != len(stmts) {
+	if count < 0 {
 		return false
 	}
+	written := 0
 	for i := 0; i < count; i += 1 {
-		if !body_walk_single(walker, active, kids[i], &stmts[i], params_ok, false) {
+		if active[int(kids[i]) - 1].kind == .Empty_Statement {continue}
+		if written >= len(stmts) || !body_walk_single(walker, active, kids[i], &stmts[written], params_ok, false) {
 			return false
 		}
+		written += 1
 	}
-	return true
+	return written == len(stmts)
 }
 
 // Checks one body statement in order, filling its completion kind.
@@ -5364,7 +5367,7 @@ body_walk_branch :: proc(walker: ^Body_Walker, active: []syntax.Node, id: syntax
 		if !child_ok {
 			return nil, false
 		}
-		if child.kind == .Operator {
+		if child.kind == .Operator || (node.kind == .Block_Statement && child.kind == .Empty_Statement) {
 			continue
 		}
 		if value_count >= BODY_KIDS {

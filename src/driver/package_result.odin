@@ -35,6 +35,7 @@ package_finding_before :: proc(left, right: Package_Finding) -> (bool, bool) {
 	if left.message.primary.start != right.message.primary.start {
 		return left.message.primary.start < right.message.primary.start, true
 	}
+	if left.snapshot == right.snapshot && left.eof_point != right.eof_point {return left.eof_point, true}
 	if a.line != b.line {return a.line < b.line, true}
 	if a.column != b.column {return a.column < b.column, true}
 	return av.name < bv.name, true
@@ -53,7 +54,7 @@ package_sort_findings :: proc(graph: ^Package_Graph) -> bool {
 	write := 0
 	for i in 0..<graph.finding_count {
 		finding := graph.findings[i]
-		if write > 0 && finding.snapshot != nil && graph.findings[write - 1].snapshot == finding.snapshot && graph.findings[write - 1].message.primary.start == finding.message.primary.start {
+		if write > 0 && finding.snapshot != nil && graph.findings[write - 1].snapshot == finding.snapshot && graph.findings[write - 1].message.primary.start == finding.message.primary.start && graph.findings[write - 1].eof_point == finding.eof_point {
 			previous := &graph.findings[write - 1].message
 			if len(finding.message.notes) > 0 {
 				start := graph.merged_note_count

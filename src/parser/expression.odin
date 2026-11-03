@@ -28,13 +28,12 @@ Expression_Phase :: enum {
 	Field_Type, Field_Default,
 	Procedure_Next, Procedure_Parameter_Type, Procedure_Default,
 	Procedure_After_Parameters, Procedure_Single_Result, Procedure_After_Results,
-	Procedure_Body,
 	Procedure_Group_Next, Procedure_Group_Entry,
 	Polymorphic_Specialization, Procedure_Constraint,
 	Statement_Start, Statement_Block_Next, Statement_Block_Append,
 	Statement_List, Statement_Declaration_Type, Statement_Defer, Statement_Label,
 	Attribute_Start, Attribute_Next, Attribute_Value, Attribute_Attach, Attribute_Declaration,
-	Foreign_Start, Foreign_Path_Next, Foreign_Path_Value, Foreign_Body,
+	Foreign_Start, Foreign_Path_Next, Foreign_Path_Value,
 	Conditional_Initial, Conditional_Value, Conditional_Then, Conditional_Else,
 	Loop_Initial, Loop_Condition, Loop_Post, Loop_Iteration, Loop_Body,
 	Statement_Iteration,
@@ -47,8 +46,6 @@ Expression_Phase :: enum {
 	Asm_Group_Next, Asm_Group_Value,
 	Switch_Initial, Switch_Value, Switch_Binding_Value,
 	Switch_Next, Switch_Case_Value, Switch_Body_Next, Switch_Body_Append, Switch_Recovery,
-	File_Next, File_Type, File_Value, File_Attribute, File_Foreign,
-	File_When_Condition, File_When_Then, File_When_Else,
 }
 
 @(private="package")
@@ -78,11 +75,10 @@ Expression_Frame :: struct {
 	attribute_group: Constrained_Group_Frame,
 	unroll: Unroll_Frame,
 	assembly: Asm_Frame,
-	file: File_Frame,
 }
 
 @(private="package")
-Grammar_Context :: enum {Value, Value_List, Type, Body, Foreign, Foreign_Body_File, Foreign_Body_Procedure, Attribute_Group, File}
+Grammar_Context :: enum {Value, Value_List, Type, Body, Foreign, Foreign_Body_File, Foreign_Body_Procedure, Attribute_Group}
 
 @(private="package")
 Expression_Data :: struct {
@@ -266,10 +262,7 @@ expression_peek :: proc "contextless" (data: ^Expression_Data) -> lexer.Kind {
 
 @(private="package")
 expression_parse :: proc(data: ^Expression_Data, snapshot: source.Snapshot) {
-	if data.entry == .File {
-		expression_push(data, 0, false, false)
-		data.frames[data.depth - 1].phase = .File_Next
-	} else if data.entry == .Foreign_Body_File || data.entry == .Foreign_Body_Procedure {
+	if data.entry == .Foreign_Body_File || data.entry == .Foreign_Body_Procedure {
 		if expression_peek(data) != .Open_Brace {
 			expression_message(data, "PAR118", "The foreign declaration body needs an opening '{'.", "Enclose the declarations in braces.")
 			return
@@ -299,7 +292,6 @@ expression_parse :: proc(data: ^Expression_Data, snapshot: source.Snapshot) {
 			for data.position < data.end && data.tokens[data.position].synthetic {data.position += 1}
 		}
 		kind := expression_peek(data)
-		if expression_file_phase(data, frame, kind, snapshot) {continue}
 		if expression_foreign_phase(data, frame, kind, snapshot) {continue}
 		if expression_polymorphic_phase(data, frame, kind) {continue}
 		if expression_switch_phase(data, frame, kind) {continue}
@@ -515,17 +507,6 @@ measure_grammar :: proc(snapshot: source.Snapshot, tokens: []Input_Token, range:
 	expression_parse(data, snapshot)
 	expression := data.returned
 	tail := 0
-	if entry == .File {
-		if data.handoff || expression == 0 {
-			data.used = 0
-			data.result = Expression_Result{has_errors = inherited_errors}
-			return data.result, .None
-		}
-		data.root = expression
-		data.result.node_count = data.used
-		data.result.expression = 1
-		return data.result, .None
-	}
 	if data.handoff {
 		data.used = 0
 		data.result = Expression_Result{region_count = 1, has_errors = inherited_errors}
@@ -558,7 +539,6 @@ measure_grammar :: proc(snapshot: source.Snapshot, tokens: []Input_Token, range:
 	case .Foreign: region_kind = .Declaration_Region
 	case .Foreign_Body_File, .Foreign_Body_Procedure: region_kind = .Foreign_Body_Region
 	case .Attribute_Group: region_kind = .Attribute_Group
-	case .File:
 	}
 	data.root = expression_node(data, region_kind, int(range.start), int(range.end), children[:])
 	data.result.node_count = data.used + 1
@@ -570,15 +550,10 @@ parse_grammar :: proc(snapshot: source.Snapshot, tokens: []Input_Token, range: s
 	required, error := measure_grammar(snapshot, tokens, range, workspace, upstream_has_errors, allow_ranges, entry)
 	if error != .None {return required, error}
 	if len(nodes) < required.node_count || len(messages) < required.diagnostic_count {return required, .Insufficient_Buffers}
-	if entry == .File && required.node_count == 0 {return required, .None}
 	data := (^Expression_Data)(workspace)
 	view, _ := source.view(snapshot)
 	nodes[0] = syntax.Node{kind = .File, span = {view.file, 0, u64(len(view.text))}, tokens = {0, syntax.Token_Index(len(tokens))}}
 	current := data.root
-	if entry == .File {
-		data.nodes[current - 1].output_id = 1
-		current = data.nodes[current - 1].first
-	}
 	output_id := syntax.Node_ID(2)
 	for current != 0 {
 		temporary := &data.nodes[current - 1]

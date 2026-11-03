@@ -7,8 +7,8 @@ The caller owns all request strings/slices for the entire compilation call. The 
 `compose_package` takes injected filesystem and environment capabilities, the
 input directory, configured source suffix and build root, explicit target words,
 collection flags, and an allocator. It discovers selected files, follows relative
-and collection imports including runtime, checks package names, discharges their
-front paths, and returns a `Package_Graph_Result`. Root packages, including the
+and collection imports including runtime, checks package names, parses each file,
+and returns a `Package_Graph_Result`. Root packages, including the
 implicit runtime, report empty or target-ineligible directories directly; an
 explicit edge to a root does not duplicate that finding. Excluded files retain
 package-header findings, while their bodies and imports are not checked. A tag
@@ -65,14 +65,11 @@ state; `destroy_source_result` releases the
 opaque owner and zeros the value. The input text is borrowed only for the call;
 source bytes and names are copied into the owned snapshot. Allocation failures
 are tool failures, cancellation is between calls, and results are deterministic
-for identical inputs. Outline and grammar findings use the same ownership
-reconciliation as package composition.
+for identical inputs. File parse findings use the same ownership and ordering
+policy as package composition.
 
-Expression composition retains lexer/normalizer findings, structural results,
-expression `region_count`, and literal value findings as separate obligations.
-File-declaration initializer regions with top-level commas are discharged
-through the value-list grammar; nested commas remain owned by their expressions.
-Single-expression regions retain the ordinary expression entry and reuse policy.
+Expression composition retains lexer/normalizer findings, whole-file syntax
+findings, and literal value findings as separate obligations.
 An expression leaf's normalized token refers to its authentic raw token through
 `origin`; literal decoding uses that raw token while the snapshot is alive.
 Decoded bytes/digits belong to distinct caller buffers, retained with source spans
@@ -86,57 +83,30 @@ spelling and operand span use its innermost parenthesized expression. Left-hand
 operands retain their written parentheses. Source text remains borrowed for the
 semantic call; the semantic checker owns its resulting diagnostics.
 
-When semantic checking reparses a discharged expression, warnings are not
-published again: discharge already owns their publication. Reparse errors or
-insufficient diagnostic capacity fail the check rather than authorizing success.
-Procedure body reparsing likewise continues past discharged warnings, so subsequent
-statements remain checked; parser API failures fail the check rather than silently
-skipping the body.
+Regional checker scratch may parse a subtree after a clean whole-file parse.
+Warnings from that scratch are not published again; the whole-file parse owns
+them. Reparse errors or insufficient diagnostic capacity fail the check rather
+than authorizing success.
 
 `create_parsed_unit` creates an opaque owner using the supplied allocator, or
 returns nil and false on invalid allocator or allocation failure.
 `destroy_parsed_unit` frees its retained nodes and zeros the handle; nil is safe.
-Pass a fresh owner to `discharge_unit` to retain clean expression, type and body
-regions and file-scope foreign bodies by entry and complete token range. A
-complete, finding-free whole-file parse can instead populate the owner with its
-copied file nodes. The driver validates its literal leaves and checking borrows
-expression, type, condition, and procedure-body subtrees from those nodes by
-artifact-local ID; unclaimed files and parses with findings keep the regional path.
-File-scope foreign-import regions in complete trees contain their parsed
-declaration and paths; foreign-block regions contain their parsed declarations
-and file-context body trees. File consumers retain the region's token-range role
-and borrow body and eligible type subtrees from the same immutable owner.
-Selected package files can use the same grammar without retaining an owner when
-checking does not require their syntax. An assembly group remains a counted
-opaque checking obligation in either case and prevents a complete unit. The file
-owner borrows the same snapshot and normalized token array under the lifetime
-and identity rules below. A literal finding prevents semantic authorization.
-A warning-free procedure-scope foreign body containing only direct declarations,
-attributes attached directly to such declarations, and empty statements is also
-retained with its placement context: those items have the same parse in both
-contexts. Checking borrows that body rather than reparsing it, while conditionals,
-other statements and warning-bearing procedure bodies use the existing fallback. Context is part of
-foreign-body lookup, so a procedure parse is never returned as a file-scope one.
-The procedure-body reuse requires a live workspace with enough token capacity
-and preserves the checker's selection-buffer limit. The owner is usable by `check_unit`
-only after a complete discharge without errors. It borrows the same snapshot and
-normalized token array until the check finishes; their identity, backing address,
-contents, and lifetime must not change. `check_unit` rejects mismatched or
+The owner copies whole-file nodes and borrows the same snapshot and normalized
+token array until checking finishes; their identity, backing address, contents,
+and lifetime must not change. The driver validates literal leaves independently.
+Warnings do not prevent semantic checking. `check_unit` rejects mismatched or
 incomplete owners as bad input. Its internal queries borrow retained nodes only
-for the check call; missing regions use the ordinary parser path. Ownership is
-exclusive during discharge and destruction; cancellation is between calls.
-Retention allocation failure fails discharge closed without discarding findings.
+for the check call; missing checker subtrees use regional scratch. Ownership is
+exclusive during construction and destruction; cancellation is between calls.
+Retention allocation failure fails closed without discarding findings.
 Foreign-body selection borrows retained nodes only while the parsed-unit owner
 is alive and consumes the same bounded selection slot as the reparsing path;
 its 64-diagnostic scratch limit remains in effect.
-Retained diagnostic counts preserve the type and conditional-selection checks'
-separate policies for warning-bearing parses.
-For a file-scope or eligible procedure-scope foreign variable or signature, a warning-free
-retained body can also supply its type subtree. Checking borrows that subtree directly using its
-original node IDs; the retained owner keeps it immutable during the check.
-Reuse requires a live workspace with enough token capacity and preserves the
-standalone node-buffer limit; otherwise the ordinary parse or capacity failure
-applies. Opaque roots and warning-bearing bodies do not use this path. The borrowed
+For a foreign variable or signature, the retained file can supply its type
+subtree. Checking borrows that subtree directly using its original node IDs;
+the retained owner keeps it immutable during the check. Reuse requires a live
+workspace with enough token capacity and preserves the standalone node-buffer
+limit; otherwise the ordinary parse or capacity failure applies. The borrowed
 subtree lives only through the check. Standalone
 fallback nodes remain scratch-owned and are invalidated by the next parse.
 Procedure signature checking temporarily activates the tree that owns its node
@@ -200,7 +170,7 @@ unproven operands do not use this path and cannot establish a successful check.
 
 `check_unit` may transfer its sealed semantic artifact through an optional,
 initially nil `artifact_out`. A transfer requires the matching completed parsed
-unit, a clean outline, no skipped declarations, no checker errors, and no error
+unit, a clean file parse, no skipped declarations, no checker errors, and no error
 diagnostics. Otherwise the output stays nil; invalid output ownership or a missing
 parsed unit returns `Bad_Input`. On transfer `Check_Result.package_scope` is the
 artifact-scoped package handle and the caller destroys the artifact. Without a
@@ -952,27 +922,16 @@ enclosing labels. Required checking
 of empty inputs/bodies, one-time input evaluation, iteration values/indices, defer
 effects, traps, and roots must remain explicit before expansion or default DCE.
 
-Foreign outline regions, including attributed attachments, can be consumed through
-the explicit foreign-declaration entry using their exact source/span/full-stream
-range. The result belongs to a separate immutable tree with its own IDs and
-findings; the outline is never patched. Import paths retain ordered expression
-syntax and authentic origins for separate literal decoding into caller-owned
-bytes. Source, outline, grammar tree, and scratch lifetimes cannot invalidate those
-buffers. Literal success does not prove constant-string or path-policy validity.
-
-An unparsed `Foreign_Body_Region` carries a counted foreign-declaration grammar obligation,
-including for an empty body. Ordinary body grammar cannot discharge its context,
-permitted declarations, 'when' selection, attributes, or foreign-specific policy.
-Whole-selection opaque path handoffs also remain counted, with no declaration ID.
+Foreign declarations and attributed attachments are retained in the file tree.
+Import paths preserve ordered expression syntax and authentic origins for separate
+literal decoding into caller-owned bytes. Literal success does not prove
+constant-string or path-policy validity.
 Required checking of unused signatures and library paths remains distinct from
 emission reachability. Imports can be omitted from linking when their symbols
 are unused under the selected policy; the spelling 'foreign' supplies neither
 unconditional retention nor permission to skip validation. Library/path resolution,
 scope, conventions, target ABI, symbol names, address escapes, effects/traps, and
 roots/dependencies must be explicit before lowering or default reachability/DCE.
-File-scope foreign regions in outlines keep their opaque shape for discharge;
-checking consumes them by header scan without patching the outline. Complete file
-trees retain the parsed descendants under the same region and body roles.
 Named blocks match their library name against the file's foreign imports
 (order-independent); missing libraries report the ordinary undeclared shape
 at the name, and ordinary resolved values, types, and plain imports report the
@@ -1059,7 +1018,7 @@ recurse. Rejected shapes report the reference wordings and conclude without
 declaring: procedures with bodies, defaulted variables, bare procedure
 types (with the `---` note), and non-procedure non-variable values. Brace-list
 import paths check to constant strings with `when` conditionals selecting
-structurally; header shapes stay the discharge pass's findings. Single-form
+structurally; header shapes remain file-parser findings. Single-form
 paths validate like list slots; empty decoded paths report the invalid-path
 wording at the whole import statement (with the `Syntax Error:` prefix only
 in single form), while non-string slots keep the written-spelling finding
@@ -1086,18 +1045,15 @@ stay unchecked, and taken direct control statements report the
 reference wording (whole single-line statements, one-byte points for
 multiline ones). Nested selections recurse with pending-name
 registration for later uses; deferred dependencies retry the walk.
-Foreign regions nested under procedure bodies discharge as procedure
-placement so direct items skip file-placement findings.
+Foreign regions nested under procedure bodies retain procedure placement.
 File-level foreign signatures reuse their retained type subtree when eligible;
 otherwise they and procedure-body foreign variables and signatures use the
 same standalone type-parse path. It borrows the snapshot,
-tokens, workspace and scratch nodes for the call, rejects parser errors and
-any findings, and returns scratch nodes only until the next parse. Its fixed
+tokens, workspace and scratch nodes for the call, rejects parser errors,
+ignores already-published warnings, and returns scratch nodes only until the next parse. Its fixed
 eight-message buffer and existing failure behavior are unchanged.
 
-The foreign-body entry consumes an exact header body range into a separate owned
-artifact. The driver supplies enclosing file/procedure placement explicitly and
-retains the returned scope along with header/library/source/range association.
+The file tree retains the foreign body and its enclosing placement.
 Direct-item grammar, placement findings, selected 'when' semantics, declaration
 policy, literal values, nested procedure-body regions, and symbol/library/ABI
 obligations remain distinct. All branches retain syntax; a literal condition grants
@@ -1106,17 +1062,12 @@ inside foreign 'when' unchecked, even in an active branch; do not impose ordinar
 statement semantics or infer executable effects from written syntax alone.
 
 Attribute and body literals decode through authentic raw origins into caller-owned
-buffers. Foreign-body and ordinary procedure-body artifacts keep independent IDs;
-the ordinary body entry resets context instead of inheriting foreign placement.
-Releasing header/body/source/scratch owners cannot change independent trees or
-decoded buffers. Opaque whole-body handoffs retain placement and counted grammar
-obligations. Zero regions cannot authorize semantic success, library retention,
+buffers. Tree-local IDs cannot cross artifact owners; decoded buffers have
+independent lifetimes. Syntax cannot authorize semantic success, library retention,
 root creation, or default DCE removal.
 
-Procedure signatures can publish a nonzero expression/type handle with counted
-token-only body regions. The driver retains signature findings and every body
-obligation; only statement/body grammar can discharge those regions. A clean
-signature never authorizes compilation of its body. Type-name resolution checks
+Procedure signatures retain their body syntax. A clean signature never
+authorizes compilation of its body. Type-name resolution checks
 visible declarations before falling back to builtin types; pending and non-type
 bindings retain their ordinary retry and diagnostic obligations. Calling-convention strings
 and parameter defaults retain raw origins for separate literal decoding into
@@ -1191,29 +1142,17 @@ findings until instantiation walks them. Context checks such as deferred-
 declaration restrictions account for the attribute wrapper. Written metadata
 cannot supply roots, retention, purity, or DCE permission. Custom
 attributes stay rejected without configured `-custom-attribute` flags,
-which the check command does not accept yet. File outlines use the
-same ordered metadata roles under an attachment wrapper, with ordinary outlined
+which the check command does not accept yet. File trees use the
+same ordered metadata roles under an attachment wrapper, with ordinary
 value/import declarations or a whole foreign region. File value and
 import declarations validate with the same entry rules; import
 attributes always report unknown, and foreign-region attribute
 applicability stays with foreign policy. Attribute entry values remain
 `Value_Region` children. A retained file tree supplies their parsed expression
-children; otherwise the driver separately parses each in ordinary value
-context with ranges disabled, preserving source/span/full-stream association and
-its own findings, literal decoding, and counted body/opaque-region obligations.
-It never reuses IDs across trees, patches the outline, flattens metadata names
-into bindings, or treats structural success as full grammar success. Releasing
-the outline/source/scratch leaves independent expression trees and decoded caller
-buffers valid. Foreign grammar and complete file/package policy remain separate.
-Whole attribute-group `Region` children caused by constraint/value ambiguity carry
-independent attribute grammar obligations, including entry names, values, and
-comma ownership. The driver discharges each through the attribute-group entry
-into a separate artifact associated by source/span/full-stream range, never by
-patching the outline or reusing tree-local IDs. Entry values there are parsed
-expressions with authentic raw origins for literal decoding; nested body
-regions, literal findings, policy, and semantic obligations stay independent. Traversing only attribute `Value_Region` nodes cannot discharge
-file grammar. Required diagnostics, literal errors, nested body regions,
-effects/traps, and address escapes
+children. The driver does not reuse IDs across trees, flatten metadata names
+into bindings, or treat structural success as semantic success. Foreign and
+complete file/package policy remain separate. Required diagnostics, literal
+errors, nested bodies, effects/traps, and address escapes
 remain independent of apparent declaration use and observation settings.
 
 Polymorphic names/patterns, typeid specializations, and constraint lists retain
@@ -1302,7 +1241,7 @@ taken branches, selection, initialization, and retention remain distinct from
 emission reachability.
 
 Owned package inputs assemble caller-supplied files without filesystem
-access. `assemble_package` borrows snapshots, token streams, and outline
+access. `assemble_package` borrows snapshots, token streams, and file-tree
 nodes, decodes import paths into a caller text pool, and records imports,
 internal edges, and findings in caller arrays with caller trail and path
 scratch. Clause consistency is enforced per directory, duplicates only on
@@ -1311,7 +1250,7 @@ paths), and cycles by deterministic per-file depth-first search over
 lexically resolved relative imports. Unused and external imports are never
 errors; derived-name collisions across distinct paths, path existence, and
 loading stay downstream. Lookup is pure string matching over supplied paths.
-`inspect_package_file` borrows one outlined file and caller arrays for the
+`inspect_package_file` borrows one parsed file and caller arrays for the
 call, returns its borrowed package name and decoded imports in caller storage,
 and does not diagnose duplicate imports or cycles. Its findings cover import
 literal decoding; buffer exhaustion sets `capacity_exceeded`. It allocates
@@ -1352,13 +1291,13 @@ opening files; without it discovery retains its suffix-only behavior.
 `single_file_grammar_source_proven` borrows one `Package_File` and configured
 source suffix for the call. It verifies authentic normalized tokens and the
 same conservative filename and excluded-token facts as the package proof below,
-without requiring a valid outline or proving an entry or semantic completeness.
+without requiring a valid file tree or proving an entry or semantic completeness.
 It allocates and retains nothing; invalid inputs answer false, deterministically.
 Callers may use this result only for source selection, not to authorize checking
 success or assume complete diagnostics.
 
 `single_file_package_proven` borrows one `Package_File` with an authentic
-parser outline and a configured
+file tree and a configured
 source suffix for the call. It proves only a narrow set of source facts:
 an unqualified filename, no file tags, polymorphic markers, bit-set or using
 keywords, or import/foreign tokens, and a direct constant entry declaration
@@ -1442,9 +1381,9 @@ declaration only when its named parameter is explicitly `typeid`.
 The proof borrows its inputs, allocates nothing, and does not discharge later checking.
 
 These proofs return false for an
-invalid stream, incomplete outline, or any unproven shape; false does not
+invalid stream, incomplete file tree, or any unproven shape; false does not
 mean that the source is invalid. The caller must separately establish that
-the directory contains exactly one regular source and discharge every grammar,
+the directory contains exactly one regular source and satisfy every grammar,
 literal, semantic, and entry-point obligation before reporting success.
 
 Import search-path resolution maps assembled spellings to directory
@@ -1469,43 +1408,12 @@ internal classes exist for the stages that own them. Empty versions stay
 legal, output policy belongs to later commands, and validation allocates
 nothing, so cleanup on every path is trivially deterministic.
 
-Full-unit discharge walks every region obligation of one outlined file
-through its grammar entry and repeats for nested obligations exposed by
-each parsed artifact. `discharge_unit` borrows the snapshot, token streams,
-and outline nodes, reuses caller node/message scratch, records one outcome
-per discharged region, and decodes literal leaves into caller pools. The text
-pool is scratch reused for each literal; no decoded text is retained there.
-Text value, multiline delimiter, and indentation findings are published
-in the caller-owned message buffer with grammar findings, count toward its
-capacity and deterministic ordering, and are counted separately from other
-literal value errors. Unpublished value errors do not authorize semantic success.
-During package composition, delimiter findings from the outline are
-provisional within a region that a grammar outcome fully claims and in which
-that grammar reports an error. The grammar owns that region's syntax findings;
-outline delimiter findings outside such regions remain authoritative, including
-regions handed off for further parsing. This ownership does not use diagnostic
-wording or token shapes to select among findings.
-Import paths are skipped as package policy, not grammar; directives,
-statements, and unrecognized regions stay opaque. The result reports found,
-discharged, opaque, and skipped regions, decoded literals and value errors,
-aggregated diagnostics, error state, capacity exhaustion, and a `complete`
-flag. The message buffer holds only newly discharged findings, stably sorted
-by the diagnostic order; `diagnostics` includes the earlier outline count.
-Each parse appends after prior findings. A parser API failure stops discharge,
-keeps the successfully published prefix, and leaves `api_ok` false;
-insufficient parser buffers or workspace additionally set `capacity_exceeded`.
-Semantic input requires a complete unit with no errors. No stage but
-the driver performs this composition; without a `Parsed_Unit` owner it allocates
-nothing. It performs no I/O, semantic lookup, or target policy decisions.
-
-Instruction bodies discharge through a dedicated `Asm_Body` entry that
-retains the region without validating mnemonics, operands, or encodings.
-Each body records a tracked outcome and counts toward both discharged and
-opaque regions, so the gate stays closed until lowering checks the body
-against the explicit target description. `Asm_Group` nodes count as tracked
-opaque handoffs inline for the same reason: group legality depends on
-checking context the discharge does not decide. No assembler is invoked,
-and no body or group content reaches semantic input.
+The driver walks retained literal leaves, decodes values using authentic raw
+origins and caller-owned scratch, and publishes text and multiline literal
+findings separately from file grammar findings. Unpublished value errors do not
+authorize semantic success. Import path validation remains package policy.
+`Asm_Body_Region` and `Asm_Group` nodes remain counted checking obligations
+and prevent a complete unit. No assembler is invoked.
 
 Type directives retain ordered hash/name/operand wrappers, with '#type' as a
 distinct helper boundary. They remain separate from parameter prefixes and from
@@ -1631,8 +1539,7 @@ Declaration checking owns one semantic artifact per `check_unit` call,
 which is why this package imports `core:mem`: the artifact, its
 declaration descriptors, and the checker scratch all allocate from the
 caller allocator and destroy before return on every path, including
-tool failures. The caller retains the outline nodes (discharge reuses
-its own buffers) and lends parse, decode, message, label, note,
+tool failures. The caller retains the file nodes and lends parse, decode, message, label, note,
 and text pools; findings copy out in source order per the
 diagnostics contract
 and the pass never retains them. Checker scratch rides a

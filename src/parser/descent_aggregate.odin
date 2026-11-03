@@ -1,6 +1,134 @@
 package parser
 
+import "../source"
 import "../syntax"
+
+@(private="package")
+descent_warning_text :: proc(state: ^Descent, text: string) {
+	if state.capacity_exceeded {return}
+	if len(text) > len(state.text) - state.text_count {
+		state.capacity_exceeded = true
+		return
+	}
+	state.text_count += copy(state.text[state.text_count:], text)
+}
+
+@(private="package")
+descent_format_expression :: proc(state: ^Descent, id: int) {
+	if id == 0 || state.capacity_exceeded {return}
+	node := state.nodes[id - 1]
+	first := node.first
+	#partial switch node.kind {
+	case .Binary_Expression, .Range_Expression, .Or_Else_Expression, .Named_Argument, .Element_Value:
+		if first == 0 {return}
+		operator := state.nodes[first - 1].next
+		if operator == 0 {return}
+		right := state.nodes[operator - 1].next
+		descent_format_expression(state, first)
+		descent_warning_text(state, " ")
+		descent_format_expression(state, operator)
+		descent_warning_text(state, " ")
+		descent_format_expression(state, right)
+		return
+	case .Unary_Expression:
+		descent_format_expression(state, first)
+		if first != 0 {descent_format_expression(state, state.nodes[first - 1].next)}
+		return
+	case .Selector_Expression, .Implicit_Selector_Expression, .Type_Assertion_Expression, .Cast_Expression, .Spread_Argument:
+		child := first
+		for child != 0 {
+			descent_format_expression(state, child)
+			child = state.nodes[child - 1].next
+		}
+		return
+	case .Type_Argument:
+		if state.tokens[node.start].kind == .Open_Paren {
+			descent_warning_text(state, "(")
+			descent_format_expression(state, first)
+			descent_warning_text(state, ")")
+			return
+		}
+	case .Index_Expression, .Slice_Expression, .Matrix_Index_Expression:
+		if first == 0 {return}
+		descent_format_expression(state, first)
+		descent_warning_text(state, "[")
+		sub := state.nodes[first - 1].next
+		if sub != 0 {
+			child := state.nodes[sub - 1].first
+			for child != 0 {
+				descent_format_expression(state, child)
+				if state.nodes[child - 1].kind == .Operator && state.tokens[state.nodes[child - 1].start].kind == .Comma {
+					descent_warning_text(state, " ")
+				}
+				child = state.nodes[child - 1].next
+			}
+		}
+		descent_warning_text(state, "]")
+		return
+	case .Conditional_Expression:
+		child := first
+		for child != 0 {
+			descent_format_expression(state, child)
+			child = state.nodes[child - 1].next
+			if child != 0 {descent_warning_text(state, " ")}
+		}
+		return
+	case .Parenthesized_Expression:
+		descent_warning_text(state, "(")
+		descent_format_expression(state, first)
+		descent_warning_text(state, ")")
+		return
+	case .Call_Expression:
+		if first == 0 {return}
+		descent_format_expression(state, first)
+		descent_warning_text(state, "(")
+		list := state.nodes[first - 1].next
+		if list != 0 {
+			argument := state.nodes[list - 1].first
+			for argument != 0 {
+				descent_format_expression(state, argument)
+				argument = state.nodes[argument - 1].next
+				if argument != 0 {descent_warning_text(state, ", ")}
+			}
+		}
+		descent_warning_text(state, ")")
+		return
+	case .Composite_Expression:
+		if first == 0 {return}
+		if state.nodes[first - 1].kind != .Element_List {
+			descent_format_expression(state, first)
+			first = state.nodes[first - 1].next
+		}
+		descent_warning_text(state, "{")
+		if first != 0 {
+			child := state.nodes[first - 1].first
+			for child != 0 {
+				descent_format_expression(state, child)
+				child = state.nodes[child - 1].next
+				if child != 0 {descent_warning_text(state, ", ")}
+			}
+		}
+		descent_warning_text(state, "}")
+		return
+	}
+	if node.start >= node.end {return}
+	view, err := source.view(state.snapshot)
+	if err != .None {state.capacity_exceeded = true; return}
+	start := state.tokens[node.start].span.start
+	end := state.tokens[node.end - 1].span.end
+	descent_warning_text(state, view.text[start:end])
+}
+
+@(private="package")
+descent_alignment_suggestion :: proc(state: ^Descent, message: int, spelling: string, argument: int) {
+	start := state.text_count
+	descent_warning_text(state, "\tSuggestion: #")
+	descent_warning_text(state, spelling)
+	descent_warning_text(state, "(")
+	descent_format_expression(state, argument)
+	descent_warning_text(state, ")")
+	if !state.capacity_exceeded {state.messages[message].help = string(state.text[start:state.text_count])}
+}
 
 @(private="package", require_results)
 descent_literal_type :: proc(state: ^Descent, id: int) -> bool {
@@ -209,6 +337,7 @@ descent_aggregate :: proc(state: ^Descent) -> int {
 			case "maybe": index = 5
 			}
 		}
+		tag_finding := -1
 		if name != 0 && (kind == .Kw_Struct || kind == .Kw_Union) {
 			category := "struct" if kind == .Kw_Struct else "union"
 			point := state.tokens[state.nodes[name - 1].start].span
@@ -218,15 +347,40 @@ descent_aggregate :: proc(state: ^Descent) -> int {
 			} else if tag_seen[index] {
 				parts := [?]string{"Syntax Error: Duplicate ", category, " tag '#", spelling, "'"}
 				descent_message(state, {point.file, point.start, point.start}, parts[:])
+				if !state.capacity_exceeded {tag_finding = state.message_count - 1}
+			} else if spelling == "field_align" {
+				parts := [?]string{"Syntax Warning: #field_align has been deprecated in favour of #min_field_align"}
+				descent_message(state, {point.file, point.start, point.start}, parts[:])
+				if !state.capacity_exceeded {
+					tag_finding = state.message_count - 1
+					state.messages[tag_finding].severity = .Warning
+					state.messages[tag_finding].code = "PAR091"
+				}
 			}
 		}
 		if index >= 0 {tag_seen[index] = true}
 		argument := 0
 		if spelling == "align" || kind == .Kw_Struct && (spelling == "field_align" || spelling == "min_field_align" || spelling == "max_field_align") {
 			level := state.expression_level
-			state.expression_level = -1
-			argument = descent_expression(state, 1)
+			state.expression_level = 0
+			argument = descent_expression(state, 1, true)
 			state.expression_level = level
+			if argument != 0 && state.nodes[argument - 1].kind != .Parenthesized_Expression && name != 0 {
+				if tag_finding < 0 {
+					point := state.tokens[state.nodes[name - 1].start].span
+					parts := [?]string{"Syntax Warning: #", spelling, " requires parentheses around the expression"}
+					descent_message(state, {point.file, point.start, point.start}, parts[:])
+					if !state.capacity_exceeded {
+						tag_finding = state.message_count - 1
+						state.messages[tag_finding].severity = .Warning
+						state.messages[tag_finding].code = "PAR090"
+					}
+				}
+				if tag_finding >= 0 {
+					suggestion := "min_field_align" if spelling == "field_align" else spelling
+					descent_alignment_suggestion(state, tag_finding, suggestion, argument)
+				}
+			}
 		}
 		children := [?]int{hash, name, argument}
 		tag := descent_node(state, .Aggregate_Tag, tag_start, state.position, children[:])

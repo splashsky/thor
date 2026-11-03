@@ -6,7 +6,7 @@ import "../source"
 import "../syntax"
 import "../semantic"
 
-// Attribute and procedure-tag checking over retained outline and body
+// Attribute and procedure-tag checking over retained file and body
 // trees. Grammar retains ordered attribute chains and suffix tags
 // without policy; this module resolves applicability, values,
 // duplicates, visibility/linkage/result-use policy, optional-result
@@ -51,7 +51,7 @@ Attr_Flags :: struct {
 	static_attr:     bool,
 }
 
-// Unwraps one file-outline node: an Attributed_Declaration answers
+// Unwraps one file-tree node: an Attributed_Declaration answers
 // its inner declaration (Value_Declaration, Import_Declaration, or
 // foreign Region) with the wrapper id; anything else answers itself
 // with zero.
@@ -255,7 +255,7 @@ check_collect_attr_entries :: proc(state: ^Check_State, nodes: []syntax.Node, wr
 	return count, true
 }
 
-// Evaluates one file-outline attribute value region in ordinary
+// Evaluates one file-tree attribute value region in ordinary
 // value context. Answers deferred when a dependency may still
 // resolve; failures answer ok=false with no findings (the caller
 // reports the value shape instead).
