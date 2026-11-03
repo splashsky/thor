@@ -303,3 +303,36 @@ Three-run median failure timings for `examples/all`, `examples/demo`, and
 `core/fmt` were 8.781, 1.344, and 1.125 seconds, respectively
 (`build/m2e-final/timings-default.json`). The first exceeds its 7.922-second
 baseline; these measure incomplete checking, not successful compilation.
+
+An interleaved three-run frontend measurement on the Windows AMD64 host used
+the reference `dev-2026-10-nightly:84bc3fc` (SHA-256
+`19e23dbe5153cbb317e3efdac1a43951a524e775ac9054dcb937fec48b8f2d5b`).
+The candidate retains the same lexer measurement and output semantics but
+avoids repeating the measurement before writing its already sized buffers.
+Medians in seconds before and after the change were:
+
+| Workload | Before | After |
+| --- | ---: | ---: |
+| Empty main | 0.260 | 0.180 |
+| Main importing `core:fmt` | 2.090 | 1.806 |
+| Malformed import of `core:strings` | 0.689 | 0.657 |
+| `examples/demo` | 2.173 | 1.863 |
+| `examples/all` | 15.319 | 14.282 |
+| `core/fmt` | 2.147 | 1.992 |
+
+Only the empty main completed successfully; the import and library checks
+ended in pipeline failures, and the malformed import produced its syntax
+error. These are not successful compile timings. Raw outputs, compiler
+digests, workload sources, and the alternating-run reproducer are retained in
+`build/fe-probes/paired-scan.json` and `build/fe-probes/paired-scan.py`.
+Timing varied substantially with shared-host load.
+
+A separate temporary timing build, with its source instrumentation removed,
+reported median load/lex/parse totals for the malformed import of 0.904 s,
+including 0.097 s measuring, 0.219 s scanning, and 0.304 s parsing. The empty
+main spent 0.276 s loading and 0.001 s in the existing checker, out of 0.309 s
+wall time. The imported `core:fmt` probe did not enter that checker and spent
+2.612 s loading, including 0.272 s measuring, 0.604 s scanning, and 1.192 s
+parsing. Instrumentation and host load affect these measurements; timings and
+the reproducer are in `build/fe-probes/profile.json` and
+`build/fe-probes/build_profile.py`.

@@ -28,6 +28,10 @@ report :: proc(state: ^State, code, message, help: string, start, end: int) {
 		return
 	}
 	if state.publish {
+		if state.result.diagnostic_count >= len(state.messages) {
+			state.error = .Insufficient_Buffers
+			return
+		}
 		state.messages[state.result.diagnostic_count] = diagnostic.Message{
 			code = code,
 			severity = .Error,
@@ -60,6 +64,10 @@ report_number :: proc(state: ^State, code, prefix, suffix: string, value: u64, p
 	state.result.diagnostic_text_bytes += size
 	message := ""
 	if state.publish {
+		if start > len(state.rendered) || size > len(state.rendered) - start {
+			state.error = .Insufficient_Buffers
+			return
+		}
 		end := start
 		end += copy(state.rendered[end:], prefix)
 		end += copy(state.rendered[end:], digits[at:])
@@ -382,6 +390,10 @@ emit :: proc(state: ^State, kind: Kind, start: int, before: int) {
 		return
 	}
 	if state.publish {
+		if state.result.token_count >= len(state.tokens) {
+			state.error = .Insufficient_Buffers
+			return
+		}
 		state.tokens[state.result.token_count] = Token{
 			kind = kind,
 			span = source.Span{state.file, u64(start), u64(state.position)},

@@ -51,6 +51,11 @@ scan :: proc(snapshot: source.Snapshot, tokens: []Token, messages: []diagnostic.
 }
 
 @(require_results)
+scan_preallocated :: proc(snapshot: source.Snapshot, tokens: []Token, messages: []diagnostic.Message, text: []u8 = nil) -> (Result, Error) {
+	return process(snapshot, tokens, messages, text, true)
+}
+
+@(require_results)
 spelling :: proc "contextless" (snapshot: source.Snapshot, token: Token) -> (string, Error) {
 	if source.validate_span(snapshot, token.span) != .None {
 		return "", .Invalid_Token

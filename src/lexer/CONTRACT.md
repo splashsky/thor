@@ -23,6 +23,7 @@
 | `is_trivia` | Identifies non-grammar raw tokens; file tags still require explicit driver policy processing |
 | `measure` | Scans an immutable source snapshot and returns exact output counts without publishing tokens or diagnostics |
 | `scan` | Validates/measures first, then writes to caller-owned token, diagnostic and diagnostic-text buffers; insufficient capacity returns required counts and leaves all buffers unchanged |
+| `scan_preallocated` | Scans once into caller-owned buffers; insufficient capacity returns `Insufficient_Buffers` without counts and may modify the buffers |
 | `spelling` | Checks a token's file identity and byte bounds, returning its complete source spelling borrowed until snapshot destruction |
 
 The caller owns the buffers and publishes their returned prefixes as immutable
@@ -34,6 +35,11 @@ changes only the returned prefixes; API failures do not publish partial output.
 Zero-capacity arrays work when their required count is zero. Every source has one
 EOF token, so even empty input needs token capacity. A stream contains at most
 the maximum unsigned 32-bit token count; larger output returns `Too_Large`.
+`scan_preallocated` has the same inputs, successful output, ownership and
+allocation rules as `scan`; it is intended for buffers sized by `measure`.
+On any error its output buffers may have changed and none of their contents are
+published. It checks every capacity during the scan, including formatted text,
+and does not compute required counts on failure.
 
 All non-EOF spans are nonempty and partition the entire source without gaps or
 overlap. EOF is the empty span at byte length. A leading BOM is retained as trivia.

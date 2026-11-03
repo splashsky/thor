@@ -153,7 +153,7 @@ check_text :: proc(name, text: string, allocator: mem.Allocator, config: Build_C
 		bundle.lexer_text = make([]u8, measured.diagnostic_text_bytes, allocator)
 		if bundle.lexer_text == nil {bundle.tool_failure = "allocate"; return bundle}
 	}
-	lexical, lexical_error := lexer.scan(snapshot, raw, messages, bundle.lexer_text)
+	lexical, lexical_error := lexer.scan_preallocated(snapshot, raw, messages, bundle.lexer_text)
 	if lexical_error != .None {
 		bundle.tool_failure = "lex"
 		return bundle

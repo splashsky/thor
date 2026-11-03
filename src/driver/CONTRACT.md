@@ -90,6 +90,9 @@ Package import collection uses the parser's decoded-path normalization before
 filesystem resolution. Decoded storage remains driver-owned through collection.
 Formatted lexical diagnostic text is allocated by the driver and remains owned
 and immutable for the lifetime of the result.
+The driver sizes lexer buffers using `measure` and uses the preallocated
+single-scan operation; a capacity failure remains a tool failure and publishes
+no partial lexical artifacts.
 
 `compose_source_file` reads a named source through the injected `File_System`
 and composes it using the same positive error limit as `compose_source`.

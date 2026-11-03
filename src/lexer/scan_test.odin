@@ -5,6 +5,41 @@ import "../diagnostic"
 import "core:mem"
 import "core:testing"
 
+@(test)
+preallocated_scan_checks_capacity_and_matches_atomic_scan :: proc(t: ^testing.T) {
+	snapshot, error := source.create_snapshot(1, "input", "a 0h123 \x00", context.allocator)
+	if !testing.expect_value(t, error, source.Error.None) {return}
+	defer source.destroy_snapshot(&snapshot)
+	tokens, expected_tokens: [16]Token
+	messages, expected_messages: [4]diagnostic.Message
+	text, expected_text: [128]u8
+	measured, measure_error := measure(snapshot)
+	if !testing.expect_value(t, measure_error, Error.None) {return}
+	previous := context.allocator
+	context.allocator = mem.panic_allocator()
+	_, token_error := scan_preallocated(snapshot, tokens[:0], messages[:], text[:])
+	_, message_error := scan_preallocated(snapshot, tokens[:], messages[:0], text[:])
+	_, text_error := scan_preallocated(snapshot, tokens[:], messages[:], text[:0])
+	result, scan_error := scan_preallocated(snapshot, tokens[:], messages[:], text[:])
+	expected, expected_error := scan(snapshot, expected_tokens[:], expected_messages[:], expected_text[:])
+	context.allocator = previous
+	testing.expect_value(t, token_error, Error.Insufficient_Buffers)
+	testing.expect_value(t, message_error, Error.Insufficient_Buffers)
+	testing.expect_value(t, text_error, Error.Insufficient_Buffers)
+	testing.expect_value(t, scan_error, Error.None)
+	testing.expect_value(t, expected_error, Error.None)
+	testing.expect_value(t, result, measured)
+	testing.expect_value(t, result, expected)
+	for token, i in tokens[:result.token_count] {
+		testing.expect_value(t, token, expected_tokens[i])
+	}
+	for message, i in messages[:result.diagnostic_count] {
+		testing.expect_value(t, message.code, expected_messages[i].code)
+		testing.expect_value(t, message.message, expected_messages[i].message)
+		testing.expect_value(t, message.primary, expected_messages[i].primary)
+	}
+}
+
 @(private="package")
 check_stream :: proc(t: ^testing.T, text: string, expected: []Kind, codes: []string = nil, trivia := false) {
 	snapshot, creation_error := source.create_snapshot(1, "input", text, context.allocator)
