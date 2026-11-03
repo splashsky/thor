@@ -1,6 +1,15 @@
 {
   "cases": [
     {
+      "id": "m2_for_missing_binding",
+      "category": "statement_rejection",
+      "path": "cases/m2_for_missing_binding",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [],
+      "diagnostic_contains": "Syntax Error: Prefer 'for _ in' over 'for in'"
+    },
+    {
       "id": "recursive_unnamed_parameter_default",
       "category": "package_loading",
       "path": "cases/recursive_unnamed_parameter_default",

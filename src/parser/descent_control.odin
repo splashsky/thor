@@ -166,7 +166,7 @@ descent_for :: proc(state: ^Descent, file_scope, in_procedure: bool) -> int {
 	first, first_separator, second, second_separator, post := 0, 0, 0, 0, 0
 	iteration := 0
 	if state.tokens[state.position].kind != .Open_Brace && state.tokens[state.position].kind != .Kw_Do {
-		if state.tokens[state.position].kind != .Semicolon {
+		if state.tokens[state.position].kind != .Semicolon && state.tokens[state.position].kind != .Kw_In {
 			stop_in := state.stop_in
 			state.stop_in = true
 			first = descent_simple_statement(state, false)

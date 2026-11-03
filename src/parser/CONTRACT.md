@@ -71,6 +71,10 @@ is the whole-file grammar producer in package and file modes. The regional
 entries below provide checker scratch for a previously parsed syntax-clean file;
 their findings are not republished as file parse diagnostics.
 
+An initial bare `in` in a `for` header reports a missing binding at `in` and
+continues parsing the iterable and body as an iteration clause. A missing
+binding after an initializer follows the ordinary operand-recovery path.
+
 ## Foreign declaration bodies
 
 `measure_foreign_body` and `parse_foreign_body` consume the exact braced range of

@@ -635,6 +635,22 @@ descent_file_retains_switch_headers :: proc(t: ^testing.T) {
 }
 
 @(test)
+descent_recovers_missing_for_binding_before_parsing_range :: proc(t: ^testing.T) {
+	fixture: Outline_Fixture
+	defer source.destroy_snapshot(&fixture.snapshot)
+	text := "package p\nf :: proc() { for in 0..<1 {} for n := 1; x in 0..<n {} }\n"
+	if !make_outline(t, text, &fixture) {return}
+	if !testing.expect_value(t, fixture.result.diagnostic_count, 1) {return}
+	testing.expect_value(t, fixture.messages[0].message, "Syntax Error: Prefer 'for _ in' over 'for in'")
+	testing.expect_value(t, fixture.messages[0].primary.start, u64(28))
+	loops := 0
+	for node in fixture.nodes[:fixture.result.node_count] {
+		if node.kind == .Range_For_Statement {loops += 1}
+	}
+	testing.expect_value(t, loops, 2)
+}
+
+@(test)
 descent_file_retains_parameter_prefixes_and_variadics :: proc(t: ^testing.T) {
 	fixture: Outline_Fixture
 	defer source.destroy_snapshot(&fixture.snapshot)
