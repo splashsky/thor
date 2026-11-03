@@ -21847,6 +21847,14 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "m3expr_range_bounds",
+      "category": "expressions",
+      "path": "cases/m3expr_range_bounds",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
       "id": "for_range_clean",
       "category": "loop_statements",
       "path": "cases/for_range_clean",
