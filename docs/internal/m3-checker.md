@@ -122,6 +122,10 @@ SIMD vectors retain their typed element and power-of-two count separately
 from ordinary arrays; element and count determine identity. Their size is
 the product of those values, and alignment is the next power of two of that
 size capped by the explicitly supplied target's SIMD alignment.
+Fixed and slice SOA records retain their original struct or short-array
+element, form and count; their synthesized field storage determines extent.
+SOA identity remains separate from an ordinary struct of the same fields.
+Member selection and dynamic and SOA-pointer forms remain separate work.
 Retained ordinary procedure signatures compare their selected convention and
 ordered parameter and result types, independent of names and without a fixed
 signature length. Resolution enters the signature scope incrementally so

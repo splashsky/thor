@@ -289,6 +289,9 @@ retained_nilable :: proc(artifact: Artifact, type: Type_ID) -> (bool, Error) {
 		return true, .None
 	case .Boolean, .Integer, .Float, .String, .Array, .Matrix:
 		return false, .None
+	case .Struct:
+		if info.retained_soa {return info.retained_soa_slice, .None}
+		return false, .Invalid_Kind
 	}
 	return false, .Invalid_Kind
 }

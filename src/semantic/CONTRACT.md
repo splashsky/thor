@@ -719,6 +719,23 @@ The retained type resolver accepts fixed-array `#simd` syntax, including
 repeated `#simd` directives. Invalid lengths, elements, and unsupported
 polymorphic and other directive forms remain uncovered instead of accepted.
 
+`retained_soa_type` constructs fixed and slice SOA records from a completed
+retained struct or an array of at most four elements. Fixed counts are
+nonnegative and at most `max(i32)`; a slice uses count zero. It rejects a
+field named `Base_Type`, nested SOA records, invalid handles, and unsupported
+element kinds. It copies generated field names and types into artifact-owned
+storage, using caller scratch only for the call. A failed operation may leave
+an unused prefix of generated scopes, symbols, and types, but returns no SOA
+type. Fixed fields are arrays of the requested count; slice fields are
+multi-pointers followed by an integer length. Extent uses the injected target
+description. Identity compares the SOA form, count, source element identity,
+and generated field identities; slice forms are nilable and fixed forms are not.
+The resolver accepts the corresponding fixed and slice syntax, including
+repeated `#soa`. Dynamic and pointer forms require additional runtime type
+information or representation. `retained_lookup_field` and `using` return
+`Invalid_Kind` for SOA records. Calls are deterministic and cancellation is
+between calls; retained SOA records cannot be published to legacy consumers.
+
 The retained type resolver evaluates both dimension expressions in order
 before resolving the element and handles `#row_major` and `#column_major`
 directives, including nested directives where the outermost determines order.

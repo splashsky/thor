@@ -23,6 +23,7 @@ Retained_Type_Frame :: struct {
 	columns: u64,
 	row_major: bool,
 	simd: bool,
+	soa: bool,
 }
 
 @(private="package", require_results)
@@ -72,7 +73,21 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 			case .Type_Directive:
 				info, info_error := type_info(data.artifact, result)
 				if info_error != .None {return 0, info_error}
-				if frame.simd {
+				if frame.soa {
+					if info.kind == .Array || info.kind == .Slice {
+						result, error = retained_soa_type(data.artifact, info.elem_a, info.count, info.kind == .Slice, input.scratch)
+						if error == .Invalid_Kind || error == .Invalid_Value || error == .Invalid_Type ||
+						   error == .Invalid_Scope || error == .Dangling_Reference {
+							uncovered := input
+							uncovered.node = frame.node
+							return 0, retained_uncovered_node(uncovered, report)
+						}
+					} else if !info.retained_soa {
+						uncovered := input
+						uncovered.node = frame.node
+						return 0, retained_uncovered_node(uncovered, report)
+					}
+				} else if frame.simd {
 					if info.kind == .Array {
 						result, error = retained_simd_type(data.artifact, info.elem_a, info.count)
 						if error == .Invalid_Kind || error == .Invalid_Value || error == .Invalid_Type {
@@ -263,7 +278,7 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 			next, next_error := syntax.next_sibling(input.tree, value)
 			if next_error != .None || next != 0 {return 0, .Invalid_Value}
 			spelling := view.text[int(name_node.span.start):int(name_node.span.end)]
-			if spelling != "row_major" && spelling != "column_major" && spelling != "simd" {
+			if spelling != "row_major" && spelling != "column_major" && spelling != "simd" && spelling != "soa" {
 				uncovered := input
 				uncovered.node = current
 				return 0, retained_uncovered_node(uncovered, report)
@@ -272,7 +287,7 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 			if reserve(&frames, len(frames) + 1) != nil {return 0, .Allocation_Failed}
 			append(&frames, Retained_Type_Frame{
 				kind = .Type_Directive, node = current,
-				row_major = spelling == "row_major", simd = spelling == "simd",
+				row_major = spelling == "row_major", simd = spelling == "simd", soa = spelling == "soa",
 			})
 			current = value
 		case .Matrix_Type:

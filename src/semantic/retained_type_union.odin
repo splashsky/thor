@@ -80,7 +80,7 @@ retained_union_has_nil :: proc "contextless" (data: ^Artifact_Data, id: Type_ID)
 			return policy != .No_Nil, .None
 		case .Struct:
 			if !info.retained_struct {return false, .Invalid_Kind}
-			return false, .None
+			return info.retained_soa && info.retained_soa_slice, .None
 		case .Boolean, .Integer, .Float, .String, .Array, .Matrix:
 			return false, .None
 		case:

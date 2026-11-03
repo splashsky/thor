@@ -65,6 +65,7 @@ retained_struct_add_using :: proc(artifact: Artifact, scope: Scope_ID, symbol: S
 	base, _, base_error := retained_field_base(data, data.symbols[int(symbol) - 1].type)
 	if base_error != .None {return base_error}
 	info := data.types[int(base) - 1]
+	if info.retained_soa {return .Invalid_Kind}
 	target_scope: Scope_ID
 	#partial switch info.kind {
 	case .Struct, .Bit_Field:
@@ -161,6 +162,7 @@ retained_lookup_field :: proc(artifact: Artifact, type: Type_ID, name: string, d
 	if base_error != .None {return {}, base_error}
 	info := data.types[int(root) - 1]
 	if info.kind != .Struct && info.kind != .Bit_Field {return {}, .Invalid_Kind}
+	if info.retained_soa {return {}, .Invalid_Kind}
 	frames := make([dynamic]Retained_Field_Frame, 0, 0, scratch)
 	defer delete(frames)
 	if reserve(&frames, 1) != nil {return {}, .Allocation_Failed}
@@ -218,6 +220,7 @@ retained_lookup_field :: proc(artifact: Artifact, type: Type_ID, name: string, d
 		nested, pointer, nested_error := retained_field_base(data, symbol.type)
 		if nested_error != .None {return {}, nested_error}
 		nested_info := data.types[int(nested) - 1]
+		if nested_info.retained_soa {return {}, .Invalid_Kind}
 		if nested_info.kind != .Struct && nested_info.kind != .Array && nested_info.kind != .Bit_Field {
 			return {}, .Invalid_Kind
 		}

@@ -57,7 +57,16 @@ retained_struct_finish :: proc(input: Retained_Check_Input, node: syntax.Node_ID
 retained_struct_members_equal :: proc "contextless" (data: ^Artifact_Data, a_id, b_id: Type_ID, a, b: Type_Info, shape: bool) -> bool {
 	if !a.retained_struct || !b.retained_struct ||
 	   a.retained_struct_packed != b.retained_struct_packed ||
-	   a.retained_struct_raw_union != b.retained_struct_raw_union {return false}
+	   a.retained_struct_raw_union != b.retained_struct_raw_union ||
+	   a.retained_soa != b.retained_soa {return false}
+	if a.retained_soa {
+		if a.retained_soa_slice != b.retained_soa_slice || a.count != b.count {return false}
+		if shape {
+			if !shape_equal(data, a.elem_a, b.elem_a) {return false}
+		} else if !operands_equal(data, a.elem_a, b.elem_a) {
+			return false
+		}
+	}
 	if a.retained_struct_align != b.retained_struct_align {
 		a_alignment := a.retained_struct_align
 		b_alignment := b.retained_struct_align

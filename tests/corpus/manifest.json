@@ -1,6 +1,32 @@
 {
   "cases": [
     {
+      "id": "m3_retained_soa",
+      "category": "type_acceptance",
+      "path": "cases/m3_retained_soa",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3_retained_soa_element",
+      "category": "type_rejection",
+      "path": "cases/m3_retained_soa_element",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Invalid type for an #soa array"
+    },
+    {
+      "id": "m3_retained_soa_reserved",
+      "category": "type_rejection",
+      "path": "cases/m3_retained_soa_reserved",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Redeclaration of 'Base_Type' in this scope"
+    },
+    {
       "id": "m3_retained_bit_field_using",
       "category": "type_acceptance",
       "path": "cases/m3_retained_bit_field_using",

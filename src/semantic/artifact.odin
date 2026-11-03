@@ -72,6 +72,8 @@ Type_Info :: struct {
 	retained_struct_raw_union: bool,
 	retained_struct_align: u64,
 	retained_struct_natural_align: u64,
+	retained_soa: bool,
+	retained_soa_slice: bool,
 	retained_union: bool,
 	retained_union_nil: Nil_Policy,
 	retained_proc: bool,
