@@ -14,6 +14,7 @@ Package_Case :: struct {
 	tokens:    [3][256]parser.Input_Token,
 	nodes:     [3][512]syntax.Node,
 	messages:  [3][128]diagnostic.Message,
+	notes:     [3][128]string,
 	scratch:   [3][256]syntax.Token_Index,
 	parse_text: [3][8192]u8,
 	files:     [3]Package_File,
@@ -39,7 +40,7 @@ package_add_file :: proc(t: ^testing.T, c: ^Package_Case, path, text: string) ->
 	if !testing.expect_value(t, input_error, parser.Input_Error.None) {
 		return false
 	}
-	outlined, outline_error := parser.parse_file(snapshot, c.raw[i][:lexical.token_count], c.tokens[i][:input.token_count], c.nodes[i][:], c.messages[i][:], c.parse_text[i][:], decode_parser_text, context.allocator)
+	outlined, outline_error := parser.parse_file(snapshot, c.raw[i][:lexical.token_count], c.tokens[i][:input.token_count], c.nodes[i][:], c.messages[i][:], c.notes[i][:], c.parse_text[i][:], decode_parser_text, context.allocator)
 	if !testing.expect_value(t, outline_error, parser.Expression_Error.None) {
 		return false
 	}

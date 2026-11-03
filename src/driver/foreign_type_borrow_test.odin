@@ -114,7 +114,7 @@ foreign_type_retention_matches_standalone_checking :: proc(t: ^testing.T) {
 		tokens := current.input[:normalized.token_count]
 		raw := current.raw[:lexical.token_count]
 		parse_text: [16384]u8
-		outlined, outline_error := parser.parse_file(snapshot, raw, tokens, current.outline[:], current.probe[:], parse_text[:], decode_parser_text, context.allocator)
+		outlined, outline_error := parser.parse_file(snapshot, raw, tokens, current.outline[:], current.probe[:], current.notes[:], parse_text[:], decode_parser_text, context.allocator)
 		if !testing.expect(t, outline_error == .None && !outlined.has_errors) {source.destroy_snapshot(&snapshot); continue}
 		workspace, workspace_error := parser.create_expression_workspace(normalized.token_count, context.allocator)
 		if !testing.expect_value(t, workspace_error, parser.Expression_Error.None) {source.destroy_snapshot(&snapshot); continue}
@@ -144,7 +144,7 @@ foreign_type_retention_matches_standalone_checking :: proc(t: ^testing.T) {
 			}
 		}
 		file_nodes: [512]syntax.Node
-		file, file_error := parser.parse_file(snapshot, raw, tokens, file_nodes[:], current.probe[:], parse_text[:], decode_parser_text, context.allocator)
+		file, file_error := parser.parse_file(snapshot, raw, tokens, file_nodes[:], current.probe[:], current.notes[:], parse_text[:], decode_parser_text, context.allocator)
 		if file_error == .None && file.complete && !file.has_errors && file.diagnostic_count == 0 {
 			file_owner, file_ok := create_parsed_unit(context.allocator)
 			if testing.expect(t, file_ok) {

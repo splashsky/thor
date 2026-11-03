@@ -41,7 +41,7 @@ allocation freedom, cross-component origins, and failure atomicity.
 ## Whole-file grammar
 
 `parse_file` borrows the snapshot, authentic complete raw and
-normalized token streams, nonaliasing output arrays, text buffer, decoder and
+normalized token streams, nonaliasing output arrays, note slots, text buffer, decoder and
 allocator for the call. It validates source and streams, allocates bounded
 scratch through the supplied allocator, and releases it before returning.
 The decoder receives the snapshot, the original raw text token and a temporary
@@ -50,8 +50,9 @@ counts larger than the buffer; false denotes an invalid literal. It must not
 retain its arguments. The driver separately owns literal diagnostics.
 `File_Result` counts nodes and findings and records whether any finding is an
 error. Successful nodes cover the file in depth-first order. Findings borrow
-message and suggestion bytes from the caller's text buffer, which must outlive
-their consumption. Warnings do not set `has_errors`. On an API failure output
+message and suggestion bytes from the caller's text buffer and note slices from
+the caller's note slots; both must outlive their consumption. Warnings do not
+set `has_errors`. On an API failure output
 buffers may have changed, but no output is published. Capacity, allocation,
 stream, and source failures are distinct from source errors.
 Continuation findings use `PAR001` at the byte after the backslash, including

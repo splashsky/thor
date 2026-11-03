@@ -22,7 +22,7 @@ foreign_file_tree_retains_declarations_and_owned_path_bytes :: proc(t: ^testing.
 	if !testing.expect_value(t, lexical_error, lexer.Error.None) {return}
 	input, input_error := parser.normalize_input(snapshot, raw[:lexical.token_count], tokens[:], messages[:])
 	if !testing.expect_value(t, input_error, parser.Input_Error.None) {return}
-	parsed, parse_error := parser.parse_file(snapshot, raw[:lexical.token_count], tokens[:input.token_count], nodes[:], messages[:], parse_text[:], decode_parser_text, context.allocator)
+	parsed, parse_error := parser.parse_file(snapshot, raw[:lexical.token_count], tokens[:input.token_count], nodes[:], messages[:], nil, parse_text[:], decode_parser_text, context.allocator)
 	if !testing.expect_value(t, parse_error, parser.Expression_Error.None) {return}
 	testing.expect(t, !parsed.has_errors)
 	tree, tree_error := syntax.create_tree(snapshot, tokens[:input.token_count], nodes[:parsed.node_count], context.allocator)

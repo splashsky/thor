@@ -10,7 +10,7 @@ import "../syntax"
 Text_Decoder :: proc(source.Snapshot, lexer.Token, []u8) -> (int, bool)
 
 @(require_results)
-parse_file :: proc(snapshot: source.Snapshot, raw: []lexer.Token, tokens: []Input_Token, output: []syntax.Node, messages: []diagnostic.Message, text: []u8, decode: Text_Decoder, allocator: mem.Allocator) -> (File_Result, Expression_Error) {
+parse_file :: proc(snapshot: source.Snapshot, raw: []lexer.Token, tokens: []Input_Token, output: []syntax.Node, messages: []diagnostic.Message, notes: []string, text: []u8, decode: Text_Decoder, allocator: mem.Allocator) -> (File_Result, Expression_Error) {
 	validation := syntax.validate_tokens(snapshot, tokens)
 	if validation == .Invalid_Source {return {}, .Invalid_Source}
 	if validation != .None {return {}, .Invalid_Stream}
@@ -26,7 +26,7 @@ parse_file :: proc(snapshot: source.Snapshot, raw: []lexer.Token, tokens: []Inpu
 	count := max(64, len(tokens))
 	nodes, node_error := make([]Descent_Node, count, allocator)
 	if node_error != nil || len(nodes) != count {return {}, .Allocation_Failed}
-	state := Descent{snapshot = snapshot, raw = raw, tokens = tokens, nodes = nodes, messages = messages, text = text, decode_text = decode, allocator = allocator}
+	state := Descent{snapshot = snapshot, raw = raw, tokens = tokens, nodes = nodes, messages = messages, notes = notes, text = text, decode_text = decode, allocator = allocator}
 	defer delete(state.nodes, allocator)
 	continuations := -1
 	for token, i in raw {

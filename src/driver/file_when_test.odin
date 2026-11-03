@@ -22,7 +22,7 @@ file_when_conditions_and_branch_values_compose_through_driver_ranges :: proc(t: 
 	if !testing.expect_value(t, lexical_error, lexer.Error.None) {return}
 	input, input_error := parser.normalize_input(snapshot, raw[:lexical.token_count], tokens[:], messages[:])
 	if !testing.expect_value(t, input_error, parser.Input_Error.None) {return}
-	outlined, outline_error := parser.parse_file(snapshot, raw[:lexical.token_count], tokens[:input.token_count], nodes[:], messages[:], parse_text[:], decode_parser_text, context.allocator)
+	outlined, outline_error := parser.parse_file(snapshot, raw[:lexical.token_count], tokens[:input.token_count], nodes[:], messages[:], nil, parse_text[:], decode_parser_text, context.allocator)
 	if !testing.expect_value(t, outline_error, parser.Expression_Error.None) {return}
 	testing.expect(t, !outlined.has_errors)
 	outline, tree_error := syntax.create_tree(snapshot, tokens[:input.token_count], nodes[:outlined.node_count], context.allocator)

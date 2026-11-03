@@ -28,6 +28,8 @@ Descent :: struct {
 	position, previous: int,
 	messages: []diagnostic.Message,
 	message_count: int,
+	notes: []string,
+	note_count: int,
 	text: []u8,
 	text_count: int,
 	nodes: []Descent_Node,
@@ -83,6 +85,28 @@ descent_message :: proc(state: ^Descent, point: source.Span, parts: []string) {
 }
 
 @(private="package")
+descent_note :: proc(state: ^Descent, parts: []string) {
+	if state.capacity_exceeded {return}
+	if state.note_count >= len(state.notes) {
+		state.capacity_exceeded = true
+		return
+	}
+	size := 0
+	for part in parts {
+		if len(part) > len(state.text) - state.text_count - size {
+			state.capacity_exceeded = true
+			return
+		}
+		size += len(part)
+	}
+	start := state.text_count
+	for part in parts {state.text_count += copy(state.text[state.text_count:], part)}
+	state.notes[state.note_count] = string(state.text[start:state.text_count])
+	state.messages[state.message_count - 1].notes = state.notes[state.note_count:state.note_count + 1]
+	state.note_count += 1
+}
+
+@(private="package")
 descent_advance :: proc(state: ^Descent) {
 	state.previous = state.position
 	if state.tokens[state.position].kind != .EOF {state.position += 1}
@@ -112,6 +136,19 @@ descent_expect :: proc(state: ^Descent, expected: lexer.Kind, spelling: string) 
 		point := source.Span{token.span.file, token.span.start, token.span.start}
 		parts := [?]string{"Syntax Error: Expected '", spelling, "', got '", descent_token_text(state, state.position), "'"}
 		descent_message(state, point, parts[:])
+		if expected == .Identifier && lexer.classify_word(descent_token_text(state, state.position)) == token.kind {
+			word := descent_token_text(state, state.position)
+			if token.kind == .Kw_Context {
+				note := [?]string{"\tSuggestion: '", word, "' is a keyword, would 'ctx' suffice?"}
+				descent_note(state, note[:])
+			} else if token.kind == .Kw_Package {
+				note := [?]string{"\tSuggestion: '", word, "' is a keyword, would 'pkg' suffice?"}
+				descent_note(state, note[:])
+			} else {
+				note := [?]string{"\tNote: '", word, "' is a keyword"}
+				descent_note(state, note[:])
+			}
+		}
 		if token.kind == .EOF {
 			state.halted = true
 			return

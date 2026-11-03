@@ -13,6 +13,7 @@ import "../syntax"
 Check_Bundle :: struct {
 	snapshot:      source.Snapshot,
 	messages:      []diagnostic.Message,
+	parse_notes:   []string,
 	parse_text:    []u8,
 	outline_copy:  []syntax.Node,
 	check_labels:  []diagnostic.Label,
@@ -58,6 +59,7 @@ check_free :: proc(bundle: ^Check_Bundle) {
 	if bundle.front_literals != nil {delete(bundle.front_literals, bundle.allocator)}
 	if bundle.snapshot != nil {source.destroy_snapshot(&bundle.snapshot)}
 	if bundle.messages != nil {delete(bundle.messages, bundle.allocator)}
+	if bundle.parse_notes != nil {delete(bundle.parse_notes, bundle.allocator)}
 	if bundle.parse_text != nil {delete(bundle.parse_text, bundle.allocator)}
 	if bundle.outline_copy != nil {delete(bundle.outline_copy, bundle.allocator)}
 	if bundle.check_labels != nil {delete(bundle.check_labels, bundle.allocator)}
@@ -170,15 +172,17 @@ check_text :: proc(name, text: string, allocator: mem.Allocator, config: Build_C
 	defer if !transferred {parser.destroy_expression_workspace(&workspace)}
 	outline_start := base
 	bundle.parse_text = make([]u8, max(len(text), 4096), allocator)
-	if bundle.parse_text == nil {bundle.tool_failure = "allocate"; return bundle}
+	bundle.parse_notes = make([]string, len(messages), allocator)
+	if bundle.parse_text == nil || bundle.parse_notes == nil {bundle.tool_failure = "allocate"; return bundle}
 	outlined: parser.File_Result
 	file_error: parser.Expression_Error
 	for {
-		outlined, file_error = parser.parse_file(snapshot, raw[:lexical.token_count], input[:normalized.token_count], nodes, messages[base:], bundle.parse_text, decode_parser_text, allocator)
+		outlined, file_error = parser.parse_file(snapshot, raw[:lexical.token_count], input[:normalized.token_count], nodes, messages[base:], bundle.parse_notes, bundle.parse_text, decode_parser_text, allocator)
 		if file_error != .Insufficient_Buffers {break}
 		if len(nodes) > max(int) / 2 || len(messages) > max(int) / 2 || len(bundle.parse_text) > max(int) / 2 ||
 		   !grow_buffer(&nodes, len(nodes) * 2, allocator) ||
 		   !grow_buffer(&messages, len(messages) * 2, allocator) ||
+		   !grow_buffer(&bundle.parse_notes, len(messages), allocator) ||
 		   !grow_buffer(&bundle.parse_text, len(bundle.parse_text) * 2, allocator) {
 			bundle.messages = messages
 			bundle.tool_failure = "allocate"

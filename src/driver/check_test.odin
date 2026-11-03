@@ -36,6 +36,12 @@ check_parse_findings :: proc(c: ^check_case, result: parser.File_Result) -> Chec
 		copy(c.pool[used:], message.message)
 		c.messages[i].message = string(c.pool[used:used + size])
 		used += size
+		for note, j in message.notes {
+			if len(note) > len(c.pool) - used {return {error = .Capacity}}
+			copy(c.pool[used:], note)
+			message.notes[j] = string(c.pool[used:used + len(note)])
+			used += len(note)
+		}
 	}
 	return {diagnostics = result.diagnostic_count}
 }
@@ -62,7 +68,7 @@ check_source :: proc(t: ^testing.T, c: ^check_case, text: string) -> (Check_Resu
 	defer parser.destroy_expression_workspace(&workspace)
 	parse_text := make([]u8, 16384, context.allocator)
 	defer delete(parse_text)
-	outlined, outline_error := parser.parse_file(snapshot, c.raw[:lexical.token_count], c.input[:normalized.token_count], c.outline[:], c.probe[:], parse_text, decode_parser_text, context.allocator)
+	outlined, outline_error := parser.parse_file(snapshot, c.raw[:lexical.token_count], c.input[:normalized.token_count], c.outline[:], c.probe[:], c.notes[:], parse_text, decode_parser_text, context.allocator)
 	if !testing.expect_value(t, outline_error, parser.Expression_Error.None) {
 		return {}, false
 	}

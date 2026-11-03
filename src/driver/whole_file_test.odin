@@ -20,6 +20,25 @@ whole_file_reports_many_findings_without_buffer_failure :: proc(t: ^testing.T) {
 }
 
 @(test)
+whole_file_grows_and_retains_keyword_notes :: proc(t: ^testing.T) {
+	header := "package main\n"
+	line := "bad :: .defer\n"
+	text := make([]u8, len(header) + 130 * len(line), context.allocator)
+	defer delete(text, context.allocator)
+	copy(text, header)
+	for i in 0..<130 {copy(text[len(header) + i * len(line):], line)}
+	bundle := check_text("pkg/main.odin", string(text), context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true)
+	defer check_free(&bundle)
+	testing.expect_value(t, bundle.tool_failure, "")
+	if !testing.expect_value(t, bundle.finding_count, 130) {return}
+	for message in bundle.messages[:bundle.finding_count] {
+		if testing.expect_value(t, len(message.notes), 1) {
+			testing.expect_value(t, message.notes[0], "\tNote: 'defer' is a keyword")
+		}
+	}
+}
+
+@(test)
 whole_file_validation_without_retaining_a_unit :: proc(t: ^testing.T) {
 	text := "package main\nvalue :: 2\nmain :: proc() { _ = value }\n"
 	bundle := check_text("pkg/main.odin", text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, keep_parsed = true)

@@ -56,7 +56,7 @@ checked_call_handoff_preserves_dependency_and_failure_gates :: proc(t: ^testing.
 		if !testing.expect_value(t, normalize_error, parser.Input_Error.None) {source.destroy_snapshot(&snapshot); continue}
 		tokens, raw := current.input[:normalized.token_count], current.raw[:lexical.token_count]
 		parse_text: [16384]u8
-		outlined, outline_error := parser.parse_file(snapshot, raw, tokens, current.outline[:], current.probe[:], parse_text[:], decode_parser_text, context.allocator)
+		outlined, outline_error := parser.parse_file(snapshot, raw, tokens, current.outline[:], current.probe[:], current.notes[:], parse_text[:], decode_parser_text, context.allocator)
 		if !testing.expect(t, outline_error == .None && !outlined.has_errors) {source.destroy_snapshot(&snapshot); continue}
 		workspace, workspace_error := parser.create_expression_workspace(normalized.token_count, context.allocator)
 		if !testing.expect_value(t, workspace_error, parser.Expression_Error.None) {source.destroy_snapshot(&snapshot); continue}

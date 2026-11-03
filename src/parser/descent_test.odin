@@ -24,19 +24,20 @@ recursive_file_publishes_tree_and_source_errors :: proc(t: ^testing.T) {
 	input: [128]Input_Token
 	nodes: [256]syntax.Node
 	messages: [32]diagnostic.Message
+	notes: [32]string
 	text: [4096]u8
 	lexed, lex_error := lexer.scan(snapshot, raw[:], messages[:])
 	if !testing.expect_value(t, lex_error, lexer.Error.None) {return}
 	normalized, input_error := normalize_input(snapshot, raw[:lexed.token_count], input[:], messages[:])
 	if !testing.expect_value(t, input_error, Input_Error.None) {return}
-	result, parse_error := parse_file(snapshot, raw[:lexed.token_count], input[:normalized.token_count], nodes[:], messages[:], text[:], descent_test_decode, context.allocator)
+	result, parse_error := parse_file(snapshot, raw[:lexed.token_count], input[:normalized.token_count], nodes[:], messages[:], notes[:], text[:], descent_test_decode, context.allocator)
 	if !testing.expect_value(t, parse_error, Expression_Error.None) {return}
 	testing.expect(t, result.has_errors && result.complete)
 	testing.expect_value(t, messages[0].message, "Syntax Error: Expected a type, got '{'")
 	testing.expect_value(t, nodes[0].kind, syntax.Kind.File)
-	_, short_error := parse_file(snapshot, raw[:lexed.token_count], input[:normalized.token_count], nodes[:0], messages[:], text[:], descent_test_decode, context.allocator)
+	_, short_error := parse_file(snapshot, raw[:lexed.token_count], input[:normalized.token_count], nodes[:0], messages[:], notes[:], text[:], descent_test_decode, context.allocator)
 	testing.expect_value(t, short_error, Expression_Error.Insufficient_Buffers)
-	_, decoder_error := parse_file(snapshot, raw[:lexed.token_count], input[:normalized.token_count], nodes[:], messages[:], text[:], nil, context.allocator)
+	_, decoder_error := parse_file(snapshot, raw[:lexed.token_count], input[:normalized.token_count], nodes[:], messages[:], notes[:], text[:], nil, context.allocator)
 	testing.expect_value(t, decoder_error, Expression_Error.Invalid_Stream)
 }
 
@@ -76,6 +77,40 @@ recursive_file_preserves_warnings_without_marking_errors :: proc(t: ^testing.T) 
 	testing.expect_value(t, fixture.messages[1].severity, diagnostic.Severity.Warning)
 	testing.expect_value(t, fixture.messages[1].message, "Syntax Warning: #align requires parentheses around the expression")
 	testing.expect_value(t, fixture.messages[1].help, "\tSuggestion: #align(1 << 4)")
+}
+
+@(test)
+recursive_file_retains_keyword_notes :: proc(t: ^testing.T) {
+	fixture: Outline_Fixture
+	defer source.destroy_snapshot(&fixture.snapshot)
+	if !make_outline(t, "package p\nx :: .defer\ny :: .context\nz :: .package\n", &fixture) {return}
+	if !testing.expect_value(t, fixture.result.diagnostic_count, 3) {return}
+	expected := [?]string{
+		"\tNote: 'defer' is a keyword",
+		"\tSuggestion: 'context' is a keyword, would 'ctx' suffice?",
+		"\tSuggestion: 'package' is a keyword, would 'pkg' suffice?",
+	}
+	for message, i in fixture.messages[:fixture.result.diagnostic_count] {
+		if testing.expect_value(t, len(message.notes), 1) {
+			testing.expect_value(t, message.notes[0], expected[i])
+		}
+	}
+}
+
+@(test)
+keyword_note_requires_caller_storage :: proc(t: ^testing.T) {
+	fixture: Outline_Fixture
+	defer source.destroy_snapshot(&fixture.snapshot)
+	if !make_outline(t, "package p\nx :: .defer\n", &fixture) {return}
+	position := 0
+	for token, i in fixture.tokens[:fixture.input.token_count] {
+		if token.kind == .Kw_Defer {position = i; break}
+	}
+	messages: [1]diagnostic.Message
+	text: [256]u8
+	state := Descent{snapshot = fixture.snapshot, tokens = fixture.tokens[:fixture.input.token_count], position = position, messages = messages[:], text = text[:]}
+	descent_expect(&state, .Identifier, "identifier")
+	testing.expect(t, state.capacity_exceeded)
 }
 
 @(test)

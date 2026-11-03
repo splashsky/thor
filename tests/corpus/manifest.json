@@ -1,6 +1,24 @@
 {
   "cases": [
     {
+      "id": "recursive_keyword_notes",
+      "category": "package_loading",
+      "path": "cases/recursive_keyword_notes",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Note: 'defer' is a keyword"
+    },
+    {
+      "id": "recursive_keyword_notes_json",
+      "category": "package_loading",
+      "path": "cases/recursive_keyword_notes_json",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Note: 'defer' is a keyword"
+    },
+    {
       "id": "recursive_result_type_recovery",
       "category": "package_loading",
       "path": "cases/recursive_result_type_recovery",

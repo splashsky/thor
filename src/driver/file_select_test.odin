@@ -33,7 +33,7 @@ check_source_with_description :: proc(t: ^testing.T, c: ^check_case, text: strin
 	defer parser.destroy_expression_workspace(&workspace)
 	parse_text := make([]u8, 16384, context.allocator)
 	defer delete(parse_text)
-	outlined, outline_error := parser.parse_file(snapshot, c.raw[:lexical.token_count], c.input[:normalized.token_count], c.outline[:], c.probe[:], parse_text, decode_parser_text, context.allocator)
+	outlined, outline_error := parser.parse_file(snapshot, c.raw[:lexical.token_count], c.input[:normalized.token_count], c.outline[:], c.probe[:], c.notes[:], parse_text, decode_parser_text, context.allocator)
 	if !testing.expect_value(t, outline_error, parser.Expression_Error.None) {
 		return {}, false
 	}

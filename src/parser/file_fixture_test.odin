@@ -12,6 +12,7 @@ Outline_Fixture :: struct {
 	tokens: [256]Input_Token,
 	nodes: [512]syntax.Node,
 	messages: [64]diagnostic.Message,
+	notes: [64]string,
 	text: [8192]u8,
 	input: Input_Result,
 	result: File_Result,
@@ -30,7 +31,7 @@ make_outline :: proc(t: ^testing.T, text: string, fixture: ^Outline_Fixture, ups
 	input, input_error := normalize_input(snapshot, raw[:lexical.token_count], fixture.tokens[:], messages[:])
 	if !testing.expect_value(t, input_error, Input_Error.None) {return false}
 	fixture.input = input
-	result, error := parse_file(snapshot, raw[:lexical.token_count], fixture.tokens[:input.token_count], fixture.nodes[:], fixture.messages[:], fixture.text[:], descent_test_decode, context.allocator)
+	result, error := parse_file(snapshot, raw[:lexical.token_count], fixture.tokens[:input.token_count], fixture.nodes[:], fixture.messages[:], fixture.notes[:], fixture.text[:], descent_test_decode, context.allocator)
 	if !testing.expect_value(t, error, Expression_Error.None) {return false}
 	fixture.result = result
 	return true
