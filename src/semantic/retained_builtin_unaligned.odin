@@ -1,0 +1,62 @@
+package semantic
+
+import "../diagnostic"
+import "../syntax"
+
+@(private="package")
+retained_builtin_unaligned :: proc(input: Retained_Check_Input, id: Builtin_ID, report: ^Uncovered_Report, node: syntax.Node, first: syntax.Node_ID) -> (Retained_Operand, Error) {
+	argument, argument_error := syntax.node(input.tree, first)
+	if argument_error != .None {return {}, .Invalid_Value}
+	if !retained_is_expression(argument.kind) || argument.kind == .Named_Argument || argument.kind == .Spread_Argument {
+		return {}, retained_uncovered_builtin(input, id, report)
+	}
+	nested := input
+	nested.node, nested.expected_type = first, 0
+	pointer, error := check_retained_expression(nested, report)
+	if error != .None {return {}, error}
+	#partial switch pointer.mode {
+	case .Value, .Context, .Variable, .Constant, .Map_Index, .Optional_Ok, .Optional_Ok_Pointer,
+	     .SOA_Variable, .Swizzle_Value, .Swizzle_Variable:
+	case: return {}, retained_uncovered_builtin(input, id, report)
+	}
+	data := (^Retained_Checker_Data)(input.checker)
+	direct, direct_error := type_info(data.artifact, pointer.type)
+	if direct_error != .None {return {}, direct_error}
+	if direct.kind == .Tuple {return {}, retained_uncovered_builtin(input, id, report)}
+	base, base_error := retained_underlying_type(data.artifact, pointer.type)
+	if base_error != .None {return {}, base_error}
+	info, info_error := type_info(data.artifact, base)
+	if info_error != .None {return {}, info_error}
+	if info.kind != .Pointer {
+		if input.diagnostics == nil {return {}, retained_uncovered_builtin(input, id, report)}
+		message := "Expected a pointer for 'unaligned_load'"
+		if id == Builtin_ID(Builtin_Kind.Intrinsic_Unaligned_Store) {
+			message = "Expected a pointer for 'unaligned_store'"
+		}
+		finding := diagnostic.Message{code = "SEM013", severity = .Error, primary = pointer.provenance.span, message = message}
+		if record_error := retained_record_diagnostic(input.diagnostics, finding); record_error != .None {return {}, record_error}
+		return Retained_Operand{mode = .Invalid, provenance = {input.node, node.span}}, .None
+	}
+	if id == Builtin_ID(Builtin_Kind.Intrinsic_Unaligned_Load) {
+		return Retained_Operand{mode = .Value, type = info.elem_a, provenance = {input.node, node.span}}, .None
+	}
+	second, second_error := syntax.next_sibling(input.tree, first)
+	if second_error != .None || second == 0 {return {}, .Invalid_Value}
+	second_node, second_node_error := syntax.node(input.tree, second)
+	if second_node_error != .None {return {}, .Invalid_Value}
+	if !retained_is_expression(second_node.kind) ||
+	   second_node.kind == .Named_Argument || second_node.kind == .Spread_Argument {
+		return {}, retained_uncovered_builtin(input, id, report)
+	}
+	nested.node, nested.expected_type = second, info.elem_a
+	value, value_error := check_retained_expression(nested, report)
+	if value_error != .None {return {}, value_error}
+	if value.type != 0 {
+		value_info, value_info_error := type_info(data.artifact, value.type)
+		if value_info_error != .None {return {}, value_info_error}
+		if value_info.kind == .Tuple {return {}, retained_uncovered_builtin(input, id, report)}
+	}
+	_, assignment_error := retained_check_assignment(nested, value, info.elem_a, "unaligned_store", false, report)
+	if assignment_error != .None {return {}, assignment_error}
+	return Retained_Operand{mode = .No_Value, provenance = {input.node, node.span}}, .None
+}

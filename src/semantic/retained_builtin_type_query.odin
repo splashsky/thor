@@ -1,0 +1,149 @@
+package semantic
+
+import "../diagnostic"
+import "../syntax"
+
+@(private="package")
+retained_builtin_is_type_query :: proc "contextless" (id: Builtin_ID) -> bool {
+	return id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Is_Array) ||
+	       id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Struct_Field_Count) ||
+	       id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Is_Internally_Pointer_Like) ||
+	       id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Is_Unsigned) ||
+	       id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Is_Integer) ||
+	       id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Is_Proc)
+}
+
+@(private="package")
+retained_builtin_type_query_name :: proc "contextless" (id: Builtin_ID) -> string {
+	#partial switch Builtin_Kind(id) {
+	case .Intrinsic_Type_Is_Array: return "type_is_array"
+	case .Intrinsic_Type_Struct_Field_Count: return "type_struct_field_count"
+	case .Intrinsic_Type_Is_Internally_Pointer_Like: return "type_is_internally_pointer_like"
+	case .Intrinsic_Type_Is_Unsigned: return "type_is_unsigned"
+	case .Intrinsic_Type_Is_Integer: return "type_is_integer"
+	case .Intrinsic_Type_Is_Proc: return "type_is_proc"
+	case: return ""
+	}
+}
+
+@(private="package")
+retained_builtin_type_query :: proc(input: Retained_Check_Input, id: Builtin_ID, report: ^Uncovered_Report, node: syntax.Node, argument: syntax.Node_ID, operand: Retained_Operand) -> (Retained_Operand, Error) {
+	data := (^Retained_Checker_Data)(input.checker)
+	name := retained_builtin_type_query_name(id)
+	if name == "" {return {}, .Invalid_Value}
+	struct_count := id == Builtin_ID(Builtin_Kind.Intrinsic_Type_Struct_Field_Count)
+	if operand.mode == .Invalid || operand.mode == .No_Value || operand.mode == .Builtin ||
+	   operand.mode == .Procedure_Group || operand.type == 0 {
+		return {}, retained_uncovered_builtin(input, id, report)
+	}
+	direct, direct_error := type_info(data.artifact, operand.type)
+	if direct_error != .None {return {}, direct_error}
+	if direct.kind == .Tuple {return {}, retained_uncovered_builtin(input, id, report)}
+	info: Type_Info
+	if operand.mode == .Type {
+		base, base_error := retained_underlying_type(data.artifact, operand.type)
+		if base_error != .None {return {}, base_error}
+		info_error: Error
+		info, info_error = type_info(data.artifact, base)
+		if info_error != .None {return {}, info_error}
+		if info.kind == .Invalid || info.kind == .Void || info.kind == .Poly || info.kind == .Tuple {
+			return {}, retained_uncovered_builtin(input, id, report)
+		}
+	}
+	if operand.mode != .Type || struct_count && info.kind != .Struct {
+		if input.diagnostics == nil {return {}, retained_uncovered_builtin(input, id, report)}
+		argument_node, node_error := syntax.node(input.tree, argument)
+		if node_error != .None || argument_node.span.end < argument_node.span.start ||
+		   argument_node.span.end - argument_node.span.start > u64(max(int) - 128) {
+			return {}, .Invalid_Value
+		}
+		spelling := ""
+		buffer: []u8
+		defer if buffer != nil {delete(buffer, input.scratch)}
+		if !struct_count {
+			buffer = make([]u8, max(1, int(argument_node.span.end - argument_node.span.start)), input.scratch)
+			if buffer == nil {return {}, .Allocation_Failed}
+			spelling_error: Error
+			spelling, spelling_error = retained_simple_expression_text(input, argument, buffer)
+			if spelling_error == .Invalid_Kind {return {}, retained_uncovered_builtin(input, id, report)}
+			if spelling_error != .None {return {}, spelling_error}
+		}
+		text := make([]u8, 128 + len(spelling), input.scratch)
+		if text == nil {return {}, .Allocation_Failed}
+		defer delete(text, input.scratch)
+		prefix := "Expected a struct type for '" if struct_count else "Expected a type for '"
+		at := copy(text, prefix)
+		at += copy(text[at:], name)
+		at += copy(text[at:], "'")
+		if !struct_count {
+			at += copy(text[at:], ", got '")
+			at += copy(text[at:], spelling)
+			at += copy(text[at:], "'")
+		}
+		finding := diagnostic.Message{code = "SEM013", severity = .Error, primary = operand.provenance.span, message = string(text[:at])}
+		if record_error := retained_record_diagnostic(input.diagnostics, finding); record_error != .None {return {}, record_error}
+		if struct_count {return retained_builtin_integer(input, node, 0)}
+		return retained_builtin_boolean(input, node, false)
+	}
+	if struct_count {
+		if !info.retained_struct || info.retained_soa {return {}, retained_uncovered_builtin(input, id, report)}
+		artifact, artifact_error := artifact_data(data.artifact)
+		if artifact_error != .None {return {}, artifact_error}
+		count: u64
+		for symbol in artifact.symbols {
+			if symbol.scope != info.members {continue}
+			if symbol.kind != .Variable {return {}, retained_uncovered_builtin(input, id, report)}
+			count += 1
+		}
+		return retained_builtin_integer(input, node, count)
+	}
+	value := false
+	#partial switch Builtin_Kind(id) {
+	case .Intrinsic_Type_Is_Array:
+		value = info.kind == .Array
+	case .Intrinsic_Type_Is_Proc:
+		value = info.kind == .Proc
+	case .Intrinsic_Type_Is_Internally_Pointer_Like:
+		value = info.kind == .Pointer || info.kind == .Multi_Pointer || info.kind == .Proc ||
+		        info.kind == .Raw_Pointer || info.kind == .CString
+		if info.kind == .Basic {
+			value = info.basic.typed == .Rawptr || info.basic.typed == .CString || info.basic.typed == .CString16
+		}
+	case .Intrinsic_Type_Is_Integer:
+		if info.kind == .Integer {
+			value = true
+		} else if info.kind == .Basic {
+			class, class_error := retained_value_class(data.artifact, operand.type)
+			if class_error != .None && class_error != .Invalid_Kind {return {}, class_error}
+			value = class_error == .None && class == .Integer
+		}
+	case .Intrinsic_Type_Is_Unsigned:
+		if info.kind == .Enum {
+			base, base_error := retained_underlying_type(data.artifact, info.elem_a)
+			if base_error != .None {return {}, base_error}
+			base_error_2: Error
+			info, base_error_2 = type_info(data.artifact, base)
+			if base_error_2 != .None {return {}, base_error_2}
+		}
+		if info.kind == .Integer {
+			value = !info.signed
+		} else if info.kind == .Basic {
+			#partial switch info.basic.typed {
+			case .U8, .Byte, .U16, .U32, .U64, .U128, .Uint, .Uintptr,
+			     .U16le, .U32le, .U64le, .U128le, .U16be, .U32be, .U64be, .U128be:
+				value = true
+			}
+		}
+	}
+	return retained_builtin_boolean(input, node, value)
+}
+
+@(private="package")
+retained_builtin_boolean :: proc(input: Retained_Check_Input, node: syntax.Node, value: bool) -> (Retained_Operand, Error) {
+	data := (^Retained_Checker_Data)(input.checker)
+	type, type_error := retained_untyped_basic(data.artifact, .Bool)
+	if type_error != .None {return {}, type_error}
+	exact, exact_error := retained_store_exact(data, 0, exact_bool(value))
+	if exact_error != .None {return {}, exact_error}
+	return Retained_Operand{mode = .Constant, type = type, exact = exact, provenance = {input.node, node.span}}, .None
+}

@@ -55,8 +55,21 @@ retained_builtin_query :: proc(input: Retained_Check_Input, id: Builtin_ID, repo
 	}
 	first, first_error := syntax.first_child(input.tree, list_id)
 	if first_error != .None {return {}, .Invalid_Value}
+	positional_only := retained_builtin_is_type_query(id) ||
+		id == Builtin_ID(Builtin_Kind.Intrinsic_Unaligned_Load) ||
+		id == Builtin_ID(Builtin_Kind.Intrinsic_Unaligned_Store) ||
+		id == Builtin_ID(Builtin_Kind.Intrinsic_Overflow_Add) ||
+		id == Builtin_ID(Builtin_Kind.Intrinsic_Overflow_Sub) ||
+		id == Builtin_ID(Builtin_Kind.Intrinsic_Overflow_Mul)
 	count := 0
 	for arg := first; arg != 0; {
+		if positional_only {
+			argument, argument_error := syntax.node(input.tree, arg)
+			if argument_error != .None {return {}, .Invalid_Value}
+			if argument.kind == .Named_Argument || argument.kind == .Spread_Argument {
+				return {}, retained_uncovered_builtin(input, id, report)
+			}
+		}
 		if count == max(int) {return {}, .Too_Large}
 		count += 1
 		next_arg, sibling_error := syntax.next_sibling(input.tree, arg)
@@ -91,6 +104,18 @@ retained_builtin_query :: proc(input: Retained_Check_Input, id: Builtin_ID, repo
 	if id == Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Add) {
 		if count != 2 {return retained_builtin_query_arity(input, id, report, node, callee, list, count, 2)}
 		return retained_builtin_simd_add(input, id, report, node, first)
+	}
+	if id == Builtin_ID(Builtin_Kind.Intrinsic_Unaligned_Load) ||
+	   id == Builtin_ID(Builtin_Kind.Intrinsic_Unaligned_Store) {
+		want := 1 if id == Builtin_ID(Builtin_Kind.Intrinsic_Unaligned_Load) else 2
+		if count != want {return retained_builtin_query_arity(input, id, report, node, callee, list, count, want)}
+		return retained_builtin_unaligned(input, id, report, node, first)
+	}
+	if id == Builtin_ID(Builtin_Kind.Intrinsic_Overflow_Add) ||
+	   id == Builtin_ID(Builtin_Kind.Intrinsic_Overflow_Sub) ||
+	   id == Builtin_ID(Builtin_Kind.Intrinsic_Overflow_Mul) {
+		if count != 2 {return retained_builtin_query_arity(input, id, report, node, callee, list, count, 2)}
+		return retained_builtin_overflow(input, id, report, node, first)
 	}
 	if id == Builtin_ID(Builtin_Kind.Compress_Values) {
 		if count == 0 {return retained_builtin_query_arity(input, id, report, node, callee, list, count)}
@@ -131,6 +156,9 @@ retained_builtin_query :: proc(input: Retained_Check_Input, id: Builtin_ID, repo
 		operand = {mode = .Type, type = type, provenance = {first, arg_node.span}}
 	}
 	if error != .None {return {}, error}
+	if retained_builtin_is_type_query(id) {
+		return retained_builtin_type_query(input, id, report, node, first, operand)
+	}
 	if operand.mode == .Invalid {
 		if id == Builtin_ID(Builtin_Kind.Real) || id == Builtin_ID(Builtin_Kind.Imag) ||
 		   id == Builtin_ID(Builtin_Kind.Jmag) || id == Builtin_ID(Builtin_Kind.Kmag) ||

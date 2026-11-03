@@ -386,6 +386,15 @@ bit-set and other diagnostics remain uncovered.
 `simd_add` covers matching represented numeric vectors and scalar-operand
 diagnostics; scalar broadcasts, mismatches and other diagnostics remain
 uncovered.
+`unaligned_load` and `unaligned_store` cover ordinary pointers, represented
+assignments and non-pointer diagnostics; tuple arguments fail closed.
+`overflow_add`, `overflow_sub` and `overflow_mul` produce typed result/boolean
+tuples for matching native-endian integers and report represented basic-domain
+and mismatch errors; other conversions and tuple inputs remain uncovered.
+The type predicates for arrays, integers, unsigned types, procedures and
+internally pointer-like types fold represented types; `type_struct_field_count`
+counts represented ordinary struct fields. Polymorphic and tuple types and
+unrepresented diagnostics fail closed.
 `abs` covers represented basic integer and floating values and rejects basic
 nonnumeric values. Overflow diagnostics and complex/quaternion magnitude
 handling remain uncovered.

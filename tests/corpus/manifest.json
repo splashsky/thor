@@ -1,6 +1,102 @@
 {
   "cases": [
     {
+      "id": "m3builtin_intrinsic_unaligned",
+      "category": "type_acceptance",
+      "path": "cases/m3builtin_intrinsic_unaligned",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3builtin_intrinsic_unaligned_nonpointer",
+      "category": "type_rejection",
+      "path": "cases/m3builtin_intrinsic_unaligned_nonpointer",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Expected a pointer for 'unaligned_store'"
+    },
+    {
+      "id": "m3builtin_intrinsic_overflow_endian",
+      "category": "type_rejection",
+      "path": "cases/m3builtin_intrinsic_overflow_endian",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-target:windows_amd64"],
+      "diagnostic_contains": "Expected an integer type of the same platform endianness for 'overflow_add'"
+    },
+    {
+      "id": "m3builtin_intrinsic_overflow_mismatch",
+      "category": "type_rejection",
+      "path": "cases/m3builtin_intrinsic_overflow_mismatch",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Mismatched types for 'overflow_sub'"
+    },
+    {
+      "id": "m3builtin_intrinsic_overflow",
+      "category": "type_acceptance",
+      "path": "cases/m3builtin_intrinsic_overflow",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3builtin_intrinsic_overflow_untyped",
+      "category": "type_rejection",
+      "path": "cases/m3builtin_intrinsic_overflow_untyped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Expected a typed integer for 'overflow_add'"
+    },
+    {
+      "id": "m3builtin_intrinsic_overflow_float",
+      "category": "type_rejection",
+      "path": "cases/m3builtin_intrinsic_overflow_float",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Expected an integer for 'overflow_mul'"
+    },
+    {
+      "id": "m3builtin_intrinsic_type_predicates",
+      "category": "type_acceptance",
+      "path": "cases/m3builtin_intrinsic_type_predicates",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3builtin_intrinsic_type_non_type",
+      "category": "type_rejection",
+      "path": "cases/m3builtin_intrinsic_type_non_type",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Expected a type for 'type_is_array'"
+    },
+    {
+      "id": "m3builtin_intrinsic_type_struct_non_struct",
+      "category": "type_rejection",
+      "path": "cases/m3builtin_intrinsic_type_struct_non_struct",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Expected a struct type for 'type_struct_field_count'"
+    },
+    {
+      "id": "m3builtin_intrinsic_type_arity",
+      "category": "type_rejection",
+      "path": "cases/m3builtin_intrinsic_type_arity",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Too few arguments for 'intrinsics.type_is_array'"
+    },
+    {
       "id": "m3expr_compound_zero_feature",
       "category": "checker_statements",
       "path": "cases/m3expr_compound_zero_feature",

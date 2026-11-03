@@ -34,6 +34,17 @@ RETAINED_BUILTINS :: [?]Retained_Builtin_Entry{
 	{Builtin_ID(Builtin_Kind.Expand_Values), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Intrinsic_Byte_Swap), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Add), retained_builtin_query},
+	{Builtin_ID(Builtin_Kind.Intrinsic_Unaligned_Load), retained_builtin_query},
+	{Builtin_ID(Builtin_Kind.Intrinsic_Unaligned_Store), retained_builtin_query},
+	{Builtin_ID(Builtin_Kind.Intrinsic_Type_Is_Array), retained_builtin_query},
+	{Builtin_ID(Builtin_Kind.Intrinsic_Type_Struct_Field_Count), retained_builtin_query},
+	{Builtin_ID(Builtin_Kind.Intrinsic_Type_Is_Internally_Pointer_Like), retained_builtin_query},
+	{Builtin_ID(Builtin_Kind.Intrinsic_Type_Is_Unsigned), retained_builtin_query},
+	{Builtin_ID(Builtin_Kind.Intrinsic_Type_Is_Integer), retained_builtin_query},
+	{Builtin_ID(Builtin_Kind.Intrinsic_Type_Is_Proc), retained_builtin_query},
+	{Builtin_ID(Builtin_Kind.Intrinsic_Overflow_Add), retained_builtin_query},
+	{Builtin_ID(Builtin_Kind.Intrinsic_Overflow_Sub), retained_builtin_query},
+	{Builtin_ID(Builtin_Kind.Intrinsic_Overflow_Mul), retained_builtin_query},
 }
 
 @(require_results)

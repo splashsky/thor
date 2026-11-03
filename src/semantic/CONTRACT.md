@@ -1176,6 +1176,26 @@ operands with the first type as the second's hint. Matching SIMD values with
 integer or floating elements return a value of the first type. Represented
 non-vector operands report the reference diagnostic at the offending argument;
 unrepresented conversions, mismatches and element diagnostics fail closed.
+The retained `unaligned_load` and `unaligned_store` intrinsics require an
+ordinary pointer, including a distinct pointer wrapper. A load returns the
+pointee type; a store checks its second operand with that type as a hint and
+returns no value. Non-pointers report at the first operand; tuple operands and
+unrepresented assignment diagnostics fail closed.
+The retained `overflow_add`, `overflow_sub` and `overflow_mul` intrinsics
+check the first operand before checking both operands in order, and convert
+untyped values toward a typed counterpart. Matching native-endian integer
+operands produce an artifact-owned two-element tuple of the integer type and
+`bool`. Matching untyped and basic non-integer, wrong-endian and mismatched
+types report at the first operand; mixed untyped types, other diagnostics and
+tuple operands fail closed.
+The retained `type_is_array`, `type_is_integer`, `type_is_unsigned`,
+`type_is_proc` and `type_is_internally_pointer_like` intrinsics inspect
+represented type operands and return an untyped boolean constant. They follow
+distinct wrappers; unsigned enum queries inspect the enum's base type. A
+represented non-type operand reports at the operand and recovers with false.
+`type_struct_field_count` returns an untyped integer count for represented
+ordinary structs, including blank fields, and reports a non-struct with zero
+recovery. Unrepresented types, argument forms and diagnostics fail closed.
 The retained `abs` handler preserves the type of represented basic integer and
 floating values and folds constants through the exact-value engine. Typed
 constant results are checked for representability; failures whose diagnostic
