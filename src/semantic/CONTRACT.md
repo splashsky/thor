@@ -309,10 +309,18 @@ not the use site's. Declarations with one initializer per name whose expression
 produces a constant resolve to a type and checker-owned exact value. An explicit
 type is resolved in the declaring scope and passed to the assignment checker;
 supported typed basic conversions retain the declared type and converted exact
-value. Repeated successful calls reuse the same result. Other declaration forms,
-conversion failures, missing file contexts and in-progress cycles return
-`Uncovered_Construct` and are not cached as successful. Unregistered symbols
-return `Unresolved`.
+value. Repeated successful calls reuse the same result. Integer overflow for an
+untyped integer or rune assigned to a basic integer type records the reference-
+shaped error when its initializer is a literal or a unary expression over a
+literal or identifier, optionally nested in parentheses. A bare identifier is
+uncovered because the reference also emits an assignment error. The resolver
+returns an invalid operand. Its failed state is cached
+without repeating the finding; calls without a diagnostic sink report
+`Uncovered_Construct`. The caller must preserve the same logical diagnostic
+collection, including recorded findings, throughout resolution on one checker.
+Other declaration forms, conversion failures, missing file contexts and
+in-progress cycles return `Uncovered_Construct` and are not cached as successful.
+Unregistered symbols return `Unresolved`.
 Resource and malformed-input failures remain separate. Allocation follows the
 expression checker and artifact; errors may leave their valid prefixes intact.
 Resolution may append diagnostics, but an uncovered result never authorizes

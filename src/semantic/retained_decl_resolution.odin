@@ -17,6 +17,7 @@ Retained_Declaration_State :: enum {
 	Unresolved,
 	Resolving,
 	Resolved,
+	Failed,
 }
 
 @(private="package")
@@ -142,6 +143,9 @@ retained_resolve_declaration :: proc(input: Retained_Check_Input, symbol: Symbol
 	entry := data.declarations[index]
 	switch entry.state {
 	case .Resolved: return entry.operand, .None
+	case .Failed:
+		if input.diagnostics == nil {return {}, retained_uncovered_node(input, report)}
+		return entry.operand, .None
 	case .Resolving: return {}, retained_uncovered_node(input, report)
 	case .Unresolved:
 	}
@@ -199,7 +203,19 @@ retained_resolve_declaration :: proc(input: Retained_Check_Input, symbol: Symbol
 		return {}, .Invalid_Value
 	}
 	if destination != 0 {
-		assigned, assignment_error := retained_check_assignment(declaration_input, operand, destination, "constant declaration", false, report)
+		converted, conversion_error := retained_convert_to_typed(declaration_input, operand, destination)
+		if conversion_error == .Overflow {
+			invalid, overflow_error := retained_decl_integer_overflow(declaration_input, operand, destination, report)
+			if overflow_error != .None {return {}, overflow_error}
+			data.declarations[index].operand = invalid
+			data.declarations[index].state = .Failed
+			return invalid, .None
+		}
+		if conversion_error == .Invalid_Kind || conversion_error == .Invalid_Value || conversion_error == .Truncates {
+			return {}, retained_uncovered_node(declaration_input, report)
+		}
+		if conversion_error != .None {return {}, conversion_error}
+		assigned, assignment_error := retained_check_assignment(declaration_input, converted, destination, "constant declaration", false, report)
 		if assignment_error != .None {return {}, assignment_error}
 		if assigned.mode != .Constant {return {}, retained_uncovered_node(declaration_input, report)}
 		equal, equal_error := types_equal(data.artifact, assigned.type, destination)

@@ -219,5 +219,8 @@ retaining syntax storage. `retained_resolve_declaration` uses the caller's
 borrowed `Retained_Declaration_File` records to restore declaring-file context,
 then dispatches the initializer and caches successful constant operands.
 Supported typed basic constants use the assignment checker's exact conversion.
-Other typed forms, nonconstant results, conversion failures, and cycles report
-uncovered until their diagnostic rules are checked.
+Basic integer overflow of an untyped integer or rune records an error for
+initializers covered by the retained expression-spelling routine. The failed
+result is cached separately from successful constants. Other typed forms,
+nonconstant results, conversion failures, and cycles report uncovered until
+their diagnostic rules are checked.

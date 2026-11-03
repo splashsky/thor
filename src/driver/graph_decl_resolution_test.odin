@@ -9,7 +9,7 @@ import "core:testing"
 retained_declarations_reenter_their_own_file :: proc(t: ^testing.T) {
 	first := check_text("a.odin", "package p\ncaller :: 1\n", context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
 	defer check_free(&first)
-	second := check_text("b.odin", "package p\np, q :: 2, 4\nsum :: 2 + 4\nn: i8 : 127\ntoo_large: i8 : 300\nrounded: f32 : 16777216.0 + 1.0\nbad :: 1 / 0\n", context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 2, keep_parsed = true)
+	second := check_text("b.odin", "package p\np, q :: 2, 4\nsum :: 2 + 4\nn: i8 : 127\ntoo_large: i8 : 300\nrounded: f32 : 16777216.0 + 1.0\nbad :: 1 / 0\nnegative: u8 : -1\nwide: i128 : 170141183460469231731687303715884105728\nparenthesized: i8 : (-129)\nlimit: u8 : -255\nnear: u8 : -254\nrune_overflow: i8 : '\\u00e9'\n", context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 2, keep_parsed = true)
 	defer check_free(&second)
 	bundles := [?]^Check_Bundle{&first, &second}
 	trees: [2]syntax.Tree
@@ -35,9 +35,9 @@ retained_declarations_reenter_their_own_file :: proc(t: ^testing.T) {
 	first_declarations: [1]semantic.Collected_Declaration
 	first_result, first_error := semantic.collect_file_declarations(artifact, pkg, scopes[0], first.snapshot, trees[0], first_declarations[:])
 	if !testing.expect_value(t, first_error, semantic.Error.None) || !testing.expect_value(t, first_result.count, 1) {return}
-	declarations: [7]semantic.Collected_Declaration
+	declarations: [13]semantic.Collected_Declaration
 	result, result_error := semantic.collect_file_declarations(artifact, pkg, scopes[1], second.snapshot, trees[1], declarations[:])
-	if !testing.expect_value(t, result_error, semantic.Error.None) || !testing.expect_value(t, result.count, 7) {return}
+	if !testing.expect_value(t, result_error, semantic.Error.None) || !testing.expect_value(t, result.count, 13) {return}
 	for declaration in declarations {
 		if !testing.expect_value(t, semantic.retained_register_declaration(checker, scopes[1], declaration), semantic.Error.None) {return}
 	}
@@ -103,15 +103,57 @@ retained_declarations_reenter_their_own_file :: proc(t: ^testing.T) {
 	unresolved_type, type_error := semantic.symbol_type(artifact, declarations[4].symbol)
 	testing.expect_value(t, type_error, semantic.Error.None)
 	testing.expect_value(t, unresolved_type, semantic.Type_ID(0))
-	messages: [2]diagnostic.Message
-	text: [256]u8
-	sink := semantic.Retained_Diagnostic_Sink{messages = messages[:], text = text[:]}
+	short_messages: [1]diagnostic.Message
+	short_text: [256]u8
+	short_sink := semantic.Retained_Diagnostic_Sink{messages = short_messages[:], text = short_text[:]}
+	short_input := input
+	short_input.diagnostics = &short_sink
+	_, short_error := semantic.retained_resolve_declaration(short_input, declarations[4].symbol, &report)
+	testing.expect_value(t, short_error, semantic.Error.Exhausted)
+	testing.expect_value(t, short_sink.message_count, 0)
+	messages: [9]diagnostic.Message
+	notes: [9]string
+	text: [2048]u8
+	sink := semantic.Retained_Diagnostic_Sink{messages = messages[:], notes = notes[:], text = text[:]}
 	diagnostic_input := input
 	diagnostic_input.diagnostics = &sink
+	for example in ([7]struct{index: int, message: string, notes: [2]string, note_count: int}{
+		{4, "Cannot convert numeric value '300' from '300' to 'i8' from 'untyped integer'",
+		 {"\tThe maximum value that can be represented by 'i8' is '127'", ""}, 1},
+		{7, "Cannot convert numeric value '-1' from '-1' to 'u8' from 'untyped integer'",
+		 {"\tA negative value cannot be represented by the unsigned integer type 'u8'", "\tSuggestion: ~u8(0)"}, 2},
+		{8, "Cannot convert numeric value '170141183460469231731687303715884105728' from '170141183460469231731687303715884105728' to 'i128' from 'untyped integer'",
+		 {"\tThe maximum value that can be represented by 'i128' is '170141183460469231731687303715884105727'", ""}, 1},
+		{9, "Cannot convert numeric value '-129' from '-129' to 'i8' from 'untyped integer'",
+		 {"\tThe maximum value that can be represented by 'i8' is '-128'", ""}, 1},
+		{10, "Cannot convert numeric value '-255' from '-255' to 'u8' from 'untyped integer'",
+		 {"\tA negative value cannot be represented by the unsigned integer type 'u8'", ""}, 1},
+		{11, "Cannot convert numeric value '-254' from '-254' to 'u8' from 'untyped integer'",
+		 {"\tA negative value cannot be represented by the unsigned integer type 'u8'", "\tSuggestion: ~u8(253)"}, 2},
+		{12, "Cannot convert numeric value '233' from ''\\u00e9'' to 'i8' from 'untyped rune'",
+		 {"\tThe maximum value that can be represented by 'i8' is '127'", ""}, 1},
+	}) {
+		before := sink.message_count
+		invalid, finding_error := semantic.retained_resolve_declaration(diagnostic_input, declarations[example.index].symbol, &report)
+		if !testing.expect_value(t, finding_error, semantic.Error.None) {return}
+		testing.expect_value(t, invalid.mode, semantic.Addressing_Mode.Invalid)
+		if !testing.expect_value(t, sink.message_count, before + 1) {return}
+		testing.expect_value(t, messages[before].message, example.message)
+		testing.expect_value(t, messages[before].primary, invalid.provenance.span)
+		if testing.expect_value(t, len(messages[before].notes), example.note_count) {
+			for i in 0..<example.note_count {testing.expect_value(t, messages[before].notes[i], example.notes[i])}
+		}
+		repeated, repeated_error := semantic.retained_resolve_declaration(diagnostic_input, declarations[example.index].symbol, &report)
+		testing.expect_value(t, repeated_error, semantic.Error.None)
+		testing.expect_value(t, repeated.mode, semantic.Addressing_Mode.Invalid)
+		testing.expect_value(t, sink.message_count, before + 1)
+		_, no_sink_error := semantic.retained_resolve_declaration(input, declarations[example.index].symbol, &report)
+		testing.expect_value(t, no_sink_error, semantic.Error.Uncovered_Construct)
+	}
 	_, invalid_error := semantic.retained_resolve_declaration(diagnostic_input, declarations[6].symbol, &report)
 	testing.expect_value(t, invalid_error, semantic.Error.Uncovered_Construct)
-	if testing.expect_value(t, sink.message_count, 1) {
-		testing.expect_value(t, messages[0].message, "Division by zero not allowed")
+	if testing.expect_value(t, sink.message_count, 8) {
+		testing.expect_value(t, messages[7].message, "Division by zero not allowed")
 	}
 	invalid_type, invalid_type_error := semantic.symbol_type(artifact, declarations[6].symbol)
 	testing.expect_value(t, invalid_type_error, semantic.Error.None)
