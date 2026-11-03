@@ -1074,8 +1074,8 @@ provenance. Missing or private members return an uncovered event rather than an
 incomplete source finding.
 
 When `retention_owner` is nonzero, successful resolved identifier and package
-member references record a `.Reference` dependency on the actual declaration
-symbol, with the identifier or member span. Universe and intrinsic operands
+member references, including nested type names, record a `.Reference` dependency
+on the actual declaration symbol, with the identifier or member span. Universe and intrinsic operands
 are not recorded; unresolved or invalid operands do not produce an edge. The
 package-private `retained_reference_dependency` borrows the validated input
 and source span and requires a declaration symbol in the checker's artifact.

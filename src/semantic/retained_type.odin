@@ -299,6 +299,15 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 				uncovered.node = current
 				return 0, retained_uncovered_node(uncovered, report)
 			}
+			if input.retention_owner != 0 {
+				_, universe_error := retained_universe_operand(input.checker, symbol)
+				if universe_error != .None && universe_error != .Unresolved {return 0, universe_error}
+				if universe_error == .Unresolved {
+					if dependency_error := retained_reference_dependency(input, symbol, node.span); dependency_error != .None {
+						return 0, dependency_error
+					}
+				}
+			}
 		case .Type_Region, .Parenthesized_Expression:
 			child, child_error := syntax.first_child(input.tree, current)
 			if child_error != .None || child == 0 {return 0, .Invalid_Value}

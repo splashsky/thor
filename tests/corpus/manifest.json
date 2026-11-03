@@ -1,6 +1,14 @@
 {
   "cases": [
     {
+      "id": "m3_nested_type_reference",
+      "category": "type_acceptance",
+      "path": "cases/m3_nested_type_reference",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3_retained_any_int_parameter",
       "category": "type_acceptance",
       "path": "cases/m3_retained_any_int_parameter",
