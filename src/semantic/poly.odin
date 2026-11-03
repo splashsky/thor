@@ -128,7 +128,7 @@ collect_poly_refs :: proc(artifact: Artifact, id: Type_ID, depth: int, refs: ^[d
 	}
 	info := data.types[int(id) - 1]
 	switch info.kind {
-	case .Dynamic_Array, .Bit_Field, .SIMD:
+	case .Dynamic_Array, .Bit_Field, .SIMD, .Tuple:
 		return .Invalid_Kind
 	case .Basic:
 		return .None
@@ -175,7 +175,7 @@ substitute_poly :: proc(artifact: Artifact, id: Type_ID, vars, types: []Type_ID,
 	}
 	info := data.types[int(id) - 1]
 	switch info.kind {
-	case .Dynamic_Array, .Bit_Field, .SIMD:
+	case .Dynamic_Array, .Bit_Field, .SIMD, .Tuple:
 		return 0, .Invalid_Kind
 	case .Basic:
 		return id, .None
@@ -291,7 +291,7 @@ match_poly_spec :: proc(artifact: Artifact, spec: Type_ID, spelling: string, sid
 		return false, arg_error
 	}
 	switch spec_info.kind {
-	case .Basic, .Dynamic_Array, .Bit_Field, .SIMD:
+	case .Basic, .Dynamic_Array, .Bit_Field, .SIMD, .Tuple:
 		return false, .Invalid_Kind
 	case .Array:
 		if arg_info.kind != .Array {
@@ -385,7 +385,7 @@ pattern_has_poly_var :: proc(artifact: Artifact, id: Type_ID, depth: int) -> boo
 		return true
 	}
 	switch info.kind {
-	case .Dynamic_Array, .Bit_Field, .SIMD:
+	case .Dynamic_Array, .Bit_Field, .SIMD, .Tuple:
 		return true
 	case .Basic:
 		return false
@@ -440,7 +440,7 @@ infer_poly_pattern :: proc(artifact: Artifact, pattern: Type_ID, side: Side, var
 		return false, arg_error
 	}
 	switch pattern_info.kind {
-	case .Basic, .Dynamic_Array, .Bit_Field, .SIMD:
+	case .Basic, .Dynamic_Array, .Bit_Field, .SIMD, .Tuple:
 		return false, .Invalid_Kind
 	case .Array:
 		if arg_info.kind != .Array {

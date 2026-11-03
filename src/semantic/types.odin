@@ -440,6 +440,8 @@ shape_equal :: proc "contextless" (data: ^Artifact_Data, a, b: Type_ID) -> bool 
 		return retained_enum_equal(data, a_id, b_id, a_info, b_info)
 	case .Bit_Field:
 		return retained_bit_field_equal(data, a_id, b_id, a_info, b_info, true)
+	case .Tuple:
+		return retained_tuple_equal(data, a_info, b_info, true)
 	case .Bit_Set:
 		return a_info.retained_bit_set && b_info.retained_bit_set && equal_infos(data, a_id, b_id, a_info, b_info)
 	case .Alias, .Distinct, .Poly:
@@ -563,6 +565,8 @@ equal_infos :: proc "contextless" (data: ^Artifact_Data, a_id, b_id: Type_ID, a,
 		return retained_enum_equal(data, a_id, b_id, a, b)
 	case .Bit_Field:
 		return retained_bit_field_equal(data, a_id, b_id, a, b, false)
+	case .Tuple:
+		return retained_tuple_equal(data, a, b, false)
 	case .Bit_Set:
 		if a.elem_a != 0 || b.elem_a != 0 {
 			return operands_equal(data, a.elem_a, b.elem_a) && operands_equal(data, a.elem_b, b.elem_b) && a.count == b.count
@@ -625,7 +629,7 @@ validate_types :: proc "contextless" (data: ^Artifact_Data) -> Error {
 			}
 		}
 		switch info.kind {
-		case .Basic, .Dynamic_Array, .Bit_Field, .SIMD:
+		case .Basic, .Dynamic_Array, .Bit_Field, .SIMD, .Tuple:
 			return .Invalid_Kind
 		case .Boolean:
 			if info.elem_a != 0 || info.elem_b != 0 || info.count != 0 {

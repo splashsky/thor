@@ -746,6 +746,18 @@ mutation or destruction; a fork owns an independent copy. The package-private
 setter copies bytes from storage independent of the artifact, requires a valid
 variable symbol and an unpublished artifact, and rejects a second nonempty tag.
 
+`retained_tuple_type(artifact, elements)` constructs an unpacked result-value
+tuple from zero or more valid type handles. It copies the ordered handles; the
+input slice must not borrow the artifact. `retained_tuple_count` and
+`retained_tuple_element` query a direct tuple handle and return values, not
+borrowed storage; an index is zero-based and must be less than the count.
+Identity compares element types in order, not names. Extent uses the supplied
+target layout and ordinary unpacked alignment. Forks own independent storage.
+These tuples represent variable results, not packed or constant-parameter
+tuples; consumers handle any language rule that unwraps a single result.
+Legacy publication rejects them. Calls are deterministic and cancellation is
+between calls; construction reports invalid handles and allocation failures.
+
 The retained type resolver evaluates both dimension expressions in order
 before resolving the element and handles `#row_major` and `#column_major`
 directives, including nested directives where the outermost determines order.

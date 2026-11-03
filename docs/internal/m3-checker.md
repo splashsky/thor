@@ -127,6 +127,10 @@ Fixed and slice SOA records retain their original struct or short-array
 element, form and count; their synthesized field storage determines extent.
 SOA identity remains separate from an ordinary struct of the same fields.
 Member selection and dynamic and SOA-pointer forms remain separate work.
+Unpacked result-value tuples are artifact-owned ordered type lists, queried by
+count and index; structural identity compares ordered element types, and
+target-explicit layout provides their extent. Named/constant parameter tuples
+and packed tuples need separate representation.
 Retained ordinary procedure signatures compare their selected convention and
 ordered parameter and result types, independent of names and without a fixed
 signature length. Resolution enters the signature scope incrementally so

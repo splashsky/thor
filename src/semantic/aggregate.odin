@@ -1685,6 +1685,8 @@ extent_rec :: proc "contextless" (data: ^Artifact_Data, id: Type_ID, description
 		return cells * info.cols, elem_align, .None
 	case .Bit_Set:
 		return bit_set_extent(data, info, description, depth)
+	case .Tuple:
+		return retained_tuple_extent(data, info, description, depth)
 	case .Struct:
 		if depth >= MAX_LAYOUT_DEPTH {
 			return 0, 0, .Invalid_Type
@@ -1789,7 +1791,7 @@ primitive_extent :: proc "contextless" (info: Type_Info, description: target.Des
 	// Matrices are composites, never primitives.
 	case .Matrix:
 		return 0, 0, .Invalid_Kind
-	case .Void, .Alias, .Distinct, .Poly, .Slice, .Dynamic_Array, .Array, .SIMD, .Map, .Struct, .Union, .Enum, .Bit_Set, .Bit_Field, .Proc, .Invalid:
+	case .Void, .Alias, .Distinct, .Poly, .Slice, .Dynamic_Array, .Array, .SIMD, .Tuple, .Map, .Struct, .Union, .Enum, .Bit_Set, .Bit_Field, .Proc, .Invalid:
 		return 0, 0, .Invalid_Kind
 	}
 	extent := target.basic_layout(description, basic)
