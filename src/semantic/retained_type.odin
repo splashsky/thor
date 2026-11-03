@@ -3,6 +3,14 @@ package semantic
 import "../source"
 import "../syntax"
 
+@(private="package")
+Retained_Type_Frame :: struct {
+	kind: syntax.Kind,
+	node: syntax.Node_ID,
+	value: syntax.Node_ID,
+	key: Type_ID,
+}
+
 @(private="package", require_results)
 retained_resolve_type :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> (Type_ID, Error) {
 	_, input_error := retained_check_node(input, report)
@@ -12,11 +20,40 @@ retained_resolve_type :: proc(input: Retained_Check_Input, report: ^Uncovered_Re
 	if artifact_error != .None {return 0, artifact_error}
 	view, view_error := source.view(input.snapshot)
 	if view_error != .None {return 0, .Invalid_Value}
-	wrappers := make([dynamic]syntax.Kind, 0, 0, input.scratch)
-	defer delete(wrappers)
+	frames := make([dynamic]Retained_Type_Frame, 0, 0, input.scratch)
+	defer delete(frames)
 	current := input.node
 	result := Type_ID(0)
 	for {
+		if result != 0 {
+			if len(frames) == 0 {return result, .None}
+			frame := &frames[len(frames) - 1]
+			if frame.kind == .Map_Type && frame.key == 0 {
+				frame.key = result
+				current = frame.value
+				result = 0
+				continue
+			}
+			error: Error
+			#partial switch frame.kind {
+			case .Pointer_Type: result, error = artifact_pointer(data.artifact, result)
+			case .Multi_Pointer_Type: result, error = artifact_multi_pointer(data.artifact, result)
+			case .Slice_Type: result, error = artifact_slice(data.artifact, result)
+			case .Map_Type:
+				covered, key_error := retained_map_key_covered(data.artifact, frame.key)
+				if key_error != .None {return 0, key_error}
+				if !covered {
+					uncovered := input
+					uncovered.node = frame.node
+					return 0, retained_uncovered_node(uncovered, report)
+				}
+				result, error = artifact_map(data.artifact, frame.key, result)
+			case: return 0, .Invalid_Value
+			}
+			if error != .None {return 0, error}
+			resize(&frames, len(frames) - 1)
+			continue
+		}
 		node, node_error := syntax.node(input.tree, current)
 		if node_error != .None {return 0, .Invalid_Value}
 		#partial switch node.kind {
@@ -41,7 +78,6 @@ retained_resolve_type :: proc(input: Retained_Check_Input, report: ^Uncovered_Re
 				uncovered.node = current
 				return 0, retained_uncovered_node(uncovered, report)
 			}
-			break
 		case .Type_Region, .Parenthesized_Expression:
 			child, child_error := syntax.first_child(input.tree, current)
 			if child_error != .None || child == 0 {return 0, .Invalid_Value}
@@ -75,26 +111,64 @@ retained_resolve_type :: proc(input: Retained_Check_Input, report: ^Uncovered_Re
 			if element_error != .None || element == 0 {return 0, .Invalid_Value}
 			next, next_error := syntax.next_sibling(input.tree, element)
 			if next_error != .None || next != 0 {return 0, .Invalid_Value}
-			if len(wrappers) == max(int) {return 0, .Too_Large}
-			if reserve(&wrappers, len(wrappers) + 1) != nil {return 0, .Allocation_Failed}
-			append(&wrappers, node.kind)
+			if len(frames) == max(int) {return 0, .Too_Large}
+			if reserve(&frames, len(frames) + 1) != nil {return 0, .Allocation_Failed}
+			append(&frames, Retained_Type_Frame{kind = node.kind})
 			current = element
+		case .Map_Type:
+			operator, operator_error := syntax.first_child(input.tree, current)
+			if operator_error != .None || operator == 0 {return 0, .Invalid_Value}
+			operator_node, operator_node_error := syntax.node(input.tree, operator)
+			parameters, parameters_error := syntax.next_sibling(input.tree, operator)
+			if operator_node_error != .None || operator_node.kind != .Operator || parameters_error != .None || parameters == 0 {
+				return 0, .Invalid_Value
+			}
+			parameters_node, parameters_node_error := syntax.node(input.tree, parameters)
+			value, value_error := syntax.next_sibling(input.tree, parameters)
+			if parameters_node_error != .None || parameters_node.kind != .Type_Parameters || value_error != .None || value == 0 {
+				return 0, .Invalid_Value
+			}
+			next, next_error := syntax.next_sibling(input.tree, value)
+			key, key_error := syntax.first_child(input.tree, parameters)
+			if next_error != .None || next != 0 || key_error != .None {return 0, .Invalid_Value}
+			if key == 0 {
+				uncovered := input
+				uncovered.node = current
+				return 0, retained_uncovered_node(uncovered, report)
+			}
+			key_next, key_next_error := syntax.next_sibling(input.tree, key)
+			if key_next_error != .None || key_next != 0 {return 0, .Invalid_Value}
+			if len(frames) == max(int) {return 0, .Too_Large}
+			if reserve(&frames, len(frames) + 1) != nil {return 0, .Allocation_Failed}
+			append(&frames, Retained_Type_Frame{kind = .Map_Type, node = current, value = value})
+			current = key
 		case:
 			uncovered := input
 			uncovered.node = current
 			return 0, retained_uncovered_node(uncovered, report)
 		}
-		if result != 0 {break}
 	}
-	for i := len(wrappers) - 1; i >= 0; i -= 1 {
-		error: Error
-		#partial switch wrappers[i] {
-		case .Pointer_Type: result, error = artifact_pointer(data.artifact, result)
-		case .Multi_Pointer_Type: result, error = artifact_multi_pointer(data.artifact, result)
-		case .Slice_Type: result, error = artifact_slice(data.artifact, result)
-		case: return 0, .Invalid_Value
+}
+
+@(private="package", require_results)
+retained_map_key_covered :: proc(artifact: Artifact, id: Type_ID) -> (bool, Error) {
+	data, error := artifact_data(artifact)
+	if error != .None {return false, error}
+	current := id
+	for _ in 0..=len(data.types) {
+		canonical, identity_error := type_identity(artifact, current)
+		if identity_error != .None {return false, identity_error}
+		info := data.types[int(canonical) - 1]
+		#partial switch info.kind {
+		case .Boolean, .Integer, .Float, .String, .CString, .Raw_Pointer, .Typeid,
+		     .Pointer, .Multi_Pointer, .Proc:
+			return true, .None
+		case .Distinct:
+			if info.elem_a == 0 {return false, .None}
+			current = info.elem_a
+		case:
+			return false, .None
 		}
-		if error != .None {return 0, error}
 	}
-	return result, .None
+	return false, .Invalid_Type
 }

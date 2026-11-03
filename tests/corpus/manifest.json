@@ -137,6 +137,23 @@
       "diagnostic_contains": "Syntax Error: Expected a vet flag name after '!'"
     },
     {
+      "id": "m3_retained_nested_map",
+      "category": "type_acceptance",
+      "path": "cases/m3_retained_nested_map",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3_retained_invalid_map_key",
+      "category": "type_rejection",
+      "path": "cases/m3_retained_invalid_map_key",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Invalid type of a key for a map"
+    },
+    {
       "id": "m3_recursive_named_type",
       "category": "type_acceptance",
       "path": "cases/m3_recursive_named_type",
