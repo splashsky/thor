@@ -32,6 +32,16 @@ fork_artifact :: proc(original: Artifact, allocator: mem.Allocator) -> (Artifact
 		copy.empty_procedures = items
 		if allocation_error != nil || cap(items) < len(source.empty_procedures) {return nil, .Allocation_Failed}
 	}
+	if len(source.retention_roots) > 0 {
+		items, allocation_error := make([dynamic]Retention_Root, 0, len(source.retention_roots), allocator)
+		copy.retention_roots = items
+		if allocation_error != nil || cap(items) < len(source.retention_roots) {return nil, .Allocation_Failed}
+	}
+	if len(source.retention_dependencies) > 0 {
+		items, allocation_error := make([dynamic]Retention_Dependency, 0, len(source.retention_dependencies), allocator)
+		copy.retention_dependencies = items
+		if allocation_error != nil || cap(items) < len(source.retention_dependencies) {return nil, .Allocation_Failed}
+	}
 	if !fork_table(&copy.scopes, source.scopes[:]) ||
 	   !fork_table(&copy.symbols, source.symbols[:]) ||
 	   !fork_table(&copy.types, source.types[:]) ||
@@ -51,6 +61,8 @@ fork_artifact :: proc(original: Artifact, allocator: mem.Allocator) -> (Artifact
 	   !fork_table(&copy.constant_returns, source.constant_returns[:]) ||
 	   !fork_table(&copy.call_returns, source.call_returns[:]) ||
 	   !fork_table(&copy.empty_procedures, source.empty_procedures[:]) ||
+	   !fork_table(&copy.retention_roots, source.retention_roots[:]) ||
+	   !fork_table(&copy.retention_dependencies, source.retention_dependencies[:]) ||
 	   !fork_table(&copy.pool, source.pool[:]) {
 		return nil, .Allocation_Failed
 	}

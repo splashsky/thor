@@ -343,6 +343,30 @@ must use the recorded indices when reporting unused definitions after checking;
 the checker retains indices, not option storage. Errors and uncovered calls do
 not mark their own definition as used.
 
+`artifact_record_retention_root` and `artifact_record_retention_dependency`
+append explicit liveness evidence to a writable artifact. A root names exactly
+one artifact-scoped symbol or reflection type and an explicit reason: entry,
+export, initialization, finalization, foreign interface, runtime support,
+reflection, or address escape. A dependency names its owning symbol and exactly
+one target: a symbol for an ordinary reference or runtime-support call, or a
+type for type-information use. Cycles and self-edges are valid. The producer
+must establish the actual root or dependency, including reference-required
+type normalization and any target/runtime policy; these procedures never infer
+it from spelling. Spans are source byte ranges with ordered endpoints; an
+all-zero span is allowed for implicit evidence. IDs must already exist in this
+artifact. Equivalent complete records, including provenance, are idempotent;
+otherwise records retain insertion order. Invalid IDs, kinds, shapes, or spans
+fail without an append. The artifact allocator owns the records, and allocation
+failure leaves the prior prefix intact. The four `retention_*_count` and
+`retention_*_at` queries return counts and copies, never mutable storage; indices
+are zero-based and invalid indices return `Invalid_Value`. Queries are usable
+before publication but may then describe only a prefix. Publication revalidates
+all records and seals them, while `fork_artifact` copies them into independent
+storage. The operations are deterministic for the same ordered calls, perform
+no I/O, and allow cancellation between calls. These records alone neither
+establish complete checking nor authorize removal; lowering and liveness need
+the published complete graph, effects, and checking obligations.
+
 `retained_register_declaration` records a collected constant's symbol, declaring
 file scope, file ID, declaration node ID and value ordinal in checker-owned
 storage. The scope must be the declaring file scope and the symbol must belong
@@ -559,7 +583,11 @@ diagnostic or success.
 snapshot, an explicit target description, literal readers, and scratch
 allocator. `options` borrows the caller's option strings and slices for the
 call; the checker must apply the selected options to applicable checks and
-must not retain their storage. `expected_type` is an artifact-scoped contextual type hint; zero
+must not retain their storage. `retention_owner` is an optional artifact-scoped
+symbol identifying the declaration whose checked expression supplies
+dependency evidence; zero means no owner is available. The caller must not
+fabricate an owner for an unrelated expression. Nested declaration resolution
+replaces it with the resolved declaration's symbol. `expected_type` is an artifact-scoped contextual type hint; zero
 means no hint. `diagnostics` optionally points to a caller-owned
 `Retained_Diagnostic_Sink`, whose message, label, note and text slices and
 counts the caller initializes and keeps live through use of the findings. A

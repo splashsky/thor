@@ -125,6 +125,8 @@ Artifact_Data :: struct {
 	constant_returns: [dynamic]Constant_Return,
 	call_returns: [dynamic]Call_Return,
 	empty_procedures: [dynamic]Empty_Procedure,
+	retention_roots: [dynamic]Retention_Root,
+	retention_dependencies: [dynamic]Retention_Dependency,
 	pool:        [dynamic]u8,
 	published:   bool,
 }
@@ -213,6 +215,8 @@ destroy_artifact :: proc(artifact: ^Artifact) {
 	delete(data.constant_returns)
 	delete(data.call_returns)
 	delete(data.empty_procedures)
+	delete(data.retention_roots)
+	delete(data.retention_dependencies)
 	delete(data.pool)
 	free(data, allocator)
 	artifact^ = nil
@@ -242,6 +246,9 @@ publish_artifact :: proc(artifact: Artifact) -> Error {
 		return error
 	}
 	if error := validate_empty_procedures(data); error != .None {
+		return error
+	}
+	if error := validate_retention(data); error != .None {
 		return error
 	}
 	data.published = true

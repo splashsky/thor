@@ -165,6 +165,7 @@ retained_resolve_declaration :: proc(input: Retained_Check_Input, symbol: Symbol
 	declaration_input.tree = file.tree
 	declaration_input.snapshot = file.snapshot
 	declaration_input.scope = file.scope
+	declaration_input.retention_owner = symbol
 	declaration_input.node = entry.collected.declaration
 	declaration_input.expected_type = 0
 	declaration_input.number_reader = file.number_reader

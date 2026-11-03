@@ -287,6 +287,14 @@ definition indices; the eventual graph checker must report unused definitions
 after all packages are checked. Expression call dispatch must opt in to this
 helper before it is used.
 
+The semantic artifact now accepts explicit root and dependency records, with
+distinct reasons for runtime helpers and type-information uses. Record queries
+return copies and remain available after publication and artifact forking;
+cyclic dependencies are permitted. Declaration resolution identifies the
+current owner in retained input. Producers must still record their actual
+dependencies, and graph composition must supply roots and complete effects
+before any liveness or removal decision.
+
 ## Statement checkpoint
 
 Empty statements and blocks containing only empty, nested-block, expression, or
