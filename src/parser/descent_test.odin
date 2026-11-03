@@ -1,6 +1,7 @@
 package parser
 
 import "../diagnostic"
+import "../lexer"
 import "../source"
 import "../syntax"
 import "core:testing"
@@ -650,186 +651,214 @@ descent_reports_required_expression_and_aggregate_opening :: proc(t: ^testing.T)
 				testing.expect_value(t, messages[0].message, example.message)
 			}
 		}
+		source.destroy_snapshot(&fixture.snapshot)
+	}
+}
 
-		@(test)
-		descent_accepts_multiline_constraints_and_diverging_results :: proc(t: ^testing.T) {
-			fixture: Outline_Fixture
-			defer source.destroy_snapshot(&fixture.snapshot)
-			text := "package p\n#assert(true)\nT :: struct($X: typeid)\nwhere size_of(X) > 0 {\nvalue: X,\n}\nf :: proc(x: int) -> !\nwhere x > 0\n{ for {} }\n"
-			if !make_outline(t, text, &fixture) {return}
-			messages: [8]diagnostic.Message
-			message_text: [2048]u8
-			nodes: [256]Descent_Node
-			state := Descent{snapshot = fixture.snapshot, tokens = fixture.tokens[:fixture.input.token_count], messages = messages[:], text = message_text[:], nodes = nodes[:]}
-			root := descent_file(&state)
-			if !testing.expect(t, root != 0 && !state.capacity_exceeded) {return}
-			testing.expect_value(t, state.message_count, 0)
-			output: [256]syntax.Node
-			stack: [256]Descent_Write_Frame
-			count, ok := descent_write_nodes(&state, root, output[:], stack[:])
-			if !testing.expect(t, ok) {return}
-			tree, tree_error := syntax.create_tree(fixture.snapshot, state.tokens, output[:count], context.allocator)
-			defer syntax.destroy_tree(&tree)
-			testing.expect_value(t, tree_error, syntax.Error.None)
-		}
+@(test)
+descent_accepts_multiline_constraints_and_diverging_results :: proc(t: ^testing.T) {
+	fixture: Outline_Fixture
+	defer source.destroy_snapshot(&fixture.snapshot)
+	text := "package p\n#assert(true)\nT :: struct($X: typeid)\nwhere size_of(X) > 0 {\nvalue: X,\n}\nf :: proc(x: int) -> !\nwhere x > 0\n{ for {} }\n"
+	if !make_outline(t, text, &fixture) {return}
+	messages: [8]diagnostic.Message
+	message_text: [2048]u8
+	nodes: [256]Descent_Node
+	state := Descent{snapshot = fixture.snapshot, tokens = fixture.tokens[:fixture.input.token_count], messages = messages[:], text = message_text[:], nodes = nodes[:]}
+	root := descent_file(&state)
+	if !testing.expect(t, root != 0 && !state.capacity_exceeded) {return}
+	testing.expect_value(t, state.message_count, 0)
+	output: [256]syntax.Node
+	stack: [256]Descent_Write_Frame
+	count, ok := descent_write_nodes(&state, root, output[:], stack[:])
+	if !testing.expect(t, ok) {return}
+	tree, tree_error := syntax.create_tree(fixture.snapshot, state.tokens, output[:count], context.allocator)
+	defer syntax.destroy_tree(&tree)
+	testing.expect_value(t, tree_error, syntax.Error.None)
+}
 
-		@(test)
-		descent_accepts_nested_membership_and_prefixed_aggregates :: proc(t: ^testing.T) {
-			fixture: Outline_Fixture
-			defer source.destroy_snapshot(&fixture.snapshot)
-			text := "package p\nT :: struct #align(align_of(uint)) {#subtype impl: ^Inner}\nf :: proc() {\nvalues := #sparse[Flag]int{.A = 1}\nfor 1 == 1 && (0 in {0, 1}) {return 0,}\n}\n"
-			if !make_outline(t, text, &fixture) {return}
-			messages: [8]diagnostic.Message
-			message_text: [2048]u8
-			nodes: [256]Descent_Node
-			state := Descent{snapshot = fixture.snapshot, tokens = fixture.tokens[:fixture.input.token_count], messages = messages[:], text = message_text[:], nodes = nodes[:]}
-			root := descent_file(&state)
-			if !testing.expect(t, root != 0 && !state.capacity_exceeded) {return}
-			testing.expect_value(t, state.message_count, 0)
-			output: [256]syntax.Node
-			stack: [256]Descent_Write_Frame
-			count, ok := descent_write_nodes(&state, root, output[:], stack[:])
-			if !testing.expect(t, ok) {return}
-			tree, tree_error := syntax.create_tree(fixture.snapshot, state.tokens, output[:count], context.allocator)
-			defer syntax.destroy_tree(&tree)
-			testing.expect_value(t, tree_error, syntax.Error.None)
-		}
+@(test)
+descent_accepts_nested_membership_and_prefixed_aggregates :: proc(t: ^testing.T) {
+	fixture: Outline_Fixture
+	defer source.destroy_snapshot(&fixture.snapshot)
+	text := "package p\nT :: struct #align(align_of(uint)) {#subtype impl: ^Inner}\nf :: proc() {\nvalues := #sparse[Flag]int{.A = 1}\nfor 1 == 1 && (0 in {0, 1}) {return 0,}\n}\n"
+	if !make_outline(t, text, &fixture) {return}
+	messages: [8]diagnostic.Message
+	message_text: [2048]u8
+	nodes: [256]Descent_Node
+	state := Descent{snapshot = fixture.snapshot, tokens = fixture.tokens[:fixture.input.token_count], messages = messages[:], text = message_text[:], nodes = nodes[:]}
+	root := descent_file(&state)
+	if !testing.expect(t, root != 0 && !state.capacity_exceeded) {return}
+	testing.expect_value(t, state.message_count, 0)
+	output: [256]syntax.Node
+	stack: [256]Descent_Write_Frame
+	count, ok := descent_write_nodes(&state, root, output[:], stack[:])
+	if !testing.expect(t, ok) {return}
+	tree, tree_error := syntax.create_tree(fixture.snapshot, state.tokens, output[:count], context.allocator)
+	defer syntax.destroy_tree(&tree)
+	testing.expect_value(t, tree_error, syntax.Error.None)
+}
 
-		@(test)
-		descent_accepts_assembly_specs_instructions_and_groups :: proc(t: ^testing.T) {
-			fixture: Outline_Fixture
-			defer source.destroy_snapshot(&fixture.snapshot)
-			text := "package p\nf :: asm(a: int) -> (y: int) [a = %rax, #clobber %rbx, #volatile] {\n mov %rax, [a + %rcx*2]:int\n .done:\n ret\n}\ng :: asm { f where true }\n"
-			if !make_outline(t, text, &fixture) {return}
-			messages: [8]diagnostic.Message
-			message_text: [2048]u8
-			nodes: [256]Descent_Node
-			state := Descent{snapshot = fixture.snapshot, tokens = fixture.tokens[:fixture.input.token_count], messages = messages[:], text = message_text[:], nodes = nodes[:]}
-			root := descent_file(&state)
-			if !testing.expect(t, root != 0 && !state.capacity_exceeded) {return}
-			testing.expect_value(t, state.message_count, 0)
-			output: [256]syntax.Node
-			stack: [256]Descent_Write_Frame
-			count, ok := descent_write_nodes(&state, root, output[:], stack[:])
-			if !testing.expect(t, ok) {return}
-			tree, tree_error := syntax.create_tree(fixture.snapshot, state.tokens, output[:count], context.allocator)
-			defer syntax.destroy_tree(&tree)
-			testing.expect_value(t, tree_error, syntax.Error.None)
-		}
+@(test)
+descent_accepts_assembly_specs_instructions_and_groups :: proc(t: ^testing.T) {
+	fixture: Outline_Fixture
+	defer source.destroy_snapshot(&fixture.snapshot)
+	text := "package p\nf :: asm(a: int) -> (y: int) [a = %rax, #clobber %rbx, #volatile] {\n mov %rax, [a + %rcx*2]:int\n .done:\n ret\n}\ng :: asm { f where true }\n"
+	if !make_outline(t, text, &fixture) {return}
+	messages: [8]diagnostic.Message
+	message_text: [2048]u8
+	nodes: [256]Descent_Node
+	state := Descent{snapshot = fixture.snapshot, tokens = fixture.tokens[:fixture.input.token_count], messages = messages[:], text = message_text[:], nodes = nodes[:]}
+	root := descent_file(&state)
+	if !testing.expect(t, root != 0 && !state.capacity_exceeded) {return}
+	testing.expect_value(t, state.message_count, 0)
+	output: [256]syntax.Node
+	stack: [256]Descent_Write_Frame
+	count, ok := descent_write_nodes(&state, root, output[:], stack[:])
+	if !testing.expect(t, ok) {return}
+	tree, tree_error := syntax.create_tree(fixture.snapshot, state.tokens, output[:count], context.allocator)
+	defer syntax.destroy_tree(&tree)
+	testing.expect_value(t, tree_error, syntax.Error.None)
+}
 
-		@(test)
-		descent_reports_invalid_assembly_syntax :: proc(t: ^testing.T) {
-			fixture: Outline_Fixture
-			defer source.destroy_snapshot(&fixture.snapshot)
-			text := "package p\nf :: asm() [a] {}\ng :: asm() [#bad] {}\nh :: asm() { @ }\ni :: asm() { mov = }\nj :: asm {}\nk :: asm(x := 3) {}\n"
-			if !make_outline(t, text, &fixture) {return}
-			messages: [8]diagnostic.Message
-			message_text: [2048]u8
-			nodes: [256]Descent_Node
-			state := Descent{snapshot = fixture.snapshot, tokens = fixture.tokens[:fixture.input.token_count], messages = messages[:], text = message_text[:], nodes = nodes[:]}
-			_ = descent_file(&state)
-			expected := [?]string{
-				"Syntax Error: An asm specification must specify at least either a type or a value if the value is not tied",
-				"Syntax Error: Expected #clobber, #preserve, #volatile, #align_stack, or #pure, got 'bad'",
-				"Syntax Error: Expected an asm instruction, got '@'",
-				"Syntax Error: Invalid asm operand, found '='",
-				"Syntax Error: Expected a least 1 argument in an asm group",
-				"Syntax Error: Default parameters are only allowed for procedures",
-			}
-			if testing.expect_value(t, state.message_count, len(expected)) {
-				for message, index in expected {testing.expect_value(t, messages[index].message, message)}
-			}
-		}
+@(test)
+descent_reports_invalid_assembly_syntax :: proc(t: ^testing.T) {
+	fixture: Outline_Fixture
+	defer source.destroy_snapshot(&fixture.snapshot)
+	text := "package p\nf :: asm() [a] {}\ng :: asm() [#bad] {}\nh :: asm() { @ }\ni :: asm() { mov = }\nj :: asm {}\nk :: asm(x := 3) {}\n"
+	if !make_outline(t, text, &fixture) {return}
+	messages: [8]diagnostic.Message
+	message_text: [2048]u8
+	nodes: [256]Descent_Node
+	state := Descent{snapshot = fixture.snapshot, tokens = fixture.tokens[:fixture.input.token_count], messages = messages[:], text = message_text[:], nodes = nodes[:]}
+	_ = descent_file(&state)
+	expected := [?]string{
+		"Syntax Error: An asm specification must specify at least either a type or a value if the value is not tied",
+		"Syntax Error: Expected #clobber, #preserve, #volatile, #align_stack, or #pure, got 'bad'",
+		"Syntax Error: Expected an asm instruction, got '@'",
+		"Syntax Error: Invalid asm operand, found '='",
+		"Syntax Error: Expected a least 1 argument in an asm group",
+		"Syntax Error: Default parameters are only allowed for procedures",
+	}
+	if testing.expect_value(t, state.message_count, len(expected)) {
+		for message, index in expected {testing.expect_value(t, messages[index].message, message)}
+	}
+}
 
-		@(test)
-		descent_stops_at_nonadvancing_file_scope_statements :: proc(t: ^testing.T) {
-			Example :: struct {text, message: string}
-			for example in ([?]Example{
-				{"package p\nx\nif true {}\n?\n", "Syntax Error: You cannot use an if statement in the file scope"},
-				{"package p\nx\nfor {}\n?\n", "Syntax Error: You cannot use a for statement in the file scope"},
-				{"package p\nx\nswitch {}\n?\n", "Syntax Error: You cannot use a switch statement in the file scope"},
-				{"package p\nx\ndefer f()\n?\n", "Syntax Error: You cannot use a defer statement in the file scope"},
-				{"package p\nx\n{}\n?\n", "Syntax Error: You cannot use a block statement in the file scope"},
-			}) {
-				fixture: Outline_Fixture
-				if make_outline(t, example.text, &fixture) {
-					messages: [8]diagnostic.Message
-					message_text: [2048]u8
-					nodes: [128]Descent_Node
-					state := Descent{snapshot = fixture.snapshot, tokens = fixture.tokens[:fixture.input.token_count], messages = messages[:], text = message_text[:], nodes = nodes[:]}
-					_ = descent_file(&state)
-					if testing.expect_value(t, state.message_count, 1) {testing.expect_value(t, messages[0].message, example.message)}
-					testing.expect(t, state.halted)
-				}
-				source.destroy_snapshot(&fixture.snapshot)
-			}
-		}
-
-		@(test)
-		descent_recovers_declaration_terminators :: proc(t: ^testing.T) {
-			fixture: Outline_Fixture
-			defer source.destroy_snapshot(&fixture.snapshot)
-			text := "package p\nf :: proc() x: int) -> int { return 1 }\n"
-			if !make_outline(t, text, &fixture) {return}
+@(test)
+descent_stops_at_nonadvancing_file_scope_statements :: proc(t: ^testing.T) {
+	Example :: struct {text, message: string}
+	for example in ([?]Example{
+		{"package p\nx\nif true {}\n?\n", "Syntax Error: You cannot use an if statement in the file scope"},
+		{"package p\nx\nfor {}\n?\n", "Syntax Error: You cannot use a for statement in the file scope"},
+		{"package p\nx\nswitch {}\n?\n", "Syntax Error: You cannot use a switch statement in the file scope"},
+		{"package p\nx\ndefer f()\n?\n", "Syntax Error: You cannot use a defer statement in the file scope"},
+		{"package p\nx\n{}\n?\n", "Syntax Error: You cannot use a block statement in the file scope"},
+	}) {
+		fixture: Outline_Fixture
+		if make_outline(t, example.text, &fixture) {
 			messages: [8]diagnostic.Message
 			message_text: [2048]u8
 			nodes: [128]Descent_Node
 			state := Descent{snapshot = fixture.snapshot, tokens = fixture.tokens[:fixture.input.token_count], messages = messages[:], text = message_text[:], nodes = nodes[:]}
 			_ = descent_file(&state)
-			expected := [?]string{
-				"Syntax Error: Expected ';', got identifier",
-				"Syntax Error: Expected ';', got return",
-				"Syntax Error: You cannot use a return statement in the file scope",
-				"Syntax Error: Expected a statement, got '}'",
-				"Syntax Error: Only declarations are allowed at file scope, got expression statement",
-			}
-			if testing.expect_value(t, state.message_count, len(expected)) {
-				for message, index in expected {testing.expect_value(t, messages[index].message, message)}
-			}
-		}
-
-		@(test)
-		descent_reports_control_and_late_tag_errors :: proc(t: ^testing.T) {
-			Example :: struct {text, message: string}
-			for example in ([?]Example{
-				{"package p\nf :: proc() { if x := 1 {} }\n", "Syntax Error: Expected 'boolean expression', found a simple statement."},
-				{"package p\n#+foo\nx :: 1\n", "Syntax Error: Lines starting with #+ (file tags) are only allowed before the package line."},
-				{"package p\nf :: proc() { else {} }\n", "Syntax Error: 'else' unattached to an 'if' statement"},
-			}) {
-				fixture: Outline_Fixture
-				if make_outline(t, example.text, &fixture) {
-					messages: [8]diagnostic.Message
-					message_text: [2048]u8
-					nodes: [128]Descent_Node
-					state := Descent{snapshot = fixture.snapshot, tokens = fixture.tokens[:fixture.input.token_count], messages = messages[:], text = message_text[:], nodes = nodes[:]}
-					_ = descent_file(&state)
-					if testing.expect_value(t, state.message_count, 1) {testing.expect_value(t, messages[0].message, example.message)}
-				}
-				source.destroy_snapshot(&fixture.snapshot)
-			}
-		}
-
-		@(test)
-		descent_checks_field_prefixes :: proc(t: ^testing.T) {
-			Example :: struct {text, message: string}
-			for example in ([?]Example{
-				{"package p\nf :: proc(#no_alias #no_alias p: ^int) {}\n", "Syntax Error: Multiple '#no_alias' in this field list"},
-				{"package p\nf :: proc(using a, b: int) {}\n", "Syntax Error: Cannot apply 'using' to more than one of the same type"},
-				{"package p\nT :: struct(#no_alias N: int) {}\n", "Syntax Error: '#no_alias' is not allowed within this field list"},
-				{"package p\nf :: proc(#unknown p: int) {}\n", "Syntax Error: Unknown prefix kind '#unknown'"},
-			}) {
-				fixture: Outline_Fixture
-				if make_outline(t, example.text, &fixture) {
-					messages: [8]diagnostic.Message
-					message_text: [2048]u8
-					nodes: [128]Descent_Node
-					state := Descent{snapshot = fixture.snapshot, tokens = fixture.tokens[:fixture.input.token_count], messages = messages[:], text = message_text[:], nodes = nodes[:]}
-					_ = descent_file(&state)
-					if testing.expect_value(t, state.message_count, 1) {testing.expect_value(t, messages[0].message, example.message)}
-				}
-				source.destroy_snapshot(&fixture.snapshot)
-			}
+			if testing.expect_value(t, state.message_count, 1) {testing.expect_value(t, messages[0].message, example.message)}
+			testing.expect(t, state.halted)
 		}
 		source.destroy_snapshot(&fixture.snapshot)
+	}
+}
+
+@(test)
+descent_recovers_declaration_terminators :: proc(t: ^testing.T) {
+	fixture: Outline_Fixture
+	defer source.destroy_snapshot(&fixture.snapshot)
+	text := "package p\nf :: proc() x: int) -> int { return 1 }\n"
+	if !make_outline(t, text, &fixture) {return}
+	messages: [8]diagnostic.Message
+	message_text: [2048]u8
+	nodes: [128]Descent_Node
+	state := Descent{snapshot = fixture.snapshot, tokens = fixture.tokens[:fixture.input.token_count], messages = messages[:], text = message_text[:], nodes = nodes[:]}
+	_ = descent_file(&state)
+	expected := [?]string{
+		"Syntax Error: Expected ';', got identifier",
+		"Syntax Error: Expected ';', got return",
+		"Syntax Error: You cannot use a return statement in the file scope",
+		"Syntax Error: Expected a statement, got '}'",
+		"Syntax Error: Only declarations are allowed at file scope, got expression statement",
+	}
+	if testing.expect_value(t, state.message_count, len(expected)) {
+		for message, index in expected {testing.expect_value(t, messages[index].message, message)}
+	}
+}
+
+@(test)
+descent_reports_control_and_late_tag_errors :: proc(t: ^testing.T) {
+	Example :: struct {text, message: string}
+	for example in ([?]Example{
+		{"package p\nf :: proc() { if x := 1 {} }\n", "Syntax Error: Expected 'boolean expression', found a simple statement."},
+		{"package p\n#+foo\nx :: 1\n", "Syntax Error: Lines starting with #+ (file tags) are only allowed before the package line."},
+		{"package p\nf :: proc() { else {} }\n", "Syntax Error: 'else' unattached to an 'if' statement"},
+	}) {
+		fixture: Outline_Fixture
+		if make_outline(t, example.text, &fixture) {
+			messages: [8]diagnostic.Message
+			message_text: [2048]u8
+			nodes: [128]Descent_Node
+			state := Descent{snapshot = fixture.snapshot, tokens = fixture.tokens[:fixture.input.token_count], messages = messages[:], text = message_text[:], nodes = nodes[:]}
+			_ = descent_file(&state)
+			if testing.expect_value(t, state.message_count, 1) {testing.expect_value(t, messages[0].message, example.message)}
+		}
+		source.destroy_snapshot(&fixture.snapshot)
+	}
+}
+
+@(test)
+descent_checks_field_prefixes :: proc(t: ^testing.T) {
+	Example :: struct {text, message: string}
+	for example in ([?]Example{
+		{"package p\nf :: proc(#no_alias #no_alias p: ^int) {}\n", "Syntax Error: Multiple '#no_alias' in this field list"},
+		{"package p\nf :: proc(using a, b: int) {}\n", "Syntax Error: Cannot apply 'using' to more than one of the same type"},
+		{"package p\nT :: struct(#no_alias N: int) {}\n", "Syntax Error: '#no_alias' is not allowed within this field list"},
+		{"package p\nf :: proc(#unknown p: int) {}\n", "Syntax Error: Unknown prefix kind '#unknown'"},
+	}) {
+		fixture: Outline_Fixture
+		if make_outline(t, example.text, &fixture) {
+			messages: [8]diagnostic.Message
+			message_text: [2048]u8
+			nodes: [128]Descent_Node
+			state := Descent{snapshot = fixture.snapshot, tokens = fixture.tokens[:fixture.input.token_count], messages = messages[:], text = message_text[:], nodes = nodes[:]}
+			_ = descent_file(&state)
+			if testing.expect_value(t, state.message_count, 1) {testing.expect_value(t, messages[0].message, example.message)}
+		}
+		source.destroy_snapshot(&fixture.snapshot)
+	}
+}
+
+@(private="package")
+descent_test_decode_convention :: proc(snapshot: source.Snapshot, token: lexer.Token, output: []u8) -> (int, bool) {
+	spelling, error := lexer.spelling(snapshot, token)
+	if error != .None {return 0, false}
+	value := "odin" if spelling == "\"alias\"" else "bad"
+	return copy(output, value), true
+}
+
+@(test)
+descent_uses_injected_decoded_calling_conventions :: proc(t: ^testing.T) {
+	fixture: Outline_Fixture
+	defer source.destroy_snapshot(&fixture.snapshot)
+	text := "package p\nf :: proc \"alias\"() {}\ng :: proc \"bad\"() {}\n"
+	if !make_outline(t, text, &fixture) {return}
+	raw: [128]lexer.Token
+	lex_messages: [8]diagnostic.Message
+	lexed, error := lexer.scan(fixture.snapshot, raw[:], lex_messages[:])
+	if !testing.expect_value(t, error, lexer.Error.None) {return}
+	messages: [8]diagnostic.Message
+	message_text: [2048]u8
+	nodes: [128]Descent_Node
+	state := Descent{snapshot = fixture.snapshot, tokens = fixture.tokens[:fixture.input.token_count], raw = raw[:lexed.token_count], decode_text = descent_test_decode_convention, messages = messages[:], text = message_text[:], nodes = nodes[:]}
+	_ = descent_file(&state)
+	if testing.expect_value(t, state.message_count, 1) {
+		testing.expect_value(t, messages[0].message, "Syntax Error: Unknown procedure calling convention: '\"bad\"'")
 	}
 }

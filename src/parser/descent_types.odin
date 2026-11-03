@@ -429,7 +429,29 @@ descent_procedure :: proc(state: ^Descent) -> int {
 	}
 	convention := 0
 	if is_import_string(state.tokens[state.position].kind) {
-		convention = descent_node(state, .Calling_Convention, state.position, state.position + 1)
+		convention_start := state.position
+		convention = descent_node(state, .Calling_Convention, convention_start, convention_start + 1)
+		origin := int(state.tokens[convention_start].origin)
+		if state.decode_text != nil && origin < len(state.raw) {
+			decoded: [32]u8
+			count, ok := state.decode_text(state.snapshot, state.raw[origin], decoded[:])
+			if ok {
+				valid := false
+				if count >= 0 && count <= len(decoded) {
+					value := string(decoded[:count])
+					switch value {
+					case "odin", "contextless", "cdecl", "c", "stdcall", "std", "fastcall", "fast",
+					     "none", "naked", "win64", "sysv", "preserve/none", "preserve/most", "preserve/all", "system":
+						valid = true
+					}
+				}
+				if !valid {
+					token := state.tokens[convention_start]
+					parts := [?]string{"Syntax Error: Unknown procedure calling convention: '", descent_spelling(state, convention_start), "'"}
+					descent_message(state, {token.span.file, token.span.start, token.span.start}, parts[:])
+				}
+			}
+		}
 		descent_advance(state)
 	}
 	parameters := descent_parameters(state, false)

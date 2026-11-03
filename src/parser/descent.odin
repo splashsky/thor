@@ -21,6 +21,8 @@ Descent_Write_Frame :: struct {
 Descent :: struct {
 	snapshot: source.Snapshot,
 	tokens: []Input_Token,
+	raw: []lexer.Token,
+	decode_text: proc(source.Snapshot, lexer.Token, []u8) -> (int, bool),
 	position, previous: int,
 	messages: []diagnostic.Message,
 	message_count: int,
