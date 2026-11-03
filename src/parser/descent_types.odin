@@ -401,7 +401,7 @@ descent_parameters :: proc(state: ^Descent, result_list: bool, subject := "param
 			descent_validate_prefixes(state, prefixes, 0, mode)
 		}
 		type_node, equals, value, tag := 0, 0, 0, 0
-		if state.tokens[state.position].kind != .Assign {
+		if names == 0 || state.tokens[state.position].kind != .Assign {
 			type_node = descent_parameter_type(state, !result_list && !record)
 		}
 		if !result_list && !record && names != 0 && !polymorphic_names && type_node != 0 &&
