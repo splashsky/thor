@@ -409,6 +409,27 @@ variables; constants and already declared variables in enclosing scopes retain
 their normal visibility. Mutable initialization and usage tracking belong to
 statement checking.
 
+`retained_register_lexical_operand` records a named variable symbol, its
+already assigned artifact-owned type, and its addressing mode in checker-owned
+storage. The symbol must belong to a procedure, block, or nested scope; mode
+is `Variable` for mutable locals and `Value` for ordinary input parameters.
+The caller must check a local's initializer before inserting and registering
+its symbol, and register parameters only in their actual procedure body.
+Registration is idempotent for the same symbol, type and mode; conflicting
+registration fails. `retained_lexical_operand` requires the use scope and
+returns the binding only when ordinary scope lookup selects that exact symbol,
+including shadowing and nested-procedure visibility. It returns `Unresolved`
+for absent or inaccessible bindings; use sites must not treat that as a checked
+value. Mutation of a registered symbol's type fails closed. Returned operands
+carry the type, mode and symbol, but no source provenance; callers supply the
+use-site provenance. These operations do not record uses or implement
+parameter-specific assignment/address diagnostics. Consumers must leave those
+operations uncovered until their diagnostics are checked. Storage is owned
+until checker destruction, uses the checker allocator, and borrows no source
+or caller buffers. Calls require exclusive checker access, perform no I/O,
+are deterministic, and allow cancellation between calls; allocation failures
+and invalid handles are returned separately.
+
 `retained_resolve_declaration` resolves a registered constant on demand. The
 input's `declaration_files` slice maps file IDs to live trees, snapshots, file
 scopes and readers. Those inputs, reader contexts, options, diagnostic sink and

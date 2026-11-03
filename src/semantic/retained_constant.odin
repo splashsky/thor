@@ -31,6 +31,7 @@ Retained_Checker_Data :: struct {
 	intrinsics_scope: Scope_ID,
 	intrinsics: [dynamic]Retained_Intrinsic_Binding,
 	declarations: [dynamic]Retained_Declaration,
+	lexical_operands: [dynamic]Retained_Lexical_Operand,
 	active_declaration: int,
 	used_definitions: [dynamic]int,
 }
@@ -115,6 +116,7 @@ destroy_retained_checker :: proc(checker: ^Retained_Checker) {
 	delete(data.universe)
 	delete(data.intrinsics)
 	delete(data.declarations)
+	delete(data.lexical_operands)
 	delete(data.used_definitions)
 	free(data, data.allocator)
 	checker^ = nil
