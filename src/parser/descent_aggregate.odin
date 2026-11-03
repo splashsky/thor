@@ -7,6 +7,11 @@ descent_literal_type :: proc(state: ^Descent, id: int) -> bool {
 	if id == 0 {return false}
 	node := state.nodes[id - 1]
 	if node.kind == .Parenthesized_Expression {return descent_literal_type(state, node.first)}
+	if node.kind == .Type_Directive {
+		child := node.first
+		for child != 0 && state.nodes[child - 1].next != 0 {child = state.nodes[child - 1].next}
+		return descent_literal_type(state, child)
+	}
 	#partial switch node.kind {
 	case .Invalid, .Identifier_Expression, .Selector_Expression, .Array_Type, .Slice_Type,
 	     .Struct_Type, .Union_Type, .Enum_Type, .Fixed_Dynamic_Array_Type, .Dynamic_Array_Type,
@@ -82,11 +87,12 @@ descent_aggregate_fields :: proc(state: ^Descent, aggregate: syntax.Kind) -> int
 			children := [?]int{name, equals, value}
 			field = descent_node(state, .Enum_Field, field_start, state.position, children[:])
 		} else {
-			using_operator := 0
+			using_operator, prefixes := 0, 0
 			if state.tokens[state.position].kind == .Kw_Using {
 				using_operator = descent_node(state, .Operator, state.position, state.position + 1)
 				descent_advance(state)
 			}
+			if state.tokens[state.position].kind == .Hash {prefixes = descent_parameter_prefixes(state)}
 			names, colon := 0, 0
 			if descent_parameter_names(state) {
 				name_start := state.position
@@ -130,7 +136,7 @@ descent_aggregate_fields :: proc(state: ^Descent, aggregate: syntax.Kind) -> int
 				tag = descent_node(state, .Literal_Expression, state.position, state.position + 1)
 				descent_advance(state)
 			}
-			children := [?]int{using_operator, names, colon, type_node, bit_operator, width, equals, value, tag}
+			children := [?]int{using_operator, prefixes, names, colon, type_node, bit_operator, width, equals, value, tag}
 			node_kind := syntax.Kind.Bit_Field_Declaration if aggregate == .Bit_Field_Type else syntax.Kind.Field_Declaration
 			field = descent_node(state, node_kind, field_start, state.position, children[:])
 		}
@@ -169,23 +175,32 @@ descent_aggregate :: proc(state: ^Descent) -> int {
 		if state.tokens[state.position].kind == .Identifier {name = descent_node(state, .Name, state.position, state.position + 1)}
 		descent_expect_after(state, .Identifier, "identifier", "#")
 		argument := 0
-		if state.tokens[state.position].kind == .Open_Paren {argument = descent_operand(state)}
+		if state.tokens[state.position].kind == .Open_Paren {
+			level := state.expression_level
+			state.expression_level = -1
+			argument = descent_operand(state)
+			state.expression_level = level
+		}
 		children := [?]int{hash, name, argument}
 		tag := descent_node(state, .Aggregate_Tag, tag_start, state.position, children[:])
 		descent_append(state, &tag_first, &tag_last, tag)
 	}
 	tags := 0
 	if tag_first != 0 {tags = descent_list(state, .Aggregate_Tag_List, tags_start, state.position, tag_first)}
+	descent_literal_newline(state)
 	constraint := 0
 	if state.tokens[state.position].kind == .Kw_Where {
 		where_start := state.position
 		where_operator := descent_node(state, .Operator, where_start, where_start + 1)
 		descent_advance(state)
+		level := state.expression_level
+		state.expression_level = -1
 		constraints, _ := descent_expression_list(state, true)
+		state.expression_level = level
 		children := [?]int{where_operator, constraints}
 		constraint = descent_node(state, .Where_Clause, where_start, state.position, children[:])
 	}
-	if state.tokens[state.position].synthetic && state.tokens[state.position + 1].kind == .Open_Brace {descent_advance(state)}
+	descent_literal_newline(state)
 	fields := descent_aggregate_fields(state, node_kind)
 	children := [?]int{operator, parameters, backing, tags, constraint, fields}
 	return descent_node(state, node_kind, start, state.position, children[:])

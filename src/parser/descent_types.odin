@@ -177,6 +177,8 @@ descent_parameter_prefixes :: proc(state: ^Descent) -> int {
 	start := state.position
 	first, last := 0, 0
 	for state.tokens[state.position].kind == .Kw_Using || state.tokens[state.position].kind == .Hash {
+		if state.tokens[state.position].kind == .Hash && state.tokens[state.position + 1].kind == .Identifier &&
+		   type_directive_kind(descent_spelling(state, state.position + 1)) != .Unknown {break}
 		prefix_start := state.position
 		kind := state.tokens[prefix_start].kind
 		operator := descent_node(state, .Operator, prefix_start, prefix_start + 1)
@@ -348,6 +350,12 @@ descent_procedure :: proc(state: ^Descent) -> int {
 		descent_advance(state)
 		if state.tokens[state.position].kind == .Open_Paren {
 			results = descent_parameters(state, true)
+		} else if state.tokens[state.position].kind == .Not {
+			result_start := state.position
+			marker := descent_node(state, .Operator, result_start, result_start + 1)
+			descent_advance(state)
+			children := [?]int{marker}
+			results = descent_node(state, .Result_List, result_start, state.position, children[:])
 		} else if descent_starts_expression(state.tokens[state.position].kind) {
 			result_start := state.position
 			result := descent_type(state)
@@ -357,6 +365,7 @@ descent_procedure :: proc(state: ^Descent) -> int {
 			descent_error(state, state.position, "Syntax Error: Expected a type")
 		}
 	}
+	descent_literal_newline(state)
 	constraint := 0
 	if state.tokens[state.position].kind == .Kw_Where {
 		where_start := state.position
@@ -388,7 +397,7 @@ descent_procedure :: proc(state: ^Descent) -> int {
 	children := [?]int{operator, convention, parameters, arrow, results, constraint, tags}
 	signature := descent_node(state, .Procedure_Type, start, state.position, children[:])
 	if type_only {return signature}
-	if state.tokens[state.position].synthetic && state.tokens[state.position + 1].kind == .Open_Brace {descent_advance(state)}
+	descent_literal_newline(state)
 	body := 0
 	if state.tokens[state.position].kind == .Open_Brace {
 		body_start := state.position

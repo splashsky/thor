@@ -87,6 +87,18 @@ descent_advance :: proc(state: ^Descent) {
 }
 
 @(private="package")
+descent_literal_newline :: proc(state: ^Descent) {
+	if !state.tokens[state.position].synthetic {return}
+	next := state.tokens[state.position + 1]
+	if next.kind != .Open_Brace && next.kind != .Kw_Else && next.kind != .Kw_Where {return}
+	current_location, current_error := source.locate(state.snapshot, state.tokens[state.position].span.start)
+	next_location, next_error := source.locate(state.snapshot, next.span.start)
+	if current_error == .None && next_error == .None && next_location.line <= current_location.line + 1 {
+		descent_advance(state)
+	}
+}
+
+@(private="package")
 descent_expect :: proc(state: ^Descent, expected: lexer.Kind, spelling: string) {
 	if state.halted || state.capacity_exceeded {return}
 	token := state.tokens[state.position]
@@ -446,7 +458,7 @@ descent_expression :: proc(state: ^Descent, minimum: int) -> int {
 	if left == 0 || state.halted || state.capacity_exceeded {return left}
 	for {
 		kind := state.tokens[state.position].kind
-		if state.stop_in && (kind == .Kw_In || kind == .Kw_Not_In) {return left}
+		if state.stop_in && state.expression_level < 0 && (kind == .Kw_In || kind == .Kw_Not_In) {return left}
 		precedence := descent_binary_precedence(kind, state.allow_range)
 		if precedence < minimum || precedence == 0 {return left}
 		if kind == .Kw_If || kind == .Kw_When {

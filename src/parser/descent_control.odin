@@ -30,7 +30,7 @@ descent_condition :: proc(state: ^Descent, expression: int, file_scope: bool) ->
 
 @(private="package", require_results)
 descent_control_body :: proc(state: ^Descent, file_scope, in_procedure: bool, anchor: int, body_context: string) -> int {
-	if state.tokens[state.position].synthetic && state.tokens[state.position + 1].kind == .Open_Brace {descent_advance(state)}
+	descent_literal_newline(state)
 	if state.tokens[state.position].kind != .Kw_Do {
 		return descent_block(state, file_scope, in_procedure)
 	}
@@ -115,7 +115,7 @@ descent_conditional :: proc(state: ^Descent, file_scope, in_procedure: bool) -> 
 	condition := descent_condition(state, expression, file_scope)
 	body_context := "the if statement" if kind == .Kw_If else "then when statement"
 	body := descent_control_body(state, file_scope, in_procedure, condition_start, body_context)
-	if state.tokens[state.position].synthetic && state.tokens[state.position + 1].kind == .Kw_Else {descent_advance(state)}
+	descent_literal_newline(state)
 	alternative_operator, alternative := 0, 0
 	if state.tokens[state.position].kind == .Kw_Else {
 		else_start := state.position

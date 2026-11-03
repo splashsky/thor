@@ -40,7 +40,7 @@ descent_starts_expression :: proc "contextless" (kind: lexer.Kind) -> bool {
 }
 
 @(private="package", require_results)
-descent_expression_list :: proc(state: ^Descent, required := false) -> (int, int) {
+descent_expression_list :: proc(state: ^Descent, required := false, allow_trailing := false) -> (int, int) {
 	start := state.position
 	first, last, count := 0, 0, 0
 	need := required
@@ -52,6 +52,7 @@ descent_expression_list :: proc(state: ^Descent, required := false) -> (int, int
 		count += 1
 		if state.tokens[state.position].kind != .Comma {break}
 		descent_advance(state)
+		if allow_trailing && (state.tokens[state.position].kind == .Close_Brace || state.tokens[state.position].kind == .Semicolon) {break}
 		need = true
 	}
 	if count == 0 {return 0, 0}
@@ -241,7 +242,10 @@ descent_statement :: proc(state: ^Descent, file_scope, in_procedure: bool) -> in
 			children := [?]int{operator}
 			return descent_node(state, .Invalid, start, state.position, children[:])
 		}
-		values, _ := descent_expression_list(state)
+		values := 0
+		if state.tokens[state.position].kind != .Semicolon && state.tokens[state.position].kind != .Close_Brace {
+			values, _ = descent_expression_list(state, true, true)
+		}
 		children := [?]int{operator, values}
 		node := descent_node(state, .Return_Statement, start, state.position, children[:])
 		descent_separator(state)
@@ -282,6 +286,14 @@ descent_file_declaration_check :: proc(state: ^Descent, child: int) {
 	if child == 0 {return}
 	node := state.nodes[child - 1]
 	if node.kind == .Expression_Statement {
+		list := node.first
+		if list != 0 {
+			expression := state.nodes[list - 1].first
+			if expression != 0 && state.nodes[expression - 1].kind == .Call_Expression {
+				callee := state.nodes[expression - 1].first
+				if callee != 0 && state.nodes[callee - 1].kind == .Basic_Directive {return}
+			}
+		}
 		start := state.tokens[node.start].span
 		end := start.start
 		if state.tokens[node.start].kind != .Hash && node.end > node.start {

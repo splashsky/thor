@@ -650,6 +650,50 @@ descent_reports_required_expression_and_aggregate_opening :: proc(t: ^testing.T)
 				testing.expect_value(t, messages[0].message, example.message)
 			}
 		}
+
+		@(test)
+		descent_accepts_multiline_constraints_and_diverging_results :: proc(t: ^testing.T) {
+			fixture: Outline_Fixture
+			defer source.destroy_snapshot(&fixture.snapshot)
+			text := "package p\n#assert(true)\nT :: struct($X: typeid)\nwhere size_of(X) > 0 {\nvalue: X,\n}\nf :: proc(x: int) -> !\nwhere x > 0\n{ for {} }\n"
+			if !make_outline(t, text, &fixture) {return}
+			messages: [8]diagnostic.Message
+			message_text: [2048]u8
+			nodes: [256]Descent_Node
+			state := Descent{snapshot = fixture.snapshot, tokens = fixture.tokens[:fixture.input.token_count], messages = messages[:], text = message_text[:], nodes = nodes[:]}
+			root := descent_file(&state)
+			if !testing.expect(t, root != 0 && !state.capacity_exceeded) {return}
+			testing.expect_value(t, state.message_count, 0)
+			output: [256]syntax.Node
+			stack: [256]Descent_Write_Frame
+			count, ok := descent_write_nodes(&state, root, output[:], stack[:])
+			if !testing.expect(t, ok) {return}
+			tree, tree_error := syntax.create_tree(fixture.snapshot, state.tokens, output[:count], context.allocator)
+			defer syntax.destroy_tree(&tree)
+			testing.expect_value(t, tree_error, syntax.Error.None)
+		}
+
+		@(test)
+		descent_accepts_nested_membership_and_prefixed_aggregates :: proc(t: ^testing.T) {
+			fixture: Outline_Fixture
+			defer source.destroy_snapshot(&fixture.snapshot)
+			text := "package p\nT :: struct #align(align_of(uint)) {#subtype impl: ^Inner}\nf :: proc() {\nvalues := #sparse[Flag]int{.A = 1}\nfor 1 == 1 && (0 in {0, 1}) {return 0,}\n}\n"
+			if !make_outline(t, text, &fixture) {return}
+			messages: [8]diagnostic.Message
+			message_text: [2048]u8
+			nodes: [256]Descent_Node
+			state := Descent{snapshot = fixture.snapshot, tokens = fixture.tokens[:fixture.input.token_count], messages = messages[:], text = message_text[:], nodes = nodes[:]}
+			root := descent_file(&state)
+			if !testing.expect(t, root != 0 && !state.capacity_exceeded) {return}
+			testing.expect_value(t, state.message_count, 0)
+			output: [256]syntax.Node
+			stack: [256]Descent_Write_Frame
+			count, ok := descent_write_nodes(&state, root, output[:], stack[:])
+			if !testing.expect(t, ok) {return}
+			tree, tree_error := syntax.create_tree(fixture.snapshot, state.tokens, output[:count], context.allocator)
+			defer syntax.destroy_tree(&tree)
+			testing.expect_value(t, tree_error, syntax.Error.None)
+		}
 		source.destroy_snapshot(&fixture.snapshot)
 	}
 }
