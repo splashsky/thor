@@ -16,6 +16,27 @@ retained_expr_call :: proc(input: Retained_Check_Input, report: ^Uncovered_Repor
 	if next_error != .None || next != 0 || args_node_error != .None || args.kind != .Argument_List {
 		return {}, .Invalid_Value
 	}
+	callee_node, callee_node_error := syntax.node(input.tree, callee_id)
+	if callee_node_error != .None {return {}, .Invalid_Value}
+	if callee_node.kind == .Basic_Directive {
+		hash_id, hash_error := syntax.first_child(input.tree, callee_id)
+		if hash_error != .None || hash_id == 0 {return {}, .Invalid_Value}
+		name_id, name_error := syntax.next_sibling(input.tree, hash_id)
+		if name_error != .None || name_id == 0 {return {}, .Invalid_Value}
+		after_name, after_name_error := syntax.next_sibling(input.tree, name_id)
+		hash, hash_node_error := syntax.node(input.tree, hash_id)
+		name, name_node_error := syntax.node(input.tree, name_id)
+		view, view_error := source.view(input.snapshot)
+		if after_name_error != .None || after_name != 0 || hash_node_error != .None ||
+		   name_node_error != .None || view_error != .None || hash.kind != .Operator || name.kind != .Name ||
+		   name.span.file != view.file || name.span.end < name.span.start || name.span.end > u64(len(view.text)) {
+			return {}, .Invalid_Value
+		}
+		if view.text[int(name.span.start):int(name.span.end)] == "config" {
+			return retained_decl_config(input, report)
+		}
+		return retained_expr_uncovered(input, report)
+	}
 	callee_input := input
 	callee_input.node = callee_id
 	callee_input.expected_type = 0

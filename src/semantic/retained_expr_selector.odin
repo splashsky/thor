@@ -62,11 +62,19 @@ retained_expr_selector :: proc(input: Retained_Check_Input, report: ^Uncovered_R
 		type, type_error := symbol_type(data.artifact, symbol)
 		if type_error != .None {return {}, type_error}
 		if type == 0 {return retained_expr_uncovered(input, report)}
+		if dependency_error := retained_reference_dependency(input, symbol, member.span); dependency_error != .None {
+			return {}, dependency_error
+		}
 		return {mode = .Type, type = type, symbol = symbol, provenance = {input.node, node.span}}, .None
 	}
 	resolved, resolve_error := retained_resolve_declaration(input, symbol, report)
 	if resolve_error == .Unresolved {return retained_expr_uncovered(input, report)}
 	if resolve_error != .None {return {}, resolve_error}
+	if resolved.mode != .Invalid {
+		if dependency_error := retained_reference_dependency(input, symbol, member.span); dependency_error != .None {
+			return {}, dependency_error
+		}
+	}
 	resolved.symbol = symbol
 	resolved.provenance = {input.node, node.span}
 	return resolved, .None

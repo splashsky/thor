@@ -4,6 +4,15 @@ import "../diagnostic"
 import "../source"
 
 @(private="package")
+retained_reference_dependency :: proc(input: Retained_Check_Input, symbol: Symbol_ID, span: source.Span) -> Error {
+	if input.retention_owner == 0 {return .None}
+	data := (^Retained_Checker_Data)(input.checker)
+	return artifact_record_retention_dependency(data.artifact, {
+		owner = input.retention_owner, symbol = symbol, reason = .Reference, span = span,
+	})
+}
+
+@(private="package")
 retained_expr_identifier :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> (Retained_Operand, Error) {
 	node, error := retained_check_node(input, report)
 	if error != .None {return {}, error}
@@ -35,11 +44,19 @@ retained_expr_identifier :: proc(input: Retained_Check_Input, report: ^Uncovered
 	if kind == .Type_Name {
 		type, type_error := retained_resolve_type(input, report)
 		if type_error != .None {return {}, type_error}
+		if dependency_error := retained_reference_dependency(input, symbol, node.span); dependency_error != .None {
+			return {}, dependency_error
+		}
 		return Retained_Operand{mode = .Type, type = type, symbol = symbol, provenance = {input.node, node.span}}, .None
 	}
 	resolved, resolve_error := retained_resolve_declaration(input, symbol, report)
 	if resolve_error == .Unresolved {return retained_expr_uncovered(input, report)}
 	if resolve_error != .None {return {}, resolve_error}
+	if resolved.mode != .Invalid {
+		if dependency_error := retained_reference_dependency(input, symbol, node.span); dependency_error != .None {
+			return {}, dependency_error
+		}
+	}
 	resolved.symbol = symbol
 	resolved.provenance = {input.node, node.span}
 	return resolved, .None

@@ -47,6 +47,8 @@ retained_package_selector_resolves_direct_members :: proc(t: ^testing.T) {
 	if !testing.expect_value(t, semantic.retained_register_declaration(checker, child_file, declarations[0]), semantic.Error.None) {return}
 	_, private_error := semantic.artifact_symbol(artifact, "secret", child, .Constant, 0, true, {2, 0, 1})
 	testing.expect_value(t, private_error, semantic.Error.None)
+	owner, owner_error := semantic.artifact_symbol(artifact, "owner", pkg, .Constant, 0, false, {1, 0, 1})
+	testing.expect_value(t, owner_error, semantic.Error.None)
 	files := [?]semantic.Retained_Declaration_File{
 		{file = 2, scope = child_file, snapshot = second.snapshot, tree = trees[1],
 		 number_reader = {user_data = &second, decode = graph_decode_number_literal},
@@ -55,6 +57,7 @@ retained_package_selector_resolves_direct_members :: proc(t: ^testing.T) {
 	input := semantic.Retained_Check_Input{
 		checker = checker, tree = trees[0], scope = file, snapshot = first.snapshot,
 		description = description, scratch = context.allocator, declaration_files = files[:],
+		retention_owner = owner,
 	}
 	view, view_error := source.view(first.snapshot)
 	if !testing.expect_value(t, view_error, source.Error.None) {return}
@@ -75,6 +78,12 @@ retained_package_selector_resolves_direct_members :: proc(t: ^testing.T) {
 			text, format_error := semantic.retained_exact_format(checker, value.exact, 36, buffer[:], context.allocator)
 			testing.expect_value(t, format_error, semantic.Error.None)
 			testing.expect_value(t, text, "42")
+			dependency, dependency_error := semantic.retention_dependency_at(artifact, 0)
+			testing.expect_value(t, dependency_error, semantic.Error.None)
+			testing.expect_value(t, dependency.owner, owner)
+			testing.expect_value(t, dependency.symbol, declarations[0].symbol)
+			testing.expect_value(t, dependency.reason, semantic.Retention_Dependency_Reason.Reference)
+			testing.expect_value(t, dependency.span, source.Span{1, node.span.end - 5, node.span.end})
 		case "intrinsics.mem_copy":
 			if !testing.expect_value(t, error, semantic.Error.None) {return}
 			testing.expect_value(t, value.mode, semantic.Addressing_Mode.Builtin)
@@ -89,4 +98,7 @@ retained_package_selector_resolves_direct_members :: proc(t: ^testing.T) {
 		found += 1
 	}
 	testing.expect_value(t, found, 4)
+	count, count_error := semantic.retention_dependency_count(artifact)
+	testing.expect_value(t, count_error, semantic.Error.None)
+	testing.expect_value(t, count, 1)
 }
