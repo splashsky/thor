@@ -225,7 +225,13 @@ descent_aggregate_fields :: proc(state: ^Descent, aggregate: syntax.Kind) -> int
 			}
 			if state.tokens[state.position].kind == .Hash {prefixes = descent_parameter_prefixes(state)}
 			names, colon := 0, 0
-			if named_fields || descent_parameter_names(state) {
+			if !named_fields && state.tokens[state.position].kind == .Colon {
+				named_fields = true
+				descent_error(state, state.position, "Syntax Error: Empty field declaration")
+				names = descent_list(state, .Name_List, state.position, state.position, 0)
+				colon = descent_node(state, .Operator, state.position, state.position + 1)
+				descent_expect_after(state, .Colon, ":", "field list")
+			} else if named_fields || descent_parameter_names(state) {
 				named_fields = true
 				name_start := state.position
 				name_first, name_last, name_count := 0, 0, 0
