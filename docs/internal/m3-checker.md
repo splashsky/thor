@@ -543,6 +543,7 @@ signatures, or diagnose an unnamed result count; a single scalar result is
 assigned to its declared type. Returns in a defer are rejected before their
 operands are evaluated. Equal-length lists of scalar expressions and a single
 call returning an exactly matching tuple are checked against ordered results.
+Multiple blank assignment targets can discard a call's matching typed tuple.
 Body termination, general tuple unpacking, and traversal through nested blocks
 containing returns remain separate obligations. A direct procedure-body block
 can check a final return followed only by empty statements.

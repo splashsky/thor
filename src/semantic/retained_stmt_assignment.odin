@@ -11,17 +11,22 @@ retained_stmt_assignment :: proc(input: Retained_Check_Input, report: ^Uncovered
 	if left_node_error != .None || left_node.kind != .Expression_List {return .Invalid_Value}
 	target, target_error := syntax.first_child(input.tree, left)
 	if target_error != .None || target == 0 {return .Invalid_Value}
-	next, next_error := syntax.next_sibling(input.tree, target)
-	if next_error != .None {return .Invalid_Value}
-	if next != 0 {return retained_uncovered_node(input, report)}
-	target_node, target_node_error := syntax.node(input.tree, target)
-	if target_node_error != .None {return .Invalid_Value}
-	if target_node.kind != .Identifier_Expression {return retained_uncovered_node(input, report)}
 	view, view_error := source.view(input.snapshot)
-	if view_error != .None || target_node.span.end < target_node.span.start ||
-	   target_node.span.end > u64(len(view.text)) {return .Invalid_Value}
-	if view.text[int(target_node.span.start):int(target_node.span.end)] != "_" {
-		return retained_uncovered_node(input, report)
+	if view_error != .None {return .Invalid_Value}
+	target_count := 0
+	for target != 0 {
+		target_node, target_node_error := syntax.node(input.tree, target)
+		if target_node_error != .None {return .Invalid_Value}
+		if target_node.kind != .Identifier_Expression {return retained_uncovered_node(input, report)}
+		if target_node.span.end < target_node.span.start || target_node.span.end > u64(len(view.text)) {
+			return .Invalid_Value
+		}
+		if view.text[int(target_node.span.start):int(target_node.span.end)] != "_" {
+			return retained_uncovered_node(input, report)
+		}
+		target_count += 1
+		target, target_error = syntax.next_sibling(input.tree, target)
+		if target_error != .None {return .Invalid_Value}
 	}
 	operator_id, operator_error := syntax.next_sibling(input.tree, left)
 	if operator_error != .None || operator_id == 0 {return .Invalid_Value}
@@ -35,13 +40,19 @@ retained_stmt_assignment :: proc(input: Retained_Check_Input, report: ^Uncovered
 	if right_error != .None || right == 0 {return .Invalid_Value}
 	right_node, right_node_error := syntax.node(input.tree, right)
 	if right_node_error != .None || right_node.kind != .Expression_List {return .Invalid_Value}
-	next, next_error = syntax.next_sibling(input.tree, right)
+	next, next_error := syntax.next_sibling(input.tree, right)
 	if next_error != .None || next != 0 {return .Invalid_Value}
 	expression, expression_error := syntax.first_child(input.tree, right)
 	if expression_error != .None || expression == 0 {return .Invalid_Value}
 	next, next_error = syntax.next_sibling(input.tree, expression)
 	if next_error != .None {return .Invalid_Value}
 	if next != 0 {return retained_uncovered_node(input, report)}
+	if target_count > 1 {
+		node, node_error := syntax.node(input.tree, expression)
+		if node_error != .None {return .Invalid_Value}
+		if node.kind != .Call_Expression {return retained_uncovered_node(input, report)}
+		return retained_stmt_blank_tuple_assignment(input, report, expression, target_count)
+	}
 	scalar, scalar_error := retained_stmt_scalar_expression(input.tree, expression)
 	if scalar_error != .None {return scalar_error}
 	if !scalar {
@@ -58,4 +69,35 @@ retained_stmt_assignment :: proc(input: Retained_Check_Input, report: ^Uncovered
 	}
 	_, assignment_error := retained_check_assignment(nested, operand, 0, "assignment to '_' identifier", false, report)
 	return assignment_error
+}
+
+@(private="package")
+retained_stmt_blank_tuple_assignment :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, expression: syntax.Node_ID, target_count: int) -> Error {
+	nested := input
+	nested.node, nested.expected_type = expression, 0
+	operand, check_error := check_retained_expression(nested, report)
+	if check_error != .None {return check_error}
+	if operand.mode != .Value {return retained_uncovered_node(nested, report)}
+	data := (^Retained_Checker_Data)(input.checker)
+	count, count_error := tuple_count(data.artifact, operand.type)
+	if count_error == .Invalid_Kind {return retained_uncovered_node(nested, report)}
+	if count_error != .None {return count_error}
+	if count != target_count {return retained_uncovered_node(input, report)}
+	for i in 0..<count {
+		element, element_error := tuple_element(data.artifact, operand.type, i)
+		if element_error != .None {return element_error}
+		base, base_error := retained_underlying_type(data.artifact, element)
+		if base_error != .None {return base_error}
+		basic, basic_error := retained_basic_info(data.artifact, base)
+		if basic_error != .None && basic_error != .Invalid_Kind {return basic_error}
+		if basic_error == .None && basic.untyped != .Invalid {return retained_uncovered_node(nested, report)}
+		_, tuple_error := tuple_count(data.artifact, base)
+		if tuple_error == .None {return retained_uncovered_node(nested, report)}
+		if tuple_error != .Invalid_Kind {return tuple_error}
+		value := operand
+		value.type, value.exact, value.symbol, value.builtin = element, 0, 0, 0
+		_, assignment_error := retained_check_assignment(nested, value, 0, "assignment to '_' identifier", false, report)
+		if assignment_error != .None {return assignment_error}
+	}
+	return .None
 }

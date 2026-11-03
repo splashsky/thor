@@ -2848,12 +2848,13 @@ retained in the symbol.
 
 For simple assignment to `_`, the statement checker evaluates the right-hand
 side and applies the assignment checker without evaluating `_` as a value.
-It preserves a right-hand-side diagnostic without adding a duplicate. Other
-assignment targets, compound assignments, and multiple operands remain
-uncovered. Both this assignment path and initialized local declarations accept
-single-valued literal, identifier, unary and binary expressions, including
-parentheses around them. Calls and other expression forms and optional-value
-operands report uncovered until assignment arity and unpacking are represented.
+It preserves a right-hand-side diagnostic without adding a duplicate. A single
+call returning a tuple can supply a matching list of two or more blank targets
+when its elements are typed and non-tuple; each element is checked as a blank
+assignment. Other targets, compound assignments, other multiple-operand forms,
+optional values, and unsupported calls remain uncovered. Scalar blank
+assignments and initialized local declarations accept single-valued literal,
+identifier, unary and binary expressions, including parentheses around them.
 
 Direct return dispatch requires `enclosing_procedure` and a procedure-expression
 ancestor in the retained tree. A return inside a defer before that procedure
