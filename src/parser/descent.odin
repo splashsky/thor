@@ -447,7 +447,12 @@ descent_expression_span :: proc(state: ^Descent, id: int) -> source.Span {
 				return descent_expression_span(state, value)
 			}
 			span := state.tokens[start].span
-			span.end = max(span.start, state.tokens[node.end].span.end)
+			end := state.tokens[node.end]
+			span.end = max(span.start, end.span.end)
+			if end.synthetic {
+				view, _ := source.view(state.snapshot)
+				if span.end < u64(len(view.text)) && view.text[int(span.end)] == '\n' {span.end += 1}
+			}
 			return span
 		}
 	}

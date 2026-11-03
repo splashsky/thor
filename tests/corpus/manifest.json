@@ -12,6 +12,15 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "m3_directive_newline_span",
+      "category": "attribute_error",
+      "path": "cases/m3_directive_newline_span",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Expected a value or foreign declaration after an attribute"
+    },
+    {
       "id": "m3_shared_complex_names",
       "category": "shared_name_error",
       "path": "cases/m3_shared_complex_names",
