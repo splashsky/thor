@@ -494,3 +494,41 @@ tracking are prerequisites for enabling local declarations in blocks.
 Direct assignments of one value to `_` now also check inside blocks. Both
 paths conservatively reject calls and optional-value operands pending the
 assignment-unpacking seam.
+
+The isolated comparison of `c2245ae6` to `cbe6a961` gave these uncovered
+dispatch-event counts:
+
+| Kind | runtime before → after | fmt before → after |
+|---|---:|---:|
+| Block | 0 → 0 | 0 → 0 |
+| Local declaration | 1309 → 1314 | 6612 → 6678 |
+| Expression | 1165 → 1190 | 3662 → 3726 |
+| Assignment | 1099 → 980 | 6545 → 5922 |
+| Empty | 0 → 0 | 0 → 0 |
+| Return | 1136 → 1194 | 7960 → 8218 |
+| If | 11 → 11 | 176 → 178 |
+| For | 65 → 69 | 440 → 452 |
+| Range-for | 43 → 43 | 431 → 447 |
+| Switch | 42 → 44 | 402 → 409 |
+| Type switch | 14 → 14 | 87 → 87 |
+| Branch | 22 → 24 | 410 → 481 |
+| Defer | 0 → 0 | 135 → 142 |
+| When | 234 → 234 | 447 → 455 |
+| Using | 0 → 0 | 0 → 0 |
+| Label declaration | 6 → 6 | 41 → 41 |
+| Labeled | 6 → 7 | 42 → 44 |
+| Checking directive | 10 → 10 | 53 → 53 |
+| Control directive | 12 → 12 | 79 → 79 |
+| Unroll-for | 0 → 0 | 21 → 24 |
+| Call policy | 0 → 0 | 0 → 0 |
+
+These are not distinct-node counts: an assignment handler can expose another
+uncovered child or allow an enclosing block to reach a later uncovered child.
+The total events were 26740 for runtime and 152468 for fmt in both inventories.
+
+Direct return checks use the enclosing retained signature and the nearest
+procedure-expression boundary. Bare returns handle void and named-result
+signatures, or diagnose an unnamed result count; a single scalar result is
+assigned to its declared type. Returns in a defer are rejected before their
+operands are evaluated. Body termination, multi-result unpacking, and traversal
+through blocks containing returns remain separate obligations.

@@ -2851,6 +2851,17 @@ single-valued literal, identifier, unary and binary expressions, including
 parentheses around them. Calls and other expression forms and optional-value
 operands report uncovered until assignment arity and unpacking are represented.
 
+Direct return dispatch requires `enclosing_procedure` and a procedure-expression
+ancestor in the retained tree. A return inside a defer before that procedure
+boundary records the reference error without checking its operands. Otherwise,
+an empty return is accepted for a void signature or one with named results;
+an unnamed result list reports its expected count. One scalar return expression
+is checked against a single result through the assignment checker, or reports
+that no values are expected for a void signature. Calls, optional values,
+multiple expressions and other result arities report uncovered. Return dispatch
+does not establish control-flow termination or missing-return behavior, so block
+traversal continues to reject return statements.
+
 Malformed tree roles return `Invalid_Value`. Scope and expression allocations
 use the artifact, checker and supplied scratch allocators; an error can leave
 valid scope, type, value or diagnostic prefixes. The checker and all syntax,

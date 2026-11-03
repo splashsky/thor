@@ -1,6 +1,74 @@
 {
   "cases": [
     {
+      "id": "m3stmt_return_type",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_return_type",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Cannot convert '1' to 'bool' from 'untyped integer', got 1",
+      "diagnostic_position": {"offset": 66, "line": 4, "column": 9},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3stmt_return_void",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_return_void",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3stmt_return_value",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_return_value",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3stmt_return_named",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_return_named",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3stmt_return_missing",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_return_missing",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Expected 1 return values, got 0",
+      "diagnostic_position": {"offset": 58, "line": 4, "column": 2},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3stmt_return_void_value",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_return_void_value",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "No return values expected",
+      "diagnostic_position": {"offset": 59, "line": 4, "column": 9},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3stmt_return_in_defer",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_return_in_defer",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'return' cannot be used within a defer statement",
+      "diagnostic_position": {"offset": 60, "line": 5, "column": 3},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3stmt_local_call_initializer",
       "category": "checker_statements",
       "path": "cases/m3stmt_local_call_initializer",
