@@ -81,7 +81,7 @@ retained_union_has_nil :: proc "contextless" (data: ^Artifact_Data, id: Type_ID)
 		case .Struct:
 			if !info.retained_struct {return false, .Invalid_Kind}
 			return info.retained_soa && (info.retained_soa_slice || info.retained_soa_dynamic), .None
-		case .Boolean, .Integer, .Float, .String, .Array, .Fixed_Dynamic_Array, .Matrix:
+		case .Boolean, .Integer, .Float, .String, .Array, .Enumerated_Array, .Fixed_Dynamic_Array, .Matrix:
 			return false, .None
 		case:
 			return false, .Invalid_Kind

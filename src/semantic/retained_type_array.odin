@@ -1,6 +1,40 @@
 package semantic
 
 import "../target"
+import "core:mem"
+
+@(private="package", require_results)
+retained_enumerated_array :: proc(artifact: Artifact, element, index: Type_ID, scratch: mem.Allocator, sparse := false) -> (Type_ID, Error) {
+	if scratch.procedure == nil {return 0, .Invalid_Allocator}
+	data, error := artifact_writable(artifact)
+	if error != .None {return 0, error}
+	if element == 0 || u64(element) > u64(len(data.types)) {return 0, .Invalid_Type}
+	base, valid := retained_enum_underlying(data, index)
+	if !valid {return 0, .Invalid_Type}
+	info := data.types[int(base) - 1]
+	if info.kind != .Enum || !info.retained_enum || !info.enum_complete {return 0, .Invalid_Kind}
+	count := u64(0)
+	if info.enum_min != 0 {
+		if u64(info.enum_min) > u64(len(data.constants)) || info.enum_max == 0 ||
+		   u64(info.enum_max) > u64(len(data.constants)) {return 0, .Invalid_Value}
+		minimum := data.constants[int(info.enum_min) - 1]
+		maximum := data.constants[int(info.enum_max) - 1]
+		low := pool_text(data, minimum.text_off, minimum.text_len)
+		high := pool_text(data, maximum.text_off, maximum.text_len)
+		count, error = range_width(high, low, false, scratch)
+		if error != .None {return 0, error}
+		if count > u64(max(i64)) {return 0, .Overflow}
+	}
+	fields := u64(0)
+	for value in data.enum_values {
+		if value.owner == base {fields += 1}
+	}
+	if !sparse && count > fields {return 0, .Invalid_Value}
+	return append_type(data, Type_Info{
+		kind = .Enumerated_Array, elem_a = element, elem_b = index, count = count,
+		retained_enum_array_sparse = sparse,
+	})
+}
 
 @(private="package", require_results)
 retained_array_count :: proc(input: Retained_Check_Input, operand: Retained_Operand) -> (u64, bool, Error) {

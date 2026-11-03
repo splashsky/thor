@@ -95,6 +95,7 @@ Type_Kind :: enum {
 	SOA_Pointer,
 	Slice,
 	Array,
+	Enumerated_Array,
 	Map,
 	// `matrix[R, C]T` records explicit dimensions and layout order.
 	Matrix,

@@ -747,6 +747,20 @@ Polymorphic capacities and other value operations remain uncovered. Legacy
 publication and consumers reject this type. Calls are deterministic and
 cancellation is between calls.
 
+`retained_enumerated_array` constructs `Type_Kind.Enumerated_Array` from an
+existing element type and completed retained enum index, including a named enum.
+It borrows the artifact exclusively and the scratch allocator for the call,
+allocates the type in the artifact, and appends no type on failure. The count is
+the inclusive range of named enum values, or zero for an empty enum. Ordinary
+enumerated arrays require that range not exceed the number of named members;
+`#sparse` permits gaps. Identity includes the element and index identities,
+count, and sparse flag, and differs from ordinary fixed arrays. Extent uses
+the element's supplied target layout and this count; the type is not nilable.
+Counts exceeding signed 64-bit range or otherwise unsupported index types and
+array operations are uncovered by retained resolution. Legacy publication and
+consumers reject the kind. Calls are deterministic; cancellation is between
+calls.
+
 `retained_matrix_type` constructs a matrix with typed integer, float, or
 complex elements, including named types over those basics. Row and column
 counts must both be positive and their product at most 64. Identity includes

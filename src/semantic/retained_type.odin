@@ -28,6 +28,7 @@ Retained_Type_Frame :: struct {
 	row_major: bool,
 	simd: bool,
 	soa: bool,
+	sparse: bool,
 }
 
 @(private="package", require_results)
@@ -67,7 +68,18 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 			case .Slice_Type: result, error = artifact_slice(data.artifact, result)
 			case .Dynamic_Array_Type: result, error = retained_dynamic_array(data.artifact, result)
 			case .Fixed_Dynamic_Array_Type: result, error = retained_fixed_dynamic_array(data.artifact, result, frame.count)
-			case .Array_Type: result, error = artifact_array(data.artifact, result, frame.count)
+			case .Array_Type:
+				if frame.key == 0 {
+					result, error = artifact_array(data.artifact, result, frame.count)
+				} else {
+					result, error = retained_enumerated_array(data.artifact, result, frame.key, input.scratch, frame.sparse)
+					if error == .Invalid_Kind || error == .Invalid_Value || error == .Invalid_Type ||
+					   error == .Overflow {
+						uncovered := input
+						uncovered.node = frame.node
+						return 0, retained_uncovered_node(uncovered, report)
+					}
+				}
 			case .Matrix_Type:
 				result, error = retained_matrix_type(data.artifact, result, frame.count, frame.columns, false)
 				if error == .Invalid_Kind || error == .Invalid_Value || error == .Invalid_Type {
@@ -108,6 +120,12 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 							return 0, retained_uncovered_node(uncovered, report)
 						}
 					} else if info.kind != .SOA_Pointer && !info.retained_soa {
+						uncovered := input
+						uncovered.node = frame.node
+						return 0, retained_uncovered_node(uncovered, report)
+					}
+				} else if frame.sparse {
+					if info.kind != .Enumerated_Array || !info.retained_enum_array_sparse {
 						uncovered := input
 						uncovered.node = frame.node
 						return 0, retained_uncovered_node(uncovered, report)
@@ -327,7 +345,7 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 			next, next_error := syntax.next_sibling(input.tree, value)
 			if next_error != .None || next != 0 {return 0, .Invalid_Value}
 			spelling := view.text[int(name_node.span.start):int(name_node.span.end)]
-			if spelling != "row_major" && spelling != "column_major" && spelling != "simd" && spelling != "soa" {
+			if spelling != "row_major" && spelling != "column_major" && spelling != "simd" && spelling != "soa" && spelling != "sparse" {
 				uncovered := input
 				uncovered.node = current
 				return 0, retained_uncovered_node(uncovered, report)
@@ -337,6 +355,7 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 			append(&frames, Retained_Type_Frame{
 				kind = .Type_Directive, node = current,
 				row_major = spelling == "row_major", simd = spelling == "simd", soa = spelling == "soa",
+				sparse = spelling == "sparse",
 			})
 			current = value
 		case .Matrix_Type:
@@ -421,6 +440,15 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 			count_input.expected_type = 0
 			operand, operand_error := check_retained_expression(count_input, report)
 			if operand_error != .None {return 0, operand_error}
+			if operand.mode == .Type {
+				if len(frames) == max(int) {return 0, .Too_Large}
+				if reserve(&frames, len(frames) + 1) != nil {return 0, .Allocation_Failed}
+				sparse := len(frames) != 0 && frames[len(frames) - 1].kind == .Type_Directive &&
+				          frames[len(frames) - 1].sparse
+				append(&frames, Retained_Type_Frame{kind = .Array_Type, node = current, key = operand.type, sparse = sparse})
+				current = element
+				continue
+			}
 			count, covered, value_error := retained_array_count(input, operand)
 			if value_error != .None {return 0, value_error}
 			if !covered {return 0, retained_uncovered_node(count_input, report)}

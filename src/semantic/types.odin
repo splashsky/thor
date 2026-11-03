@@ -421,6 +421,10 @@ shape_equal :: proc "contextless" (data: ^Artifact_Data, a, b: Type_ID) -> bool 
 		return shape_equal(data, a_info.elem_a, b_info.elem_a)
 	case .Array, .SIMD, .Fixed_Dynamic_Array:
 		return a_info.count == b_info.count && shape_equal(data, a_info.elem_a, b_info.elem_a)
+	case .Enumerated_Array:
+		return a_info.count == b_info.count && a_info.retained_enum_array_sparse == b_info.retained_enum_array_sparse &&
+		       shape_equal(data, a_info.elem_a, b_info.elem_a) &&
+		       shape_equal(data, a_info.elem_b, b_info.elem_b)
 	case .Matrix:
 		return a_info.rows == b_info.rows && a_info.cols == b_info.cols &&
 		       a_info.matrix_row_major == b_info.matrix_row_major && shape_equal(data, a_info.elem_a, b_info.elem_a)
@@ -551,6 +555,10 @@ equal_infos :: proc "contextless" (data: ^Artifact_Data, a_id, b_id: Type_ID, a,
 		return operands_equal(data, a.elem_a, b.elem_a)
 	case .Array, .SIMD, .Fixed_Dynamic_Array:
 		return a.count == b.count && operands_equal(data, a.elem_a, b.elem_a)
+	case .Enumerated_Array:
+		return a.count == b.count && a.retained_enum_array_sparse == b.retained_enum_array_sparse &&
+		       operands_equal(data, a.elem_a, b.elem_a) &&
+		       operands_equal(data, a.elem_b, b.elem_b)
 	case .Matrix:
 		return a.rows == b.rows && a.cols == b.cols &&
 		       a.matrix_row_major == b.matrix_row_major && operands_equal(data, a.elem_a, b.elem_a)
@@ -631,7 +639,7 @@ validate_types :: proc "contextless" (data: ^Artifact_Data) -> Error {
 			}
 		}
 		switch info.kind {
-		case .Basic, .Dynamic_Array, .Fixed_Dynamic_Array, .SOA_Pointer, .Bit_Field, .SIMD, .Tuple:
+		case .Basic, .Dynamic_Array, .Fixed_Dynamic_Array, .Enumerated_Array, .SOA_Pointer, .Bit_Field, .SIMD, .Tuple:
 			return .Invalid_Kind
 		case .Boolean:
 			if info.elem_a != 0 || info.elem_b != 0 || info.count != 0 {

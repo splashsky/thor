@@ -1,6 +1,14 @@
 {
   "cases": [
     {
+      "id": "m3_retained_enumerated_array",
+      "category": "type_acceptance",
+      "path": "cases/m3_retained_enumerated_array",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3_retained_fixed_dynamic",
       "category": "type_acceptance",
       "path": "cases/m3_retained_fixed_dynamic",
