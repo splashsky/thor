@@ -1,3 +1,66 @@
 package semantic
+
+import "../diagnostic"
+import "../syntax"
+
 @(private="package")
-retained_stmt_for :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> Error {return retained_uncovered_node(input, report)}
+retained_stmt_for :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> Error {
+	operator, operator_error := syntax.first_child(input.tree, input.node)
+	if operator_error != .None || operator == 0 {return .Invalid_Value}
+	op_node, op_node_error := syntax.node(input.tree, operator)
+	if op_node_error != .None || op_node.kind != .Operator ||
+	   u64(op_node.tokens.end) != u64(op_node.tokens.start) + 1 {return .Invalid_Value}
+	op_token, op_token_error := syntax.token(input.tree, op_node.tokens.start)
+	if op_token_error != .None || op_token.kind != .Kw_For {return .Invalid_Value}
+	part, part_error := syntax.next_sibling(input.tree, operator)
+	if part_error != .None || part == 0 {return .Invalid_Value}
+	part_node, part_node_error := syntax.node(input.tree, part)
+	if part_node_error != .None {return .Invalid_Value}
+	expression := syntax.Node_ID(0)
+	if part_node.kind == .Condition {
+		expression, part_error = syntax.first_child(input.tree, part)
+		if part_error != .None || expression == 0 {return .Invalid_Value}
+		extra, extra_error := syntax.next_sibling(input.tree, expression)
+		if extra_error != .None || extra != 0 {return .Invalid_Value}
+		expression_node, expression_error := syntax.node(input.tree, expression)
+		if expression_error != .None {return .Invalid_Value}
+		if expression_node.kind != .Identifier_Expression && expression_node.kind != .Literal_Expression {
+			return retained_uncovered_node(input, report)
+		}
+		part, part_error = syntax.next_sibling(input.tree, part)
+		if part_error != .None || part == 0 {return .Invalid_Value}
+		part_node, part_node_error = syntax.node(input.tree, part)
+		if part_node_error != .None {return .Invalid_Value}
+	}
+	if part_node.kind != .Block_Statement {return retained_uncovered_node(input, report)}
+	next, next_error := syntax.next_sibling(input.tree, part)
+	if next_error != .None || next != 0 {return retained_uncovered_node(input, report)}
+	data := (^Retained_Checker_Data)(input.checker)
+	scope, scope_error := artifact_scope(data.artifact, input.scope, .Block)
+	if scope_error != .None {return scope_error}
+	nested := input
+	nested.scope, nested.expected_type = scope, 0
+	if expression != 0 {
+		nested.node = expression
+		operand, check_error := check_retained_expression(nested, report)
+		if check_error != .None {return check_error}
+		if operand.mode != .Invalid {
+			if operand.mode == .Type || operand.mode == .No_Value || operand.mode == .Builtin ||
+			   operand.mode == .Procedure_Group {return retained_uncovered_node(nested, report)}
+			class, class_error := retained_value_class(data.artifact, operand.type)
+			if class_error == .Invalid_Kind {return retained_uncovered_node(nested, report)}
+			if class_error != .None {return class_error}
+			if class != .Bool {
+				if input.diagnostics == nil {return retained_uncovered_node(nested, report)}
+				node, node_error := syntax.node(input.tree, expression)
+				if node_error != .None {return .Invalid_Value}
+				if record_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+					code = "SEM010", severity = .Error, primary = node.span,
+					message = "Non-boolean condition in 'for' statement",
+				}); record_error != .None {return record_error}
+			}
+		}
+	}
+	nested.node = part
+	return check_retained_statement(nested, report)
+}

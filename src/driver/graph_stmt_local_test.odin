@@ -12,6 +12,12 @@ retained_block_locals_use_full_file_tree :: proc(t: ^testing.T) {
 		{"package p\nmain :: proc() {x := 1; _, _ = x, 2}\n", false, .None},
 		{"package p\nmain :: proc() {x := 1; x = 2; _ = x}\n", false, .None},
 		{"package p\nmain :: proc() {x := 1; {x := 3; x = 4}; x = 2}\n", false, .None},
+		{"package p\nmain :: proc() {x := 1 < 2; for x {_ = x}}\n", false, .None},
+		{"package p\nmain :: proc() {for {_ = 1}}\n", false, .None},
+		{"package p\nmain :: proc() {for {x := 1}}\n", false, .Uncovered_Construct},
+		{"package p\nmain :: proc() {if 1 < 2 {x := 1}}\n", false, .Uncovered_Construct},
+		{"package p\nmain :: proc() {for 1 < 2 {}}\n", false, .Uncovered_Construct},
+		{"package p\nmain :: proc() {for ;; {}}\n", false, .Uncovered_Construct},
 		{"package p\nmain :: proc() {_, _ = 1, 2, 3}\n", false, .Uncovered_Construct},
 		{"package p\nmain :: proc() {x := 1; x, _ = 2, 3}\n", false, .Uncovered_Construct},
 		{"package p\nmain :: proc() {x := 1; x = 1.5}\n", false, .Uncovered_Construct},
@@ -34,7 +40,7 @@ retained_block_locals_use_full_file_tree :: proc(t: ^testing.T) {
 		}
 
 		@(test)
-		retained_assignment_to_input_parameter_is_uncovered :: proc(t: ^testing.T) {
+		retained_assignment_to_input_parameter_fails_closed :: proc(t: ^testing.T) {
 			text := "package p\nf :: proc(x: int) {x = 2}\n"
 			bundle := check_text("input.odin", text, context.allocator, Build_Config{"windows", "amd64"},
 			                     inspect_package = true, file_id = 1, keep_parsed = true)

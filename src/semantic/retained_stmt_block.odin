@@ -50,9 +50,15 @@ retained_stmt_block :: proc(input: Retained_Check_Input, report: ^Uncovered_Repo
 	child, child_error := syntax.first_child(input.tree, input.node)
 	if child_error != .None {return .Invalid_Value}
 	local_options_checked := false
+	nonempty_count := 0
+	only_local := syntax.Node_ID(0)
 	for current := child; current != 0; {
 		node, node_error := syntax.node(input.tree, current)
 		if node_error != .None {return .Invalid_Value}
+		if node.kind != .Empty_Statement {
+			nonempty_count += 1
+			if node.kind == .Local_Declaration {only_local = current}
+		}
 		if node.kind == .Local_Declaration {
 			covered, covered_error := retained_block_mutable_declaration(input.tree, current)
 			if covered_error != .None {return covered_error}
@@ -101,7 +107,8 @@ retained_stmt_block :: proc(input: Retained_Check_Input, report: ^Uncovered_Repo
 		if node.kind != .Empty_Statement && node.kind != .Block_Statement &&
 		   node.kind != .Expression_Statement && node.kind != .If_Statement &&
 		   node.kind != .Assignment_Statement && node.kind != .Return_Statement &&
-		   node.kind != .Local_Declaration && node.kind != .Defer_Statement {
+		   node.kind != .Local_Declaration && node.kind != .Defer_Statement &&
+		   node.kind != .For_Statement {
 			uncovered := input
 			uncovered.node = current
 			return retained_uncovered_node(uncovered, report)
@@ -109,6 +116,19 @@ retained_stmt_block :: proc(input: Retained_Check_Input, report: ^Uncovered_Repo
 		next, next_error := syntax.next_sibling(input.tree, current)
 		if next_error != .None {return .Invalid_Value}
 		current = next
+	}
+	if nonempty_count == 1 && only_local != 0 {
+		block, block_error := syntax.node(input.tree, input.node)
+		if block_error != .None {return .Invalid_Value}
+		parent, parent_error := syntax.node(input.tree, block.parent)
+		if parent_error != .None {return .Invalid_Value}
+		if parent.kind == .If_Statement || parent.kind == .For_Statement ||
+		   parent.kind == .Range_For_Statement || parent.kind == .Unroll_For_Statement ||
+		   parent.kind == .Switch_Statement || parent.kind == .Type_Switch_Statement {
+			nested := input
+			nested.node = only_local
+			return retained_uncovered_node(nested, report)
+		}
 	}
 	data := (^Retained_Checker_Data)(input.checker)
 	scope, scope_error := artifact_scope(data.artifact, input.scope, .Block)

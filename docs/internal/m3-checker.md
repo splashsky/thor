@@ -547,6 +547,9 @@ Multiple blank assignment targets can discard a call's matching typed tuple or
 a matching scalar expression list. A registered mutable local can be assigned
 a single scalar expression outside a defer when local vet/style handling is
 known inactive.
+Conditionless loops and loops with a single identifier or literal condition
+check their block bodies; comparisons, init/post headers, branch statements,
+and lone-local control bodies still require additional checking.
 Body termination, general tuple unpacking, and traversal through nested blocks
 containing returns remain separate obligations. A direct procedure-body block
 can check a final return followed only by empty statements.

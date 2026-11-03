@@ -2861,6 +2861,13 @@ values, deferred variable assignments, and unsupported calls remain uncovered. S
 assignments and initialized local declarations accept single-valued literal,
 identifier, unary and binary expressions, including parentheses around them.
 
+For statements with no header or one identifier or literal condition and a
+block body are checked in a new loop scope. A non-boolean condition records
+the reference diagnostic when a sink is present. More complex conditions and
+init/post headers remain uncovered, including comparisons that can produce
+loop-specific warnings. A control-statement body consisting solely of a local
+declaration remains uncovered because it needs the block's unused-name check.
+
 Direct return dispatch requires `enclosing_procedure` and a procedure-expression
 ancestor in the retained tree. A return inside a defer before that procedure
 boundary records the reference error without checking its operands. Otherwise,
