@@ -10,17 +10,16 @@ import "../target"
 // canonical structure, so two separately built `^int` values are equal but
 // two `distinct int` bindings never are. Reserved named types permit
 // references through indirection before their bases are complete.
-// Pointer-sized integers store bits 0 with their signedness;
+// Machine-sized integers store bits 0 with their signedness;
 // the nominal `uintptr` spelling stores the reserved `UINTPTR_BITS`
 // width instead so structural identity keeps it distinct from `uint`.
 // integer_width resolves both against an explicit target description
 // and never the host. Aggregates and procedure types arrive with member
 // and signature storage.
 
-// Reserved integer width naming the `uintptr` spelling: pointer-sized
-// and unsigned like bits 0, but structurally distinct so `uint`
-// answers never satisfy `uintptr` goals. Width helpers resolve it to
-// the target pointer width; renderers name it `uintptr`.
+// Reserved integer width naming the unsigned `uintptr` spelling, structurally
+// distinct from `uint`. Width helpers resolve it to the target pointer width;
+// renderers name it `uintptr`.
 UINTPTR_BITS :: u16(max(u16))
 
 @(require_results)
@@ -474,16 +473,19 @@ conv_canonical :: proc "contextless" (data: ^Artifact_Data, off, length: u32) ->
 }
 
 // Resolves an integer type to its width in bits against an explicit target
-// description. Bits 0 and `UINTPTR_BITS` mean pointer-sized. A zero pointer width is a
-// misconfigured target, never the host.
+// description. Bits 0 denote the machine integer; `UINTPTR_BITS` denotes
+// the pointer width. Missing widths are a misconfigured target, never the host.
 @(require_results)
 integer_width :: proc "contextless" (info: Type_Info, description: target.Description) -> (u16, Error) {
 	if info.kind != .Integer {
 		return 0, .Invalid_Type
 	}
-	if info.bits != 0 && info.bits != UINTPTR_BITS {
-		return info.bits, .None
+	if info.bits == 0 {
+		width := u32(description.layout.int_size) * 8
+		if width == 0 || width > u32(max(u16)) {return 0, .Invalid_Kind}
+		return u16(width), .None
 	}
+	if info.bits != UINTPTR_BITS {return info.bits, .None}
 	if description.pointer_bits == 0 {
 		return 0, .Invalid_Kind
 	}

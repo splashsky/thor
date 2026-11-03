@@ -216,7 +216,7 @@ cast_distinct :: proc(artifact: Artifact, goal, canonical: Type_ID, side: Side, 
 // spelling naming the written operand and both byte counts, and
 // untyped values fail outright. Transmutes never fold.
 @(require_results)
-check_transmute :: proc(artifact: Artifact, goal: Type_ID, value: Operand, spelling: string, prims: Primitive_Extents, span: source.Span, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (result: Operand, diagnostics: int, error: Error) {
+check_transmute :: proc(artifact: Artifact, goal: Type_ID, value: Operand, spelling: string, span: source.Span, description: target.Description, scratch: mem.Allocator, messages: []diagnostic.Message, labels: []diagnostic.Label, text: []u8) -> (result: Operand, diagnostics: int, error: Error) {
 	state := name_check_state{messages = messages, labels = labels, text = text}
 	if goal == 0 {
 		return {}, state.diagnostics, .Invalid_Type
@@ -252,11 +252,11 @@ check_transmute :: proc(artifact: Artifact, goal: Type_ID, value: Operand, spell
 		}
 		shown = quoted
 	}
-	from_size, from_error := transmute_size(artifact, side.type, prims, description)
+	from_size, from_error := transmute_size(artifact, side.type, description)
 	if from_error != .None {
 		return {}, state.diagnostics, from_error
 	}
-	to_size, to_error := transmute_size(artifact, goal, prims, description)
+	to_size, to_error := transmute_size(artifact, goal, description)
 	if to_error != .None {
 		return {}, state.diagnostics, to_error
 	}
@@ -741,12 +741,11 @@ append_cast_uintptr_guidance :: proc(state: ^name_check_state, to_pointer: bool,
 	return true
 }
 
-// Transmute size in bytes: aggregate layout where it exists, explicit
-// fat-pointer headers for strings, slices, and `any`, a single
-// pointer for maps, cstrings, and typeids. Procedures have no
-// agreed size here and fail.
+// Transmute size in bytes: aggregate layout where it exists, target basic
+// extents for strings, `any`, cstrings, and typeids, and pointer-based
+// headers for slices and maps. Procedures have no agreed size here and fail.
 @(private="package", require_results)
-transmute_size :: proc(artifact: Artifact, id: Type_ID, prims: Primitive_Extents, description: target.Description) -> (u64, Error) {
+transmute_size :: proc(artifact: Artifact, id: Type_ID, description: target.Description) -> (u64, Error) {
 	canonical, canonical_error := type_identity(artifact, id)
 	if canonical_error != .None {
 		return 0, canonical_error
@@ -756,23 +755,30 @@ transmute_size :: proc(artifact: Artifact, id: Type_ID, prims: Primitive_Extents
 		return 0, info_error
 	}
 	switch info.kind {
-	case .String, .Slice, .Any:
-		if prims.pointer_sized.size == 0 {
+	case .String, .Any:
+		basic := target.Basic_Kind.String if info.kind == .String else target.Basic_Kind.Any
+		size := target.basic_layout(description, basic).size
+		if size == 0 {return 0, .Invalid_Type}
+		return u64(size), .None
+	case .Slice:
+		pointer_size := u64(target.basic_layout(description, .Rawptr).size)
+		if pointer_size == 0 {
 			return 0, .Invalid_Type
 		}
-		if prims.pointer_sized.size > max(u64) / 2 {
-			return 0, .Overflow
-		}
-		return 2 * prims.pointer_sized.size, .None
+		return 2 * pointer_size, .None
 	case .Map, .CString, .Typeid, .Raw_Pointer:
-		if prims.pointer_sized.size == 0 {
+		basic := target.Basic_Kind.Rawptr
+		if info.kind == .CString {basic = .CString}
+		if info.kind == .Typeid {basic = .Typeid}
+		size := target.basic_layout(description, basic).size
+		if size == 0 {
 			return 0, .Invalid_Type
 		}
-		return prims.pointer_sized.size, .None
+		return u64(size), .None
 	case .Proc, .Void, .Invalid:
 		return 0, .Invalid_Kind
 	case .Boolean, .Integer, .Float, .Alias, .Distinct, .Poly, .Pointer, .Multi_Pointer, .Array, .Matrix, .Struct, .Union, .Enum, .Bit_Set:
-		size, _, extent_error := type_extent(artifact, canonical, prims, description)
+		size, _, extent_error := type_extent(artifact, canonical, description)
 		if extent_error != .None {
 			return 0, extent_error
 		}

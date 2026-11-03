@@ -12,8 +12,8 @@ import "core:mem"
 // check_* procedures validate values and tag combinations against
 // reference-probed rules (see aggregate-checking.md) and report
 // SEM004 through SEM007 into caller buffers. Layout never consults the
-// host: primitive sizes and aligns arrive in Primitive_Extents and
-// pointer-sized widths in the target description. Nominal recursion
+// host: primitive sizes and aligns arrive in the target description.
+// Nominal recursion
 // terminates because only pointers cross back edges and their extent is
 // fixed; a directly self-containing aggregate fails layout instead of
 // recursing forever.
@@ -81,30 +81,8 @@ Aggregate_Tags :: struct {
 	has_max:         bool,
 }
 
-// A size and align pair in bytes.
-Extent :: struct {
-	size:  u64,
-	align: u64,
-}
-
-// Explicit primitive extents in bytes, built by the caller from target
-// data. Zero means unmapped: layout over an unmapped primitive fails
-// instead of falling back to host values.
-Primitive_Extents :: struct {
-	boolean:       Extent,
-	int_8:         Extent,
-	int_16:        Extent,
-	int_32:        Extent,
-	int_64:        Extent,
-	int_128:       Extent,
-	pointer_sized: Extent,
-	float_16:      Extent,
-	float_32:      Extent,
-	float_64:      Extent,
-}
-
 // Builds an enum over a member scope with an integer base type. The
-// base may be pointer-sized (bits 0), which is the untyped-enum
+// base may be machine-sized (bits 0), which is the untyped-enum
 // default; values arrive later through check_enum_values.
 @(require_results)
 artifact_enum :: proc(artifact: Artifact, members: Scope_ID, base: Type_ID) -> (Type_ID, Error) {
@@ -322,7 +300,7 @@ underlying_covers :: proc(data: ^Artifact_Data, underlying: Type_ID, width: u64,
 }
 
 // Integer width in bits against an explicit target description,
-// resolving pointer-sized integers and rejecting exotic widths the
+// resolving machine and pointer widths and rejecting exotic widths the
 // primitive extents cannot name.
 @(private="package", require_results)
 integer_bit_count :: proc "contextless" (info: Type_Info, description: target.Description) -> (u64, Error) {
@@ -1396,23 +1374,23 @@ emit_count_value :: proc(state: ^name_check_state, span: source.Span, before, va
 // self-containing aggregates and fail instead of recursing forever.
 MAX_LAYOUT_DEPTH :: 64
 
-// Size and align in bytes of a type from artifact content, explicit
-// primitive extents, and the target description. Aliases and distinct
+// Size and align in bytes of a type from artifact content and the
+// explicit target description. Aliases and distinct
 // bindings resolve transparently; slices, maps, and procedures have
 // lowering-owned representations and fail here.
 @(require_results)
-type_extent :: proc "contextless" (artifact: Artifact, id: Type_ID, prims: Primitive_Extents, description: target.Description) -> (size: u64, align: u64, error: Error) {
+type_extent :: proc "contextless" (artifact: Artifact, id: Type_ID, description: target.Description) -> (size: u64, align: u64, error: Error) {
 	data, data_error := artifact_data(artifact)
 	if data_error != .None {
 		return 0, 0, data_error
 	}
-	return extent_rec(data, id, prims, description, 0)
+	return extent_rec(data, id, description, 0)
 }
 
 // Byte offset of a struct field symbol within its aggregate. Union
 // variants and raw-union fields sit at the payload offset, 0.
 @(require_results)
-field_offset :: proc "contextless" (artifact: Artifact, struct_type: Type_ID, symbol: Symbol_ID, prims: Primitive_Extents, description: target.Description) -> (u64, Error) {	data, data_error := artifact_data(artifact)
+field_offset :: proc "contextless" (artifact: Artifact, struct_type: Type_ID, symbol: Symbol_ID, description: target.Description) -> (u64, Error) {	data, data_error := artifact_data(artifact)
 	if data_error != .None {
 		return 0, data_error
 	}
@@ -1442,7 +1420,7 @@ field_offset :: proc "contextless" (artifact: Artifact, struct_type: Type_ID, sy
 		if candidate.scope != info.members || candidate.kind == .Import_Name {
 			continue
 		}
-		field_size, field_align, field_error := extent_rec(data, candidate.type, prims, description, 0)
+		field_size, field_align, field_error := extent_rec(data, candidate.type, description, 0)
 		if field_error != .None {
 			return 0, field_error
 		}
@@ -1473,8 +1451,8 @@ field_offset :: proc "contextless" (artifact: Artifact, struct_type: Type_ID, sy
 // answers found=false without diagnostics, so the caller reports its
 // own shape. Construction failures return Errors.
 @(require_results)
-struct_field_location :: proc(artifact: Artifact, struct_id: Type_ID, field: string, prims: Primitive_Extents, description: target.Description) -> (location: Field_Location, error: Error) {
-	return field_location_rec(artifact, struct_id, field, prims, description, 0)
+struct_field_location :: proc(artifact: Artifact, struct_id: Type_ID, field: string, description: target.Description) -> (location: Field_Location, error: Error) {
+	return field_location_rec(artifact, struct_id, field, description, 0)
 }
 
 // One resolved field position: the cumulative offset, whether the
@@ -1487,7 +1465,7 @@ Field_Location :: struct {
 }
 
 @(private="package", require_results)
-field_location_rec :: proc(artifact: Artifact, struct_id: Type_ID, field: string, prims: Primitive_Extents, description: target.Description, depth: int) -> (Field_Location, Error) {
+field_location_rec :: proc(artifact: Artifact, struct_id: Type_ID, field: string, description: target.Description, depth: int) -> (Field_Location, Error) {
 	if depth > 32 {
 		return {}, .None
 	}
@@ -1505,7 +1483,7 @@ field_location_rec :: proc(artifact: Artifact, struct_id: Type_ID, field: string
 	}
 	// Direct members win over promotion, in table order.
 	if direct := scope_member(data, info.members, field, false); direct != 0 {
-		at, offset_error := field_offset(artifact, current, direct, prims, description)
+		at, offset_error := field_offset(artifact, current, direct, description)
 		if offset_error != .None {
 			return {}, offset_error
 		}
@@ -1548,7 +1526,7 @@ field_location_rec :: proc(artifact: Artifact, struct_id: Type_ID, field: string
 			if pointed_error != .None || pointed == 0 {
 				return {}, pointed_error
 			}
-			inner, inner_error := field_location_rec(artifact, pointed, field, prims, description, depth + 1)
+			inner, inner_error := field_location_rec(artifact, pointed, field, description, depth + 1)
 			if inner_error != .None {
 				return {}, inner_error
 			}
@@ -1560,11 +1538,11 @@ field_location_rec :: proc(artifact: Artifact, struct_id: Type_ID, field: string
 		if carrier_info.kind != .Struct {
 			continue
 		}
-		base, base_error := field_offset(artifact, current, edge.symbol, prims, description)
+		base, base_error := field_offset(artifact, current, edge.symbol, description)
 		if base_error != .None {
 			return {}, base_error
 		}
-		inner, inner_error := field_location_rec(artifact, nested, field, prims, description, depth + 1)
+		inner, inner_error := field_location_rec(artifact, nested, field, description, depth + 1)
 		if inner_error != .None {
 			return {}, inner_error
 		}
@@ -1586,7 +1564,7 @@ field_location_rec :: proc(artifact: Artifact, struct_id: Type_ID, field: string
 // Tag offset and width in bytes for a union. Unions without variants
 // or raw-union structs carry no tag and report zeros.
 @(require_results)
-union_tag :: proc "contextless" (artifact: Artifact, union_type: Type_ID, prims: Primitive_Extents, description: target.Description) -> (offset: u64, width: u64, error: Error) {
+union_tag :: proc "contextless" (artifact: Artifact, union_type: Type_ID, description: target.Description) -> (offset: u64, width: u64, error: Error) {
 	data, data_error := artifact_data(artifact)
 	if data_error != .None {
 		return 0, 0, data_error
@@ -1602,7 +1580,7 @@ union_tag :: proc "contextless" (artifact: Artifact, union_type: Type_ID, prims:
 	if info.kind != .Union {
 		return 0, 0, .Invalid_Kind
 	}
-	payload_size, _, payload_error := union_payload(data, info, prims, description, 0)
+	payload_size, _, payload_error := union_payload(data, info, description, 0)
 	if payload_error != .None {
 		return 0, 0, payload_error
 	}
@@ -1619,26 +1597,26 @@ union_tag :: proc "contextless" (artifact: Artifact, union_type: Type_ID, prims:
 }
 
 @(private="package", require_results)
-extent_rec :: proc "contextless" (data: ^Artifact_Data, id: Type_ID, prims: Primitive_Extents, description: target.Description, depth: int) -> (u64, u64, Error) {
+extent_rec :: proc "contextless" (data: ^Artifact_Data, id: Type_ID, description: target.Description, depth: int) -> (u64, u64, Error) {
 	if id == 0 || u64(id) > u64(len(data.types)) {
 		return 0, 0, .Invalid_Type
 	}
 	info := data.types[int(id) - 1]
 	switch info.kind {
 	case .Boolean, .Integer, .Float, .Pointer, .Multi_Pointer, .Raw_Pointer:
-		return primitive_extent(info, prims, description)
+		return primitive_extent(info, description)
 	case .Alias, .Distinct:
-		return extent_rec(data, info.elem_a, prims, description, depth)
+		return extent_rec(data, info.elem_a, description, depth)
 	case .Poly:
 		return 0, 0, .Invalid_Kind
 	case .Enum:
 		base := data.types[int(info.elem_a) - 1] if info.elem_a != 0 && u64(info.elem_a) <= u64(len(data.types)) else Type_Info{}
-		return primitive_extent(base, prims, description)
+		return primitive_extent(base, description)
 	case .Array:
 		if depth >= MAX_LAYOUT_DEPTH {
 			return 0, 0, .Invalid_Type
 		}
-		elem_size, elem_align, elem_error := extent_rec(data, info.elem_a, prims, description, depth + 1)
+		elem_size, elem_align, elem_error := extent_rec(data, info.elem_a, description, depth + 1)
 		if elem_error != .None {
 			return 0, 0, elem_error
 		}
@@ -1650,7 +1628,7 @@ extent_rec :: proc "contextless" (data: ^Artifact_Data, id: Type_ID, prims: Prim
 		if depth >= MAX_LAYOUT_DEPTH {
 			return 0, 0, .Invalid_Type
 		}
-		elem_size, elem_align, elem_error := extent_rec(data, info.elem_a, prims, description, depth + 1)
+		elem_size, elem_align, elem_error := extent_rec(data, info.elem_a, description, depth + 1)
 		if elem_error != .None {
 			return 0, 0, elem_error
 		}
@@ -1663,25 +1641,25 @@ extent_rec :: proc "contextless" (data: ^Artifact_Data, id: Type_ID, prims: Prim
 		}
 		return cells * info.cols, elem_align, .None
 	case .Bit_Set:
-		return bit_set_extent(data, info, prims, description, depth)
+		return bit_set_extent(data, info, description, depth)
 	case .Struct:
 		if depth >= MAX_LAYOUT_DEPTH {
 			return 0, 0, .Invalid_Type
 		}
 		policy, _ := find_policy(data, id)
 		if policy.layout == .Raw_Union {
-			payload_size, payload_align, payload_error := union_payload(data, info, prims, description, depth + 1)
+			payload_size, payload_align, payload_error := union_payload(data, info, description, depth + 1)
 			if payload_error != .None {
 				return 0, 0, payload_error
 			}
 			return payload_size, payload_align, .None
 		}
-		return struct_extent(data, info, policy, prims, description, depth + 1)
+		return struct_extent(data, info, policy, description, depth + 1)
 	case .Union:
 		if depth >= MAX_LAYOUT_DEPTH {
 			return 0, 0, .Invalid_Type
 		}
-		payload_size, payload_align, payload_error := union_payload(data, info, prims, description, depth + 1)
+		payload_size, payload_align, payload_error := union_payload(data, info, description, depth + 1)
 		if payload_error != .None {
 			return 0, 0, payload_error
 		}
@@ -1710,87 +1688,79 @@ extent_rec :: proc "contextless" (data: ^Artifact_Data, id: Type_ID, prims: Prim
 }
 
 @(private="package", require_results)
-primitive_extent :: proc "contextless" (info: Type_Info, prims: Primitive_Extents, description: target.Description) -> (u64, u64, Error) {
-	extent := Extent{}
+primitive_extent :: proc "contextless" (info: Type_Info, description: target.Description) -> (u64, u64, Error) {
+	basic := target.Basic_Kind.Invalid
 	switch info.kind {
 	case .Boolean:
 		switch info.bits {
-		case 0: extent = prims.boolean
-		case 8: extent = prims.int_8
-		case 16: extent = prims.int_16
-		case 32: extent = prims.int_32
-		case 64: extent = prims.int_64
+		case 0: basic = .Bool
+		case 8: basic = .B8
+		case 16: basic = .B16
+		case 32: basic = .B32
+		case 64: basic = .B64
 		case: return 0, 0, .Invalid_Kind
 		}
 	case .Integer:
-		width, width_error := integer_bit_count(info, description)
-		if width_error != .None {
-			return 0, 0, width_error
-		}
-		switch width {
-		case 8:
-			extent = prims.int_8
-		case 16:
-			extent = prims.int_16
-		case 32:
-			extent = prims.int_32
-		case 64:
-			extent = prims.int_64
-		case 128:
-			extent = prims.int_128
+		switch info.bits {
+		case 0: basic = .Int
+		case UINTPTR_BITS: basic = .Uintptr
+		case 8: basic = .I8
+		case 16: basic = .I16
+		case 32: basic = .I32
+		case 64: basic = .I64
+		case 128: basic = .I128
+		case: return 0, 0, .Invalid_Kind
 		}
 	case .Float:
 		switch info.bits {
-		case 16:
-			extent = prims.float_16
-		case 32:
-			extent = prims.float_32
-		case 64:
-			extent = prims.float_64
+		case 16: basic = .F16
+		case 32: basic = .F32
+		case 64: basic = .F64
+		case: return 0, 0, .Invalid_Kind
 		}
 	case .Pointer, .Multi_Pointer, .Raw_Pointer:
-		extent = prims.pointer_sized
+		basic = .Rawptr
 	// Matrices are composites, never primitives.
 	case .Matrix:
 		return 0, 0, .Invalid_Kind
 	case .Void, .Alias, .Distinct, .Poly, .Slice, .Array, .Map, .Struct, .Union, .Enum, .Bit_Set, .String, .Proc, .Any, .CString, .Typeid, .Invalid:
 		return 0, 0, .Invalid_Kind
 	}
+	extent := target.basic_layout(description, basic)
 	if extent.size == 0 && extent.align == 0 {
 		return 0, 0, .Invalid_Kind
 	}
-	return extent.size, extent.align, .None
+	return u64(extent.size), u64(extent.align), .None
 }
 
 @(private="package", require_results)
-bit_set_extent :: proc "contextless" (data: ^Artifact_Data, info: Type_Info, prims: Primitive_Extents, description: target.Description, depth: int) -> (u64, u64, Error) {
+bit_set_extent :: proc "contextless" (data: ^Artifact_Data, info: Type_Info, description: target.Description, depth: int) -> (u64, u64, Error) {
 	if info.elem_b != 0 {
-		return extent_rec(data, info.elem_b, prims, description, depth)
+		return extent_rec(data, info.elem_b, description, depth)
 	}
+	basic := target.Basic_Kind.Invalid
 	switch {
-	case info.count <= 8:
-		return 1, 1, .None
-	case info.count <= 16:
-		return 2, 2, .None
-	case info.count <= 32:
-		return 4, 4, .None
-	case info.count <= 64:
-		return 8, 8, .None
-	case info.count <= 128:
-		return 16, 16, .None
+	case info.count <= 8: basic = .U8
+	case info.count <= 16: basic = .U16
+	case info.count <= 32: basic = .U32
+	case info.count <= 64: basic = .U64
+	case info.count <= 128: basic = .U128
+	case: return 0, 0, .Too_Small
 	}
-	return 0, 0, .Too_Small
+	extent := target.basic_layout(description, basic)
+	if extent.size == 0 && extent.align == 0 {return 0, 0, .Invalid_Kind}
+	return u64(extent.size), u64(extent.align), .None
 }
 
 @(private="package", require_results)
-struct_extent :: proc "contextless" (data: ^Artifact_Data, info: Type_Info, policy: Aggregate_Policy, prims: Primitive_Extents, description: target.Description, depth: int) -> (u64, u64, Error) {
+struct_extent :: proc "contextless" (data: ^Artifact_Data, info: Type_Info, policy: Aggregate_Policy, description: target.Description, depth: int) -> (u64, u64, Error) {
 	offset: u64
 	struct_align: u64 = 1
 	for symbol in data.symbols {
 		if symbol.scope != info.members || symbol.kind == .Import_Name {
 			continue
 		}
-		field_size, field_align, field_error := extent_rec(data, symbol.type, prims, description, depth)
+		field_size, field_align, field_error := extent_rec(data, symbol.type, description, depth)
 		if field_error != .None {
 			return 0, 0, field_error
 		}
@@ -1818,7 +1788,7 @@ struct_extent :: proc "contextless" (data: ^Artifact_Data, info: Type_Info, poli
 }
 
 @(private="package", require_results)
-union_payload :: proc "contextless" (data: ^Artifact_Data, info: Type_Info, prims: Primitive_Extents, description: target.Description, depth: int) -> (u64, u64, Error) {
+union_payload :: proc "contextless" (data: ^Artifact_Data, info: Type_Info, description: target.Description, depth: int) -> (u64, u64, Error) {
 	payload: u64
 	payload_align: u64 = 1
 	for symbol in data.symbols {
@@ -1828,7 +1798,7 @@ union_payload :: proc "contextless" (data: ^Artifact_Data, info: Type_Info, prim
 		if member_name(data, symbol) != "" {
 			continue
 		}
-		variant_size, variant_align, variant_error := extent_rec(data, symbol.type, prims, description, depth)
+		variant_size, variant_align, variant_error := extent_rec(data, symbol.type, description, depth)
 		if variant_error != .None {
 			return 0, 0, variant_error
 		}

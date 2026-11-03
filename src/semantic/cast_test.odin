@@ -14,7 +14,7 @@ cast_case :: struct {
 
 @(private="package")
 cast_description :: proc() -> target.Description {
-	return target.Description{pointer_bits = 64, byte_order = .Little}
+	return target.windows_amd64()
 }
 
 @(test)
@@ -732,7 +732,6 @@ transmutes_sizes_without_folding :: proc(t: ^testing.T) {
 	scratch := context.allocator
 	artifact, _ := create_artifact(context.allocator)
 	defer destroy_artifact(&artifact)
-	prims := host64_extents()
 	i32 := operator_int(t, artifact, true, 32)
 	i64, _ := artifact_integer(artifact, true, 64)
 	f32, _ := artifact_float(artifact, 32)
@@ -744,23 +743,23 @@ transmutes_sizes_without_folding :: proc(t: ^testing.T) {
 	}
 	bits := Operand{type = i32, constant = operator_const(t, artifact, i32, "12345")}
 	diagnostics: cast_case
-	reinterpreted, _, reinterpret_error := check_transmute(artifact, f32, bits, "bits", prims, {}, cast_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	reinterpreted, _, reinterpret_error := check_transmute(artifact, f32, bits, "bits", {}, cast_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
 	testing.expect_value(t, reinterpret_error, Error.None)
 	testing.expect_value(t, reinterpreted.type, f32)
 	testing.expect_value(t, reinterpreted.constant, Constant_ID(0))
 	size_diagnostics: cast_case
-	_, size_found, size_error := check_transmute(artifact, i64, bits, "bits", prims, {}, cast_description(), scratch, size_diagnostics.messages[:], size_diagnostics.labels[:], size_diagnostics.text[:])
+	_, size_found, size_error := check_transmute(artifact, i64, bits, "bits", {}, cast_description(), scratch, size_diagnostics.messages[:], size_diagnostics.labels[:], size_diagnostics.text[:])
 	testing.expect_value(t, size_error, Error.None)
 	testing.expect_value(t, size_found, 1)
 	testing.expect_value(t, size_diagnostics.messages[0].code, "SEM014")
 	testing.expect_value(t, size_diagnostics.messages[0].message, "Cannot transmute 'bits' to 'i64', 4 vs 8 bytes")
 	naked_diagnostics: cast_case
-	_, naked_found, naked_error := check_transmute(artifact, f32, Operand{constant = operator_const(t, artifact, 0, "1")}, "1", prims, {}, cast_description(), scratch, naked_diagnostics.messages[:], naked_diagnostics.labels[:], naked_diagnostics.text[:])
+	_, naked_found, naked_error := check_transmute(artifact, f32, Operand{constant = operator_const(t, artifact, 0, "1")}, "1", {}, cast_description(), scratch, naked_diagnostics.messages[:], naked_diagnostics.labels[:], naked_diagnostics.text[:])
 	testing.expect_value(t, naked_error, Error.None)
 	testing.expect_value(t, naked_found, 1)
 	testing.expect_value(t, naked_diagnostics.messages[0].message, "Cannot transmute untyped expression: '1'")
 	word := Operand{type = string_type, constant = operator_string_const(t, artifact, string_type, "0123456789abcdef")}
-	header, _, header_error := check_transmute(artifact, wide, word, "word", prims, {}, cast_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
+	header, _, header_error := check_transmute(artifact, wide, word, "word", {}, cast_description(), scratch, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
 	testing.expect_value(t, header_error, Error.None)
 	testing.expect_value(t, header.type, wide)
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
@@ -771,7 +770,6 @@ transmutes_new_kind_sizes :: proc(t: ^testing.T) {
 	scratch := context.allocator
 	artifact, _ := create_artifact(context.allocator)
 	defer destroy_artifact(&artifact)
-	prims := host64_extents()
 	any_type, any_error := artifact_type(artifact, .Any)
 	cstring_type, cstring_error := artifact_type(artifact, .CString)
 	typeid_type, typeid_error := artifact_type(artifact, .Typeid)
@@ -793,12 +791,12 @@ transmutes_new_kind_sizes :: proc(t: ^testing.T) {
 	// `any` transmutes at sixteen bytes against a sixteen-byte goal.
 	whole := Operand{type = i128}
 	any_diagnostics: cast_case
-	any_result, _, any_result_error := check_transmute(artifact, any_type, whole, "whole", prims, {}, cast_description(), scratch, any_diagnostics.messages[:], any_diagnostics.labels[:], any_diagnostics.text[:])
+	any_result, _, any_result_error := check_transmute(artifact, any_type, whole, "whole", {}, cast_description(), scratch, any_diagnostics.messages[:], any_diagnostics.labels[:], any_diagnostics.text[:])
 	testing.expect_value(t, any_result_error, Error.None)
 	testing.expect_value(t, any_result.type, any_type)
 	// `any` against `i64` fails in the reference spelling shape.
 	small_diagnostics: cast_case
-	_, small_found, small_error := check_transmute(artifact, i64, Operand{type = any_type}, "v", prims, {}, cast_description(), scratch, small_diagnostics.messages[:], small_diagnostics.labels[:], small_diagnostics.text[:])
+	_, small_found, small_error := check_transmute(artifact, i64, Operand{type = any_type}, "v", {}, cast_description(), scratch, small_diagnostics.messages[:], small_diagnostics.labels[:], small_diagnostics.text[:])
 	testing.expect_value(t, small_error, Error.None)
 	testing.expect_value(t, small_found, 1)
 	testing.expect_value(t, small_diagnostics.messages[0].code, "SEM014")
@@ -806,16 +804,16 @@ transmutes_new_kind_sizes :: proc(t: ^testing.T) {
 	// `cstring` and `typeid` transmute cleanly at eight bytes.
 	narrow := Operand{type = i64}
 	cstring_diagnostics: cast_case
-	cstring_result, _, cstring_result_error := check_transmute(artifact, cstring_type, narrow, "narrow", prims, {}, cast_description(), scratch, cstring_diagnostics.messages[:], cstring_diagnostics.labels[:], cstring_diagnostics.text[:])
+	cstring_result, _, cstring_result_error := check_transmute(artifact, cstring_type, narrow, "narrow", {}, cast_description(), scratch, cstring_diagnostics.messages[:], cstring_diagnostics.labels[:], cstring_diagnostics.text[:])
 	testing.expect_value(t, cstring_result_error, Error.None)
 	testing.expect_value(t, cstring_result.type, cstring_type)
 	typeid_diagnostics: cast_case
-	typeid_result, _, typeid_result_error := check_transmute(artifact, typeid_type, narrow, "narrow", prims, {}, cast_description(), scratch, typeid_diagnostics.messages[:], typeid_diagnostics.labels[:], typeid_diagnostics.text[:])
+	typeid_result, _, typeid_result_error := check_transmute(artifact, typeid_type, narrow, "narrow", {}, cast_description(), scratch, typeid_diagnostics.messages[:], typeid_diagnostics.labels[:], typeid_diagnostics.text[:])
 	testing.expect_value(t, typeid_result_error, Error.None)
 	testing.expect_value(t, typeid_result.type, typeid_type)
 	// `cstring` against `i16` fails naming both byte counts.
 	tiny_diagnostics: cast_case
-	_, tiny_found, tiny_error := check_transmute(artifact, i16, Operand{type = cstring_type}, "s", prims, {}, cast_description(), scratch, tiny_diagnostics.messages[:], tiny_diagnostics.labels[:], tiny_diagnostics.text[:])
+	_, tiny_found, tiny_error := check_transmute(artifact, i16, Operand{type = cstring_type}, "s", {}, cast_description(), scratch, tiny_diagnostics.messages[:], tiny_diagnostics.labels[:], tiny_diagnostics.text[:])
 	testing.expect_value(t, tiny_error, Error.None)
 	testing.expect_value(t, tiny_found, 1)
 	testing.expect_value(t, tiny_diagnostics.messages[0].message, "Cannot transmute 's' to 'i16', 8 vs 2 bytes")

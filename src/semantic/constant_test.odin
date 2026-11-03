@@ -132,7 +132,7 @@ comparisons_are_exact_across_kinds :: proc(t: ^testing.T) {
 @(test)
 conversions_fail_closed_on_range :: proc(t: ^testing.T) {
 	scratch := context.allocator
-	description := target.Description{pointer_bits = 64}
+	description := target.windows_amd64()
 	fits, fits_error := const_to_integer("255", false, 8, description, scratch)
 	testing.expect_value(t, fits_error, Error.None)
 	testing.expect_value(t, fits, u64(255))
@@ -169,6 +169,17 @@ conversions_fail_closed_on_range :: proc(t: ^testing.T) {
 	delete(paired, scratch)
 	_, bad_target := const_to_integer("1", true, 0, target.Description{}, scratch)
 	testing.expect_value(t, bad_target, Error.Invalid_Kind)
+}
+
+@(test)
+conversions_distinguish_machine_integer_and_pointer_width :: proc(t: ^testing.T) {
+	description := target.windows_amd64()
+	description.layout.int_size = 4
+	_, int_error := const_to_integer("4294967296", false, 0, description, context.allocator)
+	pointer_value, pointer_error := const_to_integer("4294967296", false, UINTPTR_BITS, description, context.allocator)
+	testing.expect_value(t, int_error, Error.Overflow)
+	testing.expect_value(t, pointer_error, Error.None)
+	testing.expect_value(t, pointer_value, u64(4294967296))
 }
 
 @(test)

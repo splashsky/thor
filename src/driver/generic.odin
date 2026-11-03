@@ -4927,19 +4927,15 @@ check_size_of_call :: proc(state: ^Check_State, node: syntax.Node, id: syntax.No
 	if goal == 0 {
 		return Check_Value{spelling = call_text, poisoned = true, ok = true, query_builtin = name}
 	}
-	prims, prims_ok := check_cast_prims(state.description)
-	if !prims_ok {
-		return {ok = false}
-	}
 	measured: u64
 	if name == "align_of" {
-		_, align, extent_error := semantic.type_extent(state.artifact, goal, prims, state.description)
+		_, align, extent_error := semantic.type_extent(state.artifact, goal, state.description)
 		if extent_error != .None {
 			return {ok = false}
 		}
 		measured = align
 	} else {
-		size, _, extent_error := semantic.type_extent(state.artifact, goal, prims, state.description)
+		size, _, extent_error := semantic.type_extent(state.artifact, goal, state.description)
 		if extent_error != .None {
 			return {ok = false}
 		}
@@ -5586,11 +5582,7 @@ check_offset_lookup :: proc(state: ^Check_State, type: semantic.Type_ID, field: 
 		if pointed_error != .None || pointed == 0 {
 			return 0, false, false
 		}
-		prims, prims_ok := check_cast_prims(state.description)
-		if !prims_ok {
-			return 0, false, false
-		}
-		location, location_error := semantic.struct_field_location(state.artifact, pointed, field, prims, state.description)
+		location, location_error := semantic.struct_field_location(state.artifact, pointed, field, state.description)
 		if location_error != .None {
 			return 0, false, false
 		}
@@ -5611,11 +5603,7 @@ check_offset_lookup :: proc(state: ^Check_State, type: semantic.Type_ID, field: 
 		}
 		return 0, false, true
 	}
-	prims, prims_ok := check_cast_prims(state.description)
-	if !prims_ok {
-		return 0, false, false
-	}
-	location, location_error := semantic.struct_field_location(state.artifact, probe, field, prims, state.description)
+	location, location_error := semantic.struct_field_location(state.artifact, probe, field, state.description)
 	if location_error != .None {
 		return 0, false, false
 	}

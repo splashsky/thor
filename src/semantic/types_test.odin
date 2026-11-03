@@ -123,7 +123,7 @@ integer_widths_resolve_against_target :: proc(t: ^testing.T) {
 	if pointer_sized == 0 || fixed == 0 || float == 0 {
 		return
 	}
-	description := target.Description{pointer_bits = 64}
+	description := target.windows_amd64()
 	pointer_info, _ := type_info(artifact, pointer_sized)
 	width, width_error := integer_width(pointer_info, description)
 	testing.expect_value(t, width_error, Error.None)
@@ -281,7 +281,7 @@ matrices_compare_by_shape_and_render_structurally :: proc(t: ^testing.T) {
 	testing.expect(t, !cross, "matrices never equal their element type")
 	_, dangling := artifact_matrix(artifact, 99, 2, 2)
 	testing.expect_value(t, dangling, Error.Invalid_Type)
-	description := target.Description{pointer_bits = 64}
+	description := target.windows_amd64()
 	rendered, rendered_ok := render_member_type(artifact, first, description, context.allocator)
 	testing.expect(t, rendered_ok, "matrix member rendering must succeed")
 	testing.expect_value(t, rendered, "matrix[2, 2]f32")

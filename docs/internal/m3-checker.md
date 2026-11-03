@@ -56,9 +56,9 @@ recursion works, while invalid declaration and inline-type cycles are diagnosed.
 Procedure identity includes its signature and relevant convention and flags.
 The full vocabulary also includes dynamic and enumerated arrays, tuples,
 bit fields, SIMD, SOA, matrices, and polymorphic types. Layout and alignment
-queries consume explicit target data; `target.Description` currently does not
-provide a complete layout policy, so those queries cannot infer it from the
-host or silently guess it.
+queries consume the driver-supplied `target.Description` and its basic layout
+table. Composite layout belongs to semantic checking; queries cannot infer
+target policy from the host or silently guess it.
 
 An operand distinguishes invalid, type, builtin, constant, value, variable,
 procedure group, and other reference addressing modes as required by checking.

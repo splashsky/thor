@@ -14,7 +14,7 @@ declare_case :: struct {
 
 @(private="package")
 declare_description :: proc() -> target.Description {
-	return target.Description{pointer_bits = 64, byte_order = .Little}
+	return target.windows_amd64()
 }
 
 @(private="package")

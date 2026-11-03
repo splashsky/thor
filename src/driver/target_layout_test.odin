@@ -1,6 +1,7 @@
 package driver
 
 import "../target"
+import "../semantic"
 import "core:testing"
 
 @(test)
@@ -50,14 +51,16 @@ basic_layout_reads_the_supplied_data :: proc(t: ^testing.T) {
 driver_consumes_validated_target_layout :: proc(t: ^testing.T) {
 	description, valid := check_description_for_config(Build_Config{"windows", "amd64"})
 	if !testing.expect(t, valid) {return}
-	prims, prims_ok := check_cast_prims(description)
-	if !testing.expect(t, prims_ok) {return}
-	testing.expect_value(t, prims.int_128, check_semantic_extent(target.basic_layout(description, .I128)))
-	testing.expect_value(t, prims.float_16, check_semantic_extent(target.basic_layout(description, .F16)))
-	testing.expect_value(t, prims.pointer_sized, check_semantic_extent(target.basic_layout(description, .Rawptr)))
-	description.layout.basic.float_16.align = 1
-	_, valid = check_cast_prims(description)
-	testing.expect(t, !valid)
+	artifact, artifact_error := semantic.create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, semantic.Error.None) {return}
+	defer semantic.destroy_artifact(&artifact)
+	wide, wide_error := semantic.artifact_integer(artifact, true, 128)
+	if !testing.expect_value(t, wide_error, semantic.Error.None) {return}
+	size, alignment, layout_error := semantic.type_extent(artifact, wide, description)
+	testing.expect_value(t, layout_error, semantic.Error.None)
+	extent := target.basic_layout(description, .I128)
+	testing.expect_value(t, size, u64(extent.size))
+	testing.expect_value(t, alignment, u64(extent.align))
 }
 
 @(test)

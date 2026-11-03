@@ -5,7 +5,6 @@ import "core:mem"
 import "../source"
 import "../syntax"
 import "../semantic"
-import "../target"
 
 // Checks one `base[index]` expression: evaluates the base and the
 // index in order, then answers through the semantic index checker,
@@ -741,30 +740,6 @@ check_composite_expr :: proc(state: ^Check_State, node: syntax.Node, id: syntax.
 	return {operand = semantic.Operand{type = type_value.operand.type}, spelling = text, ok = true}
 }
 
-@(private="package", require_results)
-check_semantic_extent :: proc(extent: target.Extent) -> semantic.Extent {
-	return {u64(extent.size), u64(extent.align)}
-}
-
-@(private="package", require_results)
-check_cast_prims :: proc(description: target.Description) -> (semantic.Primitive_Extents, bool) {
-	if !target.valid_description(description) {
-		return {}, false
-	}
-	return semantic.Primitive_Extents{
-		boolean       = check_semantic_extent(target.basic_layout(description, .Bool)),
-		int_8         = check_semantic_extent(target.basic_layout(description, .I8)),
-		int_16        = check_semantic_extent(target.basic_layout(description, .I16)),
-		int_32        = check_semantic_extent(target.basic_layout(description, .I32)),
-		int_64        = check_semantic_extent(target.basic_layout(description, .I64)),
-		int_128       = check_semantic_extent(target.basic_layout(description, .I128)),
-		pointer_sized = check_semantic_extent(target.basic_layout(description, .Rawptr)),
-		float_16      = check_semantic_extent(target.basic_layout(description, .F16)),
-		float_32      = check_semantic_extent(target.basic_layout(description, .F32)),
-		float_64      = check_semantic_extent(target.basic_layout(description, .F64)),
-	}, true
-}
-
 // Checks one `cast(T)v` or `transmute(T)v` expression: the goal
 // resolves as a type expression (undeclared names report through
 // the use checker and poison), the operand evaluates, and the
@@ -841,11 +816,7 @@ check_cast_expr :: proc(state: ^Check_State, node: syntax.Node, id: syntax.Node_
 		return {ok = false}
 	}
 	if kind_text == "transmute" {
-		prims, prims_ok := check_cast_prims(state.description)
-		if !prims_ok {
-			return {ok = false}
-		}
-		made, made_found, made_error := semantic.check_transmute(state.artifact, goal, value.operand, operand_spelling, prims, target.span, state.description, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
+		made, made_found, made_error := semantic.check_transmute(state.artifact, goal, value.operand, operand_spelling, target.span, state.description, scratch, state.wire_messages[:], state.wire_labels[:], state.wire_text[:])
 		if !check_reported(state, made_found, made_error) {
 			return {ok = false}
 		}

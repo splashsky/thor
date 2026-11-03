@@ -14,24 +14,8 @@ aggregate_case :: struct {
 }
 
 @(private="package")
-host64_extents :: proc() -> Primitive_Extents {
-	return Primitive_Extents{
-		boolean       = {1, 1},
-		int_8         = {1, 1},
-		int_16        = {2, 2},
-		int_32        = {4, 4},
-		int_64        = {8, 8},
-		int_128       = {16, 16},
-		pointer_sized = {8, 8},
-		float_16      = {2, 2},
-		float_32      = {4, 4},
-		float_64      = {8, 8},
-	}
-}
-
-@(private="package")
 test_description :: proc() -> target.Description {
-	return target.Description{pointer_bits = 64, byte_order = .Little}
+	return target.windows_amd64()
 }
 
 @(private="package")
@@ -189,26 +173,25 @@ bit_sets_measure_widths_and_backing :: proc(t: ^testing.T) {
 		return
 	}
 	description := test_description()
-	prims := host64_extents()
 	narrow, narrow_error := artifact_bit_set(artifact, mixed, 0, 0, 0, false, description, scratch)
 	testing.expect_value(t, narrow_error, Error.None)
 	info, _ := type_info(artifact, narrow)
 	testing.expect_value(t, info.count, u64(7))
-	size, align, _ := type_extent(artifact, narrow, prims, description)
+	size, align, _ := type_extent(artifact, narrow, description)
 	testing.expect_value(t, size, u64(1))
 	testing.expect_value(t, align, u64(1))
 	low, _ := artifact_constant_integer(artifact, 0, "0")
 	high, _ := artifact_constant_integer(artifact, 0, "63")
 	word, word_error := artifact_bit_set(artifact, 0, 0, low, high, false, description, scratch)
 	testing.expect_value(t, word_error, Error.None)
-	wide_size, wide_align, _ := type_extent(artifact, word, prims, description)
+	wide_size, wide_align, _ := type_extent(artifact, word, description)
 	testing.expect_value(t, wide_size, u64(8))
 	testing.expect_value(t, wide_align, u64(8))
 	big_low, _ := artifact_constant_integer(artifact, 0, "0")
 	big_high, _ := artifact_constant_integer(artifact, 0, "100")
 	big, big_error := artifact_bit_set(artifact, 0, 0, big_low, big_high, false, description, scratch)
 	testing.expect_value(t, big_error, Error.None)
-	huge_size, huge_align, _ := type_extent(artifact, big, prims, description)
+	huge_size, huge_align, _ := type_extent(artifact, big, description)
 	testing.expect_value(t, huge_size, u64(16))
 	testing.expect_value(t, huge_align, u64(16))
 	same, _ := types_equal(artifact, narrow, narrow)
@@ -493,34 +476,33 @@ struct_field_location_follows_using :: proc(t: ^testing.T) {
 	ptr_using_error := artifact_using(artifact, plain_fields, inner_fields, ptr_carrier, {})
 	testing.expect_value(t, ptr_using_error, Error.None)
 	description := test_description()
-	prims := host64_extents()
 	// Direct members answer their layout offset; promoted fields
 	// add the carrier offset, and distinct bindings unwrap
 	// transparently. Pointer carriers embed instead of
 	// offsetting, and unknown names stay missing.
-	plain, plain_error := struct_field_location(artifact, inner, "b", prims, description)
+	plain, plain_error := struct_field_location(artifact, inner, "b", description)
 	testing.expect_value(t, plain_error, Error.None)
 	testing.expect_value(t, plain.found, true)
 	testing.expect_value(t, plain.embedded, false)
 	testing.expect_value(t, plain.offset, u64(4))
-	promoted, promoted_error := struct_field_location(artifact, outer, "b", prims, description)
+	promoted, promoted_error := struct_field_location(artifact, outer, "b", description)
 	testing.expect_value(t, promoted_error, Error.None)
 	testing.expect_value(t, promoted.found, true)
 	testing.expect_value(t, promoted.embedded, false)
 	testing.expect_value(t, promoted.offset, u64(4))
-	held, held_error := struct_field_location(artifact, outer, "i", prims, description)
+	held, held_error := struct_field_location(artifact, outer, "i", description)
 	testing.expect_value(t, held_error, Error.None)
 	testing.expect_value(t, held.found, true)
 	testing.expect_value(t, held.offset, u64(0))
-	wrapped, wrapped_error := struct_field_location(artifact, distinct_inner, "b", prims, description)
+	wrapped, wrapped_error := struct_field_location(artifact, distinct_inner, "b", description)
 	testing.expect_value(t, wrapped_error, Error.None)
 	testing.expect_value(t, wrapped.found, true)
 	testing.expect_value(t, wrapped.offset, u64(4))
-	through, through_error := struct_field_location(artifact, plain_outer, "b", prims, description)
+	through, through_error := struct_field_location(artifact, plain_outer, "b", description)
 	testing.expect_value(t, through_error, Error.None)
 	testing.expect_value(t, through.found, true)
 	testing.expect_value(t, through.embedded, true)
-	missing, missing_error := struct_field_location(artifact, outer, "zzz", prims, description)
+	missing, missing_error := struct_field_location(artifact, outer, "zzz", description)
 	testing.expect_value(t, missing_error, Error.None)
 	testing.expect_value(t, missing.found, false)
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
@@ -537,22 +519,21 @@ struct_layout_matches_reference_probes :: proc(t: ^testing.T) {
 		return
 	}
 	description := test_description()
-	prims := host64_extents()
-	size, align, extent_error := type_extent(artifact, node, prims, description)
+	size, align, extent_error := type_extent(artifact, node, description)
 	testing.expect_value(t, extent_error, Error.None)
 	testing.expect_value(t, size, u64(12))
 	testing.expect_value(t, align, u64(4))
-	offset_a, _ := field_offset(artifact, node, a, prims, description)
+	offset_a, _ := field_offset(artifact, node, a, description)
 	testing.expect_value(t, offset_a, u64(0))
-	offset_b, _ := field_offset(artifact, node, b, prims, description)
+	offset_b, _ := field_offset(artifact, node, b, description)
 	testing.expect_value(t, offset_b, u64(4))
-	offset_c, _ := field_offset(artifact, node, c, prims, description)
+	offset_c, _ := field_offset(artifact, node, c, description)
 	testing.expect_value(t, offset_c, u64(8))
 	packed, _, _, _, _ := aggregate_struct_fixture(artifact, byte_type, word_type, byte_type)
 	diagnostics: aggregate_case
 	_, policy_error := attach_aggregate_policy(artifact, packed, Aggregate_Tags{packed = true}, {}, diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
 	testing.expect_value(t, policy_error, Error.None)
-	packed_size, packed_align, _ := type_extent(artifact, packed, prims, description)
+	packed_size, packed_align, _ := type_extent(artifact, packed, description)
 	testing.expect_value(t, packed_size, u64(6))
 	testing.expect_value(t, packed_align, u64(1))
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
@@ -574,12 +555,11 @@ union_layout_matches_reference_probes :: proc(t: ^testing.T) {
 	_, variant_error := check_union_variants(artifact, tagged, variants[:], diagnostics.messages[:], diagnostics.labels[:], diagnostics.text[:])
 	testing.expect_value(t, variant_error, Error.None)
 	description := test_description()
-	prims := host64_extents()
-	size, align, extent_error := type_extent(artifact, tagged, prims, description)
+	size, align, extent_error := type_extent(artifact, tagged, description)
 	testing.expect_value(t, extent_error, Error.None)
 	testing.expect_value(t, size, u64(16))
 	testing.expect_value(t, align, u64(8))
-	tag_at, tag_width_bytes, tag_error := union_tag(artifact, tagged, prims, description)
+	tag_at, tag_width_bytes, tag_error := union_tag(artifact, tagged, description)
 	testing.expect_value(t, tag_error, Error.None)
 	testing.expect_value(t, tag_at, u64(8))
 	testing.expect_value(t, tag_width_bytes, u64(1))
@@ -596,12 +576,44 @@ matrix_extents_multiply_rows_columns_element :: proc(t: ^testing.T) {
 		return
 	}
 	description := test_description()
-	prims := host64_extents()
-	size, align, extent_error := type_extent(artifact, made, prims, description)
+	size, align, extent_error := type_extent(artifact, made, description)
 	testing.expect_value(t, extent_error, Error.None)
 	testing.expect_value(t, size, u64(24))
 	testing.expect_value(t, align, u64(4))
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
+}
+
+@(test)
+layout_uses_injected_basic_type_extents :: proc(t: ^testing.T) {
+	artifact, _ := create_artifact(context.allocator)
+	defer destroy_artifact(&artifact)
+	integer, _ := artifact_integer(artifact, true, 0)
+	word, _ := artifact_uintptr(artifact)
+	fixed, _ := artifact_integer(artifact, true, 32)
+	description := target.windows_amd64()
+	description.layout.int_size = 4
+	description.layout.basic.machine_int = {4, 4}
+	description.layout.basic.integer_32 = {4, 2}
+	int_info, _ := type_info(artifact, integer)
+	word_info, _ := type_info(artifact, word)
+	int_width, int_error := integer_width(int_info, description)
+	word_width, word_error := integer_width(word_info, description)
+	testing.expect_value(t, int_error, Error.None)
+	testing.expect_value(t, word_error, Error.None)
+	testing.expect_value(t, int_width, u16(32))
+	testing.expect_value(t, word_width, u16(64))
+	size, alignment, error := type_extent(artifact, integer, description)
+	testing.expect_value(t, error, Error.None)
+	testing.expect_value(t, size, u64(4))
+	testing.expect_value(t, alignment, u64(4))
+	size, alignment, error = type_extent(artifact, word, description)
+	testing.expect_value(t, error, Error.None)
+	testing.expect_value(t, size, u64(8))
+	testing.expect_value(t, alignment, u64(8))
+	size, alignment, error = type_extent(artifact, fixed, description)
+	testing.expect_value(t, error, Error.None)
+	testing.expect_value(t, size, u64(4))
+	testing.expect_value(t, alignment, u64(2))
 }
 
 @(test)
@@ -613,27 +625,20 @@ layout_consumes_explicit_tables :: proc(t: ^testing.T) {
 	if untyped == 0 || pointer == 0 {
 		return
 	}
-	narrow := Primitive_Extents{
-		boolean       = {1, 1},
-		int_8         = {1, 1},
-		int_16        = {2, 2},
-		int_32        = {4, 4},
-		int_64        = {8, 8},
-		int_128       = {16, 16},
-		pointer_sized = {4, 4},
-		float_16      = {2, 2},
-		float_32      = {4, 4},
-		float_64      = {8, 8},
-	}
-	small := target.Description{pointer_bits = 32, byte_order = .Little}
-	size, align, extent_error := type_extent(artifact, untyped, narrow, small)
+	small := target.windows_amd64()
+	small.pointer_bits = 32
+	small.layout.pointer_size = 4
+	small.layout.int_size = 4
+	small.layout.basic.pointer = {4, 4}
+	small.layout.basic.machine_int = {4, 4}
+	size, align, extent_error := type_extent(artifact, untyped, small)
 	testing.expect_value(t, extent_error, Error.None)
 	testing.expect_value(t, size, u64(4))
 	testing.expect_value(t, align, u64(4))
-	pointer_size, _, _ := type_extent(artifact, pointer, narrow, small)
+	pointer_size, _, _ := type_extent(artifact, pointer, small)
 	testing.expect_value(t, pointer_size, u64(4))
-	empty := Primitive_Extents{}
-	_, _, missing_error := type_extent(artifact, untyped, empty, small)
+	small.layout.basic.machine_int = {}
+	_, _, missing_error := type_extent(artifact, untyped, small)
 	testing.expect_value(t, missing_error, Error.Invalid_Kind)
 	testing.expect_value(t, publish_artifact(artifact), Error.None)
 }

@@ -793,7 +793,7 @@ const_whole_text :: proc(text: string, out: []u8, scratch: mem.Allocator) -> (st
 }
 
 // Constrains a canonical value to a signed or unsigned width, resolving
-// pointer-sized requests against the target description. Anything outside
+// machine and pointer widths against the target description. Anything outside
 // the range fails as overflow — the reference never wraps or saturates —
 // and fractional values fail as truncation, which the checker reports
 // with the rendered value. Whole rationals constrain like integers.
@@ -825,13 +825,8 @@ const_to_integer :: proc(text: string, signed: bool, bits: u16, description: tar
 const_fit_u64 :: proc(value: ^big.Int, signed: bool, bits: u16, description: target.Description, scratch: mem.Allocator) -> (u64, Error) {
 	// Big frees through context.allocator, so it must match scratch.
 	context.allocator = scratch
-	width := bits
-	if width == 0 || width == UINTPTR_BITS {
-		if description.pointer_bits == 0 {
-			return 0, .Invalid_Kind
-		}
-		width = description.pointer_bits
-	}
+	width, width_error := integer_width(Type_Info{kind = .Integer, bits = bits}, description)
+	if width_error != .None {return 0, width_error}
 	limit, limit_error := width_limit(signed, width, scratch)
 	if limit_error != .None {
 		return 0, limit_error

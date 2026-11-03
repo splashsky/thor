@@ -21,14 +21,14 @@ raw_pointer_has_owned_identity_and_target_extent :: proc(t: ^testing.T) {
 	pointer_equal, pointer_equal_error := types_equal(artifact, raw, pointer)
 	testing.expect_value(t, pointer_equal_error, Error.None)
 	testing.expect(t, !pointer_equal)
-	prims := host64_extents()
-	prims.pointer_sized = {4, 4}
-	size, align, extent_error := type_extent(artifact, raw, prims, target.Description{pointer_bits = 32, byte_order = .Little})
+	small := target.windows_amd64()
+	small.pointer_bits = 32
+	small.layout.basic.pointer = {4, 4}
+	size, align, extent_error := type_extent(artifact, raw, small)
 	testing.expect_value(t, extent_error, Error.None)
 	testing.expect_value(t, size, u64(4))
 	testing.expect_value(t, align, u64(4))
-	prims.pointer_sized = {8, 8}
-	size64, align64, extent64_error := type_extent(artifact, raw, prims, test_description())
+	size64, align64, extent64_error := type_extent(artifact, raw, test_description())
 	testing.expect_value(t, extent64_error, Error.None)
 	testing.expect_value(t, size64, u64(8))
 	testing.expect_value(t, align64, u64(8))

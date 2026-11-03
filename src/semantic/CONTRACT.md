@@ -185,8 +185,9 @@ Types build structural identity over fresh IDs with no interning.
 `type_identity` resolves transparent aliases to canonical IDs while
 `types_equal` compares canonical structure, so identical composites match
 and distinct bindings never do. Ordinary operands must already exist;
-reserved named types can refer forward as described above. Pointer-sized integers resolve
-against an explicit target description, never the host; the nominal
+reserved named types can refer forward as described above. Machine-sized
+integers use the supplied target's `int_size`; pointer-sized integers use its
+`pointer_bits`, never the host. The nominal
 `uintptr` spelling stores the reserved `UINTPTR_BITS` width so
 structural identity keeps it distinct from `uint`, with widths,
 layouts, casts, and conversions treating it as an unsigned
@@ -437,7 +438,14 @@ Type assertions check `v.(T)` and `v.?` under `SEM036`: unions
 answer matching variants (inferred assertions need exactly one)
 and `any` answers every asserted type, while constants, nil,
 types, and other bases report their own shapes. Extents compute on demand from
-explicit primitive extents and the target description, never the host;
+the supplied `target.Description`, never the host. Sizes, alignments, and
+field offsets are `u64` byte counts; basic extents come from its layout table
+and composite layout remains in semantic analysis. The driver validates the
+target before checking. Queries borrow the artifact and description for the
+call, retain nothing, and report missing extents or overflow as `Error`;
+`type_extent`, `field_offset`, and `union_tag` allocate nothing. Results are
+deterministic and cancellation is between calls. `check_transmute` takes the
+same description instead of a separate primitive table;
 slices, maps, and procedures have lowering-owned representations and
 fail layout here. `struct_field_location` resolves one named field to
 its cumulative byte offset following `using` promotion, flagging
