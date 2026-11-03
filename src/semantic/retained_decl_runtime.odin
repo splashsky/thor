@@ -3,6 +3,7 @@ package semantic
 @(private="package")
 Retained_Runtime_Entity :: enum {
 	Invalid,
+	Context,
 	Type_Info,
 	Type_Info_Enum_Value,
 	Type_Info_String_Encoding_Kind,
@@ -59,6 +60,7 @@ Retained_Runtime_Entity :: enum {
 @(private="package")
 RETAINED_RUNTIME_NAMES :: [Retained_Runtime_Entity]string{
 	.Invalid = "",
+	.Context = "Context",
 	.Type_Info = "Type_Info",
 	.Type_Info_Enum_Value = "Type_Info_Enum_Value",
 	.Type_Info_String_Encoding_Kind = "Type_Info_String_Encoding_Kind",

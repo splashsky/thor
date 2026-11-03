@@ -487,7 +487,8 @@ by the driver for the loaded base runtime, or zero when that identity is not
 available. It must remain consistent throughout nested checks and belong to the
 same artifact. Package-private `retained_runtime_entity` maps a
 `Retained_Runtime_Entity` identity to the matching direct declaration in that
-scope, never an import, ancestor or same-named package. Missing scope or
+scope, including the runtime `Context` type, never an import, ancestor or
+same-named package. Missing scope or
 declaration returns `Unresolved`; duplicates and inappropriate kinds fail
 closed. `retained_runtime_type` returns a resolved type-name symbol's existing
 type; unresolved declaration types return `Unresolved`, not a guessed type.
