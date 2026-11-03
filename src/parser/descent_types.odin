@@ -106,7 +106,7 @@ descent_type_constructor :: proc(state: ^Descent) -> int {
 	}
 	bracket := state.position
 	descent_expect(state, .Open_Bracket, "[")
-	state.expression_level += 1
+	if kind != .Kw_Matrix && kind != .Kw_Bit_Set {state.expression_level += 1}
 	first, last := 0, 0
 	node_kind := syntax.Kind.Array_Type
 	if kind == .Kw_Map {node_kind = .Map_Type}
@@ -128,10 +128,11 @@ descent_type_constructor :: proc(state: ^Descent) -> int {
 		marker := descent_node(state, .Operator, state.position, state.position + 1)
 		descent_append(state, &first, &last, marker)
 		descent_advance(state)
-	} else if state.tokens[state.position].kind != .Close_Bracket && state.tokens[state.position].kind != .EOF {
+	} else if kind == .Kw_Matrix || kind == .Kw_Bit_Set ||
+	          state.tokens[state.position].kind != .Close_Bracket && state.tokens[state.position].kind != .EOF {
 		range := state.allow_range
 		state.allow_range = kind == .Kw_Bit_Set
-		value := descent_expression(state, 1)
+		value := descent_expression(state, 1, kind == .Kw_Matrix || kind == .Kw_Bit_Set)
 		state.allow_range = range
 		descent_append(state, &first, &last, value)
 	}
@@ -160,7 +161,7 @@ descent_type_constructor :: proc(state: ^Descent) -> int {
 		value := descent_expression(state, 1, true)
 		descent_append(state, &first, &last, value)
 	}
-	state.expression_level -= 1
+	if kind != .Kw_Matrix && kind != .Kw_Bit_Set {state.expression_level -= 1}
 	descent_expect(state, .Close_Bracket, "]")
 	parameters := descent_list(state, .Type_Parameters, bracket, state.position, first)
 	element := 0
