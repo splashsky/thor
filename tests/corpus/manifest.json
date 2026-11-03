@@ -48,6 +48,14 @@
       "diagnostic_contains": "Illegal UTF-8 encoding"
     },
     {
+      "id": "m3decl_intrinsics",
+      "category": "checker_constants",
+      "path": "cases/m3decl_intrinsics",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1"]
+    },
+    {
       "id": "m3_retained_array_counts",
       "category": "type_acceptance",
       "path": "cases/m3_retained_array_counts",

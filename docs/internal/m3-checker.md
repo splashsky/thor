@@ -184,9 +184,11 @@ the use site. `Builtin_Kind` maps these procedure entities to stable IDs;
 `expand_values` and `expand_to_tuple` identify the same builtin.
 Target OS, architecture and byte-order strings come from the validated
 description; the no-entry-point boolean comes from checker options.
-Other build metadata constants and intrinsic-package entities require their
-own explicit inputs and bindings. The current coverage inventory is syntactic,
-so initialization alone does not reduce its uncovered counts.
+Other build metadata constants require their own explicit inputs.
+`retained_initialize_intrinsics` installs selected intrinsic-package builtin
+entities and `retained_intrinsics_operand` resolves their stable IDs by symbol.
+The current coverage inventory is syntactic, so initialization alone does not
+reduce its uncovered counts.
 
 The separate `retained_check_missing_entry` operation checks the direct initial
 package scope after collection and honors the no-entry-point option; finding a

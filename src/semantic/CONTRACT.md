@@ -277,6 +277,21 @@ for an installed universe symbol. Non-universe symbols return `Unresolved`;
 invalid handles fail. It allocates and retains nothing and does not attach
 source provenance. Scope lookup, not the entity spelling, decides shadowing.
 
+`retained_initialize_intrinsics` installs the `mem_copy`,
+`mem_copy_non_overlapping`, `mem_zero`, `trap`, `byte_swap`, `unaligned_load`,
+`unaligned_store`, `simd_add`, and `has_target_feature` builtin entities in an
+empty package scope whose parent is the initialized universe. Their distinct,
+stable IDs are in `Builtin_Kind`. The checker owns the bindings and the
+artifact owns the symbols. Invalid scopes, a populated scope, and repeated
+initialization fail. A failure during installation may leave a recorded prefix;
+the caller must discard the checker and artifact rather than retry. They must
+outlive the resulting handles. Calls are deterministic, perform no I/O, and
+allow cancellation between calls.
+Package-private `retained_intrinsics_operand` accepts an intrinsic symbol and
+returns its builtin operand without provenance; an unregistered symbol returns
+`Unresolved`. It allocates and retains nothing. Selectors must look up direct
+package members rather than fall back to enclosing scopes.
+
 `retained_check_missing_entry` performs only the missing-entry check for an
 executable non-test command. The caller supplies the fully collected initial
 package scope and the first token span of its first selected file; inactive

@@ -77,6 +77,15 @@ Builtin_Kind :: enum u32 {
 	SOA_Unzip,
 	Unreachable,
 	Raw_Data,
+	Intrinsic_Mem_Copy,
+	Intrinsic_Mem_Copy_Non_Overlapping,
+	Intrinsic_Mem_Zero,
+	Intrinsic_Trap,
+	Intrinsic_Byte_Swap,
+	Intrinsic_Unaligned_Load,
+	Intrinsic_Unaligned_Store,
+	Intrinsic_SIMD_Add,
+	Intrinsic_Has_Target_Feature,
 }
 
 Retained_Operand :: struct {
