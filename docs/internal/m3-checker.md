@@ -391,6 +391,8 @@ assignments and non-pointer diagnostics; tuple arguments fail closed.
 `mem_copy`, `mem_copy_non_overlapping` and `mem_zero` cover represented
 pointers and integer byte counts, including basic-domain and negative-count
 diagnostics; tuple operands and unrepresented conversions fail closed.
+`trap` accepts no arguments and returns no value; its runtime effect remains
+the responsibility of graph composition.
 `overflow_add`, `overflow_sub` and `overflow_mul` produce typed result/boolean
 tuples for matching native-endian integers and report represented basic-domain
 and mismatch errors; other conversions and tuple inputs remain uncovered.

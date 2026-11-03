@@ -1,6 +1,23 @@
 {
   "cases": [
     {
+      "id": "m3builtin_intrinsic_trap",
+      "category": "type_acceptance",
+      "path": "cases/m3builtin_intrinsic_trap",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3builtin_intrinsic_trap_arity",
+      "category": "type_rejection",
+      "path": "cases/m3builtin_intrinsic_trap_arity",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Too many arguments for 'intrinsics.trap', expected 0, got 1"
+    },
+    {
       "id": "m3builtin_intrinsic_memory_zero",
       "category": "type_acceptance",
       "path": "cases/m3builtin_intrinsic_memory_zero",

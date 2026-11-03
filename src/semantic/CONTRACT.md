@@ -1187,6 +1187,9 @@ multi- and raw pointers and integer byte counts produce no value. Represented
 non-pointer, non-integer and negative-count diagnostics are reported at the
 operand; unrepresented conversions, large constant counts and tuple operands
 fail closed.
+The retained `trap` intrinsic accepts no arguments and returns no value.
+Its call remains an observable trap; checking the call is not permission to
+remove it, and graph composition must account for its effect.
 The retained `overflow_add`, `overflow_sub` and `overflow_mul` intrinsics
 check the first operand before checking both operands in order, and convert
 untyped values toward a typed counterpart. Matching native-endian integer

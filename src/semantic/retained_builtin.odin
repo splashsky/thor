@@ -35,6 +35,7 @@ RETAINED_BUILTINS :: [?]Retained_Builtin_Entry{
 	{Builtin_ID(Builtin_Kind.Intrinsic_Mem_Copy), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Intrinsic_Mem_Copy_Non_Overlapping), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Intrinsic_Mem_Zero), retained_builtin_query},
+	{Builtin_ID(Builtin_Kind.Intrinsic_Trap), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Intrinsic_Byte_Swap), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Intrinsic_SIMD_Add), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Intrinsic_Unaligned_Load), retained_builtin_query},

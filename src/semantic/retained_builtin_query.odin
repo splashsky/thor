@@ -79,6 +79,10 @@ retained_builtin_query :: proc(input: Retained_Check_Input, id: Builtin_ID, repo
 		if sibling_error != .None {return {}, .Invalid_Value}
 		arg = next_arg
 	}
+	if id == Builtin_ID(Builtin_Kind.Intrinsic_Trap) {
+		if count != 0 {return retained_builtin_query_arity(input, id, report, node, callee, list, count, 0)}
+		return Retained_Operand{mode = .No_Value, provenance = {input.node, node.span}}, .None
+	}
 	if id == Builtin_ID(Builtin_Kind.Min) || id == Builtin_ID(Builtin_Kind.Max) {
 		if count == 0 {return retained_builtin_query_arity(input, id, report, node, callee, list, count)}
 		return retained_builtin_ordered(input, id, report, node, first, count)
