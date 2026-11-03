@@ -2,19 +2,24 @@ package semantic
 
 import "../source"
 import "../syntax"
+import "../target"
 
 @(private="package", require_results)
-retained_struct_type :: proc(artifact: Artifact, members: Scope_ID) -> (Type_ID, Error) {
+retained_struct_type :: proc(artifact: Artifact, members: Scope_ID, packed := false, raw_union := false) -> (Type_ID, Error) {
 	id, error := artifact_struct(artifact, members)
 	if error != .None {return 0, error}
 	data := (^Artifact_Data)(artifact)
 	data.types[int(id) - 1].retained_struct = true
+	data.types[int(id) - 1].retained_struct_packed = packed
+	data.types[int(id) - 1].retained_struct_raw_union = raw_union
 	return id, .None
 }
 
 @(private="package", require_results)
 retained_struct_members_equal :: proc "contextless" (data: ^Artifact_Data, a_id, b_id: Type_ID, a, b: Type_Info, shape: bool) -> bool {
-	if !a.retained_struct || !b.retained_struct {return false}
+	if !a.retained_struct || !b.retained_struct ||
+	   a.retained_struct_packed != b.retained_struct_packed ||
+	   a.retained_struct_raw_union != b.retained_struct_raw_union {return false}
 	_, a_policy := find_policy(data, a_id)
 	_, b_policy := find_policy(data, b_id)
 	if a_policy || b_policy {return false}
@@ -38,6 +43,47 @@ retained_struct_members_equal :: proc "contextless" (data: ^Artifact_Data, a_id,
 		ai += 1
 		bi += 1
 	}
+}
+
+@(private="package", require_results)
+retained_struct_raw_extent :: proc "contextless" (data: ^Artifact_Data, info: Type_Info, description: target.Description, depth: int) -> (u64, u64, Error) {
+	size, alignment := u64(0), u64(1)
+	for symbol in data.symbols {
+		if symbol.scope != info.members || symbol.kind != .Variable {continue}
+		field_size, field_align, error := extent_rec(data, symbol.type, description, depth)
+		if error != .None {return 0, 0, error}
+		if field_size > size {size = field_size}
+		if !info.retained_struct_packed && field_align > alignment {alignment = field_align}
+	}
+	rounded, error := align_up(size, alignment)
+	if error != .None {return 0, 0, error}
+	return rounded, alignment, .None
+}
+
+@(private="package", require_results)
+retained_struct_tags :: proc(input: Retained_Check_Input, tags: syntax.Node_ID, report: ^Uncovered_Report) -> (packed, raw_union: bool, error: Error) {
+	tag, tag_error := syntax.first_child(input.tree, tags)
+	if tag_error != .None {return false, false, .Invalid_Value}
+	for tag != 0 {
+		spelling, has_argument, name_error := retained_aggregate_tag_name(input, tag)
+		if name_error != .None {return false, false, name_error}
+		uncovered := input
+		uncovered.node = tag
+		if has_argument {return false, false, retained_uncovered_node(uncovered, report)}
+		switch spelling {
+		case "packed":
+			if packed {return false, false, retained_uncovered_node(uncovered, report)}
+			packed = true
+		case "raw_union":
+			if raw_union {return false, false, retained_uncovered_node(uncovered, report)}
+			raw_union = true
+		case:
+			return false, false, retained_uncovered_node(uncovered, report)
+		}
+		tag, tag_error = syntax.next_sibling(input.tree, tag)
+		if tag_error != .None {return false, false, .Invalid_Value}
+	}
+	return packed, raw_union, .None
 }
 
 @(private="package", require_results)

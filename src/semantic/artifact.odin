@@ -67,6 +67,8 @@ Type_Info :: struct {
 	poly_len: u32,
 	basic: Retained_Basic,
 	retained_struct: bool,
+	retained_struct_packed: bool,
+	retained_struct_raw_union: bool,
 	retained_union: bool,
 	retained_union_nil: Nil_Policy,
 	retained_proc: bool,

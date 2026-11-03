@@ -372,9 +372,12 @@ recorded prefix. These calls borrow their inputs, are deterministic, and
 permit cancellation between calls. Publication rejects retained basic types
 before an older consumer can interpret them.
 
-The retained type resolver constructs plain anonymous structs with ordered
-named fields. Separate retained structs compare structurally by field name and
-type; named wrappers retain nominal identity. Tagged, prefixed, unnamed and
+The retained type resolver constructs anonymous structs with ordered named
+fields and optional `#packed` and `#raw_union` tags, including their
+combination. Separate retained structs compare structurally by these flags and
+field names and types; named wrappers retain nominal identity. Target-explicit
+size, alignment and field-offset queries account for packing and overlapping
+raw-union fields. Other aggregate tags and tagged, prefixed, unnamed or
 duplicate fields remain uncovered. Field names and symbols are artifact-owned.
 Legacy publication rejects retained structs before older consumers interpret
 their identity.

@@ -1405,8 +1405,11 @@ field_offset :: proc "contextless" (artifact: Artifact, struct_type: Type_ID, sy
 	if member.scope != info.members {
 		return 0, .Invalid_Symbol
 	}
-	policy, _ := find_policy(data, struct_type)
-	if info.kind == .Union || policy.layout == .Raw_Union {
+	policy, attached := find_policy(data, struct_type)
+	if attached && info.retained_struct && (info.retained_struct_packed || info.retained_struct_raw_union) {
+		return 0, .Invalid_Kind
+	}
+	if info.kind == .Union {
 		if member.kind != .Variable || member_name(data, member) != "" {
 			return 0, .Invalid_Symbol
 		}
@@ -1414,6 +1417,10 @@ field_offset :: proc "contextless" (artifact: Artifact, struct_type: Type_ID, sy
 	}
 	if info.kind != .Struct {
 		return 0, .Invalid_Kind
+	}
+	if policy.layout == .Raw_Union || info.retained_struct && info.retained_struct_raw_union {
+		if member.kind != .Variable {return 0, .Invalid_Symbol}
+		return 0, .None
 	}
 	offset: u64
 	for candidate, i in data.symbols {
@@ -1424,7 +1431,7 @@ field_offset :: proc "contextless" (artifact: Artifact, struct_type: Type_ID, sy
 		if field_error != .None {
 			return 0, field_error
 		}
-		effective := clamp_align(field_align, policy, false)
+		effective := clamp_align(field_align, policy, policy.layout == .Packed || info.retained_struct_packed)
 		at, align_error := align_up(offset, effective)
 		if align_error != .None {
 			return 0, align_error
@@ -1660,7 +1667,18 @@ extent_rec :: proc "contextless" (data: ^Artifact_Data, id: Type_ID, description
 		if depth >= MAX_LAYOUT_DEPTH {
 			return 0, 0, .Invalid_Type
 		}
+		if _, attached := find_policy(data, id); info.retained_struct && !attached {
+			if info.retained_struct_raw_union {
+				return retained_struct_raw_extent(data, info, description, depth + 1)
+			}
+			policy := Aggregate_Policy{}
+			if info.retained_struct_packed {policy.layout = .Packed}
+			return struct_extent(data, info, policy, description, depth + 1)
+		}
 		policy, _ := find_policy(data, id)
+		if info.retained_struct && (info.retained_struct_packed || info.retained_struct_raw_union) {
+			return 0, 0, .Invalid_Kind
+		}
 		if policy.layout == .Raw_Union {
 			payload_size, payload_align, payload_error := union_payload(data, info, description, depth + 1)
 			if payload_error != .None {

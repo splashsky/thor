@@ -74,6 +74,9 @@ recursion works, while invalid declaration and inline-type cycles are diagnosed.
 Declaration RHS shape classification is separate from general type resolution:
 explicit `distinct` and direct struct, union, enum, procedure and bit-field
 definitions are nominal; other forms are alias candidates.
+Retained structs model `#packed` and `#raw_union` independently, including
+their combined layout and field offsets; other field and layout tags remain
+separate work.
 Procedure identity includes its signature and relevant convention and flags.
 The full vocabulary also includes dynamic and enumerated arrays, tuples,
 bit fields, SIMD, SOA, matrices, and polymorphic types. Layout and alignment
@@ -171,7 +174,8 @@ classified by spelling. Counts of zero therefore do not imply builtin coverage.
 The package-private `retained_resolve_type(input, report)` entry resolves a
 type-expression node using the input's file scope and returns a `Type_ID`.
 It currently resolves already-bound type names through pointer, multi-pointer,
-slice, dynamic array, map, plain named-field struct, union nil policies,
+slice, dynamic array, map, named-field struct with packing/raw-union tags,
+union nil policies,
 ordinary procedure signature, anonymous enum,
 enum-element bit set, type-region and
 parenthesized wrappers. Fixed arrays use the retained expression checker for
