@@ -480,6 +480,13 @@ by themselves convert the literal. If creating its type fails, a decoded value
 may remain owned by the checker until destruction. Undefined literals report
 an uncovered construct through expression dispatch.
 
+Package selectors with an identifier import base and `.` look up only direct
+members of the imported package. Exported, registered constants use declaration
+resolution, resolved type entities retain their type, and intrinsic entities
+retain their builtin ID. Successful operands use the whole selector as
+provenance. Missing or private members and other selector forms return an
+uncovered event rather than an incomplete source finding.
+
 For unary `+`, `-`, `!`, and `~` over supported basic operands, expression
 dispatch checks the child first and folds constants through the exact engine.
 Results keep the outer node as provenance; nonconstant results have value mode
