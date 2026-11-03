@@ -470,12 +470,16 @@ descent_attributes :: proc(state: ^Descent, file_scope, in_procedure: bool) -> i
 		case .Assignment_Statement: label = "assign statement"
 		}
 		span := state.tokens[node.start].span
+		if kind == .Expression_Statement && node.first != 0 {
+			expression := state.nodes[node.first - 1].first
+			if expression != 0 {span = descent_expression_span(state, expression)}
+		}
 		if kind == .Assignment_Statement {
 			child := node.first
 			for child != 0 && state.nodes[child - 1].kind != .Operator {child = state.nodes[child - 1].next}
 			if child != 0 {span = state.tokens[state.nodes[child - 1].start].span}
 		}
-		if (kind == .Expression_Statement || kind == .Block_Statement || kind == .Assignment_Statement ||
+		if (kind == .Block_Statement || kind == .Assignment_Statement ||
 		    kind == .When_Statement || kind == .If_Statement || kind == .For_Statement || kind == .Range_For_Statement ||
 		    kind == .Switch_Statement || kind == .Type_Switch_Statement || kind == .Return_Statement) && node.end > node.start {
 			span.end = state.tokens[node.end - 1].span.end

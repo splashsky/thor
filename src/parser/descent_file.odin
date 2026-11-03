@@ -454,16 +454,13 @@ descent_file_declaration_check :: proc(state: ^Descent, child: int) {
 				if callee != 0 && state.nodes[callee - 1].kind == .Basic_Directive {return}
 			}
 		}
-		start := state.tokens[node.start].span
-		if state.tokens[node.start].kind == .Hash && node.start + 1 < len(state.tokens) {
-			start = state.tokens[node.start + 1].span
-		}
-		end := start.start
-		if state.tokens[node.start].kind != .Hash && node.end > node.start {
-			end = state.tokens[node.end - 1].span.end
+		span := state.tokens[node.start].span
+		if list != 0 {
+			expression := state.nodes[list - 1].first
+			if expression != 0 {span = descent_expression_span(state, expression)}
 		}
 		parts := [?]string{"Syntax Error: Only declarations are allowed at file scope, got expression statement"}
-		descent_message(state, {start.file, start.start, end}, parts[:])
+		descent_message(state, span, parts[:])
 	} else if node.kind == .When_Statement || node.kind == .Block_Statement || node.kind == .Do_Body {
 		for nested := node.first; nested != 0; nested = state.nodes[nested - 1].next {
 			descent_file_declaration_check(state, nested)

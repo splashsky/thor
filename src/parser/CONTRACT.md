@@ -106,6 +106,8 @@ must remain immutable; cancellation is between calls.
 The output includes a file root covering all tokens, including EOF, and retains
 declarations, statements, expressions, types, attributes, and all written
 conditional branches. Recovery nodes remain distinguishable from clean input.
+Expression-statement placement and attribute findings use the expression's
+reference span, including the recovered range of an invalid call-policy operand.
 The caller may copy the output into `syntax.create_tree`; neither the root nor
 `complete` authorizes semantic success without checking `has_errors`. This entry
 is the whole-file grammar producer in package and file modes. The regional

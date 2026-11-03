@@ -66,7 +66,8 @@ For `PAR148`, the displayed column is one less than the tokenizer position,
 while the excerpt caret remains anchored to the unchanged byte offset; the
 independent EOF display convention also applies.
 Reference JSON reports tokenizer byte offsets and source display columns
-independently, including the character following a malformed bit pattern.
+independently, including the character following a malformed bit pattern. For
+multiline spans its end column is at least the starting display column.
 Promoted alignment findings render their source excerpts and suggestions as
 errors; unpromoted warnings retain their excerpt-free presentation.
 Deprecated-import warnings are likewise excerpt-free until promoted to errors.

@@ -98,7 +98,11 @@ write_reference_json_finding :: proc(writer: ^Writer, record: Reference_Record) 
 	write_number(writer, start.column)
 	write_text(writer, ",\n\t\t\t\t\"end_column\": ")
 	end_column := start.column
-	if end.line == start.line {end_column += message.primary.end - message.primary.start}
+	if end.line == start.line {
+		end_column += message.primary.end - message.primary.start
+	} else {
+		end_column = max(end_column, end.column)
+	}
 	write_number(writer, end_column)
 	write_text(writer, "\n\t\t\t},\n\t\t\t\"msgs\": [\n\t\t\t\t")
 	if json_primary_lines(writer, message.message) {
