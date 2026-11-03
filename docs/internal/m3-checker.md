@@ -224,6 +224,7 @@ initializers covered by the retained expression-spelling routine. The failed
 result is cached separately from successful constants. Other typed forms,
 nonconstant results, conversion failures, and cycles report uncovered until
 their diagnostic rules are checked.
+
 ## Statement checkpoint
 
 Empty statements and blocks containing only empty, nested-block, expression, or
@@ -275,6 +276,11 @@ in block and if counts do not mean those constructs check successfully. The fmt 
 required disabling the test tracking allocator after its first run returned
 `Allocation_Failed`; the complete runs and the runtime runs are retained under
 `build\m3stmt\`.
+
+After integration onto `d9777a3b`, the statement-kind counts above remained
+unchanged. Total uncovered dispatch events changed from 28452 to 26251 for
+runtime and from 158686 to 149753 for fmt as expression and declaration
+checking was integrated.
 
 Body-level `when` needs declaration precollection before normal statement
 checking. The reference reports `Non-boolean condition in 'when' statement`
