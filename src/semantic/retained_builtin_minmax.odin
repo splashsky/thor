@@ -4,9 +4,11 @@ import "../diagnostic"
 import "../syntax"
 
 @(private="package")
-retained_builtin_minmax :: proc(input: Retained_Check_Input, id: Builtin_ID, report: ^Uncovered_Report, node: syntax.Node, first: syntax.Node_ID, count: int) -> (Retained_Operand, Error) {
+retained_builtin_ordered :: proc(input: Retained_Check_Input, id: Builtin_ID, report: ^Uncovered_Report, node: syntax.Node, first: syntax.Node_ID, count: int) -> (Retained_Operand, Error) {
 	data := (^Retained_Checker_Data)(input.checker)
 	name := "min" if id == Builtin_ID(Builtin_Kind.Min) else "max"
+	is_clamp := id == Builtin_ID(Builtin_Kind.Clamp)
+	if is_clamp {name = "clamp"}
 	operands := make([]Retained_Operand, count, input.scratch)
 	if operands == nil {return {}, .Allocation_Failed}
 	defer delete(operands, input.scratch)
@@ -22,7 +24,7 @@ retained_builtin_minmax :: proc(input: Retained_Check_Input, id: Builtin_ID, rep
 		error: Error
 		if retained_is_expression(arg_node.kind) {
 			operand, error = check_retained_expression(nested, report)
-		} else if i == 0 && arg_node.kind != .Named_Argument && arg_node.kind != .Spread_Argument {
+		} else if !is_clamp && i == 0 && arg_node.kind != .Named_Argument && arg_node.kind != .Spread_Argument {
 			type: Type_ID
 			type, error = retained_resolve_type(nested, report)
 			operand = {mode = .Type, type = type, provenance = {arg, arg_node.span}}
@@ -36,6 +38,7 @@ retained_builtin_minmax :: proc(input: Retained_Check_Input, id: Builtin_ID, rep
 			return operand, .None
 		}
 		if i == 0 && operand.mode == .Type {
+			if is_clamp {return {}, retained_uncovered_builtin(input, id, report)}
 			return retained_builtin_type_limit(input, id, report, node, operand.type, count)
 		}
 		#partial switch operand.mode {
@@ -52,7 +55,9 @@ retained_builtin_minmax :: proc(input: Retained_Check_Input, id: Builtin_ID, rep
 			domain := retained_basic_spelling(original)
 			if domain == "" {return {}, retained_uncovered_builtin(input, id, report)}
 			buffer: [192]u8
-			at := copy(buffer[:], "Expected an ordered numeric type to '")
+			head := "Expected an ordered numeric type to '"
+			if is_clamp {head = "Expected an ordered numeric or string type to '"}
+			at := copy(buffer[:], head)
 			at += copy(buffer[at:], name)
 			at += copy(buffer[at:], "', got '")
 			if len(domain) > len(buffer) - at - 1 {return {}, retained_uncovered_builtin(input, id, report)}
@@ -85,6 +90,29 @@ retained_builtin_minmax :: proc(input: Retained_Check_Input, id: Builtin_ID, rep
 	if all_constant {
 		result := operands[0]
 		if result.exact == 0 || u64(result.exact) > u64(len(data.values)) {return {}, .Invalid_Constant}
+		if is_clamp {
+			for operand in operands[1:] {
+				if operand.exact == 0 || u64(operand.exact) > u64(len(data.values)) {return {}, .Invalid_Constant}
+			}
+			low, low_error := exact_compare(.Less, data.values[int(result.exact) - 1].value, data.values[int(operands[1].exact) - 1].value, input.scratch)
+			if low_error == .Invalid_Value || low_error == .Invalid_Kind {
+				return {}, retained_uncovered_builtin(input, id, report)
+			}
+			if low_error != .None {return {}, low_error}
+			if low {
+				result = operands[1]
+			} else {
+				high, high_error := exact_compare(.Greater, data.values[int(result.exact) - 1].value, data.values[int(operands[2].exact) - 1].value, input.scratch)
+				if high_error == .Invalid_Value || high_error == .Invalid_Kind {
+					return {}, retained_uncovered_builtin(input, id, report)
+				}
+				if high_error != .None {return {}, high_error}
+				if high {result = operands[2]}
+			}
+			result.symbol, result.builtin = 0, 0
+			result.provenance = {input.node, node.span}
+			return result, .None
+		}
 		op := Exact_Comparison.Less
 		if id == Builtin_ID(Builtin_Kind.Max) {op = .Greater}
 		for operand in operands[1:] {

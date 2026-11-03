@@ -5,7 +5,7 @@ import "../syntax"
 import "../target"
 
 @(private="package")
-retained_builtin_query_arity :: proc(input: Retained_Check_Input, id: Builtin_ID, report: ^Uncovered_Report, node: syntax.Node, callee: syntax.Node_ID, list: syntax.Node, count: int) -> (Retained_Operand, Error) {
+retained_builtin_query_arity :: proc(input: Retained_Check_Input, id: Builtin_ID, report: ^Uncovered_Report, node: syntax.Node, callee: syntax.Node_ID, list: syntax.Node, count: int, want: int = 1) -> (Retained_Operand, Error) {
 	if input.diagnostics == nil {return {}, retained_uncovered_builtin(input, id, report)}
 	callee_node, callee_error := syntax.node(input.tree, callee)
 	if callee_error != .None || callee_node.span.end < callee_node.span.start ||
@@ -28,7 +28,12 @@ retained_builtin_query_arity :: proc(input: Retained_Check_Input, id: Builtin_ID
 	labels: [1]diagnostic.Label
 	point := close.span
 	point.end = point.start
-	_, error := check_type_query_arity(name, count, point, messages[:], labels[:], text)
+	error: Error
+	if want == 1 {
+		_, error = check_type_query_arity(name, count, point, messages[:], labels[:], text)
+	} else {
+		_, error = check_math_builtin_arity(name, want, count, point, messages[:], labels[:], text)
+	}
 	if error != .None {return {}, error}
 	if error = retained_record_diagnostic(input.diagnostics, messages[0]); error != .None {return {}, error}
 	return Retained_Operand{mode = .Invalid, provenance = {input.node, node.span}}, .None
@@ -60,7 +65,11 @@ retained_builtin_query :: proc(input: Retained_Check_Input, id: Builtin_ID, repo
 	}
 	if id == Builtin_ID(Builtin_Kind.Min) || id == Builtin_ID(Builtin_Kind.Max) {
 		if count == 0 {return retained_builtin_query_arity(input, id, report, node, callee, list, count)}
-		return retained_builtin_minmax(input, id, report, node, first, count)
+		return retained_builtin_ordered(input, id, report, node, first, count)
+	}
+	if id == Builtin_ID(Builtin_Kind.Clamp) {
+		if count != 3 {return retained_builtin_query_arity(input, id, report, node, callee, list, count, 3)}
+		return retained_builtin_ordered(input, id, report, node, first, count)
 	}
 	if count != 1 {return retained_builtin_query_arity(input, id, report, node, callee, list, count)}
 	arg_node, arg_error := syntax.node(input.tree, first)

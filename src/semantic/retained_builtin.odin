@@ -24,6 +24,7 @@ RETAINED_BUILTINS :: [?]Retained_Builtin_Entry{
 	{Builtin_ID(Builtin_Kind.Min), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Max), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Abs), retained_builtin_query},
+	{Builtin_ID(Builtin_Kind.Clamp), retained_builtin_query},
 }
 
 @(require_results)

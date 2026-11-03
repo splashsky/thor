@@ -1,6 +1,32 @@
 {
   "cases": [
     {
+      "id": "m3builtin_clamp",
+      "category": "type_acceptance",
+      "path": "cases/m3builtin_clamp",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3builtin_clamp_arity",
+      "category": "type_rejection",
+      "path": "cases/m3builtin_clamp_arity",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Too few arguments for 'C', expected 3, got 2"
+    },
+    {
+      "id": "m3builtin_clamp_invalid",
+      "category": "type_rejection",
+      "path": "cases/m3builtin_clamp_invalid",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Expected an ordered numeric or string type to 'clamp', got 'untyped bool'"
+    },
+    {
       "id": "m3builtin_minmax_mixed",
       "category": "type_acceptance",
       "path": "cases/m3builtin_minmax_mixed",

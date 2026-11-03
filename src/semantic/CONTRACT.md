@@ -718,6 +718,12 @@ diagnostics. Single type arguments yield typed limits for represented integer,
 floating, and complete nonempty enum types, using the injected target for
 machine-sized types. Extra arguments after those type operands report an error.
 Mixed typed domains, conversion errors and other unrepresented domains fail closed.
+The retained `clamp` handler requires three arguments and reports arity using
+the written callee. It checks ordered values in source order. Constant results
+choose the lower bound when the value is below it, otherwise the upper bound
+when above it, otherwise the original value, preserving the selected type and
+exact handle. Runtime numeric conversion follows the same covered rules as
+`min` and `max`; unrepresented domains and conversion errors fail closed.
 The retained `abs` handler preserves the type of represented basic integer and
 floating values and folds constants through the exact-value engine. Typed
 constant results are checked for representability; failures whose diagnostic

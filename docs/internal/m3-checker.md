@@ -284,6 +284,8 @@ domain. Type-limit queries,
 including represented integer, floating and complete enum types, preserve the
 queried type and use the selected target. Mixed typed domains, conversion
 diagnostics and runtime strings remain uncovered.
+`clamp` reuses covered ordered-value checking, with its own fixed arity and
+constant selection order, including reversed bounds.
 `abs` covers represented basic integer and floating values and rejects basic
 nonnumeric values. Overflow diagnostics and complex/quaternion magnitude
 handling remain uncovered.
