@@ -1,6 +1,23 @@
 {
   "cases": [
     {
+      "id": "m3_retained_variadic_identity",
+      "category": "type_acceptance",
+      "path": "cases/m3_retained_variadic_identity",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3_retained_variadic_c_convention",
+      "category": "type_rejection",
+      "path": "cases/m3_retained_variadic_c_convention",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Calling convention does not support #c_vararg"
+    },
+    {
       "id": "m3expr_expand_alias_when",
       "category": "checker_expressions",
       "path": "cases/m3expr_expand_alias_when",

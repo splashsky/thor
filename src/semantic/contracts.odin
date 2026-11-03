@@ -14,6 +14,12 @@ Tuple_Element :: struct {
 	name: string,
 }
 
+Procedure_Variadic :: struct {
+	variadic: bool,
+	c_vararg: bool,
+	index: int,
+}
+
 Expression :: struct {
 	type: Type_ID,
 	span: source.Span,

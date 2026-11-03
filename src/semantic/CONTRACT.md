@@ -591,10 +591,14 @@ The retained procedure type constructors record ordered parameter and result
 symbols in distinct, exclusive block scopes. `retained_proc_add` copies each
 name, rejects duplicate nonblank names across both scopes, and records the
 provided type and span; unnamed and blank entries may repeat.
-`retained_proc_type` completes a non-variadic signature with no optional or
-diverging flags and an already selected default, Odin, contextless, C or cdecl
-convention. It normalizes the Odin default and the C/cdecl aliases. Identity
-compares calling convention and ordered parameter and result types, not names,
+`retained_proc_type` completes a signature with no optional or diverging flags
+and an already selected default, Odin, contextless, C or cdecl convention. It
+normalizes the Odin default and the C/cdecl aliases. It accepts a final
+variadic parameter represented as a slice; the optional zero-based variadic
+index is `-1` for non-variadic signatures. `#c_vararg` requires a variadic
+parameter and a non-Odin, non-contextless convention. Identity compares the
+variadic and C-vararg flags, calling convention and ordered parameter and result
+types, not names,
 without the legacy 32-entry limit; retained shape matching also has no such
 limit. Calls borrow inputs for the call, allocate from the artifact allocator,
 fail without recording the attempted item, are deterministic, and permit
@@ -605,9 +609,12 @@ including multiple names and shorthand single results. Earlier parameter names
 are in scope for subsequent parameter and result type expressions. The bare
 procedure spelling selects the ordinary Odin default; callers checking a
 foreign-block declaration with a different default must supply that context
-separately rather than use this resolution as its complete signature. Defaults,
-variadic and polymorphic parameters, procedure flags, and other convention
-spellings remain uncovered.
+separately rather than use this resolution as its complete signature. Default parameters, non-final variadics, polymorphic parameters, procedure
+flags, and other convention spellings remain uncovered. `procedure_variadic`
+returns copied `Procedure_Variadic` information for a retained procedure or
+transparent/named wrapper: its zero-based index is `-1` when non-variadic.
+Call consumers must distinguish variadic and C-vararg signatures from fixed
+signatures; this query allocates and retains nothing.
 
 The package-private retained enum constructors use an initially empty,
 exclusive block scope and an explicitly supplied target description.

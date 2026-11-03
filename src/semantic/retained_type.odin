@@ -15,6 +15,10 @@ Retained_Type_Frame :: struct {
 	in_results: bool,
 	enclosing_scope: Scope_ID,
 	convention: string,
+	part_variadic: bool,
+	part_c_vararg: bool,
+	variadic_index: int,
+	c_vararg: bool,
 	nil_policy: Nil_Policy,
 	packed: bool,
 	raw_union: bool,
@@ -151,6 +155,23 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 					return 0, retained_uncovered_node(uncovered, report)
 				}
 			case .Procedure_Type:
+				if frame.part_variadic {
+					next, next_error := syntax.next_sibling(input.tree, frame.value)
+					if next_error != .None {return 0, .Invalid_Value}
+					if frame.in_results || frame.variadic_index >= 0 || next != 0 {
+						uncovered := input
+						uncovered.node = frame.value
+						return 0, retained_uncovered_node(uncovered, report)
+					}
+					artifact := (^Artifact_Data)(data.artifact)
+					frame.variadic_index = 0
+					for symbol in artifact.symbols {
+						if symbol.scope == frame.members {frame.variadic_index += 1}
+					}
+					frame.c_vararg = frame.part_c_vararg
+					result, error = artifact_slice(data.artifact, result)
+					if error != .None {return 0, error}
+				}
 				part_error := retained_proc_part_add(input, frame.members, frame.results, frame.value, frame.in_results, result, report)
 				if part_error != .None {return 0, part_error}
 				next, next_error := syntax.next_sibling(input.tree, frame.value)
@@ -162,14 +183,21 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 					input.scope = frame.results
 				}
 				if next != 0 {
-					type_node, type_error := retained_proc_part_type(input, next, frame.in_results, report)
+					part, type_error := retained_proc_part_type(input, next, frame.in_results, report)
 					if type_error != .None {return 0, type_error}
 					frame.value = next
-					current = type_node
+					frame.part_variadic = part.variadic
+					frame.part_c_vararg = part.c_vararg
+					current = part.type_node
 					result = 0
 					continue
 				}
-				result, error = retained_proc_type(data.artifact, frame.members, frame.results, frame.convention)
+				result, error = retained_proc_type(data.artifact, frame.members, frame.results, frame.convention, frame.variadic_index, frame.c_vararg)
+				if error == .Invalid_Value {
+					uncovered := input
+					uncovered.node = frame.node
+					return 0, retained_uncovered_node(uncovered, report)
+				}
 				input.scope = frame.enclosing_scope
 			case .Struct_Type:
 				field_error := retained_struct_add_field(input, frame.value, frame.members, result, report)
@@ -528,13 +556,13 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 				if params_error != .None {return 0, params_error}
 				continue
 			}
-			type_node, type_error := retained_proc_part_type(input, first, in_results, report)
+			signature_part, type_error := retained_proc_part_type(input, first, in_results, report)
 			if type_error != .None {return 0, type_error}
 			if len(frames) == max(int) {return 0, .Too_Large}
 			if reserve(&frames, len(frames) + 1) != nil {return 0, .Allocation_Failed}
-			append(&frames, Retained_Type_Frame{kind = .Procedure_Type, value = first, members = params, results = results, result_list = result_list, in_results = in_results, enclosing_scope = input.scope, convention = convention})
+			append(&frames, Retained_Type_Frame{kind = .Procedure_Type, node = current, value = first, members = params, results = results, result_list = result_list, in_results = in_results, enclosing_scope = input.scope, convention = convention, part_variadic = signature_part.variadic, part_c_vararg = signature_part.c_vararg, variadic_index = -1})
 			input.scope = results if in_results else params
-			current = type_node
+			current = signature_part.type_node
 		case .Union_Type:
 			operator, operator_error := syntax.first_child(input.tree, current)
 			if operator_error != .None || operator == 0 {return 0, .Invalid_Value}

@@ -428,7 +428,9 @@ shape_equal :: proc "contextless" (data: ^Artifact_Data, a, b: Type_ID) -> bool 
 		return shape_equal(data, a_info.elem_a, b_info.elem_a) && shape_equal(data, a_info.elem_b, b_info.elem_b)
 	case .Proc:
 		if a_info.retained_proc && b_info.retained_proc {
-			return retained_proc_scope_equal(data, a_info.params, b_info.params, true) &&
+			return a_info.retained_proc_variadic == b_info.retained_proc_variadic &&
+			       a_info.retained_proc_c_vararg == b_info.retained_proc_c_vararg &&
+			       retained_proc_scope_equal(data, a_info.params, b_info.params, true) &&
 			       retained_proc_scope_equal(data, a_info.results, b_info.results, true)
 		}
 		return match_scope_shapes(data, a_info.params, b_info.params) && match_scope_shapes(data, a_info.results, b_info.results)

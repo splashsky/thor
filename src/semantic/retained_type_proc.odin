@@ -38,7 +38,7 @@ retained_proc_add :: proc(artifact: Artifact, params, results: Scope_ID, result:
 }
 
 @(private="package", require_results)
-retained_proc_type :: proc(artifact: Artifact, params, results: Scope_ID, convention: string) -> (Type_ID, Error) {
+retained_proc_type :: proc(artifact: Artifact, params, results: Scope_ID, convention: string, variadic_index := -1, c_vararg := false) -> (Type_ID, Error) {
 	data, error := artifact_writable(artifact)
 	if error != .None {return 0, error}
 	if params == 0 || results == 0 || params == results ||
@@ -59,11 +59,23 @@ retained_proc_type :: proc(artifact: Artifact, params, results: Scope_ID, conven
 			return 0, .Invalid_Scope
 		}
 	}
+	parameter_count := 0
+	variadic_type := Type_ID(0)
 	for symbol in data.symbols {
 		if symbol.scope != params && symbol.scope != results {continue}
 		if symbol.kind != .Variable || symbol.type == 0 || u64(symbol.type) > u64(len(data.types)) {
 			return 0, .Invalid_Scope
 		}
+		if symbol.scope == params {
+			if parameter_count == variadic_index {variadic_type = symbol.type}
+			parameter_count += 1
+		}
+	}
+	if variadic_index < -1 || c_vararg && variadic_index < 0 {return 0, .Invalid_Value}
+	if variadic_index >= 0 {
+		if variadic_index != parameter_count - 1 || variadic_type == 0 ||
+		   data.types[int(variadic_type) - 1].kind != .Slice {return 0, .Invalid_Value}
+		if c_vararg && (normalized == "" || normalized == "contextless") {return 0, .Invalid_Value}
 	}
 	result_type, result_error := retained_proc_results_type(data, results)
 	if result_error != .None {return 0, result_error}
@@ -71,6 +83,11 @@ retained_proc_type :: proc(artifact: Artifact, params, results: Scope_ID, conven
 	if proc_error != .None {return 0, proc_error}
 	data.types[int(id) - 1].retained_proc = true
 	data.types[int(id) - 1].elem_a = result_type
+	if variadic_index >= 0 {
+		data.types[int(id) - 1].retained_proc_variadic = true
+		data.types[int(id) - 1].retained_proc_variadic_index = u32(variadic_index)
+		data.types[int(id) - 1].retained_proc_c_vararg = c_vararg
+	}
 	return id, .None
 }
 
@@ -109,6 +126,19 @@ procedure_result_type :: proc(artifact: Artifact, type: Type_ID) -> (Type_ID, Er
 	return info.elem_a, .None
 }
 
+@(require_results)
+procedure_variadic :: proc(artifact: Artifact, type: Type_ID) -> (Procedure_Variadic, Error) {
+	data, error := artifact_data(artifact)
+	if error != .None {return {}, error}
+	base, base_error := retained_underlying_type(artifact, type)
+	if base_error != .None {return {}, base_error}
+	info := data.types[int(base) - 1]
+	if info.kind != .Proc || !info.retained_proc {return {}, .Invalid_Kind}
+	result := Procedure_Variadic{variadic = info.retained_proc_variadic, c_vararg = info.retained_proc_c_vararg, index = -1}
+	if info.retained_proc_variadic {result.index = int(info.retained_proc_variadic_index)}
+	return result, .None
+}
+
 @(private="package", require_results)
 retained_proc_scope_equal :: proc "contextless" (data: ^Artifact_Data, a, b: Scope_ID, shape: bool) -> bool {
 	ai, bi := 0, 0
@@ -133,6 +163,7 @@ retained_proc_scope_equal :: proc "contextless" (data: ^Artifact_Data, a, b: Sco
 @(private="package", require_results)
 retained_proc_equal :: proc "contextless" (data: ^Artifact_Data, a, b: Type_Info) -> bool {
 	if !a.retained_proc || !b.retained_proc {return false}
+	if a.retained_proc_variadic != b.retained_proc_variadic || a.retained_proc_c_vararg != b.retained_proc_c_vararg {return false}
 	a_conv, a_ok := conv_canonical(data, a.conv_off, a.conv_len)
 	b_conv, b_ok := conv_canonical(data, b.conv_off, b.conv_len)
 	if !a_ok || !b_ok || a_conv != b_conv {return false}

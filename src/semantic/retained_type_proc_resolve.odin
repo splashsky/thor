@@ -3,38 +3,101 @@ package semantic
 import "../source"
 import "../syntax"
 
+@(private="package")
+Retained_Proc_Part :: struct {
+	type_node: syntax.Node_ID,
+	variadic: bool,
+	c_vararg: bool,
+}
+
 @(private="package", require_results)
-retained_proc_part_type :: proc(input: Retained_Check_Input, part: syntax.Node_ID, result: bool, report: ^Uncovered_Report) -> (syntax.Node_ID, Error) {
+retained_proc_part_type :: proc(input: Retained_Check_Input, part: syntax.Node_ID, result: bool, report: ^Uncovered_Report) -> (Retained_Proc_Part, Error) {
 	node, error := syntax.node(input.tree, part)
-	if error != .None {return 0, .Invalid_Value}
+	if error != .None {return {}, .Invalid_Value}
 	uncovered := input
 	uncovered.node = part
 	if node.kind != .Parameter_Declaration {
-		if !result || node.kind == .Operator {return 0, retained_uncovered_node(uncovered, report)}
-		return part, .None
+		if !result || node.kind == .Operator {return {}, retained_uncovered_node(uncovered, report)}
+		return {type_node = part}, .None
 	}
 	first, first_error := syntax.first_child(input.tree, part)
-	if first_error != .None || first == 0 {return 0, .Invalid_Value}
+	if first_error != .None || first == 0 {return {}, .Invalid_Value}
 	first_node, first_node_error := syntax.node(input.tree, first)
-	if first_node_error != .None {return 0, .Invalid_Value}
+	if first_node_error != .None {return {}, .Invalid_Value}
+	c_vararg := false
+	if first_node.kind == .Parameter_Prefix_List {
+		prefix, prefix_error := syntax.first_child(input.tree, first)
+		if prefix_error != .None || prefix == 0 {return {}, .Invalid_Value}
+		next, next_error := syntax.next_sibling(input.tree, prefix)
+		prefix_node, prefix_node_error := syntax.node(input.tree, prefix)
+		if next_error != .None || prefix_node_error != .None {return {}, .Invalid_Value}
+		if next != 0 || prefix_node.kind != .Parameter_Prefix {return {}, retained_uncovered_node(uncovered, report)}
+		hash, hash_error := syntax.first_child(input.tree, prefix)
+		if hash_error != .None || hash == 0 {return {}, .Invalid_Value}
+		name, name_error := syntax.next_sibling(input.tree, hash)
+		if name_error != .None {return {}, .Invalid_Value}
+		if name == 0 {return {}, retained_uncovered_node(uncovered, report)}
+		hash_node, hash_node_error := syntax.node(input.tree, hash)
+		name_node, name_node_error := syntax.node(input.tree, name)
+		extra, extra_error := syntax.next_sibling(input.tree, name)
+		view, view_error := source.view(input.snapshot)
+		if hash_node_error != .None || name_node_error != .None || extra_error != .None || view_error != .None ||
+		   name_node.span.end < name_node.span.start || name_node.span.end > u64(len(view.text)) {
+			return {}, .Invalid_Value
+		}
+		if hash_node.kind != .Operator || name_node.kind != .Name || extra != 0 ||
+		   view.text[int(name_node.span.start):int(name_node.span.end)] != "c_vararg" {
+			return {}, retained_uncovered_node(uncovered, report)
+		}
+		hash_token, hash_token_error := syntax.token(input.tree, hash_node.tokens.start)
+		if hash_token_error != .None {return {}, .Invalid_Value}
+		if hash_token.kind != .Hash || u64(hash_node.tokens.end) != u64(hash_node.tokens.start) + 1 {
+			return {}, retained_uncovered_node(uncovered, report)
+		}
+		c_vararg = true
+		first, first_error = syntax.next_sibling(input.tree, first)
+		if first_error != .None || first == 0 {return {}, .Invalid_Value}
+		first_node, first_node_error = syntax.node(input.tree, first)
+		if first_node_error != .None {return {}, .Invalid_Value}
+	}
 	type_node := first
 	if first_node.kind == .Name_List {
 		colon, colon_error := syntax.next_sibling(input.tree, first)
-		if colon_error != .None || colon == 0 {return 0, .Invalid_Value}
+		if colon_error != .None || colon == 0 {return {}, .Invalid_Value}
 		colon_node, colon_node_error := syntax.node(input.tree, colon)
-		if colon_node_error != .None || colon_node.kind != .Operator {return 0, .Invalid_Value}
+		if colon_node_error != .None || colon_node.kind != .Operator {return {}, .Invalid_Value}
 		type_node, error = syntax.next_sibling(input.tree, colon)
-		if error != .None || type_node == 0 {return 0, retained_uncovered_node(uncovered, report)}
-	} else if first_node.kind == .Parameter_Prefix_List {
-		return 0, retained_uncovered_node(uncovered, report)
+		if error != .None || type_node == 0 {return {}, retained_uncovered_node(uncovered, report)}
 	}
 	next, next_error := syntax.next_sibling(input.tree, type_node)
-	if next_error != .None {return 0, .Invalid_Value}
-	if next != 0 {return 0, retained_uncovered_node(uncovered, report)}
+	if next_error != .None {return {}, .Invalid_Value}
+	if next != 0 {return {}, retained_uncovered_node(uncovered, report)}
 	type_info, type_error := syntax.node(input.tree, type_node)
-	if type_error != .None {return 0, .Invalid_Value}
-	if type_info.kind == .Variadic_Type {return 0, retained_uncovered_node(uncovered, report)}
-	return type_node, .None
+	if type_error != .None {return {}, .Invalid_Value}
+	if type_info.kind != .Variadic_Type {
+		if c_vararg {return {}, retained_uncovered_node(uncovered, report)}
+		return {type_node = type_node}, .None
+	}
+	if result {return {}, retained_uncovered_node(uncovered, report)}
+	if first_node.kind == .Name_List {
+		name, name_error := syntax.first_child(input.tree, first)
+		if name_error != .None || name == 0 {return {}, .Invalid_Value}
+		after_name, after_error := syntax.next_sibling(input.tree, name)
+		if after_error != .None {return {}, .Invalid_Value}
+		if after_name != 0 {return {}, retained_uncovered_node(uncovered, report)}
+	}
+	operator, operator_error := syntax.first_child(input.tree, type_node)
+	element, element_error := syntax.next_sibling(input.tree, operator)
+	if operator_error != .None || operator == 0 || element_error != .None || element == 0 {return {}, .Invalid_Value}
+	operator_node, operator_node_error := syntax.node(input.tree, operator)
+	extra, extra_error := syntax.next_sibling(input.tree, element)
+	if operator_node_error != .None || operator_node.kind != .Operator || extra_error != .None || extra != 0 {
+		return {}, .Invalid_Value
+	}
+	operator_token, operator_token_error := syntax.token(input.tree, operator_node.tokens.start)
+	if operator_token_error != .None || operator_token.kind != .Range ||
+	   u64(operator_node.tokens.end) != u64(operator_node.tokens.start) + 1 {return {}, .Invalid_Value}
+	return {type_node = element, variadic = true, c_vararg = c_vararg}, .None
 }
 
 @(private="package", require_results)
@@ -49,6 +112,12 @@ retained_proc_part_add :: proc(input: Retained_Check_Input, params, results: Sco
 	if first_error != .None || first == 0 {return .Invalid_Value}
 	first_node, first_node_error := syntax.node(input.tree, first)
 	if first_node_error != .None {return .Invalid_Value}
+	if first_node.kind == .Parameter_Prefix_List {
+		first, first_error = syntax.next_sibling(input.tree, first)
+		if first_error != .None || first == 0 {return .Invalid_Value}
+		first_node, first_node_error = syntax.node(input.tree, first)
+		if first_node_error != .None {return .Invalid_Value}
+	}
 	if first_node.kind != .Name_List {
 		return retained_proc_add(checker.artifact, params, results, result, "", value_type, node.span)
 	}
