@@ -29,13 +29,6 @@ descent_condition :: proc(state: ^Descent, expression: int, file_scope: bool) ->
 }
 
 @(private="package", require_results)
-descent_same_line :: proc(state: ^Descent, a, b: int) -> bool {
-	left, left_error := source.locate(state.snapshot, state.tokens[a].span.start)
-	right, right_error := source.locate(state.snapshot, state.tokens[b].span.start)
-	return left_error == .None && right_error == .None && left.line == right.line
-}
-
-@(private="package", require_results)
 descent_control_body :: proc(state: ^Descent, file_scope, in_procedure: bool, anchor: int, body_context: string) -> int {
 	if state.tokens[state.position].synthetic && state.tokens[state.position + 1].kind == .Open_Brace {descent_advance(state)}
 	if state.tokens[state.position].kind != .Kw_Do {
@@ -46,12 +39,23 @@ descent_control_body :: proc(state: ^Descent, file_scope, in_procedure: bool, an
 	descent_advance(state)
 	body_start := state.position
 	body := descent_statement(state, file_scope, in_procedure)
+	actual := body
+	for actual != 0 && (state.nodes[actual - 1].kind == .Checking_Statement || state.nodes[actual - 1].kind == .Control_Directive_Statement || state.nodes[actual - 1].kind == .Call_Policy_Statement) {
+		child := state.nodes[actual - 1].first
+		for child != 0 && state.nodes[child - 1].next != 0 {child = state.nodes[child - 1].next}
+		actual = child
+	}
 	span := state.tokens[body_start].span
-	span.end = span.start
-	if body != 0 {
-		body_node := state.nodes[body - 1]
-		if body_node.end > body_node.start {span.end = state.tokens[body_node.end - 1].span.end}
+	if actual != 0 {
+		body_node := state.nodes[actual - 1]
+		span = state.tokens[body_node.start].span
+		if body_node.kind == .Assignment_Statement {
+			child := body_node.first
+			for child != 0 && state.nodes[child - 1].kind != .Operator {child = state.nodes[child - 1].next}
+			if child != 0 {span = state.tokens[state.nodes[child - 1].start].span}
+		}
 		if body_node.kind == .Block_Statement {
+			if body_node.end > body_node.start {span.end = state.tokens[body_node.end - 1].span.end}
 			parts := [?]string{"Syntax Error: Expected a normal statement rather than a block statement"}
 			descent_message(state, span, parts[:])
 		} else if body_node.kind == .Empty_Statement {
@@ -59,7 +63,9 @@ descent_control_body :: proc(state: ^Descent, file_scope, in_procedure: bool, an
 			descent_message(state, span, parts[:])
 		}
 	}
-	if !descent_same_line(state, anchor, body_start) {
+	location, location_error := source.locate(state.snapshot, span.start)
+	anchor_location, anchor_error := source.locate(state.snapshot, state.tokens[anchor].span.start)
+	if location_error == .None && anchor_error == .None && location.line != anchor_location.line {
 		parts := [?]string{"Syntax Error: The body of a 'do' must be on the same line as ", body_context}
 		descent_message(state, span, parts[:])
 	}

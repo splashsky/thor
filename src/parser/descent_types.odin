@@ -58,7 +58,10 @@ descent_polymorphic :: proc(state: ^Descent) -> int {
 	name := 0
 	if state.tokens[state.position].kind == .Identifier {
 		name = descent_node(state, .Name, state.position, state.position + 1)
-		if descent_spelling(state, state.position) == "_" {descent_error(state, state.position, "Syntax Error: Invalid polymorphic type definition with a blank identifier")}
+		if descent_spelling(state, state.position) == "_" {
+			parts := [?]string{"Syntax Error: Invalid polymorphic type definition with a blank identifier"}
+			descent_message(state, state.tokens[state.position].span, parts[:])
+		}
 	}
 	descent_expect(state, .Identifier, "identifier")
 	slash, specialization := 0, 0
@@ -217,7 +220,13 @@ descent_parameter_name :: proc(state: ^Descent) -> int {
 	operator := descent_node(state, .Operator, start, start + 1)
 	descent_advance(state)
 	name := 0
-	if state.tokens[state.position].kind == .Identifier {name = descent_node(state, .Name, state.position, state.position + 1)}
+	if state.tokens[state.position].kind == .Identifier {
+		name = descent_node(state, .Name, state.position, state.position + 1)
+		if descent_spelling(state, state.position) == "_" {
+			parts := [?]string{"Syntax Error: Invalid polymorphic type definition with a blank identifier"}
+			descent_message(state, state.tokens[state.position].span, parts[:])
+		}
+	}
 	descent_expect(state, .Identifier, "identifier")
 	children := [?]int{operator, name}
 	return descent_node(state, .Polymorphic_Name, start, state.position, children[:])
@@ -236,11 +245,26 @@ descent_parameters :: proc(state: ^Descent, result_list: bool) -> int {
 		names, colon := 0, 0
 		if descent_parameter_names(state) {
 			name_start := state.position
-			name_first, name_last := 0, 0
+			name_first, name_last, name_style := 0, 0, 0
 			for {
 				prefixed_start := state.position
 				name_prefix := descent_parameter_prefixes(state)
+				polymorphic := state.tokens[state.position].kind == .Dollar
+				current_style := 2 if polymorphic else 1
 				name := descent_parameter_name(state)
+				if result_list && polymorphic && name != 0 {
+					parts := [?]string{"Syntax Error: Expected a non-polymorphic identifier"}
+					span := state.tokens[state.nodes[name - 1].start].span
+					descent_message(state, span, parts[:])
+				}
+				if name_style != 0 && name_style != current_style && name != 0 {
+					name_node := state.nodes[name - 1]
+					span := state.tokens[name_node.start].span
+					if name_node.end > name_node.start {span.end = state.tokens[name_node.end - 1].span.end}
+					parts := [?]string{"Syntax Error: Mixture of polymorphic and non-polymorphic identifiers"}
+					descent_message(state, span, parts[:])
+				}
+				if name_style == 0 {name_style = current_style}
 				if name_prefix != 0 {
 					children := [?]int{name_prefix, name}
 					name = descent_node(state, .Prefixed_Name, prefixed_start, state.position, children[:])

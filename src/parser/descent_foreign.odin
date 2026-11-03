@@ -134,5 +134,7 @@ descent_label :: proc(state: ^Descent, file_scope, in_procedure: bool) -> int {
 	label := descent_node(state, .Label_Declaration, start, state.position, label_children[:])
 	value := descent_statement(state, file_scope, in_procedure)
 	children := [?]int{label, value}
-	return descent_node(state, .Labeled_Statement, start, state.position, children[:])
+	result := descent_node(state, .Labeled_Statement, start, state.position, children[:])
+	descent_separator(state)
+	return result
 }

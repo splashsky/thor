@@ -375,6 +375,16 @@ descent_binary_precedence :: proc "contextless" (kind: lexer.Kind, allow_range: 
 descent_operand :: proc(state: ^Descent) -> int {
 	start := state.position
 	kind := state.tokens[start].kind
+	if kind == .Increment || kind == .Decrement {
+		operator := descent_node(state, .Operator, start, start + 1)
+		token := state.tokens[start]
+		parts := [?]string{"Syntax Error: Unary '", descent_token_text(state, start), "' operator is not supported"}
+		descent_message(state, {token.span.file, token.span.start, token.span.start}, parts[:])
+		descent_advance(state)
+		value := descent_expression(state, 8)
+		children := [?]int{operator, value}
+		return descent_node(state, .Unary_Expression, start, state.position, children[:])
+	}
 	if expression_unary(kind) {
 		operator := descent_node(state, .Operator, start, start + 1)
 		descent_advance(state)

@@ -31,7 +31,7 @@ descent_expect_after :: proc(state: ^Descent, expected: lexer.Kind, spelling, af
 descent_starts_expression :: proc "contextless" (kind: lexer.Kind) -> bool {
 	if expression_literal(kind) || expression_unary(kind) {return true}
 	#partial switch kind {
-	case .Identifier, .Kw_Context, .Kw_Typeid, .Open_Paren, .Open_Bracket, .Open_Brace, .Dot, .Pointer, .Dollar,
+	case .Identifier, .Kw_Context, .Kw_Typeid, .Open_Paren, .Open_Bracket, .Open_Brace, .Dot, .Pointer, .Dollar, .Increment, .Decrement,
 	     .Kw_Proc, .Kw_Struct, .Kw_Union, .Kw_Enum, .Kw_Bit_Set, .Kw_Bit_Field,
 	     .Kw_Map, .Kw_Matrix, .Kw_Distinct, .Kw_Cast, .Kw_Transmute, .Hash:
 		return true

@@ -1,5 +1,6 @@
 package parser
 
+import "../source"
 import "../syntax"
 
 @(private="package", require_results)
@@ -108,6 +109,85 @@ descent_unroll :: proc(state: ^Descent, start, hash, name: int, file_scope, in_p
 }
 
 @(private="package", require_results)
+descent_policy_target :: proc(state: ^Descent, value: int, spelling: string) -> (int, bool, bool) {
+	current := value
+	repeated, opposite := false, false
+	for current != 0 {
+		node := state.nodes[current - 1]
+		if node.kind == .Checking_Statement || node.kind == .Control_Directive_Statement {
+			hash := node.first
+			name := state.nodes[hash - 1].next if hash != 0 else 0
+			if name != 0 {
+				other := descent_spelling(state, state.nodes[name - 1].start)
+				if other == spelling {repeated = true}
+				if (spelling == "bounds_check" && other == "no_bounds_check") || (spelling == "no_bounds_check" && other == "bounds_check") ||
+				   (spelling == "type_assert" && other == "no_type_assert") || (spelling == "no_type_assert" && other == "type_assert") {opposite = true}
+			}
+		} else if node.kind != .Call_Policy_Statement && node.kind != .Attributed_Declaration && node.kind != .Labeled_Statement {
+			break
+		}
+		child := node.first
+		for child != 0 && state.nodes[child - 1].next != 0 {child = state.nodes[child - 1].next}
+		current = child
+	}
+	return current, repeated, opposite
+}
+
+@(private="package")
+descent_check_policy :: proc(state: ^Descent, name: int, spelling: string, value: int) {
+	target, repeated, opposite := descent_policy_target(state, value, spelling)
+	point := state.nodes[name - 1].start if name != 0 else state.position
+	if target == 0 {
+		token := state.tokens[point]
+		parts := [?]string{"Syntax Error: Invalid operand for #", spelling}
+		descent_message(state, {token.span.file, token.span.start, token.span.start}, parts[:])
+		return
+	}
+	kind := state.nodes[target - 1].kind
+	token := state.tokens[point]
+	span := source.Span{token.span.file, token.span.start, token.span.start}
+	if kind == .Empty_Statement {
+		ending := " cannot be followed by a newline" if state.tokens[state.nodes[target - 1].start].synthetic else " cannot be applied to an empty statement ';'"
+		parts := [?]string{"Syntax Error: #", spelling, ending}
+		descent_message(state, span, parts[:])
+	}
+	if repeated {
+		parts := [?]string{"Syntax Error: #", spelling, " has been applied multiple times"}
+		descent_message(state, span, parts[:])
+	}
+	if opposite {
+		message := "Syntax Error: #bounds_check and #no_bounds_check cannot be applied together"
+		if spelling == "type_assert" || spelling == "no_type_assert" {message = "Syntax Error: #type_assert and #no_type_assert cannot be applied together"}
+		parts := [?]string{message}
+		descent_message(state, span, parts[:])
+	}
+	valid := false
+	#partial switch kind {
+	case .Block_Statement, .If_Statement, .When_Statement, .For_Statement, .Range_For_Statement,
+	     .Unroll_For_Statement, .Switch_Statement, .Type_Switch_Statement, .Return_Statement,
+	     .Defer_Statement, .Assignment_Statement:
+		valid = true
+	case .Local_Declaration, .Foreign_Value_Declaration, .Value_Declaration:
+		valid = true
+		child := state.nodes[target - 1].first
+		colons := 0
+		for child != 0 {
+			n := state.nodes[child - 1]
+			if n.kind == .Operator && state.tokens[n.start].kind == .Colon {colons += 1}
+			child = n.next
+		}
+		if colons > 1 {
+			parts := [?]string{"Syntax Error: #", spelling, " may only be applied to a variable declaration, and not a constant value declaration"}
+			descent_message(state, span, parts[:])
+		}
+	}
+	if !valid {
+		parts := [?]string{"Syntax Error: #", spelling, " may only be applied to the following statements: '{}', 'if', 'when', 'for', 'switch', 'return', 'defer', assignment, variable declaration"}
+		descent_message(state, span, parts[:])
+	}
+}
+
+@(private="package", require_results)
 descent_directive_statement :: proc(state: ^Descent, file_scope, in_procedure: bool) -> int {
 	start := state.position
 	hash, name, spelling := descent_directive_prefix(state)
@@ -129,11 +209,26 @@ descent_directive_statement :: proc(state: ^Descent, file_scope, in_procedure: b
 		node_kind := syntax.Kind.Checking_Statement
 		if control_directive_kind(spelling) != .Unknown {node_kind = .Control_Directive_Statement}
 		if call_policy_kind(spelling) != .Unknown {node_kind = .Call_Policy_Statement}
-		if spelling == "partial" && value != 0 && state.nodes[value - 1].kind != .Switch_Statement && state.nodes[value - 1].kind != .Type_Switch_Statement {
-			descent_error(state, start, "Syntax Error: #partial can only be applied to a switch statement")
-		}
-		if spelling == "reverse" && value != 0 && state.nodes[value - 1].kind != .Range_For_Statement {
-			descent_error(state, start, "Syntax Error: #reverse can only be applied to a 'for in' statement")
+		if checking_kind(spelling) != .Unknown {
+			descent_check_policy(state, name, spelling, value)
+		} else if control_directive_kind(spelling) != .Unknown {
+			target, repeated, _ := descent_policy_target(state, value, spelling)
+			kind := syntax.Kind.Invalid
+			if target != 0 {kind = state.nodes[target - 1].kind}
+			if spelling == "partial" && kind == .Empty_Statement {
+				point := state.nodes[name - 1].start if name != 0 else start
+				token := state.tokens[state.nodes[target - 1].start]
+				message := "Syntax Error: #partial cannot be followed by a newline" if token.synthetic else "Syntax Error: #partial cannot be applied to an empty statement ';'"
+				descent_error(state, point, message)
+			} else if spelling == "partial" && (kind == .Switch_Statement || kind == .Type_Switch_Statement) {
+				if repeated {descent_error(state, start, "Syntax Error: #partial already applied to a switch statement")}
+			} else if spelling == "reverse" && kind == .Range_For_Statement {
+				if repeated {descent_error(state, start, "Syntax Error: #reverse already applied to a 'for in' statement")}
+			} else if spelling == "partial" {
+				descent_error(state, start, "Syntax Error: #partial can only be applied to a switch statement")
+			} else {
+				descent_error(state, start, "Syntax Error: #reverse can only be applied to a 'for in' statement")
+			}
 		}
 		children := [?]int{hash, name, value}
 		return descent_node(state, node_kind, start, state.position, children[:])

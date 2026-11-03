@@ -497,3 +497,30 @@ descent_file_retains_parameter_prefixes_and_variadics :: proc(t: ^testing.T) {
 	defer syntax.destroy_tree(&tree)
 	testing.expect_value(t, tree_error, syntax.Error.None)
 }
+
+@(test)
+descent_reports_policy_and_type_name_findings :: proc(t: ^testing.T) {
+	Example :: struct {text, message, span: string}
+	for example in ([?]Example{
+		{"package p\nf :: proc() { #bounds_check #bounds_check {} }\n", "Syntax Error: #bounds_check has been applied multiple times", ""},
+		{"package p\nf :: proc() { #partial #partial switch 1 {} }\n", "Syntax Error: #partial already applied to a switch statement", ""},
+		{"package p\nf :: proc($_: int) {}\n", "Syntax Error: Invalid polymorphic type definition with a blank identifier", "_"},
+		{"package p\nf :: proc($N, M: int) {}\n", "Syntax Error: Mixture of polymorphic and non-polymorphic identifiers", "M"},
+		{"package p\nf :: proc() { _ = ++x }\n", "Syntax Error: Unary '++' operator is not supported", ""},
+	}) {
+		fixture: Outline_Fixture
+		if make_outline(t, example.text, &fixture) {
+			messages: [8]diagnostic.Message
+			message_text: [2048]u8
+			nodes: [128]Descent_Node
+			state := Descent{snapshot = fixture.snapshot, tokens = fixture.tokens[:fixture.input.token_count], messages = messages[:], text = message_text[:], nodes = nodes[:]}
+			_ = descent_file(&state)
+			if testing.expect_value(t, state.message_count, 1) {
+				testing.expect_value(t, messages[0].message, example.message)
+				view, _ := source.view(fixture.snapshot)
+				testing.expect_value(t, view.text[int(messages[0].primary.start):int(messages[0].primary.end)], example.span)
+			}
+		}
+		source.destroy_snapshot(&fixture.snapshot)
+	}
+}
