@@ -22,6 +22,8 @@ Scope_Kind :: enum {
 	// A nested procedure body: name lookup past this boundary
 	// hides outer variables while constants keep resolving.
 	Nested,
+	Universe,
+	File,
 }
 
 Symbol_Kind :: enum {
@@ -32,6 +34,10 @@ Symbol_Kind :: enum {
 	Procedure_Group,
 	Type_Name,
 	Import_Name,
+	Library_Name,
+	Builtin,
+	Nil,
+	Label,
 }
 
 // Default value of one procedure parameter for call checking: the

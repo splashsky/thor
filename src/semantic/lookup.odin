@@ -15,10 +15,9 @@ import "core:mem"
 // `@(private)` through `using`. Collisions are never silent shadowing —
 // direct duplicates, direct-against-using, and using-against-using all
 // report — so lookup itself resolves only valid programs: direct first,
-// then edges in order, then the parent scope. Using targets must be
-// declared earlier than the scope that names them, which makes using
-// cycles impossible by construction under the artifact's ordering
-// discipline. Identical edges repeat idempotently and never collide with
+// then edges in order, then the parent scope. Using lookup is non-recursive
+// even when target scopes are recorded later.
+// Identical edges repeat idempotently and never collide with
 // themselves. Declaration dependency cycles through values need evaluation
 // and belong to checking, not to name resolution.
 
@@ -38,7 +37,7 @@ artifact_using :: proc(artifact: Artifact, scope, target: Scope_ID, symbol: Symb
 	if scope == 0 || u64(scope) > u64(len(data.scopes)) {
 		return .Invalid_Scope
 	}
-	if target == 0 || u64(target) > u64(len(data.scopes)) || u64(target) >= u64(scope) {
+	if target == 0 || u64(target) > u64(len(data.scopes)) || target == scope {
 		return .Invalid_Scope
 	}
 	if symbol != 0 && u64(symbol) > u64(len(data.symbols)) {
@@ -104,13 +103,29 @@ lookup_visible :: proc "contextless" (data: ^Artifact_Data, id: Symbol_ID) -> bo
 		return false
 	}
 	symbol := data.symbols[int(id) - 1]
+	if symbol.kind == .Label {
+		return false
+	}
 	if symbol.kind != .Variable {
 		return true
 	}
 	if u64(symbol.scope) == 0 || u64(symbol.scope) > u64(len(data.scopes)) {
 		return false
 	}
-	return data.scopes[int(symbol.scope) - 1].kind == .Package
+	return data.scopes[int(symbol.scope) - 1].kind == .Package || data.scopes[int(symbol.scope) - 1].kind == .File
+}
+
+@(require_results)
+lookup_package_member :: proc "contextless" (artifact: Artifact, scope: Scope_ID, name: string) -> (symbol: Symbol_ID, exported: bool, error: Error) {
+	data, data_error := artifact_data(artifact)
+	if data_error != .None {return 0, false, data_error}
+	if scope == 0 || u64(scope) > u64(len(data.scopes)) || data.scopes[int(scope) - 1].kind != .Package {
+		return 0, false, .Invalid_Scope
+	}
+	if is_blank(name) {return 0, false, .Unresolved}
+	symbol = scope_member(data, scope, name, false)
+	if symbol == 0 {return 0, false, .Unresolved}
+	return symbol, !data.symbols[int(symbol) - 1].private, .None
 }
 
 // Reports SEM001 direct redeclarations, SEM002 direct-against-using
@@ -273,11 +288,12 @@ name_check_state :: struct {
 
 @(private="package")
 check_scope_names :: proc(data: ^Artifact_Data, state: ^name_check_state, scope: Scope_ID) {
+	file_scope := data.scopes[int(scope) - 1].kind == .File
 	for symbol, i in data.symbols {
 		if state.exhausted {
 			return
 		}
-		if symbol.scope != scope || symbol.kind == .Import_Name {
+		if symbol.scope != scope || symbol.kind == .Import_Name && !file_scope {
 			continue
 		}
 		name := member_name(data, symbol)
@@ -286,7 +302,7 @@ check_scope_names :: proc(data: ^Artifact_Data, state: ^name_check_state, scope:
 		}
 		for j in 0..<i {
 			previous := data.symbols[j]
-			if previous.scope != scope || previous.kind == .Import_Name {
+			if previous.scope != scope || previous.kind == .Import_Name && !file_scope {
 				continue
 			}
 			if member_name(data, previous) == name {
@@ -684,7 +700,7 @@ validate_usings :: proc "contextless" (data: ^Artifact_Data) -> Error {
 		if edge.scope == 0 || u64(edge.scope) > u64(len(data.scopes)) {
 			return .Dangling_Reference
 		}
-		if edge.target == 0 || u64(edge.target) > u64(len(data.scopes)) || u64(edge.target) >= u64(edge.scope) {
+		if edge.target == 0 || u64(edge.target) > u64(len(data.scopes)) || edge.target == edge.scope {
 			return .Dangling_Reference
 		}
 		if edge.symbol != 0 && u64(edge.symbol) > u64(len(data.symbols)) {

@@ -32,7 +32,7 @@ The caller keeps scratch alive until the diagnostic is copied or discarded.
 
 Reachability and dead-code elimination are default, first-class compiler capabilities. Semantic artifacts must expose stable symbol dependencies, root reasons, conditional dependencies, and address escapes while preserving the reference's checking and compile-time evaluation rules.
 
-One checked package owns one `Artifact`: an opaque handle over
+One checking session owns one `Artifact`: an opaque handle over
 allocator-owned scope, symbol, type, constant, and checked-expression
 tables with artifact-scoped IDs where zero is invalid. Names copy into an
 artifact text pool and are referenced by offset; no parser scratch or
@@ -115,17 +115,29 @@ their checks. Provenance travels inline with each obligation, naming source
 text, instantiation sites, selection branches, import edges, or
 configuration. Sealed artifacts reject further obligations.
 
+Graph checking uses a universe scope, a package scope for each package,
+and file scopes whose parent is their package. Package-visible declarations
+are recorded in the package scope; file-private declarations, imports, and
+library names are recorded in the declaring file scope. The producer retains
+the declaring file separately for resolution. The `private` bit on a package
+member marks package-private rather than file-private visibility. Procedure
+and block scopes descend from the declaring file; a nested procedure boundary
+hides outer local variables and labels but not file/package variables.
+The entity vocabulary includes builtin and nil bindings.
+
 Name lookup walks the scope chain inside out with order-independent
 tables: direct members, then `using` edges in order, then the parent
 scope. Blank names never resolve or collide. Members arriving through an
 edge that names an import symbol are foreign and skip private members.
-Using targets must be declared earlier, so cycles are impossible by
-construction. Past a nested procedure body scope, variables bound
+Using targets may be later scopes, but must exist and differ from the
+source scope. Lookup follows only direct members of an edge target and
+does not recursively traverse its using edges. Past a nested procedure body scope, variables bound
 outside stay undeclared while constants, procedures, and package
 names keep resolving. `validate_names` reports SEM001 direct redeclarations,
 SEM002 direct-against-using collisions, and SEM003 using-against-using
-collisions with previous locations as bare labels; import aliases stay with
-assembly. The SEM001 primary collapses the later name to a point,
+collisions with previous locations as bare labels; import aliases participate
+in direct collisions for file scopes and stay with assembly for older scope
+kinds. The SEM001 primary collapses the later name to a point,
 matching the reference. When the previously recorded and current declaration
 have the same nonzero file ID, their source byte positions determine which of
 that pair is later; other files and absent file IDs retain recorded order.
@@ -143,6 +155,14 @@ establishes both the collision and its ordering. The call borrows the name and
 output buffers, copies its message and label into those buffers, allocates and
 retains nothing, reports exhaustion normally, and is deterministic; cancellation
 is between calls.
+
+`lookup_package_member` examines one package scope directly and returns a
+symbol plus whether it is exported. A package-private member is returned with
+`exported=false`; a missing or blank name returns `Unresolved`. File-private
+names are absent because they belong only to their file scopes. The call
+borrows the artifact and name for the call, allocates and retains nothing,
+rejects invalid or non-package scopes, and is deterministic. Cancellation is
+between calls.
 
 Types build structural identity over fresh IDs with no interning.
 `type_identity` resolves transparent aliases to canonical IDs while

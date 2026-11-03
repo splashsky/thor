@@ -16,8 +16,8 @@ import "core:mem"
 // shape. Allocation failure fails one append
 // closed and leaves the recorded prefix valid. Publishing seals the
 // artifact and re-checks every invariant; only published artifacts enter
-// lowering. The required build order is scopes, then types, then symbols,
-// constants, and checked expressions.
+// lowering. Scopes precede their members; types and symbols can be recorded
+// before inferred details are available.
 
 Artifact :: distinct rawptr
 
@@ -232,7 +232,7 @@ artifact_scope :: proc(artifact: Artifact, parent: Scope_ID, kind: Scope_Kind) -
 	if data_error != .None {
 		return 0, data_error
 	}
-	if kind <= .Invalid || kind > .Nested {
+	if kind <= .Invalid || kind > .File {
 		return 0, .Invalid_Kind
 	}
 	if parent != 0 && u64(parent) > u64(len(data.scopes)) {
@@ -254,7 +254,7 @@ artifact_symbol :: proc(artifact: Artifact, name: string, scope: Scope_ID, kind:
 	if data_error != .None {
 		return 0, data_error
 	}
-	if kind <= .Invalid || kind > .Import_Name {
+	if kind <= .Invalid || kind > .Label {
 		return 0, .Invalid_Kind
 	}
 	if scope == 0 || u64(scope) > u64(len(data.scopes)) {
@@ -380,7 +380,7 @@ artifact_assign_symbol_kind :: proc(artifact: Artifact, symbol: Symbol_ID, kind:
 	if symbol == 0 || u64(symbol) > u64(len(data.symbols)) {
 		return .Invalid_Symbol
 	}
-	if kind <= .Invalid || kind > .Import_Name {
+	if kind <= .Invalid || kind > .Label {
 		return .Invalid_Kind
 	}
 	if kind != .Variable {
@@ -841,7 +841,7 @@ validate_artifact :: proc "contextless" (data: ^Artifact_Data) -> Error {
 	}
 	for scope, i in data.scopes {
 		id := u64(i) + 1
-		if scope.kind <= .Invalid || scope.kind > .Nested {
+		if scope.kind <= .Invalid || scope.kind > .File {
 			return .Invalid_Kind
 		}
 		if scope.parent != 0 && (u64(scope.parent) >= id || u64(scope.parent) > u64(len(data.scopes))) {
@@ -849,7 +849,7 @@ validate_artifact :: proc "contextless" (data: ^Artifact_Data) -> Error {
 		}
 	}
 	for symbol in data.symbols {
-		if symbol.kind <= .Invalid || symbol.kind > .Import_Name {
+		if symbol.kind <= .Invalid || symbol.kind > .Label {
 			return .Invalid_Kind
 		}
 		if symbol.scope == 0 || u64(symbol.scope) > u64(len(data.scopes)) {
