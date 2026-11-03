@@ -1,6 +1,32 @@
 {
   "cases": [
     {
+      "id": "m3_retained_struct_using",
+      "category": "type_acceptance",
+      "path": "cases/m3_retained_struct_using",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3_retained_struct_using_collision",
+      "category": "type_rejection",
+      "path": "cases/m3_retained_struct_using_collision",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Redeclaration of 'x' in this scope"
+    },
+    {
+      "id": "m3_retained_struct_using_pointer_offset",
+      "category": "type_rejection",
+      "path": "cases/m3_retained_struct_using_pointer_offset",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Field 'x' is embedded via a pointer"
+    },
+    {
       "id": "m3_retained_struct_alignment",
       "category": "type_acceptance",
       "path": "cases/m3_retained_struct_alignment",

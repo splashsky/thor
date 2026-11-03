@@ -36,6 +36,13 @@ retained_struct_finish :: proc(input: Retained_Check_Input, node: syntax.Node_ID
 	artifact, artifact_error := artifact_data(data.artifact)
 	if artifact_error != .None {return 0, artifact_error}
 	if artifact.retained_layout_bound && artifact.retained_layout != input.description.layout {return 0, .Invalid_Kind}
+	names_error := retained_struct_using_names(data.artifact, members, input.scratch)
+	if names_error == .Invalid_Kind {
+		uncovered := input
+		uncovered.node = node
+		return 0, retained_uncovered_node(uncovered, report)
+	}
+	if names_error != .None {return 0, names_error}
 	id, error := retained_struct_type(data.artifact, members, packed, raw_union, alignment, input.description)
 	if error == .Invalid_Kind || error == .Invalid_Type || error == .Invalid_Value ||
 	   error == .Dangling_Reference || error == .Overflow {
@@ -73,6 +80,9 @@ retained_struct_members_equal :: proc "contextless" (data: ^Artifact_Data, a_id,
 		   member_name(data, left) != member_name(data, right) {
 			return false
 		}
+		left_using := retained_field_using_target(data, a.members, Symbol_ID(ai + 1)) != 0
+		right_using := retained_field_using_target(data, b.members, Symbol_ID(bi + 1)) != 0
+		if left_using != right_using {return false}
 		if shape {
 			if !shape_equal(data, left.type, right.type) {return false}
 		} else if !operands_equal(data, left.type, right.type) {
@@ -178,29 +188,58 @@ retained_struct_alignment :: proc(input: Retained_Check_Input, operand: Retained
 
 @(private="package", require_results)
 retained_struct_field_type :: proc(input: Retained_Check_Input, field: syntax.Node_ID, report: ^Uncovered_Report) -> (syntax.Node_ID, Error) {
+	_, type_node, _, error := retained_struct_field_parts(input, field, report)
+	return type_node, error
+}
+
+@(private="package", require_results)
+retained_struct_field_parts :: proc(input: Retained_Check_Input, field: syntax.Node_ID, report: ^Uncovered_Report) -> (syntax.Node_ID, syntax.Node_ID, bool, Error) {
 	node, error := syntax.node(input.tree, field)
-	if error != .None {return 0, .Invalid_Value}
+	if error != .None {return 0, 0, false, .Invalid_Value}
 	uncovered := input
 	uncovered.node = field
-	if node.kind != .Field_Declaration {return 0, retained_uncovered_node(uncovered, report)}
+	if node.kind != .Field_Declaration {return 0, 0, false, retained_uncovered_node(uncovered, report)}
 	names, names_error := syntax.first_child(input.tree, field)
-	if names_error != .None || names == 0 {return 0, .Invalid_Value}
+	if names_error != .None || names == 0 {return 0, 0, false, .Invalid_Value}
 	names_node, names_node_error := syntax.node(input.tree, names)
-	if names_node_error != .None {return 0, .Invalid_Value}
-	if names_node.kind != .Name_List {return 0, retained_uncovered_node(uncovered, report)}
+	if names_node_error != .None {return 0, 0, false, .Invalid_Value}
+	using_field := false
+	if names_node.kind == .Operator {
+		token, token_error := syntax.token(input.tree, names_node.tokens.start)
+		if token_error != .None || token.kind != .Kw_Using || u64(names_node.tokens.end) != u64(names_node.tokens.start) + 1 {
+			return 0, 0, false, .Invalid_Value
+		}
+		using_field = true
+		names, names_error = syntax.next_sibling(input.tree, names)
+		if names_error != .None || names == 0 {return 0, 0, false, .Invalid_Value}
+		names_node, names_node_error = syntax.node(input.tree, names)
+		if names_node_error != .None {return 0, 0, false, .Invalid_Value}
+	}
+	if names_node.kind != .Name_List {
+		if !using_field {return 0, 0, false, retained_uncovered_node(uncovered, report)}
+		extra, extra_error := syntax.next_sibling(input.tree, names)
+		if extra_error != .None {return 0, 0, false, .Invalid_Value}
+		if extra != 0 {return 0, 0, false, retained_uncovered_node(uncovered, report)}
+		return 0, names, true, .None
+	}
 	first_name, first_name_error := syntax.first_child(input.tree, names)
-	if first_name_error != .None || first_name == 0 {return 0, .Invalid_Value}
+	if first_name_error != .None || first_name == 0 {return 0, 0, false, .Invalid_Value}
+	if using_field {
+		another, another_error := syntax.next_sibling(input.tree, first_name)
+		if another_error != .None {return 0, 0, false, .Invalid_Value}
+		if another != 0 {return 0, 0, false, retained_uncovered_node(uncovered, report)}
+	}
 	colon, colon_error := syntax.next_sibling(input.tree, names)
-	if colon_error != .None || colon == 0 {return 0, .Invalid_Value}
+	if colon_error != .None || colon == 0 {return 0, 0, false, .Invalid_Value}
 	colon_node, colon_node_error := syntax.node(input.tree, colon)
 	type_node, type_error := syntax.next_sibling(input.tree, colon)
 	if colon_node_error != .None || colon_node.kind != .Operator || type_error != .None || type_node == 0 {
-		return 0, .Invalid_Value
+		return 0, 0, false, .Invalid_Value
 	}
 	extra, extra_error := syntax.next_sibling(input.tree, type_node)
-	if extra_error != .None {return 0, .Invalid_Value}
-	if extra != 0 {return 0, retained_uncovered_node(uncovered, report)}
-	return type_node, .None
+	if extra_error != .None {return 0, 0, false, .Invalid_Value}
+	if extra != 0 {return 0, 0, false, retained_uncovered_node(uncovered, report)}
+	return names, type_node, using_field, .None
 }
 
 @(private="package", require_results)
@@ -210,8 +249,21 @@ retained_struct_add_field :: proc(input: Retained_Check_Input, field: syntax.Nod
 	if artifact_error != .None {return artifact_error}
 	view, view_error := source.view(input.snapshot)
 	if view_error != .None {return .Invalid_Value}
-	names, names_error := syntax.first_child(input.tree, field)
-	if names_error != .None || names == 0 {return .Invalid_Value}
+	names, _, using_field, parts_error := retained_struct_field_parts(input, field, report)
+	if parts_error != .None {return parts_error}
+	if names == 0 {
+		field_node, field_error := syntax.node(input.tree, field)
+		if field_error != .None {return .Invalid_Value}
+		symbol, symbol_error := artifact_symbol(data.artifact, "_", members, .Variable, field_type, false, field_node.span)
+		if symbol_error != .None {return symbol_error}
+		using_error := retained_struct_add_using(data.artifact, members, symbol, field_node.span)
+		if using_error == .Invalid_Kind || using_error == .Invalid_Type {
+			uncovered := input
+			uncovered.node = field
+			return retained_uncovered_node(uncovered, report)
+		}
+		return using_error
+	}
 	name, name_error := syntax.first_child(input.tree, names)
 	if name_error != .None {return .Invalid_Value}
 	for name != 0 {
@@ -235,8 +287,17 @@ retained_struct_add_field :: proc(input: Retained_Check_Input, field: syntax.Nod
 				}
 			}
 		}
-		_, symbol_error := artifact_symbol(data.artifact, spelling, members, .Variable, field_type, false, name_node.span)
+		symbol, symbol_error := artifact_symbol(data.artifact, spelling, members, .Variable, field_type, false, name_node.span)
 		if symbol_error != .None {return symbol_error}
+		if using_field {
+			using_error := retained_struct_add_using(data.artifact, members, symbol, name_node.span)
+			if using_error == .Invalid_Kind || using_error == .Invalid_Type {
+				uncovered := input
+				uncovered.node = field
+				return retained_uncovered_node(uncovered, report)
+			}
+			if using_error != .None {return using_error}
+		}
 		name, name_error = syntax.next_sibling(input.tree, name)
 		if name_error != .None {return .Invalid_Value}
 	}

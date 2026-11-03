@@ -15,6 +15,8 @@ fork_artifact :: proc(original: Artifact, allocator: mem.Allocator) -> (Artifact
 	defer if !succeeded { destroy_artifact(&fork) }
 	copy, copy_error := artifact_data(fork)
 	if copy_error != .None { return nil, copy_error }
+	copy.retained_layout = source.retained_layout
+	copy.retained_layout_bound = source.retained_layout_bound
 	if len(source.constant_returns) > 0 {
 		items, allocation_error := make([dynamic]Constant_Return, 0, len(source.constant_returns), allocator)
 		copy.constant_returns = items

@@ -277,4 +277,28 @@ retained_struct_alignment_requires_integer_power_of_two :: proc(t: ^testing.T) {
 		testing.expect_value(t, alignment, u64(4))
 		testing.expect_value(t, report.node_total, u64(0))
 	}
+
+	@(test)
+	retained_struct_alignment_target_survives_artifact_fork :: proc(t: ^testing.T) {
+		artifact, artifact_error := create_artifact(context.allocator)
+		if !testing.expect_value(t, artifact_error, Error.None) {return}
+		defer destroy_artifact(&artifact)
+		members, _ := artifact_scope(artifact, 0, .Block)
+		field_type, _ := retained_typed_basic(artifact, .U32)
+		_, _ = artifact_symbol(artifact, "x", members, .Variable, field_type, false, {})
+		description := target.windows_amd64()
+		aligned, align_error := retained_struct_type(artifact, members, alignment = 4, description = description)
+		if !testing.expect_value(t, align_error, Error.None) {return}
+		fork, fork_error := fork_artifact(artifact, context.allocator)
+		if !testing.expect_value(t, fork_error, Error.None) {return}
+		defer destroy_artifact(&fork)
+		_, _, extent_error := type_extent(fork, aligned, description)
+		testing.expect_value(t, extent_error, Error.None)
+		alternate := description
+		alternate.layout.basic.integer_32.align = 2
+		_, _, alternate_error := type_extent(fork, aligned, alternate)
+		testing.expect_value(t, alternate_error, Error.Invalid_Kind)
+		_, mixed_error := retained_struct_type(fork, members, alignment = 2, description = alternate)
+		testing.expect_value(t, mixed_error, Error.Invalid_Kind)
+	}
 }

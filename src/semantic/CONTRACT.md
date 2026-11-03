@@ -377,7 +377,7 @@ fields and optional `#packed`, `#raw_union` and `#align` tags; packing and
 raw unions can be combined, but packing and explicit alignment cannot. An
 explicit alignment must be a positive, signed-64-bit power of two obtained
 from an integer constant. Separate retained structs compare structurally by
-their field names, types, packing and raw-union flags; explicit and natural
+their field names, types, `using` flags, packing and raw-union flags; explicit and natural
 alignment compare equal when their effective alignment is equal for the
 selected target. Named wrappers retain nominal identity. Custom alignment
 overrides the aggregate alignment without changing field placement.
@@ -387,10 +387,33 @@ identity to the supplied target layout, copied by value; subsequent explicit
 struct alignments, retained struct resolutions, and target-explicit extent and
 field-offset queries must use that same layout, or return `Invalid_Kind`. The constructor needs the fields'
 natural layout to be available, otherwise retained resolution reports the
-construct as uncovered. Other aggregate tags and tagged, prefixed, unnamed or
-duplicate fields remain uncovered. Field names and symbols are artifact-owned.
+construct as uncovered. Forking the artifact preserves its bound layout.
+Named and unnamed `using` fields promote members of structs, pointers to
+structs, and fixed arrays of at most four elements. Array promotion supplies
+the corresponding `x`/`r`, `y`/`g`, `z`/`b` and `w`/`a` element names.
+Promotion collisions, incomplete types, other promotion targets, other
+aggregate tags, field tags, prefixes, and other unnamed fields remain
+uncovered. Field names and symbols are artifact-owned.
 Legacy publication rejects retained structs before older consumers interpret
 their identity.
+
+`retained_lookup_field(artifact, type, name, description, scratch)` resolves
+one struct field or a field promoted through `using`. The type may be a struct
+or a single pointer to one, with transparent and named wrappers. It returns a
+`Retained_Field_Selection` containing the final artifact-scoped symbol and an
+outermost-to-innermost path of artifact-scoped symbols, including that final
+symbol. A step's `array_index` is -1 for a struct field; for a promoted array
+alias it is the zero-based element index, and its symbol is an artifact-owned
+synthetic variable of the element type. `offset` is a byte offset using the
+explicit target; if any step crosses a pointer, `indirect` is true and `offset`
+is zero. The caller owns `path`, allocated exactly with `scratch`, and must
+delete it with that allocator. Inputs are borrowed for the call and artifacts
+must remain alive while returned handles are used. Missing or blank names return
+`Unresolved`; unsupported kinds, cyclic promotions and incompatible bound layouts
+return `Invalid_Kind`. Invalid handles, unavailable layouts, overflow, invalid
+allocators and allocation failure return the corresponding errors; failure
+returns no owned path. Lookup is deterministic and cancellation is between
+calls. Callers must use completed structs with collision-free promotion scopes.
 
 The retained type resolver constructs anonymous unions from ordered variant
 types, rejecting duplicate identities as uncovered. Anonymous unions compare by
