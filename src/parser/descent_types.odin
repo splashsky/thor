@@ -580,10 +580,10 @@ descent_procedure :: proc(state: ^Descent) -> int {
 		hash := descent_node(state, .Operator, tag_start, tag_start + 1)
 		descent_advance(state)
 		name := 0
-		spelling := ""
+		name_position := state.position
+		spelling := descent_spelling(state, name_position)
 		if state.tokens[state.position].kind == .Identifier {
 			name = descent_node(state, .Name, state.position, state.position + 1)
-			spelling = descent_spelling(state, state.position)
 		}
 		descent_expect(state, .Identifier, "identifier")
 		children := [?]int{hash, name}
@@ -599,9 +599,9 @@ descent_procedure :: proc(state: ^Descent) -> int {
 		case "type_assert": index = 5
 		case "no_type_assert": index = 6
 		}
-		if name != 0 {
+		if name != 0 || !state.halted {
 			span := state.tokens[tag_start].span
-			span.end = state.tokens[state.nodes[name - 1].start].span.end
+			span.end = state.tokens[name_position].span.end
 			if index < 0 {
 				parts := [?]string{"Syntax Error: Unknown procedure type tag #", spelling}
 				descent_message(state, span, parts[:])
