@@ -8,13 +8,15 @@ import "../literal"
 // Exact values are package-private checker values. Numeric text borrows the
 // caller's output buffer; operands and output must not alias. Scratch storage
 // is released before return. Invalid components in imaginary values are kept
-// separately from the outer value. Comparison borrows both values for the call.
+// separately from the outer value. UTF-16 values borrow packed code units.
+// Comparison borrows both values for the call.
 
 @(private="package")
 Exact_Kind :: enum {
 	Invalid,
 	Bool,
 	String,
+	String16,
 	Integer,
 	Rational,
 	Float,
@@ -38,6 +40,7 @@ Exact_Value :: struct {
 	kind: Exact_Kind,
 	boolean: bool,
 	string_value: string,
+	string16_null: bool,
 	components: [4]Exact_Scalar,
 	opaque: u64,
 }
@@ -278,6 +281,9 @@ exact_compare :: proc(op: Exact_Comparison, left, right: Exact_Value, scratch: m
 			if len(left.string_value) > len(right.string_value) {order = 1}
 		}
 		return exact_order_compare(op, order), .None
+	}
+	if left.kind == .String16 && right.kind == .String16 {
+		return exact_string16_compare(op, left, right)
 	}
 	if left.kind == right.kind && (left.kind == .Pointer || left.kind == .Typeid || left.kind == .Procedure) {
 		if op == .Equal {return left.opaque == right.opaque, .None}

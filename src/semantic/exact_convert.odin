@@ -12,6 +12,7 @@ Exact_Type_Kind :: enum {
 	Quaternion,
 	Bool,
 	String,
+	String16,
 	Rune,
 }
 
@@ -39,6 +40,9 @@ exact_convert :: proc(value: Exact_Value, destination: Exact_Type, out: []u8, sc
 	case .String:
 		if value.kind == .String {return value, .None}
 		return {}, .Invalid_Value
+	case .String16:
+		if value.kind == .String16 {return value, .None}
+		return exact_string_to_string16(value, out)
 	case .Int, .Uint, .Rune:
 		if destination.size_bytes != 1 && destination.size_bytes != 2 &&
 		   destination.size_bytes != 4 && destination.size_bytes != 8 && destination.size_bytes != 16 {

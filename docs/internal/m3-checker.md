@@ -16,6 +16,20 @@ compares values without retaining them. `exact_bool`, `exact_string`, and
 numeric text borrows the output buffer;
 it must remain live and must not overlap inputs to operations. Scratch allocations
 are released before return. These procedures do not emit diagnostics.
+`exact_convert` with `Exact_Type{kind = .String16}` converts a `.String` to
+UTF-16 or retains an existing `.String16`. The result borrows `out`, using two
+little-endian bytes per code unit; invalid UTF-8 produces the reference's null,
+empty UTF-16 value. Empty conversions and empty concatenations retain the null
+identity, while an empty slice of a nonempty value does not. This distinction
+affects ordered comparisons but not equality. `exact_string16_len` counts code
+units, `exact_string16_index` returns one `u16`, and
+`exact_string16_index_value` writes that unit as an exact integer into caller
+output, including surrogate units. `exact_string16_slice` returns a borrowed
+code-unit range, including unpaired surrogates. Indices must
+be in range; invalid kinds or ranges return `Invalid_Value`. `exact_compare`
+orders UTF-16 values as the selected reference's little-endian byte comparison;
+`exact_binary(.Add, ...)` concatenates them into caller output. Conversion and
+concatenation return `Too_Small` when output cannot hold the resulting bytes.
 `exact_unary` and `exact_binary` fold scalar and boolean operations; their
 integer options carry the operand width in bytes, signedness, and the selected
 division-by-zero policy. A zero width denotes an untyped integer. Results may

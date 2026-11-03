@@ -111,3 +111,116 @@ exact_decoded_rune_and_string_values :: proc(t: ^testing.T) {
 	testing.expect_value(t, equal_error, Error.None)
 	testing.expect_value(t, equal, true)
 }
+
+// Reference: m3exact_string16_units and m3exact_string16_invalid_utf8.
+@(test)
+exact_string16_conversion_and_units :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	buffer: [32]u8
+	destination := Exact_Type{kind = .String16}
+	input := exact_string("A\U0001f600B")
+	_, short_error := exact_convert(input, destination, buffer[:7], scratch)
+	testing.expect_value(t, short_error, Error.Too_Small)
+	value, error := exact_convert(input, destination, buffer[:], scratch)
+	testing.expect_value(t, error, Error.None)
+	testing.expect_value(t, value.kind, Exact_Kind.String16)
+	count, count_error := exact_string16_len(value)
+	testing.expect_value(t, count_error, Error.None)
+	testing.expect_value(t, count, 4)
+	for expected, i in ([?]u16{65, 0xd83d, 0xde00, 66}) {
+		unit, unit_error := exact_string16_index(value, i)
+		testing.expect_value(t, unit_error, Error.None)
+		testing.expect_value(t, unit, expected)
+	}
+	_, range_error := exact_string16_index(value, 4)
+	testing.expect_value(t, range_error, Error.Invalid_Value)
+	index_buffer: [8]u8
+	surrogate, surrogate_error := exact_string16_index_value(value, 1, index_buffer[:])
+	testing.expect_value(t, surrogate_error, Error.None)
+	testing.expect_value(t, surrogate.kind, Exact_Kind.Integer)
+	testing.expect_value(t, surrogate.components[0].text, "55357")
+	_, index_short_error := exact_string16_index_value(value, 1, index_buffer[:4])
+	testing.expect_value(t, index_short_error, Error.Too_Small)
+	for malformed in ([?]string{"a\xffb", "a\xc0\x80b", "a\xed\xa0\x80b", "a\xe2\x82"}) {
+		empty, empty_error := exact_convert(exact_string(malformed), destination, nil, scratch)
+		testing.expect_value(t, empty_error, Error.None)
+		testing.expect_value(t, empty.string16_null, true)
+		length, length_error := exact_string16_len(empty)
+		testing.expect_value(t, length_error, Error.None)
+		testing.expect_value(t, length, 0)
+	}
+	replacement, replacement_error := exact_convert(exact_string("\xef\xbf\xbd"), destination, buffer[:], scratch)
+	testing.expect_value(t, replacement_error, Error.None)
+	unit, unit_error := exact_string16_index(replacement, 0)
+	testing.expect_value(t, unit_error, Error.None)
+	testing.expect_value(t, unit, u16(0xfffd))
+	nul, nul_error := exact_convert(exact_string("a\x00b"), destination, buffer[:], scratch)
+	testing.expect_value(t, nul_error, Error.None)
+	count, count_error = exact_string16_len(nul)
+	testing.expect_value(t, count_error, Error.None)
+	testing.expect_value(t, count, 3)
+	unit, unit_error = exact_string16_index(nul, 1)
+	testing.expect_value(t, unit_error, Error.None)
+	testing.expect_value(t, unit, u16(0))
+}
+
+// Reference: m3exact_string16_units, m3exact_string16_order and m3exact_string16_bad_conversion.
+@(test)
+exact_string16_operations_and_empty_identity :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	first_buffer, second_buffer, joined_buffer: [32]u8
+	destination := Exact_Type{kind = .String16}
+	first, first_error := exact_convert(exact_string("\u0100"), destination, first_buffer[:], scratch)
+	second, second_error := exact_convert(exact_string("\u00ff"), destination, second_buffer[:], scratch)
+	testing.expect_value(t, first_error, Error.None)
+	testing.expect_value(t, second_error, Error.None)
+	less, less_error := exact_compare(.Less, first, second, scratch)
+	testing.expect_value(t, less_error, Error.None)
+	testing.expect_value(t, less, true)
+	joined, joined_error := exact_binary(.Add, first, second, {}, joined_buffer[:], scratch)
+	testing.expect_value(t, joined_error, Error.None)
+	length, length_error := exact_string16_len(joined)
+	testing.expect_value(t, length_error, Error.None)
+	testing.expect_value(t, length, 2)
+	part, part_error := exact_string16_slice(joined, 1, 2)
+	testing.expect_value(t, part_error, Error.None)
+	equal, equal_error := exact_compare(.Equal, part, second, scratch)
+	testing.expect_value(t, equal_error, Error.None)
+	testing.expect_value(t, equal, true)
+	empty, empty_error := exact_convert(exact_string(""), destination, nil, scratch)
+	testing.expect_value(t, empty_error, Error.None)
+	empty_slice, slice_error := exact_string16_slice(first, 1, 1)
+	testing.expect_value(t, slice_error, Error.None)
+	equal, equal_error = exact_compare(.Equal, empty, empty_slice, scratch)
+	testing.expect_value(t, equal_error, Error.None)
+	testing.expect_value(t, equal, true)
+	less, less_error = exact_compare(.Less, empty, empty_slice, scratch)
+	testing.expect_value(t, less_error, Error.None)
+	testing.expect_value(t, less, true)
+	empty_joined, empty_join_error := exact_binary(.Add, empty, empty, {}, nil, scratch)
+	testing.expect_value(t, empty_join_error, Error.None)
+	testing.expect_value(t, empty_joined.string16_null, true)
+	_, bad_type := exact_convert(exact_test_int("1"), destination, nil, scratch)
+	testing.expect_value(t, bad_type, Error.Invalid_Value)
+	_, bad_operation := exact_binary(.Sub, first, second, {}, nil, scratch)
+	testing.expect_value(t, bad_operation, Error.Invalid_Value)
+}
+
+// Reference: m3exact_string16_format.
+@(test)
+exact_string16_format_and_string_conversion :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	encoded, output: [64]u8
+	value, error := exact_convert(exact_string("A\U0001f600\u03bb\n"), {kind = .String16}, encoded[:], scratch)
+	testing.expect_value(t, error, Error.None)
+	text, format_error := exact_format(value, 36, output[:], scratch)
+	testing.expect_value(t, format_error, Error.None)
+	testing.expect_value(t, text, "\"A\\U0001f600\\u03bb\\x0a\\u000a\"")
+	part, part_error := exact_string16_slice(value, 1, 2)
+	testing.expect_value(t, part_error, Error.None)
+	text, format_error = exact_format(part, 36, output[:], scratch)
+	testing.expect_value(t, format_error, Error.None)
+	testing.expect_value(t, text, "\"\\ud83d\"")
+	_, conversion_error := exact_convert(value, {kind = .String}, output[:], scratch)
+	testing.expect_value(t, conversion_error, Error.Invalid_Value)
+}

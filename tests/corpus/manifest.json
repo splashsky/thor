@@ -1379,6 +1379,48 @@
       "diagnostic_contains": "Syntax Error: Invalid integer literal"
     },
     {
+      "id": "m3exact_string16_format",
+      "category": "constant_rejection",
+      "path": "cases/m3exact_string16_format",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1"],
+      "diagnostic_contains": "'\"\\ud83d\"' cannot be represented as the type 'string'"
+    },
+    {
+      "id": "m3exact_string16_units",
+      "category": "constant_evaluation",
+      "path": "cases/m3exact_string16_units",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1"]
+    },
+    {
+      "id": "m3exact_string16_invalid_utf8",
+      "category": "constant_evaluation",
+      "path": "cases/m3exact_string16_invalid_utf8",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1"]
+    },
+    {
+      "id": "m3exact_string16_order",
+      "category": "constant_evaluation",
+      "path": "cases/m3exact_string16_order",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1"]
+    },
+    {
+      "id": "m3exact_string16_bad_conversion",
+      "category": "constant_rejection",
+      "path": "cases/m3exact_string16_bad_conversion",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1"],
+      "diagnostic_contains": "Cannot convert '1' to 'string16' from 'untyped integer', got 1"
+    },
+    {
       "id": "m3exact_fraction_positive_limit",
       "category": "constant_evaluation",
       "path": "cases/m3exact_fraction_positive_limit",

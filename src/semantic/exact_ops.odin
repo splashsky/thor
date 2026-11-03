@@ -97,6 +97,9 @@ exact_binary :: proc(op: Exact_Binary, left, right: Exact_Value, options: Exact_
 		copy(out[len(left.string_value):], transmute([]u8)right.string_value)
 		return Exact_Value{kind = .String, string_value = string(out[:len(left.string_value) + len(right.string_value)])}, .None
 	}
+	if left.kind == .String16 && right.kind == .String16 && op == .Add {
+		return exact_string16_concat(left, right, out)
+	}
 	if left.kind == .Complex || left.kind == .Quaternion || right.kind == .Complex || right.kind == .Quaternion {
 		return exact_complex_binary(op, left, right, options, out, scratch)
 	}
