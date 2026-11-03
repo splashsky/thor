@@ -499,6 +499,10 @@ Blocks can check initialized scalar-basic mutable locals when vet and
 strict-style options are off and the file has no tags. They preflight every
 direct declaration and reject constants before adding any variables; local
 operand reads and vet-driven usage/shadow checks remain uncovered.
+An isolated `57c5b826` to `b4fc1e8d` dispatch probe gave local-declaration
+events 1309 → 1197 for runtime and 6612 → 5691 for fmt; assignment events
+1099 → 996 and 6545 → 6025 respectively. Total events remained 27093 and
+153022 because successful block prefixes expose later uncovered nodes.
 
 The isolated comparison of `c2245ae6` to `cbe6a961` gave these uncovered
 dispatch-event counts:
@@ -538,3 +542,7 @@ assigned to its declared type. Returns in a defer are rejected before their
 operands are evaluated. Body termination, multi-result unpacking, and traversal
 through nested blocks containing returns remain separate obligations. A direct
 procedure-body block can check a final return followed only by empty statements.
+Defer dispatch checks already-covered child statements and diagnoses direct
+local declarations; nested returns, named-result assignments, and control flow
+remain uncovered. The deferred-declaration and return-in-defer findings use
+point spans, matching the reference's token-position diagnostics.

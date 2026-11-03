@@ -1,6 +1,36 @@
 {
   "cases": [
     {
+      "id": "m3stmt_defer_declaration",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_defer_declaration",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "You cannot defer a declaration",
+      "diagnostic_position": {"offset": 52, "line": 4, "column": 2},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3stmt_defer_block",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_defer_block",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3stmt_defer_unused",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_defer_unused",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Expression is not used: '1'",
+      "diagnostic_position": {"offset": 53, "line": 4, "column": 8},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3stmt_block_local_vet_tag",
       "category": "checker_statements",
       "path": "cases/m3stmt_block_local_vet_tag",

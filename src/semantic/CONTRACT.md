@@ -2807,7 +2807,7 @@ rules; a signature alone does not establish context availability.
 
 Statement dispatch accepts empty statements and checks ordinary blocks containing
 empty statements, nested blocks, expression statements, simple blank assignments,
-restricted initialized local variables and if statements. Each checked block
+restricted initialized local variables, defer and if statements. Each checked block
 creates an artifact-owned block scope with the supplied scope as parent. The
 checker first rejects other direct statement kinds as uncovered, before checking
 the block's contents. A block with locals accepts only mutable declarations,
@@ -2864,6 +2864,13 @@ does not establish control-flow termination or missing-return behavior. Block
 traversal checks a return only when it is the last nonempty statement of the
 direct procedure body; nested returns and any later nonempty statements remain
 uncovered until termination and unreachable-statement checking are modeled.
+
+Defer dispatch checks a block, expression statement, blank assignment, or if
+through the same statement dispatcher. A direct local declaration records the
+reference error without checking its initializer. Other deferred statements
+report uncovered. Deferred blocks follow the block restrictions above,
+including the restriction on nested returns; named-result assignments remain
+uncovered.
 
 Malformed tree roles return `Invalid_Value`. Scope and expression allocations
 use the artifact, checker and supplied scratch allocators; an error can leave

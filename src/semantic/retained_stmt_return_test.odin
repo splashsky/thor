@@ -67,7 +67,9 @@ retained_bare_return_uses_signature_and_defer_context :: proc(t: ^testing.T) {
 		if example.message == "" {
 			testing.expect_value(t, sink.message_count, 0)
 		} else if testing.expect_value(t, sink.message_count, 1) {
-			testing.expect_value(t, messages[0].primary, source.Span{1, 0, 6})
+			expected_span := source.Span{1, 0, 6}
+			if example.deferred {expected_span.end = expected_span.start}
+			testing.expect_value(t, messages[0].primary, expected_span)
 			testing.expect_value(t, messages[0].message, example.message)
 			input.diagnostics = nil
 			testing.expect_value(t, check_retained_statement(input, &report), Error.Uncovered_Construct)

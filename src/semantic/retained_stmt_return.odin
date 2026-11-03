@@ -32,7 +32,8 @@ retained_stmt_return :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 	if in_defer {
 		if input.diagnostics == nil {return retained_uncovered_node(input, report)}
 		return retained_record_diagnostic(input.diagnostics, diagnostic.Message{
-			code = "SEM010", severity = .Error, primary = operator.span,
+			code = "SEM010", severity = .Error,
+			primary = {operator.span.file, operator.span.start, operator.span.start},
 			message = "'return' cannot be used within a defer statement",
 		})
 	}
