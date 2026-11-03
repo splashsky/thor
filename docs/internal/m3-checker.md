@@ -182,6 +182,8 @@ lowering consumer before the checker handoff changes.
 call `retained_universe_operand` after `lookup_name`, assigning provenance at
 the use site. `Builtin_Kind` maps these procedure entities to stable IDs;
 `expand_values` and `expand_to_tuple` identify the same builtin.
-Target/build metadata constants and intrinsic-package entities require their
+Target OS, architecture and byte-order strings come from the validated
+description; the no-entry-point boolean comes from checker options.
+Other build metadata constants and intrinsic-package entities require their
 own explicit inputs and bindings. The current coverage inventory is syntactic,
 so initialization alone does not reduce its uncovered counts.

@@ -58,7 +58,7 @@ graph_declaration_coverage :: proc(t: ^testing.T) {
 		defer if exact_output != nil {delete(exact_output)}
 		universe, universe_error := semantic.artifact_scope(artifact, 0, .Universe)
 		if !testing.expect_value(t, universe_error, semantic.Error.None) {return}
-		init_error := semantic.retained_initialize_universe(checker, universe)
+		init_error := semantic.retained_initialize_universe(checker, universe, description, graph.options)
 		if !testing.expect_value(t, init_error, semantic.Error.None) {return}
 		packages := make([]semantic.Scope_ID, graph.package_count, context.allocator)
 		defer delete(packages)

@@ -56,6 +56,14 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3decl_target_constants",
+      "category": "type_acceptance",
+      "path": "cases/m3decl_target_constants",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1"]
+    },
+    {
       "id": "m3decl_universe",
       "category": "type_acceptance",
       "path": "cases/m3decl_universe",

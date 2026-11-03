@@ -257,8 +257,12 @@ source file identity. The caller retains the artifact, checker, tree, and
 source as needed to interpret the handles; the value owns no storage.
 
 `retained_initialize_universe` installs basic type entities, the untyped
-boolean constants and nil, and the unqualified builtin procedure entities into
-one empty universe scope of a writable checker artifact. Basic aliases such as
+boolean constants and nil, target OS/architecture/endian string constants,
+the entry-point-policy boolean, and the unqualified builtin procedure entities
+into one empty universe scope of a writable checker artifact. The target must be
+a valid explicit description; `ODIN_NO_ENTRY_POINT` comes from the supplied
+options. Input strings and options are borrowed for the call, and exact strings
+are copied into checker-owned storage. Basic aliases such as
 `byte` retain the referenced type identity. `Builtin_Kind` supplies stable,
 nonzero IDs for these procedures; `expand_to_tuple` and `expand_values` share
 an ID. It borrows the checker and scope, and their owner must outlive all

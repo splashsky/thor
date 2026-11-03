@@ -1,6 +1,7 @@
 package semantic
 
 import "core:testing"
+import "../target"
 
 @(test)
 retained_universe_binds_types_values_and_builtins :: proc(t: ^testing.T) {
@@ -13,9 +14,11 @@ retained_universe_binds_types_values_and_builtins :: proc(t: ^testing.T) {
 	universe, _ := artifact_scope(artifact, 0, .Universe)
 	pkg, _ := artifact_scope(artifact, universe, .Package)
 	file, _ := artifact_scope(artifact, pkg, .File)
-	testing.expect_value(t, retained_initialize_universe(checker, pkg), Error.Invalid_Scope)
-	if !testing.expect_value(t, retained_initialize_universe(checker, universe), Error.None) {return}
-	testing.expect_value(t, retained_initialize_universe(checker, universe), Error.Invalid_Value)
+	description := target.windows_amd64()
+	testing.expect_value(t, retained_initialize_universe(checker, universe, {}, {}), Error.Invalid_Value)
+	testing.expect_value(t, retained_initialize_universe(checker, pkg, description, {}), Error.Invalid_Scope)
+	if !testing.expect_value(t, retained_initialize_universe(checker, universe, description, {}), Error.None) {return}
+	testing.expect_value(t, retained_initialize_universe(checker, universe, description, {}), Error.Invalid_Value)
 
 	byte, byte_error := lookup_name(artifact, file, "byte")
 	u8_symbol, u8_error := lookup_name(artifact, file, "u8")
@@ -43,6 +46,42 @@ retained_universe_binds_types_values_and_builtins :: proc(t: ^testing.T) {
 		testing.expect_value(t, exact.kind, Exact_Kind.Bool)
 		testing.expect_value(t, exact.boolean, expected)
 	}
+
+	@(test)
+	retained_universe_target_constants_copy_input :: proc(t: ^testing.T) {
+		artifact, artifact_error := create_artifact(context.allocator)
+		if !testing.expect_value(t, artifact_error, Error.None) {return}
+		defer destroy_artifact(&artifact)
+		checker, checker_error := create_retained_checker(artifact, context.allocator)
+		if !testing.expect_value(t, checker_error, Error.None) {return}
+		defer destroy_retained_checker(&checker)
+		universe, _ := artifact_scope(artifact, 0, .Universe)
+		description := target.windows_amd64()
+		storage: [7]u8
+		copy(storage[:], description.operating_system)
+		description.operating_system = string(storage[:])
+		if !testing.expect_value(t, retained_initialize_universe(checker, universe, description, {no_entry_point = true}), Error.None) {return}
+		storage[0] = 'X'
+		for entry in ([3]struct{name, value: string}{
+			{"ODIN_OS_STRING", "windows"}, {"ODIN_ARCH_STRING", "amd64"}, {"ODIN_ENDIAN_STRING", "little"},
+		}) {
+			symbol, lookup_error := lookup_name(artifact, universe, entry.name)
+			if !testing.expect_value(t, lookup_error, Error.None) {return}
+			operand, operand_error := retained_universe_operand(checker, symbol)
+			if !testing.expect_value(t, operand_error, Error.None) {return}
+			basic, basic_error := retained_basic_info(artifact, operand.type)
+			testing.expect_value(t, basic_error, Error.None)
+			testing.expect_value(t, basic.untyped, Retained_Untyped_Kind.String)
+			value := (^Retained_Checker_Data)(checker).values[int(operand.exact) - 1].value
+			testing.expect_value(t, value.kind, Exact_Kind.String)
+			testing.expect_value(t, value.string_value, entry.value)
+		}
+		symbol, _ := lookup_name(artifact, universe, "ODIN_NO_ENTRY_POINT")
+		operand, _ := retained_universe_operand(checker, symbol)
+		value := (^Retained_Checker_Data)(checker).values[int(operand.exact) - 1].value
+		testing.expect_value(t, value.kind, Exact_Kind.Bool)
+		testing.expect(t, value.boolean)
+	}
 	nil_symbol, nil_error := lookup_name(artifact, file, "nil")
 	testing.expect_value(t, nil_error, Error.None)
 	nil_value, nil_value_error := retained_universe_operand(checker, nil_symbol)
@@ -51,6 +90,11 @@ retained_universe_binds_types_values_and_builtins :: proc(t: ^testing.T) {
 	nil_basic, nil_basic_error := retained_basic_info(artifact, nil_value.type)
 	testing.expect_value(t, nil_basic_error, Error.None)
 	testing.expect_value(t, nil_basic.untyped, Retained_Untyped_Kind.Nil)
+	entry_symbol, _ := lookup_name(artifact, file, "ODIN_NO_ENTRY_POINT")
+	entry_value, _ := retained_universe_operand(checker, entry_symbol)
+	entry_exact := (^Retained_Checker_Data)(checker).values[int(entry_value.exact) - 1].value
+	testing.expect_value(t, entry_exact.kind, Exact_Kind.Bool)
+	testing.expect(t, !entry_exact.boolean)
 
 	first, _ := lookup_name(artifact, file, "expand_values")
 	alias, _ := lookup_name(artifact, file, "expand_to_tuple")

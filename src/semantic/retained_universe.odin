@@ -66,9 +66,20 @@ retained_universe_add :: proc(data: ^Retained_Checker_Data, name: string, kind: 
 	return symbol, .None
 }
 
+@(private="package", require_results)
+retained_universe_constant :: proc(data: ^Retained_Checker_Data, name: string, type: Type_ID, value: Exact_Value) -> Error {
+	symbol, add_error := retained_universe_add(data, name, .Constant, {mode = .Constant, type = type})
+	if add_error != .None {return add_error}
+	exact, exact_error := retained_store_exact(data, symbol, value)
+	if exact_error != .None {return exact_error}
+	data.universe[len(data.universe) - 1].operand.exact = exact
+	return .None
+}
+
 @(require_results)
-retained_initialize_universe :: proc(checker: Retained_Checker, scope: Scope_ID) -> Error {
+retained_initialize_universe :: proc(checker: Retained_Checker, scope: Scope_ID, description: target.Description, options: Check_Options) -> Error {
 	if checker == nil {return .Invalid_Value}
+	if !target.valid_description(description) {return .Invalid_Value}
 	data := (^Retained_Checker_Data)(checker)
 	artifact, artifact_error := artifact_writable(data.artifact)
 	if artifact_error != .None {return artifact_error}
@@ -91,12 +102,20 @@ retained_initialize_universe :: proc(checker: Retained_Checker, scope: Scope_ID)
 	if bool_error != .None {return bool_error}
 	for value in ([2]bool{true, false}) {
 		name := "true" if value else "false"
-		symbol, add_error := retained_universe_add(data, name, .Constant, {mode = .Constant, type = bool_type})
-		if add_error != .None {return add_error}
-		exact, exact_error := retained_store_exact(data, symbol, exact_bool(value))
-		if exact_error != .None {return exact_error}
-		data.universe[len(data.universe) - 1].operand.exact = exact
+		constant_error := retained_universe_constant(data, name, bool_type, exact_bool(value))
+		if constant_error != .None {return constant_error}
 	}
+	entry_error := retained_universe_constant(data, "ODIN_NO_ENTRY_POINT", bool_type, exact_bool(options.no_entry_point))
+	if entry_error != .None {return entry_error}
+	string_type, string_error := retained_untyped_basic(data.artifact, .String)
+	if string_error != .None {return string_error}
+	os_error := retained_universe_constant(data, "ODIN_OS_STRING", string_type, exact_string(description.operating_system))
+	if os_error != .None {return os_error}
+	arch_error := retained_universe_constant(data, "ODIN_ARCH_STRING", string_type, exact_string(description.architecture))
+	if arch_error != .None {return arch_error}
+	endian := "little" if description.byte_order == .Little else "big"
+	endian_error := retained_universe_constant(data, "ODIN_ENDIAN_STRING", string_type, exact_string(endian))
+	if endian_error != .None {return endian_error}
 	nil_type, nil_error := retained_untyped_basic(data.artifact, .Nil)
 	if nil_error != .None {return nil_error}
 	_, add_error := retained_universe_add(data, "nil", .Nil, {mode = .Value, type = nil_type})
