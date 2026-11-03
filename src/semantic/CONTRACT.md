@@ -2116,7 +2116,8 @@ render their signature, bit sets render as `bit_set[Elem]`, and
 anything else renders through `render_member_type`, failing when
 nothing renders so callers stay silent instead of guessing. `proc_shape_match` compares
 procedure shapes for duplication (parameter and result types in
-order, ignoring names, defaults, and conventions, with any
+order, ignoring names, defaults, and the outer procedure's convention while
+respecting conventions on procedure-valued parameters and results, with any
 polymorphic variable equal to any other). Group diagnostics span the
 callee name (the suggested argument for mismatched-argument heads)
 and carry continuation lines (argument types, candidate

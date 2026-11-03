@@ -1,6 +1,14 @@
 {
   "cases": [
     {
+      "id": "m3_nested_proc_convention",
+      "category": "type_acceptance",
+      "path": "cases/m3_nested_proc_convention",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3_nested_type_reference",
       "category": "type_acceptance",
       "path": "cases/m3_nested_type_reference",

@@ -431,6 +431,9 @@ shape_equal :: proc "contextless" (data: ^Artifact_Data, a, b: Type_ID) -> bool 
 	case .Map:
 		return shape_equal(data, a_info.elem_a, b_info.elem_a) && shape_equal(data, a_info.elem_b, b_info.elem_b)
 	case .Proc:
+		a_conv, a_conv_ok := conv_canonical(data, a_info.conv_off, a_info.conv_len)
+		b_conv, b_conv_ok := conv_canonical(data, b_info.conv_off, b_info.conv_len)
+		if !a_conv_ok || !b_conv_ok || a_conv != b_conv {return false}
 		if a_info.retained_proc && b_info.retained_proc {
 			return a_info.retained_proc_variadic == b_info.retained_proc_variadic &&
 			       a_info.retained_proc_c_vararg == b_info.retained_proc_c_vararg &&

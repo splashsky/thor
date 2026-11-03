@@ -61,3 +61,23 @@ retained_proc_identity_conventions_and_large_signatures :: proc(t: ^testing.T) {
 	testing.expect_value(t, size, u64(8))
 	testing.expect_value(t, alignment, u64(8))
 }
+
+@(test)
+retained_proc_shape_keeps_nested_calling_conventions :: proc(t: ^testing.T) {
+	artifact, error := create_artifact(context.allocator)
+	if !testing.expect_value(t, error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	integer, _ := retained_typed_basic(artifact, .Int)
+	odin, _ := retained_test_proc(artifact, integer, 0, "odin", 1)
+	c, _ := retained_test_proc(artifact, integer, 0, "c", 1)
+	cdecl, _ := retained_test_proc(artifact, integer, 0, "cdecl", 1)
+	outer_odin, _ := retained_test_proc(artifact, odin, odin, "", 1)
+	outer_c, _ := retained_test_proc(artifact, c, c, "", 1)
+	outer_cdecl, _ := retained_test_proc(artifact, cdecl, cdecl, "c", 1)
+	params, results, match_error := proc_shape_match(artifact, outer_odin, outer_c)
+	testing.expect_value(t, match_error, Error.None)
+	testing.expect(t, !params && !results)
+	params, results, match_error = proc_shape_match(artifact, outer_c, outer_cdecl)
+	testing.expect_value(t, match_error, Error.None)
+	testing.expect(t, params && results)
+}
