@@ -84,9 +84,8 @@ descent_aggregate_fields :: proc(state: ^Descent, aggregate: syntax.Kind) -> int
 				name_start := state.position
 				name_first, name_last := 0, 0
 				for {
-					name := descent_node(state, .Name, state.position, state.position + 1)
+					name := descent_parameter_name(state)
 					descent_append(state, &name_first, &name_last, name)
-					descent_advance(state)
 					if state.tokens[state.position].kind != .Comma {break}
 					descent_advance(state)
 				}

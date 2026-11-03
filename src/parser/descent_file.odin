@@ -1,5 +1,7 @@
 package parser
 
+import "../syntax"
+
 import "../lexer"
 import "../source"
 
@@ -29,9 +31,9 @@ descent_expect_after :: proc(state: ^Descent, expected: lexer.Kind, spelling, af
 descent_starts_expression :: proc "contextless" (kind: lexer.Kind) -> bool {
 	if expression_literal(kind) || expression_unary(kind) {return true}
 	#partial switch kind {
-	case .Identifier, .Kw_Context, .Kw_Typeid, .Open_Paren, .Open_Bracket, .Open_Brace, .Dot, .Pointer,
+	case .Identifier, .Kw_Context, .Kw_Typeid, .Open_Paren, .Open_Bracket, .Open_Brace, .Dot, .Pointer, .Dollar,
 	     .Kw_Proc, .Kw_Struct, .Kw_Union, .Kw_Enum, .Kw_Bit_Set, .Kw_Bit_Field,
-	     .Kw_Map, .Kw_Matrix, .Kw_Distinct:
+	     .Kw_Map, .Kw_Matrix, .Kw_Distinct, .Kw_Cast, .Kw_Transmute, .Hash:
 		return true
 	}
 	return false
@@ -134,7 +136,7 @@ descent_simple_statement :: proc(state: ^Descent, file_scope: bool) -> int {
 		} else if type_node == 0 {
 			descent_error(state, state.position, "Syntax Error: Missing variable type or initialization")
 		}
-		if file_scope {
+		if file_scope && !state.foreign_scope {
 			first_child := first
 			last_child := first
 			for last_child != 0 && state.nodes[last_child - 1].next != 0 {last_child = state.nodes[last_child - 1].next}
@@ -153,7 +155,8 @@ descent_simple_statement :: proc(state: ^Descent, file_scope: bool) -> int {
 		state.nodes[left - 1].kind = .Name_List
 		type_child := type_node
 		children := [?]int{left, colon, type_child, initializer, values}
-		return descent_node(state, .Local_Declaration, start, state.position, children[:])
+		node_kind := syntax.Kind.Foreign_Value_Declaration if state.foreign_scope else syntax.Kind.Local_Declaration
+		return descent_node(state, node_kind, start, state.position, children[:])
 	}
 	if descent_assignment(kind) {
 		if file_scope {
@@ -194,6 +197,14 @@ descent_statement :: proc(state: ^Descent, file_scope, in_procedure: bool) -> in
 	#partial switch kind {
 	case .Kw_Import:
 		return descent_import(state, in_procedure)
+	case .Kw_Foreign:
+		return descent_foreign(state, file_scope, in_procedure)
+	case .Kw_Using:
+		return descent_using(state, file_scope, in_procedure)
+	case .At:
+		return descent_attributes(state, file_scope, in_procedure)
+	case .Hash:
+		return descent_directive_statement(state, file_scope, in_procedure)
 	case .Kw_If, .Kw_When:
 		return descent_conditional(state, file_scope, in_procedure)
 	case .Kw_For:
@@ -249,6 +260,12 @@ descent_statement :: proc(state: ^Descent, file_scope, in_procedure: bool) -> in
 		return node
 	}
 	if descent_starts_expression(kind) {
+		if kind == .Identifier && state.tokens[start + 1].kind == .Colon {
+			after := state.tokens[start + 2].kind
+			if after == .Open_Brace || after == .Kw_If || after == .Kw_For || after == .Kw_Switch || after == .Hash {
+				return descent_label(state, file_scope, in_procedure)
+			}
+		}
 		node := descent_simple_statement(state, file_scope)
 		descent_separator(state)
 		return node

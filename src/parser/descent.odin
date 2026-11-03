@@ -29,7 +29,7 @@ Descent :: struct {
 	nodes: []Descent_Node,
 	node_count, expression_level: int,
 	fix_position, fix_count: int,
-	has_fix, halted, capacity_exceeded, allow_range, stop_in: bool,
+	has_fix, halted, capacity_exceeded, allow_range, stop_in, foreign_scope: bool,
 }
 
 @(private="package", require_results)
@@ -221,7 +221,7 @@ descent_call :: proc(state: ^Descent, callee: int) -> int {
 	list_start := state.position
 	level := state.expression_level
 	state.expression_level = 0
-	descent_advance(state)
+	descent_expect(state, .Open_Paren, "(")
 	first, last := 0, 0
 	for state.tokens[state.position].kind != .Close_Paren && state.tokens[state.position].kind != .EOF && !state.halted && !state.capacity_exceeded {
 		before := state.position
@@ -378,6 +378,7 @@ descent_operand :: proc(state: ^Descent) -> int {
 	if expression_unary(kind) {
 		operator := descent_node(state, .Operator, start, start + 1)
 		descent_advance(state)
+		if kind == .Not && state.tokens[state.position].synthetic {descent_advance(state)}
 		value := descent_expression(state, 8)
 		children := [?]int{operator, value}
 		return descent_node(state, .Unary_Expression, start, state.position, children[:])
@@ -399,6 +400,9 @@ descent_operand :: proc(state: ^Descent) -> int {
 		return descent_postfix(state, leaf)
 	}
 	if kind == .Kw_Proc {return descent_postfix(state, descent_procedure(state))}
+	if kind == .Kw_Cast || kind == .Kw_Transmute {return descent_cast(state)}
+	if kind == .Dollar {return descent_postfix(state, descent_polymorphic(state))}
+	if kind == .Hash {return descent_postfix(state, descent_directive_expression(state))}
 	if kind == .Open_Brace {return descent_postfix(state, descent_composite(state, 0))}
 	if kind == .Kw_Struct || kind == .Kw_Union || kind == .Kw_Enum || kind == .Kw_Bit_Field {
 		return descent_postfix(state, descent_aggregate(state))

@@ -12,6 +12,41 @@ descent_type :: proc(state: ^Descent) -> int {
 }
 
 @(private="package", require_results)
+descent_cast :: proc(state: ^Descent) -> int {
+	start := state.position
+	operator := descent_node(state, .Operator, start, start + 1)
+	descent_advance(state)
+	type_start := state.position
+	descent_expect(state, .Open_Paren, "(")
+	type_node := 0
+	if !state.halted {type_node = descent_type(state)}
+	descent_expect(state, .Close_Paren, ")")
+	type_children := [?]int{type_node}
+	argument := descent_node(state, .Type_Argument, type_start, state.position, type_children[:])
+	value := descent_expression(state, 8)
+	children := [?]int{operator, argument, value}
+	return descent_node(state, .Cast_Expression, start, state.position, children[:])
+}
+
+@(private="package", require_results)
+descent_polymorphic :: proc(state: ^Descent) -> int {
+	start := state.position
+	operator := descent_node(state, .Operator, start, start + 1)
+	descent_advance(state)
+	name := 0
+	if state.tokens[state.position].kind == .Identifier {name = descent_node(state, .Name, state.position, state.position + 1)}
+	descent_expect(state, .Identifier, "identifier")
+	slash, specialization := 0, 0
+	if state.tokens[state.position].kind == .Divide {
+		slash = descent_node(state, .Operator, state.position, state.position + 1)
+		descent_advance(state)
+		specialization = descent_type(state)
+	}
+	children := [?]int{operator, name, slash, specialization}
+	return descent_node(state, .Polymorphic_Type, start, state.position, children[:])
+}
+
+@(private="package", require_results)
 descent_type_constructor :: proc(state: ^Descent) -> int {
 	start := state.position
 	kind := state.tokens[start].kind
@@ -82,14 +117,34 @@ descent_type_constructor :: proc(state: ^Descent) -> int {
 @(private="package", require_results)
 descent_parameter_names :: proc(state: ^Descent) -> bool {
 	index := state.position
+	if state.tokens[index].kind == .Dollar {index += 1}
 	if state.tokens[index].kind != .Identifier {return false}
 	for {
 		index += 1
 		kind := state.tokens[index].kind
 		if kind == .Colon {return true}
-		if kind != .Comma || state.tokens[index + 1].kind != .Identifier {return false}
+		if kind != .Comma {return false}
 		index += 1
+		if state.tokens[index].kind == .Dollar {index += 1}
+		if state.tokens[index].kind != .Identifier {return false}
 	}
+}
+
+@(private="package", require_results)
+descent_parameter_name :: proc(state: ^Descent) -> int {
+	if state.tokens[state.position].kind != .Dollar {
+		name := descent_node(state, .Name, state.position, state.position + 1)
+		descent_expect(state, .Identifier, "identifier")
+		return name
+	}
+	start := state.position
+	operator := descent_node(state, .Operator, start, start + 1)
+	descent_advance(state)
+	name := 0
+	if state.tokens[state.position].kind == .Identifier {name = descent_node(state, .Name, state.position, state.position + 1)}
+	descent_expect(state, .Identifier, "identifier")
+	children := [?]int{operator, name}
+	return descent_node(state, .Polymorphic_Name, start, state.position, children[:])
 }
 
 @(private="package", require_results)
@@ -105,9 +160,8 @@ descent_parameters :: proc(state: ^Descent, result_list: bool) -> int {
 		if descent_parameter_names(state) {
 			name_first, name_last := 0, 0
 			for {
-				name := descent_node(state, .Name, state.position, state.position + 1)
+				name := descent_parameter_name(state)
 				descent_append(state, &name_first, &name_last, name)
-				descent_advance(state)
 				if state.tokens[state.position].kind != .Comma {break}
 				descent_advance(state)
 			}
@@ -147,6 +201,24 @@ descent_procedure :: proc(state: ^Descent) -> int {
 	start := state.position
 	operator := descent_node(state, .Operator, start, start + 1)
 	descent_advance(state)
+	if state.tokens[state.position].kind == .Open_Brace {
+		descent_advance(state)
+		level := state.expression_level
+		state.expression_level = 0
+		first, last, count := operator, operator, 0
+		for state.tokens[state.position].kind != .Close_Brace && state.tokens[state.position].kind != .EOF && !state.halted && !state.capacity_exceeded {
+			entry_start := state.position
+			entry := descent_expression(state, 1)
+			descent_append(state, &first, &last, entry)
+			count += 1
+			if !descent_list_separator(state) {break}
+			if state.position == entry_start {descent_advance(state)}
+		}
+		state.expression_level = level
+		descent_expect(state, .Close_Brace, "}")
+		if count == 0 {descent_error(state, start, "Syntax Error: Expected a least 1 argument in a procedure group")}
+		return descent_list(state, .Procedure_Group, start, state.position, first)
+	}
 	convention := 0
 	if is_import_string(state.tokens[state.position].kind) {
 		convention = descent_node(state, .Calling_Convention, state.position, state.position + 1)
