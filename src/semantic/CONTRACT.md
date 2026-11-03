@@ -164,8 +164,10 @@ borrows the artifact and name for the call, allocates and retains nothing,
 rejects invalid or non-package scopes, and is deterministic. Cancellation is
 between calls.
 
-`collect_file_declarations` records direct, un-attributed file value names in
-the package scope without resolving their types or values. Initializer syntax
+`collect_file_declarations` records direct file value names without attributes,
+or with a single bare `private` attribute, in the package scope without
+resolving their types or values. The latter are package-private and are not
+exported. Other attributes are uncovered. Initializer syntax
 sets provisional constant versus variable kind; resolution may subsequently
 assign a more specific kind. The result records each symbol, source file ID,
 declaration node ID, and zero-based name/value ordinal in the caller's output

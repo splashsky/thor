@@ -55,7 +55,7 @@ graph_collection_records_file_declarations_and_redeclarations :: proc(t: ^testin
 
 @(test)
 graph_collection_reports_uncovered_file_items :: proc(t: ^testing.T) {
-	bundle := check_text("input.odin", "package p\n@(private) hidden :: 1\nwhen true { branch :: 2 }\n", context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, keep_parsed = true)
+	bundle := check_text("input.odin", "package p\n@(private=\"file\") hidden :: 1\n@() empty :: 0\nwhen true { branch :: 2 }\n", context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, keep_parsed = true)
 	defer check_free(&bundle)
 	if !testing.expect(t, bundle.front_parsed != nil) {return}
 	tree, tree_error := syntax.create_tree(bundle.snapshot, bundle.front_input[:bundle.front_input_count], (^Parsed_Unit_Data)(bundle.front_parsed).file_nodes, context.allocator)
@@ -70,9 +70,42 @@ graph_collection_reports_uncovered_file_items :: proc(t: ^testing.T) {
 	result, error := semantic.collect_file_declarations(artifact, pkg, file, bundle.snapshot, tree, collected[:])
 	testing.expect_value(t, error, semantic.Error.None)
 	testing.expect_value(t, result.count, 0)
-	testing.expect_value(t, result.uncovered, 2)
+	testing.expect_value(t, result.uncovered, 3)
 	testing.expect_value(t, result.first_kind, syntax.Kind.Attributed_Declaration)
 	testing.expect(t, result.first.id != 0)
+}
+
+@(test)
+graph_collection_records_package_private_names :: proc(t: ^testing.T) {
+	bundle := check_text("input.odin", "package p\n@(private) secret :: 42\n@private other :: 0\nplain :: 1\n", context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, keep_parsed = true)
+	defer check_free(&bundle)
+	if !testing.expect(t, bundle.front_parsed != nil) {return}
+	tree, tree_error := syntax.create_tree(bundle.snapshot, bundle.front_input[:bundle.front_input_count], (^Parsed_Unit_Data)(bundle.front_parsed).file_nodes, context.allocator)
+	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&tree)
+	artifact, artifact_error := semantic.create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, semantic.Error.None) {return}
+	defer semantic.destroy_artifact(&artifact)
+	pkg, _ := semantic.artifact_scope(artifact, 0, .Package)
+	file, _ := semantic.artifact_scope(artifact, pkg, .File)
+	collected: [3]semantic.Collected_Declaration
+	result, error := semantic.collect_file_declarations(artifact, pkg, file, bundle.snapshot, tree, collected[:])
+	testing.expect_value(t, error, semantic.Error.None)
+	testing.expect_value(t, result.uncovered, 0)
+	if !testing.expect_value(t, result.count, 3) {return}
+	secret, exported, secret_error := semantic.lookup_package_member(artifact, pkg, "secret")
+	testing.expect_value(t, secret_error, semantic.Error.None)
+	testing.expect_value(t, secret, collected[0].symbol)
+	testing.expect_value(t, exported, false)
+	visible, lookup_error := semantic.lookup_name(artifact, file, "secret")
+	testing.expect_value(t, lookup_error, semantic.Error.None)
+	testing.expect_value(t, visible, secret)
+	_, other_exported, other_error := semantic.lookup_package_member(artifact, pkg, "other")
+	testing.expect_value(t, other_error, semantic.Error.None)
+	testing.expect_value(t, other_exported, false)
+	_, plain_exported, plain_error := semantic.lookup_package_member(artifact, pkg, "plain")
+	testing.expect_value(t, plain_error, semantic.Error.None)
+	testing.expect_value(t, plain_exported, true)
 }
 
 @(test)

@@ -17,6 +17,61 @@ Collection_Result :: struct {
 	first_kind: syntax.Kind,
 }
 
+@(private="package", require_results)
+private_declaration :: proc(tree: syntax.Tree, item: syntax.Node_ID, text: string) -> (syntax.Node_ID, bool, Error) {
+	list, list_error := syntax.first_child(tree, item)
+	if list_error != .None || list == 0 {return 0, false, .Invalid_Value}
+	declaration, declaration_error := syntax.next_sibling(tree, list)
+	if declaration_error != .None || declaration == 0 {return 0, false, .Invalid_Value}
+	next, next_error := syntax.next_sibling(tree, declaration)
+	if next_error != .None {return 0, false, .Invalid_Value}
+	decl, decl_error := syntax.node(tree, declaration)
+	list_node, list_node_error := syntax.node(tree, list)
+	if decl_error != .None || list_node_error != .None {return 0, false, .Invalid_Value}
+	if next != 0 || decl.kind != .Value_Declaration || list_node.kind != .Attribute_List {
+		return 0, false, .None
+	}
+	group, group_error := syntax.first_child(tree, list)
+	if group_error != .None || group == 0 {return 0, false, .Invalid_Value}
+	next, next_error = syntax.next_sibling(tree, group)
+	if next_error != .None {return 0, false, .Invalid_Value}
+	group_node, group_node_error := syntax.node(tree, group)
+	if group_node_error != .None {return 0, false, .Invalid_Value}
+	if next != 0 || group_node.kind != .Attribute_Group {return 0, false, .None}
+	operator, operator_error := syntax.first_child(tree, group)
+	if operator_error != .None || operator == 0 {return 0, false, .Invalid_Value}
+	attribute, attribute_error := syntax.next_sibling(tree, operator)
+	if attribute_error != .None || attribute == 0 {return 0, false, .Invalid_Value}
+	next, next_error = syntax.next_sibling(tree, attribute)
+	if next_error != .None {return 0, false, .Invalid_Value}
+	if next != 0 {return 0, false, .None}
+	value, value_error := syntax.node(tree, attribute)
+	if value_error != .None {return 0, false, .Invalid_Value}
+	if value.kind == .Attribute_Argument_List {
+		entry, entry_error := syntax.first_child(tree, attribute)
+		if entry_error != .None {return 0, false, .Invalid_Value}
+		if entry == 0 {return 0, false, .None}
+		next, next_error = syntax.next_sibling(tree, entry)
+		if next_error != .None {return 0, false, .Invalid_Value}
+		entry_node, entry_node_error := syntax.node(tree, entry)
+		if entry_node_error != .None {return 0, false, .Invalid_Value}
+		if next != 0 || entry_node.kind != .Attribute_Entry {return 0, false, .None}
+		name, name_error := syntax.first_child(tree, entry)
+		if name_error != .None || name == 0 {return 0, false, .Invalid_Value}
+		next, next_error = syntax.next_sibling(tree, name)
+		if next_error != .None {return 0, false, .Invalid_Value}
+		if next != 0 {return 0, false, .None}
+		value, value_error = syntax.node(tree, name)
+		if value_error != .None {return 0, false, .Invalid_Value}
+	}
+	if value.kind != .Name {return 0, false, .None}
+	if value.span.end < value.span.start || value.span.end > u64(len(text)) {
+		return 0, false, .Invalid_Value
+	}
+	if text[int(value.span.start):int(value.span.end)] != "private" {return 0, false, .None}
+	return declaration, true, .None
+}
+
 @(require_results)
 collect_file_declarations :: proc(artifact: Artifact, package_scope, file_scope: Scope_ID, snapshot: source.Snapshot, tree: syntax.Tree, declarations: []Collected_Declaration) -> (result: Collection_Result, error: Error) {
 	data, data_error := artifact_writable(artifact)
@@ -39,11 +94,25 @@ collect_file_declarations :: proc(artifact: Artifact, package_scope, file_scope:
 	for item != 0 {
 		node, node_error := syntax.node(tree, item)
 		if node_error != .None {return result, .Invalid_Value}
+		declaration := item
+		private := false
+		if node.kind == .Attributed_Declaration {
+			matched: bool
+			declaration, matched, error = private_declaration(tree, item, view.text)
+			if error != .None {return result, error}
+			if matched {
+				node, node_error = syntax.node(tree, declaration)
+				if node_error != .None {return result, .Invalid_Value}
+				private = true
+			} else {
+				declaration = item
+			}
+		}
 		#partial switch node.kind {
 		case .File_Tag, .Package_Clause, .Empty_Statement:
 		case .Value_Declaration:
 			kind := Symbol_Kind.Variable
-			child, child_error := syntax.first_child(tree, item)
+			child, child_error := syntax.first_child(tree, declaration)
 			if child_error != .None {return result, .Invalid_Value}
 			for child != 0 {
 				part, part_error := syntax.node(tree, child)
@@ -63,7 +132,7 @@ collect_file_declarations :: proc(artifact: Artifact, package_scope, file_scope:
 				child, child_error = syntax.next_sibling(tree, child)
 				if child_error != .None {return result, .Invalid_Value}
 			}
-			child, child_error = syntax.first_child(tree, item)
+			child, child_error = syntax.first_child(tree, declaration)
 			if child_error != .None {return result, .Invalid_Value}
 			value_index := 0
 			for child != 0 {
@@ -75,9 +144,9 @@ collect_file_declarations :: proc(artifact: Artifact, package_scope, file_scope:
 						return result, .Invalid_Value
 					}
 					name := view.text[int(part.span.start):int(part.span.end)]
-					symbol, symbol_error := artifact_symbol(artifact, name, package_scope, kind, 0, false, part.span)
+					symbol, symbol_error := artifact_symbol(artifact, name, package_scope, kind, 0, private, part.span)
 					if symbol_error != .None {return result, symbol_error}
-					declarations[result.count] = {symbol, view.file, item, value_index}
+					declarations[result.count] = {symbol, view.file, declaration, value_index}
 					result.count += 1
 					value_index += 1
 				}
