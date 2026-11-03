@@ -36,18 +36,19 @@ retained_dispatch_reports_uncovered_nodes_and_builtins :: proc(t: ^testing.T) {
 		text_reader = {user_data = &bundle, decode = graph_decode_text_literal},
 		scratch = context.allocator,
 	}
-	_, expression_error := semantic.check_retained_expression(input, &report)
-	testing.expect_value(t, expression_error, semantic.Error.Uncovered_Construct)
+	operand, expression_error := semantic.check_retained_expression(input, &report)
+	testing.expect_value(t, expression_error, semantic.Error.None)
+	testing.expect_value(t, operand.mode, semantic.Addressing_Mode.Constant)
+	testing.expect(t, operand.exact != 0)
 	input.node = statement
 	testing.expect_value(t, semantic.check_retained_statement(input, &report), semantic.Error.Uncovered_Construct)
 	input.node = 1
 	_, fallback_error := semantic.check_retained_expression(input, &report)
 	testing.expect_value(t, fallback_error, semantic.Error.Uncovered_Construct)
-	testing.expect_value(t, report.node_total, u64(3))
-	testing.expect_value(t, report.node_counts[int(syntax.Kind.Literal_Expression)], u64(1))
+	testing.expect_value(t, report.node_total, u64(2))
+	testing.expect_value(t, report.node_counts[int(syntax.Kind.Literal_Expression)], u64(0))
 	testing.expect_value(t, report.node_counts[int(syntax.Kind.Return_Statement)], u64(1))
 	testing.expect_value(t, report.node_counts[int(syntax.Kind.File)], u64(1))
-	testing.expect_value(t, report.node_first[int(syntax.Kind.Literal_Expression)], nodes[int(literal) - 1].span)
 	input.node = call
 	_, first_builtin_error := semantic.check_retained_builtin(input, 17, &report)
 	_, second_builtin_error := semantic.check_retained_builtin(input, 17, &report)
@@ -63,15 +64,15 @@ retained_dispatch_reports_uncovered_nodes_and_builtins :: proc(t: ^testing.T) {
 	input.scope = 0
 	_, invalid := semantic.check_retained_expression(input, &report)
 	testing.expect_value(t, invalid, semantic.Error.Invalid_Scope)
-	testing.expect_value(t, report.node_total, u64(3))
+	testing.expect_value(t, report.node_total, u64(2))
 	input.scope = scope
 	input.snapshot = nil
 	_, invalid_source := semantic.check_retained_expression(input, &report)
 	testing.expect_value(t, invalid_source, semantic.Error.Invalid_Value)
-	testing.expect_value(t, report.node_total, u64(3))
+	testing.expect_value(t, report.node_total, u64(2))
 	input.snapshot = bundle.snapshot
 	input.expected_type = semantic.Type_ID(999)
 	_, invalid_hint := semantic.check_retained_expression(input, &report)
 	testing.expect_value(t, invalid_hint, semantic.Error.Invalid_Type)
-	testing.expect_value(t, report.node_total, u64(3))
+	testing.expect_value(t, report.node_total, u64(2))
 }

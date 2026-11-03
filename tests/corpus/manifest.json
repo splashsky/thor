@@ -260,6 +260,39 @@
       "flags": ["-no-entry-point", "-thread-count:1"]
     },
     {
+      "id": "m3expr_unary_complement",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_unary_complement",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Bitwise not cannot be applied to untyped constants '~1'",
+      "diagnostic_position": {"offset": 15, "line": 2, "column": 6},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3expr_unary_not_integer",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_unary_not_integer",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Operator '!' is only allowed on boolean expressions",
+      "diagnostic_position": {"offset": 15, "line": 2, "column": 6},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3expr_unary_neg_string",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_unary_neg_string",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Operator '-' is not allowed with '\"abc\"'",
+      "diagnostic_position": {"offset": 15, "line": 2, "column": 6},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3_recursive_named_type",
       "category": "type_acceptance",
       "path": "cases/m3_recursive_named_type",

@@ -4,7 +4,38 @@ import "../source"
 import "../syntax"
 
 @(private="package")
-retained_expr_literal :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> (Retained_Operand, Error) {return retained_expr_uncovered(input, report)}
+retained_expr_literal :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> (Retained_Operand, Error) {
+	node, error := retained_check_node(input, report)
+	if error != .None {return {}, error}
+	if node.kind != .Literal_Expression || u64(node.tokens.end) != u64(node.tokens.start) + 1 {
+		return {}, .Invalid_Value
+	}
+	token, token_error := syntax.token(input.tree, node.tokens.start)
+	if token_error != .None || token.span != node.span {return {}, .Invalid_Value}
+	if token.kind == .Undefined {return retained_expr_uncovered(input, report)}
+	exact, exact_error := retained_literal_exact(input, report)
+	if exact_error != .None {return {}, exact_error}
+	data := (^Retained_Checker_Data)(input.checker)
+	value := data.values[int(exact) - 1].value
+	untyped: Retained_Untyped_Kind
+	if token.kind == .Rune {
+		untyped = .Rune
+	} else {
+		#partial switch value.kind {
+		case .Integer:    untyped = .Integer
+		case .Rational, .Float: untyped = .Float
+		case .Complex:    untyped = .Complex
+		case .Quaternion: untyped = .Quaternion
+		case .String:     untyped = .String
+		case: return {}, .Invalid_Value
+		}
+	}
+	type, type_error := retained_untyped_basic(data.artifact, untyped)
+	if type_error != .None {return {}, type_error}
+	return Retained_Operand{
+		mode = .Constant, type = type, exact = exact, provenance = {input.node, node.span},
+	}, .None
+}
 
 @(private="package", require_results)
 retained_literal_exact :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> (Exact_ID, Error) {

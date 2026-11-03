@@ -310,7 +310,20 @@ An identifier bound to a resolved type name produces a type operand using
 finding and returns an invalid operand. Without a diagnostic sink, that
 finding instead fails closed as an uncovered construct. Parentheses preserve
 the child's operand and contextual input while changing provenance to their
-own node; errors and uncovered child events propagate unchanged.
+own node; errors and uncovered child events propagate unchanged. Numeric,
+text, and rune literal expressions produce constant operands with checker-owned
+exact values and artifact-owned untyped identities; contextual hints do not
+by themselves convert the literal. If creating its type fails, a decoded value
+may remain owned by the checker until destruction. Undefined literals report
+an uncovered construct through expression dispatch.
+
+For unary `+`, `-`, `!`, and `~` over supported basic operands, expression
+dispatch checks the child first and folds constants through the exact engine.
+Results keep the outer node as provenance; nonconstant results have value mode
+and no entity or exact handle. `!` produces an untyped boolean result.
+Applicable source findings are copied to the caller's diagnostic sink. When
+a required expression spelling, type rule, or exact result is not supported,
+dispatch reports an uncovered construct instead of fabricating a finding.
 
 The package-private `retained_literal_exact` decodes one literal node using
 the injected readers and exact-value engine. It returns a checker-owned exact
