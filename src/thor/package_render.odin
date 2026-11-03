@@ -70,11 +70,13 @@ render_text_output :: proc(findings: []driver.Package_Finding, semantic_mode: bo
 		}
 		view, view_error := source.view(finding.snapshot)
 		position, position_error := source.locate(finding.snapshot, finding.message.primary.start)
+		end_position, end_error := source.locate(finding.snapshot, finding.message.primary.end)
 		if finding.message.code == "PAR148" && finding.message.primary.start > 0 {
 			position, position_error = source.locate(finding.snapshot, finding.message.primary.start - 1)
+			end_position, end_error = position, position_error
 		}
 		line, line_error := source.line_span(finding.snapshot, position.line)
-		if view_error != .None || position_error != .None || line_error != .None {
+		if view_error != .None || position_error != .None || end_error != .None || line_error != .None {
 			buffer.failed = true
 			break
 		}
@@ -106,6 +108,8 @@ render_text_output :: proc(findings: []driver.Package_Finding, semantic_mode: bo
 		runes := 0
 		for _ in text {runes += 1}
 		column = min(column, runes)
+		span_column := max(column, 0)
+		multiline := end_position.line > position.line
 		start_rune, end_rune := 0, runes
 		if runes > 64 {
 			end_rune = min(runes, max(column, 0) + 55)
@@ -121,15 +125,22 @@ render_text_output :: proc(findings: []driver.Package_Finding, semantic_mode: bo
 		}
 		if start_rune > 0 {json_write(&buffer, "... ")}
 		json_write(&buffer, text[start_byte:end_byte])
-		if end_rune < runes {json_write(&buffer, " ...")}
+		if end_rune < runes || multiline {json_write(&buffer, " ...")}
 		json_write(&buffer, " \n\t")
 		column = column - start_rune + (4 if start_rune > 0 else 0)
 		for _ in 0..<max(column, 0) {json_write(&buffer, " ")}
 		json_write(&buffer, "^")
 		width := int(finding.message.primary.end - finding.message.primary.start)
+		trailing := multiline
+		if multiline {
+			width = max(0, runes - span_column)
+		} else if width > end_rune - span_column {
+			width = max(0, end_rune - span_column)
+			trailing = end_rune < runes
+		}
 		if width > 1 {
 			for _ in 0..<width - 2 {json_write(&buffer, "~")}
-			json_write(&buffer, "^")
+			json_write(&buffer, "~ ..." if trailing else "^")
 		}
 		json_write(&buffer, " \n")
 		for note in finding.message.notes {

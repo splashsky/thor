@@ -1,6 +1,15 @@
 {
   "cases": [
     {
+      "id": "recursive_multiline_expression_span",
+      "category": "package_loading",
+      "path": "cases/recursive_multiline_expression_span",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Syntax Error: Expected 1 expressions on the right hand side, got 2"
+    },
+    {
       "id": "recursive_declaration_unary_type",
       "category": "package_loading",
       "path": "cases/recursive_declaration_unary_type",

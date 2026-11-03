@@ -28,8 +28,8 @@ reuses `diagnostic` message data.
   finding is an error or the pipeline cannot complete.
 - Directory and single-file findings share text and JSON rendering. Parse-phase
   text excerpts are cropped around the finding with reference ellipses and
-  adjusted carets, limited to the visible line end after trailing whitespace is
-  trimmed. `PAR148` uses the parser's preceding-byte display position without
+  adjusted carets, with a trailing marker when a span continues past the
+  displayed line or window. Trailing whitespace is trimmed. `PAR148` uses the parser's preceding-byte display position without
   changing its stored byte offset. Semantic findings retain diagnostic text
   presentation.
 - Standard output carries no findings in `check` mode; in
