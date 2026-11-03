@@ -5,9 +5,10 @@
 - `Kind` classifies raw lexemes: identifiers, keywords, literals, symbols,
   whitespace/newlines, comments, file tags, a leading byte-order mark, invalid
   input, and EOF. Its enumerators describe syntax, not resolved meaning.
-- `Token` carries a kind, half-open source byte span, and `malformed` flag for a
-  lexeme that produced one or more lexical errors. Its diagnostic start and count
-  index the corresponding caller-owned diagnostic array in detection order.
+- `Token` carries a kind, half-open source byte span, and `malformed` flag for an
+  invalid token or a lexeme that produced one or more lexical errors. Its
+  diagnostic start and count index the corresponding caller-owned diagnostic
+  array in detection order, including errors detected while loading lookahead.
   No token owns source text or diagnostic storage.
 - `Token_Index`/`Token_Range` address one caller-owned token array. Index zero is
   valid; a half-open range end may equal the returned token count.

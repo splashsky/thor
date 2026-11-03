@@ -38,8 +38,8 @@ package_finding_before :: proc(left, right: Package_Finding) -> (bool, bool) {
 	if a_offset != b_offset {return a_offset < b_offset, true}
 	if left.eof_point {a.column -= 1}
 	if right.eof_point {b.column -= 1}
-	if left.message.code == "PAR148" && left.message.primary.start > 0 {a.column -= 1}
-	if right.message.code == "PAR148" && right.message.primary.start > 0 {b.column -= 1}
+	a.column = diagnostic.reference_column(left.message, a.column)
+	b.column = diagnostic.reference_column(right.message, b.column)
 	if a.line != b.line {return a.line < b.line, true}
 	if a.column != b.column {return a.column < b.column, true}
 	return av.name < bv.name, true
@@ -54,8 +54,8 @@ package_same_finding_position :: proc(left, right: Package_Finding) -> (bool, bo
 	if view_error != .None || a_error != .None || b_error != .None {return false, false}
 	if left.eof_point {a.column -= 1}
 	if right.eof_point {b.column -= 1}
-	if left.message.code == "PAR148" && left.message.primary.start > 0 {a.column -= 1}
-	if right.message.code == "PAR148" && right.message.primary.start > 0 {b.column -= 1}
+	a.column = diagnostic.reference_column(left.message, a.column)
+	b.column = diagnostic.reference_column(right.message, b.column)
 	return diagnostic.reference_offset(view.text, left.message) == diagnostic.reference_offset(view.text, right.message) &&
 	       a.line == b.line && a.column == b.column, true
 }

@@ -47,9 +47,11 @@ make_expression :: proc(t: ^testing.T, text: string, f: ^Expression_Fixture, all
 	if !testing.expect_value(t, measure_error, lexer.Error.None) {return false}
 	raw := make([]lexer.Token, lexical.token_count)
 	lexical_messages := make([]diagnostic.Message, lexical.diagnostic_count)
+	lexical_text := make([]u8, lexical.diagnostic_text_bytes)
 	defer delete(raw)
 	defer delete(lexical_messages)
-	_, scan_error := lexer.scan(snapshot, raw, lexical_messages)
+	defer delete(lexical_text)
+	_, scan_error := lexer.scan(snapshot, raw, lexical_messages, lexical_text)
 	if !testing.expect_value(t, scan_error, lexer.Error.None) {return false}
 	input, input_measure_error := measure_input(snapshot, raw)
 	if !testing.expect_value(t, input_measure_error, Input_Error.None) {return false}

@@ -168,7 +168,8 @@ lexical_findings_survive_with_content :: proc(t: ^testing.T) {
 	defer check_free(&bundle)
 	testing.expect_value(t, bundle.tool_failure, "")
 	testing.expect_value(t, bundle.finding_count, 2)
-	testing.expect_value(t, bundle.messages[0].code, "LEX003")
+	testing.expect_value(t, bundle.messages[0].code, "PAR147")
+	testing.expect_value(t, bundle.messages[1].code, "LEX003")
 	testing.expect_value(t, bundle.has_errors, true)
 	rendered, render_ok := render_findings(&bundle, context.allocator)
 	defer if rendered != nil {

@@ -6,11 +6,22 @@ import "core:unicode/utf8"
 @(require_results)
 reference_offset :: proc(text: string, message: Message) -> u64 {
 	offset := message.primary.start
-	if (message.code == "LEX005" || message.code == "LEX006" || message.code == "LEX007" || message.code == "LEX008") && offset < u64(len(text)) {
+	if (message.code == "LEX001" || message.code == "LEX003" || message.code == "LEX004" ||
+	    message.code == "LEX005" || message.code == "LEX006" || message.code == "LEX007" ||
+	    message.code == "LEX008" || message.code == "LEX011") && offset < u64(len(text)) {
 		_, width := utf8.decode_rune(text[int(offset):])
 		offset += u64(width)
 	}
 	return offset
+}
+
+@(require_results)
+reference_column :: proc(message: Message, column: u64) -> u64 {
+	if message.code == "LEX001" || message.code == "LEX002" || message.code == "LEX003" {
+		return max(column, 2) - 1
+	}
+	if message.code == "PAR148" && message.primary.start > 0 {return column - 1}
+	return column
 }
 
 @(private="package")
@@ -131,9 +142,7 @@ write_reference_text :: proc(writer: ^Writer, message: Message, snapshot: source
 	view, view_error := source.view(snapshot)
 	position, position_error := source.locate(snapshot, message.primary.start)
 	end_position, end_error := source.locate(snapshot, message.primary.end)
-	if message.code == "PAR148" && message.primary.start > 0 {
-		position.column -= 1
-	}
+	position.column = reference_column(message, position.column)
 	if view_error != .None || position_error != .None || end_error != .None || view.file != message.primary.file {
 		return .Invalid_Source
 	}

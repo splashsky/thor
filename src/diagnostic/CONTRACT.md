@@ -34,6 +34,7 @@ all referenced snapshots alive and immutable throughout consumption/rendering.
 | `measure_text` | Validates message and resolves all source locations, returning exact UTF-8 output byte count or zero and an error |
 | `render_text` | Writes into a caller-owned byte buffer after a validation/measurement pass; returns bytes written or required capacity on `Insufficient_Buffer` |
 | `reference_offset` | Returns the reference tokenizer's effective byte offset for a finding in the supplied source text |
+| `reference_column` | Returns the reference tokenizer's display column for a finding and its resolved scalar column |
 | `measure_reference_text`, `render_reference_text` | Measure or write one finding in reference text presentation, including excerpts and notes |
 | `measure_reference_json`, `render_reference_json` | Measure or write an ordered record batch in reference JSON presentation; an empty batch writes no bytes |
 
@@ -66,7 +67,8 @@ For `PAR148`, the displayed column is one less than the tokenizer position,
 while the excerpt caret remains anchored to the unchanged byte offset; the
 independent EOF display convention also applies.
 Reference JSON reports tokenizer byte offsets and source display columns
-independently, including the character following a malformed bit pattern. For
+independently, including lookahead characters for lexical findings. Encoding
+findings use the prior scalar column, clamped to one. For
 multiline spans its end column is at least the starting display column.
 Promoted alignment findings render their source excerpts and suggestions as
 errors; unpromoted warnings retain their excerpt-free presentation.

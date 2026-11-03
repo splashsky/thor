@@ -15,7 +15,8 @@ check_input :: proc(t: ^testing.T, text: string, expected: []lexer.Kind, errors 
 	defer source.destroy_snapshot(&snapshot)
 	raw: [256]lexer.Token
 	lexical_messages: [64]diagnostic.Message
-	lexical, lexical_error := lexer.scan(snapshot, raw[:], lexical_messages[:])
+	lexical_text: [4096]u8
+	lexical, lexical_error := lexer.scan(snapshot, raw[:], lexical_messages[:], lexical_text[:])
 	if !testing.expect_value(t, lexical_error, lexer.Error.None) {
 		return
 	}

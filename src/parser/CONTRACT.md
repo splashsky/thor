@@ -67,8 +67,10 @@ The optional lexical finding array is indexed by the authenticated raw token
 records. The parser emits those findings as it reaches each raw token, literal
 findings when decoding the literal, and grammar and injected policy findings at
 their reference emission points. Conditional and foreign import-path findings
-are deferred until file declaration setup succeeds. An optional exclusively
-borrowed `diagnostic.Budget` counts this stream before output ordering; nil
+are deferred until file declaration setup succeeds. The first invalid raw token
+publishes a file-identity-bearing fatal parse finding after its tokenizer findings
+and stops later parsing and findings. An optional exclusively borrowed
+`diagnostic.Budget` counts this stream before output ordering; nil
 means unlimited. On any API or capacity failure the budget is restored to its
 entry value so the caller can retry. Successful publication stops at the first
 error beyond the limit. A build-tag callback can exclude the file after its

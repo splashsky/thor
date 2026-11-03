@@ -80,10 +80,8 @@ write_reference_json_finding :: proc(writer: ^Writer, record: Reference_Record) 
 	view, view_error := source.view(snapshot)
 	start, start_error := source.locate(snapshot, message.primary.start)
 	end, end_error := source.locate(snapshot, message.primary.end)
-	if message.code == "PAR148" && message.primary.start > 0 {
-		start.column -= 1
-		end.column -= 1
-	}
+	start.column = reference_column(message, start.column)
+	end.column = reference_column(message, end.column)
 	if view_error != .None || start_error != .None || end_error != .None || message.primary.file != view.file {
 		return .Invalid_Source
 	}

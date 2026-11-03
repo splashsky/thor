@@ -12,6 +12,24 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "m3_lex_fatal_lookahead",
+      "category": "lexical_error",
+      "path": "cases/m3_lex_fatal_lookahead",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "invalid token found in file"
+    },
+    {
+      "id": "m3_lex_encoding_in_trivia_and_literal",
+      "category": "lexical_error",
+      "path": "cases/m3_lex_encoding_in_trivia_and_literal",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Illegal UTF-8 encoding"
+    },
+    {
       "id": "m3_retained_array_counts",
       "category": "type_acceptance",
       "path": "cases/m3_retained_array_counts",

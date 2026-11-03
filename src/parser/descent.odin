@@ -50,7 +50,7 @@ Descent :: struct {
 	allocator: mem.Allocator,
 	node_count, expression_level, when_depth: int,
 	fix_position, fix_count: int,
-	has_fix, halted, capacity_exceeded, allow_range, stop_in, foreign_scope, allow_empty_operand: bool,
+	has_fix, halted, fatal_token, capacity_exceeded, allow_range, stop_in, foreign_scope, allow_empty_operand: bool,
 	last_published: bool,
 	allocation_failed, too_large: bool,
 	exhausted: File_Buffer,
@@ -59,7 +59,7 @@ Descent :: struct {
 @(private="package")
 descent_publish :: proc(state: ^Descent, message: diagnostic.Message) {
 	state.last_published = false
-	if state.capacity_exceeded {return}
+	if state.capacity_exceeded || state.fatal_token {return}
 	if state.message_count >= len(state.messages) {
 		state.capacity_exceeded = true
 		state.exhausted = .Messages
@@ -102,6 +102,19 @@ descent_read_raw :: proc(state: ^Descent, end: int) {
 			}
 		}
 		state.raw_cursor += 1
+		if token.kind == .Invalid && !state.halted && !state.capacity_exceeded {
+			view, _ := source.view(state.snapshot)
+			prefix := "Syntax Error: Failed to parse file: "
+			start := state.text_count + len(prefix)
+			parts := [?]string{prefix, view.name, "; invalid token found in file"}
+			descent_message(state, {token.span.file, token.span.start, token.span.start}, parts[:])
+			if state.last_published {
+				for j in start..<start + len(view.name) {
+					if state.text[j] == '\\' {state.text[j] = '/'}
+				}
+			}
+			state.fatal_token, state.halted = true, true
+		}
 	}
 }
 
@@ -135,7 +148,7 @@ descent_token_text :: proc(state: ^Descent, index: int) -> string {
 @(private="package")
 descent_message :: proc(state: ^Descent, point: source.Span, parts: []string, severity := diagnostic.Severity.Error, deferred := false) {
 	state.last_published = false
-	if state.capacity_exceeded {return}
+	if state.capacity_exceeded || state.fatal_token {return}
 	promoted := severity == .Warning && state.warnings_as_errors
 	if !deferred && state.message_count >= len(state.messages) {
 		state.capacity_exceeded = true

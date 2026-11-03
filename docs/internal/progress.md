@@ -468,12 +468,12 @@ passes 3387/4636, with 34 improvements and no regressions or timeouts against
 | `comp_dir_attr_decl_reject` | A | Directive-expression statement span differs. |
 | `file_attribute_conditional` | A | Attribute target conditional span; fixed. |
 | `foreign_body_attr_when` | A | Attribute target conditional span; fixed. |
-| `conditional_lexical_error` | A | Invalid-token fatal parse diagnostic and illegal-character wording, location, and recovery differ. |
-| `lex_bad_utf8_reject` | A | Invalid UTF-8 reporting and fatal-token diagnostic differ. |
-| `lex_formfeed_reject` | A | Illegal-character reporting and fatal-token diagnostic differ. |
-| `lex_nul_reject` | A | NUL reporting and fatal-token diagnostic differ. |
+| `conditional_lexical_error` | A, fixed | Invalid tokens now report fatal parse and tokenizer findings with reference recovery. |
+| `lex_bad_utf8_reject` | A, fixed | Invalid UTF-8 lookahead and fatal-token findings use reference positions and order. |
+| `lex_formfeed_reject` | A, fixed | Illegal-character and fatal-token findings use reference positions and text. |
+| `lex_nul_reject` | A, fixed | NUL lookahead, illegal-character, and fatal-token findings match the reference. |
 | `lex_unterminated_block_reject` | A | Unterminated block-comment EOF wording and position; fixed. |
-| `lexical_missing_digits` | A | Invalid base-prefix reporting and fatal-token recovery differ. |
+| `lexical_missing_digits` | A, fixed | Empty base prefixes report their base-specific tokenizer error and fatal-token recovery. |
 | `lexical_open_comment` | A | Unterminated block-comment EOF wording and position; fixed. |
 | `m3exact_exponent_limit` | A | Exact integer conversion permits a reference-rejected exponent. |
 | `m3exact_fraction_exponent_limit` | A | Exact rational conversion permits a reference-rejected exponent. |

@@ -56,7 +56,7 @@ report :: proc(state: ^State, code, message, help: string, start, end: int) {
 }
 
 @(private="package")
-report_number :: proc(state: ^State, code, prefix, suffix: string, value: u64, position: int) {
+report_number :: proc(state: ^State, code, prefix, suffix: string, value: u64, position: int, insertion := "", separator := "") {
 	digits: [24]u8
 	at := len(digits)
 	number := value
@@ -66,7 +66,7 @@ report_number :: proc(state: ^State, code, prefix, suffix: string, value: u64, p
 		number /= 10
 		if number == 0 {break}
 	}
-	size := len(prefix) + len(digits) - at + len(suffix)
+	size := len(prefix) + len(insertion) + len(separator) + len(digits) - at + len(suffix)
 	if size > max(int) - state.result.diagnostic_text_bytes {
 		state.error = .Too_Large
 		return
@@ -91,6 +91,8 @@ report_number :: proc(state: ^State, code, prefix, suffix: string, value: u64, p
 			rendered = state.rendered[start:start + size]
 		}
 		end := copy(rendered, prefix)
+		end += copy(rendered[end:], insertion)
+		end += copy(rendered[end:], separator)
 		end += copy(rendered[end:], digits[at:])
 		end += copy(rendered[end:], suffix)
 		message = string(rendered[:end])
@@ -117,24 +119,29 @@ begins :: proc(state: ^State, text: string) -> bool {
 }
 
 @(private="package")
-advance :: proc(state: ^State) {
-	if state.position == len(state.text) {
-		return
-	}
-	if state.text[state.position] > 0 && state.text[state.position] < 0x80 {
-		state.position += 1
-		return
-	}
-	r, width := utf8.decode_rune(state.text[state.position:])
+inspect_current :: proc(state: ^State) {
+	if state.position == len(state.text) {return}
 	start := state.position
-	state.position += width
+	r, width := utf8.decode_rune(state.text[start:])
 	if r == utf8.RUNE_ERROR && width == 1 {
-		report(state, "LEX001", "The source contains an invalid UTF-8 byte.", "Save the source with valid UTF-8 encoding.", start, state.position)
+		report(state, "LEX001", "Syntax Error: Illegal UTF-8 encoding", "", start, start)
 	} else if r == 0 {
-		report(state, "LEX002", "A zero byte is not allowed in source text.", "Remove the zero byte or use an escape inside a literal.", start, state.position)
+		report(state, "LEX002", "Syntax Error: Illegal character NUL", "", start, start)
 	} else if r == utf8.RUNE_BOM && start != 0 {
-		report(state, "LEX003", "A byte-order mark is only allowed at the start of the file.", "Remove this byte-order mark.", start, state.position)
+		report(state, "LEX003", "Syntax Error: Illegal byte order mark", "", start, start)
 	}
+}
+
+@(private="package")
+advance :: proc(state: ^State) {
+	if state.position == len(state.text) {return}
+	if state.text[state.position] < 0x80 {
+		state.position += 1
+	} else {
+		_, width := utf8.decode_rune(state.text[state.position:])
+		state.position += width
+	}
+	inspect_current(state)
 }
 
 @(private="package")
@@ -204,7 +211,15 @@ number :: proc(state: ^State) -> Kind {
 		take_ascii(state, 2)
 		digits(state, 16)
 		if state.position == start + 2 {
-			report(state, "LEX004", "A numeric base prefix must be followed by digits.", "Add digits after the prefix.", start, state.position)
+			message := "Syntax Error: Invalid hexadecimal integer"
+			switch state.text[start + 1] {
+			case 'b': message = "Syntax Error: Invalid binary integer"
+			case 'o': message = "Syntax Error: Invalid octal integer"
+			case 'd': message = "Syntax Error: Invalid explicitly decimal integer"
+			case 'z': message = "Syntax Error: Invalid dozenal integer"
+			case 'h': message = "Syntax Error: Invalid hexadecimal float"
+			}
+			report(state, "LEX004", message, "", state.position, state.position)
 			return .Invalid
 		}
 		if bit_pattern {
@@ -419,10 +434,12 @@ next_kind :: proc(state: ^State) -> Kind {
 			return kind
 		}
 	}
-	before := state.result.diagnostic_count
 	advance(state)
-	if state.result.diagnostic_count == before {
-		report(state, "LEX011", "This character cannot begin a token.", "Remove the character or place it in a literal or comment.", start, state.position)
+	if r != utf8.RUNE_BOM {
+		character := state.text[start:state.position]
+		if r == utf8.RUNE_ERROR {character = "�"}
+		if r == 0 {character = ""}
+		report_number(state, "LEX011", "Syntax Error: Illegal character: ", ")", u64(r), state.position, character, " (")
 	}
 	return .Invalid
 }
@@ -441,7 +458,7 @@ emit :: proc(state: ^State, kind: Kind, start: int, before: int) {
 		state.tokens[state.result.token_count] = Token{
 			kind = kind,
 			span = source.Span{state.file, u64(start), u64(state.position)},
-			malformed = state.result.diagnostic_count != before,
+			malformed = kind == .Invalid || state.result.diagnostic_count != before,
 			diagnostic_start = before,
 			diagnostic_count = state.result.diagnostic_count - before,
 		}
@@ -462,11 +479,13 @@ process :: proc(snapshot: source.Snapshot, tokens: ^[]Token, messages: ^[]diagno
 	defer if publish {
 		tokens^, messages^ = state.tokens, state.messages
 	}
+	if len(state.text) > 0 {inspect_current(&state)}
+	before := 0
 	for state.position < len(state.text) && state.error == .None {
 		start := state.position
-		before := state.result.diagnostic_count
 		kind := next_kind(&state)
 		emit(&state, kind, start, before)
+		before = state.result.diagnostic_count
 	}
 	emit(&state, .EOF, state.position, state.result.diagnostic_count)
 	if state.error != .None {

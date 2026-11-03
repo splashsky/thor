@@ -354,7 +354,7 @@ insufficient_buffers_leave_both_output_arrays_unchanged :: proc(t: ^testing.T) {
 	messages := [?]diagnostic.Message{{code = "sentinel"}}
 	required, measurement_error := measure(snapshot)
 	testing.expect_value(t, measurement_error, Error.None)
-	testing.expect_value(t, required, Result{token_count = 2, diagnostic_count = 1, has_errors = true})
+	testing.expect_value(t, required, Result{token_count = 2, diagnostic_count = 1, diagnostic_text_bytes = len("Syntax Error: Illegal character: § (167)"), has_errors = true})
 	_, first_error := scan(snapshot, tokens[:1], messages[:])
 	testing.expect_value(t, first_error, Error.Insufficient_Buffers)
 	_, second_error := scan(snapshot, tokens[:], nil)
@@ -405,7 +405,8 @@ every_byte_value_has_bounded_progress_and_source_provenance :: proc(t: ^testing.
 		}
 		tokens: [4]Token
 		messages: [4]diagnostic.Message
-		result, error := scan(snapshot, tokens[:], messages[:])
+		text: [128]u8
+		result, error := scan(snapshot, tokens[:], messages[:], text[:])
 		testing.expect_value(t, error, Error.None)
 		testing.expect_value(t, result.token_count, 2)
 		testing.expect_value(t, tokens[0].span, source.Span{1, 0, 1})
