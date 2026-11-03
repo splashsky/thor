@@ -301,7 +301,12 @@ descent_switch :: proc(state: ^Descent, file_scope, in_procedure: bool) -> int {
 			separator = descent_node(state, .Operator, state.position, state.position + 1)
 			descent_advance(state)
 			selector = 0
-			if state.tokens[state.position].kind != .Open_Brace {selector = descent_simple_statement(state, false)}
+			if state.tokens[state.position].kind != .Open_Brace {
+				stop_in := state.stop_in
+				state.stop_in = true
+				selector = descent_simple_statement(state, false)
+				state.stop_in = stop_in
+			}
 		}
 	}
 	state.expression_level = level
