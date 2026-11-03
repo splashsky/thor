@@ -24,7 +24,7 @@
       "path": "cases/recursive_invalid_package_recovery",
       "mode": "check",
       "compile_exit": 1,
-      "flags": ["-thread-count:1"],
+      "flags": [],
       "diagnostic_contains": "Syntax Error: Expected 'identifier' after package, got '@'"
     },
     {
@@ -69,7 +69,7 @@
       "path": "cases/recursive_keyword_notes",
       "mode": "check",
       "compile_exit": 1,
-      "flags": ["-thread-count:1"],
+      "flags": [],
       "diagnostic_contains": "Note: 'defer' is a keyword"
     },
     {
@@ -96,7 +96,7 @@
       "path": "cases/recursive_implicit_selector_postfix",
       "mode": "check",
       "compile_exit": 1,
-      "flags": ["-thread-count:1"],
+      "flags": [],
       "diagnostic_contains": "Syntax Error: Expected ';', got ."
     },
     {
@@ -159,7 +159,7 @@
       "path": "cases/recursive_global_value_counts",
       "mode": "check",
       "compile_exit": 1,
-      "flags": ["-thread-count:1"],
+      "flags": [],
       "diagnostic_contains": "Syntax Error: Expected 1 expressions on the right hand side, got 2"
     },
     {
@@ -285,7 +285,7 @@
       "path": "cases/file_statement_invalid_colon",
       "mode": "check",
       "compile_exit": 1,
-      "flags": ["-thread-count:1"],
+      "flags": [],
       "diagnostic_contains": "Syntax Error: Expected a statement, got ':'"
     },
     {
@@ -339,7 +339,7 @@
       "path": "cases/multiline_indent_less",
       "mode": "check",
       "compile_exit": 1,
-      "flags": ["-thread-count:1", "-json-errors"],
+      "flags": ["-json-errors"],
       "diagnostic_contains": "Syntax Error: This line is indented less than the closing delimiter of the multi-line string literal",
       "diagnostic_position": {"offset": 24, "line": 4, "column": 2},
       "diagnostic_severity": "error"
