@@ -1,0 +1,280 @@
+package parser
+
+import "../lexer"
+import "../source"
+
+@(private="package", require_results)
+descent_spelling :: proc(state: ^Descent, index: int) -> string {
+	view, error := source.view(state.snapshot)
+	if error != .None {return ""}
+	span := state.tokens[index].span
+	return view.text[int(span.start):int(span.end)]
+}
+
+@(private="package")
+descent_expect_after :: proc(state: ^Descent, expected: lexer.Kind, spelling, after: string) {
+	if state.halted || state.capacity_exceeded {return}
+	token := state.tokens[state.position]
+	if token.kind != expected {
+		point := source.Span{token.span.file, token.span.start, token.span.start}
+		if token.synthetic && point.start > 0 {point.start -= 1; point.end = point.start}
+		parts := [?]string{"Syntax Error: Expected '", spelling, "' after ", after, ", got '", descent_token_text(state, state.position), "'"}
+		descent_message(state, point, parts[:])
+		if token.synthetic {descent_advance(state)}
+	}
+	descent_advance(state)
+}
+
+@(private="package", require_results)
+descent_starts_expression :: proc "contextless" (kind: lexer.Kind) -> bool {
+	if expression_literal(kind) || expression_unary(kind) {return true}
+	#partial switch kind {
+	case .Identifier, .Kw_Context, .Kw_Typeid, .Open_Paren, .Dot:
+		return true
+	}
+	return false
+}
+
+@(private="package", require_results)
+descent_expression_list :: proc(state: ^Descent) -> (int, int) {
+	start := state.position
+	first, last, count := 0, 0, 0
+	for descent_starts_expression(state.tokens[state.position].kind) && !state.halted && !state.capacity_exceeded {
+		node := descent_expression(state, 1)
+		if node == 0 {break}
+		descent_append(state, &first, &last, node)
+		count += 1
+		if state.tokens[state.position].kind != .Comma {break}
+		descent_advance(state)
+	}
+	if count == 0 {return 0, 0}
+	return descent_list(state, .Expression_List, start, state.position, first), count
+}
+
+@(private="package", require_results)
+descent_import :: proc(state: ^Descent, in_procedure: bool) -> int {
+	start := state.position
+	descent_advance(state)
+	name := 0
+	name_position := state.position
+	if state.tokens[state.position].kind == .Identifier {
+		name = descent_node(state, .Name, state.position, state.position + 1)
+		descent_advance(state)
+	}
+	path_start := state.position
+	path := 0
+	if is_import_string(state.tokens[state.position].kind) {
+		path = descent_node(state, .Literal_Expression, state.position, state.position + 1)
+		descent_advance(state)
+	} else {
+		descent_expect_after(state, .String, "string", "import")
+	}
+	if in_procedure {
+		descent_error(state, name_position, "Syntax Error: Cannot use 'import' within a procedure. This must be done at the file scope")
+	}
+	path_children := [?]int{path}
+	region := descent_node(state, .Value_Region, path_start, state.position, path_children[:])
+	children := [?]int{name, region}
+	node := descent_node(state, .Import_Declaration, start, state.position, children[:])
+	descent_separator(state)
+	return node
+}
+
+@(private="package", require_results)
+descent_assignment :: proc "contextless" (kind: lexer.Kind) -> bool {
+	#partial switch kind {
+	case .Assign, .Add_Assign, .Subtract_Assign, .Multiply_Assign, .Divide_Assign,
+	     .Remainder_Assign, .Modulo_Assign, .And_Assign, .Or_Assign, .Xor_Assign,
+	     .And_Not_Assign, .Shift_Left_Assign, .Shift_Right_Assign, .Logical_And_Assign, .Logical_Or_Assign:
+		return true
+	}
+	return false
+}
+
+@(private="package", require_results)
+descent_simple_statement :: proc(state: ^Descent, file_scope: bool) -> int {
+	start := state.position
+	left, left_count := descent_expression_list(state)
+	if left == 0 {return 0}
+	kind := state.tokens[state.position].kind
+	if kind == .Colon {
+		colon := descent_node(state, .Operator, state.position, state.position + 1)
+		descent_advance(state)
+		first := state.nodes[left - 1].first
+		for child := first; child != 0; child = state.nodes[child - 1].next {
+			node := &state.nodes[child - 1]
+			if node.kind == .Identifier_Expression && state.tokens[node.start].kind == .Identifier {node.kind = .Name}
+		}
+		type_start := state.position
+		type_node := 0
+		if state.tokens[state.position].kind != .Colon && state.tokens[state.position].kind != .Assign && descent_starts_expression(state.tokens[state.position].kind) {
+			type_node = descent_expression(state, 1)
+		}
+		initializer := 0
+		value_start := state.position
+		values, value_count := 0, 0
+		if state.tokens[state.position].kind == .Colon || state.tokens[state.position].kind == .Assign {
+			initializer_kind := state.tokens[state.position].kind
+			initializer = descent_node(state, .Operator, state.position, state.position + 1)
+			descent_advance(state)
+			value_start = state.position
+			values, value_count = descent_expression_list(state)
+			if value_count > left_count {
+				descent_error(state, state.position, "Syntax Error: Too many values on the right hand side of the declaration")
+			} else if value_count < left_count && initializer_kind == .Colon {
+				descent_error(state, state.position, "Syntax Error: All constant declarations must be defined")
+			} else if value_count == 0 {
+				descent_error(state, state.position, "Syntax Error: Expected an expression for this declaration")
+			}
+		} else if type_node == 0 {
+			descent_error(state, state.position, "Syntax Error: Missing variable type or initialization")
+		}
+		if file_scope {
+			first_child := first
+			last_child := first
+			for last_child != 0 && state.nodes[last_child - 1].next != 0 {last_child = state.nodes[last_child - 1].next}
+			if type_node != 0 {
+				type_children := [?]int{type_node}
+				region := descent_node(state, .Type_Region, type_start, state.nodes[type_node - 1].end, type_children[:])
+				descent_append(state, &first_child, &last_child, region)
+			}
+			if values != 0 {
+				value_children := [?]int{values}
+				region := descent_node(state, .Value_Region, value_start, state.position, value_children[:])
+				descent_append(state, &first_child, &last_child, region)
+			}
+			return descent_list(state, .Value_Declaration, start, state.position, first_child)
+		}
+		state.nodes[left - 1].kind = .Name_List
+		type_child := type_node
+		children := [?]int{left, colon, type_child, initializer, values}
+		return descent_node(state, .Local_Declaration, start, state.position, children[:])
+	}
+	if descent_assignment(kind) {
+		operator := descent_node(state, .Operator, state.position, state.position + 1)
+		descent_advance(state)
+		right, _ := descent_expression_list(state)
+		children := [?]int{left, operator, right}
+		return descent_node(state, .Assignment_Statement, start, state.position, children[:])
+	}
+	children := [?]int{left}
+	return descent_node(state, .Expression_Statement, start, state.position, children[:])
+}
+
+@(private="package", require_results)
+descent_block :: proc(state: ^Descent, file_scope, in_procedure: bool) -> int {
+	start := state.position
+	descent_advance(state)
+	first, last := 0, 0
+	for state.tokens[state.position].kind != .Close_Brace && state.tokens[state.position].kind != .EOF && !state.halted && !state.capacity_exceeded {
+		before := state.position
+		child := descent_statement(state, file_scope, in_procedure)
+		descent_append(state, &first, &last, child)
+		if state.position == before && state.tokens[state.position].kind != .EOF && !descent_recovery_starter(state.tokens[state.position].kind) {
+			descent_advance(state)
+		}
+	}
+	descent_expect(state, .Close_Brace, "}")
+	return descent_list(state, .Block_Statement, start, state.position, first)
+}
+
+@(private="package", require_results)
+descent_statement :: proc(state: ^Descent, file_scope, in_procedure: bool) -> int {
+	start := state.position
+	kind := state.tokens[start].kind
+	#partial switch kind {
+	case .Kw_Import:
+		return descent_import(state, in_procedure)
+	case .Open_Brace:
+		if !in_procedure {descent_error(state, start, "Syntax Error: You cannot use a block statement in the file scope")}
+		return descent_block(state, file_scope, in_procedure)
+	case .Semicolon:
+		descent_advance(state)
+		return descent_node(state, .Empty_Statement, start, state.position)
+	case .Kw_Return:
+		operator := descent_node(state, .Operator, start, start + 1)
+		descent_advance(state)
+		if !in_procedure {
+			descent_error(state, state.position, "Syntax Error: You cannot use a return statement in the file scope")
+			children := [?]int{operator}
+			return descent_node(state, .Invalid, start, state.position, children[:])
+		}
+		values, _ := descent_expression_list(state)
+		children := [?]int{operator, values}
+		node := descent_node(state, .Return_Statement, start, state.position, children[:])
+		descent_separator(state)
+		return node
+	case .Kw_Break, .Kw_Continue, .Kw_Fallthrough:
+		operator := descent_node(state, .Operator, start, start + 1)
+		descent_advance(state)
+		label := 0
+		if kind != .Kw_Fallthrough && state.tokens[state.position].kind == .Identifier {
+			label = descent_node(state, .Name, state.position, state.position + 1)
+			descent_advance(state)
+		}
+		children := [?]int{operator, label}
+		node := descent_node(state, .Branch_Statement, start, state.position, children[:])
+		descent_separator(state)
+		return node
+	}
+	if descent_starts_expression(kind) {
+		node := descent_simple_statement(state, file_scope)
+		descent_separator(state)
+		return node
+	}
+	parts := [?]string{"Syntax Error: Expected a statement, got '", descent_token_text(state, start), "'"}
+	token := state.tokens[start]
+	descent_message(state, {token.span.file, token.span.start, token.span.start}, parts[:])
+	descent_next_statement(state)
+	return descent_node(state, .Invalid, start, state.position)
+}
+
+@(private="package", require_results)
+descent_file :: proc(state: ^Descent) -> int {
+	first, last := 0, 0
+	invalid := -1
+	for state.tokens[state.position].kind != .Kw_Package && state.tokens[state.position].kind != .EOF && !state.capacity_exceeded {
+		if state.tokens[state.position].kind == .File_Tag {
+			tag := descent_node(state, .File_Tag, state.position, state.position + 1)
+			descent_append(state, &first, &last, tag)
+		} else if invalid < 0 {
+			invalid = state.position
+		}
+		descent_advance(state)
+	}
+	if state.tokens[state.position].kind == .EOF {
+		if invalid >= 0 {
+			descent_error(state, invalid, "Syntax Error: Expected a package declaration at the beginning of the file")
+		} else if first != 0 {
+			descent_error(state, state.position, "Syntax Error: Expected a package declaration at the beginning of the file")
+		}
+		return descent_list(state, .File, 0, len(state.tokens), first)
+	}
+	if invalid >= 0 {
+		descent_error(state, invalid, "Syntax Error: Expected only comments or lines starting with '#+' before the package declaration")
+		return descent_list(state, .File, 0, len(state.tokens), first)
+	}
+	start := state.position
+	descent_advance(state)
+	name := 0
+	if state.tokens[state.position].kind == .Identifier {
+		if descent_spelling(state, state.position) == "_" {descent_error(state, state.position, "Syntax Error: Invalid package name '_'")}
+		name = descent_node(state, .Name, state.position, state.position + 1)
+	}
+	descent_expect_after(state, .Identifier, "identifier", "package")
+	children := [?]int{name}
+	clause := descent_node(state, .Package_Clause, start, state.position, children[:])
+	descent_append(state, &first, &last, clause)
+	descent_separator(state)
+	if state.message_count == 0 {
+		for state.tokens[state.position].kind != .EOF && !state.halted && !state.capacity_exceeded {
+			before := state.position
+			child := descent_statement(state, true, false)
+			descent_append(state, &first, &last, child)
+			if state.position == before && state.tokens[state.position].kind != .EOF && !descent_recovery_starter(state.tokens[state.position].kind) {
+				descent_advance(state)
+			}
+		}
+	}
+	return descent_list(state, .File, 0, len(state.tokens), first)
+}

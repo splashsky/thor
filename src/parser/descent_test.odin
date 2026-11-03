@@ -229,3 +229,49 @@ descent_conditional_and_assertion_expressions :: proc(t: ^testing.T) {
 	defer syntax.destroy_tree(&tree)
 	testing.expect_value(t, tree_error, syntax.Error.None)
 }
+
+@(test)
+descent_file_retains_header_import_and_declaration :: proc(t: ^testing.T) {
+	fixture: Outline_Fixture
+	defer source.destroy_snapshot(&fixture.snapshot)
+	if !make_outline(t, "package p\nimport foo \"bar\"\nx :: 1 + 2\n", &fixture) {return}
+	messages: [8]diagnostic.Message
+	text: [1024]u8
+	nodes: [64]Descent_Node
+	state := Descent{snapshot = fixture.snapshot, tokens = fixture.tokens[:fixture.input.token_count], messages = messages[:], text = text[:], nodes = nodes[:]}
+	root := descent_file(&state)
+	if !testing.expect(t, root != 0 && !state.capacity_exceeded) {return}
+	testing.expect_value(t, state.message_count, 0)
+	output: [64]syntax.Node
+	stack: [64]Descent_Write_Frame
+	count, ok := descent_write_nodes(&state, root, output[:], stack[:])
+	if !testing.expect(t, ok) {return}
+	tree, tree_error := syntax.create_tree(fixture.snapshot, state.tokens, output[:count], context.allocator)
+	defer syntax.destroy_tree(&tree)
+	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+	package_id, _ := syntax.first_child(tree, 1)
+	import_id, _ := syntax.next_sibling(tree, package_id)
+	decl_id, _ := syntax.next_sibling(tree, import_id)
+	package_node, _ := syntax.node(tree, package_id)
+	import_node, _ := syntax.node(tree, import_id)
+	decl_node, _ := syntax.node(tree, decl_id)
+	testing.expect_value(t, package_node.kind, syntax.Kind.Package_Clause)
+	testing.expect_value(t, import_node.kind, syntax.Kind.Import_Declaration)
+	testing.expect_value(t, decl_node.kind, syntax.Kind.Value_Declaration)
+}
+
+@(test)
+descent_header_stops_before_file_statements :: proc(t: ^testing.T) {
+	fixture: Outline_Fixture
+	defer source.destroy_snapshot(&fixture.snapshot)
+	if !make_outline(t, "package : main\nx :: 1\n", &fixture) {return}
+	messages: [8]diagnostic.Message
+	text: [1024]u8
+	nodes: [32]Descent_Node
+	state := Descent{snapshot = fixture.snapshot, tokens = fixture.tokens[:fixture.input.token_count], messages = messages[:], text = text[:], nodes = nodes[:]}
+	root := descent_file(&state)
+	testing.expect(t, root != 0)
+	testing.expect_value(t, state.message_count, 2)
+	testing.expect_value(t, messages[0].message, "Syntax Error: Expected 'identifier' after package, got ':'")
+	testing.expect_value(t, messages[1].message, "Syntax Error: Expected ';', got identifier")
+}
