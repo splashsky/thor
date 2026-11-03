@@ -1,6 +1,32 @@
 {
   "cases": [
     {
+      "id": "m3builtin_quaternion",
+      "category": "type_acceptance",
+      "path": "cases/m3builtin_quaternion",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3builtin_quaternion_arity",
+      "category": "type_rejection",
+      "path": "cases/m3builtin_quaternion_arity",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Too few arguments for 'quaternion', expected 4, got 3"
+    },
+    {
+      "id": "m3builtin_quaternion_duplicate",
+      "category": "type_rejection",
+      "path": "cases/m3builtin_quaternion_duplicate",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Previously assigned field: 'imag'"
+    },
+    {
       "id": "m3builtin_swizzle_simd_limit",
       "category": "type_rejection",
       "path": "cases/m3builtin_swizzle_simd_limit",

@@ -978,6 +978,13 @@ untyped complex constant; runtime arguments must resolve to one normal
 floating-point domain, with covered untyped conversions. A compatible
 contextual complex type is preserved. Unrepresented conversions, mismatches,
 and operand diagnostics fail closed; arity reports the written callee.
+The retained `quaternion` handler covers four consistently named components,
+in either xyzw or real/imag/jmag/kmag form and any source order. It checks
+component expressions in source order, applies the first typed component's
+conversions, and stores constants in real/imag/jmag/kmag order. Compatible
+contextual quaternion types are preserved. Duplicate fields and arity have
+diagnostics; mixed naming styles, positional forms, and other unrepresented
+diagnostics fail closed.
 The retained `abs` handler preserves the type of represented basic integer and
 floating values and folds constants through the exact-value engine. Typed
 constant results are checked for representability; failures whose diagnostic
