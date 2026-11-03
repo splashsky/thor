@@ -57,6 +57,9 @@ retained_declaration_cycle :: proc(input: Retained_Check_Input, repeated: int, r
 	for &entry, i in path {
 		declaration := data.declarations[entry.declaration]
 		if declaration.state != .Resolving {return {}, .Invalid_Value}
+		if declaration.declaring_scope != declaration.file_scope {
+			return {}, retained_uncovered_node(input, report)
+		}
 		if declaration.typed && (i < head || count - head != 1) {
 			return {}, retained_uncovered_node(input, report)
 		}

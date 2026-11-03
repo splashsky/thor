@@ -24,6 +24,7 @@ Retained_Declaration_State :: enum {
 Retained_Declaration :: struct {
 	collected: Collected_Declaration,
 	file_scope: Scope_ID,
+	declaring_scope: Scope_ID,
 	state: Retained_Declaration_State,
 	operand: Retained_Operand,
 	parent: int,
@@ -33,6 +34,16 @@ Retained_Declaration :: struct {
 
 @(require_results)
 retained_register_declaration :: proc(checker: Retained_Checker, file_scope: Scope_ID, declaration: Collected_Declaration) -> Error {
+	return retained_register_declaration_in_scope(checker, file_scope, declaration, false)
+}
+
+@(require_results)
+retained_register_lexical_declaration :: proc(checker: Retained_Checker, file_scope: Scope_ID, declaration: Collected_Declaration) -> Error {
+	return retained_register_declaration_in_scope(checker, file_scope, declaration, true)
+}
+
+@(private="package", require_results)
+retained_register_declaration_in_scope :: proc(checker: Retained_Checker, file_scope: Scope_ID, declaration: Collected_Declaration, lexical: bool) -> Error {
 	if checker == nil {return .Invalid_Value}
 	data := (^Retained_Checker_Data)(checker)
 	artifact, artifact_error := artifact_writable(data.artifact)
@@ -51,7 +62,18 @@ retained_register_declaration :: proc(checker: Retained_Checker, file_scope: Sco
 	}
 	symbol := artifact.symbols[int(declaration.symbol) - 1]
 	if symbol.kind != .Constant {return .Invalid_Kind}
-	if symbol.scope != file_scope && symbol.scope != parent {
+	declaring_scope := file_scope
+	if lexical {
+		declaring_scope = symbol.scope
+		if declaring_scope == 0 || u64(declaring_scope) > u64(len(artifact.scopes)) {return .Invalid_Scope}
+		kind := artifact.scopes[int(declaring_scope) - 1].kind
+		if kind != .Procedure && kind != .Block && kind != .Nested {return .Invalid_Scope}
+		current := declaring_scope
+		for current != file_scope && current != 0 {
+			current = artifact.scopes[int(current) - 1].parent
+		}
+		if current != file_scope {return .Invalid_Scope}
+	} else if symbol.scope != file_scope && symbol.scope != parent {
 		return .Invalid_Scope
 	}
 	if declaration.file == 0 || declaration.file != symbol.span.file ||
@@ -60,12 +82,13 @@ retained_register_declaration :: proc(checker: Retained_Checker, file_scope: Sco
 	}
 	for previous in data.declarations {
 		if previous.collected.symbol != declaration.symbol {continue}
-		if previous.file_scope == file_scope && previous.collected == declaration {return .None}
+		if previous.file_scope == file_scope && previous.declaring_scope == declaring_scope &&
+		   previous.collected == declaration {return .None}
 		return .Invalid_Value
 	}
 	if len(data.declarations) == max(int) {return .Too_Large}
 	if reserve(&data.declarations, len(data.declarations) + 1) != nil {return .Allocation_Failed}
-	append(&data.declarations, Retained_Declaration{collected = declaration, file_scope = file_scope})
+	append(&data.declarations, Retained_Declaration{collected = declaration, file_scope = file_scope, declaring_scope = declaring_scope})
 	return .None
 }
 
@@ -75,8 +98,15 @@ retained_declaration_value_node :: proc(input: Retained_Check_Input, declaration
 	artifact, artifact_error := artifact_data(data.artifact)
 	if artifact_error != .None {return 0, artifact_error}
 	node, node_error := syntax.node(input.tree, declaration.declaration)
-	if node_error != .None || node.kind != .Value_Declaration {return 0, .Invalid_Value}
+	if node_error != .None {return 0, .Invalid_Value}
 	symbol := artifact.symbols[int(declaration.symbol) - 1]
+	scope_kind := artifact.scopes[int(symbol.scope) - 1].kind
+	if node.kind == .Local_Declaration {
+		if scope_kind != .Procedure && scope_kind != .Block && scope_kind != .Nested {return 0, .Invalid_Value}
+		return retained_local_declaration_value_node(input, declaration, type_node, report)
+	}
+	if node.kind != .Value_Declaration {return 0, .Invalid_Value}
+	if scope_kind != .File && scope_kind != .Package {return 0, .Invalid_Value}
 	if node.span.file != declaration.file {return 0, .Invalid_Value}
 	names := 0
 	name_matched := false
@@ -164,7 +194,7 @@ retained_resolve_declaration :: proc(input: Retained_Check_Input, symbol: Symbol
 	declaration_input := input
 	declaration_input.tree = file.tree
 	declaration_input.snapshot = file.snapshot
-	declaration_input.scope = file.scope
+	declaration_input.scope = entry.declaring_scope
 	declaration_input.retention_owner = symbol
 	declaration_input.node = entry.collected.declaration
 	declaration_input.expected_type = 0

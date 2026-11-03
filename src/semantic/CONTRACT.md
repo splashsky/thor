@@ -373,14 +373,21 @@ storage. The scope must be the declaring file scope and the symbol must belong
 to that file or its parent package. Identical registration is idempotent;
 conflicting or invalid records fail without a new binding. Allocation uses the
 checker allocator. The checker holds no tree or snapshot pointer in the record.
+`retained_register_lexical_declaration` instead requires a constant symbol in a
+procedure, block, or nested scope descending from that file scope. It records
+the lexical scope separately from the file scope, with the same ownership and
+failure behavior. Before checking a block's statements, its owner must register
+and resolve the block's constants before inserting its variables; constants and
+already declared variables in enclosing scopes retain their normal visibility.
+Mutable initialization and usage tracking belong to statement checking.
 
 `retained_resolve_declaration` resolves a registered constant on demand. The
 input's `declaration_files` slice maps file IDs to live trees, snapshots, file
 scopes and readers. Those inputs, reader contexts, options, diagnostic sink and
 scratch allocator are borrowed through the entire nested call; the caller owns
 them and must keep them immutable except for the sink and scratch allocations.
-The resolver checks in the declaring file's scope and with that file's readers,
-not the use site's. Declarations with one initializer per name whose expression
+The resolver checks in the declaring file or lexical scope and with that file's
+readers, not the use site's. Declarations with one initializer per name whose expression
 produces a constant resolve to a type and checker-owned exact value. An explicit
 type is resolved in the declaring scope and passed to the assignment checker;
 supported typed basic conversions retain the declared type and converted exact
@@ -393,7 +400,8 @@ returns an invalid operand. Its failed state is cached
 without repeating the finding; calls without a diagnostic sink report
 `Uncovered_Construct`. The caller must preserve the same logical diagnostic
 collection, including recorded findings, throughout resolution on one checker.
-Cycles through identifier initializers, optionally parenthesized, record the
+Local cycles remain uncovered because their reference diagnostic ordering
+differs. Package cycles through identifier initializers, optionally parenthesized, record the
 cycle path and invalid-declaration findings and cache invalid results. The
 supported paths are untyped declarations, optionally ending in a typed
 self-cycle; typed prefixes, multi-declaration typed cycles and other expressions
