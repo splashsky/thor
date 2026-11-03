@@ -18,8 +18,10 @@ retained_any_int_parameter_type_and_identity :: proc(t: ^testing.T) {
 	enum_type, _ := retained_enum_type(artifact, members, integer, target.windows_amd64())
 	testing.expect_value(t, retained_enum_finish(artifact, enum_type), Error.None)
 	named, _ := artifact_distinct(artifact, enum_type)
+	deep := integer
+	for _ in 0..<65 {deep, _ = artifact_distinct(artifact, deep)}
 	for example in ([?]struct {id: Type_ID, valid: bool}{
-		{integer, true}, {rune_type, true}, {named, true}, {float, false}, {untyped, false},
+		{integer, true}, {rune_type, true}, {named, true}, {deep, true}, {float, false}, {untyped, false},
 	}) {
 		valid, error := is_any_int_parameter_type(artifact, example.id)
 		testing.expect_value(t, error, Error.None)
