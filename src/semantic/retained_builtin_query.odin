@@ -58,6 +58,10 @@ retained_builtin_query :: proc(input: Retained_Check_Input, id: Builtin_ID, repo
 		if sibling_error != .None {return {}, .Invalid_Value}
 		arg = next_arg
 	}
+	if id == Builtin_ID(Builtin_Kind.Min) || id == Builtin_ID(Builtin_Kind.Max) {
+		if count == 0 {return retained_builtin_query_arity(input, id, report, node, callee, list, count)}
+		return retained_builtin_minmax(input, id, report, node, first, count)
+	}
 	if count != 1 {return retained_builtin_query_arity(input, id, report, node, callee, list, count)}
 	arg_node, arg_error := syntax.node(input.tree, first)
 	if arg_error != .None {return {}, .Invalid_Value}

@@ -1,6 +1,32 @@
 {
   "cases": [
     {
+      "id": "m3builtin_minmax",
+      "category": "type_acceptance",
+      "path": "cases/m3builtin_minmax",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3builtin_min_single",
+      "category": "type_rejection",
+      "path": "cases/m3builtin_min_single",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Too few arguments for 'min', two or more are required"
+    },
+    {
+      "id": "m3builtin_max_invalid",
+      "category": "type_rejection",
+      "path": "cases/m3builtin_max_invalid",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Expected an ordered numeric type to 'max', got 'untyped bool'"
+    },
+    {
       "id": "m3builtin_components",
       "category": "type_acceptance",
       "path": "cases/m3builtin_components",

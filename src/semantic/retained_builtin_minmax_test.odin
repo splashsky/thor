@@ -1,0 +1,164 @@
+package semantic
+
+import "../diagnostic"
+import "../source"
+import "../syntax"
+import "../target"
+import "core:testing"
+
+@(private="package")
+retained_builtin_minmax_test_make :: proc(t: ^testing.T, f: ^Retained_Builtin_Test) -> bool {
+	if !retained_builtin_test_make(t, f, "L(x,y,z)", .Identifier) {return false}
+	syntax.destroy_tree(&f.tree)
+	tokens := [9]syntax.Token{
+		{kind = .Identifier, span = {1, 0, 1}},
+		{kind = .Open_Paren, span = {1, 1, 2}, origin = 1},
+		{kind = .Identifier, span = {1, 2, 3}, origin = 2},
+		{kind = .Comma, span = {1, 3, 4}, origin = 3},
+		{kind = .Identifier, span = {1, 4, 5}, origin = 4},
+		{kind = .Comma, span = {1, 5, 6}, origin = 5},
+		{kind = .Identifier, span = {1, 6, 7}, origin = 6},
+		{kind = .Close_Paren, span = {1, 7, 8}, origin = 7},
+		{kind = .EOF, span = {1, 8, 8}, origin = 8},
+	}
+	nodes := [7]syntax.Node{
+		{kind = .File, span = {1, 0, 8}, tokens = {0, 9}},
+		{kind = .Call_Expression, parent = 1, span = {1, 0, 8}, tokens = {0, 8}},
+		{kind = .Identifier_Expression, parent = 2, span = {1, 0, 1}, tokens = {0, 1}},
+		{kind = .Argument_List, parent = 2, span = {1, 1, 8}, tokens = {1, 8}},
+		{kind = .Identifier_Expression, parent = 4, span = {1, 2, 3}, tokens = {2, 3}},
+		{kind = .Identifier_Expression, parent = 4, span = {1, 4, 5}, tokens = {4, 5}},
+		{kind = .Identifier_Expression, parent = 4, span = {1, 6, 7}, tokens = {6, 7}},
+	}
+	tree, tree_error := syntax.create_tree(f.snapshot, tokens[:], nodes[:], context.allocator)
+	if !testing.expect_value(t, tree_error, syntax.Error.None) {return false}
+	f.tree = tree
+	universe, scope_error := artifact_scope(f.artifact, 0, .Universe)
+	if !testing.expect_value(t, scope_error, Error.None) {return false}
+	if !testing.expect_value(t, retained_initialize_universe(f.checker, universe, target.windows_amd64(), {}), Error.None) {return false}
+	f.scope = universe
+	return true
+}
+
+// Reference: m3builtin_minmax.
+@(test)
+retained_builtin_minmax_selects_later_equal_constant :: proc(t: ^testing.T) {
+	f: Retained_Builtin_Test
+	defer retained_builtin_test_destroy(&f)
+	if !retained_builtin_minmax_test_make(t, &f) {return}
+	data := (^Retained_Checker_Data)(f.checker)
+	first, _ := retained_typed_basic(f.artifact, .I8)
+	second, _ := retained_typed_basic(f.artifact, .I16)
+	third, _ := retained_typed_basic(f.artifact, .I32)
+	one, _ := retained_store_exact(data, 0, exact_test_int("1"))
+	two, _ := retained_store_exact(data, 0, exact_test_int("2"))
+	for example in ([?]struct {name: string, type: Type_ID, exact: Exact_ID}{
+		{"x", first, one}, {"y", second, one}, {"z", third, two},
+	}) {
+		_, error := retained_universe_add(data, example.name, .Constant, {mode = .Constant, type = example.type, exact = example.exact})
+		if !testing.expect_value(t, error, Error.None) {return}
+	}
+	input := retained_builtin_test_input(&f)
+	for example in ([?]struct {kind: Builtin_Kind, type: Type_ID, exact: Exact_ID}{
+		{.Min, second, one}, {.Max, third, two},
+	}) {
+		report: Uncovered_Report
+		result, error := check_retained_builtin(input, Builtin_ID(example.kind), &report)
+		if !testing.expect_value(t, error, Error.None) {return}
+		testing.expect_value(t, result.mode, Addressing_Mode.Constant)
+		testing.expect_value(t, result.type, example.type)
+		testing.expect_value(t, result.exact, example.exact)
+		testing.expect_value(t, result.provenance, syntax.Node_Ref{2, {1, 0, 8}})
+	}
+}
+
+// Reference: m3builtin_minmax.
+@(test)
+retained_builtin_minmax_compares_exact_strings :: proc(t: ^testing.T) {
+	f: Retained_Builtin_Test
+	defer retained_builtin_test_destroy(&f)
+	if !retained_builtin_minmax_test_make(t, &f) {return}
+	data := (^Retained_Checker_Data)(f.checker)
+	string_type, _ := retained_untyped_basic(f.artifact, .String)
+	for example in ([?]struct {name, value: string}{{"x", "z"}, {"y", "a"}, {"z", "m"}}) {
+		exact, _ := retained_store_exact(data, 0, exact_string(example.value))
+		_, error := retained_universe_add(data, example.name, .Constant, {mode = .Constant, type = string_type, exact = exact})
+		if !testing.expect_value(t, error, Error.None) {return}
+	}
+	input := retained_builtin_test_input(&f)
+	for example in ([?]struct {kind: Builtin_Kind, want: string}{{.Min, "a"}, {.Max, "z"}}) {
+		report: Uncovered_Report
+		result, error := check_retained_builtin(input, Builtin_ID(example.kind), &report)
+		if !testing.expect_value(t, error, Error.None) {return}
+		testing.expect_value(t, result.mode, Addressing_Mode.Constant)
+		testing.expect_value(t, data.values[int(result.exact) - 1].value.string_value, example.want)
+	}
+}
+
+// Reference: m3builtin_minmax and m3builtin_max_invalid.
+@(test)
+retained_builtin_minmax_checks_runtime_and_argument_diagnostics :: proc(t: ^testing.T) {
+	for invalid in ([2]bool{false, true}) {
+		f: Retained_Builtin_Test
+		if !retained_builtin_minmax_test_make(t, &f) {retained_builtin_test_destroy(&f); return}
+		data := (^Retained_Checker_Data)(f.checker)
+		integer, _ := retained_typed_basic(f.artifact, .I32)
+		boolean, _ := retained_untyped_basic(f.artifact, .Bool)
+		for name in ([?]string{"x", "y", "z"}) {
+			kind := integer
+			mode := Addressing_Mode.Variable
+			symbol_kind := Symbol_Kind.Variable
+			exact: Exact_ID
+			if invalid && name == "y" {
+				kind = boolean
+				mode = .Constant
+				symbol_kind = .Constant
+				exact, _ = retained_store_exact(data, 0, exact_bool(true))
+			}
+			_, error := retained_universe_add(data, name, symbol_kind, {mode = mode, type = kind, exact = exact})
+			if !testing.expect_value(t, error, Error.None) {retained_builtin_test_destroy(&f); return}
+		}
+		input := retained_builtin_test_input(&f)
+		messages: [1]diagnostic.Message
+		text: [192]u8
+		sink := Retained_Diagnostic_Sink{messages = messages[:], text = text[:]}
+		input.diagnostics = &sink
+		report: Uncovered_Report
+		result, error := check_retained_builtin(input, Builtin_ID(Builtin_Kind.Max), &report)
+		testing.expect_value(t, error, Error.None)
+		if invalid {
+			testing.expect_value(t, result.mode, Addressing_Mode.Invalid)
+			if testing.expect_value(t, sink.message_count, 1) {
+				testing.expect_value(t, messages[0].message, "Expected an ordered numeric type to 'max', got 'untyped bool'")
+				testing.expect_value(t, messages[0].primary, source.Span{1, 4, 5})
+			}
+		} else {
+			testing.expect_value(t, result.mode, Addressing_Mode.Value)
+			testing.expect_value(t, result.type, integer)
+		}
+		retained_builtin_test_destroy(&f)
+	}
+}
+
+// Reference: m3builtin_min_single.
+@(test)
+retained_builtin_min_single_reports_call :: proc(t: ^testing.T) {
+	f: Retained_Builtin_Test
+	defer retained_builtin_test_destroy(&f)
+	if !retained_builtin_test_make(t, &f, "L(1)", .Integer) {return}
+	input := retained_builtin_test_input(&f)
+	spelling := "L(1)"
+	input.number_reader = {user_data = &spelling, decode = retained_conditional_test_number}
+	messages: [1]diagnostic.Message
+	text: [192]u8
+	sink := Retained_Diagnostic_Sink{messages = messages[:], text = text[:]}
+	input.diagnostics = &sink
+	report: Uncovered_Report
+	result, error := check_retained_builtin(input, Builtin_ID(Builtin_Kind.Min), &report)
+	testing.expect_value(t, error, Error.None)
+	testing.expect_value(t, result.mode, Addressing_Mode.Invalid)
+	if testing.expect_value(t, sink.message_count, 1) {
+		testing.expect_value(t, messages[0].message, "Too few arguments for 'min', two or more are required")
+		testing.expect_value(t, messages[0].primary, source.Span{1, 0, 4})
+	}
+}

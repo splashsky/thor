@@ -21,6 +21,8 @@ RETAINED_BUILTINS :: [?]Retained_Builtin_Entry{
 	{Builtin_ID(Builtin_Kind.Imag), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Jmag), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Kmag), retained_builtin_query},
+	{Builtin_ID(Builtin_Kind.Min), retained_builtin_query},
+	{Builtin_ID(Builtin_Kind.Max), retained_builtin_query},
 }
 
 @(require_results)

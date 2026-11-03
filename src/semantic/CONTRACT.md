@@ -647,6 +647,13 @@ component-width float; `jmag` and `kmag` require a quaternion when typed.
 Supported invalid basic arguments record a source diagnostic. Unrepresented
 domains and argument forms fail closed; component results and their artifact
 types are owned by the checker and artifact respectively.
+The retained `min` and `max` handlers check value arguments in source order.
+For represented ordered basic constants, they compare exact values and return
+the selected operand's type and exact handle, choosing the later operand on
+equality. Same-type typed numeric runtime arguments produce a runtime value.
+Supported invalid basic values and the single-value arity error record source
+diagnostics. Type arguments, heterogeneous runtime conversions, and other
+unrepresented domains fail closed.
 An identifier resolves the symbol selected by ordinary scope lookup, preserving
 shadowing. Installed universe symbols produce their type, constant, value or
 builtin operand; other registered constants resolve in their declaring-file

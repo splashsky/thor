@@ -1,0 +1,100 @@
+package semantic
+
+import "../diagnostic"
+import "../syntax"
+
+@(private="package")
+retained_builtin_minmax :: proc(input: Retained_Check_Input, id: Builtin_ID, report: ^Uncovered_Report, node: syntax.Node, first: syntax.Node_ID, count: int) -> (Retained_Operand, Error) {
+	data := (^Retained_Checker_Data)(input.checker)
+	name := "min" if id == Builtin_ID(Builtin_Kind.Min) else "max"
+	operands := make([]Retained_Operand, count, input.scratch)
+	if operands == nil {return {}, .Allocation_Failed}
+	defer delete(operands, input.scratch)
+	all_constant := true
+	arg := first
+	for i in 0..<count {
+		arg_node, node_error := syntax.node(input.tree, arg)
+		if node_error != .None {return {}, .Invalid_Value}
+		if !retained_is_expression(arg_node.kind) {return {}, retained_uncovered_builtin(input, id, report)}
+		nested := input
+		nested.node = arg
+		nested.expected_type = 0
+		operand, error := check_retained_expression(nested, report)
+		if error != .None {return {}, error}
+		if operand.mode == .Invalid {
+			operand.provenance = {input.node, node.span}
+			return operand, .None
+		}
+		#partial switch operand.mode {
+		case .Value, .Context, .Variable, .Constant, .Map_Index, .Optional_Ok, .Optional_Ok_Pointer,
+		     .SOA_Variable, .Swizzle_Value, .Swizzle_Variable:
+		case: return {}, retained_uncovered_builtin(input, id, report)
+		}
+		class, class_error := retained_value_class(data.artifact, operand.type)
+		if class_error != .None && class_error != .Invalid_Kind {return {}, class_error}
+		if class_error == .Invalid_Kind {return {}, retained_uncovered_builtin(input, id, report)}
+		if class != .Integer && class != .Float && class != .String {
+			original, original_error := retained_basic_info(data.artifact, operand.type)
+			if original_error != .None || input.diagnostics == nil {return {}, retained_uncovered_builtin(input, id, report)}
+			domain := retained_basic_spelling(original)
+			if domain == "" {return {}, retained_uncovered_builtin(input, id, report)}
+			buffer: [192]u8
+			at := copy(buffer[:], "Expected an ordered numeric type to '")
+			at += copy(buffer[at:], name)
+			at += copy(buffer[at:], "', got '")
+			if len(domain) > len(buffer) - at - 1 {return {}, retained_uncovered_builtin(input, id, report)}
+			at += copy(buffer[at:], domain)
+			at += copy(buffer[at:], "'")
+			primary := node.span
+			if id == Builtin_ID(Builtin_Kind.Max) && i > 0 {primary = arg_node.span}
+			finding := diagnostic.Message{code = "SEM013", severity = .Error, primary = primary, message = string(buffer[:at])}
+			if diagnostic_error := retained_record_diagnostic(input.diagnostics, finding); diagnostic_error != .None {
+				return {}, diagnostic_error
+			}
+			return Retained_Operand{mode = .Invalid, provenance = {input.node, node.span}}, .None
+		}
+		operands[i] = operand
+		if operand.mode != .Constant {all_constant = false}
+		if i == 0 && count == 1 {
+			if input.diagnostics == nil {return {}, retained_uncovered_builtin(input, id, report)}
+			message := "Too few arguments for 'min', two or more are required"
+			if id == Builtin_ID(Builtin_Kind.Max) {message = "Too few arguments for 'max', two or more are required"}
+			finding := diagnostic.Message{code = "SEM013", severity = .Error, primary = node.span, message = message}
+			if diagnostic_error := retained_record_diagnostic(input.diagnostics, finding); diagnostic_error != .None {
+				return {}, diagnostic_error
+			}
+			return Retained_Operand{mode = .Invalid, provenance = {input.node, node.span}}, .None
+		}
+		next, next_error := syntax.next_sibling(input.tree, arg)
+		if next_error != .None {return {}, .Invalid_Value}
+		arg = next
+	}
+	if all_constant {
+		result := operands[0]
+		if result.exact == 0 || u64(result.exact) > u64(len(data.values)) {return {}, .Invalid_Constant}
+		op := Exact_Comparison.Less
+		if id == Builtin_ID(Builtin_Kind.Max) {op = .Greater}
+		for operand in operands[1:] {
+			if operand.exact == 0 || u64(operand.exact) > u64(len(data.values)) {return {}, .Invalid_Constant}
+			keep, compare_error := exact_compare(op, data.values[int(result.exact) - 1].value, data.values[int(operand.exact) - 1].value, input.scratch)
+			if compare_error == .Invalid_Value || compare_error == .Invalid_Kind {
+				return {}, retained_uncovered_builtin(input, id, report)
+			}
+			if compare_error != .None {return {}, compare_error}
+			if !keep {result = operand}
+		}
+		result.symbol, result.builtin = 0, 0
+		result.provenance = {input.node, node.span}
+		return result, .None
+	}
+	first_basic, basic_error := retained_underlying_basic(data.artifact, operands[0].type)
+	if basic_error != .None || first_basic.untyped != .Invalid {return {}, retained_uncovered_builtin(input, id, report)}
+	first_class, _ := retained_value_class(data.artifact, operands[0].type)
+	if first_class != .Integer && first_class != .Float {return {}, retained_uncovered_builtin(input, id, report)}
+	for operand in operands[1:] {
+		same, same_error := types_equal(data.artifact, operands[0].type, operand.type)
+		if same_error != .None {return {}, same_error}
+		if !same {return {}, retained_uncovered_builtin(input, id, report)}
+	}
+	return Retained_Operand{mode = .Value, type = operands[0].type, provenance = {input.node, node.span}}, .None
+}
