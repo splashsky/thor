@@ -208,6 +208,7 @@ collect_declaration_items :: proc(artifact: Artifact, package_scope, file_scope:
 			}
 		case .Value_Declaration:
 			kind := Symbol_Kind.Variable
+			value_region := syntax.Node_ID(0)
 			child, child_error := syntax.first_child(tree, declaration)
 			if child_error != .None {return result, .Invalid_Value}
 			for child != 0 {
@@ -219,6 +220,7 @@ collect_declaration_items :: proc(artifact: Artifact, package_scope, file_scope:
 					if marker_error != .None {return result, .Invalid_Value}
 					if marker.kind == .Colon {
 						kind = .Constant
+						value_region = child
 					} else if marker.kind != .Assign {
 						return result, .Invalid_Value
 					}
@@ -241,7 +243,13 @@ collect_declaration_items :: proc(artifact: Artifact, package_scope, file_scope:
 					}
 					name := view.text[int(part.span.start):int(part.span.end)]
 					scope := file_scope if file_private else package_scope
-					symbol, symbol_error := artifact_symbol(artifact, name, scope, kind, 0, private, part.span)
+					symbol_kind := kind
+					if retain_attributes && kind == .Constant {
+						procedure, procedure_error := retained_declaration_is_procedure(tree, value_region, value_index)
+						if procedure_error != .None {return result, procedure_error}
+						if procedure {symbol_kind = .Procedure}
+					}
+					symbol, symbol_error := artifact_symbol(artifact, name, scope, symbol_kind, 0, private, part.span)
 					if symbol_error != .None {return result, symbol_error}
 					declarations[result.count] = {symbol, view.file, declaration, value_index}
 					result.count += 1

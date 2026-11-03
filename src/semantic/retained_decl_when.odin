@@ -106,7 +106,7 @@ retained_collect_when :: proc(input: Retained_Check_Input, declarations: []Colle
 		for declaration in declarations[start:count] {
 			kind, kind_error := symbol_kind(data.artifact, declaration.symbol)
 			if kind_error != .None {return count, kind_error}
-			if kind == .Constant {
+			if kind == .Constant || kind == .Procedure {
 				if register_error := retained_register_declaration(input.checker, input.scope, declaration); register_error != .None {
 					return count, register_error
 				}

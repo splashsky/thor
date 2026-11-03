@@ -63,7 +63,7 @@ retained_register_declaration_in_scope :: proc(checker: Retained_Checker, file_s
 		return .Invalid_Symbol
 	}
 	symbol := artifact.symbols[int(declaration.symbol) - 1]
-	if symbol.kind != .Constant {return .Invalid_Kind}
+	if symbol.kind != .Constant && (symbol.kind != .Procedure || lexical) {return .Invalid_Kind}
 	declaring_scope := file_scope
 	if lexical {
 		if enclosing_procedure != 0 {
@@ -272,6 +272,9 @@ retained_resolve_declaration :: proc(input: Retained_Check_Input, symbol: Symbol
 	if expression_error != .None {return {}, expression_error}
 	if data.declarations[index].state == .Failed {
 		return data.declarations[index].operand, .None
+	}
+	if artifact.symbols[int(symbol) - 1].kind == .Procedure {
+		return {}, retained_uncovered_node(declaration_input, report)
 	}
 	if operand.mode != .Constant {
 		return {}, retained_uncovered_node(declaration_input, report)

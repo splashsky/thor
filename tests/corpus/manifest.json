@@ -1,6 +1,53 @@
 {
   "cases": [
     {
+      "id": "m3decl_reserved_entry",
+      "category": "checker_entry",
+      "path": "cases/m3decl_reserved_entry",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-thread-count:1",
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'main' is reserved as the entry point procedure in the initial scope",
+      "diagnostic_position": {
+        "offset": 14,
+        "line": 3,
+        "column": 1
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3decl_reserved_entry_no_entry",
+      "category": "checker_entry",
+      "path": "cases/m3decl_reserved_entry_no_entry",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": [
+        "-no-entry-point",
+        "-thread-count:1",
+        "-json-errors"
+      ],
+      "diagnostic_contains": "'main' is reserved as the entry point procedure in the initial scope",
+      "diagnostic_position": {
+        "offset": 14,
+        "line": 3,
+        "column": 1
+      },
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3decl_package_procedures",
+      "category": "checker_constants",
+      "path": "cases/m3decl_package_procedures",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": [
+        "-thread-count:1"
+      ]
+    },
+    {
       "id": "m3_type_proc_optional_identity",
       "category": "type_acceptance",
       "path": "cases/m3_type_proc_optional_identity",

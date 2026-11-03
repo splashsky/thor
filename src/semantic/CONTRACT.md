@@ -221,6 +221,10 @@ the caller must discard or account for that prefix before retrying.
 
 `collect_retained_file_declarations` has the same collection contract, but
 also collects underlying value declarations with non-private attribute groups.
+It classifies each constant initializer that is a direct, parenthesized, or
+call-policy-wrapped procedure literal as a procedure symbol; other initializers keep their existing
+classification. This identifies the declaration only and does not check its
+signature, body, attributes, or runtime effects.
 For those value declarations it does not check attributes, infer their effects,
 or authorize success. The caller must check attributes and the underlying
 declaration before publishing any result. Attribute groups containing `private`
@@ -264,11 +268,12 @@ has collected and registered the unconditional declarations needed by its
 conditions, including those in other files. It evaluates conditions as
 constant booleans without a contextual type and collects only the selected
 block. Within each selected block it collects and registers immediate
-constants before evaluating nested `when` nodes, in source order; `else when`
-is checked only when reached. It returns the collected-declaration count and
-fills the supplied slice in that order. The caller must process top-level
-`when` nodes in reference order and invoke each only once. Unsupported
-conditions and active items report `Uncovered_Construct`, never an assumed
+constants and syntactic procedure declarations before evaluating nested `when`
+nodes, in source order; `else when` is checked only when reached. It returns
+the collected-declaration count and fills the supplied slice in that order.
+The caller must process top-level `when` nodes in reference order and invoke
+each only once. Unsupported conditions and active items report
+`Uncovered_Construct`, never an assumed
 branch; syntax, resource and scope failures remain separate. The result count
 and artifact may contain a valid collected prefix on failure; after an
 incomplete collection that prefix may not all be registered. The checker
@@ -414,12 +419,16 @@ no I/O, and allow cancellation between calls. These records alone neither
 establish complete checking nor authorize removal; lowering and liveness need
 the published complete graph, effects, and checking obligations.
 
-`retained_register_declaration` records a collected constant's symbol, declaring
-file scope, file ID, declaration node ID and value ordinal in checker-owned
-storage. The scope must be the declaring file scope and the symbol must belong
-to that file or its parent package. Identical registration is idempotent;
-conflicting or invalid records fail without a new binding. Allocation uses the
-checker allocator. The checker holds no tree or snapshot pointer in the record.
+`retained_register_declaration` records a collected constant or procedure
+symbol, declaring file scope, file ID, declaration node ID and value ordinal
+in checker-owned storage. The scope must be the declaring file scope and the
+symbol must belong to that file or its parent package. Identical registration
+is idempotent; conflicting or invalid records fail without a new binding.
+Allocation uses the checker allocator. The checker holds no tree or snapshot
+pointer in the record.
+Procedure declarations do not resolve successfully until their expression,
+signature, body, attributes, and effects can be checked; incomplete procedure
+resolution reports an uncovered construct rather than authorizing success.
 `retained_register_lexical_declaration` instead requires a constant symbol in a
 procedure, block, or nested scope descending from that file scope. It records
 the lexical scope separately from the file scope and accepts the owning retained
@@ -434,6 +443,18 @@ owner must register and resolve the block's constants before inserting its
 variables; constants and already declared variables in enclosing scopes retain
 their normal visibility. Mutable initialization and usage tracking belong to
 statement checking.
+
+`retained_check_reserved_entry` checks one collected global symbol before its
+declaration is resolved, using an explicitly supplied initial package scope.
+It returns true after recording the reserved-entry error for a constant or
+variable named `main` in that package or one of its file scopes, including
+file-private declarations. The caller must not resolve that entity after the
+error. This check is independent of the no-entry-point option. Procedures are
+not validated by it, and other kinds named `main` return `Uncovered_Construct`;
+the caller must report the affected symbol span and count. The caller supplies
+diagnostic storage; a missing or exhausted sink fails without recording a
+partial finding. No allocation or I/O occurs, no diagnostic is retained by the
+checker, and calls are deterministic and cancellable between entities.
 
 `retained_register_lexical_operand` records a named variable symbol, its
 already assigned artifact-owned type, and its addressing mode in checker-owned

@@ -51,3 +51,52 @@ retained_entry_honors_policy_and_capacity :: proc(t: ^testing.T) {
 	testing.expect_value(t, retained_check_missing_entry(checker, pkg, span, {}, &sink), Error.Exhausted)
 	testing.expect_value(t, sink.message_count, 0)
 }
+
+// Reference: m3decl_reserved_entry and m3decl_reserved_entry_no_entry.
+@(test)
+retained_reserved_entry_checks_only_initial_global_entities :: proc(t: ^testing.T) {
+	artifact, artifact_error := create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	checker, checker_error := create_retained_checker(artifact, context.allocator)
+	if !testing.expect_value(t, checker_error, Error.None) {return}
+	defer destroy_retained_checker(&checker)
+	universe, _ := artifact_scope(artifact, 0, .Universe)
+	initial, _ := artifact_scope(artifact, universe, .Package)
+	other, _ := artifact_scope(artifact, universe, .Package)
+	file, _ := artifact_scope(artifact, initial, .File)
+	local, _ := artifact_scope(artifact, file, .Procedure)
+	messages: [2]diagnostic.Message
+	text: [256]u8
+	sink := Retained_Diagnostic_Sink{messages = messages[:], text = text[:]}
+	for example in ([?]struct{scope: Scope_ID, name: string, kind: Symbol_Kind, reserved: bool}{
+		{initial, "main", .Constant, true},
+		{file, "main", .Variable, true},
+		{other, "main", .Constant, false},
+		{local, "main", .Constant, false},
+		{initial, "other", .Constant, false},
+		{initial, "main", .Procedure, false},
+	}) {
+		symbol, symbol_error := artifact_symbol(artifact, example.name, example.scope, example.kind, 0, false, {1, 14, 18})
+		if !testing.expect_value(t, symbol_error, Error.None) {return}
+		before := sink.message_count
+		reserved, error := retained_check_reserved_entry(checker, initial, symbol, &sink)
+		testing.expect_value(t, error, Error.None)
+		testing.expect_value(t, reserved, example.reserved)
+		testing.expect_value(t, sink.message_count, before + int(example.reserved))
+		if example.reserved {
+			testing.expect_value(t, messages[before].message, "'main' is reserved as the entry point procedure in the initial scope")
+			testing.expect_value(t, messages[before].primary, source.Span{1, 14, 18})
+			testing.expect_value(t, messages[before].severity, diagnostic.Severity.Error)
+		}
+	}
+	constant, _ := artifact_symbol(artifact, "main", initial, .Constant, 0, false, {1, 14, 18})
+	_, absent_error := retained_check_reserved_entry(checker, initial, constant, nil)
+	testing.expect_value(t, absent_error, Error.Invalid_Value)
+	_, capacity_error := retained_check_reserved_entry(checker, initial, constant, &sink)
+	testing.expect_value(t, capacity_error, Error.Exhausted)
+	testing.expect_value(t, sink.message_count, 2)
+	library, _ := artifact_symbol(artifact, "main", initial, .Library_Name, 0, false, {1, 14, 18})
+	_, uncovered := retained_check_reserved_entry(checker, initial, library, &sink)
+	testing.expect_value(t, uncovered, Error.Uncovered_Construct)
+}

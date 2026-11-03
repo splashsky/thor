@@ -28,3 +28,31 @@ retained_check_missing_entry :: proc(checker: Retained_Checker, package_scope: S
 	diagnostics.message_count += 1
 	return .None
 }
+
+@(require_results)
+retained_check_reserved_entry :: proc(checker: Retained_Checker, initial_package: Scope_ID, symbol: Symbol_ID, diagnostics: ^Retained_Diagnostic_Sink) -> (bool, Error) {
+	if checker == nil {return false, .Invalid_Value}
+	data := (^Retained_Checker_Data)(checker)
+	artifact, artifact_error := artifact_data(data.artifact)
+	if artifact_error != .None {return false, artifact_error}
+	if initial_package == 0 || u64(initial_package) > u64(len(artifact.scopes)) ||
+	   artifact.scopes[int(initial_package) - 1].kind != .Package {return false, .Invalid_Scope}
+	if symbol == 0 || u64(symbol) > u64(len(artifact.symbols)) {return false, .Invalid_Symbol}
+	entity := artifact.symbols[int(symbol) - 1]
+	scope := artifact.scopes[int(entity.scope) - 1]
+	if entity.scope != initial_package && (scope.kind != .File || scope.parent != initial_package) {
+		return false, .None
+	}
+	name, name_error := symbol_name(data.artifact, symbol)
+	if name_error != .None {return false, name_error}
+	if name != "main" || entity.kind == .Procedure {return false, .None}
+	if entity.kind != .Constant && entity.kind != .Variable {return false, .Uncovered_Construct}
+	error := retained_record_diagnostic(diagnostics, diagnostic.Message{
+		code = "SEM041",
+		severity = .Error,
+		primary = entity.span,
+		message = "'main' is reserved as the entry point procedure in the initial scope",
+	})
+	if error != .None {return false, error}
+	return true, .None
+}

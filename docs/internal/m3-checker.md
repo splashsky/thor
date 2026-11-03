@@ -188,6 +188,16 @@ file's context, records dependencies, and distinguishes an in-progress
 declaration cycle from legal recursive type references. Diagnostics follow the
 reference's phase, position, and ordering rules.
 
+The retained collector identifies direct, parenthesized, and call-policy-wrapped
+package procedure literals per declaration name, including in selected `when` branches, and
+registers their symbols for declaration replay. Registration does not establish
+signature, body, attribute, context, or effect correctness; procedure resolution
+remains uncovered until those obligations are checked.
+The reserved-entry precheck handles collected constants and variables in the
+explicit initial package, including file-private members and no-entry-point
+builds. Procedure entry signatures and other entity kinds still require
+checking; the separate missing-entry check does not validate them.
+
 ## Ownership and composition
 
 The driver loads the graph, then supplies immutable source snapshots, complete
