@@ -8,7 +8,7 @@
       "compile_exit": 1,
       "flags": ["-thread-count:1", "-json-errors"],
       "diagnostic_contains": "'value' declared but not used",
-      "diagnostic_position": {"offset": 81, "line": 5, "column": 2},
+      "diagnostic_position": {"offset": 77, "line": 5, "column": 2},
       "diagnostic_severity": "error"
     },
     {
@@ -19,7 +19,7 @@
       "compile_exit": 1,
       "flags": ["-thread-count:1", "-json-errors"],
       "diagnostic_contains": "Undeclared name: value",
-      "diagnostic_position": {"offset": 89, "line": 5, "column": 14},
+      "diagnostic_position": {"offset": 85, "line": 5, "column": 14},
       "diagnostic_severity": "error"
     },
     {
@@ -38,7 +38,7 @@
       "compile_exit": 1,
       "flags": ["-thread-count:1", "-json-errors", "-vet-unused-variables"],
       "diagnostic_contains": "'value' declared but not used",
-      "diagnostic_position": {"offset": 53, "line": 4, "column": 2},
+      "diagnostic_position": {"offset": 50, "line": 4, "column": 2},
       "diagnostic_severity": "error"
     },
     {
@@ -57,7 +57,7 @@
       "compile_exit": 1,
       "flags": ["-thread-count:1", "-json-errors"],
       "diagnostic_contains": "Cannot convert '1' to 'bool' from 'untyped integer', got 1",
-      "diagnostic_position": {"offset": 66, "line": 4, "column": 9},
+      "diagnostic_position": {"offset": 63, "line": 4, "column": 9},
       "diagnostic_severity": "error"
     },
     {
