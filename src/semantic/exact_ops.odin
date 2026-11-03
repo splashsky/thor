@@ -51,6 +51,9 @@ exact_unary :: proc(op: Exact_Unary, value: Exact_Value, options: Exact_Integer_
 		if value.kind != .Bool {return {}, .Invalid_Value}
 		return Exact_Value{kind = .Bool, boolean = !value.boolean}, .None
 	}
+	if value.kind == .Complex || value.kind == .Quaternion {
+		return exact_complex_unary(op, value, options, out, scratch)
+	}
 	if value.kind != .Integer && value.kind != .Rational && value.kind != .Float {return {}, .Invalid_Value}
 	if op == .Plus {return value, .None}
 	scalar := value.components[0]
@@ -93,6 +96,9 @@ exact_binary :: proc(op: Exact_Binary, left, right: Exact_Value, options: Exact_
 		copy(out, transmute([]u8)left.string_value)
 		copy(out[len(left.string_value):], transmute([]u8)right.string_value)
 		return Exact_Value{kind = .String, string_value = string(out[:len(left.string_value) + len(right.string_value)])}, .None
+	}
+	if left.kind == .Complex || left.kind == .Quaternion || right.kind == .Complex || right.kind == .Quaternion {
+		return exact_complex_binary(op, left, right, options, out, scratch)
 	}
 	if (left.kind != .Integer && left.kind != .Rational && left.kind != .Float) ||
 	   (right.kind != .Integer && right.kind != .Rational && right.kind != .Float) {

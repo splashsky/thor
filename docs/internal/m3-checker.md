@@ -17,3 +17,6 @@ borrow an operand, static text, or the output buffer, so the caller retains
 both operands and output until the result is consumed. Negative shifts,
 shifts above 1024, zero divisors under the trap policy, invalid operations,
 and insufficient output capacity are reported separately through `Error`.
+Numeric `+`, `-`, `*`, and `/` also fold complex and Hamilton quaternion
+values. Complex division handles the reference's zero components without
+applying the scalar integer-division policy.

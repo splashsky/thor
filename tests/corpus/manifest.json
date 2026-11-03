@@ -663,6 +663,14 @@
       "flags": []
     },
     {
+      "id": "m3exact_complex_arithmetic",
+      "category": "constant_evaluation",
+      "path": "cases/m3exact_complex_arithmetic",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3exact_rational_precision",
       "category": "constant_evaluation",
       "path": "cases/m3exact_rational_precision",
