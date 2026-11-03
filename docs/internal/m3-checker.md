@@ -293,6 +293,9 @@ type-and-field and value-selector forms; missing/indirect field diagnostics
 and other operand domains remain uncovered.
 `conj` covers represented scalar constants and runtime complex/quaternion
 values, including arrays and matrices; other domains remain uncovered.
+`complex` covers numeric constant components and consistent runtime floating
+components, including compatible contextual hints; other diagnostics and
+conversions remain uncovered.
 `abs` covers represented basic integer and floating values and rejects basic
 nonnumeric values. Overflow diagnostics and complex/quaternion magnitude
 handling remain uncovered.

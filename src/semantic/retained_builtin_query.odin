@@ -80,6 +80,10 @@ retained_builtin_query :: proc(input: Retained_Check_Input, id: Builtin_ID, repo
 		if count > 2 {return {}, retained_uncovered_builtin(input, id, report)}
 		return retained_builtin_offset_of(input, id, report, node, first, count)
 	}
+	if id == Builtin_ID(Builtin_Kind.Complex) {
+		if count != 2 {return retained_builtin_query_arity(input, id, report, node, callee, list, count, 2)}
+		return retained_builtin_complex(input, id, report, node, first)
+	}
 	if count != 1 {return retained_builtin_query_arity(input, id, report, node, callee, list, count)}
 	arg_node, arg_error := syntax.node(input.tree, first)
 	if arg_error != .None {return {}, .Invalid_Value}
