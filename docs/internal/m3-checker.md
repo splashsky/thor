@@ -325,6 +325,10 @@ conversions remain uncovered.
 `quaternion` covers both consistent named field conventions and reordered
 components, duplicate-field and arity diagnostics; positional and mixed
 forms and other diagnostics remain uncovered.
+`compress_values` covers single represented values, homogeneous inferred
+arrays and matching contextual arrays with represented assignments. Tuples,
+heterogeneous inferred structs, contextual structs, `any` element conversions
+and other diagnostics remain uncovered.
 `abs` covers represented basic integer and floating values and rejects basic
 nonnumeric values. Overflow diagnostics and complex/quaternion magnitude
 handling remain uncovered.

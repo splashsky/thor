@@ -985,6 +985,14 @@ conversions, and stores constants in real/imag/jmag/kmag order. Compatible
 contextual quaternion types are preserved. Duplicate fields and arity have
 diagnostics; mixed naming styles, positional forms, and other unrepresented
 diagnostics fail closed.
+The retained `compress_values` handler checks the first operand before checking
+all operands in source order. A single represented value preserves its mode,
+type and exact handle with call provenance. Multiple non-tuple values form an
+artifact-owned array when their types are identical, defaulting an untyped
+element type, or preserve a matching contextual array type when all values are
+assignable to its element. Zero arguments report arity using the written callee.
+Tuple values, heterogeneous inferred results, contextual structs, `any` element
+conversions and unrepresented diagnostics fail closed.
 The retained `abs` handler preserves the type of represented basic integer and
 floating values and folds constants through the exact-value engine. Typed
 constant results are checked for representability; failures whose diagnostic

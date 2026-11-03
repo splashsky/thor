@@ -30,6 +30,7 @@ RETAINED_BUILTINS :: [?]Retained_Builtin_Entry{
 	{Builtin_ID(Builtin_Kind.Conj), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Complex), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Quaternion), retained_builtin_query},
+	{Builtin_ID(Builtin_Kind.Compress_Values), retained_builtin_query},
 }
 
 @(require_results)
