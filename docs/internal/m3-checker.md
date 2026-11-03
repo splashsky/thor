@@ -242,6 +242,10 @@ The largest counts were `imag` 138, `real` 134, `max` 97,
 `type_info_of` 78, `min` 55, `jmag` 48, `kmag` 48, and `abs` 32.
 The probe checks syntax nodes independently with incomplete declaration
 context; these counts do not measure total call frequency or coverage.
+After adding the scalar numeric handlers on a branch based on `c2245ae6`,
+the same probe reported 131 uncovered builtin dispatches across 11 IDs. The largest counts
+were `type_info_of` 78, `max` 13, `typeid_of` 9, and `clamp`,
+`quaternion`, and `unreachable` 7 each. The same context limitations apply.
 
 Runtime C-string lengths also require the reference's runtime dependency
 edges; these remain uncovered until the checker records those dependencies.
