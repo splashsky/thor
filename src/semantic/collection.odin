@@ -115,16 +115,21 @@ private_declaration :: proc(tree: syntax.Tree, item: syntax.Node_ID, text: strin
 
 @(require_results)
 collect_file_declarations :: proc(artifact: Artifact, package_scope, file_scope: Scope_ID, snapshot: source.Snapshot, tree: syntax.Tree, declarations: []Collected_Declaration, reader := Text_Literal_Reader{}) -> (result: Collection_Result, error: Error) {
-	return collect_declaration_items(artifact, package_scope, file_scope, snapshot, tree, declarations, reader, 1, false, false)
+	return collect_declaration_items(artifact, package_scope, file_scope, snapshot, tree, declarations, reader, 1, false, false, false)
 }
 
 @(require_results)
 collect_retained_file_declarations :: proc(artifact: Artifact, package_scope, file_scope: Scope_ID, snapshot: source.Snapshot, tree: syntax.Tree, declarations: []Collected_Declaration, reader := Text_Literal_Reader{}) -> (result: Collection_Result, error: Error) {
-	return collect_declaration_items(artifact, package_scope, file_scope, snapshot, tree, declarations, reader, 1, false, true)
+	return collect_declaration_items(artifact, package_scope, file_scope, snapshot, tree, declarations, reader, 1, false, true, false)
+}
+
+@(require_results)
+collect_retained_pending_file_declarations :: proc(artifact: Artifact, package_scope, file_scope: Scope_ID, snapshot: source.Snapshot, tree: syntax.Tree, declarations: []Collected_Declaration, reader := Text_Literal_Reader{}) -> (result: Collection_Result, error: Error) {
+	return collect_declaration_items(artifact, package_scope, file_scope, snapshot, tree, declarations, reader, 1, true, true, true)
 }
 
 @(private="package", require_results)
-collect_declaration_items :: proc(artifact: Artifact, package_scope, file_scope: Scope_ID, snapshot: source.Snapshot, tree: syntax.Tree, declarations: []Collected_Declaration, reader: Text_Literal_Reader, container: syntax.Node_ID, defer_when, retain_attributes: bool) -> (result: Collection_Result, error: Error) {
+collect_declaration_items :: proc(artifact: Artifact, package_scope, file_scope: Scope_ID, snapshot: source.Snapshot, tree: syntax.Tree, declarations: []Collected_Declaration, reader: Text_Literal_Reader, container: syntax.Node_ID, defer_when, retain_attributes, defer_import: bool) -> (result: Collection_Result, error: Error) {
 	data, data_error := artifact_writable(artifact)
 	if data_error != .None {return {}, data_error}
 	if package_scope == 0 || u64(package_scope) > u64(len(data.scopes)) ||
@@ -212,6 +217,11 @@ collect_declaration_items :: proc(artifact: Artifact, package_scope, file_scope:
 			} else {
 				declaration = item
 			}
+		}
+		if defer_import && node.kind == .Import_Declaration {
+			item, item_error = syntax.next_sibling(tree, item)
+			if item_error != .None {return result, .Invalid_Value}
+			continue
 		}
 		#partial switch node.kind {
 		case .File_Tag, .Package_Clause, .Empty_Statement:

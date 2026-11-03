@@ -244,6 +244,15 @@ uncovered without bindings. The direct-block collector validates the complete
 block and capacity before adding any bindings; allocation failures can leave a
 collected prefix.
 
+`collect_retained_pending_file_declarations` has the same behavior and
+ownership as `collect_retained_file_declarations`, except direct file-scope
+imports and `when` statements are deferred rather than counted as uncovered.
+The caller must separately bind every deferred import and select/check every
+deferred `when` after the unconditional graph declarations are registered.
+The operation does not validate those deferred items and is not proof of
+complete file checking; imports inside selected conditional blocks are not
+deferred by this entry.
+
 `retained_check_constant_attributes` checks the attribute groups of one
 `Attributed_Declaration` whose underlying declaration the caller has already
 established is a compile-time constant. It checks groups and entries in source
