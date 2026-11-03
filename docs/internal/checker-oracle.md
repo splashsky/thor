@@ -23,8 +23,11 @@ under `build\m3oracle-evidence\`.
   source positions. This is a property of that probe, not a general guarantee
   of traversal order. The default-thread budget probe yielded 19 distinct
   streams in 20 runs; its single-thread counterpart yielded one
-  (`budget_parallel`, `budget_single`). Use the sequential result as the
-  oracle when a case exhibits this variation. The two-error budget probe
+  (`budget_parallel`, `budget_single`). With the corpus's vet/style flags,
+  20 default-thread runs yielded 20 streams and 20 sequential runs yielded
+  one (`budget_flags_parallel`, `budget_flags_single`). Use the sequential
+  result as the oracle when a case exhibits this variation. The two-error
+  budget probe
   retained three warnings in addition to two errors (`warning_budget`).
   Promotion changes both severity and the outcome (`warning_budget_promoted`).
 - A syntax error in one file suppressed a checker error in another (`phase`).
@@ -60,3 +63,14 @@ and individual observations.
 The reference source was inspected read-only at commit
 `84bc3fc2100b0f7880a3af37f71bccdcda41c6f9`; executions, not upstream
 implementation, determine these observations.
+
+## Collection
+
+The 70-case reference collection passed. The distinct candidate reported
+usage errors for all 70 cases because it rejected the configured package
+flags; those are CLI mismatches, not checker measurements. Direct probes
+without those flags reached a pipeline failure on both a multi-file package
+and a local import (`build\m3oracle-evidence\candidate-cli.json`). The
+candidate was `thor dev`, SHA-256
+`28f82834b072a9a60db4a3184f4351b85693d1921d5d3dce8f7793b004fc40e9`.
+Complete process records and comparisons are under `artifacts\corpus\`.
