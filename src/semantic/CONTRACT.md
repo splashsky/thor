@@ -639,6 +639,14 @@ of covered typed basic types, including distinct wrappers. Untyped basic values
 report that their type cannot be determined at the argument. Type operands and
 other domains fail closed until their expression diagnostics and type rules are
 available. Its result has type addressing mode and no exact or symbol handle.
+The retained `real`, `imag`, `jmag`, and `kmag` handlers extract components
+of covered numeric constants through the exact-value representation. Untyped
+numeric constants yield untyped floats, including zero components not present
+in the input. Typed complex and quaternion values yield the corresponding
+component-width float; `jmag` and `kmag` require a quaternion when typed.
+Supported invalid basic arguments record a source diagnostic. Unrepresented
+domains and argument forms fail closed; component results and their artifact
+types are owned by the checker and artifact respectively.
 An identifier resolves the symbol selected by ordinary scope lookup, preserving
 shadowing. Installed universe symbols produce their type, constant, value or
 builtin operand; other registered constants resolve in their declaring-file

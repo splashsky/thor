@@ -17,6 +17,10 @@ RETAINED_BUILTINS :: [?]Retained_Builtin_Entry{
 	{Builtin_ID(Builtin_Kind.Align_Of), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Raw_Data), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Type_Of), retained_builtin_query},
+	{Builtin_ID(Builtin_Kind.Real), retained_builtin_query},
+	{Builtin_ID(Builtin_Kind.Imag), retained_builtin_query},
+	{Builtin_ID(Builtin_Kind.Jmag), retained_builtin_query},
+	{Builtin_ID(Builtin_Kind.Kmag), retained_builtin_query},
 }
 
 @(require_results)

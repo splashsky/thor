@@ -254,6 +254,11 @@ type query in the reference; this remains uncovered. Other builtin IDs and
 unrepresented domains continue to fail closed. The production driver still
 uses the previous checker.
 
+`real`, `imag`, `jmag`, and `kmag` now extract numeric constant components and
+return the appropriate floating type for represented runtime complex and
+quaternion values. Diagnostics for named invalid domains and non-value forms
+remain uncovered.
+
 The separate `retained_check_missing_entry` operation checks the direct initial
 package scope after collection and honors the no-entry-point option; finding a
 name there does not establish a valid entry signature.
