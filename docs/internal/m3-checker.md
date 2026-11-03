@@ -187,3 +187,7 @@ description; the no-entry-point boolean comes from checker options.
 Other build metadata constants and intrinsic-package entities require their
 own explicit inputs and bindings. The current coverage inventory is syntactic,
 so initialization alone does not reduce its uncovered counts.
+
+The separate `retained_check_missing_entry` operation checks the direct initial
+package scope after collection and honors the no-entry-point option; finding a
+name there does not establish a valid entry signature.

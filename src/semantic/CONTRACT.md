@@ -277,6 +277,18 @@ for an installed universe symbol. Non-universe symbols return `Unresolved`;
 invalid handles fail. It allocates and retains nothing and does not attach
 source provenance. Scope lookup, not the entity spelling, decides shadowing.
 
+`retained_check_missing_entry` performs only the missing-entry check for an
+executable non-test command. The caller supplies the fully collected initial
+package scope and the first token span of its first selected file; inactive
+conditional declarations must not be collected there. It checks direct package
+members rather than file-private or other-package names and honors
+`no_entry_point`. A missing entry appends one error at the token's start to the
+borrowed diagnostic sink. A present name is not proof of a valid procedure or
+signature; those checks belong to declaration resolution. It allocates and
+retains nothing, rejects invalid handles or a missing sink when a finding is
+required, and returns `Exhausted` without a partial finding when the message
+slice is full. Calls are deterministic and cancellation is between calls.
+
 Package-private retained basic constructors add typed `target.Basic_Kind` or
 untyped-kind identities to a writable artifact, returning artifact-scoped
 `Type_ID`s. `byte` and `u8` share an identity; other typed kinds and untyped

@@ -56,6 +56,36 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3decl_entry_file_private",
+      "category": "checker_entry",
+      "path": "cases/m3decl_entry_file_private",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Undefined entry point procedure 'main'",
+      "diagnostic_position": {"offset": 0, "line": 1, "column": 1},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3decl_entry_missing",
+      "category": "checker_entry",
+      "path": "cases/m3decl_entry_missing",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Undefined entry point procedure 'main'",
+      "diagnostic_position": {"offset": 0, "line": 1, "column": 1},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3decl_entry_not_required",
+      "category": "checker_entry",
+      "path": "cases/m3decl_entry_missing",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1"]
+    },
+    {
       "id": "m3decl_target_constants",
       "category": "type_acceptance",
       "path": "cases/m3decl_target_constants",
