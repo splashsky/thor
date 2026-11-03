@@ -29,6 +29,13 @@ and evidence are preserved.
 
 - M3 removes the regional parser entries after the general checker consumes the
   retained whole-file tree.
+- M3 must preserve the reference's invalid exact-value components inside
+  imaginary constants. The acceptance and use probes are retained in
+  `build/m2fix-number-probe/imag-use.json`; the reference exact-value
+  construction is recorded in `build/m2fix-number-probe/reference-exact-value.cpp`.
+- M3 must also resolve reference-accepted deeply nested pointer types without
+  issuing the checker's spurious type-as-expression finding. The generated
+  inputs and results are in `build/m2fix-1/nesting/results.json`.
 - Support package discovery, imports, build configuration, libraries and the
   reference's checking and error recovery across files.
 - Complete expressions, declarations, calls, procedures, control flow, generics,
