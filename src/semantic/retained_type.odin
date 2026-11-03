@@ -36,6 +36,12 @@ retained_resolve_type :: proc(input: Retained_Check_Input, report: ^Uncovered_Re
 				result = 0
 				continue
 			}
+			if frame.kind == .Bit_Set_Type && frame.key == 0 && frame.value != 0 {
+				frame.key = result
+				current = frame.value
+				result = 0
+				continue
+			}
 			error: Error
 			#partial switch frame.kind {
 			case .Pointer_Type: result, error = artifact_pointer(data.artifact, result)
@@ -43,6 +49,20 @@ retained_resolve_type :: proc(input: Retained_Check_Input, report: ^Uncovered_Re
 			case .Slice_Type: result, error = artifact_slice(data.artifact, result)
 			case .Dynamic_Array_Type: result, error = retained_dynamic_array(data.artifact, result)
 			case .Array_Type: result, error = artifact_array(data.artifact, result, frame.count)
+			case .Enum_Type:
+				enum_input := input
+				enum_input.node = frame.node
+				result, error = retained_enum_fields(enum_input, frame.value, result, report)
+			case .Bit_Set_Type:
+				element := frame.key if frame.key != 0 else result
+				backing := result if frame.key != 0 else Type_ID(0)
+				result, error = retained_enum_bit_set(data.artifact, element, backing, input.description, input.scratch)
+				if error == .Invalid_Type || error == .Invalid_Kind || error == .Invalid_Value ||
+				   error == .Overflow || error == .Too_Small || error == .Truncates {
+					uncovered := input
+					uncovered.node = frame.node
+					return 0, retained_uncovered_node(uncovered, report)
+				}
 			case .Struct_Type:
 				field_error := retained_struct_add_field(input, frame.value, frame.members, result, report)
 				if field_error != .None {return 0, field_error}
@@ -160,6 +180,72 @@ retained_resolve_type :: proc(input: Retained_Check_Input, report: ^Uncovered_Re
 			if len(frames) == max(int) {return 0, .Too_Large}
 			if reserve(&frames, len(frames) + 1) != nil {return 0, .Allocation_Failed}
 			append(&frames, Retained_Type_Frame{kind = .Array_Type, count = count})
+			current = element
+		case .Enum_Type:
+			operator, operator_error := syntax.first_child(input.tree, current)
+			if operator_error != .None || operator == 0 {return 0, .Invalid_Value}
+			operator_node, operator_node_error := syntax.node(input.tree, operator)
+			next, next_error := syntax.next_sibling(input.tree, operator)
+			if operator_node_error != .None || operator_node.kind != .Operator || next_error != .None || next == 0 {
+				return 0, .Invalid_Value
+			}
+			next_node, next_node_error := syntax.node(input.tree, next)
+			if next_node_error != .None {return 0, .Invalid_Value}
+			if next_node.kind == .Field_List {
+				after, after_error := syntax.next_sibling(input.tree, next)
+				if after_error != .None || after != 0 {return 0, .Invalid_Value}
+				base, base_error := retained_typed_basic(data.artifact, .Int)
+				if base_error != .None {return 0, base_error}
+				enum_input := input
+				enum_input.node = current
+				result, base_error = retained_enum_fields(enum_input, next, base, report)
+				if base_error != .None {return 0, base_error}
+				continue
+			}
+			fields, fields_error := syntax.next_sibling(input.tree, next)
+			if fields_error != .None || fields == 0 {return 0, .Invalid_Value}
+			fields_node, fields_node_error := syntax.node(input.tree, fields)
+			after, after_error := syntax.next_sibling(input.tree, fields)
+			if fields_node_error != .None || after_error != .None {return 0, .Invalid_Value}
+			if fields_node.kind != .Field_List || after != 0 {
+				uncovered := input
+				uncovered.node = current
+				return 0, retained_uncovered_node(uncovered, report)
+			}
+			if len(frames) == max(int) {return 0, .Too_Large}
+			if reserve(&frames, len(frames) + 1) != nil {return 0, .Allocation_Failed}
+			append(&frames, Retained_Type_Frame{kind = .Enum_Type, node = current, value = fields})
+			current = next
+		case .Bit_Set_Type:
+			operator, operator_error := syntax.first_child(input.tree, current)
+			if operator_error != .None || operator == 0 {return 0, .Invalid_Value}
+			operator_node, operator_node_error := syntax.node(input.tree, operator)
+			parameters, parameters_error := syntax.next_sibling(input.tree, operator)
+			if operator_node_error != .None || operator_node.kind != .Operator || parameters_error != .None || parameters == 0 {
+				return 0, .Invalid_Value
+			}
+			parameters_node, parameters_node_error := syntax.node(input.tree, parameters)
+			after, after_error := syntax.next_sibling(input.tree, parameters)
+			if parameters_node_error != .None || parameters_node.kind != .Type_Parameters || after_error != .None || after != 0 {
+				return 0, .Invalid_Value
+			}
+			element, element_error := syntax.first_child(input.tree, parameters)
+			if element_error != .None || element == 0 {return 0, .Invalid_Value}
+			separator, separator_error := syntax.next_sibling(input.tree, element)
+			if separator_error != .None {return 0, .Invalid_Value}
+			backing := syntax.Node_ID(0)
+			if separator != 0 {
+				separator_node, separator_node_error := syntax.node(input.tree, separator)
+				backing, separator_error = syntax.next_sibling(input.tree, separator)
+				if separator_node_error != .None || separator_node.kind != .Operator || separator_error != .None || backing == 0 {
+					return 0, .Invalid_Value
+				}
+				after_backing, after_backing_error := syntax.next_sibling(input.tree, backing)
+				if after_backing_error != .None || after_backing != 0 {return 0, .Invalid_Value}
+			}
+			if len(frames) == max(int) {return 0, .Too_Large}
+			if reserve(&frames, len(frames) + 1) != nil {return 0, .Allocation_Failed}
+			append(&frames, Retained_Type_Frame{kind = .Bit_Set_Type, node = current, value = backing})
 			current = element
 		case .Map_Type:
 			operator, operator_error := syntax.first_child(input.tree, current)

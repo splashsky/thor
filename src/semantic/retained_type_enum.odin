@@ -197,16 +197,34 @@ retained_enum_equal :: proc "contextless" (data: ^Artifact_Data, a_id, b_id: Typ
 }
 
 @(private="package", require_results)
+retained_enum_member :: proc(artifact: Artifact, enum_type: Type_ID, name: string) -> (Symbol_ID, Error) {
+	data, error := artifact_data(artifact)
+	if error != .None {return 0, error}
+	underlying, valid := retained_enum_underlying(data, enum_type)
+	if !valid {return 0, .Invalid_Type}
+	info := data.types[int(underlying) - 1]
+	if info.kind != .Enum || !info.retained_enum || !info.enum_complete {return 0, .Invalid_Kind}
+	if is_blank(name) || len(name) == 0 {return 0, .Unresolved}
+	symbol := scope_member(data, info.members, name, false)
+	if symbol == 0 {return 0, .Unresolved}
+	for row in data.enum_values {
+		if row.owner == underlying && row.symbol == symbol {return symbol, .None}
+	}
+	return 0, .Unresolved
+}
+
+@(private="package", require_results)
 retained_enum_member_exact :: proc(checker: Retained_Checker, enum_type: Type_ID, symbol: Symbol_ID) -> (Exact_ID, Error) {
 	if checker == nil {return 0, .Invalid_Value}
 	data := (^Retained_Checker_Data)(checker)
 	artifact, artifact_error := artifact_data(data.artifact)
 	if artifact_error != .None {return 0, artifact_error}
-	if enum_type == 0 || u64(enum_type) > u64(len(artifact.types)) {return 0, .Invalid_Type}
-	info := artifact.types[int(enum_type) - 1]
+	underlying, valid := retained_enum_underlying(artifact, enum_type)
+	if !valid {return 0, .Invalid_Type}
+	info := artifact.types[int(underlying) - 1]
 	if info.kind != .Enum || !info.retained_enum || !info.enum_complete {return 0, .Invalid_Kind}
 	for row in artifact.enum_values {
-		if row.owner != enum_type || row.symbol != symbol {continue}
+		if row.owner != underlying || row.symbol != symbol {continue}
 		if row.value == 0 || u64(row.value) > u64(len(artifact.constants)) {return 0, .Dangling_Reference}
 		for prior, index in data.values {
 			if prior.symbol == symbol {return Exact_ID(index + 1), .None}

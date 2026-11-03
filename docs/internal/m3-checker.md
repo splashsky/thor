@@ -84,7 +84,10 @@ identity compares its integer base, ordered members and values, and the raw
 indices of its extrema, including blank entries in index counting. Completed
 enum members can be copied into checker-owned exact values for expression
 checking. Enum-element bit sets preserve the element and optional backing
-type, with widths computed from the member bounds and supplied target.
+type, with widths computed from the member bounds and supplied target. The
+type-expression resolver builds anonymous enums and their bit sets; named
+declarations construct enum members with the reserved nominal wrapper, rather
+than wrapping an already completed anonymous result.
 
 An operand distinguishes invalid, type, builtin, constant, value, variable,
 procedure group, and other reference addressing modes as required by checking.
@@ -157,7 +160,8 @@ classified by spelling. Counts of zero therefore do not imply builtin coverage.
 The package-private `retained_resolve_type(input, report)` entry resolves a
 type-expression node using the input's file scope and returns a `Type_ID`.
 It currently resolves already-bound type names through pointer, multi-pointer,
-slice, dynamic array, map, plain named-field struct, type-region and
+slice, dynamic array, map, plain named-field struct, anonymous enum,
+enum-element bit set, type-region and
 parenthesized wrappers. Fixed arrays use the retained expression checker for
 the count before resolving the element and reuse checker-owned exact values.
 Invalid and currently unsupported count forms report uncovered. Dynamic

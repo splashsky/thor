@@ -368,7 +368,9 @@ the call. The base width from the supplied description must match the one
 used at construction. Failed additions do not record a member or advance the
 index. `retained_enum_finish` closes the sequence; anonymous enum identity
 compares base, ordered names and values, and raw minimum/maximum source indices.
-Named wrappers remain nominal. `retained_enum_member_exact` copies an enum
+Named wrappers remain nominal. `retained_enum_member` resolves only a direct
+member of the completed enum through an enum or named wrapper, without falling
+back to enclosing scopes. `retained_enum_member_exact` accepts either form and copies an enum
 member's value into checker-owned exact storage on first lookup and returns a
 stable checker-scoped ID thereafter. A member must belong to that enum. Calls
 are deterministic, permit cancellation between calls, and report allocation
@@ -385,6 +387,17 @@ the artifact owns the result and failures leave no bit-set type appended. Both
 enum and bit-set constructions reject legacy publication until its consumers
 support these representations. They do not resolve type syntax, evaluate
 expressions, report source diagnostics, or establish complete checking.
+
+The retained type resolver accepts anonymous enum syntax with an optional integer
+base and ordered fields, and enum-element bit sets with optional backing. It
+resolves the base before the fields and checks explicit field values with the
+expression dispatcher; implicit values start at zero and follow the previous
+value, including blanks. Unsupported expressions, invalid enum or bit-set
+operands, and range-form bit sets are uncovered rather than accepted. The
+resolver produces anonymous enum members; a named declaration must construct
+members with its reserved named wrapper instead of wrapping this completed
+anonymous result. A selector through a distinct wrapper determines its operand
+type from that wrapper, not from the stored member symbol's original type.
 
 The retained type resolver constructs dynamic arrays with an element type.
 Their identity is structural in that element and distinct from slice identity.
