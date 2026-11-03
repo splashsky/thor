@@ -86,6 +86,23 @@ Builtin_Kind :: enum u32 {
 	Intrinsic_Unaligned_Store,
 	Intrinsic_SIMD_Add,
 	Intrinsic_Has_Target_Feature,
+	Intrinsic_Overflow_Add,
+	Intrinsic_Overflow_Sub,
+	Intrinsic_Overflow_Mul,
+	Intrinsic_Type_Is_Array,
+	Intrinsic_Type_Struct_Field_Count,
+	Intrinsic_Type_Map_Cell_Info,
+	Intrinsic_Type_Map_Info,
+	Intrinsic_Type_Is_Internally_Pointer_Like,
+	Intrinsic_Type_Is_Unsigned,
+	Intrinsic_Type_Bit_Set_Underlying_Type,
+	Intrinsic_Type_Field_Type,
+	Intrinsic_Type_Has_Field,
+	Intrinsic_Type_Is_Integer,
+	Intrinsic_Type_Is_Proc,
+	Intrinsic_Atomic_Exchange_Explicit,
+	Intrinsic_Atomic_Compare_Exchange_Weak_Explicit,
+	Intrinsic_Atomic_Load,
 }
 
 Retained_Operand :: struct {

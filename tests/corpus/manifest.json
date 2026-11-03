@@ -2381,6 +2381,14 @@
       "diagnostic_contains": "Undeclared name: libc"
     },
     {
+      "id": "m3_foreign_import_export_other_file",
+      "category": "checker_foreign",
+      "path": "cases/m3_foreign_import_export_other_file",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-vet", "-strict-style", "-warnings-as-errors"]
+    },
+    {
       "id": "m3_foreign_unknown_library",
       "category": "checker_foreign",
       "path": "cases/m3_foreign_unknown_library",

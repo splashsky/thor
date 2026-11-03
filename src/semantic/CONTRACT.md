@@ -221,10 +221,18 @@ the caller must discard or account for that prefix before retrying.
 
 `collect_retained_file_declarations` has the same collection contract, but
 also collects underlying value declarations with non-private attribute groups.
-It does not check any attribute, infer its effects, or authorize success.
-The caller must check attributes and the underlying declaration before
-publishing any result. Attribute groups containing `private` other than the
-single-private form remain uncovered so collection does not guess visibility.
+For those value declarations it does not check attributes, infer their effects,
+or authorize success. The caller must check attributes and the underlying
+declaration before publishing any result. Attribute groups containing `private`
+other than the single-private form remain uncovered so collection does not
+guess visibility.
+Explicitly named foreign imports also register a library symbol in the file
+scope, or in the package scope when any attribute is named `export`, without
+evaluating attribute values. Their collected record points to the underlying
+foreign import declaration and has ordinal zero. Every such import is still
+reported as uncovered: path resolution and attribute checking are separate
+obligations, and collection is not proof that the library is valid. Implicit
+library names and foreign blocks remain uncovered without a binding.
 
 `retained_check_constant_attributes` checks the attribute groups of one
 `Attributed_Declaration` whose underlying declaration the caller has already
@@ -345,12 +353,18 @@ source provenance. Scope lookup, not the entity spelling, decides shadowing.
 
 `retained_initialize_intrinsics` installs the `mem_copy`,
 `mem_copy_non_overlapping`, `mem_zero`, `trap`, `byte_swap`, `unaligned_load`,
-`unaligned_store`, `simd_add`, and `has_target_feature` builtin entities in an
-empty package scope whose parent is the initialized universe. Their distinct,
-stable IDs are in `Builtin_Kind`. The checker owns the bindings and the
-artifact owns the symbols. Invalid scopes, a populated scope, and repeated
-initialization fail. A failure during installation may leave a recorded prefix;
-the caller must discard the checker and artifact rather than retry. They must
+`unaligned_store`, `simd_add`, `has_target_feature`, `overflow_add`,
+`overflow_sub`, `overflow_mul`, `type_is_array`, `type_struct_field_count`,
+`type_map_cell_info`, `type_map_info`, `type_is_internally_pointer_like`,
+`type_is_unsigned`, `type_bit_set_underlying_type`, `type_field_type`,
+`type_has_field`, `type_is_integer`, `type_is_proc`,
+`atomic_exchange_explicit`, `atomic_compare_exchange_weak_explicit`, and
+`atomic_load` builtin entities in an empty package scope whose parent is the
+initialized universe. Their distinct, stable IDs are in `Builtin_Kind`. The
+checker owns the bindings and the artifact owns the symbols. Invalid scopes,
+a populated scope, and repeated initialization fail. A failure during
+installation may leave a recorded prefix; the caller must discard the checker
+and artifact rather than retry. They must
 outlive the resulting handles. Calls are deterministic, perform no I/O, and
 allow cancellation between calls.
 Package-private `retained_intrinsics_operand` accepts an intrinsic symbol and

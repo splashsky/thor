@@ -17,6 +17,23 @@ RETAINED_INTRINSICS :: [?]Retained_Universe_Builtin{
 	{"unaligned_store", .Intrinsic_Unaligned_Store},
 	{"simd_add", .Intrinsic_SIMD_Add},
 	{"has_target_feature", .Intrinsic_Has_Target_Feature},
+	{"overflow_add", .Intrinsic_Overflow_Add},
+	{"overflow_sub", .Intrinsic_Overflow_Sub},
+	{"overflow_mul", .Intrinsic_Overflow_Mul},
+	{"type_is_array", .Intrinsic_Type_Is_Array},
+	{"type_struct_field_count", .Intrinsic_Type_Struct_Field_Count},
+	{"type_map_cell_info", .Intrinsic_Type_Map_Cell_Info},
+	{"type_map_info", .Intrinsic_Type_Map_Info},
+	{"type_is_internally_pointer_like", .Intrinsic_Type_Is_Internally_Pointer_Like},
+	{"type_is_unsigned", .Intrinsic_Type_Is_Unsigned},
+	{"type_bit_set_underlying_type", .Intrinsic_Type_Bit_Set_Underlying_Type},
+	{"type_field_type", .Intrinsic_Type_Field_Type},
+	{"type_has_field", .Intrinsic_Type_Has_Field},
+	{"type_is_integer", .Intrinsic_Type_Is_Integer},
+	{"type_is_proc", .Intrinsic_Type_Is_Proc},
+	{"atomic_exchange_explicit", .Intrinsic_Atomic_Exchange_Explicit},
+	{"atomic_compare_exchange_weak_explicit", .Intrinsic_Atomic_Compare_Exchange_Weak_Explicit},
+	{"atomic_load", .Intrinsic_Atomic_Load},
 }
 
 @(require_results)

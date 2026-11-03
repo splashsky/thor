@@ -148,6 +148,29 @@ collect_declaration_items :: proc(artifact: Artifact, package_scope, file_scope:
 	for item != 0 {
 		node, node_error := syntax.node(tree, item)
 		if node_error != .None {return result, .Invalid_Value}
+		if retain_attributes {
+			foreign_decl, name_span, exported, matched, foreign_error := retained_foreign_import(tree, item, view.text)
+			if foreign_error != .None {return result, foreign_error}
+			if matched {
+				if name_span.file != view.file {return result, .Invalid_Value}
+				if result.count >= len(declarations) {return result, .Exhausted}
+				name := view.text[int(name_span.start):int(name_span.end)]
+				scope := package_scope if exported else file_scope
+				symbol, symbol_error := artifact_symbol(artifact, name, scope, .Library_Name, 0, false, name_span)
+				if symbol_error != .None {return result, symbol_error}
+				declarations[result.count] = {symbol, view.file, foreign_decl, 0}
+				result.count += 1
+				if result.uncovered == 0 {
+					result.first = {item, node.span}
+					result.first_kind = node.kind
+				}
+				result.uncovered += 1
+				result.uncovered_kinds[int(node.kind)] += 1
+				item, item_error = syntax.next_sibling(tree, item)
+				if item_error != .None {return result, .Invalid_Value}
+				continue
+			}
+		}
 		declaration := item
 		private := false
 		file_private := false

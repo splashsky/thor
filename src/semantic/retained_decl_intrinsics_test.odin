@@ -25,9 +25,15 @@ retained_intrinsics_bind_in_their_package :: proc(t: ^testing.T) {
 
 	data, data_error := artifact_data(artifact)
 	if !testing.expect_value(t, data_error, Error.None) {return}
-	for entry in ([2]struct{name: string, builtin: Builtin_Kind}{
+	for entry in ([?]struct{name: string, builtin: Builtin_Kind}{
 		{"mem_copy", .Intrinsic_Mem_Copy},
 		{"unaligned_store", .Intrinsic_Unaligned_Store},
+		{"overflow_add", .Intrinsic_Overflow_Add},
+		{"overflow_sub", .Intrinsic_Overflow_Sub},
+		{"overflow_mul", .Intrinsic_Overflow_Mul},
+		{"type_is_array", .Intrinsic_Type_Is_Array},
+		{"atomic_exchange_explicit", .Intrinsic_Atomic_Exchange_Explicit},
+		{"atomic_compare_exchange_weak_explicit", .Intrinsic_Atomic_Compare_Exchange_Weak_Explicit},
 	}) {
 		symbol := scope_member(data, intrinsics, entry.name, false)
 		if !testing.expect(t, symbol != 0) {return}
