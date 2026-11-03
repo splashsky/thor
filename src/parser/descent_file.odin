@@ -159,9 +159,7 @@ descent_simple_statement :: proc(state: ^Descent, file_scope: bool) -> int {
 			if file_scope && values != 0 && value_count != left_count {
 				first_value := state.nodes[values - 1].first
 				if first_value != 0 {
-					node := state.nodes[first_value - 1]
-					span := state.tokens[node.start].span
-					if node.end > node.start {span.end = state.tokens[node.end - 1].span.end}
+					span := descent_expression_span(state, first_value)
 					left_text, value_text: [24]u8
 					parts := [?]string{
 						"Syntax Error: Expected ", descent_count_text(left_count, &left_text),

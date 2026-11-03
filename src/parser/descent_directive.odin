@@ -103,8 +103,7 @@ descent_check_type_directive :: proc(state: ^Descent, spelling: string, value: i
 		valid, prefix = node.kind == .Composite_Expression, "Expected a compound literal after #"
 	}
 	if !valid {
-		span := state.tokens[node.start].span
-		if node.end > node.start {span.end = state.tokens[node.end - 1].span.end}
+		span := descent_expression_span(state, target)
 		parts := [?]string{"Syntax Error: ", prefix, spelling, ", got ", descent_expression_name(state, target)}
 		descent_message(state, span, parts[:])
 	}
@@ -154,8 +153,7 @@ descent_call_policy :: proc(state: ^Descent, start, hash, name: int, spelling: s
 	}
 	if target != 0 {
 		node := state.nodes[target - 1]
-		span := state.tokens[node.start].span
-		if node.end > node.start {span.end = state.tokens[node.end - 1].span.end}
+		span := descent_expression_span(state, target)
 		if node.kind != .Call_Expression && node.kind != .Procedure_Expression {
 			parts := [?]string{"Syntax Error: ", spelling, " must be followed by a procedure literal or call, got ", descent_expression_name(state, target)}
 			descent_message(state, span, parts[:])

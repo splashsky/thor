@@ -230,6 +230,68 @@ descent_list :: proc(state: ^Descent, kind: syntax.Kind, start, end, first: int)
 	return node
 }
 
+@(private="package", require_results)
+descent_expression_end :: proc(state: ^Descent, id: int) -> u64 {
+	node := state.nodes[id - 1]
+	selected := 0
+	#partial switch node.kind {
+	case .Procedure_Type:
+		for child := node.first; child != 0; child = state.nodes[child - 1].next {
+			kind := state.nodes[child - 1].kind
+			if kind == .Parameter_List || kind == .Result_List {selected = child}
+		}
+	case .Parameter_List, .Result_List, .Name_List, .Parameter_Declaration:
+		for child := node.first; child != 0; child = state.nodes[child - 1].next {
+			kind := state.nodes[child - 1].kind
+			if kind != .Operator && kind != .Parameter_Prefix_List {selected = child}
+		}
+	case .Pointer_Type, .Multi_Pointer_Type, .Slice_Type, .Array_Type, .Dynamic_Array_Type,
+	     .Fixed_Dynamic_Array_Type, .Map_Type, .Matrix_Type, .Distinct_Type, .Variadic_Type,
+	     .Typeid_Specialization, .Polymorphic_Type, .Helper_Type, .Type_Directive:
+		for child := node.first; child != 0; child = state.nodes[child - 1].next {
+			if state.nodes[child - 1].kind != .Operator {selected = child}
+		}
+	case .Call_Policy_Expression:
+		return descent_expression_span(state, id).end
+	case .Invalid:
+		return state.tokens[node.end].span.end
+	case:
+		if node.end > node.start {return state.tokens[node.end - 1].span.end}
+		return state.tokens[node.start].span.end
+	}
+	if selected != 0 {return descent_expression_end(state, selected)}
+	return state.tokens[node.start].span.end
+}
+
+@(private="package", require_results)
+descent_expression_span :: proc(state: ^Descent, id: int) -> source.Span {
+	node := state.nodes[id - 1]
+	start := node.start
+	if node.kind == .Call_Policy_Expression && node.first != 0 {
+		name := state.nodes[node.first - 1].next
+		if name != 0 {
+			start = state.nodes[name - 1].start
+			value := state.nodes[name - 1].next
+			target := value
+			for target != 0 {
+				kind := state.nodes[target - 1].kind
+				if kind == .Parenthesized_Expression || kind == .Or_Return_Expression || kind == .Or_Branch_Expression {
+					target = state.nodes[target - 1].first
+				} else {break}
+			}
+			if target != 0 && (state.nodes[target - 1].kind == .Call_Expression || state.nodes[target - 1].kind == .Procedure_Expression) {
+				return descent_expression_span(state, value)
+			}
+			span := state.tokens[start].span
+			span.end = max(span.start, state.tokens[node.end].span.end)
+			return span
+		}
+	}
+	span := state.tokens[start].span
+	span.end = max(span.start, descent_expression_end(state, id))
+	return span
+}
+
 @(private="package")
 descent_error :: proc(state: ^Descent, index: int, text: string) {
 	token := state.tokens[index]
