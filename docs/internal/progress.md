@@ -207,3 +207,43 @@ retained for that file in a 100-run, single-threaded probe; all 100 outputs
 were identical. Evidence is under `build/m2c-probes/cross-file-runs/`. This
 does not establish a general same-line suppression rule: separate positions on
 the same line can both be reported.
+
+The recursive-descent prototype has not been cut over. With `build/m2c-2`,
+the complete reference corpus passed 4375/4375 and comparison passed
+2918/4375, with no regressions or improvements against
+`artifacts/corpus/20261102T233826Z-5424ea3c/report.json`. The new reports
+are `artifacts/corpus/20261103T000229Z-e2119472/report.json` and
+`artifacts/corpus/20261103T000307Z-56299757/report.json`.
+
+Fresh variation seed `2026110301` contains 1,000 cases. All 38 inputs accepted
+by the reference were accepted by the candidate; there were no abnormal
+reference exits. There were 675 syntax-output mismatches, 118 candidate
+pipeline failures, and four candidate-only parse findings on inputs that the
+reference rejected semantically. Those four are two duplicated variations
+of a literal used as a declaration name, which the reference diagnoses during
+checking. The raw evidence is `build/m2-fuzz/seed-2026110301/`.
+
+The following groups use the first reference finding, not established root
+causes. Each example is token-minimized and its complete source and raw
+outputs are in `build/m2c-2/minimized/<group>/`.
+
+| First-finding group | Count | Example mismatch |
+| --- | ---: | --- |
+| delimiter | 170 | `main : proc` at EOF: signature message differs from expected `(`. |
+| statement-separator | 136 | `package` followed by `main {`: an extra unmatched-opener message is emitted. |
+| operand-expression | 131 | A `case` token in a brace expression gets an unexpected-token message rather than expected operand. |
+| statement-recovery | 100 | A stray `)` at file scope gets an unmatched-delimiter message rather than expected statement. |
+| type-parameter | 53 | `main : proc(` at EOF gets different closing-parenthesis wording. |
+| package-header | 22 | `package : main` loses the later separator finding. |
+| file-placement | 20 | A file-scope unclosed block gets extra separator and delimiter findings. |
+| other-syntax | 19 | `main : {` is treated as a declaration rather than a label and block. |
+| selector | 15 | A missing selector in a case clause recovers with different subsequent messages. |
+| list-separator | 9 | An unclosed procedure field list loses the expected comma and closing-brace findings. |
+
+The 336-directory sweep had two exact syntax matches, one syntax mismatch,
+and 333 candidate pipeline failures; it cannot establish clean parsing for
+those failures. Three-run median times in seconds were 7.969, 2.234 and 2.047
+for `examples/all`, `examples/demo`, and `core/fmt`; the prior medians were
+7.922, 2.313 and 2.047. Every timing ended in a pipeline failure, so these
+do not measure successful compilation. Evidence is in `build/m2c-2/sweep.json`
+and `build/m2c-2/timings.json`.
