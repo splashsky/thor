@@ -741,28 +741,27 @@ check_composite_expr :: proc(state: ^Check_State, node: syntax.Node, id: syntax.
 	return {operand = semantic.Operand{type = type_value.operand.type}, spelling = text, ok = true}
 }
 
-// Builds the primitive extent table for transmutes from the
-// injected target description: fixed language widths with the
-// pointer size from the target pointer width, which the request
-// gate requires as a positive byte multiple. Unmeasurable targets
-// answer false so the caller keeps the unchecked path.
+@(private="package", require_results)
+check_semantic_extent :: proc(extent: target.Extent) -> semantic.Extent {
+	return {u64(extent.size), u64(extent.align)}
+}
+
 @(private="package", require_results)
 check_cast_prims :: proc(description: target.Description) -> (semantic.Primitive_Extents, bool) {
-	if description.pointer_bits == 0 || description.pointer_bits % 8 != 0 {
+	if !target.valid_description(description) {
 		return {}, false
 	}
-	point := u64(description.pointer_bits / 8)
 	return semantic.Primitive_Extents{
-		boolean       = {1, 1},
-		int_8         = {1, 1},
-		int_16        = {2, 2},
-		int_32        = {4, 4},
-		int_64        = {8, 8},
-		int_128       = {16, 16},
-		pointer_sized = {point, point},
-		float_16      = {2, 2},
-		float_32      = {4, 4},
-		float_64      = {8, 8},
+		boolean       = check_semantic_extent(target.basic_layout(description, .Bool)),
+		int_8         = check_semantic_extent(target.basic_layout(description, .I8)),
+		int_16        = check_semantic_extent(target.basic_layout(description, .I16)),
+		int_32        = check_semantic_extent(target.basic_layout(description, .I32)),
+		int_64        = check_semantic_extent(target.basic_layout(description, .I64)),
+		int_128       = check_semantic_extent(target.basic_layout(description, .I128)),
+		pointer_sized = check_semantic_extent(target.basic_layout(description, .Rawptr)),
+		float_16      = check_semantic_extent(target.basic_layout(description, .F16)),
+		float_32      = check_semantic_extent(target.basic_layout(description, .F32)),
+		float_64      = check_semantic_extent(target.basic_layout(description, .F64)),
 	}, true
 }
 

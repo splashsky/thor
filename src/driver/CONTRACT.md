@@ -1431,13 +1431,23 @@ identity bytes, so cleanup is caller buffer reuse.
 
 Request validation checks injected identity and target policy before any
 checking, loading, or lowering. `validate_request` requires display names
-and a well-formed source suffix, a complete target description with a
-positive byte-multiple pointer width, and a nonempty set of distinct input
+and a well-formed source suffix, a complete validated target description,
+and a nonempty set of distinct input
 paths, reporting identity, target, and input problems under distinct codes.
 Failures classify as configuration or source; I/O, cancellation, and
 internal classes exist for the stages that own them. Empty versions stay
 legal, output policy belongs to later commands, and validation allocates
 nothing, so cleanup on every path is trivially deterministic.
+
+`compose_package`, `compose_source`, and `compose_source_file` resolve their
+injected `Build_Config` words to the configured target table and validate it
+before source or target use. Empty, unknown, and unconfigured target words
+produce a tool failure, not a source finding or success; `compose_source_file`
+returns that failure in its `Source_Result` with no read error. The driver
+passes the validated description to semantic checking and obtains primitive
+extents from its basic-layout data. It never infers target widths from the
+compiler host. Direct `check_unit` calls reject an invalid description with
+`Bad_Input` before checking or creating a semantic artifact.
 
 The driver walks retained literal leaves, decodes values using authentic raw
 origins and caller-owned scratch, and publishes integer, float, text and
@@ -1931,10 +1941,9 @@ name is declared but still untyped, and report otherwise. Configuration
 names (build identity enums like `ODIN_OS`, optimization mode,
 Windows subsystem, build mode, platform subtarget, and error
 position style; the boolean flags and string/int constants below)
-resolve as a lookup fallback through the injected target
-description, never as scope entries, so user declarations shadow
-them without duplicate errors; unknown or missing identity mints
-nothing and keeps the undeclared path.
+resolve as a lookup fallback through the validated target description,
+never as scope entries, so user declarations shadow them without duplicate
+errors.
 Member tables are reference-measured and must be re-measured when the
 reference vocabulary changes. `==`/`!=` comparisons pairing a
 configuration enum constant with an implicit `.Member` selector fold
@@ -1964,9 +1973,7 @@ procedures with unnamed single results must return on every
 straight-line path, while void, named-result, and multi-result
 signatures conclude without examining the body, as do bodies
 holding anything outside plain statements and returns. The
-provisional check-only target is 64-bit little-endian by explicit
-default, never inferred from the host; target flags ride with later
-driver work.
+configured check target is supplied explicitly through the target table.
 
 Allowed dependencies are defined in `config/architecture.json`. Public additions
 must update this contract, declare allocation and lifetime rules, and include

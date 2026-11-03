@@ -22,9 +22,8 @@ is provided by `diagnostic`.
 - Resolve the tool host's operating-system and architecture
   words for the check description (documented compatibility
   default mirroring the reference's host-default target).
-  The driver itself takes the description as explicit input
-  and never infers it; unknown hosts resolve to empty words,
-  which mint no configuration names.
+  The driver resolves and validates the corresponding target description;
+  empty, unknown, or unconfigured words cause a tool failure and nonzero exit.
 - Render every finding to stderr and exit nonzero when any
   finding is an error or the pipeline cannot complete.
 - Directory and single-file findings share text and JSON rendering. Parse-phase

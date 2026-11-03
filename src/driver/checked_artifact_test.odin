@@ -124,7 +124,7 @@ checked_artifact_handoff_preserves_ownership_and_failure_gates :: proc(t: ^testi
 			testing.expect_value(t, name_error, semantic.Error.None)
 			testing.expect_value(t, name, item.name)
 			returned, return_error := semantic.constant_return_info(artifact, symbol)
-			description := target.Description{architecture = "amd64", operating_system = "windows", abi = "msvc", object_format = "coff", pointer_bits = 64, byte_order = .Little}
+			description := target.windows_amd64()
 			if item.constant == "" {
 				testing.expect_value(t, return_error, semantic.Error.Unresolved)
 				module, _, lower_error := lower.constant_i32_return(context.allocator, artifact, symbol, item.name, .Export, description)

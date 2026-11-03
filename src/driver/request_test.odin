@@ -9,7 +9,7 @@ import "core:testing"
 valid_test_request :: proc(inputs: []string) -> Request {
 	return Request{
 		metadata = identity.Metadata{"Odin", "odin", "", ".odin", ""},
-		target = target.Description{"amd64", "windows", "msvc", "coff", 64, .Little},
+		target = target.windows_amd64(),
 		inputs = inputs,
 		output = "",
 	}
@@ -57,6 +57,16 @@ incomplete_targets_are_configuration_failures :: proc(t: ^testing.T) {
 		{proc(request: ^Request) {request.target.object_format = ""}},
 		{proc(request: ^Request) {request.target.pointer_bits = 0}},
 		{proc(request: ^Request) {request.target.pointer_bits = 7}},
+		{proc(request: ^Request) {request.target.operating_system = "linux"}},
+		{proc(request: ^Request) {request.target.byte_order = .Big}},
+		{proc(request: ^Request) {request.target.layout.word_size = 0}},
+		{proc(request: ^Request) {request.target.layout.pointer_size = 4}},
+		{proc(request: ^Request) {request.target.layout.int_size = 0}},
+		{proc(request: ^Request) {request.target.layout.max_align = 8}},
+		{proc(request: ^Request) {request.target.layout.max_simd_align = 64}},
+		{proc(request: ^Request) {request.target.layout.basic.integer_128.align = 8}},
+		{proc(request: ^Request) {request.target.layout.basic.float_16.size = 0}},
+		{proc(request: ^Request) {request.target.layout.basic.any.align = 0}},
 	}
 	for example in examples {
 		backing := [?]string{"pkg"}

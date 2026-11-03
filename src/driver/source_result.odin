@@ -27,6 +27,8 @@ Source_Read_Error :: enum {
 
 @(require_results)
 compose_source_file :: proc(fs: platform.File_System, path: string, allocator: mem.Allocator, config: Build_Config, package_suffix := "", error_limit := 36, environment: platform.Environment = {}, build_root := "", flags: []string = nil) -> (Source_Result, Source_Read_Error) {
+	_, valid_target := check_description_for_config(config)
+	if !valid_target {return Source_Result{tool_failure = "target"}, .None}
 	if fs.read_file == nil {return {}, .Cannot_Read}
 	buffer: []u8
 	defer if buffer != nil {delete(buffer, allocator)}
@@ -68,6 +70,8 @@ compose_source :: proc(name, text: string, allocator: mem.Allocator, config: Bui
 
 @(private="package", require_results)
 compose_source_internal :: proc(name, text: string, allocator: mem.Allocator, config: Build_Config, package_suffix: string, error_limit: int, import_context: ^Import_Context) -> Source_Result {
+	_, valid_target := check_description_for_config(config)
+	if !valid_target {return Source_Result{tool_failure = "target"}}
 	owner, err := new(Check_Bundle, allocator)
 	if err != nil || owner == nil {return Source_Result{tool_failure = "allocate"}}
 	if error_limit <= 0 {

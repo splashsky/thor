@@ -9,7 +9,7 @@ import "../target"
 
 @(private="package")
 return_target :: proc() -> target.Description {
-	return target.Description{architecture = "amd64", operating_system = "windows", abi = "msvc", object_format = "coff", pointer_bits = 64, byte_order = .Little}
+	return target.windows_amd64()
 }
 
 @(test)

@@ -1,6 +1,7 @@
 package driver
 
 import "../diagnostic"
+import "../target"
 
 // Request validation checks injected build identity and target policy
 // before any checking, loading, or lowering. Failures are classified so
@@ -59,9 +60,8 @@ request_valid_suffix :: proc(suffix: string) -> bool {
 
 // Validates one driver request. Identity names and the source suffix must
 // be present and well-formed, the target description must be complete with
-// a nonzero byte-multiple pointer width, and the input set must be nonempty
-// with usable, distinct paths. Output policy belongs to later commands and
-// is never required here.
+// the configured layout, and the input set must be nonempty with usable,
+// distinct paths. Output policy belongs to later commands.
 @(require_results)
 validate_request :: proc(request: Request, messages: []diagnostic.Message) -> Request_Validation {
 	validation := Request_Validation{}
@@ -98,6 +98,10 @@ validate_request :: proc(request: Request, messages: []diagnostic.Message) -> Re
 	}
 	if request.target.pointer_bits == 0 || request.target.pointer_bits % 8 != 0 {
 		request_emit(messages, &count, &stop, &exceeded, "REQ002", "The target pointer width is not a positive byte multiple.", "Inject the measured pointer width in bits through target data.")
+		validation.failure = .Configuration
+	}
+	if request.target.architecture != "" && request.target.operating_system != "" && request.target.abi != "" && request.target.object_format != "" && request.target.pointer_bits != 0 && request.target.pointer_bits % 8 == 0 && !target.valid_description(request.target) {
+		request_emit(messages, &count, &stop, &exceeded, "REQ002", "The target description is incomplete or inconsistent.", "Inject a complete configured target description.")
 		validation.failure = .Configuration
 	}
 	source_failure :: proc(validation: ^Request_Validation) {

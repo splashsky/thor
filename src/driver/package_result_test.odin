@@ -196,13 +196,9 @@ package_composition_uses_injected_target_and_owns_results :: proc(t: ^testing.T)
 
 	linux := compose_package(fs, env, "/project", ".odin", "/libs", Build_Config{"linux", "amd64"}, nil, context.allocator)
 	defer destroy_package_result(&linux)
-	testing.expect(t, !linux.tool_failure && linux.has_errors)
-	testing.expect_value(t, linux.root_files, 2)
-	if testing.expect(t, len(linux.findings) > 0) {
-		view, err := source.view(linux.findings[0].snapshot)
-		testing.expect_value(t, err, source.Error.None)
-		testing.expect_value(t, view.name, "/project/bad_linux.odin")
-	}
+	testing.expect(t, linux.tool_failure && !linux.complete)
+	testing.expect_value(t, linux.root_files, 0)
+	testing.expect_value(t, len(linux.findings), 0)
 }
 
 @(test)

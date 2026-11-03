@@ -118,6 +118,8 @@ validate_collections :: proc(fs: platform.File_System, environment: platform.Env
 
 @(require_results)
 compose_package :: proc(fs: platform.File_System, environment: platform.Environment, input, suffix, build_root: string, config: Build_Config, flags: []string, allocator: mem.Allocator, error_limit := 36) -> Package_Graph_Result {
+	_, valid_target := check_description_for_config(config)
+	if !valid_target {return Package_Graph_Result{tool_failure = true, tool_message = "The target configuration is incomplete or unknown.\n"}}
 	graph, err := new(Package_Graph, allocator)
 	if err != nil || graph == nil {return Package_Graph_Result{tool_failure = true}}
 	graph^ = graph_create(fs, allocator)

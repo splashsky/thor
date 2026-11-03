@@ -406,6 +406,11 @@ check_text :: proc(name, text: string, allocator: mem.Allocator, config: Build_C
 
 @(private="package", require_results)
 check_semantics :: proc(bundle: ^Check_Bundle, config: Build_Config, input: []parser.Input_Token, raw: []lexer.Token, outlined: parser.File_Result, workspace: parser.Expression_Workspace, nodes: []syntax.Node, digits, literals: []u8, parsed: Parsed_Unit, tail: int, package_mode: bool) -> (int, bool) {
+	description, valid_target := check_description_for_config(config)
+	if !valid_target {
+		bundle.tool_failure = "target"
+		return tail, false
+	}
 	allocator := bundle.allocator
 	if tail > max(int) - 2048 || !grow_buffer(&bundle.messages, tail + 2048, allocator) {
 		bundle.tool_failure = "allocate"
@@ -424,7 +429,7 @@ check_semantics :: proc(bundle: ^Check_Bundle, config: Build_Config, input: []pa
 	bundle.check_labels = check_labels
 	bundle.check_notes = check_notes
 	bundle.check_pool = check_pool
-	checked := check_unit(bundle.snapshot, input, raw, bundle.outline_copy, outlined, workspace, check_description_for_host(config.os, config.arch), allocator, nodes, digits, literals, bundle.messages[tail:], check_labels, check_notes, check_pool, parsed)
+	checked := check_unit(bundle.snapshot, input, raw, bundle.outline_copy, outlined, workspace, description, allocator, nodes, digits, literals, bundle.messages[tail:], check_labels, check_notes, check_pool, parsed)
 	if checked.error != .None {
 		bundle.tool_failure = "check"
 		return tail, false

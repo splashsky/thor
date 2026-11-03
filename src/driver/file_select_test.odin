@@ -7,10 +7,7 @@ import "../target"
 import "core:testing"
 
 // Runs one source text through the check pass with an explicit
-// target description, mirroring check_source. The description
-// selects which configuration names mint: Windows/amd64 answers
-// the build-identity conditions, while the default description
-// mints nothing and keeps the undeclared path.
+// target description, mirroring check_source.
 @(private="package")
 check_source_with_description :: proc(t: ^testing.T, c: ^check_case, text: string, description: target.Description) -> (Check_Result, bool) {
 	snapshot, source_error := source.create_snapshot(1, "input", text, context.allocator)
@@ -328,19 +325,6 @@ file_when_undeclared_condition_reports_name :: proc(t: ^testing.T) {
 	testing.expect_value(t, result.diagnostics, 2)
 	testing.expect_value(t, c.messages[0].message, "Undeclared name: undefined_name")
 	testing.expect_value(t, c.messages[1].message, "Undeclared name: A")
-}
-
-@(test)
-file_when_unknown_os_keeps_undeclared_path :: proc(t: ^testing.T) {
-	c: check_case
-	result, ok := check_source_with_description(t, &c, "package main\nwhen ODIN_OS == .Windows {\nX :: 1\n} else {\nX :: 2\n}\nmain :: proc() {\n_ = X\n}\n", default_check_description())
-	if !ok {
-		return
-	}
-	testing.expect_value(t, result.error, Check_Error.None)
-	testing.expect_value(t, result.diagnostics, 2)
-	testing.expect_value(t, c.messages[0].message, "Undeclared name: ODIN_OS")
-	testing.expect_value(t, c.messages[1].message, "Undeclared name: X")
 }
 
 @(test)

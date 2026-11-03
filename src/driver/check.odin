@@ -423,24 +423,18 @@ Check_State :: struct {
 	wire_text:     [CHECK_WIRE_TEXT]u8,
 }
 
-// The provisional check-only target: 64-bit little-endian, matching the
-// only reference behavior probed so far. This is an explicit default,
-// never inferred from the host; target flags ride with later driver work.
-@(require_results)
+@(private="package", require_results)
 default_check_description :: proc() -> target.Description {
-	return target.Description{pointer_bits = 64, byte_order = .Little}
+	return target.windows_amd64()
 }
 
-// Completes the default description with explicit operating-system
-// and architecture words for tool callers that resolved them from
-// configuration. The driver never infers these itself; empty words
-// keep the default, and unknown words mint no configuration names.
-@(require_results)
-check_description_for_host :: proc(operating_system, architecture: string) -> target.Description {
+@(private="package", require_results)
+check_description_for_config :: proc(config: Build_Config) -> (target.Description, bool) {
 	description := default_check_description()
-	description.operating_system = operating_system
-	description.architecture = architecture
-	return description
+	if config.os != description.operating_system || config.arch != description.architecture {
+		return {}, false
+	}
+	return description, target.valid_description(description)
 }
 
 // Answers one file-tree node by id. Id 0 and out-of-range ids fail.
@@ -5266,6 +5260,10 @@ check_drive_range :: proc(state: ^Check_State, result: ^Check_Result, lo, hi: in
 
 check_unit :: proc(snapshot: source.Snapshot, tokens: []parser.Input_Token, raw: []lexer.Token, outline_nodes: []syntax.Node, outline: parser.File_Result, workspace: parser.Expression_Workspace, description: target.Description, allocator: mem.Allocator, nodes: []syntax.Node, digits, strings: []u8, messages: []diagnostic.Message, labels: []diagnostic.Label, notes: []string, pool: []u8, parsed: Parsed_Unit = nil, artifact_out: ^semantic.Artifact = nil) -> Check_Result {
 	result := Check_Result{}
+	if !target.valid_description(description) {
+		result.error = .Bad_Input
+		return result
+	}
 	if artifact_out != nil && (artifact_out^ != nil || parsed == nil || outline.has_errors) {
 		result.error = .Bad_Input
 		return result

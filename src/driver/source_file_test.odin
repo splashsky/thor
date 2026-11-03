@@ -23,7 +23,7 @@ source_file_test_read :: proc(path: string, out: []u8) -> (int, platform.File_Er
 compose_source_file_reads_growing_buffers_and_owns_the_snapshot :: proc(t: ^testing.T) {
 	fs := platform.File_System{read_file = source_file_test_read}
 	for path in ([?]string{"small", "large"}) {
-		result, error := compose_source_file(fs, path, context.allocator, {})
+		result, error := compose_source_file(fs, path, context.allocator, Build_Config{"windows", "amd64"})
 		if !testing.expect_value(t, error, Source_Read_Error.None) {continue}
 		testing.expect_value(t, result.tool_failure, "")
 		testing.expect(t, result.complete && !result.has_errors)
@@ -42,18 +42,18 @@ compose_source_file_reads_growing_buffers_and_owns_the_snapshot :: proc(t: ^test
 compose_source_file_preserves_read_and_allocation_failures :: proc(t: ^testing.T) {
 	fs := platform.File_System{read_file = source_file_test_read}
 	for path in ([?]string{"missing", "bad-count"}) {
-		result, error := compose_source_file(fs, path, context.allocator, {})
+		result, error := compose_source_file(fs, path, context.allocator, Build_Config{"windows", "amd64"})
 		testing.expect_value(t, error, Source_Read_Error.Cannot_Read)
 		testing.expect(t, result.owner == nil && result.snapshot == nil)
 		destroy_source_result(&result)
 	}
-	result, error := compose_source_file({}, "small", context.allocator, {})
+	result, error := compose_source_file({}, "small", context.allocator, Build_Config{"windows", "amd64"})
 	testing.expect_value(t, error, Source_Read_Error.Cannot_Read)
 	destroy_source_result(&result)
 	for allocations in 0..=1 {
 		state := Fragment_Failure_Allocator{backing = context.allocator, remaining = allocations}
 		allocator := mem.Allocator{fragment_failure_allocator, &state}
-		failed, allocation_error := compose_source_file(fs, "large", allocator, {})
+		failed, allocation_error := compose_source_file(fs, "large", allocator, Build_Config{"windows", "amd64"})
 		testing.expect_value(t, allocation_error, Source_Read_Error.Out_Of_Memory)
 		testing.expect(t, failed.owner == nil && failed.snapshot == nil)
 		destroy_source_result(&failed)

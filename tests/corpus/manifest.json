@@ -631,6 +631,38 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "m3_target_scalars",
+      "category": "target_layout",
+      "path": "cases/m3_target_scalars",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "m3_target_endian",
+      "category": "target_layout",
+      "path": "cases/m3_target_endian",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "m3_target_composites",
+      "category": "target_layout",
+      "path": "cases/m3_target_composites",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
+      "id": "m3_target_simd",
+      "category": "target_layout",
+      "path": "cases/m3_target_simd",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
       "id": "m2_budget_excluded",
       "category": "syntax_rejection",
       "path": "cases/m2_budget_excluded",

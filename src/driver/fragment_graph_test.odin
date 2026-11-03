@@ -27,7 +27,7 @@ fragment_failure_allocator :: proc(data: rawptr, mode: mem.Allocator_Mode, size,
 
 @(private="package")
 fragment_test_target :: proc() -> target.Description {
-	return {architecture = "amd64", operating_system = "windows", abi = "msvc", object_format = "coff", pointer_bits = 64, byte_order = .Little}
+	return target.windows_amd64()
 }
 
 @(private="package")

@@ -31,10 +31,9 @@ VERSION_LINE :: "thor dev\n"
 // Resolves the tool host's operating-system and architecture words
 // for the check description. This is a documented compatibility
 // default, mirroring the reference's host-default target: the
-// driver itself takes the description as explicit input and never
-// infers it. Unknown hosts resolve to empty words, which mint no
-// configuration names. The vocabulary matches the build-tag words
-// owned by the driver's file-selection tables.
+// driver resolves and validates the configured description. Unknown
+// hosts resolve to empty words. The vocabulary matches the build-tag
+// words owned by the driver's file-selection tables.
 @(private="package", require_results)
 host_build_words :: proc() -> (operating_system, architecture: string) {
 	when ODIN_OS == .Windows {

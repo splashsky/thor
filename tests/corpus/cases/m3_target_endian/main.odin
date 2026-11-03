@@ -1,0 +1,26 @@
+package main
+
+main :: proc() {
+	#assert(size_of(i16le) == 2);   #assert(align_of(i16le) == 2)
+	#assert(size_of(u16le) == 2);   #assert(align_of(u16le) == 2)
+	#assert(size_of(i32le) == 4);   #assert(align_of(i32le) == 4)
+	#assert(size_of(u32le) == 4);   #assert(align_of(u32le) == 4)
+	#assert(size_of(i64le) == 8);   #assert(align_of(i64le) == 8)
+	#assert(size_of(u64le) == 8);   #assert(align_of(u64le) == 8)
+	#assert(size_of(i128le) == 16); #assert(align_of(i128le) == 16)
+	#assert(size_of(u128le) == 16); #assert(align_of(u128le) == 16)
+	#assert(size_of(i16be) == 2);   #assert(align_of(i16be) == 2)
+	#assert(size_of(u16be) == 2);   #assert(align_of(u16be) == 2)
+	#assert(size_of(i32be) == 4);   #assert(align_of(i32be) == 4)
+	#assert(size_of(u32be) == 4);   #assert(align_of(u32be) == 4)
+	#assert(size_of(i64be) == 8);   #assert(align_of(i64be) == 8)
+	#assert(size_of(u64be) == 8);   #assert(align_of(u64be) == 8)
+	#assert(size_of(i128be) == 16); #assert(align_of(i128be) == 16)
+	#assert(size_of(u128be) == 16); #assert(align_of(u128be) == 16)
+	#assert(size_of(f16le) == 2);   #assert(align_of(f16le) == 2)
+	#assert(size_of(f32le) == 4);   #assert(align_of(f32le) == 4)
+	#assert(size_of(f64le) == 8);   #assert(align_of(f64le) == 8)
+	#assert(size_of(f16be) == 2);   #assert(align_of(f16be) == 2)
+	#assert(size_of(f32be) == 4);   #assert(align_of(f32be) == 4)
+	#assert(size_of(f64be) == 8);   #assert(align_of(f64be) == 8)
+}
