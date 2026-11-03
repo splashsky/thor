@@ -1042,6 +1042,14 @@ to have succeeded for this call and resolved operand, including recording any
 legacy-alias finding. This call-specific proof permits dispatch after that
 finding without repeating or suppressing it. Other callers must use the
 conservative `check_retained_builtin` entry.
+An expression-level `#force_inline` or `#force_no_inline` directly wrapping
+an identifier-resolved builtin call records the reference's inlining error
+before checking the builtin arguments, unless a builtin-alias finding at the
+same position takes precedence.
+Mixed named and positional arguments, other call forms, procedure inlining
+and tailing policies remain uncovered. A missing sink fails closed; recording
+and builtin errors propagate. The handler borrows input and source for the
+call and changes only the returned operand's provenance to the wrapper.
 Unhandled dispatch returns `Uncovered_Construct`, not a source diagnostic or
 successful checking. `retained_is_expression` and `retained_is_statement`
 classify the kinds dispatched by their respective entries.

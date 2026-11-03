@@ -19403,6 +19403,15 @@
       "diagnostic_contains": "Cannot assign"
     },
     {
+      "id": "m3expr_inline_builtin",
+      "category": "expression_rejection",
+      "path": "cases/m3expr_inline_builtin",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Inlining operators are not allowed on built-in procedures"
+    },
+    {
       "id": "call_policy_force_inline_call",
       "category": "call_policy",
       "path": "cases/call_policy_force_inline_call",

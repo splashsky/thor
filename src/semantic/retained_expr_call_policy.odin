@@ -1,3 +1,82 @@
 package semantic
+
+import "../diagnostic"
+import "../source"
+import "../syntax"
+
 @(private="package")
-retained_expr_call_policy :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> (Retained_Operand, Error) {return retained_expr_uncovered(input, report)}
+retained_expr_call_policy :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> (Retained_Operand, Error) {
+	node, error := retained_check_node(input, report)
+	if error != .None {return {}, error}
+	hash, hash_error := syntax.first_child(input.tree, input.node)
+	if hash_error != .None || hash == 0 {return {}, .Invalid_Value}
+	name, name_error := syntax.next_sibling(input.tree, hash)
+	if name_error != .None || name == 0 {return {}, .Invalid_Value}
+	call, call_error := syntax.next_sibling(input.tree, name)
+	if call_error != .None || call == 0 {return {}, .Invalid_Value}
+	after, after_error := syntax.next_sibling(input.tree, call)
+	hash_node, hash_node_error := syntax.node(input.tree, hash)
+	name_node, name_node_error := syntax.node(input.tree, name)
+	call_node, call_node_error := syntax.node(input.tree, call)
+	view, view_error := source.view(input.snapshot)
+	if after_error != .None || after != 0 || hash_node_error != .None || name_node_error != .None ||
+	   call_node_error != .None || view_error != .None || hash_node.kind != .Operator || name_node.kind != .Name ||
+	   u64(hash_node.tokens.end) != u64(hash_node.tokens.start) + 1 ||
+	   name_node.span.end < name_node.span.start || name_node.span.end > u64(len(view.text)) {
+		return {}, .Invalid_Value
+	}
+	hash_token, hash_token_error := syntax.token(input.tree, hash_node.tokens.start)
+	if hash_token_error != .None || hash_token.kind != .Hash || hash_token.span != hash_node.span {
+		return {}, .Invalid_Value
+	}
+	policy := view.text[int(name_node.span.start):int(name_node.span.end)]
+	if policy != "force_inline" && policy != "force_no_inline" {return retained_expr_uncovered(input, report)}
+	if call_node.kind != .Call_Expression {return retained_expr_uncovered(input, report)}
+	callee, callee_error := syntax.first_child(input.tree, call)
+	if callee_error != .None || callee == 0 {return {}, .Invalid_Value}
+	arguments, arguments_error := syntax.next_sibling(input.tree, callee)
+	if arguments_error != .None || arguments == 0 {return {}, .Invalid_Value}
+	next, next_error := syntax.next_sibling(input.tree, arguments)
+	callee_node, callee_node_error := syntax.node(input.tree, callee)
+	arguments_node, arguments_node_error := syntax.node(input.tree, arguments)
+	if next_error != .None || next != 0 || callee_node_error != .None ||
+	   arguments_node_error != .None || arguments_node.kind != .Argument_List {return {}, .Invalid_Value}
+	if callee_node.kind != .Identifier_Expression {return retained_expr_uncovered(input, report)}
+	first, first_error := syntax.first_child(input.tree, arguments)
+	if first_error != .None {return {}, .Invalid_Value}
+	named := false
+	for argument := first; argument != 0; {
+		argument_node, argument_error := syntax.node(input.tree, argument)
+		if argument_error != .None {return {}, .Invalid_Value}
+		if argument == first {
+			named = argument_node.kind == .Named_Argument
+		} else if (argument_node.kind == .Named_Argument) != named {
+			return retained_expr_uncovered(input, report)
+		}
+		argument, first_error = syntax.next_sibling(input.tree, argument)
+		if first_error != .None {return {}, .Invalid_Value}
+	}
+	callee_input := input
+	callee_input.node, callee_input.expected_type = callee, 0
+	operand, callee_check_error := check_retained_expression(callee_input, report)
+	if callee_check_error != .None {return {}, callee_check_error}
+	if operand.mode != .Builtin || operand.builtin == 0 {return retained_expr_uncovered(input, report)}
+	call_input := input
+	call_input.node = call
+	previous_messages := 0
+	if input.diagnostics != nil {previous_messages = input.diagnostics.message_count}
+	if callee_error := retained_check_builtin_callee(call_input, report, operand, arguments); callee_error != .None {
+		return {}, callee_error
+	}
+	if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
+	if input.diagnostics.message_count == previous_messages {
+		if diagnostic_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+			code = "SEM010", severity = .Error, primary = call_node.span,
+			message = "Inlining operators are not allowed on built-in procedures",
+		}); diagnostic_error != .None {return {}, diagnostic_error}
+	}
+	result, result_error := retained_check_builtin_after_callee(call_input, operand.builtin, report)
+	if result_error != .None {return {}, result_error}
+	result.provenance = {input.node, node.span}
+	return result, .None
+}
