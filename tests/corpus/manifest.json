@@ -1,6 +1,15 @@
 {
   "cases": [
     {
+      "id": "recursive_declaration_unary_type",
+      "category": "package_loading",
+      "path": "cases/recursive_declaration_unary_type",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Syntax Error: Missing variable type or initialization"
+    },
+    {
       "id": "recursive_invalid_range_operator",
       "category": "package_loading",
       "path": "cases/recursive_invalid_range_operator",

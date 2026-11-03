@@ -134,7 +134,10 @@ descent_simple_statement :: proc(state: ^Descent, file_scope: bool) -> int {
 		}
 		type_start := state.position
 		type_node := 0
-		if state.tokens[state.position].kind != .Colon && state.tokens[state.position].kind != .Assign && descent_starts_expression(state.tokens[state.position].kind) {
+		type_kind := state.tokens[state.position].kind
+		if type_kind != .Colon && type_kind != .Assign &&
+		   (!expression_unary(type_kind) || type_kind == .Multiply) &&
+		   descent_starts_expression(type_kind) {
 			type_node = descent_type(state)
 		}
 		initializer := 0
