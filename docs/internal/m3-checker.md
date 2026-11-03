@@ -88,9 +88,10 @@ type, with widths computed from the member bounds and supplied target. The
 type-expression resolver builds anonymous enums and their bit sets; named
 declarations construct enum members with the reserved nominal wrapper, rather
 than wrapping an already completed anonymous result.
-Plain anonymous unions compare their ordered variant types; named wrappers
-remain nominal. Layout uses the target's variant alignment and tag policy,
-including the tagless single-pointer representation.
+Anonymous unions compare their ordered variant types and nil policy; named
+wrappers remain nominal. Layout uses the target's variant alignment and tag
+policy, including the tagless single-pointer representation. `#no_nil` requires
+two or more variants; `#shared_nil` requires nilable variants.
 Retained ordinary procedure signatures compare their selected convention and
 ordered parameter and result types, independent of names and without a fixed
 signature length. Resolution enters the signature scope incrementally so
@@ -167,7 +168,7 @@ classified by spelling. Counts of zero therefore do not imply builtin coverage.
 The package-private `retained_resolve_type(input, report)` entry resolves a
 type-expression node using the input's file scope and returns a `Type_ID`.
 It currently resolves already-bound type names through pointer, multi-pointer,
-slice, dynamic array, map, plain named-field struct, untagged union,
+slice, dynamic array, map, plain named-field struct, union nil policies,
 ordinary procedure signature, anonymous enum,
 enum-element bit set, type-region and
 parenthesized wrappers. Fixed arrays use the retained expression checker for

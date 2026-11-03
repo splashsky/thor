@@ -25,25 +25,74 @@ retained_union_add :: proc(artifact: Artifact, members: Scope_ID, variant: Type_
 }
 
 @(private="package", require_results)
-retained_union_type :: proc(artifact: Artifact, members: Scope_ID) -> (Type_ID, Error) {
+retained_union_type :: proc(artifact: Artifact, members: Scope_ID, nil_policy := Nil_Policy.Tagged) -> (Type_ID, Error) {
 	data, error := artifact_writable(artifact)
 	if error != .None {return 0, error}
+	if nil_policy != .Tagged && nil_policy != .No_Nil && nil_policy != .Shared_Nil {return 0, .Invalid_Value}
 	if members == 0 || u64(members) > u64(len(data.scopes)) ||
 	   data.scopes[int(members) - 1].kind != .Block {return 0, .Invalid_Scope}
 	for info in data.types {
 		if info.members == members || info.params == members || info.results == members {return 0, .Invalid_Scope}
 	}
+	count := 0
 	for symbol in data.symbols {
-		if symbol.scope == members && (symbol.kind != .Variable || member_name(data, symbol) != "") {
+		if symbol.scope != members {continue}
+		if symbol.kind != .Variable || member_name(data, symbol) != "" {
 			return 0, .Invalid_Scope
 		}
+		count += 1
+		if nil_policy == .Shared_Nil {
+			has_nil, nil_error := retained_union_has_nil(data, symbol.type)
+			if nil_error != .None {return 0, nil_error}
+			if !has_nil {return 0, .Invalid_Value}
+		}
 	}
-	return append_type(data, Type_Info{kind = .Union, members = members, retained_union = true})
+	if nil_policy == .No_Nil && count < 2 {return 0, .Invalid_Value}
+	return append_type(data, Type_Info{kind = .Union, members = members, retained_union = true, retained_union_nil = nil_policy})
+}
+
+@(private="package", require_results)
+retained_union_has_nil :: proc "contextless" (data: ^Artifact_Data, id: Type_ID) -> (bool, Error) {
+	current := id
+	for _ in 0..=len(data.types) {
+		canonical, valid := canonical_id(data, current)
+		if !valid {return false, .Invalid_Type}
+		info := data.types[int(canonical) - 1]
+		#partial switch info.kind {
+		case .Distinct:
+			if info.elem_a == 0 {return false, .Invalid_Type}
+			current = info.elem_a
+		case .Basic:
+			if info.basic.untyped != .Invalid || info.basic.typed == .Invalid {return false, .Invalid_Kind}
+			return info.basic.typed == .Rawptr || info.basic.typed == .Any ||
+			       info.basic.typed == .CString || info.basic.typed == .CString16 ||
+			       info.basic.typed == .Typeid, .None
+		case .Raw_Pointer, .Any, .CString, .Typeid, .Enum, .Bit_Set,
+		     .Slice, .Proc, .Pointer, .Multi_Pointer, .Dynamic_Array, .Map:
+			return true, .None
+		case .Union:
+			policy := Nil_Policy.Tagged
+			if info.retained_union {
+				policy = info.retained_union_nil
+			} else if legacy, found := find_policy(data, canonical); found {
+				policy = legacy.nil_policy
+			}
+			return policy != .No_Nil, .None
+		case .Struct:
+			if !info.retained_struct {return false, .Invalid_Kind}
+			return false, .None
+		case .Boolean, .Integer, .Float, .String, .Array, .Matrix:
+			return false, .None
+		case:
+			return false, .Invalid_Kind
+		}
+	}
+	return false, .Invalid_Type
 }
 
 @(private="package", require_results)
 retained_union_equal :: proc "contextless" (data: ^Artifact_Data, a_id, b_id: Type_ID, a, b: Type_Info, shape: bool) -> bool {
-	if !a.retained_union || !b.retained_union {return false}
+	if !a.retained_union || !b.retained_union || a.retained_union_nil != b.retained_union_nil {return false}
 	_, a_policy := find_policy(data, a_id)
 	_, b_policy := find_policy(data, b_id)
 	if a_policy || b_policy {return false}

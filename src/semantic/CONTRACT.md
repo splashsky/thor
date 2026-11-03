@@ -364,18 +364,22 @@ duplicate fields remain uncovered. Field names and symbols are artifact-owned.
 Legacy publication rejects retained structs before older consumers interpret
 their identity.
 
-The retained type resolver constructs untagged anonymous unions from ordered
-variant types, rejecting duplicate identities as uncovered. Anonymous unions
-compare by ordered variant identity; named wrappers remain nominal. Their
+The retained type resolver constructs anonymous unions from ordered variant
+types, rejecting duplicate identities as uncovered. Anonymous unions compare by
+ordered variant identity and nil policy; named wrappers remain nominal. Their
 layout uses the supplied target's sizes and alignments, a tag sized and aligned
 for the variants, and the reference's tagless representation for a single
 pointer-like variant. An empty union has size zero and alignment one.
 `retained_union_add` records a variant in an exclusive block scope;
-`retained_union_type` completes the type, after which that scope cannot be
-extended by this API. Both borrow their inputs for the call, allocate from the
-artifact, fail without recording the attempted item, are deterministic, and
-permit cancellation between calls. Tagged or polymorphic union syntax remains
-uncovered. Legacy publication rejects these retained unions.
+`retained_union_type` completes the type with the ordinary, `#no_nil`, or
+`#shared_nil` policy, after which that scope cannot be extended by this API.
+`#no_nil` requires at least two variants and `#shared_nil` requires every variant
+to have a nil value. An invalid or not-yet-represented variant returns an error
+and does not record a type. Both constructors borrow their inputs for the call,
+allocate from the artifact, fail without recording the attempted item, are
+deterministic, and permit cancellation between calls. Union alignment tags and
+polymorphic syntax remain uncovered. Legacy publication rejects these retained
+unions.
 
 The retained procedure type constructors record ordered parameter and result
 symbols in distinct, exclusive block scopes. `retained_proc_add` copies each

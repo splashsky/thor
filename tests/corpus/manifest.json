@@ -1,6 +1,23 @@
 {
   "cases": [
     {
+      "id": "m3_retained_union_nil_policy",
+      "category": "type_acceptance",
+      "path": "cases/m3_retained_union_nil_policy",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3_retained_union_shared_nil_invalid",
+      "category": "type_rejection",
+      "path": "cases/m3_retained_union_shared_nil_invalid",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Each variant of a union with #shared_nil must have a 'nil' value"
+    },
+    {
       "id": "m3builtin_type_of_type",
       "category": "checker_builtins",
       "path": "cases/m3builtin_type_of_type",

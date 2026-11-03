@@ -68,6 +68,7 @@ Type_Info :: struct {
 	basic: Retained_Basic,
 	retained_struct: bool,
 	retained_union: bool,
+	retained_union_nil: Nil_Policy,
 	retained_proc: bool,
 	retained_enum: bool,
 	retained_bit_set: bool,

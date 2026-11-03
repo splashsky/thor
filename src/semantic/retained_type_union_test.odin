@@ -6,7 +6,7 @@ import "../target"
 import "core:testing"
 
 @(private="package", require_results)
-retained_test_union :: proc(artifact: Artifact, variants: []Type_ID) -> (Type_ID, Error) {
+retained_test_union :: proc(artifact: Artifact, variants: []Type_ID, nil_policy := Nil_Policy.Tagged) -> (Type_ID, Error) {
 	members, error := artifact_scope(artifact, 0, .Block)
 	if error != .None {return 0, error}
 	for variant in variants {
@@ -14,7 +14,52 @@ retained_test_union :: proc(artifact: Artifact, variants: []Type_ID) -> (Type_ID
 			return 0, add_error
 		}
 	}
-	return retained_union_type(artifact, members)
+	return retained_union_type(artifact, members, nil_policy)
+}
+
+@(test)
+retained_union_nil_policies :: proc(t: ^testing.T) {
+	artifact, error := create_artifact(context.allocator)
+	if !testing.expect_value(t, error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	description := target.windows_amd64()
+	integer, _ := retained_typed_basic(artifact, .Int)
+	pointer, _ := artifact_pointer(artifact, integer)
+	multi_pointer, _ := artifact_multi_pointer(artifact, integer)
+	plain, _ := retained_test_union(artifact, []Type_ID{pointer, multi_pointer})
+	no_nil, no_nil_error := retained_test_union(artifact, []Type_ID{pointer, multi_pointer}, .No_Nil)
+	shared, shared_error := retained_test_union(artifact, []Type_ID{pointer, multi_pointer}, .Shared_Nil)
+	testing.expect_value(t, no_nil_error, Error.None)
+	testing.expect_value(t, shared_error, Error.None)
+	same_shared, _ := retained_test_union(artifact, []Type_ID{pointer, multi_pointer}, .Shared_Nil)
+	equal, _ := types_equal(artifact, shared, same_shared)
+	testing.expect(t, equal)
+	equal, _ = types_equal(artifact, plain, no_nil)
+	testing.expect(t, !equal)
+	equal, _ = types_equal(artifact, plain, shared)
+	testing.expect(t, !equal)
+	for id in ([]Type_ID{plain, no_nil, shared}) {
+		size, alignment, extent_error := type_extent(artifact, id, description)
+		testing.expect_value(t, extent_error, Error.None)
+		testing.expect_value(t, size, u64(16))
+		testing.expect_value(t, alignment, u64(8))
+	}
+	_, one_error := retained_test_union(artifact, []Type_ID{pointer}, .No_Nil)
+	testing.expect_value(t, one_error, Error.Invalid_Value)
+	_, value_error := retained_test_union(artifact, []Type_ID{pointer, integer}, .Shared_Nil)
+	testing.expect_value(t, value_error, Error.Invalid_Value)
+	_, nested_error := retained_test_union(artifact, []Type_ID{no_nil}, .Shared_Nil)
+	testing.expect_value(t, nested_error, Error.Invalid_Value)
+	_, nested_ok := retained_test_union(artifact, []Type_ID{shared}, .Shared_Nil)
+	testing.expect_value(t, nested_ok, Error.None)
+	enum_scope, _ := artifact_scope(artifact, 0, .Block)
+	enum_type, _ := retained_enum_type(artifact, enum_scope, integer, description)
+	testing.expect_value(t, retained_enum_finish(artifact, enum_type), Error.None)
+	_, enum_ok := retained_test_union(artifact, []Type_ID{enum_type}, .Shared_Nil)
+	testing.expect_value(t, enum_ok, Error.None)
+	distinct_pointer, _ := artifact_distinct(artifact, pointer)
+	_, distinct_ok := retained_test_union(artifact, []Type_ID{distinct_pointer}, .Shared_Nil)
+	testing.expect_value(t, distinct_ok, Error.None)
 }
 
 @(test)
@@ -80,6 +125,68 @@ retained_type_resolves_union_variants :: proc(t: ^testing.T) {
 		{kind = .Identifier, span = {1, 13, 15}, origin = 5},
 		{kind = .Close_Brace, span = {1, 15, 16}, origin = 6},
 		{kind = .EOF, span = {1, 16, 16}, origin = 7},
+	}
+
+	@(test)
+	retained_type_resolves_union_nil_tag :: proc(t: ^testing.T) {
+		text := "union #no_nil {u32, ^u8}"
+		snapshot, source_error := source.create_snapshot(1, "input.odin", text, context.allocator)
+		if !testing.expect_value(t, source_error, source.Error.None) {return}
+		defer source.destroy_snapshot(&snapshot)
+		tokens := [?]syntax.Token{
+			{kind = .Kw_Union, span = {1, 0, 5}, origin = 0},
+			{kind = .Hash, span = {1, 6, 7}, origin = 1},
+			{kind = .Identifier, span = {1, 7, 13}, origin = 2},
+			{kind = .Open_Brace, span = {1, 14, 15}, origin = 3},
+			{kind = .Identifier, span = {1, 15, 18}, origin = 4},
+			{kind = .Comma, span = {1, 18, 19}, origin = 5},
+			{kind = .Pointer, span = {1, 20, 21}, origin = 6},
+			{kind = .Identifier, span = {1, 21, 23}, origin = 7},
+			{kind = .Close_Brace, span = {1, 23, 24}, origin = 8},
+			{kind = .EOF, span = {1, 24, 24}, origin = 9},
+		}
+		nodes := [?]syntax.Node{
+			{kind = .File, span = {1, 0, 24}, tokens = {0, 10}},
+			{kind = .Union_Type, parent = 1, span = {1, 0, 24}, tokens = {0, 9}},
+			{kind = .Operator, parent = 2, span = {1, 0, 5}, tokens = {0, 1}},
+			{kind = .Aggregate_Tag_List, parent = 2, span = {1, 6, 13}, tokens = {1, 3}},
+			{kind = .Aggregate_Tag, parent = 4, span = {1, 6, 13}, tokens = {1, 3}},
+			{kind = .Operator, parent = 5, span = {1, 6, 7}, tokens = {1, 2}},
+			{kind = .Name, parent = 5, span = {1, 7, 13}, tokens = {2, 3}},
+			{kind = .Field_List, parent = 2, span = {1, 14, 24}, tokens = {3, 9}},
+			{kind = .Identifier_Expression, parent = 8, span = {1, 15, 18}, tokens = {4, 5}},
+			{kind = .Pointer_Type, parent = 8, span = {1, 20, 23}, tokens = {6, 8}},
+			{kind = .Operator, parent = 10, span = {1, 20, 21}, tokens = {6, 7}},
+			{kind = .Identifier_Expression, parent = 10, span = {1, 21, 23}, tokens = {7, 8}},
+		}
+		tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
+		if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+		defer syntax.destroy_tree(&tree)
+		artifact, artifact_error := create_artifact(context.allocator)
+		if !testing.expect_value(t, artifact_error, Error.None) {return}
+		defer destroy_artifact(&artifact)
+		scope, _ := artifact_scope(artifact, 0, .File)
+		u32_type, _ := retained_typed_basic(artifact, .U32)
+		u8_type, _ := retained_typed_basic(artifact, .U8)
+		_, _ = artifact_symbol(artifact, "u32", scope, .Type_Name, u32_type, false, {1, 15, 18})
+		_, _ = artifact_symbol(artifact, "u8", scope, .Type_Name, u8_type, false, {1, 21, 23})
+		checker, checker_error := create_retained_checker(artifact, context.allocator)
+		if !testing.expect_value(t, checker_error, Error.None) {return}
+		defer destroy_retained_checker(&checker)
+		input := Retained_Check_Input{
+			checker = checker, tree = tree, scope = scope, node = 2, snapshot = snapshot,
+			description = target.windows_amd64(), scratch = context.allocator,
+		}
+		report: Uncovered_Report
+		resolved, resolve_error := retained_resolve_type(input, &report)
+		if !testing.expect_value(t, resolve_error, Error.None) {return}
+		pointer, _ := artifact_pointer(artifact, u8_type)
+		expected, expected_error := retained_test_union(artifact, []Type_ID{u32_type, pointer}, .No_Nil)
+		if !testing.expect_value(t, expected_error, Error.None) {return}
+		equal, equal_error := types_equal(artifact, resolved, expected)
+		testing.expect_value(t, equal_error, Error.None)
+		testing.expect(t, equal)
+		testing.expect_value(t, report.node_total, u64(0))
 	}
 	nodes := [?]syntax.Node{
 		{kind = .File, span = {1, 0, 16}, tokens = {0, 8}},
