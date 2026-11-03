@@ -1,3 +1,19 @@
 package semantic
+
+import "../syntax"
+
 @(private="package")
-retained_expr_parenthesized :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> (Retained_Operand, Error) {return retained_expr_uncovered(input, report)}
+retained_expr_parenthesized :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> (Retained_Operand, Error) {
+	node, error := retained_check_node(input, report)
+	if error != .None {return {}, error}
+	child, child_error := syntax.first_child(input.tree, input.node)
+	if child_error != .None || child == 0 {return {}, .Invalid_Value}
+	next, next_error := syntax.next_sibling(input.tree, child)
+	if next_error != .None || next != 0 {return {}, .Invalid_Value}
+	nested := input
+	nested.node = child
+	operand, check_error := check_retained_expression(nested, report)
+	if check_error != .None {return {}, check_error}
+	operand.provenance = {input.node, node.span}
+	return operand, .None
+}
