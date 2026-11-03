@@ -113,7 +113,6 @@ descent_using :: proc(state: ^Descent, file_scope, in_procedure: bool) -> int {
 	descent_advance(state)
 	if state.tokens[state.position].kind == .Kw_Import {
 		name_position := state.position + 1
-		if state.tokens[name_position].kind != .Identifier {name_position = start}
 		declaration := descent_import(state, in_procedure)
 		descent_error(state, name_position, "Syntax Error: 'using import' is not allowed, please use the import name explicitly")
 		children := [?]int{operator, declaration}

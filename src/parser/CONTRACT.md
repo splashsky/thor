@@ -133,6 +133,9 @@ when a fatal parse error stops file declaration setup. Invalid-path diagnostics
 interpolate only the portion before the first NUL, while validation still examines
 the entire decoded spelling.
 
+The `using import` finding points at the written import name, or at the next
+token when the name is omitted, including a path literal or malformed path.
+
 ## Foreign declaration bodies
 
 `measure_foreign_body` and `parse_foreign_body` consume the exact braced range of
