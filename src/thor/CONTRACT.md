@@ -112,11 +112,8 @@ incomplete result; otherwise a skipped declaration is a tool failure.
 - Exit codes, stable: 0 means checked clean, 1 means findings
   or a tool failure (unreadable file, exhausted buffers),
   2 means unusable arguments. `version` always exits 0.
-- Units: file sizes in bytes; findings are capped at 2048 per run.
-  The graph admits at most 4096
-  packages, 8192 files, 16384 import links, and 256 collections, with an
-  8 MiB graph string pool. A discovery call admits at most 4096 source files,
-  16 MiB of file contents, and 8192 directory entries per package.
+- Units: file sizes in bytes. Compose and parse storage grows with the input
+  using the injected allocator; source file IDs are nonzero 32-bit values.
   Ranges: empty and whitespace-only sibling files are ignored; an isolated
   source still requires an entry point. Source buffers grow through the supplied
   allocator until the read succeeds or allocation or representable size fails.

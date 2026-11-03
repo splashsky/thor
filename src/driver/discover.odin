@@ -30,6 +30,9 @@ Discovery_Result :: struct {
 	failed_path: string,
 }
 
+@(private="package")
+Discovery_Overflow :: enum {None, Files, Identities, Contents, Directory, Path}
+
 discover_sources :: proc(
 	fs: platform.File_System,
 	dir: string,
@@ -43,17 +46,35 @@ discover_sources :: proc(
 	config := Build_Config{},
 	select_target := false,
 ) -> Discovery_Result {
+	result, _ := discover_sources_into(fs, dir, suffix, files, identities, contents, entry_scratch, name_scratch, path_scratch, config, select_target)
+	return result
+}
+
+@(private="package")
+discover_sources_into :: proc(
+	fs: platform.File_System,
+	dir: string,
+	suffix: string,
+	files: []Discovery_File,
+	identities: []u8,
+	contents: []u8,
+	entry_scratch: []platform.Directory_Entry,
+	name_scratch: []u8,
+	path_scratch: []u8,
+	config: Build_Config,
+	select_target: bool,
+) -> (Discovery_Result, Discovery_Overflow) {
 	result: Discovery_Result
 	if dir == "" {
 		result.error = .Invalid_Path
-		return result
+		return result, .None
 	}
 	identity_used := 0
 	root_length, root_error := fs.canonicalize(dir, identities)
 	if root_error != .None {
 		result.error = root_error
 		result.failed_path = dir
-		return result
+		return result, .Identities if root_error == .Too_Large else .None
 	}
 	identity_used = root_length
 	result.root = string(identities[:root_length])
@@ -62,9 +83,10 @@ discover_sources :: proc(
 	if list_error != .None {
 		result.error = list_error
 		result.failed_path = dir
-		return result
+		return result, .Directory if list_error == .Too_Many else .None
 	}
 	content_used := 0
+	overflow := Discovery_Overflow.None
 	for entry in entry_scratch[:count] {
 		if entry.kind != .File || !has_suffix(entry.name, suffix) || select_target && !select_source_filename(entry.name, suffix, config) {
 			result.skipped += 1
@@ -72,32 +94,36 @@ discover_sources :: proc(
 		}
 		if result.files >= len(files) {
 			result.truncated = true
+			overflow = .Files
 			break
 		}
 		candidate, has_candidate := join_path(path_scratch, dir, entry.name)
 		if !has_candidate {
 			result.truncated = true
+			overflow = .Path
 			break
 		}
 		identity_length, identity_error := fs.canonicalize(candidate, identities[identity_used:])
 		if identity_error != .None {
 			if identity_error == .Too_Large {
 				result.truncated = true
+				overflow = .Identities
 				break
 			}
 			result.error = identity_error
 			result.failed_path = candidate
-			return result
+			return result, .None
 		}
 		read_length, read_error := fs.read_file(candidate, contents[content_used:])
 		if read_error != .None {
 			if read_error == .Too_Large {
 				result.truncated = true
+				overflow = .Contents
 				break
 			}
 			result.error = read_error
 			result.failed_path = candidate
-			return result
+			return result, .None
 		}
 		bytes := contents[content_used:content_used + read_length]
 		files[result.files] = Discovery_File{
@@ -110,7 +136,7 @@ discover_sources :: proc(
 		content_used += read_length
 	}
 	sort_discovery_files(files[:result.files])
-	return result
+	return result, overflow
 }
 
 @(private="package", require_results)

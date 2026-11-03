@@ -94,7 +94,7 @@ check_text :: proc(name, text: string, allocator: mem.Allocator, config: Build_C
 		bundle.tool_failure = "lex"
 		return bundle
 	}
-	messages := make([]diagnostic.Message, max(2048, measured.diagnostic_count), allocator)
+	messages := make([]diagnostic.Message, max(64, measured.diagnostic_count), allocator)
 	if messages == nil {
 		bundle.tool_failure = "allocate"
 		return bundle
@@ -329,6 +329,7 @@ check_text :: proc(name, text: string, allocator: mem.Allocator, config: Build_C
 		}
 		check_tail, checking_complete = check_semantics(&bundle, config, input[:normalized.token_count], raw[:lexical.token_count], outlined, workspace, nodes, digits, literals, parsed, check_tail, package_suffix != "")
 		if bundle.tool_failure != "" {return bundle}
+		messages = bundle.messages
 	}
 	bundle.finding_count = check_tail
 	bundle.has_errors = result.has_errors
@@ -358,6 +359,10 @@ check_text :: proc(name, text: string, allocator: mem.Allocator, config: Build_C
 @(private="package", require_results)
 check_semantics :: proc(bundle: ^Check_Bundle, config: Build_Config, input: []parser.Input_Token, raw: []lexer.Token, outlined: parser.File_Result, workspace: parser.Expression_Workspace, nodes: []syntax.Node, digits, literals: []u8, parsed: Parsed_Unit, tail: int, package_mode: bool) -> (int, bool) {
 	allocator := bundle.allocator
+	if tail > max(int) - 2048 || !grow_buffer(&bundle.messages, tail + 2048, allocator) {
+		bundle.tool_failure = "allocate"
+		return tail, false
+	}
 	check_labels := make([]diagnostic.Label, 4096, allocator)
 	check_notes := make([]string, 4096, allocator)
 	check_pool := make([]u8, 262144, allocator)

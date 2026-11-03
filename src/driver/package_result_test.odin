@@ -6,13 +6,29 @@ import "core:testing"
 
 @(private="package")
 graph_test_list :: proc(path: string, entries: []platform.Directory_Entry, pool: []u8) -> (int, platform.File_Error) {
+	if path == "/many" {
+		name: [13]u8
+		copy(name[:], "file0000.odin")
+		for i in 0..<4100 {
+			if i >= len(entries) || len(name) * (i + 1) > len(pool) {return i, .Too_Many}
+			number := i
+			for digit := 7; digit >= 4; digit -= 1 {
+				name[digit] = u8('0' + number % 10)
+				number /= 10
+			}
+			start := len(name) * i
+			copy(pool[start:], name[:])
+			entries[i] = {string(pool[start:start + len(name)]), .File}
+		}
+		return 4100, .None
+	}
 	names: []string
 	switch path {
 	case "/libs/base/runtime":
 		names = []string{"runtime.odin"}
 	case "/project":
 		names = []string{"bad_linux.odin", "main.odin"}
-	case "/large":
+	case "/large", "/huge":
 		names = []string{"main.odin"}
 	case "/broken":
 		names = []string{"main.odin"}
@@ -39,14 +55,21 @@ graph_test_list :: proc(path: string, entries: []platform.Directory_Entry, pool:
 
 @(private="package")
 graph_test_read :: proc(path: string, out: []u8) -> (int, platform.File_Error) {
-	if path == "/large/main.odin" {
+	if len(path) >= len("/many/") && path[:len("/many/")] == "/many/" {
+		text := "package main\nbad :: )\n"
+		if len(out) < len(text) {return 0, .Too_Large}
+		copy(out, text)
+		return len(text), .None
+	}
+	if path == "/large/main.odin" || path == "/huge/main.odin" {
 		prefix := "package main\n//"
 		suffix := "\nmain :: proc() {}\n"
-		size := len(prefix) + (1 << 20) + len(suffix)
+		comment_size := (1 << 20) if path == "/large/main.odin" else (16 << 20) + 1
+		size := len(prefix) + comment_size + len(suffix)
 		if len(out) < size {return 0, .Too_Large}
 		copy(out, prefix)
-		for i in len(prefix)..<len(prefix) + (1 << 20) {out[i] = 'x'}
-		copy(out[len(prefix) + (1 << 20):], suffix)
+		for i in len(prefix)..<len(prefix) + comment_size {out[i] = 'x'}
+		copy(out[len(prefix) + comment_size:], suffix)
 		return size, .None
 	}
 	text := ""
@@ -91,10 +114,21 @@ graph_test_read :: proc(path: string, out: []u8) -> (int, platform.File_Error) {
 
 @(test)
 package_composition_accepts_large_source :: proc(t: ^testing.T) {
-	result := compose_package(graph_test_fs(), platform.Environment{graph_test_environment}, "/large", ".odin", "/libs", Build_Config{"windows", "amd64"}, nil, context.allocator)
+	for path in ([?]string{"/large", "/huge"}) {
+		result := compose_package(graph_test_fs(), platform.Environment{graph_test_environment}, path, ".odin", "/libs", Build_Config{"windows", "amd64"}, nil, context.allocator)
+		testing.expect(t, !result.tool_failure && result.complete && !result.has_errors)
+		testing.expect_value(t, result.root_files, 1)
+		destroy_package_result(&result)
+	}
+}
+
+@(test)
+package_composition_discovers_many_files_and_findings :: proc(t: ^testing.T) {
+	result := compose_package(graph_test_fs(), platform.Environment{graph_test_environment}, "/many", ".odin", "/libs", Build_Config{"windows", "amd64"}, nil, context.allocator)
 	defer destroy_package_result(&result)
-	testing.expect(t, !result.tool_failure && result.complete && !result.has_errors)
-	testing.expect_value(t, result.root_files, 1)
+	testing.expect(t, !result.tool_failure && result.has_errors)
+	testing.expect_value(t, result.root_files, 4100)
+	testing.expect_value(t, len(result.findings), 4100)
 }
 
 @(test)

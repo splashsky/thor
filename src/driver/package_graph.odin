@@ -266,8 +266,19 @@ graph_add_collection :: proc(graph: ^Package_Graph, name, path, spelling: string
 @(private="package")
 graph_prepare_collections :: proc(graph: ^Package_Graph, environment: platform.Environment, build_root: string, flags: []string) -> string {
 	if graph.tool_failure {return ""}
-	root_buffer: [8192]u8
-	root_size, root_error := environment.read("ODIN_ROOT", root_buffer[:])
+	root_buffer := make([]u8, 256, graph.allocator)
+	if root_buffer == nil {graph.tool_failure = true; return ""}
+	defer delete(root_buffer, graph.allocator)
+	root_size: int
+	root_error: platform.File_Error
+	for {
+		root_size, root_error = environment.read("ODIN_ROOT", root_buffer)
+		if root_error != .Too_Large {break}
+		if len(root_buffer) > max(int) / 2 || !grow_buffer(&root_buffer, len(root_buffer) * 2, graph.allocator) {
+			graph.tool_failure = true
+			return ""
+		}
+	}
 	if root_error != .None && root_error != .Not_Found {
 		graph.tool_failure = true
 		return ""
@@ -329,6 +340,8 @@ graph_import_finding :: proc(graph: ^Package_Graph, file_index, import_index: in
 @(private="package")
 graph_resolve_file :: proc(graph: ^Package_Graph, package_index, file_index: int) {
 	unit := &graph.files[file_index].unit
+	pool: []u8
+	defer if pool != nil {delete(pool, graph.allocator)}
 	for imp, import_index in unit.imports {
 		if graph.tool_failure {return}
 		if unit.has_parse_stop && imp.path_span.start >= unit.parse_stop {continue}
@@ -336,8 +349,13 @@ graph_resolve_file :: proc(graph: ^Package_Graph, package_index, file_index: int
 		input := [1]Package_Import{imp}
 		resolutions: [1]Search_Resolution
 		messages: [1]diagnostic.Message
-		pool: [16384]u8
-		result := resolve_imports(input[:], 1, graph.packages[package_index].path, graph.collections[:graph.collection_count], resolutions[:], messages[:], pool[:])
+		base_size := len(graph.packages[package_index].path)
+		for collection in graph.collections[:graph.collection_count] {base_size = max(base_size, len(collection.dir))}
+		if len(imp.path) >= max(int) - base_size || !grow_buffer(&pool, base_size + len(imp.path) + 1, graph.allocator) {
+			graph.tool_failure = true
+			return
+		}
+		result := resolve_imports(input[:], 1, graph.packages[package_index].path, graph.collections[:graph.collection_count], resolutions[:], messages[:], pool)
 		if result.capacity_exceeded {graph.tool_failure = true; return}
 		resolution := resolutions[0]
 		switch resolution.kind {
@@ -404,18 +422,41 @@ graph_directory_finding_prefix :: proc(graph: ^Package_Graph, status: Graph_Pack
 
 @(private="package")
 graph_load :: proc(graph: ^Package_Graph, suffix: string, config: Build_Config) {
-	files := make([]Discovery_File, 4096, graph.allocator)
-	identities := make([]u8, 2 << 20, graph.allocator)
-	contents := make([]u8, 16 << 20, graph.allocator)
-	entries := make([]platform.Directory_Entry, 8192, graph.allocator)
-	names := make([]u8, 1 << 20, graph.allocator)
-	scratch := make([]u8, 16384, graph.allocator)
+	files := make([]Discovery_File, 16, graph.allocator)
+	identities := make([]u8, 4096, graph.allocator)
+	contents := make([]u8, 65536, graph.allocator)
+	entries := make([]platform.Directory_Entry, 32, graph.allocator)
+	names := make([]u8, 4096, graph.allocator)
+	scratch := make([]u8, 4096, graph.allocator)
 	if files == nil || identities == nil || contents == nil || entries == nil || names == nil || scratch == nil {
 		graph.tool_failure = true
 	} else {
 		index := 0
 		for index < graph.package_count && !graph.tool_failure {
-			found := discover_sources(graph.fs, graph.packages[index].path, suffix, files, identities, contents, entries, names, scratch, config, true)
+			found: Discovery_Result
+			for {
+				overflow: Discovery_Overflow
+				found, overflow = discover_sources_into(graph.fs, graph.packages[index].path, suffix, files, identities, contents, entries, names, scratch, config, true)
+				if overflow == .None {break}
+				ok := false
+				switch overflow {
+				case .Files:
+					if len(files) <= max(int) / 2 {ok = grow_buffer(&files, len(files) * 2, graph.allocator)}
+				case .Identities:
+					if len(identities) <= max(int) / 2 {ok = grow_buffer(&identities, len(identities) * 2, graph.allocator)}
+				case .Contents:
+					if len(contents) <= max(int) / 2 {ok = grow_buffer(&contents, len(contents) * 2, graph.allocator)}
+				case .Directory:
+					if len(entries) <= max(int) / 2 && len(names) <= max(int) / 2 {
+						ok = grow_buffer(&entries, len(entries) * 2, graph.allocator) && grow_buffer(&names, len(names) * 2, graph.allocator)
+					}
+				case .Path:
+					if len(scratch) <= max(int) / 2 {ok = grow_buffer(&scratch, len(scratch) * 2, graph.allocator)}
+				case .None:
+				}
+				if !ok {graph.tool_failure = true; break}
+			}
+			if graph.tool_failure {break}
 			if found.error != .None || found.truncated {
 				graph.tool_failure = true
 				break

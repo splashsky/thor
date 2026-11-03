@@ -40,8 +40,8 @@ Cancellation is between calls. Allocation, capacity, and platform failures
 fail closed rather than becoming source findings. Graph packages, files, links,
 collections, findings, retained notes and string storage grow using the supplied
 allocator; source file IDs are limited to nonzero 32-bit values. Retained strings
-and notes have stable storage for the result lifetime. Per-package discovery admits 4096
-source files, 16 MiB of file contents, and 8192 directory entries. Results are
+and notes have stable storage for the result lifetime. Per-package discovery
+grows its caller-owned buffers on demand. Results are
 deterministic for identical capabilities, input data, target, flags and metadata.
 
 `validate_collections` applies the same root and collection-flag validation
