@@ -998,3 +998,16 @@ descent_recovers_postfix_and_nested_defer :: proc(t: ^testing.T) {
 		source.destroy_snapshot(&fixture.snapshot)
 	}
 }
+
+@(test)
+descent_accepts_directed_types_in_local_declarations :: proc(t: ^testing.T) {
+	fixture: Outline_Fixture
+	defer source.destroy_snapshot(&fixture.snapshot)
+	if !make_outline(t, "package p\nf :: proc() { a: #simd[4]u8; b: #soa[dynamic]int }\n", &fixture) {return}
+	messages: [8]diagnostic.Message
+	text: [1024]u8
+	nodes: [128]Descent_Node
+	state := Descent{snapshot = fixture.snapshot, tokens = fixture.tokens[:fixture.input.token_count], messages = messages[:], text = text[:], nodes = nodes[:]}
+	_ = descent_file(&state)
+	testing.expect_value(t, state.message_count, 0)
+}

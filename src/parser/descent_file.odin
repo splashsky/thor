@@ -296,7 +296,13 @@ descent_statement :: proc(state: ^Descent, file_scope, in_procedure: bool) -> in
 	if descent_starts_expression(kind) {
 		if kind == .Identifier && state.tokens[start + 1].kind == .Colon {
 			after := state.tokens[start + 2].kind
-			if after == .Open_Brace || after == .Kw_If || after == .Kw_For || after == .Kw_Switch || after == .Hash {
+			directed_label := false
+			if after == .Hash && start + 4 < len(state.tokens) && state.tokens[start + 3].kind == .Identifier {
+				directive := descent_spelling(state, start + 3)
+				following := state.tokens[start + 4].kind
+				directed_label = directive == "partial" && following == .Kw_Switch || directive == "reverse" && following == .Kw_For
+			}
+			if after == .Open_Brace || after == .Kw_If || after == .Kw_For || after == .Kw_Switch || directed_label {
 				return descent_label(state, file_scope, in_procedure)
 			}
 		}
