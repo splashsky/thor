@@ -1,6 +1,15 @@
 {
   "cases": [
     {
+      "id": "m3builtin_invalid_operand",
+      "category": "type_rejection",
+      "path": "cases/m3builtin_invalid_operand",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Expected an ordered numeric type to 'min', got 'invalid type'"
+    },
+    {
       "id": "m3builtin_abs",
       "category": "type_acceptance",
       "path": "cases/m3builtin_abs",

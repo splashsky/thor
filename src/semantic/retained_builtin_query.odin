@@ -93,6 +93,11 @@ retained_builtin_query :: proc(input: Retained_Check_Input, id: Builtin_ID, repo
 	}
 	if error != .None {return {}, error}
 	if operand.mode == .Invalid {
+		if id == Builtin_ID(Builtin_Kind.Real) || id == Builtin_ID(Builtin_Kind.Imag) ||
+		   id == Builtin_ID(Builtin_Kind.Jmag) || id == Builtin_ID(Builtin_Kind.Kmag) ||
+		   id == Builtin_ID(Builtin_Kind.Abs) {
+			return {}, retained_uncovered_builtin(input, id, report)
+		}
 		operand.provenance = {input.node, node.span}
 		return operand, .None
 	}

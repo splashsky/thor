@@ -264,6 +264,9 @@ runtime mixed-type conversion and runtime strings remain uncovered.
 `abs` covers represented basic integer and floating values and rejects basic
 nonnumeric values. Overflow diagnostics and complex/quaternion magnitude
 handling remain uncovered.
+An invalid first operand to these numeric builtins can provoke an additional
+reference diagnostic at the call; that path fails closed rather than returning
+only the child diagnostic.
 
 The separate `retained_check_missing_entry` operation checks the direct initial
 package scope after collection and honors the no-entry-point option; finding a

@@ -659,6 +659,8 @@ floating values and folds constants through the exact-value engine. Typed
 constant results are checked for representability; failures whose diagnostic
 is not available fail closed. Basic nonnumeric values report a diagnostic.
 Complex and quaternion arguments and unrepresented domains fail closed.
+For these numeric builtins an invalid first operand fails closed after its own
+diagnostic, because the reference can also report a builtin-domain diagnostic.
 An identifier resolves the symbol selected by ordinary scope lookup, preserving
 shadowing. Installed universe symbols produce their type, constant, value or
 builtin operand; other registered constants resolve in their declaring-file

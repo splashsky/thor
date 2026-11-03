@@ -176,6 +176,29 @@ retained_builtin_resolved_call_folds_string_length :: proc(t: ^testing.T) {
 	testing.expect_value(t, report.builtin_total, u64(0))
 }
 
+// Reference: m3builtin_invalid_operand.
+@(test)
+retained_builtin_invalid_numeric_operand_fails_closed :: proc(t: ^testing.T) {
+	f: Retained_Builtin_Test
+	defer retained_builtin_test_destroy(&f)
+	if !retained_builtin_test_make(t, &f, "L(_)", .Identifier) {return}
+	input := retained_builtin_test_input(&f)
+	for kind in ([?]Builtin_Kind{.Min, .Max, .Real, .Imag, .Jmag, .Kmag, .Abs}) {
+		messages: [2]diagnostic.Message
+		text: [192]u8
+		sink := Retained_Diagnostic_Sink{messages = messages[:], text = text[:]}
+		input.diagnostics = &sink
+		entries: [1]Builtin_Uncovered
+		report := Uncovered_Report{builtins = entries[:]}
+		_, error := check_retained_builtin(input, Builtin_ID(kind), &report)
+		testing.expect_value(t, error, Error.Uncovered_Construct)
+		testing.expect_value(t, report.builtin_total, u64(1))
+		if testing.expect_value(t, sink.message_count, 1) {
+			testing.expect_value(t, messages[0].message, "'_' cannot be used as a value")
+		}
+	}
+}
+
 // Reference: m3builtin_arity.
 @(test)
 retained_builtin_arity_names_the_written_callee :: proc(t: ^testing.T) {

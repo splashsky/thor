@@ -22,6 +22,7 @@ retained_builtin_minmax :: proc(input: Retained_Check_Input, id: Builtin_ID, rep
 		operand, error := check_retained_expression(nested, report)
 		if error != .None {return {}, error}
 		if operand.mode == .Invalid {
+			if i == 0 {return {}, retained_uncovered_builtin(input, id, report)}
 			operand.provenance = {input.node, node.span}
 			return operand, .None
 		}
