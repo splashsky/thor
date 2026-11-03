@@ -1,6 +1,15 @@
 {
   "cases": [
     {
+      "id": "recursive_variadic_type_recovery",
+      "category": "package_loading",
+      "path": "cases/recursive_variadic_type_recovery",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Syntax Error: variadic field missing type after '..'"
+    },
+    {
       "id": "recursive_keyword_notes",
       "category": "package_loading",
       "path": "cases/recursive_keyword_notes",

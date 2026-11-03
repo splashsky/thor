@@ -3,7 +3,7 @@ package parser
 import "../syntax"
 
 @(private="package", require_results)
-descent_type :: proc(state: ^Descent) -> int {
+descent_optional_type :: proc(state: ^Descent) -> int {
 	level := state.expression_level
 	allow_empty := state.allow_empty_operand
 	state.expression_level = -1
@@ -17,6 +17,12 @@ descent_type :: proc(state: ^Descent) -> int {
 	}
 	state.expression_level = level
 	state.allow_empty_operand = allow_empty
+	return result
+}
+
+@(private="package", require_results)
+descent_type :: proc(state: ^Descent) -> int {
+	result := descent_optional_type(state)
 	if result == 0 && !state.halted && !state.capacity_exceeded {
 		start := state.position
 		token := state.tokens[start]
@@ -276,12 +282,16 @@ descent_validate_prefixes :: proc(state: ^Descent, prefixes, name_count: int, mo
 }
 
 @(private="package", require_results)
-descent_parameter_type :: proc(state: ^Descent) -> int {
+descent_parameter_type :: proc(state: ^Descent, allow_variadic: bool) -> int {
 	start := state.position
-	if state.tokens[start].kind == .Range {
+	if allow_variadic && state.tokens[start].kind == .Range {
 		operator := descent_node(state, .Operator, start, start + 1)
 		descent_advance(state)
-		element := descent_type(state)
+		element := descent_optional_type(state)
+		if element == 0 && !state.halted && !state.capacity_exceeded {
+			descent_error(state, start, "Syntax Error: variadic field missing type after '..'")
+			element = descent_node(state, .Invalid, state.position, state.position)
+		}
 		children := [?]int{operator, element}
 		return descent_node(state, .Variadic_Type, start, state.position, children[:])
 	}
@@ -392,7 +402,7 @@ descent_parameters :: proc(state: ^Descent, result_list: bool, subject := "param
 		}
 		type_node, equals, value, tag := 0, 0, 0, 0
 		if state.tokens[state.position].kind != .Assign {
-			type_node = descent_parameter_type(state)
+			type_node = descent_parameter_type(state, !result_list && !record)
 		}
 		if !result_list && !record && names != 0 && !polymorphic_names && type_node != 0 &&
 		   state.nodes[type_node - 1].kind == .Typeid_Specialization {
