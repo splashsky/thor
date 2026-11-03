@@ -2,6 +2,7 @@ package parser
 
 import "../diagnostic"
 import "../source"
+import "../syntax"
 import "core:testing"
 
 @(test)
@@ -87,4 +88,62 @@ descent_recovery_advances_after_repeated_stops :: proc(t: ^testing.T) {
 	descent_next_statement(&state)
 	testing.expect(t, state.position > position)
 	testing.expect_value(t, fixture.tokens[state.position].kind, .Semicolon)
+}
+
+@(test)
+descent_expression_retains_operator_precedence :: proc(t: ^testing.T) {
+	fixture: Outline_Fixture
+	defer source.destroy_snapshot(&fixture.snapshot)
+	if !make_outline(t, "package p\nx :: 1 + 2 * 3\n", &fixture) {return}
+	messages: [8]diagnostic.Message
+	text: [1024]u8
+	nodes: [32]Descent_Node
+	state := Descent{snapshot = fixture.snapshot, tokens = fixture.tokens[:fixture.input.token_count], messages = messages[:], text = text[:], nodes = nodes[:]}
+	for state.tokens[state.position].kind != .Integer && state.tokens[state.position].kind != .EOF {state.position += 1}
+	root := descent_expression(&state, 1)
+	if !testing.expect(t, root != 0 && !state.capacity_exceeded) {return}
+	top := state.nodes[root - 1]
+	left := state.nodes[top.first - 1]
+	operator := state.nodes[left.next - 1]
+	right := state.nodes[operator.next - 1]
+	testing.expect_value(t, top.kind, syntax.Kind.Binary_Expression)
+	testing.expect_value(t, left.kind, syntax.Kind.Literal_Expression)
+	testing.expect_value(t, state.tokens[operator.start].kind, .Add)
+	testing.expect_value(t, right.kind, syntax.Kind.Binary_Expression)
+	testing.expect_value(t, state.tokens[state.nodes[state.nodes[right.first - 1].next - 1].start].kind, .Multiply)
+	testing.expect_value(t, state.message_count, 0)
+	children := [?]int{root}
+	file := descent_node(&state, .File, 0, len(state.tokens), children[:])
+	output: [32]syntax.Node
+	stack: [32]Descent_Write_Frame
+	count, ok := descent_write_nodes(&state, file, output[:], stack[:])
+	if !testing.expect(t, ok) {return}
+	tree, tree_error := syntax.create_tree(fixture.snapshot, state.tokens, output[:count], context.allocator)
+	defer syntax.destroy_tree(&tree)
+	testing.expect_value(t, tree_error, syntax.Error.None)
+	_, short_stack_ok := descent_write_nodes(&state, file, output[:], stack[:1])
+	_, short_output_ok := descent_write_nodes(&state, file, output[:1], stack[:])
+	testing.expect(t, !short_stack_ok && !short_output_ok)
+}
+
+@(test)
+descent_expression_groups_across_newlines :: proc(t: ^testing.T) {
+	fixture: Outline_Fixture
+	defer source.destroy_snapshot(&fixture.snapshot)
+	if !make_outline(t, "package p\nx :: (\n-2\n* 3\n)\n", &fixture) {return}
+	messages: [8]diagnostic.Message
+	text: [1024]u8
+	nodes: [32]Descent_Node
+	state := Descent{snapshot = fixture.snapshot, tokens = fixture.tokens[:fixture.input.token_count], messages = messages[:], text = text[:], nodes = nodes[:]}
+	for state.tokens[state.position].kind != .Open_Paren && state.tokens[state.position].kind != .EOF {state.position += 1}
+	root := descent_expression(&state, 1)
+	if !testing.expect(t, root != 0 && !state.capacity_exceeded) {return}
+	group := state.nodes[root - 1]
+	product := state.nodes[group.first - 1]
+	negative := state.nodes[product.first - 1]
+	testing.expect_value(t, group.kind, syntax.Kind.Parenthesized_Expression)
+	testing.expect_value(t, product.kind, syntax.Kind.Binary_Expression)
+	testing.expect_value(t, negative.kind, syntax.Kind.Unary_Expression)
+	testing.expect_value(t, state.tokens[state.position].kind, .Semicolon)
+	testing.expect_value(t, state.message_count, 0)
 }

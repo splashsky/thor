@@ -193,3 +193,17 @@ when the reference reports multiple parse errors.
 The active plan is `frontend-todos.md`. Reachability and DCE remain requirements;
 `reachability.md` describes their correctness obligations. Do not duplicate
 per-case progress here or treat a unit-test count as a coverage claim.
+
+The recursive-descent prototype is private and is not a diagnostic producer.
+It currently covers token recovery and a subset of expressions, but not file
+parsing or driver integration. The existing diagnostic path remains in use.
+
+In the pinned reference, the file-scope `return` recovery can report at the
+following token without consuming it; subsequent file-scope validation can
+report a second error at that same token. The global diagnostic collector sorts
+by full token position and merges equal-position findings, keeping the first
+headline. Adding a second malformed file changed which of those headlines was
+retained for that file in a 100-run, single-threaded probe; all 100 outputs
+were identical. Evidence is under `build/m2c-probes/cross-file-runs/`. This
+does not establish a general same-line suppression rule: separate positions on
+the same line can both be reported.

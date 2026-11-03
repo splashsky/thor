@@ -3,6 +3,19 @@ package parser
 import "../diagnostic"
 import "../lexer"
 import "../source"
+import "../syntax"
+
+@(private="package")
+Descent_Node :: struct {
+	kind: syntax.Kind,
+	start, end, first, next: int,
+}
+
+@(private="package")
+Descent_Write_Frame :: struct {
+	node, parent, child, output: int,
+	entered: bool,
+}
 
 @(private="package")
 Descent :: struct {
@@ -13,6 +26,8 @@ Descent :: struct {
 	message_count: int,
 	text: []u8,
 	text_count: int,
+	nodes: []Descent_Node,
+	node_count, expression_level: int,
 	fix_position, fix_count: int,
 	has_fix, halted, capacity_exceeded: bool,
 }
@@ -65,6 +80,10 @@ descent_message :: proc(state: ^Descent, point: source.Span, parts: []string) {
 descent_advance :: proc(state: ^Descent) {
 	state.previous = state.position
 	if state.tokens[state.position].kind != .EOF {state.position += 1}
+	for state.expression_level > 0 && state.tokens[state.position].synthetic {
+		state.previous = state.position
+		state.position += 1
+	}
 }
 
 @(private="package")
@@ -133,4 +152,119 @@ descent_separator :: proc(state: ^Descent) {
 	parts := [?]string{"Syntax Error: Expected ';', got ", descent_token_text(state, state.position)}
 	descent_message(state, point, parts[:])
 	descent_next_statement(state)
+}
+
+@(private="package", require_results)
+descent_node :: proc(state: ^Descent, kind: syntax.Kind, start, end: int, children: []int = nil) -> int {
+	if state.node_count >= len(state.nodes) {
+		state.capacity_exceeded = true
+		return 0
+	}
+	state.node_count += 1
+	id := state.node_count
+	state.nodes[id - 1] = Descent_Node{kind = kind, start = start, end = end}
+	last := 0
+	for child in children {
+		if child == 0 {continue}
+		if last == 0 {state.nodes[id - 1].first = child} else {state.nodes[last - 1].next = child}
+		last = child
+	}
+	return id
+}
+
+@(private="package", require_results)
+descent_binary_precedence :: proc "contextless" (kind: lexer.Kind) -> int {
+	#partial switch kind {
+	case .Logical_Or: return 3
+	case .Logical_And: return 4
+	case .Equal, .Not_Equal, .Less, .Greater, .Less_Equal, .Greater_Equal: return 5
+	case .Add, .Subtract, .Or, .Xor, .Kw_In, .Kw_Not_In: return 6
+	case .Multiply, .Divide, .Remainder, .Modulo, .And, .And_Not, .Shift_Left, .Shift_Right: return 7
+	}
+	return 0
+}
+
+@(private="package", require_results)
+descent_operand :: proc(state: ^Descent) -> int {
+	start := state.position
+	kind := state.tokens[start].kind
+	if expression_unary(kind) {
+		operator := descent_node(state, .Operator, start, start + 1)
+		descent_advance(state)
+		value := descent_expression(state, 8)
+		children := [?]int{operator, value}
+		return descent_node(state, .Unary_Expression, start, state.position, children[:])
+	}
+	if kind == .Open_Paren {
+		state.expression_level += 1
+		descent_advance(state)
+		value := descent_expression(state, 1)
+		state.expression_level -= 1
+		descent_expect(state, .Close_Paren, ")")
+		children := [?]int{value}
+		return descent_node(state, .Parenthesized_Expression, start, state.position, children[:])
+	}
+	if expression_literal(kind) || kind == .Identifier || kind == .Kw_Context || kind == .Kw_Typeid {
+		descent_advance(state)
+		node_kind := syntax.Kind.Literal_Expression if expression_literal(kind) else syntax.Kind.Identifier_Expression
+		return descent_node(state, node_kind, start, start + 1)
+	}
+	token := state.tokens[start]
+	point := source.Span{token.span.file, token.span.start, token.span.start}
+	parts := [?]string{"Syntax Error: Expected an operand"}
+	descent_message(state, point, parts[:])
+	descent_next_statement(state)
+	return 0
+}
+
+@(private="package", require_results)
+descent_expression :: proc(state: ^Descent, minimum: int) -> int {
+	left := descent_operand(state)
+	if left == 0 || state.halted || state.capacity_exceeded {return left}
+	for {
+		precedence := descent_binary_precedence(state.tokens[state.position].kind)
+		if precedence < minimum || precedence == 0 {return left}
+		start := state.nodes[left - 1].start
+		operator := descent_node(state, .Operator, state.position, state.position + 1)
+		descent_advance(state)
+		right := descent_expression(state, precedence + 1)
+		children := [?]int{left, operator, right}
+		left = descent_node(state, .Binary_Expression, start, state.position, children[:])
+		if state.halted || state.capacity_exceeded {return left}
+	}
+}
+
+@(private="package", require_results)
+descent_write_nodes :: proc(state: ^Descent, root: int, output: []syntax.Node, stack: []Descent_Write_Frame) -> (int, bool) {
+	if root == 0 || len(stack) == 0 {return 0, false}
+	view, error := source.view(state.snapshot)
+	if error != .None {return 0, false}
+	stack[0] = {node = root}
+	depth, count := 1, 0
+	for depth > 0 {
+		frame := &stack[depth - 1]
+		node := state.nodes[frame.node - 1]
+		if !frame.entered {
+			if count == len(output) {return 0, false}
+			span := state.tokens[node.start].span
+			span.end = span.start
+			if node.end > node.start {span.end = state.tokens[node.end - 1].span.end}
+			if node.kind == .File {span = {view.file, 0, u64(len(view.text))}}
+			output[count] = {node.kind, syntax.Node_ID(frame.parent), span, {syntax.Token_Index(node.start), syntax.Token_Index(node.end)}}
+			count += 1
+			frame.output = count
+			frame.child = node.first
+			frame.entered = true
+		}
+		if frame.child == 0 {
+			depth -= 1
+			continue
+		}
+		if depth == len(stack) {return 0, false}
+		child := frame.child
+		frame.child = state.nodes[child - 1].next
+		stack[depth] = {node = child, parent = frame.output}
+		depth += 1
+	}
+	return count, true
 }
