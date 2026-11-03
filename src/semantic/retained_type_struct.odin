@@ -60,7 +60,8 @@ retained_struct_members_equal :: proc "contextless" (data: ^Artifact_Data, a_id,
 	   a.retained_struct_raw_union != b.retained_struct_raw_union ||
 	   a.retained_soa != b.retained_soa {return false}
 	if a.retained_soa {
-		if a.retained_soa_slice != b.retained_soa_slice || a.count != b.count {return false}
+		if a.retained_soa_slice != b.retained_soa_slice ||
+		   a.retained_soa_dynamic != b.retained_soa_dynamic || a.count != b.count {return false}
 		if shape {
 			if !shape_equal(data, a.elem_a, b.elem_a) {return false}
 		} else if !operands_equal(data, a.elem_a, b.elem_a) {

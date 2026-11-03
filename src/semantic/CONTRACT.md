@@ -491,7 +491,7 @@ by the driver for the loaded base runtime, or zero when that identity is not
 available. It must remain consistent throughout nested checks and belong to the
 same artifact. Package-private `retained_runtime_entity` maps a
 `Retained_Runtime_Entity` identity to the matching direct declaration in that
-scope, including the runtime `Context` type, never an import, ancestor or
+scope, including the runtime `Context` and `Allocator` types, never an import, ancestor or
 same-named package. Missing scope or
 declaration returns `Unresolved`; duplicates and inappropriate kinds fail
 closed. `retained_runtime_type` returns a resolved type-name symbol's existing
@@ -748,21 +748,26 @@ The retained type resolver accepts fixed-array `#simd` syntax, including
 repeated `#simd` directives. Invalid lengths, elements, and unsupported
 polymorphic and other directive forms remain uncovered instead of accepted.
 
-`retained_soa_type` constructs fixed and slice SOA records from a completed
+`retained_soa_type` constructs fixed, slice and dynamic SOA records from a completed
 retained struct or an array of at most four elements. Fixed counts are
-nonnegative and at most `max(i32)`; a slice uses count zero. It copies struct
+nonnegative and at most `max(i32)`; a slice or dynamic record uses count zero.
+The dynamic form requires an explicitly supplied allocator type from the selected
+runtime; other forms reject that argument. It copies struct
 field tags onto the corresponding generated fields. It rejects a
-field named `Base_Type`, nested SOA records, invalid handles, and unsupported
+field named `Base_Type`, a dynamic record field named `allocator`, nested SOA
+records, invalid handles, and unsupported
 element kinds. It copies generated field names and types into artifact-owned
 storage, using caller scratch only for the call. A failed operation may leave
 an unused prefix of generated scopes, symbols, and types, but returns no SOA
-type. Fixed fields are arrays of the requested count; slice fields are
-multi-pointers followed by an integer length. Extent uses the injected target
+type. Fixed fields are arrays of the requested count; slice and dynamic fields
+are multi-pointers followed by an integer length. Dynamic records additionally
+contain an integer capacity and the supplied allocator. Extent uses the injected target
 description. Identity compares the SOA form, count, source element identity,
-and generated field identities; slice forms are nilable and fixed forms are not.
-The resolver accepts the corresponding fixed and slice syntax, including
-repeated `#soa`. Dynamic and pointer forms require additional runtime type
-information or representation. `retained_lookup_field` and `using` return
+and generated field identities; slice and dynamic forms are nilable and fixed forms are not.
+The resolver accepts the corresponding fixed, slice and dynamic syntax, including
+repeated `#soa`. Dynamic syntax requires an already resolved `Allocator` in the
+explicitly selected runtime scope; otherwise it is uncovered. SOA pointers require
+additional representation. `retained_lookup_field` and `using` return
 `Invalid_Kind` for SOA records. Calls are deterministic and cancellation is
 between calls; retained SOA records cannot be published to legacy consumers.
 

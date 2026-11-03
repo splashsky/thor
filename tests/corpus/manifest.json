@@ -1,6 +1,14 @@
 {
   "cases": [
     {
+      "id": "m3_retained_dynamic_soa",
+      "category": "type_acceptance",
+      "path": "cases/m3_retained_dynamic_soa",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3_retained_bit_field_tags",
       "category": "type_acceptance",
       "path": "cases/m3_retained_bit_field_tags",

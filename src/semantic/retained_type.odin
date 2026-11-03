@@ -78,8 +78,21 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 				info, info_error := type_info(data.artifact, result)
 				if info_error != .None {return 0, info_error}
 				if frame.soa {
-					if info.kind == .Array || info.kind == .Slice {
-						result, error = retained_soa_type(data.artifact, info.elem_a, info.count, info.kind == .Slice, input.scratch)
+					if info.kind == .Array || info.kind == .Slice || info.kind == .Dynamic_Array {
+						allocator_type := Type_ID(0)
+						if info.kind == .Dynamic_Array {
+							allocator_error: Error
+							allocator_type, allocator_error = retained_runtime_type(input, .Allocator)
+							if allocator_error != .None {
+								uncovered := input
+								uncovered.node = frame.node
+								return 0, retained_uncovered_node(uncovered, report)
+							}
+						}
+						result, error = retained_soa_type(
+							data.artifact, info.elem_a, info.count, info.kind == .Slice,
+							input.scratch, info.kind == .Dynamic_Array, allocator_type,
+						)
 						if error == .Invalid_Kind || error == .Invalid_Value || error == .Invalid_Type ||
 						   error == .Invalid_Scope || error == .Dangling_Reference {
 							uncovered := input

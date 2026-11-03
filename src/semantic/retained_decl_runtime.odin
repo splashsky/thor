@@ -4,6 +4,7 @@ package semantic
 Retained_Runtime_Entity :: enum {
 	Invalid,
 	Context,
+	Allocator,
 	Type_Info,
 	Type_Info_Enum_Value,
 	Type_Info_String_Encoding_Kind,
@@ -61,6 +62,7 @@ Retained_Runtime_Entity :: enum {
 RETAINED_RUNTIME_NAMES :: [Retained_Runtime_Entity]string{
 	.Invalid = "",
 	.Context = "Context",
+	.Allocator = "Allocator",
 	.Type_Info = "Type_Info",
 	.Type_Info_Enum_Value = "Type_Info_Enum_Value",
 	.Type_Info_String_Encoding_Kind = "Type_Info_String_Encoding_Kind",

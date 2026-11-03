@@ -205,3 +205,101 @@ retained_soa_resolves_slice_syntax :: proc(t: ^testing.T) {
 	testing.expect(t, info.retained_soa && info.retained_soa_slice)
 	testing.expect_value(t, info.count, u64(0))
 }
+
+@(test)
+retained_soa_dynamic_uses_runtime_allocator :: proc(t: ^testing.T) {
+	text := "#soa[dynamic]S"
+	snapshot, source_error := source.create_snapshot(1, "input.odin", text, context.allocator)
+	if !testing.expect_value(t, source_error, source.Error.None) {return}
+	defer source.destroy_snapshot(&snapshot)
+	tokens := [?]syntax.Token{
+		{kind = .Hash, span = {1, 0, 1}, origin = 0},
+		{kind = .Identifier, span = {1, 1, 4}, origin = 1},
+		{kind = .Open_Bracket, span = {1, 4, 5}, origin = 2},
+		{kind = .Kw_Dynamic, span = {1, 5, 12}, origin = 3},
+		{kind = .Close_Bracket, span = {1, 12, 13}, origin = 4},
+		{kind = .Identifier, span = {1, 13, 14}, origin = 5},
+		{kind = .EOF, span = {1, 14, 14}, origin = 6},
+	}
+	nodes := [?]syntax.Node{
+		{kind = .File, span = {1, 0, 14}, tokens = {0, 7}},
+		{kind = .Type_Directive, parent = 1, span = {1, 0, 14}, tokens = {0, 6}},
+		{kind = .Operator, parent = 2, span = {1, 0, 1}, tokens = {0, 1}},
+		{kind = .Name, parent = 2, span = {1, 1, 4}, tokens = {1, 2}},
+		{kind = .Dynamic_Array_Type, parent = 2, span = {1, 4, 14}, tokens = {2, 6}},
+		{kind = .Type_Parameters, parent = 5, span = {1, 4, 13}, tokens = {2, 5}},
+		{kind = .Operator, parent = 6, span = {1, 5, 12}, tokens = {3, 4}},
+		{kind = .Identifier_Expression, parent = 5, span = {1, 13, 14}, tokens = {5, 6}},
+	}
+	tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
+	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&tree)
+	artifact, artifact_error := create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	universe, _ := artifact_scope(artifact, 0, .Universe)
+	runtime, _ := artifact_scope(artifact, universe, .Package)
+	other, _ := artifact_scope(artifact, universe, .Package)
+	file, _ := artifact_scope(artifact, other, .File)
+	u8_type, _ := retained_typed_basic(artifact, .U8)
+	u32_type, _ := retained_typed_basic(artifact, .U32)
+	members, _ := artifact_scope(artifact, 0, .Block)
+	_, _ = artifact_symbol(artifact, "x", members, .Variable, u8_type, false, {})
+	_, _ = artifact_symbol(artifact, "y", members, .Variable, u32_type, false, {})
+	record, _ := retained_struct_type(artifact, members)
+	_, _ = artifact_symbol(artifact, "S", file, .Type_Name, record, false, {})
+	rawptr, _ := retained_typed_basic(artifact, .Rawptr)
+	allocator_members, _ := artifact_scope(artifact, 0, .Block)
+	_, _ = artifact_symbol(artifact, "procedure", allocator_members, .Variable, rawptr, false, {})
+	_, _ = artifact_symbol(artifact, "data", allocator_members, .Variable, rawptr, false, {})
+	allocator_struct, _ := retained_struct_type(artifact, allocator_members)
+	allocator_type, _ := artifact_distinct(artifact, allocator_struct)
+	_, _ = artifact_symbol(artifact, "Allocator", other, .Type_Name, allocator_type, false, {})
+	checker, checker_error := create_retained_checker(artifact, context.allocator)
+	if !testing.expect_value(t, checker_error, Error.None) {return}
+	defer destroy_retained_checker(&checker)
+	input := Retained_Check_Input{
+		checker = checker, tree = tree, scope = file, node = 2, snapshot = snapshot,
+		description = target.windows_amd64(), scratch = context.allocator, runtime_scope = runtime,
+	}
+	report: Uncovered_Report
+	_, missing := retained_resolve_type(input, &report)
+	testing.expect_value(t, missing, Error.Uncovered_Construct)
+	_, _ = artifact_symbol(artifact, "Allocator", runtime, .Type_Name, allocator_type, false, {})
+	resolved, error := retained_resolve_type(input, &report)
+	if !testing.expect_value(t, error, Error.None) {return}
+	info, info_error := type_info(artifact, resolved)
+	testing.expect_value(t, info_error, Error.None)
+	testing.expect(t, info.retained_soa && info.retained_soa_dynamic && !info.retained_soa_slice)
+	field, field_error := lookup_name(artifact, info.members, "allocator")
+	testing.expect_value(t, field_error, Error.None)
+	field_type, field_type_error := symbol_type(artifact, field)
+	testing.expect_value(t, field_type_error, Error.None)
+	testing.expect_value(t, field_type, allocator_type)
+	size, alignment, extent_error := type_extent(artifact, resolved, input.description)
+	testing.expect_value(t, extent_error, Error.None)
+	testing.expect_value(t, size, u64(48))
+	testing.expect_value(t, alignment, u64(8))
+	description_32 := input.description
+	description_32.layout.pointer_size = 4
+	description_32.layout.int_size = 4
+	description_32.layout.basic.pointer = {4, 4}
+	description_32.layout.basic.machine_int = {4, 4}
+	size, alignment, extent_error = type_extent(artifact, resolved, description_32)
+	testing.expect_value(t, extent_error, Error.None)
+	testing.expect_value(t, size, u64(24))
+	testing.expect_value(t, alignment, u64(4))
+	nilable, nil_error := retained_nilable(artifact, resolved)
+	testing.expect_value(t, nil_error, Error.None)
+	testing.expect(t, nilable)
+	slice, slice_error := retained_soa_type(artifact, record, 0, true, context.allocator)
+	testing.expect_value(t, slice_error, Error.None)
+	equal, equal_error := types_equal(artifact, resolved, slice)
+	testing.expect_value(t, equal_error, Error.None)
+	testing.expect(t, !equal)
+	conflict_members, _ := artifact_scope(artifact, 0, .Block)
+	_, _ = artifact_symbol(artifact, "allocator", conflict_members, .Variable, u8_type, false, {})
+	conflict, _ := retained_struct_type(artifact, conflict_members)
+	_, conflict_error := retained_soa_type(artifact, conflict, 0, false, context.allocator, true, allocator_type)
+	testing.expect_value(t, conflict_error, Error.Invalid_Value)
+}
