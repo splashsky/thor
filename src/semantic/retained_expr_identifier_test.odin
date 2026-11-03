@@ -50,19 +50,22 @@ retained_blank_value_matches_reference :: proc(t: ^testing.T) {
 
 @(test)
 retained_parenthesized_type_name_preserves_identity :: proc(t: ^testing.T) {
-	snapshot, snapshot_error := source.create_snapshot(1, "input", "(T)", context.allocator)
+	snapshot, snapshot_error := source.create_snapshot(1, "input", "((T))", context.allocator)
 	if !testing.expect_value(t, snapshot_error, source.Error.None) {return}
 	defer source.destroy_snapshot(&snapshot)
-	tokens := [4]syntax.Token{
+	tokens := [6]syntax.Token{
 		{kind = .Open_Paren, span = {1, 0, 1}},
-		{kind = .Identifier, span = {1, 1, 2}, origin = 1},
-		{kind = .Close_Paren, span = {1, 2, 3}, origin = 2},
-		{kind = .EOF, span = {1, 3, 3}, origin = 3},
+		{kind = .Open_Paren, span = {1, 1, 2}, origin = 1},
+		{kind = .Identifier, span = {1, 2, 3}, origin = 2},
+		{kind = .Close_Paren, span = {1, 3, 4}, origin = 3},
+		{kind = .Close_Paren, span = {1, 4, 5}, origin = 4},
+		{kind = .EOF, span = {1, 5, 5}, origin = 5},
 	}
-	nodes := [3]syntax.Node{
-		{kind = .File, span = {1, 0, 3}, tokens = {0, 4}},
-		{kind = .Parenthesized_Expression, parent = 1, span = {1, 0, 3}, tokens = {0, 3}},
-		{kind = .Identifier_Expression, parent = 2, span = {1, 1, 2}, tokens = {1, 2}},
+	nodes := [4]syntax.Node{
+		{kind = .File, span = {1, 0, 5}, tokens = {0, 6}},
+		{kind = .Parenthesized_Expression, parent = 1, span = {1, 0, 5}, tokens = {0, 5}},
+		{kind = .Parenthesized_Expression, parent = 2, span = {1, 1, 4}, tokens = {1, 4}},
+		{kind = .Identifier_Expression, parent = 3, span = {1, 2, 3}, tokens = {2, 3}},
 	}
 	tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
 	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
@@ -72,7 +75,7 @@ retained_parenthesized_type_name_preserves_identity :: proc(t: ^testing.T) {
 	defer destroy_artifact(&artifact)
 	scope, _ := artifact_scope(artifact, 0, .Package)
 	integer, _ := artifact_integer(artifact, true, 32)
-	symbol, _ := artifact_symbol(artifact, "T", scope, .Type_Name, integer, false, {1, 1, 2})
+	symbol, _ := artifact_symbol(artifact, "T", scope, .Type_Name, integer, false, {1, 2, 3})
 	checker, checker_error := create_retained_checker(artifact, context.allocator)
 	if !testing.expect_value(t, checker_error, Error.None) {return}
 	defer destroy_retained_checker(&checker)
@@ -83,6 +86,6 @@ retained_parenthesized_type_name_preserves_identity :: proc(t: ^testing.T) {
 	testing.expect_value(t, operand.mode, Addressing_Mode.Type)
 	testing.expect_value(t, operand.type, integer)
 	testing.expect_value(t, operand.symbol, symbol)
-	testing.expect_value(t, operand.provenance, syntax.Node_Ref{2, {1, 0, 3}})
+	testing.expect_value(t, operand.provenance, syntax.Node_Ref{2, {1, 0, 5}})
 	testing.expect_value(t, report.node_total, u64(0))
 }
