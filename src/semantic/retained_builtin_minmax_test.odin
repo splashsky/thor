@@ -140,6 +140,44 @@ retained_builtin_minmax_checks_runtime_and_argument_diagnostics :: proc(t: ^test
 	}
 }
 
+// Reference: m3builtin_minmax_mixed and m3builtin_minmax_mixed_overflow.
+@(test)
+retained_builtin_minmax_converts_untyped_runtime_arguments :: proc(t: ^testing.T) {
+	for example in ([?]struct {variable: string, value: string, overflow: bool}{
+		{"x", "2", false}, {"y", "2", false}, {"z", "256", true},
+	}) {
+		f: Retained_Builtin_Test
+		if !retained_builtin_minmax_test_make(t, &f) {retained_builtin_test_destroy(&f); return}
+		data := (^Retained_Checker_Data)(f.checker)
+		integer, _ := retained_typed_basic(f.artifact, .U8)
+		distinct_type, _ := artifact_distinct(f.artifact, integer)
+		untyped, _ := retained_untyped_basic(f.artifact, .Integer)
+		exact, _ := retained_store_exact(data, 0, exact_test_int(example.value))
+		for name in ([?]string{"x", "y", "z"}) {
+			value := Retained_Operand{mode = .Constant, type = untyped, exact = exact}
+			kind := Symbol_Kind.Constant
+			if name == example.variable {
+				value = {mode = .Variable, type = distinct_type}
+				kind = .Variable
+			}
+			_, add_error := retained_universe_add(data, name, kind, value)
+			if !testing.expect_value(t, add_error, Error.None) {retained_builtin_test_destroy(&f); return}
+		}
+		input := retained_builtin_test_input(&f)
+		entries: [1]Builtin_Uncovered
+		report := Uncovered_Report{builtins = entries[:]}
+		result, error := check_retained_builtin(input, Builtin_ID(Builtin_Kind.Min), &report)
+		if example.overflow {
+			testing.expect_value(t, error, Error.Uncovered_Construct)
+			testing.expect_value(t, report.builtin_total, u64(1))
+		} else if testing.expect_value(t, error, Error.None) {
+			testing.expect_value(t, result.mode, Addressing_Mode.Value)
+			testing.expect_value(t, result.type, distinct_type)
+		}
+		retained_builtin_test_destroy(&f)
+	}
+}
+
 // Reference: m3builtin_min_single.
 @(test)
 retained_builtin_min_single_reports_call :: proc(t: ^testing.T) {

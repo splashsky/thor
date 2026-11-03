@@ -1,6 +1,23 @@
 {
   "cases": [
     {
+      "id": "m3builtin_minmax_mixed",
+      "category": "type_acceptance",
+      "path": "cases/m3builtin_minmax_mixed",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3builtin_minmax_mixed_overflow",
+      "category": "type_rejection",
+      "path": "cases/m3builtin_minmax_mixed_overflow",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Cannot convert numeric value '256' from '256' to 'u8' from 'untyped integer'"
+    },
+    {
       "id": "m3builtin_type_limits",
       "category": "type_acceptance",
       "path": "cases/m3builtin_type_limits",

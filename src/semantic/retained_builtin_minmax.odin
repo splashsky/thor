@@ -100,14 +100,35 @@ retained_builtin_minmax :: proc(input: Retained_Check_Input, id: Builtin_ID, rep
 		result.provenance = {input.node, node.span}
 		return result, .None
 	}
-	first_basic, basic_error := retained_underlying_basic(data.artifact, operands[0].type)
-	if basic_error != .None || first_basic.untyped != .Invalid {return {}, retained_uncovered_builtin(input, id, report)}
-	first_class, _ := retained_value_class(data.artifact, operands[0].type)
-	if first_class != .Integer && first_class != .Float {return {}, retained_uncovered_builtin(input, id, report)}
-	for operand in operands[1:] {
-		same, same_error := types_equal(data.artifact, operands[0].type, operand.type)
-		if same_error != .None {return {}, same_error}
-		if !same {return {}, retained_uncovered_builtin(input, id, report)}
+	target_type: Type_ID
+	for operand in operands {
+		class, class_error := retained_value_class(data.artifact, operand.type)
+		if class_error != .None {return {}, class_error}
+		if class != .Integer && class != .Float {return {}, retained_uncovered_builtin(input, id, report)}
+		basic, basic_error := retained_underlying_basic(data.artifact, operand.type)
+		if basic_error != .None {return {}, basic_error}
+		if basic.untyped == .Invalid {
+			if target_type == 0 {
+				target_type = operand.type
+			} else {
+				same, same_error := types_equal(data.artifact, target_type, operand.type)
+				if same_error != .None {return {}, same_error}
+				if !same {return {}, retained_uncovered_builtin(input, id, report)}
+			}
+		}
+	}
+	if target_type == 0 {return {}, retained_uncovered_builtin(input, id, report)}
+	for &operand in operands {
+		basic, basic_error := retained_underlying_basic(data.artifact, operand.type)
+		if basic_error != .None {return {}, basic_error}
+		if basic.untyped == .Invalid {continue}
+		converted, convert_error := retained_convert_to_typed(input, operand, target_type)
+		if convert_error == .Invalid_Kind || convert_error == .Invalid_Value ||
+		   convert_error == .Overflow || convert_error == .Truncates {
+			return {}, retained_uncovered_builtin(input, id, report)
+		}
+		if convert_error != .None {return {}, convert_error}
+		operand = converted
 	}
 	return Retained_Operand{mode = .Value, type = operands[0].type, provenance = {input.node, node.span}}, .None
 }

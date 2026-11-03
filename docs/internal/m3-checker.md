@@ -279,10 +279,11 @@ return the appropriate floating type for represented runtime complex and
 quaternion values. Diagnostics for named invalid domains and non-value forms
 remain uncovered.
 `min` and `max` select exact constants, including mixed typed constants and
-ties, and accept same-type typed numeric runtime values. Type-limit queries,
+ties, and convert untyped runtime arguments to a consistent typed numeric
+domain. Type-limit queries,
 including represented integer, floating and complete enum types, preserve the
-queried type and use the selected target. Runtime mixed-type conversion and
-runtime strings remain uncovered.
+queried type and use the selected target. Mixed typed domains, conversion
+diagnostics and runtime strings remain uncovered.
 `abs` covers represented basic integer and floating values and rejects basic
 nonnumeric values. Overflow diagnostics and complex/quaternion magnitude
 handling remain uncovered.
