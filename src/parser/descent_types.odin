@@ -393,7 +393,7 @@ descent_parameters :: proc(state: ^Descent, result_list: bool, subject := "param
 			colon = descent_node(state, .Operator, state.position, state.position + 1)
 			descent_expect_after(state, .Colon, ":", "field list")
 		} else if named_fields || descent_parameter_names(state) ||
-		          unnamed_fields > 0 && state.tokens[state.position].kind == .Colon {
+		          unnamed_fields > 0 && prefixes == 0 && state.tokens[state.position].kind == .Colon {
 			subsequent := named_fields
 			named_fields = true
 			name_start := state.position
