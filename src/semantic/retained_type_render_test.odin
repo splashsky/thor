@@ -52,6 +52,12 @@ retained_type_diagnostic_spellings :: proc(t: ^testing.T) {
 	soa_slice, _ := retained_soa_type(artifact, named_record, 0, true, context.allocator)
 	soa_dynamic, _ := retained_soa_type(artifact, named_record, 0, false, context.allocator, true, integer)
 	soa_pointer, _ := retained_soa_pointer(artifact, soa_fixed)
+	u16_type, _ := retained_typed_basic(artifact, .U16)
+	u8_type, _ := retained_typed_basic(artifact, .U8)
+	bool_type, _ := retained_typed_basic(artifact, .Bool)
+	bit_fields := [?]Retained_Bit_Field{{"a", u8_type, 3, {}}, {"_", u8_type, 2, {}}, {"b", bool_type, 1, {}}}
+	bit_field_type, bit_field_error := retained_bit_field_type(artifact, u16_type, bit_fields[:], description)
+	testing.expect_value(t, bit_field_error, Error.None)
 	for example in ([?]struct {id: Type_ID, spelling: string}{
 		{integer, "int"}, {rune_type, "rune"}, {byte, "u8"},
 		{dynamic_array, "[dynamic]int"}, {fixed, "[dynamic; 4]int"},
@@ -60,6 +66,8 @@ retained_type_diagnostic_spellings :: proc(t: ^testing.T) {
 		{variadic, "proc(..int)"}, {c_variadic, "proc \"cdecl\" (#c_vararg ..any)"},
 		{soa_fixed, "#soa[4]Record"}, {soa_slice, "#soa[]Record"},
 		{soa_dynamic, "#soa[dynamic]Record"}, {soa_pointer, "#soa ^#soa[4]Record"},
+		{bit_field_type, "bit_field u16 {a: u8 | 3, _: u8 | 2, b: bool | 1 }"},
+		{enum_type, "enum int {A, B}"},
 	}) {
 		spelling, ok := render_member_type(artifact, example.id, description, scratch)
 		testing.expect(t, ok)

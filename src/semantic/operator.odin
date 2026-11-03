@@ -2553,7 +2553,7 @@ render_member_depth :: proc(artifact: Artifact, id: Type_ID, description: target
 	case .Basic:
 		spelling := retained_basic_spelling(info.basic)
 		return spelling, spelling != ""
-	case .Bit_Field, .Tuple:
+	case .Tuple:
 		return "", false
 	case .Integer:
 		if info.bits == UINTPTR_BITS {
@@ -2634,6 +2634,8 @@ render_member_depth :: proc(artifact: Artifact, id: Type_ID, description: target
 		at += copy(out[at:], "]")
 		at += copy(out[at:], element)
 		return string(out[:at]), true
+	case .Bit_Field:
+		return render_member_bit_field(artifact, canonical, info, description, scratch, depth)
 	case .Dynamic_Array:
 		element, element_ok := render_member_depth(artifact, info.elem_a, description, scratch, depth + 1)
 		if !element_ok || len(element) > max(int) - len("[dynamic]") {return "", false}
@@ -2763,6 +2765,9 @@ render_member_depth :: proc(artifact: Artifact, id: Type_ID, description: target
 		if info.kind == .Proc {
 			return render_proc_source(artifact, info, description, scratch, depth + 1)
 		}
+		if info.kind == .Enum && info.retained_enum {
+			return render_member_enum(artifact, canonical, info, description, scratch, depth)
+		}
 		return "", false
 	case .Union:
 		return render_member_union(artifact, info, description, scratch, depth)
@@ -2778,6 +2783,92 @@ render_member_depth :: proc(artifact: Artifact, id: Type_ID, description: target
 		return "", false
 	}
 	return "", false
+}
+
+@(private="package", require_results)
+render_member_enum :: proc(artifact: Artifact, id: Type_ID, info: Type_Info, description: target.Description, scratch: mem.Allocator, depth: int) -> (string, bool) {
+	if !info.enum_complete {return "", false}
+	data, data_error := artifact_data(artifact)
+	if data_error != .None {return "", false}
+	base, base_ok := render_member_depth(artifact, info.elem_a, description, scratch, depth + 1)
+	if !base_ok {return "", false}
+	total := len("enum  {}") + len(base)
+	count := 0
+	for field in data.enum_values {
+		if field.owner != id {continue}
+		if field.symbol == 0 || u64(field.symbol) > u64(len(data.symbols)) {return "", false}
+		symbol := data.symbols[int(field.symbol) - 1]
+		if symbol.scope != info.members || symbol.kind != .Constant {return "", false}
+		name := member_name(data, symbol)
+		if name == "" || len(name) > max(int) - total - 2 {return "", false}
+		total += len(name)
+		if count != 0 {total += 2}
+		count += 1
+	}
+	out := make([]u8, total, scratch)
+	if out == nil {return "", false}
+	at := copy(out, "enum ")
+	at += copy(out[at:], base)
+	at += copy(out[at:], " {")
+	written := 0
+	for field in data.enum_values {
+		if field.owner != id {continue}
+		if written != 0 {at += copy(out[at:], ", ")}
+		at += copy(out[at:], member_name(data, data.symbols[int(field.symbol) - 1]))
+		written += 1
+	}
+	at += copy(out[at:], "}")
+	return string(out[:at]), true
+}
+
+@(private="package")
+Render_Bit_Field :: struct {
+	name, type: string,
+	bits: u8,
+}
+
+@(private="package", require_results)
+render_member_bit_field :: proc(artifact: Artifact, id: Type_ID, info: Type_Info, description: target.Description, scratch: mem.Allocator, depth: int) -> (string, bool) {
+	data, data_error := artifact_data(artifact)
+	if data_error != .None {return "", false}
+	backing, backing_ok := render_member_depth(artifact, info.elem_a, description, scratch, depth + 1)
+	if !backing_ok {return "", false}
+	fields := make([dynamic]Render_Bit_Field, 0, 0, scratch)
+	defer delete(fields)
+	total := len("bit_field  { }") + len(backing)
+	for entry in data.bit_fields {
+		if entry.owner != id {continue}
+		if entry.symbol == 0 || u64(entry.symbol) > u64(len(data.symbols)) {return "", false}
+		symbol := data.symbols[int(entry.symbol) - 1]
+		if symbol.scope != info.members || symbol.kind != .Variable {return "", false}
+		name := member_name(data, symbol)
+		if name == "" {name = "_"}
+		field_type, field_ok := render_member_depth(artifact, symbol.type, description, scratch, depth + 1)
+		if !field_ok {return "", false}
+		bits_buffer: [3]u8
+		bits := render_u64(u64(entry.bits), bits_buffer[:])
+		if bits == "" || len(name) > max(int) - total - len(":  | ") - len(bits) - 2 ||
+		   len(field_type) > max(int) - total - len(":  | ") - len(bits) - 2 - len(name) {return "", false}
+		total += len(name) + len(":  | ") + len(bits) + len(field_type)
+		if len(fields) != 0 {total += 2}
+		if append(&fields, Render_Bit_Field{name, field_type, entry.bits}) != 1 {return "", false}
+	}
+	out := make([]u8, total, scratch)
+	if out == nil {return "", false}
+	at := copy(out, "bit_field ")
+	at += copy(out[at:], backing)
+	at += copy(out[at:], " {")
+	for field, i in fields {
+		if i != 0 {at += copy(out[at:], ", ")}
+		at += copy(out[at:], field.name)
+		at += copy(out[at:], ": ")
+		at += copy(out[at:], field.type)
+		at += copy(out[at:], " | ")
+		bits_buffer: [3]u8
+		at += copy(out[at:], render_u64(u64(field.bits), bits_buffer[:]))
+	}
+	at += copy(out[at:], " }")
+	return string(out[:at]), true
 }
 
 // Names one nominal type by its definition in symbol order.

@@ -2106,7 +2106,7 @@ bullets are omitted and display falls back to every member rather
 than failing the diagnostic. `render_member_type` renders one member type
 in reference spelling for membership diagnostics (legacy and retained basic
 types, fixed, dynamic, fixed-capacity dynamic, enumerated and SIMD arrays,
-slices, pointers, multi-pointers, SOA arrays and pointers, matrices, maps, brace-list unions,
+slices, pointers, multi-pointers, SOA arrays and pointers, matrices, maps, bit fields, enums, brace-list unions,
 retained variadic procedure signatures, and nominal types by definition name with aliases resolved,
 falling back to the first type-name when every candidate is an
 alias; unrepresented decorations and anything else not rendered exactly fail

@@ -1,6 +1,24 @@
 {
   "cases": [
     {
+      "id": "m3_enum_type_diagnostic",
+      "category": "type_rejection",
+      "path": "cases/m3_enum_type_diagnostic",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Cannot dereference 'item' of type 'enum u8 {Zero, Two}'"
+    },
+    {
+      "id": "m3_bit_field_type_diagnostic",
+      "category": "type_rejection",
+      "path": "cases/m3_bit_field_type_diagnostic",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Cannot dereference 'item' of type 'bit_field u16 {a: u8 | 3, _: u8 | 2, b: bool | 1 }'"
+    },
+    {
       "id": "m3_tagged_record_type_diagnostic",
       "category": "type_rejection",
       "path": "cases/m3_tagged_record_type_diagnostic",
