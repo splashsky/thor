@@ -31,3 +31,32 @@ under `build\m3oracle-evidence\`.
   The ordering/warning/phase probes use `-no-entry-point -json-errors`; the
   sequential probes additionally use `-thread-count:1`. The warning probe
   does not promote warnings.
+
+## Package rules sampled
+
+The `m3_*` cases use the configured package-check flags except where entry
+checking or unpromoted warnings require otherwise; rejected cases request JSON.
+The installed cases and `build\m3oracle-evidence\probes\` retain the inputs
+and individual observations.
+
+- File-private names are visible within their file; sibling files do not see
+  them and may independently declare the same name. Selected file-level
+  `when` declarations participate in the package scope.
+- An import name is file-local. An import can shadow a package declaration
+  of the same name in its own file while a sibling file sees the declaration.
+  Package-private members report not exported; file-private members report
+  not declared. `using import` is rejected by parsing. Cyclic local imports
+  are rejected even when declaration values themselves need not cycle.
+- A `main` procedure may be in any file of the initial package; its required
+  type is `proc()`. Mutual value-containing structures fail, while pointer
+  and slice indirection permit recursive structures. Initializers follow
+  cross-file dependencies, as checked by an executable case.
+- Procedure-group members can come from other files or imported packages.
+  Foreign import names are file-local, while foreign declarations contribute
+  to package scope. `#config` defaults and command-line overrides affect
+  package-level assertions and `when` selections; `#defined` inside a body
+  does not treat the config key alone as a declared identifier.
+
+The reference source was inspected read-only at commit
+`84bc3fc2100b0f7880a3af37f71bccdcda41c6f9`; executions, not upstream
+implementation, determine these observations.
