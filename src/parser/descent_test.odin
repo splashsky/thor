@@ -42,6 +42,37 @@ recursive_file_publishes_tree_and_source_errors :: proc(t: ^testing.T) {
 }
 
 @(test)
+vet_tag_notes_retry_without_consuming_budget :: proc(t: ^testing.T) {
+	snapshot, error := source.create_snapshot(1, "input", "#+vet wrong\npackage p\n", context.allocator)
+	if !testing.expect_value(t, error, source.Error.None) {return}
+	defer source.destroy_snapshot(&snapshot)
+	raw: [128]lexer.Token
+	input: [128]Input_Token
+	nodes: [256]syntax.Node
+	messages: [32]diagnostic.Message
+	notes: [32]string
+	text: [4096]u8
+	lexed, lex_error := lexer.scan(snapshot, raw[:], messages[:])
+	if !testing.expect_value(t, lex_error, lexer.Error.None) {return}
+	normalized, input_error := normalize_input(snapshot, raw[:lexed.token_count], input[:], messages[:])
+	if !testing.expect_value(t, input_error, Input_Error.None) {return}
+	budget := diagnostic.Budget{limit = 2}
+	result, parse_error := parse_file(snapshot, raw[:lexed.token_count], input[:normalized.token_count], nodes[:], messages[:], notes[:1], text[:], descent_test_decode, context.allocator, budget = &budget)
+	testing.expect_value(t, parse_error, Expression_Error.Insufficient_Buffers)
+	testing.expect_value(t, result.exhausted, File_Buffer.Notes)
+	testing.expect_value(t, budget.errors, 0)
+	result, parse_error = parse_file(snapshot, raw[:lexed.token_count], input[:normalized.token_count], nodes[:], messages[:], notes[:], text[:], descent_test_decode, context.allocator, budget = &budget)
+	testing.expect_value(t, parse_error, Expression_Error.None)
+	testing.expect_value(t, result.diagnostic_count, 1)
+	testing.expect_value(t, messages[0].message, "Syntax Error: Invalid vet flag name: wrong")
+	if testing.expect_value(t, len(messages[0].notes), 16) {
+		testing.expect_value(t, messages[0].notes[0], "\tExpected one of the following")
+		testing.expect_value(t, messages[0].notes[15], "\twhen-shadowing")
+	}
+	testing.expect_value(t, budget.errors, 1)
+}
+
+@(test)
 recursive_file_identifies_each_exhausted_output :: proc(t: ^testing.T) {
 	for expected in ([?]File_Buffer{.Nodes, .Messages, .Notes, .Text}) {
 		snapshot, error := source.create_snapshot(1, "input", "package p\nx :: .defer\n", context.allocator)

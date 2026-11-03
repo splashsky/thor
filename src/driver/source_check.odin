@@ -233,6 +233,7 @@ check_text :: proc(name, text: string, allocator: mem.Allocator, config: Build_C
 		vet_deprecated = vet_applies && .Deprecated in options.vet,
 	}
 	for {
+		tag_context.selection = File_Selection{selected = true, failed_line = -1}
 		import_finding: parser.Import_Finding
 		if import_context != nil {
 			import_context.count = 0

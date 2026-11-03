@@ -58,6 +58,8 @@ findings and injected literal, package-name, tag, and import-resolution policies
 so their findings enter that same stream. Storage capacity is independent of the
 limit. JSON reports the number of retained, merged output records, including
 warnings.
+The tag policy is called for one header tag at a time in source order; its
+selection state accumulates until exclusion or the end of the header.
 The optional `warnings_as_errors` boolean is borrowed by value for the call;
 it promotes parser warnings before the shared budget and semantic warnings
 before publication. It defaults to false and adds no allocations or I/O.

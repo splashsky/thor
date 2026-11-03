@@ -27,6 +27,7 @@
 | `scan_growing` | Scans once, using caller-supplied buffer-growth and formatted-text storage callbacks on demand |
 | `spelling` | Checks a token's file identity and byte bounds, returning its complete source spelling borrowed until snapshot destruction |
 | `valid_flag_identifier` | Checks the first UTF-8 scalar of a nonempty flag name against the reference's flag-identifier rule; borrows text for the call |
+| `vet_tag_token_length` | Returns the byte length of the first vet-tag word or punctuation scalar, allowing `!` only initially and letters, digits, underscores, and hyphens thereafter; empty input returns zero. Borrows text for the call, allocates nothing, and is deterministic |
 
 The caller owns the buffers and publishes their returned prefixes as immutable
 lexical artifacts. Dynamically formatted diagnostic strings borrow the returned

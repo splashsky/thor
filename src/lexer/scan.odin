@@ -161,6 +161,19 @@ identifier_continue :: proc(r: rune) -> bool {
 	return identifier_start(r) || unicode.is_digit(r)
 }
 
+@(require_results)
+vet_tag_token_length :: proc(text: string) -> int {
+	at := 0
+	for at < len(text) {
+		r, width := utf8.decode_rune(text[at:])
+		if !(at == 0 && r == '!') && !identifier_continue(r) && r != '-' {
+			return at if at > 0 else max(width, 1)
+		}
+		at += max(width, 1)
+	}
+	return at
+}
+
 @(private="package", require_results)
 digit :: proc "contextless" (r: rune) -> int {
 	if r >= '0' && r <= '9' {

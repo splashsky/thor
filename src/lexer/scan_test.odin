@@ -180,6 +180,15 @@ check_stream :: proc(t: ^testing.T, text: string, expected: []Kind, codes: []str
 }
 
 @(test)
+vet_tag_words_stop_at_punctuation :: proc(t: ^testing.T) {
+	cases := [?]struct{text: string, length: int}{
+		{"", 0}, {"!style,tabs", len("!style")}, {"!!style", 1},
+		{"style_bad", len("style_bad")}, {"é٣!", len("é٣")}, {"🙂bad", len("🙂")},
+	}
+	for item in cases {testing.expect_value(t, vet_tag_token_length(item.text), item.length)}
+}
+
+@(test)
 trivia_retains_bom_crlf_comments_and_file_tags :: proc(t: ^testing.T) {
 	expected := [?]Kind{.Byte_Order_Mark, .Whitespace, .Newline, .File_Tag, .Newline, .Block_Comment, .Newline, .EOF}
 	check_stream(t, "\ufeff \t\r\n#+build linux\r\n/* outer /* inner */ end */\n", expected[:], trivia = true)

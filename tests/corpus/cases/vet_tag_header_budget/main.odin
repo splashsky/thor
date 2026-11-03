@@ -1,0 +1,3 @@
+#+vet !
+package _
+broken :: ;

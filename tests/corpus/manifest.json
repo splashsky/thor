@@ -1,6 +1,142 @@
 {
   "cases": [
     {
+      "id": "vet_tag_negation_text",
+      "category": "file_tags",
+      "path": "cases/vet_tag_negation",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Syntax Error: Expected a vet flag name after '!'"
+    },
+    {
+      "id": "vet_tag_negation_json",
+      "category": "file_tags",
+      "path": "cases/vet_tag_negation",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Syntax Error: Expected a vet flag name after '!'",
+      "diagnostic_position": {"offset": 0, "line": 1, "column": 1},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "vet_tag_negation_budget",
+      "category": "file_tags",
+      "path": "cases/vet_tag_negation",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors", "-max-error-count:1"],
+      "diagnostic_contains": "Syntax Error: Expected a vet flag name after '!'"
+    },
+    {
+      "id": "vet_tag_negation_checker_flags",
+      "category": "file_tags",
+      "path": "cases/vet_tag_negation",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-vet", "-no-entry-point", "-define:FEATURE=1", "-custom-attribute:custom", "-integer-division-by-zero:zero", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Syntax Error: Expected a vet flag name after '!'"
+    },
+    {
+      "id": "vet_tag_unknown_text",
+      "category": "file_tags",
+      "path": "cases/vet_tag_unknown",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Syntax Error: Invalid vet flag name: ,"
+    },
+    {
+      "id": "vet_tag_unknown_json",
+      "category": "file_tags",
+      "path": "cases/vet_tag_unknown",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Syntax Error: Invalid vet flag name: ,"
+    },
+    {
+      "id": "vet_tag_prefix_text",
+      "category": "file_tags",
+      "path": "cases/vet_tag_prefix",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Syntax Error: Expected a space after #+vet"
+    },
+    {
+      "id": "vet_tag_prefix_json",
+      "category": "file_tags",
+      "path": "cases/vet_tag_prefix",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Syntax Error: Expected a space after #+vet"
+    },
+    {
+      "id": "vet_tag_header_budget",
+      "category": "file_tags",
+      "path": "cases/vet_tag_header_budget",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors", "-max-error-count:1"],
+      "diagnostic_contains": "Syntax Error: Invalid package name '_'"
+    },
+    {
+      "id": "vet_tag_missing_package",
+      "category": "file_tags",
+      "path": "cases/vet_tag_missing_package",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Syntax Error: Expected a package declaration at the beginning of the file"
+    },
+    {
+      "id": "vet_tag_excluded_before",
+      "category": "file_tags",
+      "path": "cases/vet_tag_excluded_before",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1", "-json-errors"]
+    },
+    {
+      "id": "vet_tag_excluded_after",
+      "category": "file_tags",
+      "path": "cases/vet_tag_excluded_after",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Syntax Error: Expected a vet flag name after '!'"
+    },
+    {
+      "id": "vet_tag_valid_names",
+      "category": "file_tags",
+      "path": "cases/vet_tag_valid_names",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Syntax Error: Expected an operand"
+    },
+    {
+      "id": "vet_tag_mixed_order",
+      "category": "file_tags",
+      "path": "cases/vet_tag_mixed_order",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Syntax Error: Expected a vet flag name after '!'"
+    },
+    {
+      "id": "vet_tag_mixed_budget",
+      "category": "file_tags",
+      "path": "cases/vet_tag_mixed_order",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors", "-max-error-count:1"],
+      "diagnostic_contains": "Syntax Error: Expected a vet flag name after '!'"
+    },
+    {
       "id": "m3_recursive_named_type",
       "category": "type_acceptance",
       "path": "cases/m3_recursive_named_type",

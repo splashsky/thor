@@ -26,38 +26,32 @@ free_tag_context :: proc(ctx: ^Tag_Context) {
 }
 
 @(private="package", require_results)
-inspect_tags :: proc(ptr: rawptr, snapshot: source.Snapshot, raw: []lexer.Token, tokens: []parser.Input_Token, end: int) -> ([]diagnostic.Message, bool, bool) {
+inspect_tags :: proc(ptr: rawptr, snapshot: source.Snapshot, raw: []lexer.Token, tokens: []parser.Input_Token, index: int) -> ([]diagnostic.Message, bool, bool) {
 	ctx := (^Tag_Context)(ptr)
-	free_tag_context(ctx)
-	ctx.selection = File_Selection{selected = true}
-	count, capacity := 0, 0
-	for token in tokens[:end] {
-		if token.kind != .File_Tag {continue}
-		size := int(token.span.end - token.span.start)
-		if size > max(int) - 128 || capacity > max(int) - size - 128 {return nil, false, false}
-		capacity += size + 128
-		count += 1
+	token := tokens[index]
+	size := int(token.span.end - token.span.start)
+	if size > max(int) - 128 {return nil, false, false}
+	if ctx.messages == nil {ctx.messages = make([]diagnostic.Message, 1, ctx.allocator)}
+	if len(ctx.pool) < size + 128 {
+		pool := make([]u8, size + 128, ctx.allocator)
+		if pool == nil {return nil, false, false}
+		if ctx.pool != nil {delete(ctx.pool, ctx.allocator)}
+		ctx.pool = pool
 	}
-	if count == 0 {return nil, true, true}
-	nodes := make([]syntax.Node, count, ctx.allocator)
-	if nodes == nil {return nil, false, false}
-	defer delete(nodes, ctx.allocator)
-	ctx.messages = make([]diagnostic.Message, count, ctx.allocator)
-	ctx.pool = make([]u8, capacity, ctx.allocator)
 	if ctx.messages == nil || ctx.pool == nil {return nil, false, false}
-	at := 0
-	for token, i in tokens[:end] {
-		if token.kind != .File_Tag {continue}
-		nodes[at] = syntax.Node{kind = .File_Tag, span = token.span, tokens = {syntax.Token_Index(i), syntax.Token_Index(i + 1)}}
-		at += 1
-	}
-	file := Package_File{snapshot = snapshot, raw = raw, tokens = tokens, nodes = nodes, outline = {node_count = count}}
+	nodes := [1]syntax.Node{{kind = .File_Tag, span = token.span, tokens = {syntax.Token_Index(index), syntax.Token_Index(index + 1)}}}
+	file := Package_File{snapshot = snapshot, raw = raw, tokens = tokens, nodes = nodes[:], outline = {node_count = 1}}
 	files := [1]Package_File{file}
 	selections: [1]File_Selection
 	result := select_package_files(files[:], ctx.config, selections[:], ctx.messages, ctx.pool)
 	if result.capacity_exceeded {return nil, false, false}
-	ctx.selection = selections[0]
-	return ctx.messages[:result.diagnostics], ctx.selection.selected, true
+	selection := selections[0]
+	if !selection.selected && selection.failed_line >= 0 {
+		ctx.selection.failed_line = ctx.selection.build_lines + selection.failed_line
+	}
+	ctx.selection.build_lines += selection.build_lines
+	ctx.selection.selected = selection.selected
+	return ctx.messages[:result.diagnostics], selection.selected, true
 }
 
 @(private="package", require_results)

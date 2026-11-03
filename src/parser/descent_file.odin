@@ -14,34 +14,62 @@ descent_spelling :: proc(state: ^Descent, index: int) -> string {
 }
 
 @(private="package")
+vet_tag_trim :: proc(text: string) -> string {
+	start, end := 0, len(text)
+	for end > 0 && (text[end - 1] == ' ' || text[end - 1] == '\t' || text[end - 1] == '\r' || text[end - 1] == '\n') {end -= 1}
+	for end > 0 && text[end - 1] == 0 {end -= 1}
+	for start < end && (text[start] == ' ' || text[start] == '\t' || text[start] == '\r' || text[start] == '\n') {start += 1}
+	return text[start:end]
+}
+
+@(private="package")
 descent_vet_tag :: proc(state: ^Descent, index: int) {
 	text := descent_spelling(state, index)
 	if len(text) < 2 || text[:2] != "#+" {return}
-	text = text[2:]
-	for len(text) > 0 && (text[0] == ' ' || text[0] == '\t') {text = text[1:]}
-	if text == "vet" {
-		state.options.vet_deprecated = true
+	text = vet_tag_trim(text[2:])
+	if len(text) < len("vet") || text[:len("vet")] != "vet" {return}
+	rest := text[len("vet"):]
+	span := state.tokens[index].span
+	span.end = span.start
+	if len(rest) > 0 && rest[0] != ' ' && vet_tag_trim(rest) != "" {
+		descent_message(state, span, []string{"Syntax Error: Expected a space after #+vet"})
 		return
 	}
-	if len(text) <= len("vet") || text[:len("vet")] != "vet" ||
-	   (text[len("vet")] != ' ' && text[len("vet")] != '\t') {return}
-	start := len("vet")
-	for start < len(text) && (text[start] == ' ' || text[start] == '\t') {start += 1}
-	if start == len(text) {state.options.vet_deprecated = true; return}
-	for start < len(text) {
-		for start < len(text) && (text[start] == ' ' || text[start] == '\t') {start += 1}
-		end := start
-		for end < len(text) && text[end] != ' ' && text[end] != '\t' {end += 1}
-		word := text[start:end]
+	rest = vet_tag_trim(rest)
+	if rest == "" {state.options.vet_deprecated = true; return}
+	for rest != "" {
+		count := lexer.vet_tag_token_length(rest)
+		word := vet_tag_trim(rest[:count])
+		rest = vet_tag_trim(rest[count:])
+		if word == "" {return}
 		enabled := true
-		if len(word) > 0 && word[0] == '!' {enabled = false; word = word[1:]}
+		if word[0] == '!' {
+			enabled = false
+			word = word[1:]
+			if word == "" {
+				descent_message(state, span, []string{"Syntax Error: Expected a vet flag name after '!'"})
+				return
+			}
+		}
 		switch word {
 		case "style": state.options.vet_style = enabled
 		case "semicolon": state.options.vet_semicolon = enabled
 		case "tabs": state.options.vet_tabs = enabled
 		case "deprecated": state.options.vet_deprecated = enabled
+		case "unused", "unused-variables", "unused-imports", "unused-procedures",
+		     "shadowing", "using-stmt", "using-param", "cast", "explicit-allocators", "when-shadowing":
+		case:
+			descent_message(state, span, []string{"Syntax Error: Invalid vet flag name: ", word})
+			for note in ([?]string{
+				"\tExpected one of the following", "\tunused", "\tunused-variables", "\tunused-imports",
+				"\tunused-procedures", "\tshadowing", "\tusing-stmt", "\tusing-param", "\tstyle",
+				"\textra", "\tsemicolon", "\tdeprecated", "\tcast", "\ttabs",
+				"\texplicit-allocators", "\twhen-shadowing",
+			}) {
+				descent_note(state, []string{note})
+			}
+			return
 		}
-		start = end
 	}
 }
 
@@ -448,7 +476,6 @@ descent_file :: proc(state: ^Descent) -> int {
 	invalid := -1
 	for state.tokens[state.position].kind != .Kw_Package && state.tokens[state.position].kind != .EOF && !state.capacity_exceeded && !state.halted {
 		if state.tokens[state.position].kind == .File_Tag {
-			descent_vet_tag(state, state.position)
 			tag := descent_node(state, .File_Tag, state.position, state.position + 1)
 			descent_append(state, &first, &last, tag)
 		} else if invalid < 0 {
@@ -493,11 +520,12 @@ descent_file :: proc(state: ^Descent) -> int {
 			if state.last_published {state.messages[state.message_count - 1].code = "PKGREF"}
 		}
 	}
-	if !state.halted && state.tag_findings != nil {
-		findings, selected, ok := state.tag_findings(state.tag_context, state.snapshot, state.raw, state.tokens, start)
-		if !ok {
-			state.allocation_failed = true
-		} else {
+	for i in 0..<start {
+		if state.halted || state.capacity_exceeded || state.allocation_failed {break}
+		if state.tokens[i].kind != .File_Tag {continue}
+		if state.tag_findings != nil {
+			findings, selected, ok := state.tag_findings(state.tag_context, state.snapshot, state.raw, state.tokens, i)
+			if !ok {state.allocation_failed = true; break}
 			for finding in findings {
 				parts := [?]string{finding.message}
 				descent_message(state, finding.primary, parts[:])
@@ -506,6 +534,7 @@ descent_file :: proc(state: ^Descent) -> int {
 			}
 			if !selected {state.halted = true}
 		}
+		if !state.halted && !state.capacity_exceeded {descent_vet_tag(state, i)}
 	}
 	children := [?]int{name}
 	clause := descent_node(state, .Package_Clause, start, state.position, children[:])

@@ -199,7 +199,8 @@ descent_note :: proc(state: ^Descent, parts: []string) {
 	start := state.text_count
 	for part in parts {state.text_count += copy(state.text[state.text_count:], part)}
 	state.notes[state.note_count] = string(state.text[start:state.text_count])
-	state.messages[state.message_count - 1].notes = state.notes[state.note_count:state.note_count + 1]
+	first := state.note_count - len(state.messages[state.message_count - 1].notes)
+	state.messages[state.message_count - 1].notes = state.notes[first:state.note_count + 1]
 	state.note_count += 1
 }
 

@@ -56,7 +56,9 @@ retain its arguments. Optional injected callbacks provide literal findings,
 reserved-name policy, import resolution findings, and build-tag findings and
 selection. Callback inputs and contexts are borrowed only during the call;
 returned findings and their backing text remain valid until the parser consumes
-them. The parser copies import and tag message text to the caller's text buffer.
+them. The tag callback receives the index of one file tag after the package
+header, in source order; it can exclude the file and stop later tag handling.
+The parser copies import and tag message text to the caller's text buffer.
 Callbacks must be safe to repeat after a failed capacity attempt. The parser
 does not itself perform I/O; the driver's import callback may use its injected
 platform capability. Target and package policy remain with the driver.
@@ -86,7 +88,9 @@ warnings are emitted with error severity and syntax-error wording before the
 budget is consulted; this value is copied for the call and retained nowhere.
 Optional `File_Options` select strict attached-brace and separator checks and
 the corresponding vet-style, vet-semicolon, vet-tabs, and deprecated-import
-checks. File-level vet tags select or clear the relevant checks. A deprecated
+checks. File-level vet tags select or clear the relevant checks and diagnose
+invalid prefixes or flag words at the tag start with reference-ordered notes.
+A deprecated
 core import is reported before invoking the import callback; a vet error stops
 resolution of that import. Other deprecated-import warnings can be promoted as
 above. Options are copied for this call,
