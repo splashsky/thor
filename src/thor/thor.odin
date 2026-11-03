@@ -100,6 +100,7 @@ Arguments :: struct {
 	vet_seen: bit_set[Vet_Argument],
 	flag_error_name: string,
 	flag_error_value: string,
+	flag_index: int,
 }
 
 @(private="package")
@@ -265,7 +266,8 @@ parse_arguments :: proc(args: []string) -> (parsed: Arguments, error: Argument_E
 		return {}, .Missing_Path
 	}
 	parsed = Arguments{command = "check", path = args[2], flags = args[3:], max_errors = 36}
-	for flag in args[3:] {
+	for flag, flag_index in args[3:] {
+		parsed.flag_index = flag_index
 		word := flag
 		if len(word) >= 2 && word[:2] == "--" {word = word[1:]}
 		if len(word) > 0 && word[0] == '-' {

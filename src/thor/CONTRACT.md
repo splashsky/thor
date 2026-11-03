@@ -71,7 +71,10 @@ is provided by `diagnostic`.
   from the process argument storage through the checking call. The division
   mode is case-insensitive and must be `trap`, `zero`, `self`, or `all-bits`.
   The flag parser reports invalid names, missing values, and duplicates before
-  loading sources.
+  loading sources. Recognized argument errors are emitted in argument order,
+  followed by the vet-packages prerequisite error when applicable. Validation
+  scratch borrows argument bytes only during the command and is then released;
+  allocation failure is reported as a tool failure.
 - `-strict-style` and `-vet` with its named variants select parser and checker
   style policies. `-vet-packages` restricts vet checks to named packages;
   `-vet-unused-procedures` requires it. Repeated individual flags and

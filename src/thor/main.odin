@@ -22,15 +22,8 @@ write_error :: proc(console: platform.Console, text: string) {
 	console.write(console.data, .Stderr, transmute([]u8)text)
 }
 
-// Runs one command invocation to an exit code. The version
-// command writes its line to standard output without touching
-// the file system. Input flows through the injected
-// platform file system and every finding flows to stderr;
-// standard output carries nothing else.
 @(private="package", require_results)
-run :: proc(args: []string, console: platform.Console) -> int {
-	parsed, argument_error := parse_arguments(args)
-	defer destroy_arguments(&parsed)
+report_argument_error :: proc(parsed: Arguments, argument_error: Argument_Error, console: platform.Console) -> int {
 	if argument_error != .None {
 		#partial switch argument_error {
 		case .Thread_Missing:
@@ -137,6 +130,59 @@ run :: proc(args: []string, console: platform.Console) -> int {
 			write_error(console, USAGE)
 		}
 		return EXIT_USAGE
+	}
+	return EXIT_CLEAN
+}
+
+@(private="package")
+report_remaining_argument_errors :: proc(args: []string, first: Arguments, first_error: Argument_Error, console: platform.Console) {
+	if len(args) < 3 || first_error == .Vet_Packages_Required || first_error == .Allocation {return}
+	accepted: [dynamic]string
+	defer delete(accepted)
+	for arg in args[:3 + first.flag_index] {
+		if append(&accepted, arg) != 1 {write_error(console, "Cannot allocate command-line options.\n"); return}
+	}
+	current, error := first, first_error
+	for index in first.flag_index..<len(args) - 3 {
+		if index > first.flag_index {
+			if append(&accepted, args[3 + index]) != 1 {write_error(console, "Cannot allocate command-line options.\n"); return}
+			current, error = parse_arguments(accepted[:])
+			if error == .None || error == .Vet_Packages_Required {
+				destroy_arguments(&current)
+				continue
+			}
+			_ = report_argument_error(current, error, console)
+			if error == .Allocation || error == .Extra_Arguments {
+				destroy_arguments(&current)
+				return
+			}
+			pop(&accepted)
+		}
+		if error == .Division_Mode {
+			if append(&accepted, "-integer-division-by-zero:trap") != 1 {write_error(console, "Cannot allocate command-line options.\n"); return}
+		} else if error == .Attribute_Identifier && current.flag_error_name == "vet-packages" {
+			if append(&accepted, "-vet-packages:main") != 1 {write_error(console, "Cannot allocate command-line options.\n"); return}
+		}
+		if index > first.flag_index {destroy_arguments(&current)}
+	}
+	last, last_error := parse_arguments(accepted[:])
+	if last_error == .Vet_Packages_Required {_ = report_argument_error(last, last_error, console)}
+	destroy_arguments(&last)
+}
+
+// Runs one command invocation to an exit code. The version
+// command writes its line to standard output without touching
+// the file system. Input flows through the injected
+// platform file system and every finding flows to stderr;
+// standard output carries nothing else.
+@(private="package", require_results)
+run :: proc(args: []string, console: platform.Console) -> int {
+	parsed, argument_error := parse_arguments(args)
+	defer destroy_arguments(&parsed)
+	if argument_error != .None {
+		code := report_argument_error(parsed, argument_error, console)
+		if code == EXIT_FAILURE {report_remaining_argument_errors(args, parsed, argument_error, console)}
+		return code
 	}
 	if parsed.command == "version" {
 		console.write(console.data, .Stdout, transmute([]u8)string(VERSION_LINE))

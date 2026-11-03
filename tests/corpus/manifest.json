@@ -27,6 +27,42 @@
       "diagnostic_contains": "cycle"
     },
     {
+      "id": "cli_multiple_flag_errors",
+      "category": "cli",
+      "path": "cases/cli_checker_options",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-vet:bad", "-define:1=a", "-integer-division-by-zero:bad", "-integer-division-by-zero:zero"],
+      "diagnostic_contains": "Previous flag set: 'integer-division-by-zero'"
+    },
+    {
+      "id": "cli_multiple_vet_required",
+      "category": "cli",
+      "path": "cases/cli_checker_options",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-vet-unused-procedures", "-vet:bad", "-vet:other"],
+      "diagnostic_contains": "-vet-unused-procedures must be used with -vet-packages"
+    },
+    {
+      "id": "cli_invalid_boolean_then_valid",
+      "category": "cli",
+      "path": "cases/cli_checker_options",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-strict-style:bad", "-strict-style"],
+      "diagnostic_contains": "Flag 'strict-style' was not expecting a parameter 'bad'"
+    },
+    {
+      "id": "cli_invalid_vet_packages_repeated",
+      "category": "cli",
+      "path": "cases/cli_checker_options",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-vet-packages:1", "-vet-packages:main"],
+      "diagnostic_contains": "Previous flag set: 'vet-packages'"
+    },
+    {
       "id": "cli_vet_trailing",
       "category": "cli",
       "path": "cases/cli_vet_trailing",
