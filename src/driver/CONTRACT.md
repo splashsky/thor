@@ -32,7 +32,7 @@ publishes a zero-width location. Missing-package suggestions use the eventual
 package name when one exists, but are not attached to findings for content before
 a later package token. `Package_Finding.eof_point`
 marks zero-width parse findings at the source's end, except an unterminated
-literal reported on an empty final line; reference presentation subtracts one
+literal or block comment reported on an empty final line; reference presentation subtracts one
 from marked source columns while preserving the offset. Source-free findings
 have nil snapshots. The result also records selected root
 file and import counts, total loaded package, file and resolved-import counts,

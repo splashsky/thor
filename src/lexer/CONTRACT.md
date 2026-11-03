@@ -67,6 +67,7 @@ All non-EOF spans are nonempty and partition the entire source without gaps or
 overlap. EOF is the empty span at byte length. A leading BOM is retained as trivia.
 LF and CRLF form newline tokens; a bare CR is whitespace. Line comments stop
 before newline bytes. Block comments retain nested delimiters and interior lines.
+An unterminated block comment reports at the end of the source.
 No comments, directives, conditional declarations, or lexical errors are removed
 based on semantic reachability. `@` and ordinary `#` remain explicit symbols;
 `#!` starts a line comment and `#+` a file-tag token ending at a slash or newline.

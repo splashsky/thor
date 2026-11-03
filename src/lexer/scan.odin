@@ -341,7 +341,6 @@ quoted :: proc(state: ^State) -> Kind {
 
 @(private="package", require_results)
 comment :: proc(state: ^State) -> Kind {
-	start := state.position
 	if begins(state, "//") || begins(state, "#!") {
 		for state.position < len(state.text) && current(state) != '\n' && !begins(state, "\r\n") {
 			advance(state)
@@ -362,7 +361,7 @@ comment :: proc(state: ^State) -> Kind {
 		}
 	}
 	if depth > 0 {
-		report(state, "LEX010", "The block comment has no closing delimiter.", "Close every nested block comment with */.", start, state.position)
+		report(state, "LEX010", "Syntax Error: Multi-line comment not terminated", "", state.position, state.position)
 	}
 	return .Block_Comment
 }
