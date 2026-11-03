@@ -3,7 +3,7 @@
 `Type_ID`, `Symbol_ID`, and `Expression` identify checked semantic values.
 
 `Check_Options` carries the selected vet bit set and optional package names,
-strict-style and warning-promotion booleans, entry-point policy, named
+strict-style and warning-promotion booleans, entry-point and RTTI policies, named
 definitions, custom attribute names, and integer-division-by-zero policy.
 `custom_attributes_present` records the flag even if its list contains no
 names; `vet_packages_present` similarly records package filtering. `Definition.value`
@@ -314,10 +314,11 @@ source as needed to interpret the handles; the value owns no storage.
 
 `retained_initialize_universe` installs basic type entities, the untyped
 boolean constants and nil, target OS/architecture/endian string constants,
-the entry-point-policy boolean, and the unqualified builtin procedure entities
+the entry-point and RTTI-policy booleans, and the unqualified builtin procedure entities
 into one empty universe scope of a writable checker artifact. The target must be
-a valid explicit description; `ODIN_NO_ENTRY_POINT` comes from the supplied
-options. Input strings and options are borrowed for the call, and exact strings
+a valid explicit description; `ODIN_NO_ENTRY_POINT` and `ODIN_NO_RTTI` come
+from the supplied options and default to false. Input strings and options are
+borrowed for the call, and exact strings
 are copied into checker-owned storage. Basic aliases such as
 `byte` retain the referenced type identity. `Builtin_Kind` supplies stable,
 nonzero IDs for these procedures; `expand_to_tuple` and `expand_values` share
@@ -472,6 +473,20 @@ collection that can change name bindings must isolate its resolution trials.
 The checker
 requires exclusive access, performs no I/O, and is
 deterministic for identical supplied inputs; cancellation is between calls.
+
+`Retained_Check_Input.runtime_scope` is the package scope explicitly selected
+by the driver for the loaded base runtime, or zero when that identity is not
+available. It must remain consistent throughout nested checks and belong to the
+same artifact. Package-private `retained_runtime_entity` maps a
+`Retained_Runtime_Entity` identity to the matching direct declaration in that
+scope, never an import, ancestor or same-named package. Missing scope or
+declaration returns `Unresolved`; duplicates and inappropriate kinds fail
+closed. `retained_runtime_type` returns a resolved type-name symbol's existing
+type; unresolved declaration types return `Unresolved`, not a guessed type.
+These operations do not resolve declarations or validate a type's runtime
+layout; the consumer must perform those checks and treat unavailable results as
+uncovered. Both procedures borrow the checker, allocate and retain nothing,
+perform no I/O, and are deterministic; cancellation is between calls.
 
 `retained_check_missing_entry` performs only the missing-entry check for an
 executable non-test command. The caller supplies the fully collected initial

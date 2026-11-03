@@ -107,6 +107,8 @@ retained_initialize_universe :: proc(checker: Retained_Checker, scope: Scope_ID,
 	}
 	entry_error := retained_universe_constant(data, "ODIN_NO_ENTRY_POINT", bool_type, exact_bool(options.no_entry_point))
 	if entry_error != .None {return entry_error}
+	rtti_error := retained_universe_constant(data, "ODIN_NO_RTTI", bool_type, exact_bool(options.no_rtti))
+	if rtti_error != .None {return rtti_error}
 	string_type, string_error := retained_untyped_basic(data.artifact, .String)
 	if string_error != .None {return string_error}
 	os_error := retained_universe_constant(data, "ODIN_OS_STRING", string_type, exact_string(description.operating_system))

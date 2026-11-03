@@ -8,6 +8,9 @@ its slices and strings read-only for the call, allocating and retaining none of
 them. Parse findings remain reportable before checking; requests requiring
 checker option evaluation fail as a distinct tool failure if that evaluation
 cannot be performed.
+The injected `no_rtti` option defaults to false. The existing production path
+rejects a true value as an unevaluated checker option; it has no command-line
+flag for it.
 
 `compose_package` takes injected filesystem and environment capabilities, the
 input directory, configured source suffix and build root, explicit target words,

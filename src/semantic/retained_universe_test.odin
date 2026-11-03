@@ -60,7 +60,7 @@ retained_universe_binds_types_values_and_builtins :: proc(t: ^testing.T) {
 		storage: [7]u8
 		copy(storage[:], description.operating_system)
 		description.operating_system = string(storage[:])
-		if !testing.expect_value(t, retained_initialize_universe(checker, universe, description, {no_entry_point = true}), Error.None) {return}
+		if !testing.expect_value(t, retained_initialize_universe(checker, universe, description, {no_entry_point = true, no_rtti = true}), Error.None) {return}
 		storage[0] = 'X'
 		for entry in ([3]struct{name, value: string}{
 			{"ODIN_OS_STRING", "windows"}, {"ODIN_ARCH_STRING", "amd64"}, {"ODIN_ENDIAN_STRING", "little"},
@@ -81,6 +81,11 @@ retained_universe_binds_types_values_and_builtins :: proc(t: ^testing.T) {
 		value := (^Retained_Checker_Data)(checker).values[int(operand.exact) - 1].value
 		testing.expect_value(t, value.kind, Exact_Kind.Bool)
 		testing.expect(t, value.boolean)
+		rtti_symbol, _ := lookup_name(artifact, universe, "ODIN_NO_RTTI")
+		rtti_operand, _ := retained_universe_operand(checker, rtti_symbol)
+		rtti := (^Retained_Checker_Data)(checker).values[int(rtti_operand.exact) - 1].value
+		testing.expect_value(t, rtti.kind, Exact_Kind.Bool)
+		testing.expect(t, rtti.boolean)
 	}
 	nil_symbol, nil_error := lookup_name(artifact, file, "nil")
 	testing.expect_value(t, nil_error, Error.None)
@@ -95,6 +100,11 @@ retained_universe_binds_types_values_and_builtins :: proc(t: ^testing.T) {
 	entry_exact := (^Retained_Checker_Data)(checker).values[int(entry_value.exact) - 1].value
 	testing.expect_value(t, entry_exact.kind, Exact_Kind.Bool)
 	testing.expect(t, !entry_exact.boolean)
+	rtti_symbol, _ := lookup_name(artifact, file, "ODIN_NO_RTTI")
+	rtti_value, _ := retained_universe_operand(checker, rtti_symbol)
+	rtti_exact := (^Retained_Checker_Data)(checker).values[int(rtti_value.exact) - 1].value
+	testing.expect_value(t, rtti_exact.kind, Exact_Kind.Bool)
+	testing.expect(t, !rtti_exact.boolean)
 
 	first, _ := lookup_name(artifact, file, "expand_values")
 	alias, _ := lookup_name(artifact, file, "expand_to_tuple")

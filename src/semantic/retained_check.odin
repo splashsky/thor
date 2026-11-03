@@ -21,6 +21,7 @@ Retained_Check_Input :: struct {
 	declaration_files: []Retained_Declaration_File,
 	retention_owner: Symbol_ID,
 	enclosing_procedure: Type_ID,
+	runtime_scope: Scope_ID,
 }
 
 Builtin_Uncovered :: struct {

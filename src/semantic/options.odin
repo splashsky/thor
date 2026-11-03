@@ -38,6 +38,7 @@ Check_Options :: struct {
 	strict_style: bool,
 	warnings_as_errors: bool,
 	no_entry_point: bool,
+	no_rtti: bool,
 	definitions: []Definition,
 	custom_attributes: []string,
 	custom_attributes_present: bool,

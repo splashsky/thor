@@ -26,6 +26,7 @@ checker_flags_never_authorize_an_unchecked_success :: proc(t: ^testing.T) {
 	definitions := [?]driver.Definition{{"FEATURE", "true"}}
 	options := [?]driver.Check_Options{
 		{no_entry_point = true},
+		{no_rtti = true},
 		{definitions = definitions[:]},
 		{custom_attributes_present = true},
 		{integer_division_by_zero = .Zero},
