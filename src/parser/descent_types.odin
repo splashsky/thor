@@ -337,7 +337,7 @@ descent_parameters :: proc(state: ^Descent, result_list: bool, subject := "param
 	level := state.expression_level
 	state.expression_level += 1
 	first, last := 0, 0
-	named_fields := false
+	named_fields, seen_ellipsis := false, false
 	for state.tokens[state.position].kind != .Close_Paren && state.tokens[state.position].kind != .EOF && !state.halted && !state.capacity_exceeded {
 		field_start := state.position
 		prefixes := descent_parameter_prefixes(state)
@@ -413,13 +413,36 @@ descent_parameters :: proc(state: ^Descent, result_list: bool, subject := "param
 			parts := [?]string{"Syntax Error: Specialization of typeid is not allowed without polymorphic names"}
 			descent_message(state, span, parts[:])
 		}
-		if state.tokens[state.position].kind == .Assign {
+		if names != 0 && state.tokens[state.position].kind == .Assign {
 			equals = descent_node(state, .Operator, state.position, state.position + 1)
 			state.expression_level = 0
 			descent_advance(state)
 			value = descent_expression(state, 1)
 			state.expression_level = level + 1
 			if !allow_default {descent_error(state, state.position, "Syntax Error: Default parameters are only allowed for procedures")}
+		}
+		if names != 0 && value != 0 && name_count > 1 && allow_default {
+			descent_error(state, state.position, "Syntax Error: Default parameters can only be applied to single values")
+		}
+		if type_node != 0 {
+			node := state.nodes[type_node - 1]
+			span := state.tokens[node.start].span
+			if node.end > node.start {span.end = state.tokens[node.end - 1].span.end}
+			if node.kind == .Variadic_Type {
+				if seen_ellipsis {
+					descent_message(state, span, []string{"Syntax Error: Extra variadic parameter after ellipsis"})
+				}
+				seen_ellipsis = true
+				if names != 0 && name_count != 1 {
+					descent_message(state, span, []string{"Syntax Error: Variadic parameters can only have one field name"})
+				}
+			} else if seen_ellipsis {
+				if names == 0 {
+					descent_message(state, span, []string{"Syntax Error: Extra parameter after ellipsis"})
+				} else if value == 0 {
+					descent_error(state, state.position, "Syntax Error: Extra parameter after ellipsis without a default value")
+				}
+			}
 		}
 		if is_import_string(state.tokens[state.position].kind) {
 			descent_error(state, state.position, "Syntax Error: Field tags are only allowed within structures")
