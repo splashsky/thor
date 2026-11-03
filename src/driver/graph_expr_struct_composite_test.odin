@@ -7,7 +7,13 @@ import "core:testing"
 // Reference: m3expr_struct_runtime.
 @(test)
 retained_struct_composite_from_parsed_source :: proc(t: ^testing.T) {
-	bundle := check_text("input.odin", "package p\nf :: proc(n: int, ok: bool) {\n _ = struct{a: int, b: bool}{n,ok}\n value: struct{a: int, b: bool} = {n,ok}\n _ = value\n}\n", context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
+	retained_struct_composite_source_case(t, "package p\nf :: proc(n: int, ok: bool) {\n _ = struct #all_or_none {a: int, b: bool}{n,ok}\n value: struct #all_or_none {a: int, b: bool} = {n,ok}\n _ = value\n}\n", true)
+	retained_struct_composite_source_case(t, "package p\nf :: proc(n: int, ok: bool) {\n _ = struct #simple {a: int, b: bool}{n,ok}\n value: struct #simple {a: int, b: bool} = {n,ok}\n _ = value\n}\n", false)
+}
+
+@(private="package")
+retained_struct_composite_source_case :: proc(t: ^testing.T, text: string, all_or_none: bool) {
+	bundle := check_text("input.odin", text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
 	defer check_free(&bundle)
 	if !testing.expect(t, bundle.front_parsed != nil) {return}
 	nodes := (^Parsed_Unit_Data)(bundle.front_parsed).file_nodes
@@ -53,6 +59,10 @@ retained_struct_composite_from_parsed_source :: proc(t: ^testing.T) {
 	typed, type_error := semantic.check_retained_expression(input, &report)
 	if !testing.expect_value(t, type_error, semantic.Error.None) {return}
 	record := typed.type
+	info, info_error := semantic.type_info(artifact, record)
+	if !testing.expect_value(t, info_error, semantic.Error.None) {return}
+	testing.expect_value(t, info.retained_struct_all_or_none, all_or_none)
+	testing.expect_value(t, info.retained_struct_simple, !all_or_none)
 	input.node, input.expected_type, input.retention_owner = composite, record, owner
 	value, error := semantic.check_retained_expression(input, &report)
 	if !testing.expect_value(t, error, semantic.Error.None) {return}

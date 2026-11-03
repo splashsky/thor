@@ -8,8 +8,11 @@ import "core:testing"
 // Reference: m3expr_struct_runtime and composite_paren_positional_clean.
 @(test)
 retained_struct_composites_check_all_positional_fields :: proc(t: ^testing.T) {
-	for example in ([?]struct {raw_union, has_default, private, missing, constant, mismatch, policy, covered: bool}{
+	for example in ([?]struct {raw_union, has_default, private, missing, constant, mismatch, policy, all_or_none, simple, covered: bool}{
 		{covered = true},
+		{all_or_none = true, covered = true},
+		{simple = true, covered = true},
+		{all_or_none = true, missing = true},
 		{raw_union = true},
 		{has_default = true},
 		{private = true},
@@ -64,7 +67,8 @@ retained_struct_composites_check_all_positional_fields :: proc(t: ^testing.T) {
 		if example.has_default {
 			if !testing.expect_value(t, artifact_param_default(artifact, first, 0, ""), Error.None) {return}
 		}
-		record, record_error := retained_struct_type(artifact, members, raw_union = example.raw_union)
+		record, record_error := retained_struct_type(artifact, members, raw_union = example.raw_union,
+			all_or_none = example.all_or_none, simple = example.simple)
 		if !testing.expect_value(t, record_error, Error.None) {return}
 		if example.policy {
 			diagnostics: aggregate_case
