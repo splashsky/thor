@@ -1,6 +1,14 @@
 {
   "cases": [
     {
+      "id": "m3stmt_local_read",
+      "category": "checker_statements",
+      "path": "cases/m3stmt_local_read",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3stmt_defer_declaration",
       "category": "checker_statements",
       "path": "cases/m3stmt_defer_declaration",

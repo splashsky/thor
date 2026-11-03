@@ -76,6 +76,12 @@ retained_local_variable_checks_initializer_and_binds_name :: proc(t: ^testing.T)
 				basic, basic_error := retained_basic_info(artifact, info.type)
 				testing.expect_value(t, basic_error, Error.None)
 				testing.expect_value(t, basic.typed, target.Basic_Kind.Int)
+				operand, operand_error := retained_lexical_operand(checker, scope, symbol)
+				if testing.expect_value(t, operand_error, Error.None) {
+					testing.expect_value(t, operand.mode, Addressing_Mode.Variable)
+					testing.expect_value(t, operand.type, info.type)
+					testing.expect_value(t, operand.symbol, symbol)
+				}
 			}
 			testing.expect_value(t, check_retained_statement(input, &report), Error.Uncovered_Construct)
 		}

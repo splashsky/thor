@@ -2839,9 +2839,12 @@ Redeclarations, using imports in the same scope, constants, multiple names or
 values, omitted initializers, and unsupported conversions report uncovered.
 An error can leave diagnostics, types, or exact values, but no new symbol is
 added until initializer checking succeeds. Procedure-level declaration
-precollection, usage checks and local variable operand lookup remain the
-caller's obligations. Block preflight rejects any constant before it inserts
-any same-block variable. No syntax or source pointer is retained in the symbol.
+precollection and usage checks remain the caller's obligations. After inserting
+a successfully initialized variable, statement checking registers its mutable
+lexical operand with the retained checker. A registration failure can leave
+the symbol inserted but unregistered. Block preflight rejects any constant
+before it inserts any same-block variable. No syntax or source pointer is
+retained in the symbol.
 
 For simple assignment to `_`, the statement checker evaluates the right-hand
 side and applies the assignment checker without evaluating `_` as a value.

@@ -130,6 +130,7 @@ retained_stmt_declaration :: proc(input: Retained_Check_Input, report: ^Uncovere
 	if basic_error == .Invalid_Kind {return retained_uncovered_node(nested, report)}
 	if basic_error != .None {return basic_error}
 	if basic.typed == .Invalid || basic.untyped != .Invalid {return retained_uncovered_node(nested, report)}
-	_, symbol_error := artifact_symbol(data.artifact, name, input.scope, .Variable, type, false, name_node.span)
-	return symbol_error
+	symbol, symbol_error := artifact_symbol(data.artifact, name, input.scope, .Variable, type, false, name_node.span)
+	if symbol_error != .None {return symbol_error}
+	return retained_register_lexical_operand(input.checker, symbol, .Variable)
 }
