@@ -270,7 +270,9 @@ before an older consumer can interpret them.
 
 `Retained_Check_Input` supplies the checker, scope, tree and node, its matching
 snapshot, an explicit target description, literal readers, and scratch
-allocator. `expected_type` is an artifact-scoped contextual type hint; zero
+allocator. `options` borrows the caller's option strings and slices for the
+call; the checker must apply the selected options to applicable checks and
+must not retain their storage. `expected_type` is an artifact-scoped contextual type hint; zero
 means no hint. `diagnostics` optionally points to a caller-owned
 `Retained_Diagnostic_Sink`, whose message, label, note and text slices and
 counts the caller initializes and keeps live through use of the findings. A

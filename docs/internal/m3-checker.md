@@ -104,7 +104,9 @@ if it contains no borrowed storage.
 
 Expression, statement, builtin-call, and generic checking will consume the same
 scope, entity, type, and operand model, preserving their own checking and
-diagnostic timing. The development entry is non-default and must report an
+diagnostic timing. The retained input borrows `Check_Options` from the driver;
+its checks apply definitions, custom attributes, vet and style settings, entry
+policy, and the selected integer-division mode where relevant. The development entry is non-default and must report an
 uncovered construct as a tool failure, with a count and source location; it
 must never authorize successful compilation. Production retains the existing
 checker until the replacement and its consumers are verified together.

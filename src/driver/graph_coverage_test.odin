@@ -141,7 +141,7 @@ graph_declaration_coverage :: proc(t: ^testing.T) {
 				for node, i in nodes {
 					input := semantic.Retained_Check_Input{
 						checker = checker, tree = tree, scope = file_scope, node = syntax.Node_ID(i + 1),
-						snapshot = unit.snapshot, description = description,
+						snapshot = unit.snapshot, description = description, options = graph.options,
 						number_reader = {user_data = unit, decode = graph_decode_number_literal},
 						text_reader = reader, scratch = context.allocator,
 					}

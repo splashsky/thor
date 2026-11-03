@@ -12,6 +12,7 @@ Retained_Check_Input :: struct {
 	node: syntax.Node_ID,
 	snapshot: source.Snapshot,
 	description: target.Description,
+	options: Check_Options,
 	expected_type: Type_ID,
 	diagnostics: ^Retained_Diagnostic_Sink,
 	number_reader: Number_Literal_Reader,
