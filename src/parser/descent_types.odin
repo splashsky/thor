@@ -40,7 +40,7 @@ descent_type :: proc(state: ^Descent) -> int {
 }
 
 @(private="package", require_results)
-descent_cast :: proc(state: ^Descent) -> int {
+descent_cast :: proc(state: ^Descent, lhs := false) -> int {
 	start := state.position
 	operator := descent_node(state, .Operator, start, start + 1)
 	descent_advance(state)
@@ -51,7 +51,7 @@ descent_cast :: proc(state: ^Descent) -> int {
 	descent_expect(state, .Close_Paren, ")")
 	type_children := [?]int{type_node}
 	argument := descent_node(state, .Type_Argument, type_start, state.position, type_children[:])
-	value := descent_expression(state, 8)
+	value := descent_expression(state, 8, lhs)
 	children := [?]int{operator, argument, value}
 	return descent_node(state, .Cast_Expression, start, state.position, children[:])
 }

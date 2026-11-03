@@ -99,6 +99,11 @@ descent_conditional :: proc(state: ^Descent, file_scope, in_procedure: bool) -> 
 			statement := descent_simple_statement(state, false)
 			if state.tokens[state.position].kind == .Semicolon &&
 			   (!state.tokens[state.position].synthetic || state.tokens[state.position + 1].kind != .Open_Brace) {
+				if state.tokens[state.position].synthetic {
+					previous := state.tokens[state.previous].span
+					parts := [?]string{"Syntax Error: Expected ';', got newline"}
+					descent_message(state, {previous.file, previous.end, previous.end}, parts[:])
+				}
 				initializer = statement
 				separator = descent_node(state, .Operator, state.position, state.position + 1)
 				descent_advance(state)
@@ -178,6 +183,11 @@ descent_for :: proc(state: ^Descent, file_scope, in_procedure: bool) -> int {
 			first = 0
 		} else if state.tokens[state.position].kind == .Semicolon &&
 		          (!state.tokens[state.position].synthetic || state.tokens[state.position + 1].kind != .Open_Brace) {
+			if state.tokens[state.position].synthetic {
+				previous := state.tokens[state.previous].span
+				parts := [?]string{"Syntax Error: Expected ';', got newline"}
+				descent_message(state, {previous.file, previous.end, previous.end}, parts[:])
+			}
 			first_separator = descent_node(state, .Operator, state.position, state.position + 1)
 			descent_advance(state)
 			if state.tokens[state.position].kind != .Semicolon && state.tokens[state.position].kind != .Open_Brace && state.tokens[state.position].kind != .Kw_Do {
@@ -262,6 +272,11 @@ descent_switch :: proc(state: ^Descent, file_scope, in_procedure: bool) -> int {
 			selector = 0
 		} else if state.tokens[state.position].kind == .Semicolon &&
 		          (!state.tokens[state.position].synthetic || state.tokens[state.position + 1].kind != .Open_Brace) {
+			if state.tokens[state.position].synthetic {
+				previous := state.tokens[state.previous].span
+				parts := [?]string{"Syntax Error: Expected ';', got newline"}
+				descent_message(state, {previous.file, previous.end, previous.end}, parts[:])
+			}
 			initializer = selector
 			separator = descent_node(state, .Operator, state.position, state.position + 1)
 			descent_advance(state)

@@ -40,13 +40,13 @@ descent_starts_expression :: proc "contextless" (kind: lexer.Kind) -> bool {
 }
 
 @(private="package", require_results)
-descent_expression_list :: proc(state: ^Descent, required := false, allow_trailing := false) -> (int, int) {
+descent_expression_list :: proc(state: ^Descent, required := false, allow_trailing := false, lhs := false) -> (int, int) {
 	start := state.position
 	first, last, count := 0, 0, 0
 	need := required
 	for (need || descent_starts_expression(state.tokens[state.position].kind)) && !state.halted && !state.capacity_exceeded {
 		item_start := state.position
-		node := descent_expression(state, 1)
+		node := descent_expression(state, 1, lhs)
 		if node == 0 {node = descent_node(state, .Invalid, item_start, state.position)}
 		descent_append(state, &first, &last, node)
 		count += 1
@@ -102,7 +102,7 @@ descent_assignment :: proc "contextless" (kind: lexer.Kind) -> bool {
 @(private="package", require_results)
 descent_simple_statement :: proc(state: ^Descent, file_scope: bool) -> int {
 	start := state.position
-	left, left_count := descent_expression_list(state, true)
+	left, left_count := descent_expression_list(state, true, lhs = true)
 	if left == 0 {return 0}
 	kind := state.tokens[state.position].kind
 	if kind == .Colon {
@@ -173,6 +173,9 @@ descent_simple_statement :: proc(state: ^Descent, file_scope: bool) -> int {
 		right, _ := descent_expression_list(state, true)
 		children := [?]int{left, operator, right}
 		return descent_node(state, .Assignment_Statement, start, state.position, children[:])
+	}
+	if left_count > 1 && !(state.stop_in && kind == .Kw_In && state.expression_level < 0) {
+		descent_error(state, state.position, "Syntax Error: Expected 1 expression")
 	}
 	children := [?]int{left}
 	return descent_node(state, .Expression_Statement, start, state.position, children[:])

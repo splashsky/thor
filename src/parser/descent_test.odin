@@ -920,3 +920,30 @@ descent_checks_type_tags_and_field_tags :: proc(t: ^testing.T) {
 		source.destroy_snapshot(&fixture.snapshot)
 	}
 }
+
+@(test)
+descent_checks_statement_operands_and_separators :: proc(t: ^testing.T) {
+	Example :: struct {text, message: string}
+	for example in ([?]Example{
+		{"package p\nf :: proc() { a, b }\n", "Syntax Error: Expected 1 expression"},
+		{"package p\nf :: proc() { if x := 1\nx > 0 {} }\n", "Syntax Error: Expected ';', got newline"},
+		{"package p\nf :: proc() { a { } }\n", "Syntax Error: Expected ';', got {"},
+		{"package p\nf :: proc() { f(..a, ..b) }\n", "Syntax Error: Positional arguments are not allowed after '..'"},
+		{"package p\nf :: proc() { for a, b in values {} ; f(T{1}) }\n", ""},
+	}) {
+		fixture: Outline_Fixture
+		if make_outline(t, example.text, &fixture) {
+			messages: [8]diagnostic.Message
+			message_text: [2048]u8
+			nodes: [128]Descent_Node
+			state := Descent{snapshot = fixture.snapshot, tokens = fixture.tokens[:fixture.input.token_count], messages = messages[:], text = message_text[:], nodes = nodes[:]}
+			_ = descent_file(&state)
+			found := state.message_count == 0 && example.message == ""
+			for message in messages[:state.message_count] {
+				if message.message == example.message {found = true}
+			}
+			testing.expectf(t, found, "missing %q for %q", example.message, example.text)
+		}
+		source.destroy_snapshot(&fixture.snapshot)
+	}
+}
