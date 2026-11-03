@@ -75,8 +75,15 @@ retained_expr_call_policy :: proc(input: Retained_Check_Input, report: ^Uncovere
 			message = "Inlining operators are not allowed on built-in procedures",
 		}); diagnostic_error != .None {return {}, diagnostic_error}
 	}
+	builtin_start := input.diagnostics^
 	result, result_error := retained_check_builtin_after_callee(call_input, operand.builtin, report)
 	if result_error != .None {return {}, result_error}
+	for message in input.diagnostics.messages[builtin_start.message_count:input.diagnostics.message_count] {
+		if message.primary.file == call_node.span.file && message.primary.start == call_node.span.start {
+			input.diagnostics^ = builtin_start
+			return retained_expr_uncovered(input, report)
+		}
+	}
 	result.provenance = {input.node, node.span}
 	return result, .None
 }

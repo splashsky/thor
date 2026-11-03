@@ -638,6 +638,15 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3expr_inline_builtin_overlap",
+      "category": "expression_rejection",
+      "path": "cases/m3expr_inline_builtin_overlap",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Inlining operators are not allowed on built-in procedures"
+    },
+    {
       "id": "m3expr_implicit_basic_types",
       "category": "expression_rejection",
       "path": "cases/m3expr_implicit_basic_types",

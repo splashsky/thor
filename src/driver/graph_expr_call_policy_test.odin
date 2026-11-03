@@ -9,7 +9,7 @@ import "core:testing"
 // Reference: m3expr_inline_builtin.
 @(test)
 retained_builtin_inlining_policy_diagnostics_from_parsed_source :: proc(t: ^testing.T) {
-	bundle := check_text("input.odin", "package p\nf :: proc(x: [1]int) {\n _ = #force_inline len(x)\n _ = #force_no_inline len(x)\n _ = #force_inline expand_to_tuple(x)\n _ = #must_tail len(x)\n}\n", context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
+	bundle := check_text("input.odin", "package p\nf :: proc(x: [1]int) {\n _ = #force_inline len(x)\n _ = #force_no_inline len(x)\n _ = #force_inline expand_to_tuple(x)\n _ = #force_inline len(3)\n _ = #must_tail len(x)\n}\n", context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
 	defer check_free(&bundle)
 	if !testing.expect(t, bundle.front_parsed != nil) {return}
 	nodes := (^Parsed_Unit_Data)(bundle.front_parsed).file_nodes
@@ -43,6 +43,7 @@ retained_builtin_inlining_policy_diagnostics_from_parsed_source :: proc(t: ^test
 	input := semantic.Retained_Check_Input{
 		checker = checker, tree = tree, scope = scope, snapshot = bundle.snapshot,
 		description = description, scratch = context.allocator, diagnostics = &sink,
+		number_reader = {user_data = &bundle, decode = graph_decode_number_literal},
 	}
 	found := 0
 	for node, i in nodes {
@@ -53,6 +54,14 @@ retained_builtin_inlining_policy_diagnostics_from_parsed_source :: proc(t: ^test
 		builtins: [4]semantic.Builtin_Uncovered
 		report := semantic.Uncovered_Report{builtins = builtins[:]}
 		result, error := semantic.check_retained_expression(input, &report)
+		if spelling == "#force_inline len(3)" {
+			testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
+			if testing.expect_value(t, sink.message_count, 1) {
+				testing.expect_value(t, messages[0].message, "Inlining operators are not allowed on built-in procedures")
+			}
+			found += 1
+			continue
+		}
 		if spelling == "#must_tail len(x)" {
 			testing.expect_value(t, error, semantic.Error.Uncovered_Construct)
 			testing.expect_value(t, sink.message_count, 0)
@@ -85,5 +94,5 @@ retained_builtin_inlining_policy_diagnostics_from_parsed_source :: proc(t: ^test
 		input.diagnostics = &sink
 		found += 1
 	}
-	testing.expect_value(t, found, 4)
+	testing.expect_value(t, found, 5)
 }

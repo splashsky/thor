@@ -1047,9 +1047,12 @@ an identifier-resolved builtin call records the reference's inlining error
 before checking the builtin arguments, unless a builtin-alias finding at the
 same position takes precedence.
 Mixed named and positional arguments, other call forms, procedure inlining
-and tailing policies remain uncovered. A missing sink fails closed; recording
-and builtin errors propagate. The handler borrows input and source for the
-call and changes only the returned operand's provenance to the wrapper.
+and tailing policies remain uncovered. A builtin diagnostic at the same
+position as the policy error discards findings from builtin argument checking
+and fails closed rather than returning a duplicate finding. A missing sink
+fails closed; recording and builtin errors propagate. The handler borrows
+input and source for the call and changes only the returned operand's
+provenance to the wrapper.
 Unhandled dispatch returns `Uncovered_Construct`, not a source diagnostic or
 successful checking. `retained_is_expression` and `retained_is_statement`
 classify the kinds dispatched by their respective entries.
