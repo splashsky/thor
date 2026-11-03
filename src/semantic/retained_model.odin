@@ -48,6 +48,37 @@ Addressing_Mode :: enum {
 
 Builtin_ID :: distinct u32
 
+Builtin_Kind :: enum u32 {
+	Invalid,
+	Len,
+	Cap,
+	Size_Of,
+	Align_Of,
+	Offset_Of,
+	Offset_Of_By_String,
+	Type_Of,
+	Type_Info_Of,
+	Typeid_Of,
+	Swizzle,
+	Complex,
+	Quaternion,
+	Real,
+	Imag,
+	Jmag,
+	Kmag,
+	Conj,
+	Expand_Values,
+	Compress_Values,
+	Min,
+	Max,
+	Abs,
+	Clamp,
+	SOA_Zip,
+	SOA_Unzip,
+	Unreachable,
+	Raw_Data,
+}
+
 Retained_Operand :: struct {
 	mode: Addressing_Mode,
 	type: Type_ID,

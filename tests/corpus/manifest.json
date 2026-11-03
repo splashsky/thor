@@ -56,6 +56,14 @@
       "flags": ["-thread-count:1"]
     },
     {
+      "id": "m3decl_universe",
+      "category": "type_acceptance",
+      "path": "cases/m3decl_universe",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3_map_transmute_size",
       "category": "type_acceptance",
       "path": "cases/m3_map_transmute_size",

@@ -26,6 +26,8 @@ Retained_Checker_Data :: struct {
 	allocator: mem.Allocator,
 	values: [dynamic]Retained_Exact,
 	imports: [dynamic]Retained_Import,
+	universe_scope: Scope_ID,
+	universe: [dynamic]Retained_Universe_Binding,
 }
 
 @(require_results)
@@ -52,6 +54,15 @@ create_retained_checker :: proc(artifact: Artifact, allocator: mem.Allocator) ->
 		free(data, allocator)
 		return nil, .Allocation_Failed
 	}
+	universe, universe_error := make([dynamic]Retained_Universe_Binding, 0, 0, allocator)
+	data.universe = universe
+	if universe_error != nil {
+		delete(data.values)
+		delete(data.imports)
+		delete(data.universe)
+		free(data, allocator)
+		return nil, .Allocation_Failed
+	}
 	return Retained_Checker(data), .None
 }
 
@@ -63,6 +74,7 @@ destroy_retained_checker :: proc(checker: ^Retained_Checker) {
 	}
 	delete(data.values)
 	delete(data.imports)
+	delete(data.universe)
 	free(data, data.allocator)
 	checker^ = nil
 }

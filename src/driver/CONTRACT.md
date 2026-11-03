@@ -75,7 +75,8 @@ checker. Written aliases supply the name span; otherwise the import path supplie
 it. This composition borrows the graph and scope arrays for the call and does not
 perform selector, unused-import, or compilation checks.
 The development coverage probe composes these inputs with a validated target,
-source and literal readers. Its syntactic dispatch inventory includes inactive
+source and literal readers and installs universe bindings before creating
+package scopes. Its syntactic dispatch inventory includes inactive
 branches and is not a semantic-checking result. An uncovered dispatch remains a
 tool failure even when the probe continues to count additional events.
 

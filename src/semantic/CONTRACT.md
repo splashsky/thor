@@ -256,6 +256,23 @@ Its node ID is scoped to the originating tree and its span has that tree's
 source file identity. The caller retains the artifact, checker, tree, and
 source as needed to interpret the handles; the value owns no storage.
 
+`retained_initialize_universe` installs basic type entities, the untyped
+boolean constants and nil, and the unqualified builtin procedure entities into
+one empty universe scope of a writable checker artifact. Basic aliases such as
+`byte` retain the referenced type identity. `Builtin_Kind` supplies stable,
+nonzero IDs for these procedures; `expand_to_tuple` and `expand_values` share
+an ID. It borrows the checker and scope, and their owner must outlive all
+returned handles. Names, types, exact boolean values and bindings are owned by
+the artifact or checker. A second initialization, a populated universe or a
+non-universe scope is rejected. Allocation failure may leave a recorded prefix;
+the caller must discard the checker and artifact rather than retry. No I/O is
+performed; cancellation is between calls, and results are deterministic.
+Package-private `retained_universe_operand` accepts the result of ordinary
+scope lookup and returns the resolved type, value mode, exact ID, or builtin ID
+for an installed universe symbol. Non-universe symbols return `Unresolved`;
+invalid handles fail. It allocates and retains nothing and does not attach
+source provenance. Scope lookup, not the entity spelling, decides shadowing.
+
 Package-private retained basic constructors add typed `target.Basic_Kind` or
 untyped-kind identities to a writable artifact, returning artifact-scoped
 `Type_ID`s. `byte` and `u8` share an identity; other typed kinds and untyped

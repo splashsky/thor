@@ -174,3 +174,14 @@ boolean widths, endian variants and each untyped kind remain distinct. Typed
 layout uses the supplied target's basic table. Untyped kinds have no extent.
 Legacy publication rejects retained basics, so they cannot reach an older
 lowering consumer before the checker handoff changes.
+
+## Declaration checkpoint
+
+`retained_initialize_universe` installs basic type names, `true`, `false`,
+`nil`, and unqualified builtin procedure entities. Identifier checking can
+call `retained_universe_operand` after `lookup_name`, assigning provenance at
+the use site. `Builtin_Kind` maps these procedure entities to stable IDs;
+`expand_values` and `expand_to_tuple` identify the same builtin.
+Target/build metadata constants and intrinsic-package entities require their
+own explicit inputs and bindings. The current coverage inventory is syntactic,
+so initialization alone does not reduce its uncovered counts.
