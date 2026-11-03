@@ -7,6 +7,9 @@ import "../platform"
 import "../source"
 
 @(private="package")
+MAX_FINDINGS :: 2048
+
+@(private="package")
 Graph_Package_Status :: enum {Queued, Loaded, Empty, No_Sources, No_Target_Sources}
 
 @(private="package")

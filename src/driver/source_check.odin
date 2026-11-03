@@ -10,9 +10,6 @@ import "../source"
 import "../syntax"
 
 @(private="package")
-MAX_FINDINGS :: 2048
-
-@(private="package")
 Check_Bundle :: struct {
 	snapshot:      source.Snapshot,
 	messages:      []diagnostic.Message,
@@ -92,17 +89,17 @@ check_text :: proc(name, text: string, allocator: mem.Allocator, config: Build_C
 		return bundle
 	}
 	bundle.snapshot = snapshot
-	messages := make([]diagnostic.Message, MAX_FINDINGS, allocator)
+	measured, measure_error := lexer.measure(snapshot)
+	if measure_error != .None || measured.token_count >= max(int) / 2 {
+		bundle.tool_failure = "lex"
+		return bundle
+	}
+	messages := make([]diagnostic.Message, max(2048, measured.diagnostic_count), allocator)
 	if messages == nil {
 		bundle.tool_failure = "allocate"
 		return bundle
 	}
 	bundle.messages = messages
-	measured, measure_error := lexer.measure(snapshot)
-	if measure_error != .None || measured.token_count >= max(int) {
-		bundle.tool_failure = "lex"
-		return bundle
-	}
 	token_cap := measured.token_count + 1
 	literal_cap := len(text) + 1
 	if literal_cap < 8192 {literal_cap = 8192}
@@ -151,6 +148,14 @@ check_text :: proc(name, text: string, allocator: mem.Allocator, config: Build_C
 		bundle.tool_failure = "lex"
 		return bundle
 	}
+	input_measured, input_measure_error := parser.measure_input(snapshot, raw[:lexical.token_count])
+	if input_measure_error != .None || input_measured.diagnostic_count > max(int) - base ||
+	   !grow_buffer(&messages, base + input_measured.diagnostic_count, allocator) {
+		bundle.messages = messages
+		bundle.tool_failure = "normalize"
+		return bundle
+	}
+	bundle.messages = messages
 	normalized, normalize_error := parser.normalize_input(snapshot, raw[:lexical.token_count], input, messages[base:])
 	if normalize_error != .None {
 		bundle.tool_failure = "normalize"
@@ -164,11 +169,43 @@ check_text :: proc(name, text: string, allocator: mem.Allocator, config: Build_C
 	workspace: parser.Expression_Workspace
 	defer if !transferred {parser.destroy_expression_workspace(&workspace)}
 	outline_start := base
-	bundle.parse_text = make([]u8, max(len(text)*8, 262144), allocator)
+	bundle.parse_text = make([]u8, max(len(text), 4096), allocator)
 	if bundle.parse_text == nil {bundle.tool_failure = "allocate"; return bundle}
-	outlined, file_error := parser.parse_file(snapshot, raw[:lexical.token_count], input[:normalized.token_count], nodes, messages[base:], bundle.parse_text, decode_parser_text, allocator)
+	outlined: parser.File_Result
+	file_error: parser.Expression_Error
+	for {
+		outlined, file_error = parser.parse_file(snapshot, raw[:lexical.token_count], input[:normalized.token_count], nodes, messages[base:], bundle.parse_text, decode_parser_text, allocator)
+		if file_error != .Insufficient_Buffers {break}
+		if len(nodes) > max(int) / 2 || len(messages) > max(int) / 2 || len(bundle.parse_text) > max(int) / 2 ||
+		   !grow_buffer(&nodes, len(nodes) * 2, allocator) ||
+		   !grow_buffer(&messages, len(messages) * 2, allocator) ||
+		   !grow_buffer(&bundle.parse_text, len(bundle.parse_text) * 2, allocator) {
+			bundle.messages = messages
+			bundle.tool_failure = "allocate"
+			return bundle
+		}
+		bundle.messages = messages
+	}
 	if file_error != .None {bundle.tool_failure = "parse"; return bundle}
 	discharge_base := base + outlined.diagnostic_count
+	extra := 16
+	for node in nodes[:outlined.node_count] {
+		#partial switch node.kind {
+		case .Import_Declaration, .Literal_Expression:
+			if extra > max(int) - 2 {bundle.tool_failure = "allocate"; return bundle}
+			extra += 2
+		case .File_Tag:
+			size := int(node.span.end - node.span.start)
+			if size > max(int) - extra {bundle.tool_failure = "allocate"; return bundle}
+			extra += size
+		}
+	}
+	if extra > max(int) - discharge_base || !grow_buffer(&messages, discharge_base + extra, allocator) {
+		bundle.messages = messages
+		bundle.tool_failure = "allocate"
+		return bundle
+	}
+	bundle.messages = messages
 	for i in outline_start + 1..<discharge_base {
 		for j := i; j > outline_start; j -= 1 {
 			left, right := messages[j - 1], messages[j]

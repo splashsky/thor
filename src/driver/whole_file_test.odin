@@ -6,6 +6,20 @@ import "core:mem"
 import "core:testing"
 
 @(test)
+whole_file_reports_many_findings_without_buffer_failure :: proc(t: ^testing.T) {
+	header := "package main\n"
+	line := "bad :: )\n"
+	text := make([]u8, len(header) + 2200 * len(line), context.allocator)
+	defer delete(text, context.allocator)
+	copy(text, header)
+	for i in 0..<2200 {copy(text[len(header) + i * len(line):], line)}
+	bundle := check_text("pkg/main.odin", string(text), context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true)
+	defer check_free(&bundle)
+	testing.expect_value(t, bundle.tool_failure, "")
+	testing.expect(t, bundle.has_errors && bundle.finding_count > 0)
+}
+
+@(test)
 whole_file_validation_without_retaining_a_unit :: proc(t: ^testing.T) {
 	text := "package main\nvalue :: 2\nmain :: proc() { _ = value }\n"
 	bundle := check_text("pkg/main.odin", text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, keep_parsed = true)

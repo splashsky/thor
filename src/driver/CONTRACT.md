@@ -64,7 +64,9 @@ snapshot, whether errors arose before semantic checking, completion and failure
 state; `destroy_source_result` releases the
 opaque owner and zeros the value. The input text is borrowed only for the call;
 source bytes and names are copied into the owned snapshot. Allocation failures
-are tool failures, cancellation is between calls, and results are deterministic
+and representational-size failures are tool failures. Lexical, normalization,
+and whole-file parse output storage grows with the input and findings rather than
+imposing a fixed finding limit. Cancellation is between calls, and results are deterministic
 for identical inputs. File parse findings use the same ownership and ordering
 policy as package composition.
 
