@@ -792,7 +792,7 @@ descent_checks_when_declarations_and_attribute_attachments :: proc(t: ^testing.T
 	Example :: struct {text, message, span: string}
 	for example in ([?]Example{
 		{"package p\nwhen true { x }\n", "Syntax Error: Only declarations are allowed at file scope, got expression statement", "x"},
-		{"package p\n@cold when true {}\n", "Syntax Error: Expected a value or foreign declaration after an attribute, got when statement", ""},
+		{"package p\n@cold when true {}\n", "Syntax Error: Expected a value or foreign declaration after an attribute, got when statement", "when true {}"},
 		{"package p\nf :: proc() { @(cold); }\n", "Syntax Error: Expected a value or foreign declaration after an attribute, got empty statement", ";"},
 	}) {
 		fixture: Outline_Fixture
