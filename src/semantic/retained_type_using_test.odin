@@ -118,6 +118,63 @@ retained_using_array_aliases_and_collisions :: proc(t: ^testing.T) {
 }
 
 @(test)
+retained_using_bit_field_selection_preserves_offsets :: proc(t: ^testing.T) {
+	artifact, artifact_error := create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, Error.None) {return}
+	defer destroy_artifact(&artifact)
+	description := target.windows_amd64()
+	u8_type, _ := retained_typed_basic(artifact, .U8)
+	u16_type, _ := retained_typed_basic(artifact, .U16)
+	fields := [?]Retained_Bit_Field{{"a", u8_type, 3, {}}, {"b", u8_type, 5, {}}}
+	bits, bit_error := retained_bit_field_type(artifact, u16_type, fields[:], description)
+	if !testing.expect_value(t, bit_error, Error.None) {return}
+	named, _ := artifact_distinct(artifact, bits)
+	direct, direct_error := retained_lookup_field(artifact, named, "b", description, context.allocator)
+	if !testing.expect_value(t, direct_error, Error.None) {return}
+	defer delete(direct.path, context.allocator)
+	testing.expect_value(t, direct.offset, u64(0))
+	testing.expect_value(t, direct.bit_offset, u64(3))
+	testing.expect_value(t, direct.bit_width, u8(5))
+	testing.expect(t, !direct.indirect)
+	testing.expect_value(t, len(direct.path), 1)
+
+	scope, _ := artifact_scope(artifact, 0, .Block)
+	_, _ = artifact_symbol(artifact, "h", scope, .Variable, u8_type, false, {})
+	carrier, _ := artifact_symbol(artifact, "bits", scope, .Variable, named, false, {})
+	testing.expect_value(t, retained_struct_add_using(artifact, scope, carrier, {}), Error.None)
+	testing.expect_value(t, retained_struct_using_names(artifact, scope, context.allocator), Error.None)
+	outer, _ := retained_struct_type(artifact, scope)
+	selected, selection_error := retained_lookup_field(artifact, outer, "b", description, context.allocator)
+	if !testing.expect_value(t, selection_error, Error.None) {return}
+	defer delete(selected.path, context.allocator)
+	testing.expect_value(t, selected.field, direct.field)
+	testing.expect_value(t, selected.offset, u64(2))
+	testing.expect_value(t, selected.bit_offset, u64(3))
+	testing.expect_value(t, selected.bit_width, u8(5))
+	testing.expect(t, !selected.indirect)
+	if testing.expect_value(t, len(selected.path), 2) {
+		testing.expect_value(t, selected.path[0].symbol, carrier)
+		testing.expect_value(t, selected.path[1].symbol, direct.field)
+	}
+
+	pointer, _ := artifact_pointer(artifact, named)
+	ptr_scope, _ := artifact_scope(artifact, 0, .Block)
+	ptr_carrier, _ := artifact_symbol(artifact, "bits", ptr_scope, .Variable, pointer, false, {})
+	testing.expect_value(t, retained_struct_add_using(artifact, ptr_scope, ptr_carrier, {}), Error.None)
+	ptr_outer, _ := retained_struct_type(artifact, ptr_scope)
+	pointed, ptr_error := retained_lookup_field(artifact, ptr_outer, "b", description, context.allocator)
+	if !testing.expect_value(t, ptr_error, Error.None) {return}
+	defer delete(pointed.path, context.allocator)
+	testing.expect(t, pointed.indirect)
+	testing.expect_value(t, pointed.offset, u64(0))
+	testing.expect_value(t, pointed.bit_offset, u64(3))
+	testing.expect_value(t, pointed.bit_width, u8(5))
+
+	_, _ = artifact_symbol(artifact, "b", scope, .Variable, u8_type, false, {})
+	testing.expect_value(t, retained_struct_using_names(artifact, scope, context.allocator), Error.Invalid_Kind)
+}
+
+@(test)
 retained_using_fields_change_struct_identity :: proc(t: ^testing.T) {
 	artifact, artifact_error := create_artifact(context.allocator)
 	if !testing.expect_value(t, artifact_error, Error.None) {return}
@@ -184,9 +241,10 @@ retained_using_lookup_has_no_fixed_depth_limit :: proc(t: ^testing.T) {
 
 @(test)
 retained_type_resolves_named_using_fields :: proc(t: ^testing.T) {
-	for example in ([?]struct {spelling, text: string, array: bool}{
-		{"v", "struct {using v:T}", false}, {"_", "struct {using _:T}", false},
-		{"x", "struct {using x:T}", false}, {"v", "struct {using v:T}", true},
+	for example in ([?]struct {spelling, text: string, array, bits: bool}{
+		{"v", "struct {using v:T}", false, false}, {"_", "struct {using _:T}", false, false},
+		{"x", "struct {using x:T}", false, false}, {"v", "struct {using v:T}", true, false},
+		{"v", "struct {using v:T}", false, true},
 	}) {
 		spelling, text := example.spelling, example.text
 		snapshot, source_error := source.create_snapshot(1, "input.odin", text, context.allocator)
@@ -226,6 +284,10 @@ retained_type_resolves_named_using_fields :: proc(t: ^testing.T) {
 		x, _ := artifact_symbol(artifact, "x", inner_scope, .Variable, u32_type, false, {})
 		inner, _ := retained_struct_type(artifact, inner_scope)
 		if example.array {inner, _ = artifact_array(artifact, u32_type, 2)}
+		if example.bits {
+			fields := [?]Retained_Bit_Field{{"x", u32_type, 3, {}}}
+			inner, _ = retained_bit_field_type(artifact, u32_type, fields[:], target.windows_amd64())
+		}
 		_, _ = artifact_symbol(artifact, "T", file_scope, .Type_Name, inner, false, {})
 		checker, checker_error := create_retained_checker(artifact, context.allocator)
 		if !testing.expect_value(t, checker_error, Error.None) {return}
@@ -245,7 +307,10 @@ retained_type_resolves_named_using_fields :: proc(t: ^testing.T) {
 		selected, lookup_error := retained_lookup_field(artifact, resolved, "x", input.description, context.allocator)
 		if !testing.expect_value(t, lookup_error, Error.None) {return}
 		defer delete(selected.path, context.allocator)
-		if example.array {
+		if example.bits {
+			testing.expect_value(t, selected.bit_offset, u64(0))
+			testing.expect_value(t, selected.bit_width, u8(3))
+		} else if example.array {
 			field_type, type_error := symbol_type(artifact, selected.field)
 			testing.expect_value(t, type_error, Error.None)
 			testing.expect_value(t, field_type, u32_type)

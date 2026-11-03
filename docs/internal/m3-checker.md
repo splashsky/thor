@@ -111,8 +111,8 @@ names, widths and bit offsets; structural identity and extent follow those
 values. Construction binds the artifact to the supplied target layout and
 checks capacity, field widths and endian varieties. Retained syntax resolution
 checks field types and widths in order with earlier fields shadowing outer
-names. Bit-field selectors and `using` promotion remain uncovered until the
-field-selection seam represents both byte and bit offsets.
+names. Direct and `using`-promoted selections return the containing
+bit-field's byte offset separately from the member's bit offset and width.
 Matrices retain their element, dimensions and row/column-major identity.
 Dimension expressions are checked in order and the fixed matrix is constructed
 only when both are positive and their product is at most 64. Supported element

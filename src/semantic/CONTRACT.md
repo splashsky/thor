@@ -541,8 +541,8 @@ struct alignments, retained struct resolutions, and target-explicit extent and
 field-offset queries must use that same layout, or return `Invalid_Kind`. The constructor needs the fields'
 natural layout to be available, otherwise retained resolution reports the
 construct as uncovered. Forking the artifact preserves its bound layout.
-Named and unnamed `using` fields promote members of structs, pointers to
-structs, and fixed arrays of at most four elements. Array promotion supplies
+Named and unnamed `using` fields promote members of structs, bit fields,
+pointers to either, and fixed arrays of at most four elements. Array promotion supplies
 the corresponding `x`/`r`, `y`/`g`, `z`/`b` and `w`/`a` element names.
 Promotion collisions, incomplete types, other promotion targets, other
 aggregate tags, field tags, prefixes, and other unnamed fields remain
@@ -665,9 +665,14 @@ publication and legacy consumers reject this type.
 The retained type resolver accepts bit-field syntax with a supported backing,
 named field types and constant widths. Each earlier field shadows enclosing
 names while checking later fields. Unsupported type forms, tags, invalid
-widths, and bare bitwise-or width expressions remain uncovered. Field access
-and `using` promotion of bit fields are not yet represented by
-`retained_lookup_field`; callers must not treat a bit offset as a byte offset.
+widths, and bare bitwise-or width expressions remain uncovered.
+`retained_lookup_field` returns a positive `bit_width` for a bit-field member
+and its zero-based `bit_offset` relative to the backing. Its `offset` is the
+byte offset of the containing bit field, not the member. For other selections
+both bit values are zero. Through a pointer, `indirect` is true and `offset`
+is zero; the bit metadata still identifies the field within its backing.
+Callers must not use a bit-field selection's `offset` as the result of
+`offset_of`. The path is scratch-allocated and caller-owned as for other fields.
 
 The retained type resolver accepts anonymous enum syntax with an optional integer
 base and ordered fields, and enum-element bit sets with optional backing. It

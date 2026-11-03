@@ -16,6 +16,8 @@ Retained_Field_Selection :: struct {
 	path: []Retained_Field_Step,
 	offset: u64,
 	indirect: bool,
+	bit_offset: u64,
+	bit_width: u8,
 }
 
 @(private="package")
@@ -65,7 +67,7 @@ retained_struct_add_using :: proc(artifact: Artifact, scope: Scope_ID, symbol: S
 	info := data.types[int(base) - 1]
 	target_scope: Scope_ID
 	#partial switch info.kind {
-	case .Struct:
+	case .Struct, .Bit_Field:
 		target_scope = info.members
 	case .Array:
 		if info.count > 4 {return .Invalid_Kind}
@@ -158,7 +160,7 @@ retained_lookup_field :: proc(artifact: Artifact, type: Type_ID, name: string, d
 	root, indirect, base_error := retained_field_base(data, type)
 	if base_error != .None {return {}, base_error}
 	info := data.types[int(root) - 1]
-	if info.kind != .Struct {return {}, .Invalid_Kind}
+	if info.kind != .Struct && info.kind != .Bit_Field {return {}, .Invalid_Kind}
 	frames := make([dynamic]Retained_Field_Frame, 0, 0, scratch)
 	defer delete(frames)
 	if reserve(&frames, 1) != nil {return {}, .Allocation_Failed}
@@ -178,6 +180,8 @@ retained_lookup_field :: proc(artifact: Artifact, type: Type_ID, name: string, d
 		container := data.types[int(frame.type) - 1]
 		array_index := -1
 		field_offset_value: u64
+		bit_offset: u64
+		bit_width: u8
 		if member_name(data, symbol) == name {
 			if container.kind == .Array {
 				position, ok := retained_array_member_index(name)
@@ -189,6 +193,10 @@ retained_lookup_field :: proc(artifact: Artifact, type: Type_ID, name: string, d
 					if position != 0 && size > max(u64) / u64(position) {return {}, .Overflow}
 					field_offset_value = size * u64(position)
 				}
+			} else if container.kind == .Bit_Field {
+				bit_error: Error
+				bit_offset, bit_width, bit_error = retained_bit_field_member(artifact, frame.type, symbol_id)
+				if bit_error != .None {return {}, bit_error}
 			} else if !frame.indirect {
 				offset_error: Error
 				field_offset_value, offset_error = field_offset(artifact, frame.type, symbol_id, description)
@@ -200,14 +208,19 @@ retained_lookup_field :: proc(artifact: Artifact, type: Type_ID, name: string, d
 			if allocation_error != nil {return {}, .Allocation_Failed}
 			for i in 1..<len(frames) {path[i - 1] = {symbol = frames[i].carrier, array_index = -1}}
 			path[len(path) - 1] = {symbol = symbol_id, array_index = array_index}
-			return {field = symbol_id, path = path, offset = offset, indirect = frame.indirect}, .None
+			return {
+				field = symbol_id, path = path, offset = offset, indirect = frame.indirect,
+				bit_offset = bit_offset, bit_width = bit_width,
+			}, .None
 		}
 		target_scope := retained_field_using_target(data, frame.scope, symbol_id)
 		if target_scope == 0 {continue}
 		nested, pointer, nested_error := retained_field_base(data, symbol.type)
 		if nested_error != .None {return {}, nested_error}
 		nested_info := data.types[int(nested) - 1]
-		if nested_info.kind != .Struct && nested_info.kind != .Array {return {}, .Invalid_Kind}
+		if nested_info.kind != .Struct && nested_info.kind != .Array && nested_info.kind != .Bit_Field {
+			return {}, .Invalid_Kind
+		}
 		for active in frames {
 			if active.scope == target_scope {return {}, .Invalid_Kind}
 		}
