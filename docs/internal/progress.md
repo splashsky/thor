@@ -428,3 +428,11 @@ the same version and digest recorded above. Raw outputs, compiler digests,
 workload sources, and the reproducer are retained in
 `build/fe-hot/normalize-paired.json` and `build/fe-hot/paired.py`.
 These wall times remain sensitive to shared-host load.
+
+Candidate optimization level, measured at `c9c8d31e`: `tools/build.py` uses the
+build compiler's default optimization. A manual `-o:speed` build of the same
+source checked the `core:fmt` import probe in 0.60 s against 0.92 to 0.99 s for
+the default build (three runs each), and `examples/all` in 3.6 to 3.7 s against
+6.6 to 14.1 s (two runs each). The reference takes about 0.08 s on the probe.
+Changing the candidate build's optimization level is a toolchain decision; it
+needs a full corpus comparison of the optimized candidate before adoption.
