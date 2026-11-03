@@ -5,7 +5,11 @@
 The package-private `Exact_Value` stores scalar components separately, including
 invalid components inside complex and quaternion values. `exact_number` consumes
 a decoded `literal.Number`, a flag indicating a written decimal point, a caller
-output buffer, and a scratch allocator. `exact_imaginary` constructs an axis
+output buffer, and a scratch allocator. Decimal limits apply to the net
+exponent after subtracting the number of fractional digits. A valid literal
+can require an output buffer much larger than its spelling; retry `Too_Small`
+with a larger buffer rather than treating it as a source error.
+`exact_imaginary` constructs an axis
 from an already-decoded scalar, including an invalid scalar. `exact_compare`
 compares values without retaining them. `exact_bool`, `exact_string`, and
 `exact_rune` construct values from decoded inputs. Strings borrow decoded text;

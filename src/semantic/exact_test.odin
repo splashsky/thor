@@ -60,6 +60,30 @@ exact_decimal_exponent_limits :: proc(t: ^testing.T) {
 	testing.expect_value(t, value.components[1].kind, Exact_Kind.Invalid)
 }
 
+// Reference: m3exact_fraction_positive_limit and m3exact_fraction_positive_overflow.
+@(test)
+exact_decimal_positive_limit_uses_net_exponent :: proc(t: ^testing.T) {
+	scratch := context.allocator
+	buffer := make([]u8, 65550, scratch)
+	defer delete(buffer, scratch)
+	for item in ([?]struct {digits: []u8, fraction: u64, exponent: []u8}{
+		{[]u8{1, 0}, 1, []u8{6, 5, 5, 3, 7}},
+		{[]u8{1, 0, 0}, 2, []u8{6, 5, 5, 3, 8}},
+	}) {
+		number := literal.Number{kind = .Decimal, base = 10, digits = item.digits, fraction_digits = item.fraction, exponent_digits = item.exponent}
+		_, short_error := exact_number(number, true, buffer[:128], scratch)
+		testing.expect_value(t, short_error, Error.Too_Small)
+		value, error := exact_number(number, true, buffer, scratch)
+		testing.expect_value(t, error, Error.None)
+		testing.expect_value(t, value.kind, Exact_Kind.Rational)
+		testing.expect_value(t, len(value.components[0].text), 65538 + int(item.fraction) - 1)
+		testing.expect_value(t, value.components[0].text[0], u8('1'))
+	}
+	invalid := literal.Number{kind = .Decimal, base = 10, digits = []u8{1, 0}, fraction_digits = 1, exponent_digits = []u8{6, 5, 5, 3, 8}}
+	_, error := exact_number(invalid, true, buffer, scratch)
+	testing.expect_value(t, error, Error.Invalid_Value)
+}
+
 // Reference: m3exact_bit_patterns.
 @(test)
 exact_bit_pattern_float_widths :: proc(t: ^testing.T) {

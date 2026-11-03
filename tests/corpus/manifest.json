@@ -1354,6 +1354,23 @@
       "diagnostic_contains": "Syntax Error: Invalid integer literal"
     },
     {
+      "id": "m3exact_fraction_positive_limit",
+      "category": "constant_evaluation",
+      "path": "cases/m3exact_fraction_positive_limit",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1"]
+    },
+    {
+      "id": "m3exact_fraction_positive_overflow",
+      "category": "constant_rejection",
+      "path": "cases/m3exact_fraction_positive_overflow",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1"],
+      "diagnostic_contains": "Syntax Error: Invalid float literal"
+    },
+    {
       "id": "m3exact_fraction_exponent_limit",
       "category": "constant_rejection",
       "path": "cases/m3exact_fraction_exponent_limit",
