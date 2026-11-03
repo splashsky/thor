@@ -65,6 +65,7 @@ Type_Info :: struct {
 	// Pooled `$` name for Poly variables; zero for every other kind.
 	poly_off: u32,
 	poly_len: u32,
+	basic: Retained_Basic,
 }
 
 Constant :: struct {

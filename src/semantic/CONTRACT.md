@@ -256,6 +256,18 @@ Its node ID is scoped to the originating tree and its span has that tree's
 source file identity. The caller retains the artifact, checker, tree, and
 source as needed to interpret the handles; the value owns no storage.
 
+Package-private retained basic constructors add typed `target.Basic_Kind` or
+untyped-kind identities to a writable artifact, returning artifact-scoped
+`Type_ID`s. `byte` and `u8` share an identity; other typed kinds and untyped
+kinds remain distinct. Identity also recognizes equivalent legacy basic types.
+`retained_basic_info` follows transparent aliases, returns a copy and rejects
+non-basic and distinct types. Typed basic extents use the supplied target's
+size and alignment in bytes; untyped basics have no extent. Constructors may
+allocate from the artifact's allocator; allocation failure preserves its
+recorded prefix. These calls borrow their inputs, are deterministic, and
+permit cancellation between calls. Publication rejects retained basic types
+before an older consumer can interpret them.
+
 `Retained_Check_Input` supplies the checker, scope, tree and node, its matching
 snapshot, an explicit target description, literal readers, and scratch
 allocator. `expected_type` is an artifact-scoped contextual type hint; zero

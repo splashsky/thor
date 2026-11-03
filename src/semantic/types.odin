@@ -396,9 +396,15 @@ shape_equal :: proc "contextless" (data: ^Artifact_Data, a, b: Type_ID) -> bool 
 		return true
 	}
 	if a_info.kind != b_info.kind {
+		if a_info.kind == .Basic || b_info.kind == .Basic {
+			basic := retained_legacy_basic(a_info)
+			return basic != .Invalid && basic == retained_legacy_basic(b_info)
+		}
 		return false
 	}
 	switch a_info.kind {
+	case .Basic:
+		return a_info.basic == b_info.basic
 	case .Invalid, .Void, .String, .Any, .CString, .Typeid, .Raw_Pointer:
 		return true
 	case .Boolean:
@@ -495,9 +501,15 @@ integer_width :: proc "contextless" (info: Type_Info, description: target.Descri
 @(private="package", require_results)
 equal_infos :: proc "contextless" (data: ^Artifact_Data, a_id, b_id: Type_ID, a, b: Type_Info) -> bool {
 	if a.kind != b.kind {
+		if a.kind == .Basic || b.kind == .Basic {
+			basic := retained_legacy_basic(a)
+			return basic != .Invalid && basic == retained_legacy_basic(b)
+		}
 		return false
 	}
 	switch a.kind {
+	case .Basic:
+		return a.basic == b.basic
 	case .Void, .String, .Any, .CString, .Typeid, .Raw_Pointer:
 		return true
 	case .Boolean:
@@ -588,6 +600,8 @@ validate_types :: proc "contextless" (data: ^Artifact_Data) -> Error {
 			}
 		}
 		switch info.kind {
+		case .Basic:
+			return .Invalid_Kind
 		case .Boolean:
 			if info.elem_a != 0 || info.elem_b != 0 || info.count != 0 {
 				return .Dangling_Reference

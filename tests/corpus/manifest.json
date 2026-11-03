@@ -137,6 +137,14 @@
       "diagnostic_contains": "Syntax Error: Expected a vet flag name after '!'"
     },
     {
+      "id": "m3_retained_basic_identity",
+      "category": "type_acceptance",
+      "path": "cases/m3_retained_basic_identity",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3_retained_nested_map",
       "category": "type_acceptance",
       "path": "cases/m3_retained_nested_map",

@@ -160,6 +160,8 @@ retained_map_key_covered :: proc(artifact: Artifact, id: Type_ID) -> (bool, Erro
 		if identity_error != .None {return false, identity_error}
 		info := data.types[int(canonical) - 1]
 		#partial switch info.kind {
+		case .Basic:
+			return info.basic.untyped == .Invalid && info.basic.typed != .Invalid && info.basic.typed != .Any, .None
 		case .Boolean, .Integer, .Float, .String, .CString, .Raw_Pointer, .Typeid,
 		     .Pointer, .Multi_Pointer, .Proc:
 			return true, .None

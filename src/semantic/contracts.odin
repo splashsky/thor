@@ -112,6 +112,7 @@ Type_Kind :: enum {
 	Typeid,
 	Proc,
 	Poly,
+	Basic,
 }
 
 // Validated layout policy for one struct or union. Plain is default;

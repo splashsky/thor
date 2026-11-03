@@ -133,7 +133,7 @@ retained_type_resolves_nested_maps_and_rejects_unchecked_keys :: proc(t: ^testin
 	universe, _ := artifact_scope(artifact, 0, .Universe)
 	pkg, _ := artifact_scope(artifact, universe, .Package)
 	file, _ := artifact_scope(artifact, pkg, .File)
-	integer, _ := artifact_integer(artifact, true, 0)
+	integer, _ := retained_typed_basic(artifact, .Int)
 	pointer, _ := artifact_pointer(artifact, integer)
 	slice, _ := artifact_slice(artifact, integer)
 	_, _ = artifact_symbol(artifact, "K", pkg, .Type_Name, integer, false, {1, 4, 5})

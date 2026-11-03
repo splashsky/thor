@@ -138,3 +138,11 @@ report and return `Uncovered_Construct`. It constructs composites in the
 checker artifact and borrows the tree, snapshot, scope and scratch allocator
 for the call. Constructed types remain artifact-owned even if a later
 construction fails.
+
+The retained checker constructs typed basics with `retained_typed_basic` and
+untyped basics with `retained_untyped_basic`; `retained_basic_info` reads their
+identity through transparent aliases. `byte` uses the `u8` identity; `rune`,
+boolean widths, endian variants and each untyped kind remain distinct. Typed
+layout uses the supplied target's basic table. Untyped kinds have no extent.
+Legacy publication rejects retained basics, so they cannot reach an older
+lowering consumer before the checker handoff changes.

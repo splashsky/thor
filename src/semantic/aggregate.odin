@@ -1603,6 +1603,8 @@ extent_rec :: proc "contextless" (data: ^Artifact_Data, id: Type_ID, description
 	}
 	info := data.types[int(id) - 1]
 	switch info.kind {
+	case .Basic:
+		return primitive_extent(info, description)
 	case .Boolean, .Integer, .Float, .Pointer, .Multi_Pointer, .Raw_Pointer:
 		return primitive_extent(info, description)
 	case .Alias, .Distinct:
@@ -1691,6 +1693,9 @@ extent_rec :: proc "contextless" (data: ^Artifact_Data, id: Type_ID, description
 primitive_extent :: proc "contextless" (info: Type_Info, description: target.Description) -> (u64, u64, Error) {
 	basic := target.Basic_Kind.Invalid
 	switch info.kind {
+	case .Basic:
+		if info.basic.untyped != .Invalid {return 0, 0, .Invalid_Kind}
+		basic = info.basic.typed
 	case .Boolean:
 		switch info.bits {
 		case 0: basic = .Bool

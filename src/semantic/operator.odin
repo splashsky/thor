@@ -252,6 +252,8 @@ classify :: proc(artifact: Artifact, operand: Operand, description: target.Descr
 	}
 	side := Side{type = canonical, constant = operand.constant, boolean_result = operand.boolean_result}
 	switch info.kind {
+	case .Basic:
+		return {}, .Invalid_Kind
 	case .Integer:
 		width, width_error := integer_width(info, description)
 		if width_error != .None {
@@ -2012,6 +2014,8 @@ render_array_element :: proc(artifact: Artifact, id: Type_ID, scratch: mem.Alloc
 		return "", false
 	}
 	switch info.kind {
+	case .Basic:
+		return "", false
 	case .Array:
 		return render_array_source(artifact, canonical, scratch, depth + 1)
 	case .Poly:
@@ -2488,6 +2492,8 @@ render_member_depth :: proc(artifact: Artifact, id: Type_ID, description: target
 		return "", false
 	}
 	switch info.kind {
+	case .Basic:
+		return "", false
 	case .Integer:
 		if info.bits == UINTPTR_BITS {
 			return "uintptr", true
@@ -2788,6 +2794,8 @@ proc_source_element :: proc(artifact: Artifact, id: Type_ID) -> (string, bool) {
 		return "", false
 	}
 	switch info.kind {
+	case .Basic:
+		return "", false
 	case .Boolean:
 		return boolean_name(info.bits), true
 	case .Integer:

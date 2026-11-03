@@ -120,6 +120,8 @@ check_cast :: proc(artifact: Artifact, goal: Type_ID, value: Operand, spelling: 
 		}
 	}
 	switch info.kind {
+	case .Basic:
+		return {}, state.diagnostics, .Invalid_Kind
 	case .Integer:
 		return cast_to_integer(artifact, goal, info.signed, info.bits, side, target_name, shown, Cast_Note_Rule{mode = .Integer, signed = info.signed, bits = info.bits}, span, description, scratch, &state)
 	case .Float:
@@ -187,6 +189,8 @@ cast_distinct :: proc(artifact: Artifact, goal, canonical: Type_ID, side: Side, 
 		return {}, state.diagnostics, base_error
 	}
 	switch base_info.kind {
+	case .Basic:
+		return {}, state.diagnostics, .Invalid_Kind
 	case .Integer:
 		return cast_to_integer(artifact, goal, base_info.signed, base_info.bits, side, target_name, shown, Cast_Note_Rule{mode = .Integer, signed = base_info.signed, bits = base_info.bits}, span, description, scratch, state)
 	case .Float:
@@ -755,6 +759,9 @@ transmute_size :: proc(artifact: Artifact, id: Type_ID, description: target.Desc
 		return 0, info_error
 	}
 	switch info.kind {
+	case .Basic:
+		size, _, extent_error := type_extent(artifact, canonical, description)
+		return size, extent_error
 	case .String, .Any:
 		basic := target.Basic_Kind.String if info.kind == .String else target.Basic_Kind.Any
 		size := target.basic_layout(description, basic).size
@@ -800,6 +807,8 @@ target_spelling :: proc(artifact: Artifact, goal: Type_ID, description: target.D
 		return "the operand type"
 	}
 	switch info.kind {
+	case .Basic:
+		return "the operand type"
 	case .Integer:
 		if info.bits == UINTPTR_BITS {
 			return "uintptr"
