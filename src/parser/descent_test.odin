@@ -475,3 +475,25 @@ descent_file_retains_switch_headers :: proc(t: ^testing.T) {
 	testing.expect_value(t, switches, 1)
 	testing.expect_value(t, range_loops, 1)
 }
+
+@(test)
+descent_file_retains_parameter_prefixes_and_variadics :: proc(t: ^testing.T) {
+	fixture: Outline_Fixture
+	defer source.destroy_snapshot(&fixture.snapshot)
+	text := "package p\nf :: proc(using p: ^Thing, #any_int x: int, xs: ..int) { #unroll(2) for i in 0..<4 { _ = i } }\ng :: proc($T: typeid/int, x: T) {}\n"
+	if !make_outline(t, text, &fixture) {return}
+	messages: [8]diagnostic.Message
+	message_text: [2048]u8
+	nodes: [256]Descent_Node
+	state := Descent{snapshot = fixture.snapshot, tokens = fixture.tokens[:fixture.input.token_count], messages = messages[:], text = message_text[:], nodes = nodes[:]}
+	root := descent_file(&state)
+	if !testing.expect(t, root != 0 && !state.capacity_exceeded) {return}
+	testing.expect_value(t, state.message_count, 0)
+	output: [256]syntax.Node
+	stack: [256]Descent_Write_Frame
+	count, ok := descent_write_nodes(&state, root, output[:], stack[:])
+	if !testing.expect(t, ok) {return}
+	tree, tree_error := syntax.create_tree(fixture.snapshot, state.tokens, output[:count], context.allocator)
+	defer syntax.destroy_tree(&tree)
+	testing.expect_value(t, tree_error, syntax.Error.None)
+}

@@ -150,9 +150,60 @@ descent_parameter_names :: proc(state: ^Descent) -> bool {
 		if kind == .Colon {return true}
 		if kind != .Comma {return false}
 		index += 1
+		if state.tokens[index].kind == .Colon {return true}
+		for state.tokens[index].kind == .Kw_Using || state.tokens[index].kind == .Hash {
+			if state.tokens[index].kind == .Hash {
+				index += 1
+				if state.tokens[index].kind != .Identifier {return false}
+			}
+			index += 1
+		}
 		if state.tokens[index].kind == .Dollar {index += 1}
 		if state.tokens[index].kind != .Identifier {return false}
 	}
+}
+
+@(private="package", require_results)
+descent_parameter_prefixes :: proc(state: ^Descent) -> int {
+	start := state.position
+	first, last := 0, 0
+	for state.tokens[state.position].kind == .Kw_Using || state.tokens[state.position].kind == .Hash {
+		prefix_start := state.position
+		kind := state.tokens[prefix_start].kind
+		operator := descent_node(state, .Operator, prefix_start, prefix_start + 1)
+		descent_advance(state)
+		name := 0
+		if kind == .Hash {
+			if state.tokens[state.position].kind == .Identifier {name = descent_node(state, .Name, state.position, state.position + 1)}
+			descent_expect(state, .Identifier, "identifier")
+		}
+		children := [?]int{operator, name}
+		prefix := descent_node(state, .Parameter_Prefix, prefix_start, state.position, children[:])
+		descent_append(state, &first, &last, prefix)
+	}
+	if first == 0 {return 0}
+	return descent_list(state, .Parameter_Prefix_List, start, state.position, first)
+}
+
+@(private="package", require_results)
+descent_parameter_type :: proc(state: ^Descent) -> int {
+	start := state.position
+	if state.tokens[start].kind == .Range {
+		operator := descent_node(state, .Operator, start, start + 1)
+		descent_advance(state)
+		element := descent_type(state)
+		children := [?]int{operator, element}
+		return descent_node(state, .Variadic_Type, start, state.position, children[:])
+	}
+	value := descent_type(state)
+	if state.tokens[start].kind == .Kw_Typeid && state.tokens[state.position].kind == .Divide {
+		operator := descent_node(state, .Operator, state.position, state.position + 1)
+		descent_advance(state)
+		specialization := descent_type(state)
+		children := [?]int{value, operator, specialization}
+		return descent_node(state, .Typeid_Specialization, start, state.position, children[:])
+	}
+	return value
 }
 
 @(private="package", require_results)
@@ -181,22 +232,35 @@ descent_parameters :: proc(state: ^Descent, result_list: bool) -> int {
 	first, last := 0, 0
 	for state.tokens[state.position].kind != .Close_Paren && state.tokens[state.position].kind != .EOF && !state.halted && !state.capacity_exceeded {
 		field_start := state.position
+		prefixes := descent_parameter_prefixes(state)
 		names, colon := 0, 0
 		if descent_parameter_names(state) {
+			name_start := state.position
 			name_first, name_last := 0, 0
 			for {
+				prefixed_start := state.position
+				name_prefix := descent_parameter_prefixes(state)
 				name := descent_parameter_name(state)
+				if name_prefix != 0 {
+					children := [?]int{name_prefix, name}
+					name = descent_node(state, .Prefixed_Name, prefixed_start, state.position, children[:])
+				}
 				descent_append(state, &name_first, &name_last, name)
 				if state.tokens[state.position].kind != .Comma {break}
+				comma := state.position
 				descent_advance(state)
+				if state.tokens[state.position].kind == .Colon {
+					descent_error(state, comma, "Syntax Error: Trailing comma before a colon is not allowed")
+					break
+				}
 			}
-			names = descent_list(state, .Name_List, field_start, state.position, name_first)
+			names = descent_list(state, .Name_List, name_start, state.position, name_first)
 			colon = descent_node(state, .Operator, state.position, state.position + 1)
 			descent_expect_after(state, .Colon, ":", "field list")
 		}
 		type_node, equals, value := 0, 0, 0
-		if state.tokens[state.position].kind != .Assign && descent_starts_expression(state.tokens[state.position].kind) {
-			type_node = descent_type(state)
+		if state.tokens[state.position].kind != .Assign && (descent_starts_expression(state.tokens[state.position].kind) || state.tokens[state.position].kind == .Range) {
+			type_node = descent_parameter_type(state)
 		}
 		if state.tokens[state.position].kind == .Assign {
 			equals = descent_node(state, .Operator, state.position, state.position + 1)
@@ -209,7 +273,7 @@ descent_parameters :: proc(state: ^Descent, result_list: bool) -> int {
 			descent_error(state, state.position, "Syntax Error: Expected a type")
 			if state.tokens[state.position].kind != .EOF {descent_advance(state)}
 		}
-		children := [?]int{names, colon, type_node, equals, value}
+		children := [?]int{prefixes, names, colon, type_node, equals, value}
 		field := descent_node(state, .Parameter_Declaration, field_start, state.position, children[:])
 		descent_append(state, &first, &last, field)
 		if !descent_list_separator(state) {break}

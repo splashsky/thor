@@ -82,13 +82,20 @@ descent_aggregate_fields :: proc(state: ^Descent, aggregate: syntax.Kind) -> int
 			names, colon := 0, 0
 			if descent_parameter_names(state) {
 				name_start := state.position
-				name_first, name_last := 0, 0
+				name_first, name_last, name_count := 0, 0, 0
 				for {
 					name := descent_parameter_name(state)
 					descent_append(state, &name_first, &name_last, name)
+					name_count += 1
 					if state.tokens[state.position].kind != .Comma {break}
+					comma := state.position
 					descent_advance(state)
+					if state.tokens[state.position].kind == .Colon {
+						descent_error(state, comma, "Syntax Error: Trailing comma before a colon is not allowed")
+						break
+					}
 				}
+				if using_operator != 0 && name_count > 1 {descent_error(state, state.position, "Syntax Error: Cannot apply 'using' to more than one of the same type")}
 				names = descent_list(state, .Name_List, name_start, state.position, name_first)
 				colon = descent_node(state, .Operator, state.position, state.position + 1)
 				descent_expect_after(state, .Colon, ":", "field list")
