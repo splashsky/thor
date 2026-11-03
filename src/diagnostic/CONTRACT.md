@@ -67,6 +67,8 @@ while the excerpt caret remains anchored to the unchanged byte offset; the
 independent EOF display convention also applies.
 Reference JSON reports tokenizer byte offsets and source display columns
 independently, including the character following a malformed bit pattern.
+Promoted alignment findings render their source excerpts and suggestions as
+errors; unpromoted warnings retain their excerpt-free presentation.
 A reference record borrows its message and snapshot only during
 the call. Semantic text uses the standard message presentation above.
 

@@ -61,6 +61,10 @@ is provided by `diagnostic`.
   Findings are counted in emission order before sorting and merging; warnings
   do not consume the limit. Text and JSON use the same retained records, and
   JSON `error_count` counts those records after merging.
+- `-warnings-as-errors` (also `--warnings-as-errors`) promotes warnings to
+  errors. Parser warnings are promoted at emission, before the error budget,
+  and use the reference's syntax-error text and excerpt. A repeated flag or
+  nonempty parameter is an argument failure.
 - `-collection:name=path` configures a named collection relative to the
   process working directory, with reference flag validation in both directory
   and file modes.

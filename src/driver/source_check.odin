@@ -128,7 +128,7 @@ parser_reserved_name :: proc(snapshot: source.Snapshot, token: lexer.Token, allo
 }
 
 @(private="package", require_results)
-check_text :: proc(name, text: string, allocator: mem.Allocator, config: Build_Config, package_suffix := "", inspect_package := false, file_id := source.File_ID(1), keep_parsed := false, budget: ^diagnostic.Budget = nil, allow_runtime := false, import_context: ^Import_Context = nil) -> Check_Bundle {
+check_text :: proc(name, text: string, allocator: mem.Allocator, config: Build_Config, package_suffix := "", inspect_package := false, file_id := source.File_ID(1), keep_parsed := false, budget: ^diagnostic.Budget = nil, allow_runtime := false, import_context: ^Import_Context = nil, warnings_as_errors := false) -> Check_Bundle {
 	bundle := Check_Bundle{allocator = allocator}
 	snapshot, snapshot_error := source.create_snapshot(file_id, name, text, allocator)
 	if snapshot_error != .None {
@@ -218,7 +218,7 @@ check_text :: proc(name, text: string, allocator: mem.Allocator, config: Build_C
 			import_context.count = 0
 			import_finding = graph_inline_import
 		}
-		outlined, file_error = parser.parse_file(snapshot, raw[:lexical.token_count], input[:normalized.token_count], nodes, messages[base:], bundle.parse_notes, bundle.parse_text, decode_parser_text, allocator, messages[:lexical.diagnostic_count], parser_literal_finding, budget, parser_reserved_name, allow_runtime, import_finding, rawptr(import_context), inspect_tags, rawptr(&tag_context))
+		outlined, file_error = parser.parse_file(snapshot, raw[:lexical.token_count], input[:normalized.token_count], nodes, messages[base:], bundle.parse_notes, bundle.parse_text, decode_parser_text, allocator, messages[:lexical.diagnostic_count], parser_literal_finding, budget, parser_reserved_name, allow_runtime, import_finding, rawptr(import_context), inspect_tags, rawptr(&tag_context), warnings_as_errors)
 		if file_error != .Insufficient_Buffers {break}
 		grown := false
 		switch outlined.exhausted {
@@ -381,7 +381,7 @@ check_text :: proc(name, text: string, allocator: mem.Allocator, config: Build_C
 			bundle.tool_failure = "workspace"
 			return bundle
 		}
-		check_tail, checking_complete = check_semantics(&bundle, config, input[:normalized.token_count], raw[:lexical.token_count], outlined, workspace, nodes, digits, literals, parsed, check_tail, package_suffix != "")
+		check_tail, checking_complete = check_semantics(&bundle, config, input[:normalized.token_count], raw[:lexical.token_count], outlined, workspace, nodes, digits, literals, parsed, check_tail, package_suffix != "", warnings_as_errors)
 		if bundle.tool_failure != "" {return bundle}
 		messages = bundle.messages
 	}
@@ -411,7 +411,7 @@ check_text :: proc(name, text: string, allocator: mem.Allocator, config: Build_C
 }
 
 @(private="package", require_results)
-check_semantics :: proc(bundle: ^Check_Bundle, config: Build_Config, input: []parser.Input_Token, raw: []lexer.Token, outlined: parser.File_Result, workspace: parser.Expression_Workspace, nodes: []syntax.Node, digits, literals: []u8, parsed: Parsed_Unit, tail: int, package_mode: bool) -> (int, bool) {
+check_semantics :: proc(bundle: ^Check_Bundle, config: Build_Config, input: []parser.Input_Token, raw: []lexer.Token, outlined: parser.File_Result, workspace: parser.Expression_Workspace, nodes: []syntax.Node, digits, literals: []u8, parsed: Parsed_Unit, tail: int, package_mode, warnings_as_errors: bool) -> (int, bool) {
 	description, valid_target := check_description_for_config(config)
 	if !valid_target {
 		bundle.tool_failure = "target"
@@ -441,6 +441,11 @@ check_semantics :: proc(bundle: ^Check_Bundle, config: Build_Config, input: []pa
 		return tail, false
 	}
 	result_tail := tail + checked.diagnostics
+	if warnings_as_errors {
+		for i in tail..<result_tail {
+			if bundle.messages[i].severity == .Warning {bundle.messages[i].severity = .Error}
+		}
+	}
 	if package_mode && checked.skipped != 0 {
 		for message in bundle.messages[:result_tail] {
 			if message.severity == .Error {return result_tail, false}
@@ -452,7 +457,7 @@ check_semantics :: proc(bundle: ^Check_Bundle, config: Build_Config, input: []pa
 }
 
 @(private="package")
-check_retained :: proc(bundle: ^Check_Bundle, suffix: string, config: Build_Config) {
+check_retained :: proc(bundle: ^Check_Bundle, suffix: string, config: Build_Config, warnings_as_errors := false) {
 	if bundle.front_parsed == nil || !bundle.complete || bundle.has_errors {
 		bundle.tool_failure = "package"
 		return
@@ -475,7 +480,7 @@ check_retained :: proc(bundle: ^Check_Bundle, suffix: string, config: Build_Conf
 		return
 	}
 	bundle.front_workspace = workspace
-	tail, complete := check_semantics(bundle, config, input, raw, bundle.front_outline, bundle.front_workspace, bundle.front_nodes, bundle.front_digits, bundle.front_literals, bundle.front_parsed, bundle.finding_count, true)
+	tail, complete := check_semantics(bundle, config, input, raw, bundle.front_outline, bundle.front_workspace, bundle.front_nodes, bundle.front_digits, bundle.front_literals, bundle.front_parsed, bundle.finding_count, true, warnings_as_errors)
 	if bundle.tool_failure != "" {return}
 	for message in bundle.messages[bundle.finding_count:tail] {
 		if message.severity == .Error {bundle.has_errors = true}

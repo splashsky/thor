@@ -82,6 +82,8 @@ Arguments :: struct {
 	path:        string,
 	json_errors: bool,
 	file_mode:   bool,
+	warnings_as_errors: bool,
+	warning_parameter: string,
 	thread_seen: bool,
 	thread_warning: bool,
 	thread_value: string,
@@ -110,6 +112,8 @@ Argument_Error :: enum {
 	Collection_Syntax,
 	Collection_Identifier,
 	Collection_Underscore,
+	Warnings_Duplicate,
+	Warnings_Parameter,
 }
 
 @(private="package", require_results)
@@ -200,6 +204,19 @@ parse_arguments :: proc(args: []string) -> (parsed: Arguments, error: Argument_E
 	}
 	parsed = Arguments{command = "check", path = args[2], flags = args[3:], max_errors = 36}
 	for flag in args[3:] {
+		warning_name := "-warnings-as-errors"
+		warning_flag := flag
+		if len(warning_flag) >= 2 && warning_flag[:2] == "--" {warning_flag = warning_flag[1:]}
+		if len(warning_flag) >= len(warning_name) && warning_flag[:len(warning_name)] == warning_name &&
+		   (len(warning_flag) == len(warning_name) || warning_flag[len(warning_name)] == ':' || warning_flag[len(warning_name)] == '=') {
+			if parsed.warnings_as_errors {return parsed, .Warnings_Duplicate}
+			if len(warning_flag) > len(warning_name) + 1 {
+				parsed.warning_parameter = warning_flag[len(warning_name) + 1:]
+				return parsed, .Warnings_Parameter
+			}
+			parsed.warnings_as_errors = true
+			continue
+		}
 		max_prefix := ""
 		if len(flag) >= len("-max-error-count:") && flag[:len("-max-error-count:")] == "-max-error-count:" {
 			max_prefix = "-max-error-count:"

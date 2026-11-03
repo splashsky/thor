@@ -35,6 +35,7 @@ Descent :: struct {
 	lexical: []diagnostic.Message,
 	raw_cursor, continuation: int,
 	budget: ^diagnostic.Budget,
+	warnings_as_errors: bool,
 	deferred: []diagnostic.Message,
 	deferred_count: int,
 	position, previous: int,
@@ -134,6 +135,7 @@ descent_token_text :: proc(state: ^Descent, index: int) -> string {
 descent_message :: proc(state: ^Descent, point: source.Span, parts: []string, severity := diagnostic.Severity.Error, deferred := false) {
 	state.last_published = false
 	if state.capacity_exceeded {return}
+	promoted := severity == .Warning && state.warnings_as_errors
 	if !deferred && state.message_count >= len(state.messages) {
 		state.capacity_exceeded = true
 		state.exhausted = .Messages
@@ -141,18 +143,29 @@ descent_message :: proc(state: ^Descent, point: source.Span, parts: []string, se
 	}
 	size := 0
 	for part in parts {
-		if len(part) > len(state.text) - state.text_count - size {
+		part_size := len(part)
+		if promoted && len(part) >= len("Syntax Warning:") && part[:len("Syntax Warning:")] == "Syntax Warning:" {
+			part_size += len("Syntax Error:") - len("Syntax Warning:")
+		}
+		if part_size > len(state.text) - state.text_count - size {
 			state.capacity_exceeded = true
 			state.exhausted = .Text
 			return
 		}
-		size += len(part)
+		size += part_size
 	}
 	start := state.text_count
-	for part in parts {state.text_count += copy(state.text[state.text_count:], part)}
+	for part in parts {
+		if promoted && len(part) >= len("Syntax Warning:") && part[:len("Syntax Warning:")] == "Syntax Warning:" {
+			state.text_count += copy(state.text[state.text_count:], "Syntax Error:")
+			state.text_count += copy(state.text[state.text_count:], part[len("Syntax Warning:"):])
+		} else {
+			state.text_count += copy(state.text[state.text_count:], part)
+		}
+	}
 	message := diagnostic.Message{
 		code = "PAR149" if deferred else "PAR147",
-		severity = severity,
+		severity = .Error if promoted else severity,
 		primary = point,
 		message = string(state.text[start:state.text_count]),
 	}

@@ -53,6 +53,9 @@ findings and injected literal, package-name, tag, and import-resolution policies
 so their findings enter that same stream. Storage capacity is independent of the
 limit. JSON reports the number of retained, merged output records, including
 warnings.
+The optional `warnings_as_errors` boolean is borrowed by value for the call;
+it promotes parser warnings before the shared budget and semantic warnings
+before publication. It defaults to false and adds no allocations or I/O.
 
 For retained-file collection the driver supplies a text-literal reader backed by
 the file's live raw lexer tokens and snapshot. It validates each normalized token's

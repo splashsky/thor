@@ -86,6 +86,18 @@ arguments_accept_version :: proc(t: ^testing.T) {
 }
 
 @(test)
+warnings_as_errors_flag_validation :: proc(t: ^testing.T) {
+	parsed, error := parse_arguments([]string{"thor", "check", "input", "--warnings-as-errors="})
+	testing.expect_value(t, error, Argument_Error.None)
+	testing.expect(t, parsed.warnings_as_errors)
+	_, duplicate := parse_arguments([]string{"thor", "check", "input", "-warnings-as-errors", "--warnings-as-errors"})
+	testing.expect_value(t, duplicate, Argument_Error.Warnings_Duplicate)
+	parameter, invalid := parse_arguments([]string{"thor", "check", "input", "-warnings-as-errors:yes"})
+	testing.expect_value(t, invalid, Argument_Error.Warnings_Parameter)
+	testing.expect_value(t, parameter.warning_parameter, "yes")
+}
+
+@(test)
 host_build_words_stay_in_vocabulary :: proc(t: ^testing.T) {
 	operating_system, architecture := host_build_words()
 	if len(operating_system) > 0 {

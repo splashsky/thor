@@ -145,7 +145,7 @@ write_reference_text :: proc(writer: ^Writer, message: Message, snapshot: source
 	write_text(writer, ") ")
 	write_text(writer, message.message)
 	write_text(writer, " \n")
-	if message.code == "PAR090" || message.code == "PAR091" {
+	if (message.code == "PAR090" || message.code == "PAR091") && message.severity == .Warning {
 		if message.code == "PAR090" && message.help != "" {
 			write_text(writer, message.help)
 			write_text(writer, " \n")
@@ -170,6 +170,10 @@ write_reference_text :: proc(writer: ^Writer, message: Message, snapshot: source
 	}
 	for note in message.notes {
 		write_text(writer, note)
+		write_text(writer, " \n")
+	}
+	if message.code == "PAR090" && message.help != "" {
+		write_text(writer, message.help)
 		write_text(writer, " \n")
 	}
 	return writer.error

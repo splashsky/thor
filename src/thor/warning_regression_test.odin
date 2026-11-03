@@ -2,6 +2,22 @@ package thor
 
 import "core:testing"
 
+import "../driver"
+
+@(test)
+promoted_warnings_count_toward_parse_budget :: proc(t: ^testing.T) {
+	text := "package main\nA :: struct #field_align(2) {x: u8}\nB :: struct #align 2 {x: u8}\nmain :: proc() {}\n"
+	os, arch := host_build_words()
+	result := driver.compose_source("input.odin", text, context.allocator, driver.Build_Config{os, arch}, error_limit = 1, warnings_as_errors = true)
+	defer driver.destroy_source_result(&result)
+	testing.expect(t, result.has_errors && result.parse_phase)
+	testing.expect_value(t, result.finding_count, 1)
+	if result.finding_count == 1 {
+		testing.expect_value(t, result.messages[0].severity, .Error)
+		testing.expect_value(t, result.messages[0].message, "Syntax Error: #field_align has been deprecated in favour of #min_field_align")
+	}
+}
+
 @(test)
 warning_does_not_fail_check_pipeline :: proc(t: ^testing.T) {
 	bundle := check_text("main.odin", "package main\n\nS :: struct #align 16 {x: u8}\nmain :: proc() {}\n", context.allocator)

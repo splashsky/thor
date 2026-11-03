@@ -81,6 +81,9 @@ stream, and source failures are distinct from source errors. On
 `Insufficient_Buffers`, `File_Result.exhausted` identifies the first insufficient
 caller buffer (`Nodes`, `Messages`, `Notes`, or `Text`); counts and other result
 fields are not published. On success it is `None`.
+The optional `warnings_as_errors` boolean defaults to false. When true, parser
+warnings are emitted with error severity and syntax-error wording before the
+budget is consulted; this value is copied for the call and retained nowhere.
 Continuation findings use `PAR001` at the byte after the backslash, including
 EOF. `PAR148` identifies a synthetic-newline finding whose byte offset stays
 at the newline or EOF while its displayed column is decremented; the EOF

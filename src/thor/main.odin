@@ -73,6 +73,14 @@ run :: proc(args: []string, console: platform.Console) -> int {
 		case .Collection_Underscore:
 			write_error(console, "Library collection name cannot be an underscore\n")
 			return EXIT_FAILURE
+		case .Warnings_Duplicate:
+			write_error(console, "Previous flag set: 'warnings-as-errors'\n")
+			return EXIT_FAILURE
+		case .Warnings_Parameter:
+			write_error(console, "Flag 'warnings-as-errors' was not expecting a parameter '")
+			write_error(console, parsed.warning_parameter)
+			write_error(console, "'\n")
+			return EXIT_FAILURE
 		case:
 			write_error(console, USAGE)
 		}
@@ -103,7 +111,7 @@ run :: proc(args: []string, console: platform.Console) -> int {
 		return EXIT_FAILURE
 	}
 	host_os, host_arch := host_build_words()
-	bundle, read_error := driver.compose_source_file(system, parsed.path, context.allocator, driver.Build_Config{host_os, host_arch}, error_limit = parsed.max_errors, environment = platform.default_environment(), build_root = LIBRARY_ROOT, flags = parsed.flags)
+	bundle, read_error := driver.compose_source_file(system, parsed.path, context.allocator, driver.Build_Config{host_os, host_arch}, error_limit = parsed.max_errors, environment = platform.default_environment(), build_root = LIBRARY_ROOT, flags = parsed.flags, warnings_as_errors = parsed.warnings_as_errors)
 	defer driver.destroy_source_result(&bundle)
 	if read_error != .None {
 		message := "thor: out of memory reading input\n" if read_error == .Out_Of_Memory else "thor: cannot read input\n"
@@ -137,7 +145,7 @@ run :: proc(args: []string, console: platform.Console) -> int {
 @(private="package", require_results)
 run_directory :: proc(parsed: Arguments, fs: platform.File_System, environment: platform.Environment, console: platform.Console) -> int {
 	host_os, host_arch := host_build_words()
-	result := driver.compose_package(fs, environment, parsed.path, SOURCE_SUFFIX, LIBRARY_ROOT, driver.Build_Config{host_os, host_arch}, parsed.flags, context.allocator, parsed.max_errors)
+	result := driver.compose_package(fs, environment, parsed.path, SOURCE_SUFFIX, LIBRARY_ROOT, driver.Build_Config{host_os, host_arch}, parsed.flags, context.allocator, parsed.max_errors, parsed.warnings_as_errors)
 	defer driver.destroy_package_result(&result)
 	if result.tool_failure {
 		write_error(console, result.tool_message if result.tool_message != "" else "thor: check pipeline failed\n")

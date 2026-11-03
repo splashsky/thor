@@ -121,12 +121,13 @@ validate_collections :: proc(fs: platform.File_System, environment: platform.Env
 }
 
 @(require_results)
-compose_package :: proc(fs: platform.File_System, environment: platform.Environment, input, suffix, build_root: string, config: Build_Config, flags: []string, allocator: mem.Allocator, error_limit := 36) -> Package_Graph_Result {
+compose_package :: proc(fs: platform.File_System, environment: platform.Environment, input, suffix, build_root: string, config: Build_Config, flags: []string, allocator: mem.Allocator, error_limit := 36, warnings_as_errors := false) -> Package_Graph_Result {
 	_, valid_target := check_description_for_config(config)
 	if !valid_target {return Package_Graph_Result{tool_failure = true, tool_message = "The target configuration is incomplete or unknown.\n"}}
 	graph, err := new(Package_Graph, allocator)
 	if err != nil || graph == nil {return Package_Graph_Result{tool_failure = true}}
 	graph^ = graph_create(fs, allocator)
+	graph.warnings_as_errors = warnings_as_errors
 	if error_limit <= 0 {return Package_Graph_Result{owner = Package_Owner(graph), tool_failure = true}}
 	budget := diagnostic.Budget{limit = error_limit}
 	graph.budget = &budget
@@ -158,7 +159,7 @@ compose_package :: proc(fs: platform.File_System, environment: platform.Environm
 				item := &graph.files[i]
 				if item.package_index != 0 || item.unit.excluded {continue}
 				found = true
-				check_retained(&item.unit, suffix, config)
+				check_retained(&item.unit, suffix, config, warnings_as_errors)
 				if item.unit.tool_failure != "" {
 					graph.tool_failure = true
 				} else {

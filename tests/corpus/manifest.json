@@ -27,6 +27,53 @@
       "diagnostic_contains": "cycle"
     },
     {
+      "id": "cli_promoted_warning_text",
+      "category": "cli",
+      "path": "cases/cli_promoted_warnings",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-warnings-as-errors"],
+      "diagnostic_contains": "Syntax Error: #field_align has been deprecated"
+    },
+    {
+      "id": "cli_promoted_warning_json",
+      "category": "cli",
+      "path": "cases/cli_promoted_warnings",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "--warnings-as-errors", "-json-errors"],
+      "diagnostic_contains": "Syntax Error: #field_align has been deprecated",
+      "diagnostic_position": {"offset": 27, "line": 3, "column": 14},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "cli_promoted_warning_budget",
+      "category": "cli",
+      "path": "cases/cli_promoted_warnings",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-warnings-as-errors", "-max-error-count:1", "-json-errors"],
+      "diagnostic_contains": "Syntax Error: #field_align has been deprecated"
+    },
+    {
+      "id": "cli_warnings_duplicate",
+      "category": "cli",
+      "path": "cases/cli_promoted_warnings",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-warnings-as-errors", "--warnings-as-errors"],
+      "diagnostic_contains": "Previous flag set: 'warnings-as-errors'"
+    },
+    {
+      "id": "cli_warnings_parameter",
+      "category": "cli",
+      "path": "cases/cli_promoted_warnings",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-warnings-as-errors:yes"],
+      "diagnostic_contains": "Flag 'warnings-as-errors' was not expecting a parameter 'yes'"
+    },
+    {
       "id": "m3_group_cross_file",
       "category": "checker_groups",
       "path": "cases/m3_group_cross_file",
