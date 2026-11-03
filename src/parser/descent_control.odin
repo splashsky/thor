@@ -106,6 +106,9 @@ descent_conditional :: proc(state: ^Descent, file_scope, in_procedure: bool) -> 
 				expression = descent_expression(state, 1)
 			} else {
 				expression = descent_statement_expression(state, statement)
+				if statement != 0 && expression == 0 {
+					descent_error(state, state.position, "Syntax Error: Expected 'boolean expression', found a simple statement.")
+				}
 			}
 		}
 	} else {
@@ -215,6 +218,9 @@ descent_for :: proc(state: ^Descent, file_scope, in_procedure: bool) -> int {
 	state.expression_level = level
 	condition := descent_condition(state, descent_statement_expression(state, second), false)
 	body := descent_control_body(state, file_scope, in_procedure, start, "the for statement")
+	if second != 0 && condition == 0 {
+		descent_error(state, state.position, "Syntax Error: Expected 'boolean expression', found a simple statement.")
+	}
 	if iteration != 0 {
 		children := [?]int{operator, first, first_separator, iteration, body}
 		return descent_node(state, .Range_For_Statement, start, state.position, children[:])
@@ -275,7 +281,7 @@ descent_switch :: proc(state: ^Descent, file_scope, in_procedure: bool) -> int {
 		range := state.allow_range
 		state.allow_range = type_clause == 0
 		values := 0
-		if state.tokens[state.position].kind != .Colon {values, _ = descent_expression_list(state)}
+		if state.tokens[state.position].kind != .Colon {values, _ = descent_expression_list(state, true)}
 		state.allow_range = range
 		colon := 0
 		if state.tokens[state.position].kind == .Colon {colon = descent_node(state, .Operator, state.position, state.position + 1)}

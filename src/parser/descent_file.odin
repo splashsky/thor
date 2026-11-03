@@ -216,6 +216,22 @@ descent_statement :: proc(state: ^Descent, file_scope, in_procedure: bool) -> in
 		return descent_for(state, file_scope, in_procedure)
 	case .Kw_Switch:
 		return descent_switch(state, file_scope, in_procedure)
+	case .File_Tag:
+		descent_error(state, start, "Syntax Error: Lines starting with #+ (file tags) are only allowed before the package line.")
+		state.halted = true
+		return descent_node(state, .Invalid, start, state.position)
+	case .Kw_Else:
+		descent_advance(state)
+		descent_error(state, start, "Syntax Error: 'else' unattached to an 'if' statement")
+		if state.tokens[state.position].kind == .Kw_If || state.tokens[state.position].kind == .Kw_When {
+			return descent_conditional(state, file_scope, in_procedure)
+		}
+		if state.tokens[state.position].kind == .Open_Brace {return descent_block(state, file_scope, in_procedure)}
+		if state.tokens[state.position].kind == .Kw_Do {
+			return descent_control_body(state, file_scope, in_procedure, start, "the for statement")
+		}
+		descent_next_statement(state)
+		return descent_node(state, .Invalid, start, state.position)
 	case .Kw_Defer:
 		operator := descent_node(state, .Operator, start, start + 1)
 		descent_advance(state)

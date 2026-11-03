@@ -173,9 +173,26 @@ descent_parameter_names :: proc(state: ^Descent) -> bool {
 }
 
 @(private="package", require_results)
+descent_prefix_index :: proc "contextless" (name: string) -> int {
+	switch name {
+	case "using": return 0
+	case "no_alias": return 1
+	case "no_capture": return 2
+	case "c_vararg": return 3
+	case "const": return 4
+	case "any_int": return 5
+	case "subtype": return 6
+	case "by_ptr": return 7
+	case "no_broadcast": return 8
+	}
+	return -1
+}
+
+@(private="package", require_results)
 descent_parameter_prefixes :: proc(state: ^Descent) -> int {
 	start := state.position
 	first, last := 0, 0
+	counts: [9]int
 	for state.tokens[state.position].kind == .Kw_Using || state.tokens[state.position].kind == .Hash {
 		if state.tokens[state.position].kind == .Hash && state.tokens[state.position + 1].kind == .Identifier &&
 		   type_directive_kind(descent_spelling(state, state.position + 1)) != .Unknown {break}
@@ -184,16 +201,64 @@ descent_parameter_prefixes :: proc(state: ^Descent) -> int {
 		operator := descent_node(state, .Operator, prefix_start, prefix_start + 1)
 		descent_advance(state)
 		name := 0
+		spelling := "using"
+		valid := true
 		if kind == .Hash {
+			spelling = descent_spelling(state, state.position)
 			if state.tokens[state.position].kind == .Identifier {name = descent_node(state, .Name, state.position, state.position + 1)}
-			descent_expect(state, .Identifier, "identifier")
+			valid = state.tokens[state.position].kind == .Identifier && descent_prefix_index(spelling) > 0
+			if !valid {
+				token := state.tokens[state.position]
+				parts := [?]string{"Syntax Error: Unknown prefix kind '#", spelling, "'"}
+				descent_message(state, {token.span.file, token.span.start, token.span.start}, parts[:])
+			}
+			descent_advance(state)
 		}
+		index := descent_prefix_index(spelling)
+		if valid && index >= 0 {counts[index] += 1}
 		children := [?]int{operator, name}
 		prefix := descent_node(state, .Parameter_Prefix, prefix_start, state.position, children[:])
 		descent_append(state, &first, &last, prefix)
 	}
 	if first == 0 {return 0}
+	names := [?]string{"using", "#no_alias", "#no_capture", "#c_vararg", "#const", "#any_int", "#subtype", "#by_ptr", "#no_broadcast"}
+	for count, index in counts {
+		if count > 1 {
+			token := state.tokens[state.position]
+			parts := [?]string{"Syntax Error: Multiple '", names[index], "' in this field list"}
+			descent_message(state, {token.span.file, token.span.start, token.span.start}, parts[:])
+		}
+	}
 	return descent_list(state, .Parameter_Prefix_List, start, state.position, first)
+}
+
+@(private="package")
+descent_validate_prefixes :: proc(state: ^Descent, prefixes, name_count: int, mode: string) {
+	if prefixes == 0 {return}
+	set: [9]bool
+	for prefix := state.nodes[prefixes - 1].first; prefix != 0; prefix = state.nodes[prefix - 1].next {
+		node := state.nodes[prefix - 1]
+		kind := state.tokens[node.start].kind
+		spelling := "using"
+		if kind == .Hash {
+			if node.end <= node.start + 1 || state.tokens[node.start + 1].kind != .Identifier {continue}
+			spelling = descent_spelling(state, node.start + 1)
+			if spelling == "using" {continue}
+		}
+		index := descent_prefix_index(spelling)
+		if index >= 0 {set[index] = true}
+	}
+	names := [?]string{"using", "#no_alias", "#no_capture", "#c_vararg", "#const", "#any_int", "#subtype", "#by_ptr", "#no_broadcast"}
+	for present, index in set {
+		if !present {continue}
+		if index == 0 && name_count > 1 {descent_error(state, state.position, "Syntax Error: Cannot apply 'using' to more than one of the same type")}
+		allowed := mode == "signature" && index != 6 || mode == "struct" && (index == 0 || index == 6)
+		if !allowed {
+			token := state.tokens[state.position]
+			parts := [?]string{"Syntax Error: '", names[index], "' is not allowed within this field list"}
+			descent_message(state, {token.span.file, token.span.start, token.span.start}, parts[:])
+		}
+	}
 }
 
 @(private="package", require_results)
@@ -241,7 +306,7 @@ descent_parameter_name :: proc(state: ^Descent) -> int {
 }
 
 @(private="package", require_results)
-descent_parameters :: proc(state: ^Descent, result_list: bool, subject := "parameter list", allow_default := true) -> int {
+descent_parameters :: proc(state: ^Descent, result_list: bool, subject := "parameter list", allow_default := true, record := false) -> int {
 	start := state.position
 	had_open := state.tokens[state.position].kind == .Open_Paren
 	descent_expect(state, .Open_Paren, "(")
@@ -251,7 +316,7 @@ descent_parameters :: proc(state: ^Descent, result_list: bool, subject := "param
 	for state.tokens[state.position].kind != .Close_Paren && state.tokens[state.position].kind != .EOF && !state.halted && !state.capacity_exceeded {
 		field_start := state.position
 		prefixes := descent_parameter_prefixes(state)
-		names, colon := 0, 0
+		names, colon, name_count := 0, 0, 0
 		if descent_parameter_names(state) {
 			name_start := state.position
 			name_first, name_last, name_style := 0, 0, 0
@@ -279,6 +344,7 @@ descent_parameters :: proc(state: ^Descent, result_list: bool, subject := "param
 					name = descent_node(state, .Prefixed_Name, prefixed_start, state.position, children[:])
 				}
 				descent_append(state, &name_first, &name_last, name)
+				name_count += 1
 				if state.tokens[state.position].kind != .Comma {break}
 				comma := state.position
 				descent_advance(state)
@@ -289,7 +355,12 @@ descent_parameters :: proc(state: ^Descent, result_list: bool, subject := "param
 			}
 			names = descent_list(state, .Name_List, name_start, state.position, name_first)
 			colon = descent_node(state, .Operator, state.position, state.position + 1)
+			mode := "signature" if !result_list && !record else "other"
+			descent_validate_prefixes(state, prefixes, name_count, mode)
 			descent_expect_after(state, .Colon, ":", "field list")
+		} else {
+			mode := "signature" if !result_list && !record else "other"
+			descent_validate_prefixes(state, prefixes, 0, mode)
 		}
 		type_node, equals, value := 0, 0, 0
 		if had_open && names == 0 && prefixes == 0 && state.tokens[state.position].kind == .Open_Brace {break}

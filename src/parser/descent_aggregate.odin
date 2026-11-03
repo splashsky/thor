@@ -110,9 +110,12 @@ descent_aggregate_fields :: proc(state: ^Descent, aggregate: syntax.Kind) -> int
 					}
 				}
 				if using_operator != 0 && name_count > 1 {descent_error(state, state.position, "Syntax Error: Cannot apply 'using' to more than one of the same type")}
+				descent_validate_prefixes(state, prefixes, name_count, "struct")
 				names = descent_list(state, .Name_List, name_start, state.position, name_first)
 				colon = descent_node(state, .Operator, state.position, state.position + 1)
 				descent_expect_after(state, .Colon, ":", "field list")
+			} else {
+				descent_validate_prefixes(state, prefixes, 0, "struct")
 			}
 			type_node, bit_operator, width, equals, value, tag := 0, 0, 0, 0, 0, 0
 			if state.tokens[state.position].kind != .Assign {
@@ -161,7 +164,7 @@ descent_aggregate :: proc(state: ^Descent) -> int {
 	if kind == .Kw_Bit_Field {node_kind = .Bit_Field_Type}
 	parameters, backing := 0, 0
 	if (kind == .Kw_Struct || kind == .Kw_Union) && state.tokens[state.position].kind == .Open_Paren {
-		parameters = descent_parameters(state, false)
+		parameters = descent_parameters(state, false, record = true)
 	}
 	if (kind == .Kw_Enum || kind == .Kw_Bit_Field) && state.tokens[state.position].kind != .Open_Brace && !state.tokens[state.position].synthetic {
 		backing = descent_type(state)

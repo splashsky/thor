@@ -787,6 +787,49 @@ descent_reports_required_expression_and_aggregate_opening :: proc(t: ^testing.T)
 				for message, index in expected {testing.expect_value(t, messages[index].message, message)}
 			}
 		}
+
+		@(test)
+		descent_reports_control_and_late_tag_errors :: proc(t: ^testing.T) {
+			Example :: struct {text, message: string}
+			for example in ([?]Example{
+				{"package p\nf :: proc() { if x := 1 {} }\n", "Syntax Error: Expected 'boolean expression', found a simple statement."},
+				{"package p\n#+foo\nx :: 1\n", "Syntax Error: Lines starting with #+ (file tags) are only allowed before the package line."},
+				{"package p\nf :: proc() { else {} }\n", "Syntax Error: 'else' unattached to an 'if' statement"},
+			}) {
+				fixture: Outline_Fixture
+				if make_outline(t, example.text, &fixture) {
+					messages: [8]diagnostic.Message
+					message_text: [2048]u8
+					nodes: [128]Descent_Node
+					state := Descent{snapshot = fixture.snapshot, tokens = fixture.tokens[:fixture.input.token_count], messages = messages[:], text = message_text[:], nodes = nodes[:]}
+					_ = descent_file(&state)
+					if testing.expect_value(t, state.message_count, 1) {testing.expect_value(t, messages[0].message, example.message)}
+				}
+				source.destroy_snapshot(&fixture.snapshot)
+			}
+		}
+
+		@(test)
+		descent_checks_field_prefixes :: proc(t: ^testing.T) {
+			Example :: struct {text, message: string}
+			for example in ([?]Example{
+				{"package p\nf :: proc(#no_alias #no_alias p: ^int) {}\n", "Syntax Error: Multiple '#no_alias' in this field list"},
+				{"package p\nf :: proc(using a, b: int) {}\n", "Syntax Error: Cannot apply 'using' to more than one of the same type"},
+				{"package p\nT :: struct(#no_alias N: int) {}\n", "Syntax Error: '#no_alias' is not allowed within this field list"},
+				{"package p\nf :: proc(#unknown p: int) {}\n", "Syntax Error: Unknown prefix kind '#unknown'"},
+			}) {
+				fixture: Outline_Fixture
+				if make_outline(t, example.text, &fixture) {
+					messages: [8]diagnostic.Message
+					message_text: [2048]u8
+					nodes: [128]Descent_Node
+					state := Descent{snapshot = fixture.snapshot, tokens = fixture.tokens[:fixture.input.token_count], messages = messages[:], text = message_text[:], nodes = nodes[:]}
+					_ = descent_file(&state)
+					if testing.expect_value(t, state.message_count, 1) {testing.expect_value(t, messages[0].message, example.message)}
+				}
+				source.destroy_snapshot(&fixture.snapshot)
+			}
+		}
 		source.destroy_snapshot(&fixture.snapshot)
 	}
 }
