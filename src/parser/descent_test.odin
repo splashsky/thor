@@ -4,6 +4,7 @@ import "../diagnostic"
 import "../lexer"
 import "../source"
 import "../syntax"
+import "core:mem"
 import "core:testing"
 
 @(private="package")
@@ -37,6 +38,29 @@ recursive_file_publishes_tree_and_source_errors :: proc(t: ^testing.T) {
 	testing.expect_value(t, short_error, Expression_Error.Insufficient_Buffers)
 	_, decoder_error := parse_file(snapshot, raw[:lexed.token_count], input[:normalized.token_count], nodes[:], messages[:], text[:], nil, context.allocator)
 	testing.expect_value(t, decoder_error, Expression_Error.Invalid_Stream)
+}
+
+@(test)
+recursive_nodes_grow_and_release_on_allocation_failure :: proc(t: ^testing.T) {
+	for fail in ([?]bool{false, true}) {
+		probe := Expression_Allocation_Probe{backing = context.allocator, fail_at = 2 if fail else 0}
+		allocator := mem.Allocator{procedure = expression_probe_allocate, data = &probe}
+		nodes := make([]Descent_Node, 1, allocator)
+		state := Descent{nodes = nodes, allocator = allocator}
+		first := descent_node(&state, .Name, 0, 1)
+		second := descent_node(&state, .Name, 1, 2)
+		testing.expect_value(t, first, 1)
+		if fail {
+			testing.expect_value(t, second, 0)
+			testing.expect(t, state.allocation_failed && state.capacity_exceeded)
+		} else {
+			testing.expect_value(t, second, 2)
+			testing.expect_value(t, state.nodes[0].kind, syntax.Kind.Name)
+			testing.expect(t, len(state.nodes) >= 2)
+		}
+		delete(state.nodes, allocator)
+		testing.expect_value(t, probe.outstanding, 0)
+	}
 }
 
 @(test)

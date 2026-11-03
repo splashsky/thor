@@ -22,16 +22,12 @@ parse_file :: proc(snapshot: source.Snapshot, raw: []lexer.Token, tokens: []Inpu
 		if !token.synthetic && (token.kind != original.kind || token.span != original.span) {return {}, .Invalid_Stream}
 	}
 	if allocator.procedure == nil {return {}, .Invalid_Allocator}
-	if len(tokens) > (max(int) - 16) / 12 || u64(len(tokens)) > (u64(max(u32)) - 16) / 12 {return {}, .Too_Large}
-	count := len(tokens)*12 + 16
-	if count > max(int) / size_of(Descent_Node) || count > max(int) / size_of(Descent_Write_Frame) {return {}, .Too_Large}
+	if len(tokens) > max(int) / size_of(Descent_Node) || u64(len(tokens)) > u64(max(u32)) {return {}, .Too_Large}
+	count := max(64, len(tokens))
 	nodes, node_error := make([]Descent_Node, count, allocator)
 	if node_error != nil || len(nodes) != count {return {}, .Allocation_Failed}
-	defer delete(nodes, allocator)
-	stack, stack_error := make([]Descent_Write_Frame, count, allocator)
-	if stack_error != nil || len(stack) != count {return {}, .Allocation_Failed}
-	defer delete(stack, allocator)
-	state := Descent{snapshot = snapshot, raw = raw, tokens = tokens, nodes = nodes, messages = messages, text = text, decode_text = decode}
+	state := Descent{snapshot = snapshot, raw = raw, tokens = tokens, nodes = nodes, messages = messages, text = text, decode_text = decode, allocator = allocator}
+	defer delete(state.nodes, allocator)
 	continuations := -1
 	for token, i in raw {
 		if token.kind == .Backslash {
@@ -55,6 +51,8 @@ parse_file :: proc(snapshot: source.Snapshot, raw: []lexer.Token, tokens: []Inpu
 		}
 	}
 	root := descent_file(&state)
+	if state.allocation_failed {return {}, .Allocation_Failed}
+	if state.too_large {return {}, .Too_Large}
 	if state.capacity_exceeded {return {}, .Insufficient_Buffers}
 	if tokens[state.position].kind == .Kw_Package {
 		header_error := false
@@ -91,6 +89,10 @@ parse_file :: proc(snapshot: source.Snapshot, raw: []lexer.Token, tokens: []Inpu
 		write += 1
 	}
 	state.message_count = write
+	if state.node_count > max(int) / size_of(Descent_Write_Frame) {return {}, .Too_Large}
+	stack, stack_error := make([]Descent_Write_Frame, state.node_count, allocator)
+	if stack_error != nil || len(stack) != state.node_count {return {}, .Allocation_Failed}
+	defer delete(stack, allocator)
 	written, ok := descent_write_nodes(&state, root, output, stack)
 	if !ok {return {}, .Insufficient_Buffers}
 	has_errors := false

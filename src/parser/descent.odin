@@ -1,5 +1,7 @@
 package parser
 
+import "core:mem"
+
 import "../diagnostic"
 import "../lexer"
 import "../source"
@@ -29,9 +31,11 @@ Descent :: struct {
 	text: []u8,
 	text_count: int,
 	nodes: []Descent_Node,
+	allocator: mem.Allocator,
 	node_count, expression_level: int,
 	fix_position, fix_count: int,
 	has_fix, halted, capacity_exceeded, allow_range, stop_in, foreign_scope, allow_empty_operand: bool,
+	allocation_failed, too_large: bool,
 }
 
 @(private="package", require_results)
@@ -173,8 +177,30 @@ descent_separator :: proc(state: ^Descent) {
 @(private="package", require_results)
 descent_node :: proc(state: ^Descent, kind: syntax.Kind, start, end: int, children: []int = nil) -> int {
 	if state.node_count >= len(state.nodes) {
-		state.capacity_exceeded = true
-		return 0
+		if state.allocator.procedure == nil {
+			state.capacity_exceeded = true
+			return 0
+		}
+		if u64(state.node_count) >= u64(max(u32)) || len(state.nodes) > max(int) / 2 {
+			state.too_large = true
+			state.capacity_exceeded = true
+			return 0
+		}
+		size := min(max(64, len(state.nodes) * 2), int(max(u32)))
+		if size > max(int) / size_of(Descent_Node) {
+			state.too_large = true
+			state.capacity_exceeded = true
+			return 0
+		}
+		grown, error := make([]Descent_Node, size, state.allocator)
+		if error != nil || len(grown) != size {
+			state.allocation_failed = true
+			state.capacity_exceeded = true
+			return 0
+		}
+		copy(grown, state.nodes)
+		delete(state.nodes, state.allocator)
+		state.nodes = grown
 	}
 	state.node_count += 1
 	id := state.node_count
