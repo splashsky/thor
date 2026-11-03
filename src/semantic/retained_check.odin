@@ -20,6 +20,7 @@ Retained_Check_Input :: struct {
 	scratch: mem.Allocator,
 	declaration_files: []Retained_Declaration_File,
 	retention_owner: Symbol_ID,
+	enclosing_procedure: Type_ID,
 }
 
 Builtin_Uncovered :: struct {
@@ -46,6 +47,11 @@ retained_check_node :: proc(input: Retained_Check_Input, report: ^Uncovered_Repo
 	if input.scope == 0 || u64(input.scope) > u64(len(artifact.scopes)) {return {}, .Invalid_Scope}
 	if input.retention_owner != 0 && u64(input.retention_owner) > u64(len(artifact.symbols)) {return {}, .Invalid_Symbol}
 	if input.expected_type != 0 && u64(input.expected_type) > u64(len(artifact.types)) {return {}, .Invalid_Type}
+	if input.enclosing_procedure != 0 {
+		if u64(input.enclosing_procedure) > u64(len(artifact.types)) {return {}, .Invalid_Type}
+		signature := artifact.types[int(input.enclosing_procedure) - 1]
+		if signature.kind != .Proc || !signature.retained_proc {return {}, .Invalid_Type}
+	}
 	if input.scratch.procedure == nil {return {}, .Invalid_Allocator}
 	view, source_error := source.view(input.snapshot)
 	root, root_error := syntax.node(input.tree, 1)

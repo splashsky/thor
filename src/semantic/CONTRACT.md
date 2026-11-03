@@ -2306,6 +2306,14 @@ named arguments, while preserving their source order.
 
 ## Retained statement checking
 
+`Retained_Check_Input.enclosing_procedure` is zero outside a procedure or a
+resolved retained procedure signature owned by the same checker artifact. The
+caller passes the innermost procedure signature throughout its body and nested
+statement and expression checks. An out-of-range, non-procedure, or non-retained
+handle returns `Invalid_Type`. The handle is borrowed for the call; its owner
+must remain live. This field identifies the enclosing signature only: it does
+not report lexical `context` availability, which can change within a body.
+
 Statement dispatch accepts empty statements and checks ordinary blocks containing
 empty statements, nested blocks, expression statements and if statements. Each checked block
 creates an artifact-owned block scope with the supplied scope as parent. The
