@@ -168,6 +168,21 @@ recursive_file_preserves_warnings_without_marking_errors :: proc(t: ^testing.T) 
 }
 
 @(test)
+recursive_file_retains_body_warning_before_checking :: proc(t: ^testing.T) {
+	fixture: Outline_Fixture
+	defer source.destroy_snapshot(&fixture.snapshot)
+	if !make_outline(t, "package main\nmain :: proc() {\n S :: struct #align 16 {x: u8}\n _ = missing\n}\n", &fixture) {return}
+	testing.expect(t, fixture.result.complete && !fixture.result.has_errors)
+	if !testing.expect_value(t, fixture.result.diagnostic_count, 1) {return}
+	warning := fixture.messages[0]
+	testing.expect_value(t, warning.severity, diagnostic.Severity.Warning)
+	testing.expect_value(t, warning.primary.start, 44)
+	testing.expect_value(t, warning.primary.end, 44)
+	testing.expect_value(t, warning.message, "Syntax Warning: #align requires parentheses around the expression")
+	testing.expect_value(t, warning.help, "\tSuggestion: #align(16)")
+}
+
+@(test)
 recursive_file_retains_keyword_notes :: proc(t: ^testing.T) {
 	fixture: Outline_Fixture
 	defer source.destroy_snapshot(&fixture.snapshot)

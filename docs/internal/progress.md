@@ -436,3 +436,91 @@ the default build (three runs each), and `examples/all` in 3.6 to 3.7 s against
 6.6 to 14.1 s (two runs each). The reference takes about 0.08 s on the probe.
 Changing the candidate build's optimization level is a toolchain decision; it
 needs a full corpus comparison of the optimized candidate before adoption.
+
+## M3 parse mismatch triage
+
+The 53 cases below were triaged from the raw reference and candidate stderr
+in `artifacts/corpus/20261103T164922Z-db59233e` on main `a8253400`.
+The reference reports `dev-2026-10-nightly:84bc3fc`; its SHA-256 is
+`19e23dbe5153cbb317e3efdac1a43951a524e775ac9054dcb937fec48b8f2d5b`.
+Class A (51 cases) denotes differing parse-phase output, a tool failure in
+place of a parse-only result, or a failure to complete a warning-only check.
+Class B (2 cases) denotes matching or withheld parse output followed by a
+checker diagnostic that is missing or different. Warning-only checks are
+class A even where the immediate obstacle is checker completion.
+
+The historical causes comprise attributes (6), lexer (7), exact numeric
+conversion (2), imports (4), labels (1), loop initializers (1), unroll (8),
+matrix (3), bit-set (1), bit-field (1), parameters (9), warning/checker
+completion (4), tags (2), implicit-selector type recovery (1), type-switch
+recovery (1), and checker output (2). The targeted comparison at
+`artifacts/corpus/20261103T171228Z-38df6d08/report.json` passes 34/53;
+17 class A and both class B cases remain different.
+The full comparison in `artifacts/corpus/20261103T171331Z-d0b1b5b1/report.json`
+passes 3387/4636, with 34 improvements and no regressions or timeouts against
+`20261103T164846Z-c90f9fbc` (3353/4636).
+
+| Case | Class | Root cause and disposition |
+| --- | --- | --- |
+| `attribute_assignment` | A | Attribute target assignment span and wording; fixed. |
+| `attribute_control` | A | Attribute target control-statement span; fixed. |
+| `comp_attr_dir_decl_reject` | A | Attribute target directive-expression span differs. |
+| `comp_dir_attr_decl_reject` | A | Directive-expression statement span differs. |
+| `file_attribute_conditional` | A | Attribute target conditional span; fixed. |
+| `foreign_body_attr_when` | A | Attribute target conditional span; fixed. |
+| `conditional_lexical_error` | A | Invalid-token fatal parse diagnostic and illegal-character wording, location, and recovery differ. |
+| `lex_bad_utf8_reject` | A | Invalid UTF-8 reporting and fatal-token diagnostic differ. |
+| `lex_formfeed_reject` | A | Illegal-character reporting and fatal-token diagnostic differ. |
+| `lex_nul_reject` | A | NUL reporting and fatal-token diagnostic differ. |
+| `lex_unterminated_block_reject` | A | Unterminated block-comment EOF wording and position; fixed. |
+| `lexical_missing_digits` | A | Invalid base-prefix reporting and fatal-token recovery differ. |
+| `lexical_open_comment` | A | Unterminated block-comment EOF wording and position; fixed. |
+| `m3exact_exponent_limit` | A | Exact integer conversion permits a reference-rejected exponent. |
+| `m3exact_fraction_exponent_limit` | A | Exact rational conversion permits a reference-rejected exponent. |
+| `foreign_import_nonstr` | A | Invalid unnamed foreign import path diagnostic; fixed. |
+| `import_missing_path` | A | Invalid import path span and invalid-token recovery differ. |
+| `import_using` | A | Unnamed using-import diagnostic position; fixed. |
+| `m3_import_using` | A | Unnamed using-import diagnostic position; fixed. |
+| `label_using` | A | Illegal using-declaration diagnostic after a bad declaration; fixed. |
+| `loop_initializer_only` | A | Initializer-only loop syntax diagnostic; fixed. |
+| `unroll_argument_separator` | A | Unroll argument expression nesting; fixed. |
+| `unroll_argument_spread` | A | Unroll argument expression nesting; fixed. |
+| `unroll_bare_for` | A | Unroll operand parsing with expression nesting; fixed. |
+| `unroll_binding_expression` | A | Unroll binding identifier-list recovery; fixed. |
+| `unroll_binding_selector` | A | Unroll binding identifier-list recovery; fixed. |
+| `unroll_input_membership` | A | Top-level membership prematurely consumed in unroll input; fixed. |
+| `unroll_newline` | A | Unroll argument expression nesting; fixed. |
+| `unroll_trailing_binding` | A | Unroll trailing binding recovery; fixed. |
+| `special_matrix_column` | A | Matrix operand nesting and recovery; fixed. |
+| `special_matrix_comma` | A | Matrix operand nesting and recovery; fixed. |
+| `special_matrix_newline` | A | Matrix operand nesting and recovery; fixed. |
+| `special_set_domain` | A | Bit-set operand nesting and recovery; fixed. |
+| `special_field_names` | A | Multiple names in a bit-field; fixed. |
+| `procedure_default_names` | A | Default value on multiple names; fixed. |
+| `procedure_unnamed_default` | A | Unnamed default closing-delimiter recovery; fixed. |
+| `procedure_variadic_names` | A | Multiple names on variadic parameter; fixed. |
+| `procedure_variadic_order` | A | Variadic parameter ordering; fixed. |
+| `record_empty_parameters` | A | Empty record parameter names; fixed. |
+| `record_mixed_parameters` | A | Mixed polymorphic and ordinary record parameter names; fixed. |
+| `record_unnamed_parameters` | A | Unnamed record parameter list; fixed. |
+| `shared_name_unnamed_then_named` | A | Shared parameter expression-to-name conversion missing. |
+| `shared_name_unnamed_using` | A | Shared parameter prefixes and name-count validation differ. |
+| `multiple_region_warnings` | A | Warnings are withheld when checker completion fails. |
+| `tag_warning_alias` | A | Warning is withheld when checker completion fails. |
+| `tag_warning_align` | A | Warning is withheld when checker completion fails. |
+| `tag_warning_union` | A | Warning is withheld when checker completion fails. |
+| `proc_tag_missing` | A | Unknown procedure-tag diagnostic after a missing name; fixed. |
+| `tag_missing_name` | A | Empty aggregate field recovery after a missing tag name; fixed. |
+| `type_implicit_selector` | A | Declaration type is optional, leaving an implicit selector for statement recovery; fixed. |
+| `switch_type_initializer` | A | Type-switch header recovery fails before the reference parse diagnostics. |
+| `switch_type_binding_count` | B | Checker emits the right binding-count finding without the reference's `Syntax Error:` prefix. |
+| `body_warning_undeclared_reject` | B | Exact parse warning is retained but withheld when checker completion fails; reference then emits an undeclared-name error. |
+
+The body-warning fixture's parser finding was checked independently for its
+severity, offset and zero-width span, message, and suggestion. Publishing it
+without the subsequent checker finding would produce a misleading partial
+transcript, so the existing pipeline failure remains preferable. Likewise the
+warning-only cases require a complete check, not unconditional warning output.
+The exact-number limits require the reference's normalized coefficient and
+overflow rules as well as exponent bounds; they are not addressed by a simple
+exponent cutoff.
