@@ -11,10 +11,10 @@ import "core:mem"
 Unit_Entry :: enum {None, Expression, Type, Body, Foreign_Body}
 
 @(private="package", require_results)
-sort_source_findings :: proc(messages: []diagnostic.Message, allocator: mem.Allocator) -> bool {
+sort_source_findings :: proc(messages: []diagnostic.Message, text: string, allocator: mem.Allocator) -> bool {
 	sorted := true
 	for i in 1..<len(messages) {
-		if messages[i - 1].primary.start > messages[i].primary.start {sorted = false; break}
+		if diagnostic.reference_offset(text, messages[i - 1]) > diagnostic.reference_offset(text, messages[i]) {sorted = false; break}
 	}
 	if sorted {return true}
 	scratch := make([]diagnostic.Message, len(messages), allocator)
@@ -29,7 +29,7 @@ sort_source_findings :: proc(messages: []diagnostic.Message, allocator: mem.Allo
 			end := middle + min(width, len(messages) - middle)
 			left, right, out := start, middle, start
 			for left < middle && right < end {
-				if from[left].primary.start <= from[right].primary.start {
+				if diagnostic.reference_offset(text, from[left]) <= diagnostic.reference_offset(text, from[right]) {
 					to[out] = from[left]
 					left += 1
 				} else {

@@ -52,7 +52,8 @@ Reference text presentation crops long excerpts by terminal-cell widths and
 positions carets by grapheme boundaries. A grapheme's width is the normalized
 East Asian width of its first scalar, as measured in the selected reference.
 Reference JSON reports tokenizer byte offsets and source display columns
-independently. A reference record borrows its message and snapshot only during
+independently, including the character following a malformed bit pattern.
+A reference record borrows its message and snapshot only during
 the call. Semantic text uses the standard message presentation above.
 
 Rendering and measurement perform no allocations, require no context, and have

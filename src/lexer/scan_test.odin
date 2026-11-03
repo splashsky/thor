@@ -179,6 +179,21 @@ malformed_literals_report_conditions_and_recover_at_newlines :: proc(t: ^testing
 }
 
 @(test)
+bit_pattern_diagnostic_counts_digits_and_points_after_token :: proc(t: ^testing.T) {
+	snapshot, error := source.create_snapshot(1, "input", "0h1_2g", context.allocator)
+	if !testing.expect_value(t, error, source.Error.None) {return}
+	defer source.destroy_snapshot(&snapshot)
+	tokens: [4]Token
+	messages: [2]diagnostic.Message
+	text: [128]u8
+	result, scan_error := scan(snapshot, tokens[:], messages[:], text[:])
+	if !testing.expect_value(t, scan_error, Error.None) || !testing.expect_value(t, result.diagnostic_count, 1) {return}
+	testing.expect_value(t, messages[0].message, "Syntax Error: Invalid hexadecimal float, expected 4, 8, or 16 digits, got 2")
+	testing.expect_value(t, messages[0].primary.start, u64(5))
+	testing.expect_value(t, messages[0].primary.end, u64(5))
+}
+
+@(test)
 encoding_errors_are_detected_inside_comments_and_strings :: proc(t: ^testing.T) {
 	expected := [?]Kind{.Line_Comment, .Newline, .String, .Invalid, .Invalid, .EOF}
 	codes := [?]string{"LEX001", "LEX002", "LEX003", "LEX011"}

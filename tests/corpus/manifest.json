@@ -1,6 +1,24 @@
 {
   "cases": [
     {
+      "id": "m2_bit_pattern_length",
+      "category": "literal_rejection",
+      "path": "cases/m2_bit_pattern_length",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Syntax Error: Invalid hexadecimal float, expected 4, 8, or 16 digits, got 2"
+    },
+    {
+      "id": "m2_bit_pattern_following_token",
+      "category": "literal_rejection",
+      "path": "cases/m2_bit_pattern_following_token",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Syntax Error: Invalid hexadecimal float, expected 4, 8, or 16 digits, got 3"
+    },
+    {
       "id": "m2_paren_missing_close",
       "category": "syntax_rejection",
       "path": "cases/m2_paren_missing_close",

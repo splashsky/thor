@@ -51,6 +51,8 @@ split or accepted as semantic values. Empty base prefixes and incorrectly sized
 bit patterns produce lexical diagnostics. Keywords exclude built-in names and
 literal identifiers such as boolean/nil spellings. The legacy membership spelling
 is classified but reported with a correction by `scan`.
+Bit-pattern length diagnostics count hexadecimal digits without separators,
+point after the token, and borrow their formatted text from the caller's buffer.
 
 Quoted/rune, raw, and triple-delimited literals retain delimiters and escapes.
 Quoted escape structure and rune character count are checked; raw strings do not

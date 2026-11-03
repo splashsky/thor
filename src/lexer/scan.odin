@@ -41,16 +41,15 @@ report :: proc(state: ^State, code, message, help: string, start, end: int) {
 }
 
 @(private="package")
-report_escape_character :: proc(state: ^State, character: rune, position: int) {
-	prefix, suffix := "Syntax Error: Illegal character ", " in escape sequence"
-	digits: [16]u8
+report_number :: proc(state: ^State, code, prefix, suffix: string, value: u64, position: int) {
+	digits: [24]u8
 	at := len(digits)
-	value := u32(character)
+	number := value
 	for {
 		at -= 1
-		digits[at] = u8(value % 10) + '0'
-		value /= 10
-		if value == 0 {break}
+		digits[at] = u8(number % 10) + '0'
+		number /= 10
+		if number == 0 {break}
 	}
 	size := len(prefix) + len(digits) - at + len(suffix)
 	if size > max(int) - state.result.diagnostic_text_bytes {
@@ -67,7 +66,7 @@ report_escape_character :: proc(state: ^State, character: rune, position: int) {
 		end += copy(state.rendered[end:], suffix)
 		message = string(state.rendered[start:end])
 	}
-	report(state, "LEX006", message, "", position, position)
+	report(state, code, message, "", position, position)
 }
 
 @(private="package", require_results)
@@ -160,7 +159,7 @@ number :: proc(state: ^State) -> Kind {
 				}
 			}
 			if count != 4 && count != 8 && count != 16 {
-				report(state, "LEX005", "A floating-point bit pattern needs 4, 8, or 16 hexadecimal digits.", "Use the number of digits required by the floating-point width.", start, state.position)
+				report_number(state, "LEX005", "Syntax Error: Invalid hexadecimal float, expected 4, 8, or 16 digits, got ", "", u64(count), state.position)
 			}
 			return .Float
 		}
@@ -227,7 +226,7 @@ escape :: proc(state: ^State) {
 			return
 		}
 		if digit(current(state)) >= base {
-			report_escape_character(state, current(state), state.position)
+			report_number(state, "LEX006", "Syntax Error: Illegal character ", " in escape sequence", u64(current(state)), state.position)
 			return
 		}
 		advance(state)

@@ -6,7 +6,7 @@ import "core:unicode/utf8"
 @(require_results)
 reference_offset :: proc(text: string, message: Message) -> u64 {
 	offset := message.primary.start
-	if (message.code == "LEX006" || message.code == "LEX007" || message.code == "LEX008") && offset < u64(len(text)) {
+	if (message.code == "LEX005" || message.code == "LEX006" || message.code == "LEX007" || message.code == "LEX008") && offset < u64(len(text)) {
 		_, width := utf8.decode_rune(text[int(offset):])
 		offset += u64(width)
 	}

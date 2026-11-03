@@ -324,7 +324,7 @@ check_text :: proc(name, text: string, allocator: mem.Allocator, config: Build_C
 		}
 	}
 	if (result.literal_findings > 0 || lexical.diagnostic_count > 0) &&
-	   !sort_source_findings(messages[:check_tail], allocator) {
+	   !sort_source_findings(messages[:check_tail], text, allocator) {
 		bundle.tool_failure = "allocate"
 		return bundle
 	}
