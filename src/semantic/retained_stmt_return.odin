@@ -83,6 +83,13 @@ retained_stmt_return :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 	if expression_error != .None || expression == 0 {return .Invalid_Value}
 	next, next_error = syntax.next_sibling(input.tree, expression)
 	if next_error != .None {return .Invalid_Value}
+	if next == 0 && result_count > 1 {
+		node, node_error := syntax.node(input.tree, expression)
+		if node_error != .None {return .Invalid_Value}
+		if node.kind == .Call_Expression {
+			return retained_stmt_return_tuple(input, report, expression, first_type, result_count)
+		}
+	}
 	if next != 0 || result_count > 1 {
 		return retained_stmt_return_values(input, report, expression, result_count)
 	}
@@ -112,6 +119,35 @@ retained_stmt_return :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 	}
 	_, assignment_error := retained_check_assignment(nested, operand, first_type, "return statement", false, report)
 	return assignment_error
+}
+
+@(private="package")
+retained_stmt_return_tuple :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, expression: syntax.Node_ID, first_type: Type_ID, result_count: int) -> Error {
+	data := (^Retained_Checker_Data)(input.checker)
+	result_type, result_error := procedure_result_type(data.artifact, input.enclosing_procedure)
+	if result_error != .None {return result_error}
+	expected_count, expected_error := tuple_count(data.artifact, result_type)
+	if expected_error != .None {return expected_error}
+	if expected_count != result_count {return .Invalid_Type}
+	nested := input
+	nested.node, nested.expected_type = expression, first_type
+	operand, check_error := check_retained_expression(nested, report)
+	if check_error != .None {return check_error}
+	if operand.mode != .Value {return retained_uncovered_node(nested, report)}
+	actual_count, actual_error := tuple_count(data.artifact, operand.type)
+	if actual_error == .Invalid_Kind {return retained_uncovered_node(nested, report)}
+	if actual_error != .None {return actual_error}
+	if actual_count != expected_count {return retained_uncovered_node(input, report)}
+	for i in 0..<expected_count {
+		actual, element_error := tuple_element(data.artifact, operand.type, i)
+		if element_error != .None {return element_error}
+		expected, expected_element_error := tuple_element(data.artifact, result_type, i)
+		if expected_element_error != .None {return expected_element_error}
+		equal, equal_error := types_equal(data.artifact, actual, expected)
+		if equal_error != .None {return equal_error}
+		if !equal {return retained_uncovered_node(nested, report)}
+	}
+	return .None
 }
 
 @(private="package")

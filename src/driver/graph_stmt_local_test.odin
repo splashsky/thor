@@ -8,6 +8,7 @@ import "core:testing"
 retained_block_locals_use_full_file_tree :: proc(t: ^testing.T) {
 	for example in ([?]struct {text: string, vet: bool, error: semantic.Error}{
 		{"package p\nmain :: proc() {x := 1; _ = 2}\n", false, .None},
+		{"package p\nmain :: proc() {x := 1; y := x; _ = y}\n", false, .None},
 		{"package p\nmain :: proc() {x := 1; c :: x}\n", false, .Uncovered_Construct},
 		{"package p\nmain :: proc() {x := 1}\n", true, .Uncovered_Construct},
 		{"#+vet unused-variables\npackage p\nmain :: proc() {x := 1}\n", false, .Uncovered_Construct},

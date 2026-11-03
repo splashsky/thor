@@ -2863,8 +2863,9 @@ an unnamed result list reports its expected count. One scalar return expression
 is checked against a single result through the assignment checker, or reports
 that no values are expected for a void signature. An equal-length list of two
 or more scalar expressions is checked against the ordered result tuple: all
-expressions are checked before assignments are checked in order. Calls,
-optional values, tuple-valued expression unpacking and other nonempty arity
+expressions are checked before assignments are checked in order. A single call
+can supply a result tuple when its arity and each element type exactly match
+the signature. Other call results, optional values and other nonempty arity
 mismatches report uncovered. Return dispatch does not establish control-flow
 termination or missing-return behavior. Block traversal checks a return only
 when it is the last nonempty statement of the direct procedure body; nested
