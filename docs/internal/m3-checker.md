@@ -210,6 +210,24 @@ entities and `retained_intrinsics_operand` resolves their stable IDs by symbol.
 The current coverage inventory is syntactic, so initialization alone does not
 reduce its uncovered counts.
 
+## Builtin checkpoint
+
+The builtin dispatcher covers `len`, `cap`, `size_of`, and `align_of` for
+the domains described by the semantic contract. Constant array lengths,
+UTF-8 and UTF-16 string lengths, and target-dependent extents are stored as
+checker-owned exact integers. Runtime lengths and capacities retain the
+reference's contextual `int`/`uint` behavior. Arity diagnostics name the
+written callee, so builtin aliases are not replaced with the canonical name.
+Library-source frequency sampling for `base:runtime` and `core:fmt` found
+234 `len`, 163 `size_of`, 30 `align_of`, and 14 `cap` calls; the dispatch
+probe awaits builtin call routing and only counts resolved calls.
+
+Runtime C-string lengths also require the reference's runtime dependency
+edges; these remain uncovered until the checker records those dependencies.
+`size_of` applied directly to address-of also remains uncovered until its
+warning is recorded. Other builtin IDs and unrepresented domains continue
+to fail closed. The production driver still uses the previous checker.
+
 The separate `retained_check_missing_entry` operation checks the direct initial
 package scope after collection and honors the no-entry-point option; finding a
 name there does not establish a valid entry signature.

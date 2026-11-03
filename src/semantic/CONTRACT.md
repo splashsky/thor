@@ -475,6 +475,23 @@ alone does not establish such an ID.
 Unhandled dispatch returns `Uncovered_Construct`, not a source diagnostic or
 successful checking. `retained_is_expression` and `retained_is_statement`
 classify the kinds dispatched by their respective entries.
+The retained `len`, `cap`, `size_of`, and `align_of` handlers check argument
+count before evaluating arguments and use the written callee for supported
+arity diagnostics. Their single argument is checked without an expected-type
+hint, as an expression or a type. Fixed-array lengths and capacities, including
+through one pointer, are untyped integer constants; constant string lengths
+count UTF-8 bytes or UTF-16 code units through the exact-value representation.
+Length of a slice or string and length or capacity of a dynamic array or map
+produce runtime values, with an `int` or `uint` contextual hint when supplied
+and `int` otherwise. A type argument is accepted only for a constant result.
+Size and alignment default untyped operands and query the injected target;
+their results are untyped integer constants. Recognized basic-domain length
+errors are recorded in the supplied sink. Named and spread arguments, domains
+whose rules are not represented, runtime C-string length dependencies, and
+the pointer-size warning form fail closed as uncovered. Generated constants
+are owned by the checker; syntax, diagnostics, target and scratch are borrowed
+for the call. Existing allocation, failure, determinism and cancellation rules
+apply.
 An identifier resolves the symbol selected by ordinary scope lookup, preserving
 shadowing. Installed universe symbols produce their type, constant, value or
 builtin operand; other registered constants resolve in their declaring-file

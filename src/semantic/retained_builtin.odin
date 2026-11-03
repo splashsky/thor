@@ -10,7 +10,12 @@ Retained_Builtin_Entry :: struct {
 }
 
 @(private="package")
-RETAINED_BUILTINS :: [?]Retained_Builtin_Entry{{}}
+RETAINED_BUILTINS :: [?]Retained_Builtin_Entry{
+	{Builtin_ID(Builtin_Kind.Len), retained_builtin_query},
+	{Builtin_ID(Builtin_Kind.Cap), retained_builtin_query},
+	{Builtin_ID(Builtin_Kind.Size_Of), retained_builtin_query},
+	{Builtin_ID(Builtin_Kind.Align_Of), retained_builtin_query},
+}
 
 @(require_results)
 check_retained_builtin :: proc(input: Retained_Check_Input, id: Builtin_ID, report: ^Uncovered_Report) -> (Retained_Operand, Error) {

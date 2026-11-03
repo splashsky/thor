@@ -1,6 +1,49 @@
 {
   "cases": [
     {
+      "id": "m3builtin_runtime",
+      "category": "checker_builtins",
+      "path": "cases/m3builtin_runtime",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3builtin_many",
+      "category": "checker_builtins",
+      "path": "cases/m3builtin_many",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Too many arguments for 'L', expected 1, got 2"
+    },
+    {
+      "id": "m3builtin_len_invalid",
+      "category": "checker_builtins",
+      "path": "cases/m3builtin_len_invalid",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "'len' is not supported for 'untyped integer'"
+    },
+    {
+      "id": "m3builtin_queries",
+      "category": "checker_builtins",
+      "path": "cases/m3builtin_queries",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3builtin_arity",
+      "category": "checker_builtins",
+      "path": "cases/m3builtin_arity",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Too few arguments for 'L', expected 1, got 0"
+    },
+    {
       "id": "m3stmt_if_blocks",
       "category": "checker_statements",
       "path": "cases/m3stmt_if_blocks",

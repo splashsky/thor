@@ -1,0 +1,228 @@
+package semantic
+
+import "../diagnostic"
+import "../source"
+import "../syntax"
+import "../target"
+import "core:testing"
+
+@(private="package")
+Retained_Builtin_Test :: struct {
+	snapshot: source.Snapshot,
+	tree: syntax.Tree,
+	artifact: Artifact,
+	checker: Retained_Checker,
+	scope: Scope_ID,
+}
+
+@(private="package")
+retained_builtin_test_destroy :: proc(f: ^Retained_Builtin_Test) {
+	destroy_retained_checker(&f.checker)
+	destroy_artifact(&f.artifact)
+	syntax.destroy_tree(&f.tree)
+	source.destroy_snapshot(&f.snapshot)
+}
+
+@(private="package")
+retained_builtin_test_make :: proc(t: ^testing.T, f: ^Retained_Builtin_Test, text: string, arg_kind: type_of((syntax.Token{}).kind)) -> bool {
+	snapshot, snapshot_error := source.create_snapshot(1, "input", text, context.allocator)
+	if !testing.expect_value(t, snapshot_error, source.Error.None) {return false}
+	f.snapshot = snapshot
+	end := u64(len(text))
+	has_arg := end > 3
+	tokens := [5]syntax.Token{
+		{kind = .Identifier, span = {1, 0, 1}},
+		{kind = .Open_Paren, span = {1, 1, 2}, origin = 1},
+		{kind = arg_kind, span = {1, 2, end - 1}, origin = 2},
+		{kind = .Close_Paren, span = {1, end - 1, end}, origin = 3},
+		{kind = .EOF, span = {1, end, end}, origin = 4},
+	}
+	nodes := [5]syntax.Node{
+		{kind = .File, span = {1, 0, end}, tokens = {0, 5}},
+		{kind = .Call_Expression, parent = 1, span = {1, 0, end}, tokens = {0, 4}},
+		{kind = .Identifier_Expression, parent = 2, span = {1, 0, 1}, tokens = {0, 1}},
+		{kind = .Argument_List, parent = 2, span = {1, 1, end}, tokens = {1, 4}},
+		{kind = .Literal_Expression, parent = 4, span = {1, 2, end - 1}, tokens = {2, 3}},
+	}
+	if arg_kind == .Identifier {nodes[4].kind = .Identifier_Expression}
+	token_count, node_count := 5, 5
+	if !has_arg {
+		tokens[2] = {kind = .Close_Paren, span = {1, 2, 3}, origin = 2}
+		tokens[3] = {kind = .EOF, span = {1, 3, 3}, origin = 3}
+		nodes[0].tokens.end = 4
+		nodes[1].tokens.end = 3
+		nodes[3].tokens.end = 3
+		token_count, node_count = 4, 4
+	}
+	tree, tree_error := syntax.create_tree(snapshot, tokens[:token_count], nodes[:node_count], context.allocator)
+	if !testing.expect_value(t, tree_error, syntax.Error.None) {return false}
+	f.tree = tree
+	artifact, artifact_error := create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, Error.None) {return false}
+	f.artifact = artifact
+	scope, scope_error := artifact_scope(artifact, 0, .Package)
+	if !testing.expect_value(t, scope_error, Error.None) {return false}
+	f.scope = scope
+	checker, checker_error := create_retained_checker(artifact, context.allocator)
+	if !testing.expect_value(t, checker_error, Error.None) {return false}
+	f.checker = checker
+	return true
+}
+
+@(private="package")
+retained_builtin_test_input :: proc(f: ^Retained_Builtin_Test) -> Retained_Check_Input {
+	return {
+		checker = f.checker, tree = f.tree, scope = f.scope, node = 2,
+		snapshot = f.snapshot, description = target.windows_amd64(), scratch = context.allocator,
+	}
+}
+
+// Reference: m3builtin_queries.
+@(test)
+retained_builtin_queries_fold_array_and_layout :: proc(t: ^testing.T) {
+	f: Retained_Builtin_Test
+	defer retained_builtin_test_destroy(&f)
+	if !retained_builtin_test_make(t, &f, "L(x)", .Identifier) {return}
+	element, _ := retained_typed_basic(f.artifact, .U32)
+	array, _ := artifact_array(f.artifact, element, 3)
+	_, symbol_error := artifact_symbol(f.artifact, "x", f.scope, .Type_Name, array, false, {1, 2, 3})
+	if !testing.expect_value(t, symbol_error, Error.None) {return}
+	input := retained_builtin_test_input(&f)
+	for item in ([?]struct {kind: Builtin_Kind, want: string}{
+		{.Len, "3"}, {.Cap, "3"}, {.Size_Of, "12"}, {.Align_Of, "4"},
+	}) {
+		report: Uncovered_Report
+		result, error := check_retained_builtin(input, Builtin_ID(item.kind), &report)
+		if !testing.expect_value(t, error, Error.None) {return}
+		testing.expect_value(t, result.mode, Addressing_Mode.Constant)
+		testing.expect_value(t, result.provenance, syntax.Node_Ref{2, {1, 0, 4}})
+		basic, basic_error := retained_basic_info(f.artifact, result.type)
+		testing.expect_value(t, basic_error, Error.None)
+		testing.expect_value(t, basic.untyped, Retained_Untyped_Kind.Integer)
+		value := (^Retained_Checker_Data)(f.checker).values[int(result.exact) - 1].value
+		testing.expect_value(t, value.components[0].text, item.want)
+		testing.expect_value(t, report.builtin_total, u64(0))
+	}
+}
+
+// Reference: m3builtin_queries and m3builtin_len_invalid.
+@(test)
+retained_builtin_queries_check_literals_and_default_layout :: proc(t: ^testing.T) {
+	for item in ([?]struct {text: string, token: type_of((syntax.Token{}).kind), kind: Builtin_Kind, want: string}{
+		{"L(\"a\")", .String, .Len, "3"},
+		{"L(3)", .Integer, .Size_Of, "8"},
+	}) {
+		f: Retained_Builtin_Test
+		if !retained_builtin_test_make(t, &f, item.text, item.token) {retained_builtin_test_destroy(&f); return}
+		input := retained_builtin_test_input(&f)
+		input.text_reader = {decode = retained_literal_test_text}
+		spelling := item.text
+		input.number_reader = {user_data = &spelling, decode = retained_conditional_test_number}
+		report: Uncovered_Report
+		result, error := check_retained_builtin(input, Builtin_ID(item.kind), &report)
+		if testing.expect_value(t, error, Error.None) {
+			testing.expect_value(t, result.mode, Addressing_Mode.Constant)
+			value := (^Retained_Checker_Data)(f.checker).values[int(result.exact) - 1].value
+			testing.expect_value(t, value.components[0].text, item.want)
+		}
+		retained_builtin_test_destroy(&f)
+	}
+	f: Retained_Builtin_Test
+	defer retained_builtin_test_destroy(&f)
+	if !retained_builtin_test_make(t, &f, "L(3)", .Integer) {return}
+	input := retained_builtin_test_input(&f)
+	spelling := "L(3)"
+	input.number_reader = {user_data = &spelling, decode = retained_conditional_test_number}
+	messages: [1]diagnostic.Message
+	text: [256]u8
+	sink := Retained_Diagnostic_Sink{messages = messages[:], text = text[:]}
+	input.diagnostics = &sink
+	report: Uncovered_Report
+	result, error := check_retained_builtin(input, Builtin_ID(Builtin_Kind.Len), &report)
+	testing.expect_value(t, error, Error.None)
+	testing.expect_value(t, result.mode, Addressing_Mode.Invalid)
+	if testing.expect_value(t, sink.message_count, 1) {
+		testing.expect_value(t, messages[0].message, "'len' is not supported for 'untyped integer'")
+		testing.expect_value(t, messages[0].primary, source.Span{1, 0, 4})
+	}
+}
+
+// Reference: m3builtin_arity.
+@(test)
+retained_builtin_arity_names_the_written_callee :: proc(t: ^testing.T) {
+	f: Retained_Builtin_Test
+	defer retained_builtin_test_destroy(&f)
+	if !retained_builtin_test_make(t, &f, "L()", .Identifier) {return}
+	input := retained_builtin_test_input(&f)
+	messages: [1]diagnostic.Message
+	text: [256]u8
+	sink := Retained_Diagnostic_Sink{messages = messages[:], text = text[:]}
+	input.diagnostics = &sink
+	report: Uncovered_Report
+	result, error := check_retained_builtin(input, Builtin_ID(Builtin_Kind.Len), &report)
+	testing.expect_value(t, error, Error.None)
+	testing.expect_value(t, result.mode, Addressing_Mode.Invalid)
+	if testing.expect_value(t, sink.message_count, 1) {
+		testing.expect_value(t, messages[0].message, "Too few arguments for 'L', expected 1, got 0")
+		testing.expect_value(t, messages[0].primary, source.Span{1, 2, 2})
+	}
+	input.diagnostics = nil
+	uncovered: [1]Builtin_Uncovered
+	report.builtins = uncovered[:]
+	_, no_sink := check_retained_builtin(input, Builtin_ID(Builtin_Kind.Len), &report)
+	testing.expect_value(t, no_sink, Error.Uncovered_Construct)
+	testing.expect_value(t, report.builtin_total, u64(1))
+}
+
+@(test)
+retained_builtin_length_handles_utf16_runtime_and_indirection :: proc(t: ^testing.T) {
+	f: Retained_Builtin_Test
+	defer retained_builtin_test_destroy(&f)
+	if !retained_builtin_test_make(t, &f, "L(x)", .Identifier) {return}
+	input := retained_builtin_test_input(&f)
+	node, _ := syntax.node(f.tree, input.node)
+	report: Uncovered_Report
+	data := (^Retained_Checker_Data)(f.checker)
+	string_type, _ := retained_untyped_basic(f.artifact, .String)
+	string16_type, _ := retained_typed_basic(f.artifact, .String16)
+	exact, _ := retained_store_exact(data, 0, exact_string("A\U0001f600B"))
+	converted, convert_error := retained_convert_to_typed(input, {mode = .Constant, type = string_type, exact = exact}, string16_type)
+	if !testing.expect_value(t, convert_error, Error.None) {return}
+	result, error := retained_builtin_length(input, Builtin_ID(Builtin_Kind.Len), &report, node, converted)
+	if !testing.expect_value(t, error, Error.None) {return}
+	testing.expect_value(t, data.values[int(result.exact) - 1].value.components[0].text, "4")
+	element, _ := retained_typed_basic(f.artifact, .U8)
+	array, _ := artifact_array(f.artifact, element, 3)
+	pointer, _ := artifact_pointer(f.artifact, array)
+	result, error = retained_builtin_length(input, Builtin_ID(Builtin_Kind.Cap), &report, node, {mode = .Variable, type = pointer})
+	if !testing.expect_value(t, error, Error.None) {return}
+	testing.expect_value(t, data.values[int(result.exact) - 1].value.components[0].text, "3")
+	slice, _ := artifact_slice(f.artifact, element)
+	hint, _ := retained_typed_basic(f.artifact, .Uint)
+	input.expected_type = hint
+	result, error = retained_builtin_length(input, Builtin_ID(Builtin_Kind.Len), &report, node, {mode = .Variable, type = slice})
+	testing.expect_value(t, error, Error.None)
+	testing.expect_value(t, result.mode, Addressing_Mode.Value)
+	testing.expect_value(t, result.type, hint)
+	distinct_type, _ := artifact_distinct(f.artifact, hint)
+	input.expected_type = distinct_type
+	result, error = retained_builtin_length(input, Builtin_ID(Builtin_Kind.Len), &report, node, {mode = .Variable, type = slice})
+	testing.expect_value(t, error, Error.None)
+	result_basic, _ := retained_basic_info(f.artifact, result.type)
+	testing.expect_value(t, result_basic.typed, target.Basic_Kind.Int)
+	dynamic_type, _ := retained_dynamic_array(f.artifact, element)
+	map_type, _ := artifact_map(f.artifact, hint, element)
+	for domain in ([2]Type_ID{dynamic_type, map_type}) {
+		for kind in ([2]Builtin_Kind{.Len, .Cap}) {
+			result, error = retained_builtin_length(input, Builtin_ID(kind), &report, node, {mode = .Variable, type = domain})
+			testing.expect_value(t, error, Error.None)
+			testing.expect_value(t, result.mode, Addressing_Mode.Value)
+		}
+	}
+	uncovered: [2]Builtin_Uncovered
+	report.builtins = uncovered[:]
+	_, type_error := retained_builtin_length(input, Builtin_ID(Builtin_Kind.Len), &report, node, {mode = .Type, type = slice})
+	testing.expect_value(t, type_error, Error.Uncovered_Construct)
+	_, cap_error := retained_builtin_length(input, Builtin_ID(Builtin_Kind.Cap), &report, node, {mode = .Variable, type = slice})
+	testing.expect_value(t, cap_error, Error.Uncovered_Construct)
+}

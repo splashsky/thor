@@ -1,0 +1,192 @@
+package semantic
+
+import "../diagnostic"
+import "../syntax"
+import "../target"
+
+@(private="package")
+retained_builtin_query_arity :: proc(input: Retained_Check_Input, id: Builtin_ID, report: ^Uncovered_Report, node: syntax.Node, callee: syntax.Node_ID, list: syntax.Node, count: int) -> (Retained_Operand, Error) {
+	if input.diagnostics == nil {return {}, retained_uncovered_builtin(input, id, report)}
+	callee_node, callee_error := syntax.node(input.tree, callee)
+	if callee_error != .None || callee_node.span.end < callee_node.span.start ||
+	   callee_node.span.end - callee_node.span.start > u64(max(int)) || list.tokens.end <= list.tokens.start {
+		return {}, .Invalid_Value
+	}
+	close, close_error := syntax.token(input.tree, list.tokens.end - 1)
+	if close_error != .None || close.kind != .Close_Paren {return {}, .Invalid_Value}
+	spelling_buffer := make([]u8, max(1, int(callee_node.span.end - callee_node.span.start)), input.scratch)
+	if spelling_buffer == nil {return {}, .Allocation_Failed}
+	defer delete(spelling_buffer, input.scratch)
+	name, name_error := retained_simple_expression_text(input, callee, spelling_buffer)
+	if name_error == .Invalid_Kind {return {}, retained_uncovered_builtin(input, id, report)}
+	if name_error != .None {return {}, name_error}
+	if len(name) > max(int) - 128 {return {}, .Too_Large}
+	text := make([]u8, len(name) + 128, input.scratch)
+	if text == nil {return {}, .Allocation_Failed}
+	defer delete(text, input.scratch)
+	messages: [1]diagnostic.Message
+	labels: [1]diagnostic.Label
+	point := close.span
+	point.end = point.start
+	_, error := check_type_query_arity(name, count, point, messages[:], labels[:], text)
+	if error != .None {return {}, error}
+	if error = retained_record_diagnostic(input.diagnostics, messages[0]); error != .None {return {}, error}
+	return Retained_Operand{mode = .Invalid, provenance = {input.node, node.span}}, .None
+}
+
+@(private="package")
+retained_builtin_query :: proc(input: Retained_Check_Input, id: Builtin_ID, report: ^Uncovered_Report) -> (Retained_Operand, Error) {
+	node, error := retained_check_node(input, report)
+	if error != .None {return {}, error}
+	if node.kind != .Call_Expression {return {}, .Invalid_Value}
+	callee, callee_error := syntax.first_child(input.tree, input.node)
+	if callee_error != .None || callee == 0 {return {}, .Invalid_Value}
+	list_id, list_error := syntax.next_sibling(input.tree, callee)
+	if list_error != .None || list_id == 0 {return {}, .Invalid_Value}
+	next, next_error := syntax.next_sibling(input.tree, list_id)
+	list, list_node_error := syntax.node(input.tree, list_id)
+	if next_error != .None || next != 0 || list_node_error != .None || list.kind != .Argument_List {
+		return {}, .Invalid_Value
+	}
+	first, first_error := syntax.first_child(input.tree, list_id)
+	if first_error != .None {return {}, .Invalid_Value}
+	count := 0
+	for arg := first; arg != 0; {
+		if count == max(int) {return {}, .Too_Large}
+		count += 1
+		next_arg, sibling_error := syntax.next_sibling(input.tree, arg)
+		if sibling_error != .None {return {}, .Invalid_Value}
+		arg = next_arg
+	}
+	if count != 1 {return retained_builtin_query_arity(input, id, report, node, callee, list, count)}
+	arg_node, arg_error := syntax.node(input.tree, first)
+	if arg_error != .None {return {}, .Invalid_Value}
+	if arg_node.kind == .Named_Argument || arg_node.kind == .Spread_Argument {
+		return {}, retained_uncovered_builtin(input, id, report)
+	}
+	if id == Builtin_ID(Builtin_Kind.Size_Of) && arg_node.kind == .Unary_Expression {
+		operator, operator_error := syntax.first_child(input.tree, first)
+		if operator_error != .None || operator == 0 {return {}, .Invalid_Value}
+		operator_node, operator_node_error := syntax.node(input.tree, operator)
+		if operator_node_error != .None || operator_node.kind != .Operator ||
+		   u64(operator_node.tokens.end) != u64(operator_node.tokens.start) + 1 {
+			return {}, .Invalid_Value
+		}
+		token, token_error := syntax.token(input.tree, operator_node.tokens.start)
+		if token_error != .None {return {}, .Invalid_Value}
+		if token.kind == .And {return {}, retained_uncovered_builtin(input, id, report)}
+	}
+	nested := input
+	nested.node = first
+	nested.expected_type = 0
+	operand: Retained_Operand
+	if retained_is_expression(arg_node.kind) {
+		operand, error = check_retained_expression(nested, report)
+	} else {
+		type: Type_ID
+		type, error = retained_resolve_type(nested, report)
+		operand = {mode = .Type, type = type, provenance = {first, arg_node.span}}
+	}
+	if error != .None {return {}, error}
+	if operand.mode == .Invalid {
+		operand.provenance = {input.node, node.span}
+		return operand, .None
+	}
+	if operand.type == 0 || operand.mode == .Builtin || operand.mode == .No_Value {
+		return {}, retained_uncovered_builtin(input, id, report)
+	}
+	if id == Builtin_ID(Builtin_Kind.Len) || id == Builtin_ID(Builtin_Kind.Cap) {
+		return retained_builtin_length(input, id, report, node, operand)
+	}
+	data := (^Retained_Checker_Data)(input.checker)
+	if !target.valid_description(input.description) {return {}, .Invalid_Value}
+	type, default_error := retained_default_type(data.artifact, operand.type)
+	if default_error != .None {return {}, default_error}
+	size, alignment, extent_error := type_extent(data.artifact, type, input.description)
+	if extent_error == .Invalid_Kind || extent_error == .Unresolved {
+		return {}, retained_uncovered_builtin(input, id, report)
+	}
+	if extent_error != .None {return {}, extent_error}
+	value := size if id == Builtin_ID(Builtin_Kind.Size_Of) else alignment
+	return retained_builtin_integer(input, node, value)
+}
+
+@(private="package")
+retained_builtin_integer :: proc(input: Retained_Check_Input, node: syntax.Node, number: u64) -> (Retained_Operand, Error) {
+	data := (^Retained_Checker_Data)(input.checker)
+	type, type_error := retained_untyped_basic(data.artifact, .Integer)
+	if type_error != .None {return {}, type_error}
+	digits: [32]u8
+	text := render_u64(number, digits[:])
+	value := Exact_Value{kind = .Integer, components = {{kind = .Integer, text = text}, {}, {}, {}}}
+	exact, exact_error := retained_store_exact(data, 0, value)
+	if exact_error != .None {return {}, exact_error}
+	return Retained_Operand{mode = .Constant, type = type, exact = exact, provenance = {input.node, node.span}}, .None
+}
+
+@(private="package")
+retained_builtin_length :: proc(input: Retained_Check_Input, id: Builtin_ID, report: ^Uncovered_Report, node: syntax.Node, operand: Retained_Operand) -> (Retained_Operand, Error) {
+	data := (^Retained_Checker_Data)(input.checker)
+	underlying, error := retained_underlying_type(data.artifact, operand.type)
+	if error != .None {return {}, error}
+	info, info_error := type_info(data.artifact, underlying)
+	if info_error != .None {return {}, info_error}
+	if info.kind == .Pointer {
+		underlying, error = retained_underlying_type(data.artifact, info.elem_a)
+		if error != .None {return {}, error}
+		info, info_error = type_info(data.artifact, underlying)
+		if info_error != .None {return {}, info_error}
+	}
+	if info.kind == .Array {return retained_builtin_integer(input, node, info.count)}
+	is_len := id == Builtin_ID(Builtin_Kind.Len)
+	basic := retained_legacy_basic(info)
+	is_string := info.kind == .Basic && info.basic.untyped == .String ||
+		basic == .String || basic == .String16 || basic == .CString || basic == .CString16
+	if is_len && is_string && operand.mode == .Constant {
+		if operand.exact == 0 || u64(operand.exact) > u64(len(data.values)) {return {}, .Invalid_Constant}
+		value := data.values[int(operand.exact) - 1].value
+		length: int
+		#partial switch value.kind {
+		case .String: length = len(value.string_value)
+		case .String16:
+			length, error = exact_string16_len(value)
+			if error != .None {return {}, error}
+		case: return {}, retained_uncovered_builtin(input, id, report)
+		}
+		return retained_builtin_integer(input, node, u64(length))
+	}
+	runtime := is_len && (is_string || info.kind == .Slice) ||
+		info.kind == .Dynamic_Array || info.kind == .Map
+	if runtime && operand.mode != .Type {
+		if is_len && (basic == .CString || basic == .CString16) {
+			return {}, retained_uncovered_builtin(input, id, report)
+		}
+		result_type: Type_ID
+		if input.expected_type != 0 {
+			hint, hint_error := type_identity(data.artifact, input.expected_type)
+			if hint_error != .None {return {}, hint_error}
+			hint_info, hint_info_error := type_info(data.artifact, hint)
+			if hint_info_error != .None {return {}, hint_info_error}
+			hint_basic := retained_legacy_basic(hint_info)
+			if hint_basic == .Int || hint_basic == .Uint {result_type = input.expected_type}
+		}
+		if result_type == 0 {
+			result_type, error = retained_typed_basic(data.artifact, .Int)
+			if error != .None {return {}, error}
+		}
+		return Retained_Operand{mode = .Value, type = result_type, provenance = {input.node, node.span}}, .None
+	}
+	if info.kind != .Basic && basic == .Invalid {return {}, retained_uncovered_builtin(input, id, report)}
+	original, original_error := retained_basic_info(data.artifact, operand.type)
+	if original_error != .None {return {}, retained_uncovered_builtin(input, id, report)}
+	domain := retained_basic_spelling(original)
+	if domain == "" || input.diagnostics == nil {return {}, retained_uncovered_builtin(input, id, report)}
+	name := "len" if is_len else "cap"
+	text: [256]u8
+	messages: [1]diagnostic.Message
+	labels: [1]diagnostic.Label
+	_, diagnostic_error := check_builtin_unsupported(name, domain, false, node.span, messages[:], labels[:], text[:])
+	if diagnostic_error != .None {return {}, diagnostic_error}
+	if error = retained_record_diagnostic(input.diagnostics, messages[0]); error != .None {return {}, error}
+	return Retained_Operand{mode = .Invalid, provenance = {input.node, node.span}}, .None
+}
