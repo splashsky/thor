@@ -580,6 +580,66 @@
       "diagnostic_contains": "Field 'x' is embedded via a pointer"
     },
     {
+      "id": "m3expr_string_index",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_string_index",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1"]
+    },
+    {
+      "id": "m3expr_string_slice",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_string_slice",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1"]
+    },
+    {
+      "id": "m3expr_string_index_oob",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_string_index_oob",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Index '3' is out of bounds range 0..<3, got 3",
+      "diagnostic_position": {"offset": 21, "line": 2, "column": 12},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3expr_string_index_negative",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_string_index_negative",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Index '-1' cannot be a negative value, got -1",
+      "diagnostic_position": {"offset": 21, "line": 2, "column": 12},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3expr_index_invalid_child",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_index_invalid_child",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Division by zero not allowed",
+      "diagnostic_position": {"offset": 25, "line": 2, "column": 16},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3expr_index_nested_oob",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_index_nested_oob",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Numeric value '\"abc\"' from '\"abc\"[3] + 1' cannot be represented by 'u8'",
+      "diagnostic_position": {"offset": 15, "line": 2, "column": 6},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3_retained_struct_alignment",
       "category": "type_acceptance",
       "path": "cases/m3_retained_struct_alignment",

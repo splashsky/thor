@@ -915,6 +915,19 @@ operand is routed by its stored ID to `check_retained_builtin` with the original
 call input; argument checking belongs to that builtin. An invalid callee is
 propagated, while other call categories currently fail closed.
 
+Index and slice dispatch checks constant strings with constant, representable
+integer bounds, using UTF-8 bytes for `string` and UTF-16 code units for
+`string16`. Index results are typed `u8` or `u16`; slices retain the underlying
+string type and copy their exact contents into checker-owned storage. Missing
+slice bounds select the corresponding endpoint. Negative or out-of-range index
+findings are copied to the diagnostic sink, but remain uncovered because the
+reference's error-recovery operand can cause additional enclosing findings.
+Invalid index/bound operands and unsupported or invalid slice bounds also remain
+uncovered. Other indexing and slicing rules are not implied by this contract.
+The package-private `retained_index_convert` borrows the input and operand for a
+call, converts an untyped index to target `int` using the operand algebra, and
+leaves a typed index unchanged. It propagates conversion and allocation errors.
+
 For unary `+`, `-`, `!`, and `~` over supported basic operands, expression
 dispatch checks the child first and folds constants through the exact engine.
 Results keep the outer node as provenance; nonconstant results have value mode
