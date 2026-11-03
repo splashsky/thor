@@ -68,7 +68,8 @@ retained_untyped_conversion_checks_exact_representability :: proc(t: ^testing.T)
 		{.Complex, .I8, imaginary, .Truncates, ""},
 		{.Complex, .F32, imaginary, .Invalid_Value, ""},
 		{.String, .CString, exact_string("a\x00b"), .None, "a\x00b"},
-		{.String, .CString16, exact_string("a\x00b"), .Invalid_Kind, ""},
+		{.String, .CString16, exact_string("a\x00b"), .None, "a\x00\x00\x00b\x00"},
+		{.String, .String16, exact_string("A\U0001f600B"), .None, "A\x00\x3d\xd8\x00\xdeB\x00"},
 	}) {
 		from, from_error := retained_untyped_basic(artifact, example.source)
 		to, to_error := retained_typed_basic(artifact, example.destination)
@@ -86,7 +87,7 @@ retained_untyped_conversion_checks_exact_representability :: proc(t: ^testing.T)
 		}
 		testing.expect_value(t, result.type, to)
 		value := data.values[int(result.exact) - 1].value
-		if value.kind == .String {
+		if value.kind == .String || value.kind == .String16 {
 			testing.expect_value(t, value.string_value, example.output)
 		} else {
 			testing.expect_value(t, value.components[0].text, example.output)
@@ -105,6 +106,32 @@ retained_untyped_conversion_checks_exact_representability :: proc(t: ^testing.T)
 	result, result_error = retained_convert_to_typed(input, typed, different)
 	testing.expect_value(t, result_error, Error.None)
 	testing.expect_value(t, result, typed)
+
+	long_text: [100]u8
+	for &byte in long_text {byte = 'a'}
+	string_type, _ := retained_untyped_basic(artifact, .String)
+	string16_type, _ := retained_typed_basic(artifact, .String16)
+	long_exact, _ := retained_store_exact(data, 0, exact_string(string(long_text[:])))
+	long_operand := Retained_Operand{mode = .Constant, type = string_type, exact = long_exact}
+	allowed, allowed_error := retained_is_assignable_to(input, long_operand, string16_type, false)
+	testing.expect_value(t, allowed_error, Error.None)
+	testing.expect(t, allowed)
+	long_result, long_error := retained_convert_to_typed(input, long_operand, string16_type)
+	testing.expect_value(t, long_error, Error.None)
+	long_value := data.values[int(long_result.exact) - 1].value
+	length, length_error := exact_string16_len(long_value)
+	testing.expect_value(t, length_error, Error.None)
+	testing.expect_value(t, length, 100)
+	last, last_error := exact_string16_index(long_value, 99)
+	testing.expect_value(t, last_error, Error.None)
+	testing.expect_value(t, last, u16('a'))
+	invalid_exact, _ := retained_store_exact(data, 0, exact_string("\xff"))
+	invalid_operand := Retained_Operand{mode = .Constant, type = string_type, exact = invalid_exact}
+	invalid_result, invalid_error := retained_convert_to_typed(input, invalid_operand, string16_type)
+	testing.expect_value(t, invalid_error, Error.None)
+	testing.expect(t, data.values[int(invalid_result.exact) - 1].value.string16_null)
+	_, nonstring_error := retained_convert_to_typed(input, {mode = .Value, type = from}, string16_type)
+	testing.expect_value(t, nonstring_error, Error.Invalid_Value)
 }
 
 @(test)

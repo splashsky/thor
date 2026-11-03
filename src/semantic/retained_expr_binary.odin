@@ -52,36 +52,13 @@ retained_binary_operator_error :: proc(input: Retained_Check_Input, report: ^Unc
 }
 
 @(private="package")
-retained_unordered_basic_name :: proc(basic: Retained_Basic) -> string {
-	#partial switch basic.untyped {
-	case .Bool: return "untyped bool"
-	case .Complex: return "untyped complex"
-	case .Quaternion: return "untyped quaternion"
-	}
-	#partial switch basic.typed {
-	case .Bool: return "bool"
-	case .B8: return "b8"
-	case .B16: return "b16"
-	case .B32: return "b32"
-	case .B64: return "b64"
-	case .Complex32: return "complex32"
-	case .Complex64: return "complex64"
-	case .Complex128: return "complex128"
-	case .Quaternion64: return "quaternion64"
-	case .Quaternion128: return "quaternion128"
-	case .Quaternion256: return "quaternion256"
-	}
-	return ""
-}
-
-@(private="package")
 retained_unordered_error :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, node: syntax.Node, operator: syntax.Token, type: Type_ID) -> (Retained_Operand, Error) {
 	if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
 	data := (^Retained_Checker_Data)(input.checker)
 	basic, basic_error := retained_basic_info(data.artifact, type)
 	if basic_error == .Invalid_Kind {return retained_expr_uncovered(input, report)}
 	if basic_error != .None {return {}, basic_error}
-	name := retained_unordered_basic_name(basic)
+	name := retained_basic_spelling(basic)
 	if name == "" {return retained_expr_uncovered(input, report)}
 	view, view_error := source.view(input.snapshot)
 	if view_error != .None || operator.span.end < operator.span.start || operator.span.end > u64(len(view.text)) {

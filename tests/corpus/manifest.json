@@ -1,6 +1,17 @@
 {
   "cases": [
     {
+      "id": "m3expr_assign_typed_mismatch",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_assign_typed_mismatch",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Cannot assign value 'x' of type 'i32' to 'bool' in a variable declaration",
+      "diagnostic_position": {"offset": 47, "line": 5, "column": 12},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3_retained_array_counts",
       "category": "type_acceptance",
       "path": "cases/m3_retained_array_counts",

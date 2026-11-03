@@ -1,5 +1,7 @@
 package semantic
 
+import "../diagnostic"
+import "../syntax"
 import "../target"
 
 @(private="package")
@@ -11,6 +13,37 @@ Retained_Value_Class :: enum {
 	Quaternion,
 	String,
 	Pointer,
+}
+
+@(private="package")
+retained_basic_spelling :: proc "contextless" (basic: Retained_Basic) -> string {
+	#partial switch basic.untyped {
+	case .Bool: return "untyped bool"
+	case .Integer: return "untyped integer"
+	case .Float: return "untyped float"
+	case .Complex: return "untyped complex"
+	case .Quaternion: return "untyped quaternion"
+	case .String: return "untyped string"
+	case .Rune: return "untyped rune"
+	case .Nil: return "untyped nil"
+	case .Uninit: return "untyped uninit"
+	}
+	names := [?]string{
+		"",
+		"bool", "b8", "b16", "b32", "b64",
+		"i8", "u8", "byte", "i16", "u16", "i32", "u32", "i64", "u64", "i128", "u128", "rune",
+		"int", "uint", "uintptr",
+		"f16", "f32", "f64",
+		"complex32", "complex64", "complex128",
+		"quaternion64", "quaternion128", "quaternion256",
+		"rawptr", "string", "cstring", "string16", "cstring16", "any", "typeid",
+		"i16le", "u16le", "i32le", "u32le", "i64le", "u64le", "i128le", "u128le",
+		"i16be", "u16be", "i32be", "u32be", "i64be", "u64be", "i128be", "u128be",
+		"f16le", "f32le", "f64le", "f16be", "f32be", "f64be",
+	}
+	index := int(basic.typed)
+	if index <= 0 || index >= len(names) {return ""}
+	return names[index]
 }
 
 @(private="package", require_results)
@@ -153,6 +186,8 @@ retained_exact_destination :: proc(description: target.Description, kind: target
 		destination.kind = .Quaternion
 	case .String, .CString:
 		destination.kind = .String
+	case .String16, .CString16:
+		destination.kind = .String16
 	case:
 		return {}, .Invalid_Kind
 	}
@@ -163,6 +198,29 @@ retained_exact_destination :: proc(description: target.Description, kind: target
 		destination.endian = .Big
 	}
 	return destination, .None
+}
+
+@(private="package", require_results)
+retained_convert_exact :: proc(input: Retained_Check_Input, value: Exact_Value, destination: Exact_Type, store: bool) -> (Exact_ID, Error) {
+	buffer: [64]u8
+	output := buffer[:]
+	allocated: []u8
+	defer if allocated != nil {delete(allocated, input.scratch)}
+	for {
+		converted, error := exact_convert(value, destination, output, input.scratch)
+		if error == .Too_Small {
+			if len(output) > max(int) / 2 {return 0, .Too_Large}
+			next := make([]u8, len(output) * 2, input.scratch)
+			if next == nil {return 0, .Allocation_Failed}
+			if allocated != nil {delete(allocated, input.scratch)}
+			allocated = next
+			output = allocated
+			continue
+		}
+		if error != .None {return 0, error}
+		if !store {return 0, .None}
+		return retained_store_exact((^Retained_Checker_Data)(input.checker), 0, converted)
+	}
 }
 
 @(private="package", require_results)
@@ -188,19 +246,19 @@ retained_convert_to_typed :: proc(input: Retained_Check_Input, operand: Retained
 	case .Bool:
 		if exact_type.kind != .Bool {return {}, .Invalid_Value}
 	case .String:
-		if exact_type.kind != .String {return {}, .Invalid_Value}
+		if exact_type.kind != .String && exact_type.kind != .String16 {return {}, .Invalid_Value}
 	case .Integer, .Rune, .Float:
-		if exact_type.kind == .Bool || exact_type.kind == .String {return {}, .Invalid_Value}
+		if exact_type.kind == .Bool || exact_type.kind == .String || exact_type.kind == .String16 {return {}, .Invalid_Value}
 	case .Complex:
 		if operand.mode == .Constant {
 			if exact_type.kind == .Int || exact_type.kind == .Uint || exact_type.kind == .Rune {return {}, .Truncates}
 			if exact_type.kind != .Complex && exact_type.kind != .Quaternion {return {}, .Invalid_Value}
-		} else if exact_type.kind == .Bool || exact_type.kind == .String {return {}, .Invalid_Value}
+		} else if exact_type.kind == .Bool || exact_type.kind == .String || exact_type.kind == .String16 {return {}, .Invalid_Value}
 	case .Quaternion:
 		if operand.mode == .Constant {
 			if exact_type.kind == .Int || exact_type.kind == .Uint || exact_type.kind == .Rune {return {}, .Truncates}
 			if exact_type.kind != .Quaternion {return {}, .Invalid_Value}
-		} else if exact_type.kind == .Bool || exact_type.kind == .String {return {}, .Invalid_Value}
+		} else if exact_type.kind == .Bool || exact_type.kind == .String || exact_type.kind == .String16 {return {}, .Invalid_Value}
 	case:
 		return {}, .Invalid_Kind
 	}
@@ -209,11 +267,8 @@ retained_convert_to_typed :: proc(input: Retained_Check_Input, operand: Retained
 	if operand.mode != .Constant {return result, .None}
 	if operand.exact == 0 || u64(operand.exact) > u64(len(data.values)) {return {}, .Invalid_Value}
 	value := data.values[int(operand.exact) - 1].value
-	output: [64]u8
-	converted, convert_error := exact_convert(value, exact_type, output[:], input.scratch)
+	id, convert_error := retained_convert_exact(input, value, exact_type, true)
 	if convert_error != .None {return {}, convert_error}
-	id, store_error := retained_store_exact(data, 0, converted)
-	if store_error != .None {return {}, store_error}
 	result.exact = id
 	return result, .None
 }
@@ -286,8 +341,7 @@ retained_is_assignable_to :: proc(input: Retained_Check_Input, operand: Retained
 		if exact_type_error != .None {return false, exact_type_error}
 		if operand.mode == .Constant {
 			if operand.exact == 0 || u64(operand.exact) > u64(len(data.values)) {return false, .Invalid_Value}
-			output: [64]u8
-			_, exact_error := exact_convert(data.values[int(operand.exact) - 1].value, exact_type, output[:], input.scratch)
+			_, exact_error := retained_convert_exact(input, data.values[int(operand.exact) - 1].value, exact_type, false)
 			if exact_error == .Invalid_Value || exact_error == .Overflow || exact_error == .Truncates {
 				return false, .None
 			}
@@ -300,7 +354,7 @@ retained_is_assignable_to :: proc(input: Retained_Check_Input, operand: Retained
 		case .Float: return exact_type.kind == .Float, .None
 		case .Complex: return exact_type.kind == .Complex || exact_type.kind == .Quaternion, .None
 		case .Quaternion: return exact_type.kind == .Quaternion, .None
-		case .String: return exact_type.kind == .String, .None
+		case .String: return exact_type.kind == .String || exact_type.kind == .String16, .None
 		}
 		return false, .Invalid_Kind
 	}
@@ -330,6 +384,110 @@ retained_is_assignable_to :: proc(input: Retained_Check_Input, operand: Retained
 		return false, .None
 	}
 	return false, .Invalid_Kind
+}
+
+@(private="package")
+retained_assignment_article :: proc "contextless" (context_name: string) -> string {
+	switch context_name {
+	case "bit_set literal", "constant declaration", "dynamic array literal", "map index",
+	     "map literal", "matrix literal", "polymorphic type argument", "procedure argument",
+	     "simd vector literal", "slice literal", "structure literal", "variable declaration":
+		return "a "
+	case "'any' literal", "array literal", "enumerated array literal":
+		return "an "
+	}
+	return ""
+}
+
+@(private="package")
+retained_check_assignment :: proc(input: Retained_Check_Input, operand: Retained_Operand, destination: Type_ID, context_name: string, allow_array_programming: bool, report: ^Uncovered_Report) -> (Retained_Operand, Error) {
+	_, input_error := retained_check_node(input, report)
+	if input_error != .None {return {}, input_error}
+	if operand.mode == .Invalid {return operand, .None}
+	if operand.mode == .No_Value || operand.mode == .Type || operand.mode == .Builtin || operand.mode == .Procedure_Group {
+		return retained_expr_uncovered(input, report)
+	}
+	data := (^Retained_Checker_Data)(input.checker)
+	source_basic, source_error := retained_basic_info(data.artifact, operand.type)
+	if source_error != .None && source_error != .Invalid_Kind {return {}, source_error}
+	untyped := source_error == .None && source_basic.untyped != .Invalid
+	result := operand
+	if untyped {
+		if source_basic.untyped == .Nil || source_basic.untyped == .Uninit {
+			return retained_expr_uncovered(input, report)
+		}
+		target_type := destination
+		if destination != 0 {
+			base, base_error := retained_underlying_type(data.artifact, destination)
+			if base_error != .None {return {}, base_error}
+			info, info_error := type_info(data.artifact, base)
+			if info_error != .None {return {}, info_error}
+			if info.kind == .Any || info.kind == .Basic && info.basic.typed == .Any {target_type = 0}
+		}
+		if target_type == 0 {
+			target_type, input_error = retained_default_type(data.artifact, operand.type)
+			if input_error != .None {return {}, input_error}
+		}
+		result, input_error = retained_convert_to_typed(input, operand, target_type)
+		if input_error == .Invalid_Kind || input_error == .Invalid_Value || input_error == .Overflow || input_error == .Truncates {
+			return retained_expr_uncovered(input, report)
+		}
+		if input_error != .None {return {}, input_error}
+	}
+	if destination == 0 {return result, .None}
+	assignable, assign_error := retained_is_assignable_to(input, result, destination, allow_array_programming)
+	if assign_error == .Invalid_Kind {return retained_expr_uncovered(input, report)}
+	if assign_error != .None {return {}, assign_error}
+	if assignable {return result, .None}
+	if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
+	from, from_error := retained_basic_info(data.artifact, result.type)
+	to, to_error := retained_basic_info(data.artifact, destination)
+	if from_error == .Invalid_Kind || to_error == .Invalid_Kind {return retained_expr_uncovered(input, report)}
+	if from_error != .None {return {}, from_error}
+	if to_error != .None {return {}, to_error}
+	from_name, to_name := retained_basic_spelling(from), retained_basic_spelling(to)
+	if from_name == "" || to_name == "" || from_name == to_name {return retained_expr_uncovered(input, report)}
+	from_class, from_class_error := retained_value_class(data.artifact, result.type)
+	to_class, to_class_error := retained_value_class(data.artifact, destination)
+	if from_class_error == .Invalid_Kind || to_class_error == .Invalid_Kind {return retained_expr_uncovered(input, report)}
+	if from_class_error != .None {return {}, from_class_error}
+	if to_class_error != .None {return {}, to_class_error}
+	if from_class == .Pointer || to_class == .Pointer {return retained_expr_uncovered(input, report)}
+	if result.mode == .Constant && to_class == .Integer {
+		if result.exact == 0 || u64(result.exact) > u64(len(data.values)) {return {}, .Invalid_Value}
+		if data.values[int(result.exact) - 1].value.kind == .Integer {return retained_expr_uncovered(input, report)}
+	}
+	expression, node_error := syntax.node(input.tree, result.provenance.id)
+	if node_error != .None || expression.span != result.provenance.span ||
+	   expression.span.end < expression.span.start || expression.span.end - expression.span.start > u64(max(int) - 256) {
+		return {}, .Invalid_Value
+	}
+	spelling_buffer := make([]u8, max(1, int(expression.span.end - expression.span.start)), input.scratch)
+	if spelling_buffer == nil {return {}, .Allocation_Failed}
+	defer delete(spelling_buffer, input.scratch)
+	spelling, spelling_error := retained_simple_expression_text(input, result.provenance.id, spelling_buffer)
+	if spelling_error == .Invalid_Kind {return retained_expr_uncovered(input, report)}
+	if spelling_error != .None {return {}, spelling_error}
+	article := retained_assignment_article(context_name)
+	if len(context_name) > max(int) - 256 - len(spelling) {return {}, .Too_Large}
+	message := make([]u8, 256 + len(spelling) + len(context_name), input.scratch)
+	if message == nil {return {}, .Allocation_Failed}
+	defer delete(message, input.scratch)
+	at := copy(message, "Cannot assign value '")
+	at += copy(message[at:], spelling)
+	at += copy(message[at:], "' of type '")
+	at += copy(message[at:], from_name)
+	at += copy(message[at:], "' to '")
+	at += copy(message[at:], to_name)
+	at += copy(message[at:], "' in ")
+	at += copy(message[at:], article)
+	at += copy(message[at:], context_name)
+	record_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+		code = "SEM002", severity = .Error, primary = expression.span, message = string(message[:at]),
+	})
+	if record_error != .None {return {}, record_error}
+	result.mode, result.type, result.exact, result.symbol, result.builtin = .Invalid, 0, 0, 0, 0
+	return result, .None
 }
 
 @(private="package", require_results)

@@ -363,7 +363,9 @@ has deterministic results modulo the artifact's handle allocation order.
 value operand, an artifact-scoped destination and an explicit valid target
 description. It converts untyped basic constants with `exact_convert`,
 checks representability, and copies a successful converted value into
-checker-owned exact storage. Nonconstant untyped basic values are retagged;
+checker-owned exact storage. Untyped strings convert to the selected UTF-8
+or UTF-16 basic representation, including embedded NULs and the exact engine's
+null UTF-16 result for invalid UTF-8. Nonconstant untyped basic values are retagged;
 already typed operands are preserved unchanged, without checking assignment.
 The source operand is unchanged, and the result preserves its provenance.
 Unsupported categories return `Invalid_Kind`; incompatible values,
@@ -380,6 +382,21 @@ when the error is `None`. Cases requiring unresolved type properties, subtype,
 union, polymorphic, or other unsupported rules return `Invalid_Kind` rather
 than a potentially incorrect answer. Invalid handles, targets, exact values,
 and allocation failures are errors. No diagnostic is recorded.
+
+`retained_check_assignment(input, operand, destination, context_name,
+allow_array_programming, report)` applies defaulting, supported conversions,
+and assignability to a value operand; destination zero requests defaulting
+without an explicit target. The context name is the caller's reference
+diagnostic context, borrowed only for the call. A successful result preserves
+provenance and uses artifact-scoped types and checker-owned exact IDs; an
+already invalid operand is propagated. Supported source failures append an
+ordered finding to the caller's sink and return `None` with invalid operand
+mode. If no sink is available, or if conversion, type spelling, expression
+spelling, suggestions, or another rule is not covered, the call instead
+records an uncovered event and returns `Uncovered_Construct`. Invalid input,
+sink exhaustion, allocation, and target errors propagate as errors. Scratch,
+context strings, trees, and report storage are borrowed only during the call;
+no external I/O occurs and cancellation is possible between calls.
 
 `retained_unary_allowed`, `retained_binary_allowed`, and
 `retained_comparison_allowed` classify one basic type, including distinct
