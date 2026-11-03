@@ -88,6 +88,13 @@ retained_expr_conditional :: proc(input: Retained_Check_Input, report: ^Uncovere
 		diagnostic_error := retained_conditional_condition_error(input, report, condition, "Non-boolean condition in ternary if expression")
 		if diagnostic_error != .None {return {}, diagnostic_error}
 	}
+	if input.expected_type == 0 {
+		left_implicit, left_implicit_error := retained_is_implicit_selector(input.tree, chosen)
+		if left_implicit_error != .None {return {}, left_implicit_error}
+		right_implicit, right_implicit_error := retained_is_implicit_selector(input.tree, children[4])
+		if right_implicit_error != .None {return {}, right_implicit_error}
+		if left_implicit || right_implicit {return retained_expr_uncovered(input, report)}
+	}
 	left_input := input
 	left_input.node = chosen
 	left, left_error := check_retained_expression(left_input, report)

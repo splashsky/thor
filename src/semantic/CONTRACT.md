@@ -907,8 +907,25 @@ Package selectors with an identifier import base and `.` look up only direct
 members of the imported package. Exported, registered constants use declaration
 resolution, resolved type entities retain their type, and intrinsic entities
 retain their builtin ID. Successful operands use the whole selector as
-provenance. Missing or private members and other selector forms return an
-uncovered event rather than an incomplete source finding.
+provenance. Missing or private members return an uncovered event rather than an
+incomplete source finding.
+
+Direct field selectors also support value and variable operands of retained
+simple struct types and pointers to those structs. They only consider direct,
+non-private variable members. Selecting through a pointer or a variable
+produces a variable; selecting from another value produces a value. The
+selected symbol and field type belong to the artifact, and provenance is the
+outer selector. Constants, promoted fields and other selector forms are
+uncovered.
+An implicit selector with a complete retained enum hint resolves a direct
+enumerator and returns its artifact-owned type and checker-owned exact value.
+Without a hint it records the reference diagnostic at the written name, or
+fails closed if the sink is absent. Missing members, union hints and other
+implicit-selector type rules remain uncovered. Binary expressions with a
+direct or parenthesized implicit-selector operand and unhinted runtime
+conditionals with such a branch fail closed because opposite-operand type
+inference is not established. A unary operator whose child is invalid fails
+closed because the reference can add an enclosing recovery diagnostic.
 
 Call dispatch checks the callee without a result-type hint. A resolved builtin
 operand is routed by its stored ID to `check_retained_builtin` with the original
@@ -927,6 +944,40 @@ uncovered. Other indexing and slicing rules are not implied by this contract.
 The package-private `retained_index_convert` borrows the input and operand for a
 call, converts an untyped index to target `int` using the operand algebra, and
 leaves a typed index unchanged. It propagates conversion and allocation errors.
+Runtime indexing supports value and variable arrays, slices, dynamic arrays,
+strings and pointers to those forms, with constant, value or variable integer
+indices.
+Array elements are variables only when the base is addressable or indirect;
+slice and dynamic-array elements are variables, while string elements are
+values. Known constant indices must be nonnegative and, for fixed arrays,
+in bounds. Invalid or unsupported indices remain uncovered; no compile-time
+finding is claimed for runtime bounds in this subset.
+Runtime slicing of these types returns a value; arrays must be addressable or
+accessed through a pointer. Known bounds must be nonnegative, ordered, and
+within a fixed array where applicable. Other runtime slice forms fail closed.
+The package-private `retained_runtime_bound` checks and converts one explicit
+bound without a contextual hint; it returns its nonnegative constant value and
+`known=true`, or `known=false` for an integer runtime value. It borrows inputs
+for the call, uses checker and scratch storage for conversion, propagates child
+errors and recorded findings, and reports unsupported bounds as uncovered.
+
+Dereference checks its operand without an expected type. A regular pointer to a
+non-union target produces a variable operand of its element type; invalid
+operands propagate. Dereferencing a type or an ordinary basic value records the
+reference-shaped error at the operand when its spelling is available, otherwise
+the operation remains uncovered. Union targets and other pointer forms remain
+uncovered.
+
+Explicit `cast` resolves its type first and passes it as a hint to the operand.
+Representable untyped basic numeric and boolean constants convert through the
+exact engine into the requested basic type. `auto_cast` preserves its checked
+operand without a hint; with a hint it supports the same constant conversions.
+The package-private `retained_cast_untyped_constant` borrows its inputs for
+the call, allocates converted values in checker-owned storage, and reports
+unsupported or unrepresentable conversions as uncovered rather than emitting
+an incomplete finding. Transmuting an untyped constant records its diagnostic;
+transmuting a typed basic constant to the identical type preserves its exact
+value. Other casts and transmutes remain uncovered.
 
 For unary `+`, `-`, `!`, and `~` over supported basic operands, expression
 dispatch checks the child first and folds constants through the exact engine.

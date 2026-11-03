@@ -1,3 +1,115 @@
 package semantic
+
+import "../diagnostic"
+import "../syntax"
+
 @(private="package")
-retained_expr_cast :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> (Retained_Operand, Error) {return retained_expr_uncovered(input, report)}
+retained_transmute_untyped_error :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, node: syntax.Node, value_id: syntax.Node_ID) -> (Retained_Operand, Error) {
+	if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
+	value_node, node_error := syntax.node(input.tree, value_id)
+	if node_error != .None || value_node.span.end < value_node.span.start ||
+	   value_node.span.end - value_node.span.start > u64(max(int) - 64) {return {}, .Invalid_Value}
+	spelling_buffer := make([]u8, max(1, int(value_node.span.end - value_node.span.start)), input.scratch)
+	if spelling_buffer == nil {return {}, .Allocation_Failed}
+	defer delete(spelling_buffer, input.scratch)
+	spelling, spelling_error := retained_simple_expression_text(input, value_id, spelling_buffer)
+	if spelling_error == .Invalid_Kind {return retained_expr_uncovered(input, report)}
+	if spelling_error != .None {return {}, spelling_error}
+	message := make([]u8, len(spelling) + 64, input.scratch)
+	if message == nil {return {}, .Allocation_Failed}
+	defer delete(message, input.scratch)
+	at := copy(message, "Cannot transmute untyped expression: '")
+	at += copy(message[at:], spelling)
+	at += copy(message[at:], "'")
+	error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+		code = "SEM010", severity = .Error, primary = value_node.span, message = string(message[:at]),
+	})
+	if error != .None {return {}, error}
+	return {mode = .Invalid, provenance = {input.node, node.span}}, .None
+}
+
+@(private="package")
+retained_cast_untyped_constant :: proc(input: Retained_Check_Input, report: ^Uncovered_Report, operand: Retained_Operand, destination: Type_ID) -> (Retained_Operand, Error) {
+	data := (^Retained_Checker_Data)(input.checker)
+	if operand.mode != .Constant || operand.type == 0 {return retained_expr_uncovered(input, report)}
+	source, source_error := retained_basic_info(data.artifact, operand.type)
+	if source_error == .Invalid_Kind {return retained_expr_uncovered(input, report)}
+	if source_error != .None {return {}, source_error}
+	target, target_error := retained_basic_info(data.artifact, destination)
+	if target_error == .Invalid_Kind {return retained_expr_uncovered(input, report)}
+	if target_error != .None {return {}, target_error}
+	if source.untyped == .Invalid || target.typed == .Invalid {return retained_expr_uncovered(input, report)}
+	source_class, source_class_error := retained_value_class(data.artifact, operand.type)
+	target_class, target_class_error := retained_value_class(data.artifact, destination)
+	if source_class_error == .Invalid_Kind || target_class_error == .Invalid_Kind {return retained_expr_uncovered(input, report)}
+	if source_class_error != .None {return {}, source_class_error}
+	if target_class_error != .None {return {}, target_class_error}
+	if source_class == .String || source_class == .Pointer || target_class == .String || target_class == .Pointer {
+		return retained_expr_uncovered(input, report)
+	}
+	result, error := retained_convert_to_typed(input, operand, destination)
+	if error == .Invalid_Kind || error == .Invalid_Value || error == .Overflow || error == .Truncates {
+		return retained_expr_uncovered(input, report)
+	}
+	if error != .None {return {}, error}
+	result.symbol, result.builtin = 0, 0
+	return result, .None
+}
+
+@(private="package")
+retained_expr_cast :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> (Retained_Operand, Error) {
+	node, error := retained_check_node(input, report)
+	if error != .None {return {}, error}
+	operator_id, operator_error := syntax.first_child(input.tree, input.node)
+	if operator_error != .None || operator_id == 0 {return {}, .Invalid_Value}
+	operator, node_error := syntax.node(input.tree, operator_id)
+	if node_error != .None || operator.kind != .Operator || u64(operator.tokens.end) != u64(operator.tokens.start) + 1 {
+		return {}, .Invalid_Value
+	}
+	token, token_error := syntax.token(input.tree, operator.tokens.start)
+	if token_error != .None || token.span != operator.span {return {}, .Invalid_Value}
+	if token.kind != .Kw_Cast && token.kind != .Kw_Transmute {return retained_expr_uncovered(input, report)}
+	argument_id, argument_error := syntax.next_sibling(input.tree, operator_id)
+	if argument_error != .None || argument_id == 0 {return {}, .Invalid_Value}
+	argument, argument_node_error := syntax.node(input.tree, argument_id)
+	if argument_node_error != .None || argument.kind != .Type_Argument {return {}, .Invalid_Value}
+	type_id, type_child_error := syntax.first_child(input.tree, argument_id)
+	if type_child_error != .None || type_id == 0 {return {}, .Invalid_Value}
+	next, next_error := syntax.next_sibling(input.tree, type_id)
+	if next_error != .None || next != 0 {return {}, .Invalid_Value}
+	value_id, value_error := syntax.next_sibling(input.tree, argument_id)
+	if value_error != .None || value_id == 0 {return {}, .Invalid_Value}
+	next, next_error = syntax.next_sibling(input.tree, value_id)
+	if next_error != .None || next != 0 {return {}, .Invalid_Value}
+	type_input := input
+	type_input.node = type_id
+	type_input.expected_type = 0
+	destination, resolve_error := retained_resolve_type(type_input, report)
+	if resolve_error != .None {return {}, resolve_error}
+	value_input := input
+	value_input.node = value_id
+	value_input.expected_type = destination
+	operand, check_error := check_retained_expression(value_input, report)
+	if check_error != .None {return {}, check_error}
+	if operand.mode == .Invalid {return {mode = .Invalid, provenance = {input.node, node.span}}, .None}
+	if token.kind == .Kw_Transmute {
+		if operand.mode != .Constant || operand.type == 0 {return retained_expr_uncovered(input, report)}
+		data := (^Retained_Checker_Data)(input.checker)
+		basic, basic_error := retained_basic_info(data.artifact, operand.type)
+		if basic_error == .None && basic.untyped != .Invalid {
+			return retained_transmute_untyped_error(input, report, node, value_id)
+		}
+		if basic_error == .Invalid_Kind {return retained_expr_uncovered(input, report)}
+		if basic_error != .None {return {}, basic_error}
+		same, same_error := types_equal(data.artifact, operand.type, destination)
+		if same_error != .None {return {}, same_error}
+		if !same {return retained_expr_uncovered(input, report)}
+		operand.symbol, operand.builtin = 0, 0
+		operand.provenance = {input.node, node.span}
+		return operand, .None
+	}
+	result, cast_error := retained_cast_untyped_constant(input, report, operand, destination)
+	if cast_error != .None {return {}, cast_error}
+	result.provenance = {input.node, node.span}
+	return result, .None
+}

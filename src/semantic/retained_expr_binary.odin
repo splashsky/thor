@@ -142,6 +142,11 @@ retained_expr_binary :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 	case .Greater_Equal: is_comparison = true; comparison = .Greater_Equal
 	case: return retained_expr_uncovered(input, report)
 	}
+	left_implicit, left_implicit_error := retained_is_implicit_selector(input.tree, left_id)
+	if left_implicit_error != .None {return {}, left_implicit_error}
+	right_implicit, right_implicit_error := retained_is_implicit_selector(input.tree, right_id)
+	if right_implicit_error != .None {return {}, right_implicit_error}
+	if left_implicit || right_implicit {return retained_expr_uncovered(input, report)}
 	left_input := input
 	left_input.node = left_id
 	left, check_error := check_retained_expression(left_input, report)

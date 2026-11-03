@@ -73,7 +73,10 @@ retained_expr_index :: proc(input: Retained_Check_Input, report: ^Uncovered_Repo
 	base, base_check_error := check_retained_expression(base_input, report)
 	if base_check_error != .None {return {}, base_check_error}
 	if base.mode == .Invalid {return {mode = .Invalid, provenance = {input.node, node.span}}, .None}
-	if base.mode != .Constant || base.exact == 0 {return retained_expr_uncovered(input, report)}
+	if base.mode != .Constant {
+		return retained_runtime_index(input, report, node, base, index_id)
+	}
+	if base.exact == 0 {return retained_expr_uncovered(input, report)}
 	data := (^Retained_Checker_Data)(input.checker)
 	if u64(base.exact) > u64(len(data.values)) {return {}, .Invalid_Value}
 	basic, basic_error := retained_underlying_basic(data.artifact, base.type)

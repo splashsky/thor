@@ -25,23 +25,24 @@ retained_expr_selector :: proc(input: Retained_Check_Input, report: ^Uncovered_R
 	}
 	token, token_error := syntax.token(input.tree, operator.tokens.start)
 	if token_error != .None || token.span != operator.span {return {}, .Invalid_Value}
-	if token.kind != .Dot || base.kind != .Identifier_Expression {
-		return retained_expr_uncovered(input, report)
-	}
+	if token.kind != .Dot {return retained_expr_uncovered(input, report)}
 	view, view_error := source.view(input.snapshot)
 	if view_error != .None || base.span.end < base.span.start || member.span.end < member.span.start ||
 	   base.span.end > u64(len(view.text)) || member.span.end > u64(len(view.text)) {
 		return {}, .Invalid_Value
 	}
 	data := (^Retained_Checker_Data)(input.checker)
-	base_name := view.text[int(base.span.start):int(base.span.end)]
 	member_name := view.text[int(member.span.start):int(member.span.end)]
+	if base.kind != .Identifier_Expression {
+		return retained_struct_selector(input, report, node, base_id, member_name)
+	}
+	base_name := view.text[int(base.span.start):int(base.span.end)]
 	import_symbol, lookup_error := lookup_name(data.artifact, input.scope, base_name)
 	if lookup_error == .Unresolved {return retained_expr_uncovered(input, report)}
 	if lookup_error != .None {return {}, lookup_error}
 	kind, kind_error := symbol_kind(data.artifact, import_symbol)
 	if kind_error != .None {return {}, kind_error}
-	if kind != .Import_Name {return retained_expr_uncovered(input, report)}
+	if kind != .Import_Name {return retained_struct_selector(input, report, node, base_id, member_name)}
 	target_scope, target_error := retained_import_target(input.checker, import_symbol)
 	if target_error == .Unresolved {return retained_expr_uncovered(input, report)}
 	if target_error != .None {return {}, target_error}

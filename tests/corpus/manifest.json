@@ -580,6 +580,82 @@
       "diagnostic_contains": "Field 'x' is embedded via a pointer"
     },
     {
+      "id": "m3expr_runtime_subscripts",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_runtime_subscripts",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1"]
+    },
+    {
+      "id": "m3expr_field_and_dereference",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_field_and_dereference",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1"]
+    },
+    {
+      "id": "m3expr_cast_constants",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_cast_constants",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1"]
+    },
+    {
+      "id": "m3expr_implicit_context",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_implicit_context",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1"]
+    },
+    {
+      "id": "m3expr_transmute_untyped",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_transmute_untyped",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Cannot transmute untyped expression: '1'",
+      "diagnostic_position": {"offset": 29, "line": 2, "column": 20},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3expr_dereference_type",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_dereference_type",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Cannot dereference 'int' because it is a type",
+      "diagnostic_position": {"offset": 15, "line": 2, "column": 6},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3expr_implicit_no_hint",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_implicit_no_hint",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Cannot determine type for implicit selector expression '.A'",
+      "diagnostic_position": {"offset": 16, "line": 2, "column": 7},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3expr_unary_implicit_invalid",
+      "category": "checker_expressions",
+      "path": "cases/m3expr_unary_implicit_invalid",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Cannot address value '.A' as it has not got a determined type yet",
+      "diagnostic_position": {"offset": 15, "line": 2, "column": 6},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3expr_string_index",
       "category": "checker_expressions",
       "path": "cases/m3expr_string_index",

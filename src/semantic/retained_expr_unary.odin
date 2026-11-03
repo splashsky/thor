@@ -139,6 +139,22 @@ retained_expr_unary :: proc(input: Retained_Check_Input, report: ^Uncovered_Repo
 	   u64(operator_node.tokens.end) != u64(operator_node.tokens.start) + 1 {return {}, .Invalid_Value}
 	operator, token_error := syntax.token(input.tree, operator_node.tokens.start)
 	if token_error != .None || operator.span != operator_node.span {return {}, .Invalid_Value}
+	if operator.kind == .Kw_Auto_Cast {
+		child, child_error := syntax.next_sibling(input.tree, operator_id)
+		if child_error != .None || child == 0 {return {}, .Invalid_Value}
+		next, next_error := syntax.next_sibling(input.tree, child)
+		if next_error != .None || next != 0 {return {}, .Invalid_Value}
+		nested := input
+		nested.node = child
+		operand, check_error := check_retained_expression(nested, report)
+		if check_error != .None {return {}, check_error}
+		if operand.mode != .Invalid && input.expected_type != 0 {
+			operand, check_error = retained_cast_untyped_constant(input, report, operand, input.expected_type)
+			if check_error != .None {return {}, check_error}
+		}
+		operand.provenance = {input.node, node.span}
+		return operand, .None
+	}
 	op: Exact_Unary
 	#partial switch operator.kind {
 	case .Add:      op = .Plus
@@ -156,8 +172,7 @@ retained_expr_unary :: proc(input: Retained_Check_Input, report: ^Uncovered_Repo
 	operand, check_error := check_retained_expression(nested, report)
 	if check_error != .None {return {}, check_error}
 	if operand.mode == .Invalid {
-		operand.provenance = {input.node, node.span}
-		return operand, .None
+		return retained_expr_uncovered(input, report)
 	}
 	if operand.mode == .Type || operand.mode == .No_Value {return retained_expr_uncovered(input, report)}
 	data := (^Retained_Checker_Data)(input.checker)

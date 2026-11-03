@@ -1,3 +1,76 @@
 package semantic
+
+import "../diagnostic"
+import "../source"
+import "../syntax"
+
 @(private="package")
-retained_expr_implicit_selector :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> (Retained_Operand, Error) {return retained_expr_uncovered(input, report)}
+retained_is_implicit_selector :: proc(tree: syntax.Tree, id: syntax.Node_ID) -> (bool, Error) {
+	current := id
+	for {
+		node, error := syntax.node(tree, current)
+		if error != .None {return false, .Invalid_Value}
+		if node.kind != .Parenthesized_Expression {return node.kind == .Implicit_Selector_Expression, .None}
+		child, child_error := syntax.first_child(tree, current)
+		if child_error != .None || child == 0 {return false, .Invalid_Value}
+		next, next_error := syntax.next_sibling(tree, child)
+		if next_error != .None || next != 0 {return false, .Invalid_Value}
+		current = child
+	}
+}
+
+@(private="package")
+retained_expr_implicit_selector :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> (Retained_Operand, Error) {
+	node, error := retained_check_node(input, report)
+	if error != .None {return {}, error}
+	operator_id, operator_error := syntax.first_child(input.tree, input.node)
+	if operator_error != .None || operator_id == 0 {return {}, .Invalid_Value}
+	name_id, name_error := syntax.next_sibling(input.tree, operator_id)
+	if name_error != .None || name_id == 0 {return {}, .Invalid_Value}
+	next, next_error := syntax.next_sibling(input.tree, name_id)
+	operator, operator_node_error := syntax.node(input.tree, operator_id)
+	name, name_node_error := syntax.node(input.tree, name_id)
+	if next_error != .None || next != 0 || operator_node_error != .None || name_node_error != .None ||
+	   operator.kind != .Operator || name.kind != .Name ||
+	   u64(operator.tokens.end) != u64(operator.tokens.start) + 1 {
+		return {}, .Invalid_Value
+	}
+	token, token_error := syntax.token(input.tree, operator.tokens.start)
+	if token_error != .None || token.span != operator.span || token.kind != .Dot {return {}, .Invalid_Value}
+	view, view_error := source.view(input.snapshot)
+	if view_error != .None || name.span.end < name.span.start || name.span.end > u64(len(view.text)) {
+		return {}, .Invalid_Value
+	}
+	spelling := view.text[int(name.span.start):int(name.span.end)]
+	if input.expected_type == 0 {
+		if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
+		if len(spelling) > max(int) - 80 {return {}, .Too_Large}
+		message := make([]u8, len(spelling) + 80, input.scratch)
+		if message == nil {return {}, .Allocation_Failed}
+		defer delete(message, input.scratch)
+		at := copy(message, "Cannot determine type for implicit selector expression '.")
+		at += copy(message[at:], spelling)
+		at += copy(message[at:], "'")
+		record_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+			code = "SEM010", severity = .Error, primary = name.span, message = string(message[:at]),
+		})
+		if record_error != .None {return {}, record_error}
+		return {mode = .Invalid, provenance = {input.node, node.span}}, .None
+	}
+	data := (^Retained_Checker_Data)(input.checker)
+	type, type_error := retained_underlying_type(data.artifact, input.expected_type)
+	if type_error != .None {return {}, type_error}
+	info, info_error := type_info(data.artifact, type)
+	if info_error != .None {return {}, info_error}
+	if info.kind != .Enum || !info.retained_enum || !info.enum_complete {
+		return retained_expr_uncovered(input, report)
+	}
+	symbol, member_error := retained_enum_member(data.artifact, input.expected_type, spelling)
+	if member_error == .Unresolved {return retained_expr_uncovered(input, report)}
+	if member_error != .None {return {}, member_error}
+	value_type, value_type_error := symbol_type(data.artifact, symbol)
+	if value_type_error != .None {return {}, value_type_error}
+	exact, exact_error := retained_enum_member_exact(input.checker, input.expected_type, symbol)
+	if exact_error != .None {return {}, exact_error}
+	return {mode = .Constant, type = value_type, symbol = symbol, exact = exact, provenance = {input.node, node.span}}, .None
+}
