@@ -14,7 +14,7 @@ retained_config_test_number :: proc(user_data: rawptr, token: syntax.Token, outp
 	return literal.Number{kind = .Integer, base = 10, digits = output[:1]}, true, .None
 }
 
-// Reference: m3decl_config_override.
+// Reference: m3decl_config_override and m3decl_config_decimal.
 @(test)
 retained_config_uses_default_and_defined_value :: proc(t: ^testing.T) {
 	for example in ([?]struct {
@@ -29,7 +29,14 @@ retained_config_uses_default_and_defined_value :: proc(t: ^testing.T) {
 		{"FEATURE", "F", .Bool, "", false, true, .None},
 		{"FEATURE", "example", .String, "example", false, true, .None},
 		{"FEATURE", "'true'", .String, "true", false, true, .None},
-		{"FEATURE", "12", .Invalid, "", false, false, .Uncovered_Construct},
+		{"FEATURE", "12", .Integer, "12", false, true, .None},
+		{"FEATURE", "00012", .Integer, "12", false, true, .None},
+		{"FEATURE", "0", .Integer, "0", false, true, .None},
+		{"FEATURE", "18446744073709551616", .Integer, "18446744073709551616", false, true, .None},
+		{"FEATURE", "-18446744073709551616", .Integer, "-18446744073709551616", false, true, .None},
+		{"FEATURE", "-0", .Integer, "0", false, true, .None},
+		{"FEATURE", "0x12", .Invalid, "", false, false, .Uncovered_Construct},
+		{"FEATURE", "-1.5", .Invalid, "", false, false, .Uncovered_Construct},
 	}) {
 		text := "# config(FEATURE, 1)"
 		snapshot, snapshot_error := source.create_snapshot(1, "input", text, context.allocator)

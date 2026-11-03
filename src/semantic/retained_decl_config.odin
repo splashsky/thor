@@ -1,5 +1,6 @@
 package semantic
 
+import "../literal"
 import "../source"
 import "../syntax"
 
@@ -27,6 +28,37 @@ retained_config_boolean :: proc(value: string) -> (bool, bool) {
 	case "f", "false": return false, true
 	}
 	return false, false
+}
+
+@(private="package", require_results)
+retained_config_decimal :: proc(input: Retained_Check_Input, value: string) -> (Exact_ID, Error) {
+	negative := value[0] == '-'
+	magnitude := value[1:] if negative else value
+	if len(magnitude) == 0 {return 0, .Uncovered_Construct}
+	for byte in magnitude {
+		if byte < '0' || byte > '9' {return 0, .Uncovered_Construct}
+	}
+	digits := make([]u8, len(magnitude), input.scratch)
+	if digits == nil {return 0, .Allocation_Failed}
+	defer delete(digits, input.scratch)
+	for i in 0..<len(magnitude) {
+		digits[i] = magnitude[i] - '0'
+	}
+	output := make([]u8, max(16, len(value)), input.scratch)
+	if output == nil {return 0, .Allocation_Failed}
+	defer delete(output, input.scratch)
+	number := literal.Number{kind = .Integer, base = 10, digits = digits}
+	exact, error := exact_number(number, false, output, input.scratch)
+	if error != .None {return 0, error}
+	if negative {
+		negated := make([]u8, max(16, len(value)), input.scratch)
+		if negated == nil {return 0, .Allocation_Failed}
+		defer delete(negated, input.scratch)
+		exact, error = exact_unary(.Negate, exact, {}, negated, input.scratch)
+		if error != .None {return 0, error}
+		return retained_store_exact((^Retained_Checker_Data)(input.checker), 0, exact)
+	}
+	return retained_store_exact((^Retained_Checker_Data)(input.checker), 0, exact)
 }
 
 @(private="package")
@@ -104,23 +136,34 @@ retained_decl_config :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 		if len(value) == 0 {return {}, .Invalid_Value}
 		parsed, boolean := retained_config_boolean(value)
 		exact: Exact_Value
+		stored := Exact_ID(0)
 		untyped: Retained_Untyped_Kind
 		if boolean {
 			exact, untyped = exact_bool(parsed), .Bool
 		} else {
 			first := value[0]
-			if first == '-' || first == '+' || first >= '0' && first <= '9' {
+			if first == '+' {
 				return retained_expr_uncovered(input, report)
 			}
-			if len(value) > 1 && first == '\'' && value[len(value) - 1] == '\'' {
-				value = value[1:len(value) - 1]
+			if first == '-' || first >= '0' && first <= '9' {
+				stored, error = retained_config_decimal(input, value)
+				if error == .Uncovered_Construct {return retained_expr_uncovered(input, report)}
+				if error != .None {return {}, error}
+				untyped = .Integer
+			} else {
+				if len(value) > 1 && first == '\'' && value[len(value) - 1] == '\'' {
+					value = value[1:len(value) - 1]
+				}
+				exact, untyped = exact_string(value), .String
 			}
-			exact, untyped = exact_string(value), .String
 		}
 		operand.type, error = retained_untyped_basic(data.artifact, untyped)
 		if error != .None {return {}, error}
-		operand.exact, error = retained_store_exact(data, 0, exact)
-		if error != .None {return {}, error}
+		if stored == 0 {
+			stored, error = retained_store_exact(data, 0, exact)
+			if error != .None {return {}, error}
+		}
+		operand.exact = stored
 		used, used_error := retained_definition_used(input.checker, index)
 		if used_error != .None {return {}, used_error}
 		if !used {

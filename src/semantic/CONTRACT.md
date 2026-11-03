@@ -382,9 +382,10 @@ package members rather than fall back to enclosing scopes.
 The package-private `retained_decl_config` checks a direct `#config` call. It
 evaluates the default without a contextual type before applying an override.
 It supports untyped boolean overrides (`t`, `true`, `f`, `false`, ignoring
-ASCII case), and nonnumeric string overrides with the reference's optional
-single-quote stripping. Numeric-looking overrides, malformed arguments and
-nonconstant defaults return `Uncovered_Construct`. The result and any exact
+ASCII case), decimal-digit integer overrides with an optional leading minus, and
+nonnumeric string overrides with the reference's optional single-quote stripping. Other
+numeric-looking overrides, malformed arguments and nonconstant defaults return
+`Uncovered_Construct`. The result and any exact
 override are checker-owned; input strings and syntax are borrowed only for the
 call. Definitions must have valid unique names and nonempty raw values as
 validated by the caller. `retained_definition_used` queries whether a zero-based definition index

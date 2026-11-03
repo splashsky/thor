@@ -397,8 +397,9 @@ items report uncovered; graph composition must order deferred file-level
 `when` nodes and cannot treat their earlier collection inventory as checked.
 
 The package-private `retained_decl_config` helper evaluates the default before
-applying boolean and nonnumeric string definitions. Numeric-looking definitions,
-bad arguments and nonconstant defaults remain uncovered. It records matched
+applying boolean, decimal-digit integer with optional leading minus, and
+nonnumeric string definitions. Other numeric-looking definitions, bad arguments
+and nonconstant defaults remain uncovered. It records matched
 definition indices; the eventual graph checker must report unused definitions
 after all packages are checked. Expression call dispatch must opt in to this
 helper before it is used.
