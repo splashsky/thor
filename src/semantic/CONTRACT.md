@@ -281,6 +281,12 @@ Legacy publication rejects retained dynamic arrays. Composite layout uses
 the supplied target's integer and pointer sizes for slices, dynamic arrays,
 and maps; scalar and procedure extents use the target's basic layout table.
 
+For fixed arrays the retained resolver checks the count expression before the
+element type and constructs an array only for a covered constant count. It
+uses the checker-owned exact value and the artifact's operand type; unsupported
+count expressions and values return an uncovered event rather than a source
+diagnostic or success.
+
 `Retained_Check_Input` supplies the checker, scope, tree and node, its matching
 snapshot, an explicit target description, literal readers, and scratch
 allocator. `options` borrows the caller's option strings and slices for the

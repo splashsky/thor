@@ -10,6 +10,7 @@ Retained_Type_Frame :: struct {
 	value: syntax.Node_ID,
 	key: Type_ID,
 	members: Scope_ID,
+	count: u64,
 }
 
 @(private="package", require_results)
@@ -41,6 +42,7 @@ retained_resolve_type :: proc(input: Retained_Check_Input, report: ^Uncovered_Re
 			case .Multi_Pointer_Type: result, error = artifact_multi_pointer(data.artifact, result)
 			case .Slice_Type: result, error = artifact_slice(data.artifact, result)
 			case .Dynamic_Array_Type: result, error = retained_dynamic_array(data.artifact, result)
+			case .Array_Type: result, error = artifact_array(data.artifact, result, frame.count)
 			case .Struct_Type:
 				field_error := retained_struct_add_field(input, frame.value, frame.members, result, report)
 				if field_error != .None {return 0, field_error}
@@ -130,6 +132,34 @@ retained_resolve_type :: proc(input: Retained_Check_Input, report: ^Uncovered_Re
 			if len(frames) == max(int) {return 0, .Too_Large}
 			if reserve(&frames, len(frames) + 1) != nil {return 0, .Allocation_Failed}
 			append(&frames, Retained_Type_Frame{kind = node.kind})
+			current = element
+		case .Array_Type:
+			parameters, parameters_error := syntax.first_child(input.tree, current)
+			if parameters_error != .None || parameters == 0 {return 0, .Invalid_Value}
+			parameters_node, parameters_node_error := syntax.node(input.tree, parameters)
+			element, element_error := syntax.next_sibling(input.tree, parameters)
+			if parameters_node_error != .None || parameters_node.kind != .Type_Parameters ||
+			   element_error != .None || element == 0 {
+				return 0, .Invalid_Value
+			}
+			next, next_error := syntax.next_sibling(input.tree, element)
+			count_node, count_error := syntax.first_child(input.tree, parameters)
+			if next_error != .None || next != 0 || count_error != .None || count_node == 0 {
+				return 0, .Invalid_Value
+			}
+			count_next, count_next_error := syntax.next_sibling(input.tree, count_node)
+			if count_next_error != .None || count_next != 0 {return 0, .Invalid_Value}
+			count_input := input
+			count_input.node = count_node
+			count_input.expected_type = 0
+			operand, operand_error := check_retained_expression(count_input, report)
+			if operand_error != .None {return 0, operand_error}
+			count, covered, value_error := retained_array_count(input, operand)
+			if value_error != .None {return 0, value_error}
+			if !covered {return 0, retained_uncovered_node(count_input, report)}
+			if len(frames) == max(int) {return 0, .Too_Large}
+			if reserve(&frames, len(frames) + 1) != nil {return 0, .Allocation_Failed}
+			append(&frames, Retained_Type_Frame{kind = .Array_Type, count = count})
 			current = element
 		case .Map_Type:
 			operator, operator_error := syntax.first_child(input.tree, current)
