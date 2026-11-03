@@ -80,6 +80,8 @@ Type_Info :: struct {
 	retained_bit_set_lower, retained_bit_set_upper: i64,
 	retained_union: bool,
 	retained_union_nil: Nil_Policy,
+	retained_union_align: u64,
+	retained_union_natural_align: u64,
 	retained_proc: bool,
 	retained_proc_variadic: bool,
 	retained_proc_c_vararg: bool,

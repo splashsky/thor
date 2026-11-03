@@ -544,16 +544,17 @@ before an older consumer can interpret them.
 The retained type resolver constructs anonymous structs with ordered named
 fields and optional `#packed`, `#raw_union` and `#align` tags; packing and
 raw unions can be combined, but packing and explicit alignment cannot. An
-explicit alignment must be a positive, signed-64-bit power of two obtained
-from an integer constant. Separate retained structs compare structurally by
+explicit alignment must be a positive power of two no greater than 2^27,
+obtained from an integer constant. Larger alignments are uncovered.
+Separate retained structs compare structurally by
 their field names, types, `using` flags, packing and raw-union flags; explicit and natural
 alignment compare equal when their effective alignment is equal for the
 selected target. Named wrappers retain nominal identity. Custom alignment
 overrides the aggregate alignment without changing field placement.
 
-The first retained struct with explicit alignment binds its artifact's type
+The first retained struct or union with explicit alignment binds its artifact's type
 identity to the supplied target layout, copied by value; subsequent explicit
-struct alignments, retained struct resolutions, and target-explicit extent and
+aggregate alignments, retained struct resolutions, and target-explicit extent and
 field-offset queries must use that same layout, or return `Invalid_Kind`. The constructor needs the fields'
 natural layout to be available, otherwise retained resolution reports the
 construct as uncovered. Forking the artifact preserves its bound layout.
@@ -588,19 +589,22 @@ calls. Callers must use completed structs with collision-free promotion scopes.
 
 The retained type resolver constructs anonymous unions from ordered variant
 types, rejecting duplicate identities as uncovered. Anonymous unions compare by
-ordered variant identity and nil policy; named wrappers remain nominal. Their
+ordered variant identity, nil policy, and effective alignment; named wrappers remain nominal. Their
 layout uses the supplied target's sizes and alignments, a tag sized and aligned
 for the variants, and the reference's tagless representation for a single
 pointer-like variant. An empty union has size zero and alignment one.
 `retained_union_add` records a variant in an exclusive block scope;
 `retained_union_type` completes the type with the ordinary, `#no_nil`, or
-`#shared_nil` policy, after which that scope cannot be extended by this API.
+`#shared_nil` policy and an optional explicit alignment, after which that scope
+cannot be extended by this API. Alignment is a positive power of two no greater
+than 2^27; an empty union cannot have explicit alignment. The layout must be
+available to compare explicit with natural alignment and to bind the artifact.
 `#no_nil` requires at least two variants and `#shared_nil` requires every variant
 to have a nil value. An invalid or not-yet-represented variant returns an error
 and does not record a type. Both constructors borrow their inputs for the call,
 allocate from the artifact, fail without recording the attempted item, are
-deterministic, and permit cancellation between calls. Union alignment tags and
-polymorphic syntax remain uncovered. Legacy publication rejects these retained
+deterministic, and permit cancellation between calls. Union polymorphic syntax
+remains uncovered. Legacy publication rejects these retained
 unions.
 
 The retained procedure type constructors record ordered parameter and result

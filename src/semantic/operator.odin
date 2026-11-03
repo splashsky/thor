@@ -3008,6 +3008,13 @@ render_member_union :: proc(artifact: Artifact, info: Type_Info, description: ta
 		if info.retained_union_nil == .Shared_Nil {policy = " #shared_nil"}
 	}
 	need := len("union {") + len("}") + len(policy)
+	align_digits: [24]u8
+	align_text := ""
+	if info.retained_union && info.retained_union_align != 0 {
+		align_text = render_u64(info.retained_union_align, align_digits[:])
+		if align_text == "" {return "", false}
+		need += len(" #align ") + len(align_text)
+	}
 	for i in 0..<count {
 		need += len(variants[i]) + 2
 	}
@@ -3017,6 +3024,10 @@ render_member_union :: proc(artifact: Artifact, info: Type_Info, description: ta
 	}
 	at := copy(out, "union")
 	at += copy(out[at:], policy)
+	if align_text != "" {
+		at += copy(out[at:], " #align ")
+		at += copy(out[at:], align_text)
+	}
 	at += copy(out[at:], " {")
 	for i in 0..<count {
 		if i > 0 {

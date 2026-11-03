@@ -194,8 +194,8 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 					result = 0
 					continue
 				}
-				result, error = retained_union_type(data.artifact, frame.members, frame.nil_policy)
-				if error == .Invalid_Value || error == .Invalid_Kind || error == .Invalid_Type {
+				result, error = retained_union_type(data.artifact, frame.members, frame.nil_policy, frame.alignment, input.description)
+				if error == .Invalid_Value || error == .Invalid_Kind || error == .Invalid_Type || error == .Dangling_Reference || error == .Overflow {
 					uncovered := input
 					uncovered.node = frame.node
 					return 0, retained_uncovered_node(uncovered, report)
@@ -708,10 +708,12 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 			fields_node, fields_node_error := syntax.node(input.tree, fields)
 			if fields_node_error != .None {return 0, .Invalid_Value}
 			nil_policy := Nil_Policy.Tagged
+			alignment: u64
 			if fields_node.kind == .Aggregate_Tag_List {
-				policy, tag_error := retained_union_tags(input, fields, report)
+				policy, align, tag_error := retained_union_tags(input, fields, report)
 				if tag_error != .None {return 0, tag_error}
 				nil_policy = policy
+				alignment = align
 				fields, fields_error = syntax.next_sibling(input.tree, fields)
 				if fields_error != .None || fields == 0 {return 0, .Invalid_Value}
 				fields_node, fields_node_error = syntax.node(input.tree, fields)
@@ -728,7 +730,7 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 			members, scope_error := artifact_scope(data.artifact, input.scope, .Block)
 			if scope_error != .None {return 0, scope_error}
 			if variant == 0 {
-				result, scope_error = retained_union_type(data.artifact, members, nil_policy)
+				result, scope_error = retained_union_type(data.artifact, members, nil_policy, alignment, input.description)
 				if scope_error == .Invalid_Value || scope_error == .Invalid_Kind || scope_error == .Invalid_Type {
 					uncovered := input
 					uncovered.node = current
@@ -739,7 +741,7 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 			}
 			if len(frames) == max(int) {return 0, .Too_Large}
 			if reserve(&frames, len(frames) + 1) != nil {return 0, .Allocation_Failed}
-			append(&frames, Retained_Type_Frame{kind = .Union_Type, node = current, value = variant, members = members, nil_policy = nil_policy})
+			append(&frames, Retained_Type_Frame{kind = .Union_Type, node = current, value = variant, members = members, nil_policy = nil_policy, alignment = alignment})
 			current = variant
 		case .Struct_Type:
 			operator, operator_error := syntax.first_child(input.tree, current)

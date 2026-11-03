@@ -68,6 +68,9 @@ Types have identities independent of allocation addresses. Struct `#align`
 identity can depend on target layout, so the first explicitly aligned retained
 struct binds its artifact to the injected layout; incompatible subsequent
 layout inputs fail closed.
+In the pinned reference, `#relative(T)`
+pointer and slice types are removed: the parser diagnoses the syntax instead
+of producing an accepted relative type.
 Basic kinds retain their actual identities, including untyped kinds and endian
 variants. Named definitions have entity identity; aliases are transparent.
 Unnamed composite identity follows the reference's component, field, tag, and

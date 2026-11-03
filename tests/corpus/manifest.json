@@ -1,6 +1,32 @@
 {
   "cases": [
     {
+      "id": "m3_alignment_too_large",
+      "category": "type_rejection",
+      "path": "cases/m3_alignment_too_large",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "#align too large"
+    },
+    {
+      "id": "m3_union_alignment_diagnostic",
+      "category": "type_rejection",
+      "path": "cases/m3_union_alignment_diagnostic",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Cannot dereference 'item' of type 'union #align 16 {u64, u8}'"
+    },
+    {
+      "id": "m3_union_alignment",
+      "category": "type_acceptance",
+      "path": "cases/m3_union_alignment",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3_bit_set_type_diagnostic",
       "category": "type_rejection",
       "path": "cases/m3_bit_set_type_diagnostic",

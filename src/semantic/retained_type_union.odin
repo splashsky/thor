@@ -25,10 +25,12 @@ retained_union_add :: proc(artifact: Artifact, members: Scope_ID, variant: Type_
 }
 
 @(private="package", require_results)
-retained_union_type :: proc(artifact: Artifact, members: Scope_ID, nil_policy := Nil_Policy.Tagged) -> (Type_ID, Error) {
+retained_union_type :: proc(artifact: Artifact, members: Scope_ID, nil_policy := Nil_Policy.Tagged, alignment: u64 = 0, description := target.Description{}) -> (Type_ID, Error) {
 	data, error := artifact_writable(artifact)
 	if error != .None {return 0, error}
 	if nil_policy != .Tagged && nil_policy != .No_Nil && nil_policy != .Shared_Nil {return 0, .Invalid_Value}
+	if alignment > RETAINED_CUSTOM_ALIGN_LIMIT || alignment != 0 && alignment & (alignment - 1) != 0 {return 0, .Invalid_Value}
+	if alignment != 0 && data.retained_layout_bound && data.retained_layout != description.layout {return 0, .Invalid_Kind}
 	if members == 0 || u64(members) > u64(len(data.scopes)) ||
 	   data.scopes[int(members) - 1].kind != .Block {return 0, .Invalid_Scope}
 	for info in data.types {
@@ -48,7 +50,20 @@ retained_union_type :: proc(artifact: Artifact, members: Scope_ID, nil_policy :=
 		}
 	}
 	if nil_policy == .No_Nil && count < 2 {return 0, .Invalid_Value}
-	return append_type(data, Type_Info{kind = .Union, members = members, retained_union = true, retained_union_nil = nil_policy})
+	if alignment != 0 && count == 0 {return 0, .Invalid_Value}
+	natural_alignment: u64
+	if alignment != 0 {
+		_, natural, extent_error := union_payload(data, Type_Info{members = members}, description, 1)
+		if extent_error != .None {return 0, extent_error}
+		natural_alignment = natural
+	}
+	id, append_error := append_type(data, Type_Info{
+		kind = .Union, members = members, retained_union = true, retained_union_nil = nil_policy,
+		retained_union_align = alignment, retained_union_natural_align = natural_alignment,
+	})
+	if append_error != .None {return 0, append_error}
+	if alignment != 0 {data.retained_layout, data.retained_layout_bound = description.layout, true}
+	return id, .None
 }
 
 @(private="package", require_results)
@@ -93,6 +108,12 @@ retained_union_has_nil :: proc "contextless" (data: ^Artifact_Data, id: Type_ID)
 @(private="package", require_results)
 retained_union_equal :: proc "contextless" (data: ^Artifact_Data, a_id, b_id: Type_ID, a, b: Type_Info, shape: bool) -> bool {
 	if !a.retained_union || !b.retained_union || a.retained_union_nil != b.retained_union_nil {return false}
+	if a.retained_union_align != b.retained_union_align {
+		a_alignment, b_alignment := a.retained_union_align, b.retained_union_align
+		if a_alignment == 0 {a_alignment = b.retained_union_natural_align}
+		if b_alignment == 0 {b_alignment = a.retained_union_natural_align}
+		if a_alignment != b_alignment {return false}
+	}
 	_, a_policy := find_policy(data, a_id)
 	_, b_policy := find_policy(data, b_id)
 	if a_policy || b_policy {return false}
@@ -143,11 +164,13 @@ retained_union_extent :: proc "contextless" (data: ^Artifact_Data, info: Type_In
 	if error != .None {return 0, 0, error}
 	count := count_variants(data, info.members)
 	if count == 0 {return 0, 1, .None}
+	if info.retained_union_align != 0 {alignment = info.retained_union_align}
 	if count == 1 {
 		for symbol in data.symbols {
 			if symbol.scope == info.members && symbol.kind == .Variable && member_name(data, symbol) == "" &&
 			   retained_union_pointer_like(data, symbol.type) {
-				return size, alignment, .None
+				rounded, round_error := align_up(size, alignment)
+				return rounded, alignment, round_error
 			}
 		}
 	}

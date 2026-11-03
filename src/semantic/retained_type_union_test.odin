@@ -6,7 +6,7 @@ import "../target"
 import "core:testing"
 
 @(private="package", require_results)
-retained_test_union :: proc(artifact: Artifact, variants: []Type_ID, nil_policy := Nil_Policy.Tagged) -> (Type_ID, Error) {
+retained_test_union :: proc(artifact: Artifact, variants: []Type_ID, nil_policy := Nil_Policy.Tagged, alignment: u64 = 0, description := target.Description{}) -> (Type_ID, Error) {
 	members, error := artifact_scope(artifact, 0, .Block)
 	if error != .None {return 0, error}
 	for variant in variants {
@@ -14,7 +14,67 @@ retained_test_union :: proc(artifact: Artifact, variants: []Type_ID, nil_policy 
 			return 0, add_error
 		}
 	}
-	return retained_union_type(artifact, members, nil_policy)
+	return retained_union_type(artifact, members, nil_policy, alignment, description)
+}
+
+@(test)
+retained_union_custom_alignment_and_identity :: proc(t: ^testing.T) {
+	for natural_alignment in ([?]u16{2, 4}) {
+		description := target.windows_amd64()
+		description.layout.basic.integer_32.align = natural_alignment
+		artifact, artifact_error := create_artifact(context.allocator)
+		if !testing.expect_value(t, artifact_error, Error.None) {return}
+		defer destroy_artifact(&artifact)
+		u32_type, _ := retained_typed_basic(artifact, .U32)
+		u8_type, _ := retained_typed_basic(artifact, .U8)
+		variants := []Type_ID{u32_type, u8_type}
+		plain, _ := retained_test_union(artifact, variants)
+		natural, natural_error := retained_test_union(artifact, variants, alignment = u64(natural_alignment), description = description)
+		if !testing.expect_value(t, natural_error, Error.None) {return}
+		one, one_error := retained_test_union(artifact, variants, alignment = 1, description = description)
+		if !testing.expect_value(t, one_error, Error.None) {return}
+		wide, wide_error := retained_test_union(artifact, variants, .No_Nil, 16, description)
+		if !testing.expect_value(t, wide_error, Error.None) {return}
+		equal, equal_error := types_equal(artifact, plain, natural)
+		testing.expect_value(t, equal_error, Error.None)
+		testing.expect(t, equal)
+		equal, equal_error = types_equal(artifact, plain, one)
+		testing.expect_value(t, equal_error, Error.None)
+		testing.expect(t, !equal)
+		size, alignment, extent_error := type_extent(artifact, one, description)
+		testing.expect_value(t, extent_error, Error.None)
+		testing.expect_value(t, size, u64(5))
+		testing.expect_value(t, alignment, u64(1))
+		size, alignment, extent_error = type_extent(artifact, wide, description)
+		testing.expect_value(t, extent_error, Error.None)
+		testing.expect_value(t, size, u64(16))
+		testing.expect_value(t, alignment, u64(16))
+		pointer, _ := artifact_pointer(artifact, u8_type)
+		pointer_union, pointer_error := retained_test_union(artifact, []Type_ID{pointer}, alignment = 16, description = description)
+		if !testing.expect_value(t, pointer_error, Error.None) {return}
+		size, alignment, extent_error = type_extent(artifact, pointer_union, description)
+		testing.expect_value(t, extent_error, Error.None)
+		testing.expect_value(t, size, u64(16))
+		testing.expect_value(t, alignment, u64(16))
+		alternate := description
+		alternate.layout.basic.integer_32.align = 1
+		_, _, extent_error = type_extent(artifact, one, alternate)
+		testing.expect_value(t, extent_error, Error.Invalid_Kind)
+		_, mismatch_error := retained_test_union(artifact, variants, alignment = 4, description = alternate)
+		testing.expect_value(t, mismatch_error, Error.Invalid_Kind)
+		_, invalid_error := retained_test_union(artifact, variants, alignment = 3, description = description)
+		testing.expect_value(t, invalid_error, Error.Invalid_Value)
+		_, too_large_error := retained_test_union(artifact, variants, alignment = 1 << 28, description = description)
+		testing.expect_value(t, too_large_error, Error.Invalid_Value)
+		limit, limit_error := retained_test_union(artifact, variants, alignment = 1 << 27, description = description)
+		if !testing.expect_value(t, limit_error, Error.None) {return}
+		size, alignment, extent_error = type_extent(artifact, limit, description)
+		testing.expect_value(t, extent_error, Error.None)
+		testing.expect_value(t, size, u64(1 << 27))
+		testing.expect_value(t, alignment, u64(1 << 27))
+		_, empty_error := retained_test_union(artifact, nil, alignment = 4, description = description)
+		testing.expect_value(t, empty_error, Error.Invalid_Value)
+	}
 }
 
 @(test)

@@ -4,9 +4,13 @@ import "../source"
 import "../syntax"
 import "../target"
 
+// The reference accepts custom alignments only while the value fits one 28-bit digit.
+@(private="package")
+RETAINED_CUSTOM_ALIGN_LIMIT :: u64(1 << 27)
+
 @(private="package", require_results)
 retained_struct_type :: proc(artifact: Artifact, members: Scope_ID, packed := false, raw_union := false, alignment: u64 = 0, description := target.Description{}) -> (Type_ID, Error) {
-	if packed && alignment != 0 || alignment > u64(max(i64)) ||
+	if packed && alignment != 0 || alignment > RETAINED_CUSTOM_ALIGN_LIMIT ||
 	   alignment != 0 && alignment & (alignment - 1) != 0 {
 		return 0, .Invalid_Value
 	}
@@ -138,22 +142,8 @@ retained_struct_tags :: proc(input: Retained_Check_Input, tags: syntax.Node_ID, 
 			raw_union = true
 		case "align":
 			if alignment != 0 || !has_argument {return false, false, 0, retained_uncovered_node(uncovered, report)}
-			hash, hash_error := syntax.first_child(input.tree, tag)
-			name, name_error := syntax.next_sibling(input.tree, hash)
-			argument, argument_error := syntax.next_sibling(input.tree, name)
-			if hash_error != .None || name_error != .None || argument_error != .None || argument == 0 {
-				return false, false, 0, .Invalid_Value
-			}
-			extra, extra_error := syntax.next_sibling(input.tree, argument)
-			if extra_error != .None || extra != 0 {return false, false, 0, .Invalid_Value}
-			argument_input := input
-			argument_input.node = argument
-			argument_input.expected_type = 0
-			operand, operand_error := check_retained_expression(argument_input, report)
-			if operand_error != .None {return false, false, 0, operand_error}
-			value, covered, value_error := retained_struct_alignment(input, operand)
-			if value_error != .None {return false, false, 0, value_error}
-			if !covered {return false, false, 0, retained_uncovered_node(argument_input, report)}
+			value, align_error := retained_aggregate_alignment(input, tag, report)
+			if align_error != .None {return false, false, 0, align_error}
 			alignment = value
 		case:
 			return false, false, 0, retained_uncovered_node(uncovered, report)
@@ -167,6 +157,27 @@ retained_struct_tags :: proc(input: Retained_Check_Input, tags: syntax.Node_ID, 
 		return false, false, 0, retained_uncovered_node(uncovered, report)
 	}
 	return packed, raw_union, alignment, .None
+}
+
+@(private="package", require_results)
+retained_aggregate_alignment :: proc(input: Retained_Check_Input, tag: syntax.Node_ID, report: ^Uncovered_Report) -> (u64, Error) {
+	hash, hash_error := syntax.first_child(input.tree, tag)
+	name, name_error := syntax.next_sibling(input.tree, hash)
+	argument, argument_error := syntax.next_sibling(input.tree, name)
+	if hash_error != .None || name_error != .None || argument_error != .None || argument == 0 {
+		return 0, .Invalid_Value
+	}
+	extra, extra_error := syntax.next_sibling(input.tree, argument)
+	if extra_error != .None || extra != 0 {return 0, .Invalid_Value}
+	argument_input := input
+	argument_input.node = argument
+	argument_input.expected_type = 0
+	operand, operand_error := check_retained_expression(argument_input, report)
+	if operand_error != .None {return 0, operand_error}
+	value, covered, value_error := retained_struct_alignment(input, operand)
+	if value_error != .None {return 0, value_error}
+	if !covered {return 0, retained_uncovered_node(argument_input, report)}
+	return value, .None
 }
 
 @(private="package", require_results)
@@ -193,7 +204,7 @@ retained_struct_alignment :: proc(input: Retained_Check_Input, operand: Retained
 	}
 	value, covered, error := retained_array_count(input, operand)
 	if error != .None || !covered {return 0, covered, error}
-	if value == 0 || value & (value - 1) != 0 {return 0, false, .None}
+	if value == 0 || value > RETAINED_CUSTOM_ALIGN_LIMIT || value & (value - 1) != 0 {return 0, false, .None}
 	return value, true, .None
 }
 
