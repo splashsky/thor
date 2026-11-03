@@ -6,15 +6,18 @@ import "../source"
 import "../syntax"
 import "core:testing"
 
-// Reference: m3decl_constant_tag, m3decl_constant_tag_missing, m3decl_constant_tag_nonstring.
+// Reference: m3decl_constant_tag, m3decl_constant_tag_missing, m3decl_constant_tag_nonstring,
+// m3decl_constant_tag_expression, m3decl_constant_tag_expression_nonstring.
 @(test)
 retained_constant_tag_attributes :: proc(t: ^testing.T) {
 	for example in ([?]struct {text: string, valid: bool, error: semantic.Error, message: string, end: u64}{
 		{"package p\n@(tag = \"value\") value :: 1\n", true, .None, "", 0},
 		{"package p\n@(tag = `raw`) value :: 1\n", true, .None, "", 0},
 		{"package p\n@(tag = \"\") value :: 1\n", true, .None, "", 0},
+		{"package p\n@(tag = (\"on\" + \"e\")) value :: 1\n", true, .None, "", 0},
 		{"package p\n@(tag) value :: 1\n", false, .None, "Expected a string value for 'tag'", 15},
 		{"package p\n@(tag = 1) value :: 1\n", false, .None, "Expected a string value for 'tag'", 19},
+		{"package p\n@(tag = 1 + 1) value :: 1\n", false, .None, "Expected a string value for 'tag'", 23},
 		{"package p\n@(tag = undefined) value :: 1\n", false, .Uncovered_Construct, "", 0},
 	}) {
 		bundle := check_text("tag.odin", example.text, context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
@@ -42,6 +45,7 @@ retained_constant_tag_attributes :: proc(t: ^testing.T) {
 		sink := semantic.Retained_Diagnostic_Sink{messages = messages[:], text = text[:]}
 		input := semantic.Retained_Check_Input{
 			checker = checker, tree = tree, scope = file, node = attribute, snapshot = bundle.snapshot,
+			description = default_check_description(),
 			text_reader = {user_data = &bundle, decode = graph_decode_text_literal},
 			number_reader = {user_data = &bundle, decode = graph_decode_number_literal}, scratch = context.allocator,
 			diagnostics = &sink,

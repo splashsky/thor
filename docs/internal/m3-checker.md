@@ -287,8 +287,9 @@ reduce its uncovered counts.
 Explicitly named foreign libraries are collected into their declaring file,
 or the package when an `export` attribute is present. Their paths and
 attributes remain uncovered and must not be treated as checked.
-Constant `tag` attributes accept string literals and diagnose missing or
-non-string literal values; other tag expressions remain uncovered.
+Constant `tag` attributes accept covered constant string expressions and
+diagnose missing or non-string constant values; uncovered and nonconstant
+expressions remain uncovered.
 
 ## Builtin checkpoint
 

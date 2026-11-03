@@ -1030,6 +1030,25 @@
       "flags": ["-no-entry-point", "-thread-count:1"]
     },
     {
+      "id": "m3decl_constant_tag_expression",
+      "category": "checker_constants",
+      "path": "cases/m3decl_constant_tag_expression",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1"]
+    },
+    {
+      "id": "m3decl_constant_tag_expression_nonstring",
+      "category": "attribute_error",
+      "path": "cases/m3decl_constant_tag_expression_nonstring",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Expected a string value for 'tag'",
+      "diagnostic_position": {"offset": 12, "line": 2, "column": 3},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3decl_constant_tag_missing",
       "category": "attribute_error",
       "path": "cases/m3decl_constant_tag_missing",

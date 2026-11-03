@@ -77,17 +77,19 @@ retained_constant_tag :: proc(input: Retained_Check_Input, report: ^Uncovered_Re
 	if next_error != .None || next != 0 {return false, .Invalid_Value}
 	node, node_error := syntax.node(input.tree, expression)
 	if node_error != .None {return false, .Invalid_Value}
-	if node.kind != .Literal_Expression || u64(node.tokens.end) != u64(node.tokens.start) + 1 {
+	if node.kind == .Literal_Expression {
+		if u64(node.tokens.end) != u64(node.tokens.start) + 1 {return false, .Invalid_Value}
+		token, token_error := syntax.token(input.tree, node.tokens.start)
+		if token_error != .None {return false, .Invalid_Value}
+		#partial switch token.kind {
+		case .String, .Raw_String, .Multiline_String, .Multiline_Raw_String, .Rune:
+			if input.text_reader.decode == nil {return false, retained_uncovered_node(input, report)}
+		case .Integer, .Float, .Imaginary:
+			if input.number_reader.decode == nil {return false, retained_uncovered_node(input, report)}
+		case: return false, retained_uncovered_node(input, report)
+		}
+	} else if input.text_reader.decode == nil || input.number_reader.decode == nil {
 		return false, retained_uncovered_node(input, report)
-	}
-	token, token_error := syntax.token(input.tree, node.tokens.start)
-	if token_error != .None {return false, .Invalid_Value}
-	#partial switch token.kind {
-	case .String, .Raw_String, .Multiline_String, .Multiline_Raw_String, .Rune:
-		if input.text_reader.decode == nil {return false, retained_uncovered_node(input, report)}
-	case .Integer, .Float, .Imaginary:
-		if input.number_reader.decode == nil {return false, retained_uncovered_node(input, report)}
-	case: return false, retained_uncovered_node(input, report)
 	}
 	value_input := input
 	value_input.node, value_input.expected_type = expression, 0
