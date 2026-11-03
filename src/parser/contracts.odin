@@ -28,12 +28,15 @@ Expression_Result :: struct {
 	has_errors: bool,
 }
 
+File_Buffer :: enum {None, Nodes, Messages, Notes, Text}
+
 File_Result :: struct {
 	node_count: int,
 	diagnostic_count: int,
 	region_count: int,
 	has_errors: bool,
 	complete: bool,
+	exhausted: File_Buffer,
 }
 
 Type_Result :: struct {

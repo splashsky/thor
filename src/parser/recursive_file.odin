@@ -53,7 +53,10 @@ parse_file :: proc(snapshot: source.Snapshot, raw: []lexer.Token, tokens: []Inpu
 	root := descent_file(&state)
 	if state.allocation_failed {return {}, .Allocation_Failed}
 	if state.too_large {return {}, .Too_Large}
-	if state.capacity_exceeded {return {}, .Insufficient_Buffers}
+	if state.capacity_exceeded {
+		if state.exhausted == .None {return {}, .Invalid_Source}
+		return {exhausted = state.exhausted}, .Insufficient_Buffers
+	}
 	if tokens[state.position].kind == .Kw_Package {
 		header_error := false
 		for message in messages[:state.message_count] {
@@ -94,7 +97,7 @@ parse_file :: proc(snapshot: source.Snapshot, raw: []lexer.Token, tokens: []Inpu
 	if stack_error != nil || len(stack) != state.node_count {return {}, .Allocation_Failed}
 	defer delete(stack, allocator)
 	written, ok := descent_write_nodes(&state, root, output, stack)
-	if !ok {return {}, .Insufficient_Buffers}
+	if !ok {return {exhausted = .Nodes}, .Insufficient_Buffers}
 	has_errors := false
 	for message in messages[:state.message_count] {
 		if message.severity == .Error {has_errors = true; break}

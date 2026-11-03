@@ -38,6 +38,7 @@ Descent :: struct {
 	fix_position, fix_count: int,
 	has_fix, halted, capacity_exceeded, allow_range, stop_in, foreign_scope, allow_empty_operand: bool,
 	allocation_failed, too_large: bool,
+	exhausted: File_Buffer,
 }
 
 @(private="package", require_results)
@@ -63,12 +64,14 @@ descent_message :: proc(state: ^Descent, point: source.Span, parts: []string) {
 	if state.capacity_exceeded {return}
 	if state.message_count >= len(state.messages) {
 		state.capacity_exceeded = true
+		state.exhausted = .Messages
 		return
 	}
 	size := 0
 	for part in parts {
 		if len(part) > len(state.text) - state.text_count - size {
 			state.capacity_exceeded = true
+			state.exhausted = .Text
 			return
 		}
 		size += len(part)
@@ -89,12 +92,14 @@ descent_note :: proc(state: ^Descent, parts: []string) {
 	if state.capacity_exceeded {return}
 	if state.note_count >= len(state.notes) {
 		state.capacity_exceeded = true
+		state.exhausted = .Notes
 		return
 	}
 	size := 0
 	for part in parts {
 		if len(part) > len(state.text) - state.text_count - size {
 			state.capacity_exceeded = true
+			state.exhausted = .Text
 			return
 		}
 		size += len(part)

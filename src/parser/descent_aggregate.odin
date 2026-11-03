@@ -8,6 +8,7 @@ descent_warning_text :: proc(state: ^Descent, text: string) {
 	if state.capacity_exceeded {return}
 	if len(text) > len(state.text) - state.text_count {
 		state.capacity_exceeded = true
+		state.exhausted = .Text
 		return
 	}
 	state.text_count += copy(state.text[state.text_count:], text)

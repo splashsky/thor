@@ -179,16 +179,23 @@ check_text :: proc(name, text: string, allocator: mem.Allocator, config: Build_C
 	for {
 		outlined, file_error = parser.parse_file(snapshot, raw[:lexical.token_count], input[:normalized.token_count], nodes, messages[base:], bundle.parse_notes, bundle.parse_text, decode_parser_text, allocator)
 		if file_error != .Insufficient_Buffers {break}
-		if len(nodes) > max(int) / 2 || len(messages) > max(int) / 2 || len(bundle.parse_text) > max(int) / 2 ||
-		   !grow_buffer(&nodes, len(nodes) * 2, allocator) ||
-		   !grow_buffer(&messages, len(messages) * 2, allocator) ||
-		   !grow_buffer(&bundle.parse_notes, len(messages), allocator) ||
-		   !grow_buffer(&bundle.parse_text, len(bundle.parse_text) * 2, allocator) {
-			bundle.messages = messages
+		grown := false
+		switch outlined.exhausted {
+		case .Nodes:
+			if len(nodes) <= max(int) / 2 {grown = grow_buffer(&nodes, len(nodes) * 2, allocator)}
+		case .Messages:
+			if len(messages) <= max(int) / 2 {grown = grow_buffer(&messages, len(messages) * 2, allocator)}
+		case .Notes:
+			if len(bundle.parse_notes) <= max(int) / 2 {grown = grow_buffer(&bundle.parse_notes, len(bundle.parse_notes) * 2, allocator)}
+		case .Text:
+			if len(bundle.parse_text) <= max(int) / 2 {grown = grow_buffer(&bundle.parse_text, len(bundle.parse_text) * 2, allocator)}
+		case .None:
+		}
+		bundle.messages = messages
+		if !grown {
 			bundle.tool_failure = "allocate"
 			return bundle
 		}
-		bundle.messages = messages
 	}
 	if file_error != .None {bundle.tool_failure = "parse"; return bundle}
 	discharge_base := base + outlined.diagnostic_count

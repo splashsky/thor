@@ -1,6 +1,15 @@
 {
   "cases": [
     {
+      "id": "m2_many_warning_findings",
+      "category": "aggregate_tag_warning",
+      "path": "cases/m2_many_warning_findings",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Syntax Error: Expected an operand"
+    },
+    {
       "id": "m2_invalid_numbers",
       "category": "literal_rejection",
       "path": "cases/m2_invalid_numbers",

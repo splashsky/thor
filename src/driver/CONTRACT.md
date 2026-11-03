@@ -68,7 +68,8 @@ and representational-size failures are tool failures. Lexical, normalization,
 and whole-file parse output storage grows with the input and findings rather than
 imposing a fixed finding limit. Cancellation is between calls, and results are deterministic
 for identical inputs. File parse findings use the same ownership and ordering
-policy as package composition.
+policy as package composition. Parse retries grow only the caller buffer reported
+exhausted by the whole-file parser; capacity is independent of output policy.
 
 `compose_source_file` reads a named source through the injected `File_System`
 and then calls `compose_source`. It grows a caller-allocator byte buffer on

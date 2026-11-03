@@ -42,6 +42,36 @@ recursive_file_publishes_tree_and_source_errors :: proc(t: ^testing.T) {
 }
 
 @(test)
+recursive_file_identifies_each_exhausted_output :: proc(t: ^testing.T) {
+	for expected in ([?]File_Buffer{.Nodes, .Messages, .Notes, .Text}) {
+		snapshot, error := source.create_snapshot(1, "input", "package p\nx :: .defer\n", context.allocator)
+		if !testing.expect_value(t, error, source.Error.None) {return}
+		raw: [128]lexer.Token
+		input: [128]Input_Token
+		nodes: [256]syntax.Node
+		messages: [32]diagnostic.Message
+		notes: [32]string
+		text: [4096]u8
+		lexed, lex_error := lexer.scan(snapshot, raw[:], messages[:])
+		if !testing.expect_value(t, lex_error, lexer.Error.None) {source.destroy_snapshot(&snapshot); return}
+		normalized, input_error := normalize_input(snapshot, raw[:lexed.token_count], input[:], messages[:])
+		if !testing.expect_value(t, input_error, Input_Error.None) {source.destroy_snapshot(&snapshot); return}
+		node_output, message_output, note_output, text_output := nodes[:], messages[:], notes[:], text[:]
+		switch expected {
+		case .Nodes: node_output = nodes[:0]
+		case .Messages: message_output = messages[:0]
+		case .Notes: note_output = notes[:0]
+		case .Text: text_output = text[:0]
+		case .None:
+		}
+		result, parse_error := parse_file(snapshot, raw[:lexed.token_count], input[:normalized.token_count], node_output, message_output, note_output, text_output, descent_test_decode, context.allocator)
+		testing.expect_value(t, parse_error, Expression_Error.Insufficient_Buffers)
+		testing.expect_value(t, result.exhausted, expected)
+		source.destroy_snapshot(&snapshot)
+	}
+}
+
+@(test)
 recursive_nodes_grow_and_release_on_allocation_failure :: proc(t: ^testing.T) {
 	for fail in ([?]bool{false, true}) {
 		probe := Expression_Allocation_Probe{backing = context.allocator, fail_at = 2 if fail else 0}

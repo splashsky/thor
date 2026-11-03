@@ -54,7 +54,10 @@ message and suggestion bytes from the caller's text buffer and note slices from
 the caller's note slots; both must outlive their consumption. Warnings do not
 set `has_errors`. On an API failure output
 buffers may have changed, but no output is published. Capacity, allocation,
-stream, and source failures are distinct from source errors.
+stream, and source failures are distinct from source errors. On
+`Insufficient_Buffers`, `File_Result.exhausted` identifies the first insufficient
+caller buffer (`Nodes`, `Messages`, `Notes`, or `Text`); counts and other result
+fields are not published. On success it is `None`.
 Continuation findings use `PAR001` at the byte after the backslash, including
 EOF. `PAR148` identifies a synthetic-newline finding whose displayed position
 is the preceding byte. Consumers preserve these positions when ordering and
