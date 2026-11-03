@@ -1,4 +1,4 @@
-# Checker
+# Retained-tree checker design
 
 ## Exact values
 
@@ -32,3 +32,79 @@ using the converted result.
 strings and complex components. The caller supplies the string display limit;
 the reference minimum is 36 bytes. Opaque compound and procedure spellings are
 rendered by the syntax-owning caller.
+
+## Design
+
+The checker will reuse and extend the semantic artifact and its `Type_ID`,
+`Symbol_ID`, and `Scope_ID` handles. The existing per-package artifact's
+append-only, earlier-reference restrictions cannot represent a graph with
+mutually recursive named types, imports, and declarations resolved on demand.
+The graph checker needs a graph-scoped owner and explicit unresolved/resolving/
+resolved states; earlier-reference validation must not be mistaken for cycle
+detection. Existing published-artifact consumers keep their current guarantees
+until the handoff is changed with them.
+
+## Types and operands
+
+Types have identities independent of allocation addresses and target layout.
+Basic kinds retain their actual identities, including untyped kinds and endian
+variants. Named definitions have entity identity; aliases are transparent.
+Unnamed composite identity follows the reference's component, field, tag, and
+policy rules, including the structural comparison of unnamed aggregates. Named
+types must be reservable before their bases are resolved so legal pointer
+recursion works, while invalid declaration and inline-type cycles are diagnosed.
+Procedure identity includes its signature and relevant convention and flags.
+The full vocabulary also includes dynamic and enumerated arrays, tuples,
+bit fields, SIMD, SOA, matrices, and polymorphic types. Layout and alignment
+queries consume explicit target data; `target.Description` currently does not
+provide a complete layout policy, so those queries cannot infer it from the
+host or silently guess it.
+
+An operand distinguishes invalid, type, builtin, constant, value, variable,
+procedure group, and other reference addressing modes as required by checking.
+It carries a type handle, source provenance and, for constants, an exact-value
+handle. Untyped values preserve their kind until conversion. The exact-value
+engine owns arithmetic and conversion; the checker must not introduce another
+constant arithmetic implementation.
+
+## Scopes, entities, and collection
+
+One universe scope is the parent of each package scope, which is the parent of
+its file scopes. Procedure and block scopes nest under the originating file.
+Files retain imports and file-private declarations; package visibility and
+`using` exposure must follow the reference rather than treating imports as
+ordinary package members. Entities carry kind, owning file and scope, source
+location, visibility, declaration handle, type/value, and resolution state.
+The universe supplies types, constants, and builtin procedure entities.
+The checker preserves lookup across procedure boundaries and private access,
+and reports duplicate names without using successful lookup as proof that no
+collision occurred.
+
+Collect ordinary declarations and deferred imports before resolving file-level
+`when` sources. Conditions can depend on later declarations, and only the
+selected branch contributes entities. Foreign blocks and imports retain their
+file context and attributes. Declaration resolution re-enters the declaring
+file's context, records dependencies, and distinguishes an in-progress
+declaration cycle from legal recursive type references. Diagnostics follow the
+reference's phase, position, and ordering rules.
+
+## Ownership and composition
+
+The driver loads the graph, then supplies immutable source snapshots, complete
+file syntax trees, ordered packages, and resolved import edges to semantic
+checking. The current graph retains a parsed tree only for the first root file;
+the development checker must request retention for every selected file without
+changing the production diagnostic path. Syntax node IDs are paired with their
+tree/file and borrowed only for the check; no pointer into driver or syntax
+storage is retained in semantic output. Semantic storage, copied names,
+resolution states, exact values, and diagnostics have explicit owners and
+allocation failures remain tool failures. Cross-package references use
+graph-scoped handles. A published result can outlive the borrowed inputs only
+if it contains no borrowed storage.
+
+Expression, statement, builtin-call, and generic checking will consume the same
+scope, entity, type, and operand model, preserving their own checking and
+diagnostic timing. The development entry is non-default and must report an
+uncovered construct as a tool failure, with a count and source location; it
+must never authorize successful compilation. Production retains the existing
+checker until the replacement and its consumers are verified together.
