@@ -1,6 +1,41 @@
 {
   "cases": [
     {
+      "id": "m3builtin_intrinsic_memory_zero",
+      "category": "type_acceptance",
+      "path": "cases/m3builtin_intrinsic_memory_zero",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3builtin_intrinsic_memory_zero_pointer",
+      "category": "type_rejection",
+      "path": "cases/m3builtin_intrinsic_memory_zero_pointer",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Expected a pointer value for 'mem_zero'"
+    },
+    {
+      "id": "m3builtin_intrinsic_memory_zero_count",
+      "category": "type_rejection",
+      "path": "cases/m3builtin_intrinsic_memory_zero_count",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Expected an integer value for the number of bytes for 'mem_zero'"
+    },
+    {
+      "id": "m3builtin_intrinsic_memory_zero_negative",
+      "category": "type_rejection",
+      "path": "cases/m3builtin_intrinsic_memory_zero_negative",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Expected a non-negative integer value for the number of bytes for 'mem_zero'"
+    },
+    {
       "id": "m3builtin_intrinsic_memory_copy",
       "category": "type_acceptance",
       "path": "cases/m3builtin_intrinsic_memory_copy",

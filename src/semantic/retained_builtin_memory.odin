@@ -5,17 +5,18 @@ import "../syntax"
 import "../target"
 
 @(private="package")
-retained_builtin_memory_copy :: proc(input: Retained_Check_Input, id: Builtin_ID, report: ^Uncovered_Report, node: syntax.Node, first: syntax.Node_ID) -> (Retained_Operand, Error) {
+retained_builtin_memory :: proc(input: Retained_Check_Input, id: Builtin_ID, report: ^Uncovered_Report, node: syntax.Node, first: syntax.Node_ID, count: int) -> (Retained_Operand, Error) {
+	if count != 2 && count != 3 {return {}, .Invalid_Value}
 	arguments: [3]syntax.Node_ID
 	arguments[0] = first
-	for i in 1..<len(arguments) {
+	for i in 1..<count {
 		next, error := syntax.next_sibling(input.tree, arguments[i - 1])
 		if error != .None || next == 0 {return {}, .Invalid_Value}
 		arguments[i] = next
 	}
 	nested := input
 	nested.expected_type = 0
-	for argument in arguments {
+	for argument in arguments[:count] {
 		argument_node, error := syntax.node(input.tree, argument)
 		if error != .None {return {}, .Invalid_Value}
 		if !retained_is_expression(argument_node.kind) {
@@ -27,7 +28,7 @@ retained_builtin_memory_copy :: proc(input: Retained_Check_Input, id: Builtin_ID
 	if pre_error != .None {return {}, pre_error}
 	data := (^Retained_Checker_Data)(input.checker)
 	operands: [3]Retained_Operand
-	for argument, i in arguments {
+	for argument, i in arguments[:count] {
 		nested.node = argument
 		operand, error := check_retained_expression(nested, report)
 		if error != .None {return {}, error}
@@ -42,7 +43,7 @@ retained_builtin_memory_copy :: proc(input: Retained_Check_Input, id: Builtin_ID
 		if info.kind == .Tuple {return {}, retained_uncovered_builtin(input, id, report)}
 		operands[i] = operand
 	}
-	for operand in operands[:2] {
+	for operand in operands[:count - 1] {
 		base, base_error := retained_underlying_type(data.artifact, operand.type)
 		if base_error != .None {return {}, base_error}
 		info, info_error := type_info(data.artifact, base)
@@ -50,22 +51,22 @@ retained_builtin_memory_copy :: proc(input: Retained_Check_Input, id: Builtin_ID
 		pointer := info.kind == .Pointer || info.kind == .Multi_Pointer || info.kind == .Raw_Pointer ||
 		           info.kind == .Basic && info.basic.typed == .Rawptr
 		if !pointer {
-			return retained_builtin_memory_copy_error(input, id, report, node, operand, false, false)
+			return retained_builtin_memory_error(input, id, report, node, operand, false, false)
 		}
 	}
-	length := operands[2]
+	length := operands[count - 1]
 	class, class_error := retained_value_class(data.artifact, length.type)
 	if class_error == .Invalid_Kind {return {}, retained_uncovered_builtin(input, id, report)}
 	if class_error != .None {return {}, class_error}
 	if class != .Integer {
-		return retained_builtin_memory_copy_error(input, id, report, node, length, true, false)
+		return retained_builtin_memory_error(input, id, report, node, length, true, false)
 	}
 	basic, basic_error := retained_basic_info(data.artifact, length.type)
 	if basic_error != .None && basic_error != .Invalid_Kind {return {}, basic_error}
 	if basic_error == .None && basic.untyped != .Invalid {
 		integer, integer_error := retained_typed_basic(data.artifact, .Int)
 		if integer_error != .None {return {}, integer_error}
-		nested.node = arguments[2]
+		nested.node = arguments[count - 1]
 		converted, convert_error := retained_convert_to_typed(nested, length, integer)
 		if convert_error == .Invalid_Kind || convert_error == .Invalid_Value ||
 		   convert_error == .Overflow || convert_error == .Truncates {
@@ -91,14 +92,14 @@ retained_builtin_memory_copy :: proc(input: Retained_Check_Input, id: Builtin_ID
 		negative, compare_error := exact_compare(.Less, value, zero, input.scratch)
 		if compare_error != .None {return {}, compare_error}
 		if negative {
-			return retained_builtin_memory_copy_error(input, id, report, node, length, true, true)
+			return retained_builtin_memory_error(input, id, report, node, length, true, true)
 		}
 	}
 	return Retained_Operand{mode = .No_Value, provenance = {input.node, node.span}}, .None
 }
 
 @(private="package")
-retained_builtin_memory_copy_error :: proc(input: Retained_Check_Input, id: Builtin_ID, report: ^Uncovered_Report, node: syntax.Node, operand: Retained_Operand, length, negative: bool) -> (Retained_Operand, Error) {
+retained_builtin_memory_error :: proc(input: Retained_Check_Input, id: Builtin_ID, report: ^Uncovered_Report, node: syntax.Node, operand: Retained_Operand, length, negative: bool) -> (Retained_Operand, Error) {
 	if input.diagnostics == nil {return {}, retained_uncovered_builtin(input, id, report)}
 	data := (^Retained_Checker_Data)(input.checker)
 	detail := ""
@@ -125,6 +126,7 @@ retained_builtin_memory_copy_error :: proc(input: Retained_Check_Input, id: Buil
 	}
 	name := "mem_copy"
 	if id == Builtin_ID(Builtin_Kind.Intrinsic_Mem_Copy_Non_Overlapping) {name = "mem_copy_non_overlapping"}
+	if id == Builtin_ID(Builtin_Kind.Intrinsic_Mem_Zero) {name = "mem_zero"}
 	prefix := "Expected a pointer value for '"
 	if length {prefix = "Expected an integer value for the number of bytes for '"}
 	if negative {prefix = "Expected a non-negative integer value for the number of bytes for '"}

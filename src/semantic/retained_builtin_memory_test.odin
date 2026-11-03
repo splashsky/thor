@@ -89,3 +89,57 @@ retained_builtin_memory_copy_defers_tuple_and_large_constant :: proc(t: ^testing
 		retained_builtin_test_destroy(&f)
 	}
 }
+
+// Reference: m3builtin_intrinsic_memory_zero and the pointer, count and negative cases.
+@(test)
+retained_builtin_memory_zero_checks_operands :: proc(t: ^testing.T) {
+	for example in ([?]struct {domain, message: string, span: source.Span}{
+		{"raw", "", {}},
+		{"typed", "", {}},
+		{"pointer", "Expected a pointer value for 'mem_zero', got int", {1, 2, 3}},
+		{"boolean", "Expected an integer value for the number of bytes for 'mem_zero', got untyped bool", {1, 4, 5}},
+		{"negative", "Expected a non-negative integer value for the number of bytes for 'mem_zero', got y", {1, 4, 5}},
+	}) {
+		f: Retained_Builtin_Test
+		if !retained_builtin_simd_test_make(t, &f, 1) {retained_builtin_test_destroy(&f); return}
+		data := (^Retained_Checker_Data)(f.checker)
+		integer, _ := retained_typed_basic(f.artifact, .Int)
+		rawptr, _ := retained_typed_basic(f.artifact, .Rawptr)
+		pointer, _ := artifact_pointer(f.artifact, integer)
+		x := rawptr
+		if example.domain == "typed" {x = pointer}
+		if example.domain == "pointer" {x = integer}
+		_, _ = retained_universe_add(data, "x", .Variable, {mode = .Variable, type = x})
+		length := Retained_Operand{mode = .Variable, type = integer}
+		if example.domain == "typed" || example.domain == "negative" {
+			length.type, _ = retained_untyped_basic(f.artifact, .Integer)
+			text := "-1" if example.domain == "negative" else "4"
+			length.exact, _ = retained_store_exact(data, 0, exact_test_int(text))
+			length.mode = .Constant
+		}
+		if example.domain == "boolean" {
+			length.type, _ = retained_untyped_basic(f.artifact, .Bool)
+			length.exact, _ = retained_store_exact(data, 0, exact_bool(true))
+			length.mode = .Constant
+		}
+		_, _ = retained_universe_add(data, "y", .Variable, length)
+		input := retained_builtin_test_input(&f)
+		messages: [1]diagnostic.Message
+		text: [256]u8
+		sink := Retained_Diagnostic_Sink{messages = messages[:], text = text[:]}
+		input.diagnostics = &sink
+		report: Uncovered_Report
+		result, error := check_retained_builtin(input, Builtin_ID(Builtin_Kind.Intrinsic_Mem_Zero), &report)
+		if testing.expect_value(t, error, Error.None) {
+			want := Addressing_Mode.Invalid if example.message != "" && example.domain != "negative" else Addressing_Mode.No_Value
+			testing.expect_value(t, result.mode, want)
+			if example.message == "" {
+				testing.expect_value(t, sink.message_count, 0)
+			} else if testing.expect_value(t, sink.message_count, 1) {
+				testing.expect_value(t, messages[0].message, example.message)
+				testing.expect_value(t, messages[0].primary, example.span)
+			}
+		}
+		retained_builtin_test_destroy(&f)
+	}
+}
