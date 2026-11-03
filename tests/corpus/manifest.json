@@ -1,6 +1,15 @@
 {
   "cases": [
     {
+      "id": "m3_bit_set_type_diagnostic",
+      "category": "type_rejection",
+      "path": "cases/m3_bit_set_type_diagnostic",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Cannot dereference 'item' of type 'bit_set[-3..=4]'"
+    },
+    {
       "id": "m3_enum_type_diagnostic",
       "category": "type_rejection",
       "path": "cases/m3_enum_type_diagnostic",

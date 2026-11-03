@@ -2085,10 +2085,43 @@ render_bit_set_source :: proc(artifact: Artifact, id: Type_ID, description: targ
 	if info_error != .None || info.kind != .Bit_Set {
 		return "", false
 	}
+	if info.retained_bit_set_range {
+		lower_digits, upper_digits: [21]u8
+		lower := render_i64(info.retained_bit_set_lower, lower_digits[:])
+		upper := render_i64(info.retained_bit_set_upper, upper_digits[:])
+		if lower == "" || upper == "" {return "", false}
+		backing := ""
+		if info.elem_b != 0 {
+			backed, backed_ok := render_deref_type(artifact, info.elem_b, description, scratch)
+			if !backed_ok {return "", false}
+			backing = backed
+		}
+		if len(backing) > max(int) - len("bit_set[..=; ]") - len(lower) - len(upper) {return "", false}
+		need := len("bit_set[..=]") + len(lower) + len(upper)
+		if backing != "" {need += len("; ") + len(backing)}
+		out := make([]u8, need, scratch)
+		if out == nil {return "", false}
+		at := copy(out, "bit_set[")
+		at += copy(out[at:], lower)
+		at += copy(out[at:], "..=")
+		at += copy(out[at:], upper)
+		if backing != "" {
+			at += copy(out[at:], "; ")
+			at += copy(out[at:], backing)
+		}
+		at += copy(out[at:], "]")
+		return string(out[:at]), true
+	}
 	if info.elem_a == 0 {
 		return render_bit_set_range(artifact, id, info, description, scratch)
 	}
-	element, element_ok := render_member_nominal(artifact, info.elem_a, scratch)
+	element: string
+	element_ok: bool
+	if info.retained_bit_set {
+		element, element_ok = render_member_type(artifact, info.elem_a, description, scratch)
+	} else {
+		element, element_ok = render_member_nominal(artifact, info.elem_a, scratch)
+	}
 	if !element_ok {
 		return "", false
 	}
@@ -2116,6 +2149,16 @@ render_bit_set_source :: proc(artifact: Artifact, id: Type_ID, description: targ
 	}
 	at += copy(out[at:], "]")
 	return string(out[:at]), true
+}
+
+@(private="package")
+render_i64 :: proc "contextless" (value: i64, buffer: []u8) -> string {
+	if value >= 0 {return render_u64(u64(value), buffer)}
+	if len(buffer) < 2 {return ""}
+	buffer[0] = '-'
+	digits := render_u64(u64(-(value + 1)) + 1, buffer[1:])
+	if digits == "" {return ""}
+	return string(buffer[:len(digits) + 1])
 }
 
 // Renders one range-form bit set in reference spelling: the bounds
@@ -2779,7 +2822,9 @@ render_member_depth :: proc(artifact: Artifact, id: Type_ID, description: target
 		out[0] = '$'
 		copy(out[1:], name)
 		return string(out), true
-	case .Invalid, .Void, .Alias, .Bit_Set:
+	case .Bit_Set:
+		return render_bit_set_source(artifact, canonical, description, scratch)
+	case .Invalid, .Void, .Alias:
 		return "", false
 	}
 	return "", false

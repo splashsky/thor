@@ -58,6 +58,11 @@ retained_type_diagnostic_spellings :: proc(t: ^testing.T) {
 	bit_fields := [?]Retained_Bit_Field{{"a", u8_type, 3, {}}, {"_", u8_type, 2, {}}, {"b", bool_type, 1, {}}}
 	bit_field_type, bit_field_error := retained_bit_field_type(artifact, u16_type, bit_fields[:], description)
 	testing.expect_value(t, bit_field_error, Error.None)
+	negative_set, _ := retained_range_bit_set(artifact, integer, 0, -3, 4, description)
+	rune_set, _ := retained_range_bit_set(artifact, rune_type, u16_type, 65, 72, description)
+	minimum_set, _ := retained_range_bit_set(artifact, integer, 0, min(i64), min(i64) + 1, description)
+	enum_set, _ := retained_enum_bit_set(artifact, named, 0, description, context.allocator)
+	anonymous_enum_set, _ := retained_enum_bit_set(artifact, enum_type, 0, description, context.allocator)
 	for example in ([?]struct {id: Type_ID, spelling: string}{
 		{integer, "int"}, {rune_type, "rune"}, {byte, "u8"},
 		{dynamic_array, "[dynamic]int"}, {fixed, "[dynamic; 4]int"},
@@ -68,6 +73,9 @@ retained_type_diagnostic_spellings :: proc(t: ^testing.T) {
 		{soa_dynamic, "#soa[dynamic]Record"}, {soa_pointer, "#soa ^#soa[4]Record"},
 		{bit_field_type, "bit_field u16 {a: u8 | 3, _: u8 | 2, b: bool | 1 }"},
 		{enum_type, "enum int {A, B}"},
+		{negative_set, "bit_set[-3..=4]"}, {rune_set, "bit_set[65..=72; u16]"},
+		{minimum_set, "bit_set[-9223372036854775808..=-9223372036854775807]"},
+		{enum_set, "bit_set[Index]"}, {anonymous_enum_set, "bit_set[enum int {A, B}]"},
 	}) {
 		spelling, ok := render_member_type(artifact, example.id, description, scratch)
 		testing.expect(t, ok)
