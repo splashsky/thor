@@ -1291,6 +1291,26 @@ from their written declaration or type expression.
 Checking borrows the tree, hint and readers for the call and retains no source
 buffers; child exact conversions use checker-owned values.
 
+Retained non-SOA, non-raw-union struct composites cover positional
+initialization of every non-private, nonblank scalar basic field when at least
+one value is nonconstant. The caller must supply a completed struct type.
+Fields with recorded defaults, attached legacy aggregate policies, keyed or
+tuple elements, partial initialization and fully constant structs remain
+uncovered. Supplying every field also
+satisfies `#all_or_none`; `#simple` does not alter initialization. Explicit
+type syntax with a retention owner has the same dependency restriction as
+array composites. Field types are copied into call-local scratch before
+checking elements, in source order; converted exact values belong to the
+checker, and the result type belongs to the artifact. Allocation and child
+errors propagate and neither source storage nor scratch is retained.
+The package-private `retained_composite_basic` classifies an artifact-scoped
+field type without allocation or retention and propagates invalid-handle
+failures. `retained_composite_element` checks one child with that field's
+expected-type hint and returns its operand only after a supported conversion
+and type-identity check; unsupported results report an uncovered event on the
+outer composite. It borrows input and source for the call and follows the
+expression checker's exact-value, allocation and diagnostic lifetimes.
+
 Call dispatch routes a direct `#config` directive by its parsed name to
 `retained_decl_config`, including when whitespace follows `#`. Other direct
 directive calls remain uncovered. Ordinary call dispatch checks the callee

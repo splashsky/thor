@@ -1,0 +1,71 @@
+package driver
+
+import "../semantic"
+import "../syntax"
+import "core:testing"
+
+// Reference: m3expr_struct_runtime.
+@(test)
+retained_struct_composite_from_parsed_source :: proc(t: ^testing.T) {
+	bundle := check_text("input.odin", "package p\nf :: proc(n: int, ok: bool) {\n _ = struct{a: int, b: bool}{n,ok}\n value: struct{a: int, b: bool} = {n,ok}\n _ = value\n}\n", context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
+	defer check_free(&bundle)
+	if !testing.expect(t, bundle.front_parsed != nil) {return}
+	nodes := (^Parsed_Unit_Data)(bundle.front_parsed).file_nodes
+	tree, tree_error := syntax.create_tree(bundle.snapshot, bundle.front_input[:bundle.front_input_count], nodes, context.allocator)
+	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&tree)
+	artifact, artifact_error := semantic.create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, semantic.Error.None) {return}
+	defer semantic.destroy_artifact(&artifact)
+	checker, checker_error := semantic.create_retained_checker(artifact, context.allocator)
+	if !testing.expect_value(t, checker_error, semantic.Error.None) {return}
+	defer semantic.destroy_retained_checker(&checker)
+	universe, _ := semantic.artifact_scope(artifact, 0, .Universe)
+	pkg, _ := semantic.artifact_scope(artifact, universe, .Package)
+	file, _ := semantic.artifact_scope(artifact, pkg, .File)
+	scope, _ := semantic.artifact_scope(artifact, file, .Block)
+	description := default_check_description()
+	if !testing.expect_value(t, semantic.retained_initialize_universe(checker, universe, description, {}), semantic.Error.None) {return}
+	integer_symbol, _ := semantic.lookup_name(artifact, scope, "int")
+	boolean_symbol, _ := semantic.lookup_name(artifact, scope, "bool")
+	integer, _ := semantic.symbol_type(artifact, integer_symbol)
+	boolean, _ := semantic.symbol_type(artifact, boolean_symbol)
+	n, n_error := semantic.artifact_symbol(artifact, "n", scope, .Variable, integer, false, {})
+	ok, ok_error := semantic.artifact_symbol(artifact, "ok", scope, .Variable, boolean, false, {})
+	owner, owner_error := semantic.artifact_symbol(artifact, "f", pkg, .Procedure, 0, false, {})
+	if !testing.expect_value(t, n_error, semantic.Error.None) ||
+	   !testing.expect_value(t, ok_error, semantic.Error.None) ||
+	   !testing.expect_value(t, owner_error, semantic.Error.None) {return}
+	if !testing.expect_value(t, semantic.retained_register_lexical_operand(checker, n, .Variable), semantic.Error.None) ||
+	   !testing.expect_value(t, semantic.retained_register_lexical_operand(checker, ok, .Variable), semantic.Error.None) {return}
+	input := semantic.Retained_Check_Input{
+		checker = checker, tree = tree, scope = scope, snapshot = bundle.snapshot,
+		description = description, scratch = context.allocator, retention_owner = owner,
+	}
+	report: semantic.Uncovered_Report
+	explicit, composite := syntax.Node_ID(0), syntax.Node_ID(0)
+	for node, i in nodes {
+		if node.kind != .Composite_Expression {continue}
+		if explicit == 0 {explicit = syntax.Node_ID(i + 1)} else {composite = syntax.Node_ID(i + 1)}
+	}
+	if !testing.expect(t, explicit != 0 && composite != 0) {return}
+	input.node, input.retention_owner = explicit, 0
+	typed, type_error := semantic.check_retained_expression(input, &report)
+	if !testing.expect_value(t, type_error, semantic.Error.None) {return}
+	record := typed.type
+	input.node, input.expected_type, input.retention_owner = composite, record, owner
+	value, error := semantic.check_retained_expression(input, &report)
+	if !testing.expect_value(t, error, semantic.Error.None) {return}
+	testing.expect_value(t, value.mode, semantic.Addressing_Mode.Value)
+	testing.expect_value(t, value.type, record)
+	count, count_error := semantic.retention_dependency_count(artifact)
+	if !testing.expect_value(t, count_error, semantic.Error.None) ||
+	   !testing.expect_value(t, count, 2) {return}
+	for symbol, index in ([2]semantic.Symbol_ID{n, ok}) {
+		dependency, dependency_error := semantic.retention_dependency_at(artifact, index)
+		testing.expect_value(t, dependency_error, semantic.Error.None)
+		testing.expect_value(t, dependency.owner, owner)
+		testing.expect_value(t, dependency.symbol, symbol)
+		testing.expect_value(t, dependency.reason, semantic.Retention_Dependency_Reason.Reference)
+	}
+}

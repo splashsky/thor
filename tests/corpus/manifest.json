@@ -14189,6 +14189,14 @@
       }
     },
     {
+      "id": "m3expr_struct_runtime",
+      "category": "expressions",
+      "path": "cases/m3expr_struct_runtime",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
       "id": "tag_initializer_effects",
       "category": "aggregate_tags",
       "path": "cases/tag_initializer_effects",
