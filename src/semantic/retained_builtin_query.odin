@@ -71,6 +71,10 @@ retained_builtin_query :: proc(input: Retained_Check_Input, id: Builtin_ID, repo
 		if count != 3 {return retained_builtin_query_arity(input, id, report, node, callee, list, count, 3)}
 		return retained_builtin_ordered(input, id, report, node, first, count)
 	}
+	if id == Builtin_ID(Builtin_Kind.Swizzle) {
+		if count == 0 {return retained_builtin_query_arity(input, id, report, node, callee, list, count)}
+		return retained_builtin_swizzle(input, id, report, node, first, count)
+	}
 	if count != 1 {return retained_builtin_query_arity(input, id, report, node, callee, list, count)}
 	arg_node, arg_error := syntax.node(input.tree, first)
 	if arg_error != .None {return {}, .Invalid_Value}

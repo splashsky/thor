@@ -1,6 +1,50 @@
 {
   "cases": [
     {
+      "id": "m3builtin_swizzle_nonconstant",
+      "category": "type_rejection",
+      "path": "cases/m3builtin_swizzle_nonconstant",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Indices to 'swizzle' must be constant integers"
+    },
+    {
+      "id": "m3builtin_swizzle",
+      "category": "type_acceptance",
+      "path": "cases/m3builtin_swizzle",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3builtin_swizzle_negative",
+      "category": "type_rejection",
+      "path": "cases/m3builtin_swizzle_negative",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Negative 'swizzle' index"
+    },
+    {
+      "id": "m3builtin_swizzle_bounds",
+      "category": "type_rejection",
+      "path": "cases/m3builtin_swizzle_bounds",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "'swizzle' index exceeds length"
+    },
+    {
+      "id": "m3builtin_swizzle_indices",
+      "category": "type_rejection",
+      "path": "cases/m3builtin_swizzle_indices",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Not enough 'swizzle' indices, 1 < 2"
+    },
+    {
       "id": "m3builtin_clamp",
       "category": "type_acceptance",
       "path": "cases/m3builtin_clamp",

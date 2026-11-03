@@ -724,6 +724,15 @@ choose the lower bound when the value is below it, otherwise the upper bound
 when above it, otherwise the original value, preserving the selected type and
 exact handle. Runtime numeric conversion follows the same covered rules as
 `min` and `max`; unrepresented domains and conversion errors fail closed.
+The retained `swizzle` handler covers fixed-array operands and constant
+integer indices, checking each index in source order without truncation. It
+reports nonconstant or noninteger indices, negative and out-of-range indices,
+and insufficient index counts. A result with the original element count
+preserves the input array type; an applicable contextual array type takes
+precedence, otherwise a new array type is owned by the artifact. Variable
+arrays produce swizzle-variable operands and other values produce swizzle-value
+operands. SIMD, unrepresented array/operand forms and other diagnostics fail
+closed. Inputs and failure behavior follow the builtin dispatch contract.
 The retained `abs` handler preserves the type of represented basic integer and
 floating values and folds constants through the exact-value engine. Typed
 constant results are checked for representability; failures whose diagnostic
