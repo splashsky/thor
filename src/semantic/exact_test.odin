@@ -72,3 +72,18 @@ exact_bit_pattern_float_widths :: proc(t: ^testing.T) {
 		testing.expect_value(t, value.components[0].float, f64(1))
 	}
 }
+
+// Reference: m3exact_text.
+@(test)
+exact_decoded_rune_and_string_values :: proc(t: ^testing.T) {
+	buffer: [32]u8
+	rune_value, error := exact_rune('λ', buffer[:])
+	testing.expect_value(t, error, Error.None)
+	equal, equal_error := exact_compare(.Equal, rune_value, exact_test_int("955"), context.allocator)
+	testing.expect_value(t, equal_error, Error.None)
+	testing.expect_value(t, equal, true)
+	text := exact_string("\x00a")
+	equal, equal_error = exact_compare(.Equal, text, exact_string("\x00a"), context.allocator)
+	testing.expect_value(t, equal_error, Error.None)
+	testing.expect_value(t, equal, true)
+}

@@ -663,6 +663,40 @@
       "flags": []
     },
     {
+      "id": "m3exact_text",
+      "category": "constant_evaluation",
+      "path": "cases/m3exact_text",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3exact_conversions",
+      "category": "constant_evaluation",
+      "path": "cases/m3exact_conversions",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3exact_u128_overflow",
+      "category": "constant_rejection",
+      "path": "cases/m3exact_u128_overflow",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Cannot convert numeric value '340282366920938463463374607431768211456'"
+    },
+    {
+      "id": "m3exact_truncation",
+      "category": "constant_rejection",
+      "path": "cases/m3exact_truncation",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "truncated to 'int', got 39.0/10"
+    },
+    {
       "id": "m3exact_complex_arithmetic",
       "category": "constant_evaluation",
       "path": "cases/m3exact_complex_arithmetic",

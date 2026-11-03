@@ -52,6 +52,27 @@ Exact_Comparison :: enum {
 	Greater_Equal,
 }
 
+@(private="package")
+exact_bool :: proc(value: bool) -> Exact_Value {
+	return {kind = .Bool, boolean = value}
+}
+
+@(private="package")
+exact_string :: proc(decoded: string) -> Exact_Value {
+	return {kind = .String, string_value = decoded}
+}
+
+@(private="package", require_results)
+exact_rune :: proc(decoded: rune, out: []u8) -> (Exact_Value, Error) {
+	if decoded < 0 || decoded > 0x10ffff || decoded >= 0xd800 && decoded <= 0xdfff {
+		return {}, .Invalid_Value
+	}
+	text := render_u64(u64(decoded), out)
+	if len(text) == 0 {return {}, .Too_Small}
+	scalar := Exact_Scalar{kind = .Integer, text = text}
+	return Exact_Value{kind = .Integer, components = {scalar, {}, {}, {}}}, .None
+}
+
 @(private="package", require_results)
 exact_integer_digits :: proc(base: u8, digits: []u8, out: []u8, scratch: mem.Allocator) -> (string, Error) {
 	if base != 12 {
