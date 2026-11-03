@@ -32,6 +32,7 @@ RETAINED_BUILTINS :: [?]Retained_Builtin_Entry{
 	{Builtin_ID(Builtin_Kind.Quaternion), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Compress_Values), retained_builtin_query},
 	{Builtin_ID(Builtin_Kind.Expand_Values), retained_builtin_query},
+	{Builtin_ID(Builtin_Kind.Intrinsic_Byte_Swap), retained_builtin_query},
 }
 
 @(require_results)

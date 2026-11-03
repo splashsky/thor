@@ -332,6 +332,9 @@ and other diagnostics remain uncovered.
 `expand_values` covers one-element arrays and one-field structs for ordinary
 identifier callees. Tuple-producing shapes and the legacy-alias diagnostic
 remain uncovered pending their owning seams.
+`byte_swap` covers basic scalar integer, boolean and floating operands,
+defaulted untyped values, and one-byte basic-type diagnostics. Vector, enum,
+bit-set and other diagnostics remain uncovered.
 `abs` covers represented basic integer and floating values and rejects basic
 nonnumeric values. Overflow diagnostics and complex/quaternion magnitude
 handling remain uncovered.

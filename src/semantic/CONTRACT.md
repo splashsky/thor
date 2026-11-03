@@ -998,6 +998,11 @@ type for a one-element fixed array or the sole field type of a represented
 one-field struct, including distinct wrappers. It accepts identifier callees
 except the legacy `expand_to_tuple` spelling; other callee forms, other
 aggregate sizes and unrepresented diagnostics fail closed.
+The retained `byte_swap` intrinsic checks its operand twice and covers basic
+integer, boolean and floating types, including distinct wrappers. It defaults
+and checks untyped values, returns a value of that type, and uses the selected
+target's byte extent. One-byte basic types report an error at the argument;
+named one-byte types, other domains, and conversion diagnostics fail closed.
 The retained `abs` handler preserves the type of represented basic integer and
 floating values and folds constants through the exact-value engine. Typed
 constant results are checked for representability; failures whose diagnostic

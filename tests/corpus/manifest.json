@@ -1,6 +1,23 @@
 {
   "cases": [
     {
+      "id": "m3builtin_byte_swap",
+      "category": "type_acceptance",
+      "path": "cases/m3builtin_byte_swap",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3builtin_byte_swap_small",
+      "category": "type_rejection",
+      "path": "cases/m3builtin_byte_swap_small",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Type passed to 'byte_swap' must be at least 2 bytes, got u8 with size of 1"
+    },
+    {
       "id": "m3builtin_expand_single",
       "category": "type_acceptance",
       "path": "cases/m3builtin_expand_single",
