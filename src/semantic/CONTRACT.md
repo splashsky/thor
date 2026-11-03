@@ -307,6 +307,22 @@ returns its builtin operand without provenance; an unregistered symbol returns
 `Unresolved`. It allocates and retains nothing. Selectors must look up direct
 package members rather than fall back to enclosing scopes.
 
+The package-private `retained_decl_config` checks a direct `#config` call. It
+evaluates the default without a contextual type before applying an override.
+It supports untyped boolean overrides (`t`, `true`, `f`, `false`, ignoring
+ASCII case), and nonnumeric string overrides with the reference's optional
+single-quote stripping. Numeric-looking overrides, malformed arguments and
+nonconstant defaults return `Uncovered_Construct`. The result and any exact
+override are checker-owned; input strings and syntax are borrowed only for the
+call. Definitions must have valid unique names and nonempty raw values as
+validated by the caller. `retained_definition_used` queries whether a zero-based definition index
+was matched by a successfully evaluated call. It allocates nothing and reports
+an invalid checker or negative index as `Invalid_Value`. The caller must pass
+the same definition values in the same order throughout a checker run, and
+must use the recorded indices when reporting unused definitions after checking;
+the checker retains indices, not option storage. Errors and uncovered calls do
+not mark their own definition as used.
+
 `retained_register_declaration` records a collected constant's symbol, declaring
 file scope, file ID, declaration node ID and value ordinal in checker-owned
 storage. The scope must be the declaring file scope and the symbol must belong

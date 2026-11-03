@@ -1,6 +1,14 @@
 {
   "cases": [
     {
+      "id": "m3decl_config_override",
+      "category": "checker_constants",
+      "path": "cases/m3decl_config_override",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1", "-define:FEATURE=FaLsE"]
+    },
+    {
       "id": "m3decl_cycle_typed_prefix",
       "category": "checker_constants",
       "path": "cases/m3decl_cycle_typed_prefix",

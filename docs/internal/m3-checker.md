@@ -272,6 +272,13 @@ cycle path and invalid values, including cross-file paths and a typed
 self-cycle. Typed prefixes and multi-declaration typed cycles stay uncovered:
 reference assignment findings can alter the visible cycle messages.
 
+The package-private `retained_decl_config` helper evaluates the default before
+applying boolean and nonnumeric string definitions. Numeric-looking definitions,
+bad arguments and nonconstant defaults remain uncovered. It records matched
+definition indices; the eventual graph checker must report unused definitions
+after all packages are checked. Expression call dispatch must opt in to this
+helper before it is used.
+
 ## Statement checkpoint
 
 Empty statements and blocks containing only empty, nested-block, expression, or
