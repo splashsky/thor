@@ -1,6 +1,23 @@
 {
   "cases": [
     {
+      "id": "m3builtin_type_limits",
+      "category": "type_acceptance",
+      "path": "cases/m3builtin_type_limits",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3builtin_type_limits_extra",
+      "category": "type_rejection",
+      "path": "cases/m3builtin_type_limits_extra",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "If 'min' gets a type, only 1 arguments is allowed, got 2"
+    },
+    {
       "id": "m3_retained_simd",
       "category": "type_acceptance",
       "path": "cases/m3_retained_simd",

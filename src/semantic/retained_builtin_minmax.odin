@@ -15,16 +15,28 @@ retained_builtin_minmax :: proc(input: Retained_Check_Input, id: Builtin_ID, rep
 	for i in 0..<count {
 		arg_node, node_error := syntax.node(input.tree, arg)
 		if node_error != .None {return {}, .Invalid_Value}
-		if !retained_is_expression(arg_node.kind) {return {}, retained_uncovered_builtin(input, id, report)}
 		nested := input
 		nested.node = arg
 		nested.expected_type = 0
-		operand, error := check_retained_expression(nested, report)
+		operand: Retained_Operand
+		error: Error
+		if retained_is_expression(arg_node.kind) {
+			operand, error = check_retained_expression(nested, report)
+		} else if i == 0 && arg_node.kind != .Named_Argument && arg_node.kind != .Spread_Argument {
+			type: Type_ID
+			type, error = retained_resolve_type(nested, report)
+			operand = {mode = .Type, type = type, provenance = {arg, arg_node.span}}
+		} else {
+			return {}, retained_uncovered_builtin(input, id, report)
+		}
 		if error != .None {return {}, error}
 		if operand.mode == .Invalid {
 			if i == 0 {return {}, retained_uncovered_builtin(input, id, report)}
 			operand.provenance = {input.node, node.span}
 			return operand, .None
+		}
+		if i == 0 && operand.mode == .Type {
+			return retained_builtin_type_limit(input, id, report, node, operand.type, count)
 		}
 		#partial switch operand.mode {
 		case .Value, .Context, .Variable, .Constant, .Map_Index, .Optional_Ok, .Optional_Ok_Pointer,

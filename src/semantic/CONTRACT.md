@@ -713,8 +713,10 @@ For represented ordered basic constants, they compare exact values and return
 the selected operand's type and exact handle, choosing the later operand on
 equality. Same-type typed numeric runtime arguments produce a runtime value.
 Supported invalid basic values and the single-value arity error record source
-diagnostics. Type arguments, heterogeneous runtime conversions, and other
-unrepresented domains fail closed.
+diagnostics. Single type arguments yield typed limits for represented integer,
+floating, and complete nonempty enum types, using the injected target for
+machine-sized types. Extra arguments after those type operands report an error.
+Heterogeneous runtime conversions and other unrepresented domains fail closed.
 The retained `abs` handler preserves the type of represented basic integer and
 floating values and folds constants through the exact-value engine. Typed
 constant results are checked for representability; failures whose diagnostic
