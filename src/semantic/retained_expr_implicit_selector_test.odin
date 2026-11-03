@@ -6,22 +6,23 @@ import "../syntax"
 import "../target"
 import "core:testing"
 
-// Reference: or_else_pair_implicit_enum_clean and indexed_nil_bound_implicit_arg_reject.
+// Reference: or_else_pair_implicit_enum_clean, or_else_pair_implicit_int_reject,
+// or_else_pair_implicit_bool_group_reject and or_else_pair_implicit_spacing_reject.
 @(test)
 retained_implicit_enum_selector_uses_hint :: proc(t: ^testing.T) {
-	snapshot, snapshot_error := source.create_snapshot(1, "input", ". A", context.allocator)
+	snapshot, snapshot_error := source.create_snapshot(1, "input", ". Missing", context.allocator)
 	if !testing.expect_value(t, snapshot_error, source.Error.None) {return}
 	defer source.destroy_snapshot(&snapshot)
 	tokens := [3]syntax.Token{
 		{kind = .Dot, span = {1, 0, 1}},
-		{kind = .Identifier, span = {1, 2, 3}, origin = 1},
-		{kind = .EOF, span = {1, 3, 3}, origin = 2},
+		{kind = .Identifier, span = {1, 2, 9}, origin = 1},
+		{kind = .EOF, span = {1, 9, 9}, origin = 2},
 	}
 	nodes := [4]syntax.Node{
-		{kind = .File, span = {1, 0, 3}, tokens = {0, 3}},
-		{kind = .Implicit_Selector_Expression, parent = 1, span = {1, 0, 3}, tokens = {0, 2}},
+		{kind = .File, span = {1, 0, 9}, tokens = {0, 3}},
+		{kind = .Implicit_Selector_Expression, parent = 1, span = {1, 0, 9}, tokens = {0, 2}},
 		{kind = .Operator, parent = 2, span = {1, 0, 1}, tokens = {0, 1}},
-		{kind = .Name, parent = 2, span = {1, 2, 3}, tokens = {1, 2}},
+		{kind = .Name, parent = 2, span = {1, 2, 9}, tokens = {1, 2}},
 	}
 	tree, tree_error := syntax.create_tree(snapshot, tokens[:], nodes[:], context.allocator)
 	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
@@ -42,7 +43,7 @@ retained_implicit_enum_selector_uses_hint :: proc(t: ^testing.T) {
 	buffer: [32]u8
 	exact_value, value_error := exact_rune(42, buffer[:])
 	if !testing.expect_value(t, value_error, Error.None) {return}
-	symbol, member_error := retained_enum_add(artifact, enum_type, 0, "A", exact_value, false, {}, description, context.allocator)
+	symbol, member_error := retained_enum_add(artifact, enum_type, 0, "Missing", exact_value, false, {}, description, context.allocator)
 	if !testing.expect_value(t, member_error, Error.None) {return}
 	if !testing.expect_value(t, retained_enum_finish(artifact, enum_type), Error.None) {return}
 	messages: [1]diagnostic.Message
@@ -62,13 +63,40 @@ retained_implicit_enum_selector_uses_hint :: proc(t: ^testing.T) {
 	formatted, format_error := retained_exact_format(checker, value.exact, 36, buffer[:], context.allocator)
 	testing.expect_value(t, format_error, Error.None)
 	testing.expect_value(t, formatted, "42")
+	for kind in ([?]target.Basic_Kind{.Int, .Bool}) {
+		input.expected_type, _ = retained_typed_basic(artifact, kind)
+		value, error = check_retained_expression(input, &report)
+		testing.expect_value(t, error, Error.None)
+		testing.expect_value(t, value.mode, Addressing_Mode.Invalid)
+		if testing.expect_value(t, sink.message_count, 1) {
+			expected := "Invalid type 'int' for implicit selector expression '.Missing'"
+			if kind == .Bool {expected = "Invalid type 'bool' for implicit selector expression '.Missing'"}
+			testing.expect_value(t, messages[0].message, expected)
+			testing.expect_value(t, messages[0].primary, source.Span{1, 2, 9})
+		}
+		sink.message_count, sink.text_count = 0, 0
+		input.diagnostics = nil
+		_, error = check_retained_expression(input, &report)
+		testing.expect_value(t, error, Error.Uncovered_Construct)
+		input.diagnostics = &sink
+		sink.messages = messages[:0]
+		_, error = check_retained_expression(input, &report)
+		testing.expect_value(t, error, Error.Exhausted)
+		testing.expect_value(t, sink.message_count, 0)
+		sink.messages = messages[:]
+	}
+	named, named_error := artifact_distinct(artifact, base)
+	if !testing.expect_value(t, named_error, Error.None) {return}
+	input.expected_type = named
+	_, error = check_retained_expression(input, &report)
+	testing.expect_value(t, error, Error.Uncovered_Construct)
 	input.expected_type = 0
 	value, error = check_retained_expression(input, &report)
 	testing.expect_value(t, error, Error.None)
 	testing.expect_value(t, value.mode, Addressing_Mode.Invalid)
 	if testing.expect_value(t, sink.message_count, 1) {
-		testing.expect_value(t, messages[0].message, "Cannot determine type for implicit selector expression '.A'")
-		testing.expect_value(t, messages[0].primary, source.Span{1, 2, 3})
+		testing.expect_value(t, messages[0].message, "Cannot determine type for implicit selector expression '.Missing'")
+		testing.expect_value(t, messages[0].primary, source.Span{1, 2, 9})
 	}
 	input.diagnostics = nil
 	_, error = check_retained_expression(input, &report)

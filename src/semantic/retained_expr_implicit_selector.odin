@@ -92,5 +92,26 @@ retained_expr_implicit_selector :: proc(input: Retained_Check_Input, report: ^Un
 		if record_error != .None {return {}, record_error}
 		return {mode = .Invalid, provenance = {input.node, node.span}}, .None
 	}
+	data := (^Retained_Checker_Data)(input.checker)
+	basic, basic_error := retained_basic_info(data.artifact, input.expected_type)
+	if basic_error != .None && basic_error != .Invalid_Kind {return {}, basic_error}
+	if basic_error == .None && basic.untyped == .Invalid && (basic.typed == .Int || basic.typed == .Bool) {
+		if input.diagnostics == nil {return retained_expr_uncovered(input, report)}
+		type_name := retained_basic_spelling(basic)
+		if len(spelling) > max(int) - len(type_name) - 64 {return {}, .Too_Large}
+		message := make([]u8, len(spelling) + len(type_name) + 64, input.scratch)
+		if message == nil {return {}, .Allocation_Failed}
+		defer delete(message, input.scratch)
+		at := copy(message, "Invalid type '")
+		at += copy(message[at:], type_name)
+		at += copy(message[at:], "' for implicit selector expression '.")
+		at += copy(message[at:], spelling)
+		at += copy(message[at:], "'")
+		record_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+			code = "SEM010", severity = .Error, primary = name.span, message = string(message[:at]),
+		})
+		if record_error != .None {return {}, record_error}
+		return {mode = .Invalid, provenance = {input.node, node.span}}, .None
+	}
 	return retained_enum_selector(input, report, node, input.expected_type, spelling)
 }

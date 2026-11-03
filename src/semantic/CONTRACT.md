@@ -1219,8 +1219,11 @@ report uncovered; handle and allocation failures propagate. When the input has
 a retention owner, the resolved enumerator is recorded as a reference dependency
 at the selector's span.
 An implicit selector without a hint records the reference diagnostic at the
-written name, or fails closed if the sink is absent. Missing members, union
-hints and other implicit-selector type rules remain uncovered. Comparisons
+written name, or fails closed if the sink is absent. An implicit selector
+hinted by the non-distinct basic `int` or `bool` type records the reference
+invalid-type diagnostic at the written name, without accepting it as a value;
+a missing sink fails closed and recording failures propagate. Missing members,
+union hints and other implicit-selector type rules remain uncovered. Comparisons
 accept operands of the same complete retained enum type, folding constants
 through exact comparison and yielding an untyped boolean. If exactly one
 comparison operand is a direct or parenthesized implicit selector, its hint
