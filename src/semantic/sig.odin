@@ -358,8 +358,8 @@ report_no_alias_nonpointer :: proc(state: ^name_check_state, span: source.Span) 
 // Answers whether a resolved type is eligible for a no-alias parameter.
 @(require_results)
 is_no_alias_parameter_type :: proc(artifact: Artifact, parameter: Type_ID) -> (bool, Error) {
-	base, base_ok := unwrap_distinct(artifact, parameter)
-	if !base_ok { return false, .Invalid_Type }
+	base, base_error := retained_underlying_type(artifact, parameter)
+	if base_error != .None { return false, base_error }
 	info, info_error := type_info(artifact, base)
 	if info_error != .None { return false, info_error }
 	return info.kind == .Pointer || info.kind == .Multi_Pointer || info.kind == .Raw_Pointer || info.kind == .CString || info.kind == .Proc, .None
@@ -452,7 +452,9 @@ is_any_int_parameter_type :: proc(artifact: Artifact, parameter: Type_ID) -> (bo
 	if !base_ok { return false, .Invalid_Type }
 	info, info_error := type_info(artifact, base)
 	if info_error != .None { return false, info_error }
-	return info.kind == .Integer || info.kind == .Enum, .None
+	if info.kind == .Integer || info.kind == .Enum {return true, .None}
+	kind := retained_legacy_basic(info)
+	return kind >= .I8 && kind <= .Uintptr || kind >= .I16le && kind <= .U128be, .None
 }
 
 // Checks one resolved #any_int parameter and reports its rendered type.

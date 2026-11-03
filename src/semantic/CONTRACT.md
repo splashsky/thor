@@ -606,7 +606,11 @@ unions.
 The retained procedure type constructors record ordered parameter and result
 symbols in distinct, exclusive block scopes. `retained_proc_add` copies each
 name, rejects duplicate nonblank names across both scopes, and records the
-provided type and span; unnamed and blank entries may repeat.
+provided type and span; unnamed and blank entries may repeat. Its optional
+`any_int` flag marks a parameter whose resolved type is a typed integer or
+enum, including named wrappers; it rejects other types and result fields
+without recording a symbol. The stored `Symbol.any_int` is read by call
+checking, but does not participate in procedure type identity.
 `retained_proc_type` completes a signature with no optional or diverging flags
 and an already selected convention. It normalizes the Odin default and the
 C/cdecl, std/stdcall and fast/fastcall aliases; callers of the constructor
@@ -629,8 +633,12 @@ conventions use the text reader when their literal requires decoding. The
 selected target controls `system` and the architecture restrictions for
 stdcall, fastcall, win64 and sysv; invalid target/convention combinations remain
 uncovered. Bare procedures outside foreign syntax use the Odin default.
-Default parameters, non-final variadics, polymorphic parameters and procedure
-flags remain uncovered. `procedure_variadic`
+The resolver records a lone `#any_int` parameter prefix for integer and enum
+parameters; incompatible types and combinations with other prefixes remain
+uncovered. Calls needing non-identical argument conversions remain uncovered
+until the lowering seam can retain those conversions. Default parameters,
+non-final variadics, polymorphic parameters and other procedure flags remain
+uncovered. `procedure_variadic`
 returns copied `Procedure_Variadic` information for a retained procedure or
 transparent/named wrapper: its zero-based index is `-1` when non-variadic.
 Call consumers must distinguish variadic and C-vararg signatures from fixed

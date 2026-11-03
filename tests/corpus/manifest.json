@@ -1,6 +1,14 @@
 {
   "cases": [
     {
+      "id": "m3_retained_any_int_parameter",
+      "category": "type_acceptance",
+      "path": "cases/m3_retained_any_int_parameter",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3builtin_size_of_tuple",
       "category": "type_rejection",
       "path": "cases/m3builtin_size_of_tuple",

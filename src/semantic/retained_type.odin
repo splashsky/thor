@@ -17,6 +17,7 @@ Retained_Type_Frame :: struct {
 	convention: string,
 	part_variadic: bool,
 	part_c_vararg: bool,
+	part_any_int: bool,
 	variadic_index: int,
 	c_vararg: bool,
 	nil_policy: Nil_Policy,
@@ -217,7 +218,7 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 					result, error = artifact_slice(data.artifact, result)
 					if error != .None {return 0, error}
 				}
-				part_error := retained_proc_part_add(input, frame.members, frame.results, frame.value, frame.in_results, result, report)
+				part_error := retained_proc_part_add(input, frame.members, frame.results, frame.value, frame.in_results, result, frame.part_any_int, report)
 				if part_error != .None {return 0, part_error}
 				next, next_error := syntax.next_sibling(input.tree, frame.value)
 				if next_error != .None {return 0, .Invalid_Value}
@@ -233,6 +234,7 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 					frame.value = next
 					frame.part_variadic = part.variadic
 					frame.part_c_vararg = part.c_vararg
+					frame.part_any_int = part.any_int
 					current = part.type_node
 					result = 0
 					continue
@@ -683,7 +685,7 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 			if type_error != .None {return 0, type_error}
 			if len(frames) == max(int) {return 0, .Too_Large}
 			if reserve(&frames, len(frames) + 1) != nil {return 0, .Allocation_Failed}
-			append(&frames, Retained_Type_Frame{kind = .Procedure_Type, node = current, value = first, members = params, results = results, result_list = result_list, in_results = in_results, enclosing_scope = input.scope, convention = convention, part_variadic = signature_part.variadic, part_c_vararg = signature_part.c_vararg, variadic_index = -1})
+			append(&frames, Retained_Type_Frame{kind = .Procedure_Type, node = current, value = first, members = params, results = results, result_list = result_list, in_results = in_results, enclosing_scope = input.scope, convention = convention, part_variadic = signature_part.variadic, part_c_vararg = signature_part.c_vararg, part_any_int = signature_part.any_int, variadic_index = -1})
 			input.scope = results if in_results else params
 			current = signature_part.type_node
 		case .Union_Type:

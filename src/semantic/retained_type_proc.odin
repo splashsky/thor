@@ -3,7 +3,7 @@ package semantic
 import "../source"
 
 @(private="package", require_results)
-retained_proc_add :: proc(artifact: Artifact, params, results: Scope_ID, result: bool, name: string, value_type: Type_ID, span: source.Span) -> Error {
+retained_proc_add :: proc(artifact: Artifact, params, results: Scope_ID, result: bool, name: string, value_type: Type_ID, span: source.Span, any_int := false) -> Error {
 	data, error := artifact_writable(artifact)
 	if error != .None {return error}
 	if params == 0 || results == 0 || params == results ||
@@ -12,6 +12,12 @@ retained_proc_add :: proc(artifact: Artifact, params, results: Scope_ID, result:
 		return .Invalid_Scope
 	}
 	if value_type == 0 || u64(value_type) > u64(len(data.types)) {return .Invalid_Type}
+	if any_int {
+		if result {return .Invalid_Value}
+		valid, valid_error := is_any_int_parameter_type(artifact, value_type)
+		if valid_error != .None {return valid_error}
+		if !valid {return .Invalid_Type}
+	}
 	for info in data.types {
 		if info.members == params || info.members == results || info.params == params ||
 		   info.params == results || info.results == params || info.results == results {
@@ -33,8 +39,10 @@ retained_proc_add :: proc(artifact: Artifact, params, results: Scope_ID, result:
 		copy(name_copy, name)
 	}
 	defer if name_copy != nil {delete(name_copy, data.allocator)}
-	_, symbol_error := artifact_symbol(artifact, string(name_copy), scope, .Variable, value_type, false, span)
-	return symbol_error
+	symbol, symbol_error := artifact_symbol(artifact, string(name_copy), scope, .Variable, value_type, false, span)
+	if symbol_error != .None {return symbol_error}
+	if any_int {return artifact_mark_parameter_any_int(artifact, symbol)}
+	return .None
 }
 
 @(private="package", require_results)
