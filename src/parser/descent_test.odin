@@ -147,3 +147,85 @@ descent_expression_groups_across_newlines :: proc(t: ^testing.T) {
 	testing.expect_value(t, state.tokens[state.position].kind, .Semicolon)
 	testing.expect_value(t, state.message_count, 0)
 }
+
+@(test)
+descent_expression_retains_postfix_chain :: proc(t: ^testing.T) {
+	fixture: Outline_Fixture
+	defer source.destroy_snapshot(&fixture.snapshot)
+	if !make_outline(t, "package p\nx :: f(1, item = g(2), ..args)[1:2].field^ or_return\n", &fixture) {return}
+	messages: [8]diagnostic.Message
+	text: [1024]u8
+	nodes: [64]Descent_Node
+	state := Descent{snapshot = fixture.snapshot, tokens = fixture.tokens[:fixture.input.token_count], messages = messages[:], text = text[:], nodes = nodes[:]}
+	for state.tokens[state.position].kind != .Colon && state.tokens[state.position].kind != .EOF {state.position += 1}
+	descent_advance(&state)
+	descent_advance(&state)
+	root := descent_expression(&state, 1)
+	if !testing.expect(t, root != 0 && !state.capacity_exceeded) {return}
+	current := root
+	kinds := [?]syntax.Kind{.Or_Return_Expression, .Dereference_Expression, .Selector_Expression, .Slice_Expression, .Call_Expression}
+	for kind in kinds {
+		node := state.nodes[current - 1]
+		testing.expect_value(t, node.kind, kind)
+		current = node.first
+	}
+	testing.expect_value(t, state.message_count, 0)
+	children := [?]int{root}
+	file := descent_node(&state, .File, 0, len(state.tokens), children[:])
+	output: [64]syntax.Node
+	stack: [64]Descent_Write_Frame
+	count, ok := descent_write_nodes(&state, file, output[:], stack[:])
+	if !testing.expect(t, ok) {return}
+	tree, tree_error := syntax.create_tree(fixture.snapshot, state.tokens, output[:count], context.allocator)
+	defer syntax.destroy_tree(&tree)
+	testing.expect_value(t, tree_error, syntax.Error.None)
+}
+
+@(test)
+descent_selector_failure_advances :: proc(t: ^testing.T) {
+	fixture: Outline_Fixture
+	defer source.destroy_snapshot(&fixture.snapshot)
+	if !make_outline(t, "package p\nx :: f.)\n", &fixture) {return}
+	messages: [8]diagnostic.Message
+	text: [1024]u8
+	nodes: [32]Descent_Node
+	state := Descent{snapshot = fixture.snapshot, tokens = fixture.tokens[:fixture.input.token_count], messages = messages[:], text = text[:], nodes = nodes[:]}
+	for state.tokens[state.position].kind != .Colon && state.tokens[state.position].kind != .EOF {state.position += 1}
+	descent_advance(&state)
+	descent_advance(&state)
+	root := descent_expression(&state, 1)
+	testing.expect(t, root != 0)
+	testing.expect_value(t, state.message_count, 1)
+	testing.expect_value(t, messages[0].message, "Syntax Error: Expected a selector")
+	testing.expect_value(t, state.tokens[state.position].kind, .Semicolon)
+}
+
+@(test)
+descent_conditional_and_assertion_expressions :: proc(t: ^testing.T) {
+	fixture: Outline_Fixture
+	defer source.destroy_snapshot(&fixture.snapshot)
+	if !make_outline(t, "package p\nx :: a.(int) if b else c or_else d.?\n", &fixture) {return}
+	messages: [8]diagnostic.Message
+	text: [1024]u8
+	nodes: [64]Descent_Node
+	state := Descent{snapshot = fixture.snapshot, tokens = fixture.tokens[:fixture.input.token_count], messages = messages[:], text = text[:], nodes = nodes[:]}
+	for state.tokens[state.position].kind != .Colon && state.tokens[state.position].kind != .EOF {state.position += 1}
+	descent_advance(&state)
+	descent_advance(&state)
+	root := descent_expression(&state, 1)
+	if !testing.expect(t, root != 0 && !state.capacity_exceeded) {return}
+	node := state.nodes[root - 1]
+	first := state.nodes[node.first - 1]
+	testing.expect_value(t, node.kind, syntax.Kind.Conditional_Expression)
+	testing.expect_value(t, first.kind, syntax.Kind.Type_Assertion_Expression)
+	testing.expect_value(t, state.message_count, 0)
+	children := [?]int{root}
+	file := descent_node(&state, .File, 0, len(state.tokens), children[:])
+	output: [64]syntax.Node
+	stack: [64]Descent_Write_Frame
+	count, ok := descent_write_nodes(&state, file, output[:], stack[:])
+	if !testing.expect(t, ok) {return}
+	tree, tree_error := syntax.create_tree(fixture.snapshot, state.tokens, output[:count], context.allocator)
+	defer syntax.destroy_tree(&tree)
+	testing.expect_value(t, tree_error, syntax.Error.None)
+}

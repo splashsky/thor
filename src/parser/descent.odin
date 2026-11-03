@@ -29,7 +29,7 @@ Descent :: struct {
 	nodes: []Descent_Node,
 	node_count, expression_level: int,
 	fix_position, fix_count: int,
-	has_fix, halted, capacity_exceeded: bool,
+	has_fix, halted, capacity_exceeded, allow_range: bool,
 }
 
 @(private="package", require_results)
@@ -88,6 +88,7 @@ descent_advance :: proc(state: ^Descent) {
 
 @(private="package")
 descent_expect :: proc(state: ^Descent, expected: lexer.Kind, spelling: string) {
+	if state.halted || state.capacity_exceeded {return}
 	token := state.tokens[state.position]
 	if token.kind != expected {
 		point := source.Span{token.span.file, token.span.start, token.span.start}
@@ -167,14 +168,197 @@ descent_node :: proc(state: ^Descent, kind: syntax.Kind, start, end: int, childr
 	for child in children {
 		if child == 0 {continue}
 		if last == 0 {state.nodes[id - 1].first = child} else {state.nodes[last - 1].next = child}
+		state.nodes[child - 1].next = 0
 		last = child
 	}
 	return id
 }
 
+@(private="package")
+descent_append :: proc(state: ^Descent, first, last: ^int, child: int) {
+	if child == 0 {return}
+	if first^ == 0 {first^ = child} else {state.nodes[last^ - 1].next = child}
+	state.nodes[child - 1].next = 0
+	last^ = child
+}
+
 @(private="package", require_results)
-descent_binary_precedence :: proc "contextless" (kind: lexer.Kind) -> int {
+descent_list :: proc(state: ^Descent, kind: syntax.Kind, start, end, first: int) -> int {
+	node := descent_node(state, kind, start, end)
+	if node != 0 {state.nodes[node - 1].first = first}
+	return node
+}
+
+@(private="package")
+descent_error :: proc(state: ^Descent, index: int, text: string) {
+	token := state.tokens[index]
+	point := source.Span{token.span.file, token.span.start, token.span.start}
+	parts := [?]string{text}
+	descent_message(state, point, parts[:])
+}
+
+@(private="package", require_results)
+descent_list_separator :: proc(state: ^Descent) -> bool {
+	token := state.tokens[state.position]
+	if token.kind == .Comma {
+		descent_advance(state)
+		return true
+	}
+	if token.kind != .Semicolon {return false}
+	if !token.synthetic || (state.tokens[state.position + 1].kind != .Close_Paren && state.tokens[state.position + 1].kind != .Close_Brace) {
+		previous := state.tokens[state.previous]
+		point := source.Span{previous.span.file, previous.span.end, previous.span.end}
+		parts := [?]string{"Syntax Error: Expected a comma, got a ", descent_token_text(state, state.position)}
+		descent_message(state, point, parts[:])
+	}
+	descent_advance(state)
+	return true
+}
+
+@(private="package", require_results)
+descent_call :: proc(state: ^Descent, callee: int) -> int {
+	start := state.nodes[callee - 1].start
+	list_start := state.position
+	level := state.expression_level
+	state.expression_level = 0
+	descent_advance(state)
+	first, last := 0, 0
+	for state.tokens[state.position].kind != .Close_Paren && state.tokens[state.position].kind != .EOF && !state.halted && !state.capacity_exceeded {
+		before := state.position
+		kind := state.tokens[before].kind
+		if kind == .Comma {descent_error(state, before, "Syntax Error: Expected an expression not ,")}
+		if kind == .Assign {descent_error(state, before, "Syntax Error: Expected an expression not =")}
+		spread := 0
+		if kind == .Range {
+			spread = descent_node(state, .Operator, before, before + 1)
+			descent_advance(state)
+		}
+		value := descent_expression(state, 1)
+		if spread != 0 {
+			children := [?]int{spread, value}
+			value = descent_node(state, .Spread_Argument, before, state.position, children[:])
+		}
+		if state.tokens[state.position].kind == .Assign {
+			operator := descent_node(state, .Operator, state.position, state.position + 1)
+			descent_advance(state)
+			right := descent_expression(state, 1)
+			children := [?]int{value, operator, right}
+			value = descent_node(state, .Named_Argument, before, state.position, children[:])
+		}
+		descent_append(state, &first, &last, value)
+		if !descent_list_separator(state) {break}
+		if state.position == before {
+			descent_advance(state)
+		}
+	}
+	state.expression_level = level
+	descent_expect(state, .Close_Paren, ")")
+	list := descent_list(state, .Argument_List, list_start, state.position, first)
+	children := [?]int{callee, list}
+	return descent_node(state, .Call_Expression, start, state.position, children[:])
+}
+
+@(private="package", require_results)
+descent_subscript :: proc(state: ^Descent, base: int) -> int {
+	start := state.nodes[base - 1].start
+	subscript_start := state.position
+	allow_range := state.allow_range
+	state.allow_range = false
+	defer state.allow_range = allow_range
+	state.expression_level += 1
+	descent_advance(state)
+	lower, operator, upper := 0, 0, 0
+	kind := state.tokens[state.position].kind
+	if kind == .Close_Bracket {
+		descent_error(state, state.position, "Syntax Error: Expected an operand, got ]")
+	} else if kind != .Colon && kind != .Comma && kind != .Range && kind != .Range_Half && kind != .Range_Full && kind != .EOF {
+		lower = descent_expression(state, 1)
+	}
+	kind = state.tokens[state.position].kind
+	node_kind := syntax.Kind.Index_Expression
+	if kind == .Colon || kind == .Comma || kind == .Range || kind == .Range_Half || kind == .Range_Full {
+		if kind == .Range || kind == .Range_Half || kind == .Range_Full {
+			descent_error(state, state.position, "Syntax Error: Expected a colon, not a range")
+		}
+		node_kind = .Matrix_Index_Expression if kind == .Comma else .Slice_Expression
+		operator = descent_node(state, .Operator, state.position, state.position + 1)
+		descent_advance(state)
+		if state.tokens[state.position].kind != .Close_Bracket && state.tokens[state.position].kind != .EOF {
+			upper = descent_expression(state, 1)
+		}
+	}
+	state.expression_level -= 1
+	descent_expect(state, .Close_Bracket, "]")
+	sub_children := [?]int{lower, operator, upper}
+	sub := descent_node(state, .Subscript, subscript_start, state.position, sub_children[:])
+	children := [?]int{base, sub}
+	return descent_node(state, node_kind, start, state.position, children[:])
+}
+
+@(private="package", require_results)
+descent_postfix :: proc(state: ^Descent, initial: int) -> int {
+	left := initial
+	for left != 0 && !state.halted && !state.capacity_exceeded {
+		start := state.nodes[left - 1].start
+		kind := state.tokens[state.position].kind
+		#partial switch kind {
+		case .Open_Paren:
+			left = descent_call(state, left)
+		case .Open_Bracket:
+			left = descent_subscript(state, left)
+		case .Dot, .Arrow:
+			operator := descent_node(state, .Operator, state.position, state.position + 1)
+			descent_advance(state)
+			if kind == .Dot && state.tokens[state.position].kind == .Question {
+				question := descent_node(state, .Operator, state.position, state.position + 1)
+				descent_advance(state)
+				children := [?]int{left, operator, question}
+				left = descent_node(state, .Type_Assertion_Expression, start, state.position, children[:])
+			} else if kind == .Dot && state.tokens[state.position].kind == .Open_Paren {
+				type_start := state.position
+				descent_advance(state)
+				value := descent_expression(state, 1)
+				descent_expect(state, .Close_Paren, ")")
+				type_children := [?]int{value}
+				type_node := descent_node(state, .Type_Argument, type_start, state.position, type_children[:])
+				children := [?]int{left, operator, type_node}
+				left = descent_node(state, .Type_Assertion_Expression, start, state.position, children[:])
+			} else if state.tokens[state.position].kind != .Identifier {
+				descent_error(state, state.position, "Syntax Error: Expected a selector")
+				descent_advance(state)
+				children := [?]int{left, operator}
+				left = descent_node(state, .Invalid, start, state.position, children[:])
+			} else {
+				name := descent_node(state, .Name, state.position, state.position + 1)
+				descent_advance(state)
+				children := [?]int{left, operator, name}
+				left = descent_node(state, .Selector_Expression, start, state.position, children[:])
+			}
+		case .Pointer, .Kw_Or_Return, .Kw_Or_Break, .Kw_Or_Continue:
+			operator := descent_node(state, .Operator, state.position, state.position + 1)
+			descent_advance(state)
+			label := 0
+			if (kind == .Kw_Or_Break || kind == .Kw_Or_Continue) && state.tokens[state.position].kind == .Identifier {
+				label = descent_node(state, .Name, state.position, state.position + 1)
+				descent_advance(state)
+			}
+			node_kind := syntax.Kind.Dereference_Expression
+			if kind == .Kw_Or_Return {node_kind = .Or_Return_Expression}
+			if kind == .Kw_Or_Break || kind == .Kw_Or_Continue {node_kind = .Or_Branch_Expression}
+			children := [?]int{left, operator, label}
+			left = descent_node(state, node_kind, start, state.position, children[:])
+		case:
+			return left
+		}
+	}
+	return left
+}
+
+@(private="package", require_results)
+descent_binary_precedence :: proc "contextless" (kind: lexer.Kind, allow_range: bool) -> int {
 	#partial switch kind {
+	case .Question, .Kw_If, .Kw_When, .Kw_Or_Else: return 1
+	case .Range, .Range_Half, .Range_Full: return 2 if allow_range else 0
 	case .Logical_Or: return 3
 	case .Logical_And: return 4
 	case .Equal, .Not_Equal, .Less, .Greater, .Less_Equal, .Greater_Equal: return 5
@@ -202,12 +386,23 @@ descent_operand :: proc(state: ^Descent) -> int {
 		state.expression_level -= 1
 		descent_expect(state, .Close_Paren, ")")
 		children := [?]int{value}
-		return descent_node(state, .Parenthesized_Expression, start, state.position, children[:])
+		group := descent_node(state, .Parenthesized_Expression, start, state.position, children[:])
+		return descent_postfix(state, group)
 	}
 	if expression_literal(kind) || kind == .Identifier || kind == .Kw_Context || kind == .Kw_Typeid {
 		descent_advance(state)
 		node_kind := syntax.Kind.Literal_Expression if expression_literal(kind) else syntax.Kind.Identifier_Expression
-		return descent_node(state, node_kind, start, start + 1)
+		leaf := descent_node(state, node_kind, start, start + 1)
+		return descent_postfix(state, leaf)
+	}
+	if kind == .Dot && state.tokens[start + 1].kind == .Identifier {
+		operator := descent_node(state, .Operator, start, start + 1)
+		descent_advance(state)
+		name := descent_node(state, .Name, state.position, state.position + 1)
+		descent_advance(state)
+		children := [?]int{operator, name}
+		selection := descent_node(state, .Implicit_Selector_Expression, start, state.position, children[:])
+		return descent_postfix(state, selection)
 	}
 	token := state.tokens[start]
 	point := source.Span{token.span.file, token.span.start, token.span.start}
@@ -219,17 +414,38 @@ descent_operand :: proc(state: ^Descent) -> int {
 
 @(private="package", require_results)
 descent_expression :: proc(state: ^Descent, minimum: int) -> int {
+	if state.halted || state.capacity_exceeded {return 0}
 	left := descent_operand(state)
 	if left == 0 || state.halted || state.capacity_exceeded {return left}
 	for {
-		precedence := descent_binary_precedence(state.tokens[state.position].kind)
+		kind := state.tokens[state.position].kind
+		precedence := descent_binary_precedence(kind, state.allow_range)
 		if precedence < minimum || precedence == 0 {return left}
+		if kind == .Kw_If || kind == .Kw_When {
+			before, before_error := source.locate(state.snapshot, state.tokens[state.previous].span.start)
+			current, current_error := source.locate(state.snapshot, state.tokens[state.position].span.start)
+			if before_error == .None && current_error == .None && before.line < current.line && state.expression_level <= 0 {return left}
+		}
 		start := state.nodes[left - 1].start
 		operator := descent_node(state, .Operator, state.position, state.position + 1)
 		descent_advance(state)
-		right := descent_expression(state, precedence + 1)
-		children := [?]int{left, operator, right}
-		left = descent_node(state, .Binary_Expression, start, state.position, children[:])
+		if kind == .Question || kind == .Kw_If || kind == .Kw_When {
+			middle := descent_expression(state, 1)
+			separator := 0
+			expected := lexer.Kind.Colon if kind == .Question else lexer.Kind.Kw_Else
+			if state.tokens[state.position].kind == expected {separator = descent_node(state, .Operator, state.position, state.position + 1)}
+			if kind == .Question {descent_expect(state, .Colon, ":")} else {descent_expect(state, .Kw_Else, "else")}
+			right := descent_expression(state, 1)
+			children := [?]int{left, operator, middle, separator, right}
+			left = descent_node(state, .Conditional_Expression, start, state.position, children[:])
+		} else {
+			right := descent_expression(state, precedence + 1)
+			children := [?]int{left, operator, right}
+			node_kind := syntax.Kind.Binary_Expression
+			if kind == .Kw_Or_Else {node_kind = .Or_Else_Expression}
+			if kind == .Range || kind == .Range_Half || kind == .Range_Full {node_kind = .Range_Expression}
+			left = descent_node(state, node_kind, start, state.position, children[:])
+		}
 		if state.halted || state.capacity_exceeded {return left}
 	}
 }
