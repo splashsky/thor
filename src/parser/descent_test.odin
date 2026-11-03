@@ -430,3 +430,48 @@ descent_file_retains_foreign_declarations_and_labels :: proc(t: ^testing.T) {
 	defer syntax.destroy_tree(&tree)
 	testing.expect_value(t, tree_error, syntax.Error.None)
 }
+
+@(test)
+descent_type_keeps_incomplete_unary_type_for_checking :: proc(t: ^testing.T) {
+	fixture: Outline_Fixture
+	defer source.destroy_snapshot(&fixture.snapshot)
+	if !make_outline(t, "package p\nf :: proc(*) {}\n", &fixture) {return}
+	messages: [8]diagnostic.Message
+	message_text: [2048]u8
+	nodes: [128]Descent_Node
+	state := Descent{snapshot = fixture.snapshot, tokens = fixture.tokens[:fixture.input.token_count], messages = messages[:], text = message_text[:], nodes = nodes[:]}
+	root := descent_file(&state)
+	testing.expect(t, root != 0 && !state.capacity_exceeded)
+	testing.expect_value(t, state.message_count, 0)
+}
+
+@(test)
+descent_file_retains_switch_headers :: proc(t: ^testing.T) {
+	fixture: Outline_Fixture
+	defer source.destroy_snapshot(&fixture.snapshot)
+	text := "package p\nf :: proc(v: any) { switch value in v { case int: _ = value; case: } ; switch n := 1; n { case 1: }; for n := 1; x in v { _ = x } }\n"
+	if !make_outline(t, text, &fixture) {return}
+	messages: [8]diagnostic.Message
+	message_text: [2048]u8
+	nodes: [256]Descent_Node
+	state := Descent{snapshot = fixture.snapshot, tokens = fixture.tokens[:fixture.input.token_count], messages = messages[:], text = message_text[:], nodes = nodes[:]}
+	root := descent_file(&state)
+	if !testing.expect(t, root != 0 && !state.capacity_exceeded) {return}
+	testing.expect_value(t, state.message_count, 0)
+	output: [256]syntax.Node
+	stack: [256]Descent_Write_Frame
+	count, ok := descent_write_nodes(&state, root, output[:], stack[:])
+	if !testing.expect(t, ok) {return}
+	tree, tree_error := syntax.create_tree(fixture.snapshot, state.tokens, output[:count], context.allocator)
+	defer syntax.destroy_tree(&tree)
+	testing.expect_value(t, tree_error, syntax.Error.None)
+	type_switches, switches, range_loops := 0, 0, 0
+	for node in output[:count] {
+		if node.kind == .Type_Switch_Statement {type_switches += 1}
+		if node.kind == .Switch_Statement {switches += 1}
+		if node.kind == .Range_For_Statement {range_loops += 1}
+	}
+	testing.expect_value(t, type_switches, 1)
+	testing.expect_value(t, switches, 1)
+	testing.expect_value(t, range_loops, 1)
+}

@@ -29,7 +29,7 @@ Descent :: struct {
 	nodes: []Descent_Node,
 	node_count, expression_level: int,
 	fix_position, fix_count: int,
-	has_fix, halted, capacity_exceeded, allow_range, stop_in, foreign_scope: bool,
+	has_fix, halted, capacity_exceeded, allow_range, stop_in, foreign_scope, allow_empty_operand: bool,
 }
 
 @(private="package", require_results)
@@ -320,7 +320,7 @@ descent_postfix :: proc(state: ^Descent, initial: int) -> int {
 			} else if kind == .Dot && state.tokens[state.position].kind == .Open_Paren {
 				type_start := state.position
 				descent_advance(state)
-				value := descent_expression(state, 1)
+				value := descent_type(state)
 				descent_expect(state, .Close_Paren, ")")
 				type_children := [?]int{value}
 				type_node := descent_node(state, .Type_Argument, type_start, state.position, type_children[:])
@@ -419,6 +419,7 @@ descent_operand :: proc(state: ^Descent) -> int {
 		selection := descent_node(state, .Implicit_Selector_Expression, start, state.position, children[:])
 		return descent_postfix(state, selection)
 	}
+	if state.allow_empty_operand {return 0}
 	token := state.tokens[start]
 	point := source.Span{token.span.file, token.span.start, token.span.start}
 	parts := [?]string{"Syntax Error: Expected an operand"}

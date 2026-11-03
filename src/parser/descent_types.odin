@@ -5,9 +5,31 @@ import "../syntax"
 @(private="package", require_results)
 descent_type :: proc(state: ^Descent) -> int {
 	level := state.expression_level
+	allow_empty := state.allow_empty_operand
 	state.expression_level = -1
+	state.allow_empty_operand = true
 	result := descent_operand(state)
 	state.expression_level = level
+	state.allow_empty_operand = allow_empty
+	if result == 0 && !state.halted && !state.capacity_exceeded {
+		start := state.position
+		token := state.tokens[start]
+		parts := [?]string{"Syntax Error: Expected a type, got '", descent_token_text(state, start), "'"}
+		if token.synthetic {parts = [?]string{"Syntax Error: Expected a type, got newline", "", ""}}
+		descent_message(state, {token.span.file, token.span.start, token.span.start}, parts[:])
+		if token.kind != .Open_Brace {descent_advance(state)}
+		result = descent_node(state, .Invalid, start, state.position)
+	} else if result != 0 && state.nodes[result - 1].kind == .Parenthesized_Expression {
+		inner := result
+		for inner != 0 && state.nodes[inner - 1].kind == .Parenthesized_Expression {inner = state.nodes[inner - 1].first}
+		if inner == 0 {
+			node := state.nodes[result - 1]
+			span := state.tokens[node.start].span
+			if node.end > node.start {span.end = state.tokens[node.end - 1].span.end}
+			parts := [?]string{"Syntax Error: Expected a type within the parentheses"}
+			descent_message(state, span, parts[:])
+		}
+	}
 	return result
 }
 
@@ -34,7 +56,10 @@ descent_polymorphic :: proc(state: ^Descent) -> int {
 	operator := descent_node(state, .Operator, start, start + 1)
 	descent_advance(state)
 	name := 0
-	if state.tokens[state.position].kind == .Identifier {name = descent_node(state, .Name, state.position, state.position + 1)}
+	if state.tokens[state.position].kind == .Identifier {
+		name = descent_node(state, .Name, state.position, state.position + 1)
+		if descent_spelling(state, state.position) == "_" {descent_error(state, state.position, "Syntax Error: Invalid polymorphic type definition with a blank identifier")}
+	}
 	descent_expect(state, .Identifier, "identifier")
 	slash, specialization := 0, 0
 	if state.tokens[state.position].kind == .Divide {

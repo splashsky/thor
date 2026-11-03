@@ -54,6 +54,9 @@ descent_control_body :: proc(state: ^Descent, file_scope, in_procedure: bool, an
 		if body_node.kind == .Block_Statement {
 			parts := [?]string{"Syntax Error: Expected a normal statement rather than a block statement"}
 			descent_message(state, span, parts[:])
+		} else if body_node.kind == .Empty_Statement {
+			parts := [?]string{"Syntax Error: Expected a non-empty statement"}
+			descent_message(state, span, parts[:])
 		}
 	}
 	if !descent_same_line(state, anchor, body_start) {
@@ -169,9 +172,25 @@ descent_for :: proc(state: ^Descent, file_scope, in_procedure: bool) -> int {
 			first_separator = descent_node(state, .Operator, state.position, state.position + 1)
 			descent_advance(state)
 			if state.tokens[state.position].kind != .Semicolon && state.tokens[state.position].kind != .Open_Brace && state.tokens[state.position].kind != .Kw_Do {
+				stop_in := state.stop_in
+				state.stop_in = true
 				second = descent_simple_statement(state, false)
+				state.stop_in = stop_in
 			}
-			if state.tokens[state.position].kind == .Semicolon && !state.tokens[state.position].synthetic {
+			if state.tokens[state.position].kind == .Kw_In {
+				iteration_start := state.nodes[second - 1].start if second != 0 else state.position
+				bindings := 0
+				if second != 0 {bindings = state.nodes[second - 1].first}
+				in_operator := descent_node(state, .Operator, state.position, state.position + 1)
+				descent_advance(state)
+				range := state.allow_range
+				state.allow_range = true
+				value := descent_expression(state, 1)
+				state.allow_range = range
+				children := [?]int{bindings, in_operator, value}
+				iteration = descent_node(state, .Iteration_Clause, iteration_start, state.position, children[:])
+				second = 0
+			} else if state.tokens[state.position].kind == .Semicolon && !state.tokens[state.position].synthetic {
 				second_separator = descent_node(state, .Operator, state.position, state.position + 1)
 				descent_advance(state)
 			} else {
@@ -179,7 +198,7 @@ descent_for :: proc(state: ^Descent, file_scope, in_procedure: bool) -> int {
 				parts := [?]string{"Syntax Error: Expected ';', got ", descent_token_text(state, state.position)}
 				descent_message(state, {token.span.file, token.span.start, token.span.start}, parts[:])
 			}
-			if state.tokens[state.position].kind != .Open_Brace && state.tokens[state.position].kind != .Kw_Do && state.tokens[state.position].kind != .EOF {
+			if iteration == 0 && state.tokens[state.position].kind != .Open_Brace && state.tokens[state.position].kind != .Kw_Do && state.tokens[state.position].kind != .EOF {
 				post = descent_simple_statement(state, false)
 			}
 		} else {
@@ -210,9 +229,33 @@ descent_switch :: proc(state: ^Descent, file_scope, in_procedure: bool) -> int {
 	}
 	level := state.expression_level
 	state.expression_level = -1
-	selector := 0
+	initializer, separator, selector, type_clause := 0, 0, 0, 0
 	if state.tokens[state.position].kind != .Open_Brace {
-		selector = descent_simple_statement(state, false)
+		if state.tokens[state.position].kind != .Kw_In {
+			stop_in := state.stop_in
+			state.stop_in = true
+			selector = descent_simple_statement(state, false)
+			state.stop_in = stop_in
+		}
+		if state.tokens[state.position].kind == .Kw_In {
+			clause_start := state.nodes[selector - 1].start if selector != 0 else state.position
+			if selector == 0 {descent_error(state, state.position, "Syntax Error: Prefer 'switch _ in' over 'switch in'")}
+			bindings := 0
+			if selector != 0 {bindings = state.nodes[selector - 1].first}
+			in_operator := descent_node(state, .Operator, state.position, state.position + 1)
+			descent_advance(state)
+			value := descent_expression(state, 1)
+			children := [?]int{bindings, in_operator, value}
+			type_clause = descent_node(state, .Type_Switch_Clause, clause_start, state.position, children[:])
+			selector = 0
+		} else if state.tokens[state.position].kind == .Semicolon &&
+		          (!state.tokens[state.position].synthetic || state.tokens[state.position + 1].kind != .Open_Brace) {
+			initializer = selector
+			separator = descent_node(state, .Operator, state.position, state.position + 1)
+			descent_advance(state)
+			selector = 0
+			if state.tokens[state.position].kind != .Open_Brace {selector = descent_simple_statement(state, false)}
+		}
 	}
 	state.expression_level = level
 	if state.tokens[state.position].synthetic {descent_advance(state)}
@@ -224,7 +267,7 @@ descent_switch :: proc(state: ^Descent, file_scope, in_procedure: bool) -> int {
 		case_operator := descent_node(state, .Operator, case_start, case_start + 1)
 		descent_advance(state)
 		range := state.allow_range
-		state.allow_range = true
+		state.allow_range = type_clause == 0
 		values := 0
 		if state.tokens[state.position].kind != .Colon {values, _ = descent_expression_list(state)}
 		state.allow_range = range
@@ -239,7 +282,8 @@ descent_switch :: proc(state: ^Descent, file_scope, in_procedure: bool) -> int {
 			descent_append(state, &stmt_first, &stmt_last, statement)
 			if before == state.position && !descent_recovery_starter(state.tokens[state.position].kind) {descent_advance(state)}
 		}
-		case_body := descent_list(state, .Case_Body, statements_start, state.position, stmt_first)
+		case_body := 0
+		if stmt_first != 0 {case_body = descent_list(state, .Case_Body, statements_start, state.position, stmt_first)}
 		children := [?]int{case_operator, values, colon, case_body}
 		clause := descent_node(state, .Case_Clause, case_start, state.position, children[:])
 		descent_append(state, &first, &last, clause)
@@ -253,6 +297,11 @@ descent_switch :: proc(state: ^Descent, file_scope, in_procedure: bool) -> int {
 		children := [?]int{expression}
 		switch_value = descent_node(state, .Switch_Value, expr_node.start, expr_node.end, children[:])
 	}
-	children := [?]int{operator, switch_value, body}
+	if type_clause != 0 {
+		children := [?]int{operator, type_clause, body}
+		return descent_node(state, .Type_Switch_Statement, start, state.position, children[:])
+	}
+	if selector != 0 && expression == 0 {descent_error(state, state.position, "Syntax Error: Expected 'switch expression', found a simple statement.")}
+	children := [?]int{operator, initializer, separator, switch_value, body}
 	return descent_node(state, .Switch_Statement, start, state.position, children[:])
 }
