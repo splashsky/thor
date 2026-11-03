@@ -1,6 +1,23 @@
 {
   "cases": [
     {
+      "id": "m3_type_assignable",
+      "category": "type_acceptance",
+      "path": "cases/m3_type_assignable",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3_type_assignable_convention",
+      "category": "type_rejection",
+      "path": "cases/m3_type_assignable_convention",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "The calling conventions differ between the procedure signature types"
+    },
+    {
       "id": "m3stmt_for_single_local",
       "category": "checker_statements",
       "path": "cases/m3stmt_for_single_local",

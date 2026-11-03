@@ -1328,6 +1328,19 @@ union, polymorphic, or other unsupported rules return `Invalid_Kind` rather
 than a potentially incorrect answer. Invalid handles, targets, exact values,
 and allocation failures are errors. No diagnostic is recorded.
 
+The package-private `retained_type_assignable(artifact, source, destination)`
+answers typed value assignment for proven identities, named procedures,
+single/multi-pointers, matching union variants, and selected basic conversions.
+Aliases are transparent and distinct names remain nominal except where the
+reference permits an underlying procedure or cross-pointer conversion.
+Incomplete, polymorphic, recursive anonymous, legacy aggregate, subtype-dependent,
+and other unmodeled cases return `Uncovered_Construct`, not a guessed boolean.
+The caller excludes type, builtin, context, nil, uninitialized, untyped, and
+other non-value operands; exact conversion, array-programming policy, diagnostics,
+and runtime conversion ownership remain with the caller. Handles belong to the
+borrowed artifact, which is not changed. The operation allocates nothing,
+retains no storage, and is deterministic; cancellation is between calls.
+
 `retained_check_assignment(input, operand, destination, context_name,
 allow_array_programming, report)` applies defaulting, supported conversions,
 and assignability to a value operand; destination zero requests defaulting
