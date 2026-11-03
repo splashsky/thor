@@ -1,8 +1,39 @@
 package driver
 
 import "../diagnostic"
+import "../lexer"
 import "../source"
+import "core:mem"
 import "core:testing"
+
+@(test)
+growing_lexer_storage_preserves_text_and_cleans_up_on_failure :: proc(t: ^testing.T) {
+	snapshot, error := source.create_snapshot(1, "input", "a 0h1 0h12 \"\\x1\"", context.allocator)
+	if !testing.expect_value(t, error, source.Error.None) {return}
+	defer source.destroy_snapshot(&snapshot)
+	for allocations in 0..=18 {
+		tracker: mem.Tracking_Allocator
+		mem.tracking_allocator_init(&tracker, context.allocator)
+		state := Fragment_Failure_Allocator{mem.tracking_allocator(&tracker), allocations}
+		allocator := mem.Allocator{fragment_failure_allocator, &state}
+		bundle := Check_Bundle{allocator = allocator}
+		tokens: []lexer.Token
+		messages: []diagnostic.Message
+		result, scan_error := lexer.scan_growing(snapshot, &tokens, &messages, grow_lexer_buffers, allocate_lexer_text, rawptr(&bundle))
+		if scan_error == .None {
+			testing.expect(t, result.diagnostic_count >= 2)
+			testing.expect_value(t, messages[0].message, "Syntax Error: Invalid hexadecimal float, expected 4, 8, or 16 digits, got 1")
+			testing.expect_value(t, messages[1].message, "Syntax Error: Invalid hexadecimal float, expected 4, 8, or 16 digits, got 2")
+		} else {
+			testing.expect_value(t, scan_error, lexer.Error.Insufficient_Buffers)
+		}
+		if tokens != nil {delete(tokens, allocator)}
+		if messages != nil {delete(messages, allocator)}
+		check_free(&bundle)
+		testing.expect_value(t, len(tracker.allocation_map), 0)
+		mem.tracking_allocator_destroy(&tracker)
+	}
+}
 
 @(test)
 package_merges_escape_and_terminator_at_same_reference_position :: proc(t: ^testing.T) {

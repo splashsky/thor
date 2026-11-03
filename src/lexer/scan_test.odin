@@ -5,6 +5,80 @@ import "../diagnostic"
 import "core:mem"
 import "core:testing"
 
+@(private="package")
+Growing_Test_Storage :: struct {
+	tokens: [64]Token,
+	messages: [16]diagnostic.Message,
+	text: [8][128]u8,
+	text_count: int,
+	refuse_growth: bool,
+	refuse_text: bool,
+}
+
+@(private="package")
+grow_test_buffers :: proc(user_data: rawptr, tokens: ^[]Token, messages: ^[]diagnostic.Message, token_count, message_count: int) -> bool {
+	storage := (^Growing_Test_Storage)(user_data)
+	if storage.refuse_growth || token_count > len(storage.tokens) || message_count > len(storage.messages) {return false}
+	if token_count > len(tokens^) {
+		copy(storage.tokens[:], tokens^)
+		tokens^ = storage.tokens[:]
+	}
+	if message_count > len(messages^) {
+		copy(storage.messages[:], messages^)
+		messages^ = storage.messages[:]
+	}
+	return true
+}
+
+@(private="package")
+allocate_test_text :: proc(user_data: rawptr, byte_count: int) -> ([]u8, bool) {
+	storage := (^Growing_Test_Storage)(user_data)
+	if storage.refuse_text || storage.text_count >= len(storage.text) || byte_count > len(storage.text[0]) {return nil, false}
+	text := storage.text[storage.text_count][:]
+	storage.text_count += 1
+	return text[:byte_count], true
+}
+
+@(test)
+growing_scan_preserves_results_and_returns_buffers_on_failure :: proc(t: ^testing.T) {
+	snapshot, error := source.create_snapshot(1, "input", "a 0h1 0h12 \"\\x1\" \x00 λ", context.allocator)
+	if !testing.expect_value(t, error, source.Error.None) {return}
+	defer source.destroy_snapshot(&snapshot)
+	expected_tokens: [64]Token
+	expected_messages: [16]diagnostic.Message
+	expected_text: [512]u8
+	expected, expected_error := scan(snapshot, expected_tokens[:], expected_messages[:], expected_text[:])
+	if !testing.expect_value(t, expected_error, Error.None) {return}
+	initial_tokens: [1]Token
+	storage: Growing_Test_Storage
+	tokens := initial_tokens[:]
+	messages: []diagnostic.Message
+	previous := context.allocator
+	context.allocator = mem.panic_allocator()
+	result, scan_error := scan_growing(snapshot, &tokens, &messages, grow_test_buffers, allocate_test_text, rawptr(&storage))
+	context.allocator = previous
+	if !testing.expect_value(t, scan_error, Error.None) {return}
+	testing.expect_value(t, result, expected)
+	testing.expect(t, storage.text_count >= 2)
+	for token, i in tokens[:result.token_count] {testing.expect_value(t, token, expected_tokens[i])}
+	for message, i in messages[:result.diagnostic_count] {
+		testing.expect_value(t, message.code, expected_messages[i].code)
+		testing.expect_value(t, message.message, expected_messages[i].message)
+		testing.expect_value(t, message.primary, expected_messages[i].primary)
+	}
+	failed_storage := Growing_Test_Storage{refuse_text = true}
+	failed_tokens: []Token
+	failed_messages: []diagnostic.Message
+	failed, failed_error := scan_growing(snapshot, &failed_tokens, &failed_messages, grow_test_buffers, allocate_test_text, rawptr(&failed_storage))
+	testing.expect_value(t, failed_error, Error.Insufficient_Buffers)
+	testing.expect_value(t, failed, Result{})
+	testing.expect(t, len(failed_tokens) > 0)
+	failed_storage = Growing_Test_Storage{refuse_growth = true}
+	failed_tokens, failed_messages = nil, nil
+	_, growth_error := scan_growing(snapshot, &failed_tokens, &failed_messages, grow_test_buffers, allocate_test_text, rawptr(&failed_storage))
+	testing.expect_value(t, growth_error, Error.Insufficient_Buffers)
+}
+
 @(test)
 preallocated_scan_checks_capacity_and_matches_atomic_scan :: proc(t: ^testing.T) {
 	snapshot, error := source.create_snapshot(1, "input", "a 0h123 \x00", context.allocator)

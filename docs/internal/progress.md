@@ -386,3 +386,24 @@ the same version and digest recorded above. Raw outputs, compiler digests,
 workload sources, and the reproducer are retained in
 `build/fe-hot/ascii-paired.json` and `build/fe-hot/paired.py`.
 These wall times remain sensitive to shared-host load.
+
+The driver now supplies growable token/finding buffers and stable diagnostic
+text storage to one lexer scan per file, rather than measuring and scanning.
+Interleaved three-run wall-clock medians, in seconds:
+
+| Workload | Before | After |
+| --- | ---: | ---: |
+| Empty main | 0.143 | 0.121 |
+| Main importing `core:fmt` | 1.005 | 0.866 |
+| Malformed import of `core:strings` | 0.365 | 0.335 |
+| `examples/demo` | 1.244 | 0.995 |
+| `examples/all` | 16.812 | 11.532 |
+| `core/fmt` | 1.531 | 1.349 |
+
+Only the empty main completed successfully; the import and library checks
+ended in pipeline failures, and the malformed import produced its syntax
+error. Exit status and output matched for all paired runs. The reference is
+the same version and digest recorded above. Raw outputs, compiler digests,
+workload sources, and the reproducer are retained in
+`build/fe-hot/single-lex-paired.json` and `build/fe-hot/paired.py`.
+These wall times remain sensitive to shared-host load.

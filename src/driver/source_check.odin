@@ -13,7 +13,8 @@ import "../syntax"
 Check_Bundle :: struct {
 	snapshot:      source.Snapshot,
 	messages:      []diagnostic.Message,
-	lexer_text:    []u8,
+	lexer_text:    [][]u8,
+	lexer_text_count: int,
 	parse_notes:   []string,
 	parse_text:    []u8,
 	outline_copy:  []syntax.Node,
@@ -59,6 +60,7 @@ check_free :: proc(bundle: ^Check_Bundle) {
 	if bundle.front_literals != nil {delete(bundle.front_literals, bundle.allocator)}
 	if bundle.snapshot != nil {source.destroy_snapshot(&bundle.snapshot)}
 	if bundle.messages != nil {delete(bundle.messages, bundle.allocator)}
+	for text in bundle.lexer_text[:bundle.lexer_text_count] {delete(text, bundle.allocator)}
 	if bundle.lexer_text != nil {delete(bundle.lexer_text, bundle.allocator)}
 	if bundle.parse_notes != nil {delete(bundle.parse_notes, bundle.allocator)}
 	if bundle.parse_text != nil {delete(bundle.parse_text, bundle.allocator)}
@@ -70,6 +72,25 @@ check_free :: proc(bundle: ^Check_Bundle) {
 	if bundle.import_starts != nil {delete(bundle.import_starts, bundle.allocator)}
 	if bundle.import_pool != nil {delete(bundle.import_pool, bundle.allocator)}
 	bundle^ = {}
+}
+
+@(private="package")
+grow_lexer_buffers :: proc(user_data: rawptr, tokens: ^[]lexer.Token, messages: ^[]diagnostic.Message, token_count, message_count: int) -> bool {
+	bundle := (^Check_Bundle)(user_data)
+	return grow_buffer(tokens, token_count, bundle.allocator) &&
+	       grow_buffer(messages, message_count, bundle.allocator)
+}
+
+@(private="package")
+allocate_lexer_text :: proc(user_data: rawptr, byte_count: int) -> ([]u8, bool) {
+	bundle := (^Check_Bundle)(user_data)
+	if bundle.lexer_text_count == max(int) ||
+	   !grow_buffer(&bundle.lexer_text, bundle.lexer_text_count + 1, bundle.allocator) {return nil, false}
+	text, error := make([]u8, byte_count, bundle.allocator)
+	if error != nil || len(text) != byte_count {return nil, false}
+	bundle.lexer_text[bundle.lexer_text_count] = text
+	bundle.lexer_text_count += 1
+	return text, true
 }
 
 @(private="package")
@@ -115,27 +136,31 @@ check_text :: proc(name, text: string, allocator: mem.Allocator, config: Build_C
 		return bundle
 	}
 	bundle.snapshot = snapshot
-	measured, measure_error := lexer.measure(snapshot)
-	if measure_error != .None || measured.token_count >= max(int) / 2 {
-		bundle.tool_failure = "lex"
-		return bundle
-	}
-	messages := make([]diagnostic.Message, max(64, measured.diagnostic_count), allocator)
+	messages := make([]diagnostic.Message, 64, allocator)
 	if messages == nil {
 		bundle.tool_failure = "allocate"
 		return bundle
 	}
 	bundle.messages = messages
-	token_cap := measured.token_count + 1
+	raw := make([]lexer.Token, 64, allocator)
+	if raw == nil {bundle.tool_failure = "allocate"; return bundle}
+	transferred := false
+	defer if !transferred {delete(raw, allocator)}
+	lexical, lexical_error := lexer.scan_growing(snapshot, &raw, &messages, grow_lexer_buffers, allocate_lexer_text, rawptr(&bundle))
+	bundle.messages = messages
+	if lexical_error != .None || lexical.token_count >= max(int) / 2 {
+		bundle.tool_failure = "lex"
+		if lexical_error == .Insufficient_Buffers {bundle.tool_failure = "allocate"}
+		return bundle
+	}
+	token_cap := lexical.token_count + 1
 	literal_cap := len(text) + 1
 	if literal_cap < 8192 {literal_cap = 8192}
-	raw := make([]lexer.Token, token_cap, allocator)
 	input := make([]parser.Input_Token, token_cap, allocator)
 	nodes := make([]syntax.Node, token_cap*2, allocator)
 	digits := make([]u8, literal_cap, allocator)
 	literals := make([]u8, literal_cap, allocator)
-	if raw == nil || input == nil || nodes == nil || digits == nil || literals == nil {
-		if raw != nil {delete(raw, allocator)}
+	if input == nil || nodes == nil || digits == nil || literals == nil {
 		if input != nil {delete(input, allocator)}
 		if nodes != nil {delete(nodes, allocator)}
 		if digits != nil {delete(digits, allocator)}
@@ -143,21 +168,10 @@ check_text :: proc(name, text: string, allocator: mem.Allocator, config: Build_C
 		bundle.tool_failure = "allocate"
 		return bundle
 	}
-	transferred := false
-	defer if !transferred {delete(raw, allocator)}
 	defer if !transferred {delete(input, allocator)}
 	defer if !transferred {delete(nodes, allocator)}
 	defer if !transferred {delete(digits, allocator)}
 	defer if !transferred {delete(literals, allocator)}
-	if measured.diagnostic_text_bytes > 0 {
-		bundle.lexer_text = make([]u8, measured.diagnostic_text_bytes, allocator)
-		if bundle.lexer_text == nil {bundle.tool_failure = "allocate"; return bundle}
-	}
-	lexical, lexical_error := lexer.scan_preallocated(snapshot, raw, messages, bundle.lexer_text)
-	if lexical_error != .None {
-		bundle.tool_failure = "lex"
-		return bundle
-	}
 	if inspect_package {
 		empty := true
 		for token in raw[:lexical.token_count] {

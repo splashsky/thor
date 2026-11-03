@@ -24,6 +24,7 @@
 | `measure` | Scans an immutable source snapshot and returns exact output counts without publishing tokens or diagnostics |
 | `scan` | Validates/measures first, then writes to caller-owned token, diagnostic and diagnostic-text buffers; insufficient capacity returns required counts and leaves all buffers unchanged |
 | `scan_preallocated` | Scans once into caller-owned buffers; insufficient capacity returns `Insufficient_Buffers` without counts and may modify the buffers |
+| `scan_growing` | Scans once, using caller-supplied buffer-growth and formatted-text storage callbacks on demand |
 | `spelling` | Checks a token's file identity and byte bounds, returning its complete source spelling borrowed until snapshot destruction |
 
 The caller owns the buffers and publishes their returned prefixes as immutable
@@ -40,6 +41,25 @@ allocation rules as `scan`; it is intended for buffers sized by `measure`.
 On any error its output buffers may have changed and none of their contents are
 published. It checks every capacity during the scan, including formatted text,
 and does not compute required counts on failure.
+
+`scan_growing` receives pointers to caller-owned token and message slices.
+When capacity is insufficient it invokes `Grow_Buffers` with required element
+counts, including all previously written elements. The callback preserves those
+elements and may replace either slice; the updated slices are returned even on
+failure so the caller can release them. A false result, nil callback, or returned
+capacity below the requested counts gives `Insufficient_Buffers`. For each
+dynamically formatted diagnostic, `Allocate_Text` supplies at least the requested
+byte count in a distinct writable region whose address remains stable through
+the lifetime of the returned diagnostics. A false result, nil callback, or
+undersized region gives `Insufficient_Buffers`. The caller owns all returned
+storage and must release it even on failure. Buffers and text regions may not
+overlap the source or each other. Callbacks run synchronously, must not mutate
+the snapshot or re-enter this scan, and are not retained. The scan invokes them
+only when storage is needed; it performs no allocation itself. As with
+`scan_preallocated`, failures return no counts or published partial artifacts,
+but may modify output storage. Callback allocation failure is reported as
+`Insufficient_Buffers`. Success has the same tokens, diagnostic order, text,
+counts, and source-error behavior as `scan`.
 
 All non-EOF spans are nonempty and partition the entire source without gaps or
 overlap. EOF is the empty span at byte length. A leading BOM is retained as trivia.
@@ -73,10 +93,11 @@ error messages. The driver must reject compilation success in that case. Invalid
 source handles, capacity failures, and overflow are API failures instead. Messages
 are deterministic in detection order, with static borrowed codes/help, static or
 caller-buffer-backed prose and snapshot-scoped locations. The driver orders findings through `diagnostic.compare`
-before display. No terminal writes, callbacks, package lookup, or target policy.
+before display. No terminal writes, package lookup, or target policy.
 
 Scanning uses stack state, caller buffers, and read-only standard Unicode tables.
-It performs no allocations, caches nothing, and does not use the context allocator.
+It performs no direct allocations, caches nothing, and does not use the context
+allocator; `scan_growing` may invoke the caller's storage callbacks.
 Cancellation is between calls. Source snapshots must not be destroyed concurrently.
 Parser input normalization owns synthesized semicolons and line-continuation
 validation; this interface preserves raw newlines and explicit separators.

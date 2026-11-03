@@ -16,6 +16,20 @@ State :: struct {
 	result: Result,
 	error: Error,
 	publish: bool,
+	grow: Grow_Buffers,
+	allocate_text: Allocate_Text,
+	user_data: rawptr,
+}
+
+@(private="package", require_results)
+ensure_buffers :: proc(state: ^State, tokens, messages: int) -> bool {
+	if tokens <= len(state.tokens) && messages <= len(state.messages) {return true}
+	if state.grow == nil || !state.grow(state.user_data, &state.tokens, &state.messages, tokens, messages) ||
+	   tokens > len(state.tokens) || messages > len(state.messages) {
+		state.error = .Insufficient_Buffers
+		return false
+	}
+	return true
 }
 
 @(private="package")
@@ -28,10 +42,7 @@ report :: proc(state: ^State, code, message, help: string, start, end: int) {
 		return
 	}
 	if state.publish {
-		if state.result.diagnostic_count >= len(state.messages) {
-			state.error = .Insufficient_Buffers
-			return
-		}
+		if !ensure_buffers(state, state.result.token_count, state.result.diagnostic_count + 1) {return}
 		state.messages[state.result.diagnostic_count] = diagnostic.Message{
 			code = code,
 			severity = .Error,
@@ -64,15 +75,25 @@ report_number :: proc(state: ^State, code, prefix, suffix: string, value: u64, p
 	state.result.diagnostic_text_bytes += size
 	message := ""
 	if state.publish {
-		if start > len(state.rendered) || size > len(state.rendered) - start {
-			state.error = .Insufficient_Buffers
-			return
+		rendered: []u8
+		if state.allocate_text != nil {
+			allocated, ok := state.allocate_text(state.user_data, size)
+			if !ok || len(allocated) < size {
+				state.error = .Insufficient_Buffers
+				return
+			}
+			rendered = allocated[:size]
+		} else {
+			if start > len(state.rendered) || size > len(state.rendered) - start {
+				state.error = .Insufficient_Buffers
+				return
+			}
+			rendered = state.rendered[start:start + size]
 		}
-		end := start
-		end += copy(state.rendered[end:], prefix)
-		end += copy(state.rendered[end:], digits[at:])
-		end += copy(state.rendered[end:], suffix)
-		message = string(state.rendered[start:end])
+		end := copy(rendered, prefix)
+		end += copy(rendered[end:], digits[at:])
+		end += copy(rendered[end:], suffix)
+		message = string(rendered[:end])
 	}
 	report(state, code, message, "", position, position)
 }
@@ -397,10 +418,7 @@ emit :: proc(state: ^State, kind: Kind, start: int, before: int) {
 		return
 	}
 	if state.publish {
-		if state.result.token_count >= len(state.tokens) {
-			state.error = .Insufficient_Buffers
-			return
-		}
+		if !ensure_buffers(state, state.result.token_count + 1, state.result.diagnostic_count) {return}
 		state.tokens[state.result.token_count] = Token{
 			kind = kind,
 			span = source.Span{state.file, u64(start), u64(state.position)},
@@ -413,12 +431,18 @@ emit :: proc(state: ^State, kind: Kind, start: int, before: int) {
 }
 
 @(private="package", require_results)
-process :: proc(snapshot: source.Snapshot, tokens: []Token, messages: []diagnostic.Message, rendered: []u8, publish: bool) -> (Result, Error) {
+process :: proc(snapshot: source.Snapshot, tokens: ^[]Token, messages: ^[]diagnostic.Message, rendered: []u8, publish: bool, grow: Grow_Buffers = nil, allocate_text: Allocate_Text = nil, user_data: rawptr = nil) -> (Result, Error) {
 	view, error := source.view(snapshot)
 	if error != .None {
 		return {}, .Invalid_Source
 	}
-	state := State{file = view.file, text = view.text, tokens = tokens, messages = messages, rendered = rendered, publish = publish}
+	state := State{file = view.file, text = view.text, rendered = rendered, publish = publish, grow = grow, allocate_text = allocate_text, user_data = user_data}
+	if publish {
+		state.tokens, state.messages = tokens^, messages^
+	}
+	defer if publish {
+		tokens^, messages^ = state.tokens, state.messages
+	}
 	for state.position < len(state.text) && state.error == .None {
 		start := state.position
 		before := state.result.diagnostic_count
