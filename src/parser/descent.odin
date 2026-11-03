@@ -442,6 +442,11 @@ descent_postfix :: proc(state: ^Descent, initial: int, lhs := false) -> int {
 				type_node := descent_node(state, .Type_Argument, type_start, state.position, type_children[:])
 				children := [?]int{left, operator, type_node}
 				left = descent_node(state, .Type_Assertion_Expression, start, state.position, children[:])
+			} else if kind == .Arrow {
+				name := descent_node(state, .Name, state.position, state.position + 1)
+				descent_expect(state, .Identifier, "identifier")
+				children := [?]int{left, operator, name}
+				left = descent_node(state, .Selector_Expression, start, state.position, children[:])
 			} else if state.tokens[state.position].kind != .Identifier {
 				descent_error(state, state.position, "Syntax Error: Expected a selector")
 				descent_advance(state)
@@ -539,11 +544,11 @@ descent_operand :: proc(state: ^Descent, lhs := false) -> int {
 	if kind == .Pointer || kind == .Open_Bracket || kind == .Kw_Map || kind == .Kw_Matrix || kind == .Kw_Bit_Set || kind == .Kw_Distinct {
 		return descent_postfix(state, descent_type_constructor(state), lhs)
 	}
-	if kind == .Dot && state.tokens[start + 1].kind == .Identifier {
+	if kind == .Dot {
 		operator := descent_node(state, .Operator, start, start + 1)
 		descent_advance(state)
 		name := descent_node(state, .Name, state.position, state.position + 1)
-		descent_advance(state)
+		descent_expect(state, .Identifier, "identifier")
 		children := [?]int{operator, name}
 		selection := descent_node(state, .Implicit_Selector_Expression, start, state.position, children[:])
 		return descent_postfix(state, selection, lhs)
