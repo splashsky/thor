@@ -29,6 +29,8 @@ Retained_Type_Frame :: struct {
 	simd: bool,
 	soa: bool,
 	sparse: bool,
+	range: bool,
+	lower, upper: i64,
 }
 
 @(private="package", require_results)
@@ -160,9 +162,13 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 				field_input.node = frame.node
 				result, error = retained_bit_field_fields(field_input, frame.value, result, report)
 			case .Bit_Set_Type:
-				element := frame.key if frame.key != 0 else result
-				backing := result if frame.key != 0 else Type_ID(0)
-				result, error = retained_enum_bit_set(data.artifact, element, backing, input.description, input.scratch)
+				if frame.range {
+					result, error = retained_range_bit_set(data.artifact, frame.key, result, frame.lower, frame.upper, input.description)
+				} else {
+					element := frame.key if frame.key != 0 else result
+					backing := result if frame.key != 0 else Type_ID(0)
+					result, error = retained_enum_bit_set(data.artifact, element, backing, input.description, input.scratch)
+				}
 				if error == .Invalid_Type || error == .Invalid_Kind || error == .Invalid_Value ||
 				   error == .Overflow || error == .Too_Small || error == .Truncates {
 					uncovered := input
@@ -533,6 +539,8 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 			}
 			element, element_error := syntax.first_child(input.tree, parameters)
 			if element_error != .None || element == 0 {return 0, .Invalid_Value}
+			element_node, element_node_error := syntax.node(input.tree, element)
+			if element_node_error != .None {return 0, .Invalid_Value}
 			separator, separator_error := syntax.next_sibling(input.tree, element)
 			if separator_error != .None {return 0, .Invalid_Value}
 			backing := syntax.Node_ID(0)
@@ -544,6 +552,28 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 				}
 				after_backing, after_backing_error := syntax.next_sibling(input.tree, backing)
 				if after_backing_error != .None || after_backing != 0 {return 0, .Invalid_Value}
+			}
+			if element_node.kind == .Range_Expression {
+				range_input := input
+				range_input.node = element
+				range_type, lower, upper, range_error := retained_bit_set_range(range_input, report)
+				if range_error != .None {return 0, range_error}
+				if backing == 0 {
+					result, range_error = retained_range_bit_set(data.artifact, range_type, 0, lower, upper, input.description)
+					if range_error == .Invalid_Type || range_error == .Invalid_Kind || range_error == .Invalid_Value ||
+					   range_error == .Overflow || range_error == .Too_Small {
+						return 0, retained_uncovered_node(range_input, report)
+					}
+					if range_error != .None {return 0, range_error}
+					continue
+				}
+				if len(frames) == max(int) {return 0, .Too_Large}
+				if reserve(&frames, len(frames) + 1) != nil {return 0, .Allocation_Failed}
+				append(&frames, Retained_Type_Frame{
+					kind = .Bit_Set_Type, node = current, key = range_type, range = true, lower = lower, upper = upper,
+				})
+				current = backing
+				continue
 			}
 			if len(frames) == max(int) {return 0, .Too_Large}
 			if reserve(&frames, len(frames) + 1) != nil {return 0, .Allocation_Failed}

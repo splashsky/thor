@@ -76,6 +76,8 @@ Type_Info :: struct {
 	retained_soa_slice: bool,
 	retained_soa_dynamic: bool,
 	retained_enum_array_sparse: bool,
+	retained_bit_set_range: bool,
+	retained_bit_set_lower, retained_bit_set_upper: i64,
 	retained_union: bool,
 	retained_union_nil: Nil_Policy,
 	retained_proc: bool,

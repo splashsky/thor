@@ -578,6 +578,12 @@ equal_infos :: proc "contextless" (data: ^Artifact_Data, a_id, b_id: Type_ID, a,
 	case .Tuple:
 		return retained_tuple_equal(data, a_id, b_id, false)
 	case .Bit_Set:
+		if a.retained_bit_set_range || b.retained_bit_set_range {
+			return a.retained_bit_set_range && b.retained_bit_set_range &&
+			       a.retained_bit_set_lower == b.retained_bit_set_lower &&
+			       a.retained_bit_set_upper == b.retained_bit_set_upper &&
+			       operands_equal(data, a.elem_a, b.elem_a) && operands_equal(data, a.elem_b, b.elem_b)
+		}
 		if a.elem_a != 0 || b.elem_a != 0 {
 			return operands_equal(data, a.elem_a, b.elem_a) && operands_equal(data, a.elem_b, b.elem_b) && a.count == b.count
 		}

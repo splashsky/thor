@@ -723,12 +723,26 @@ The retained type resolver accepts anonymous enum syntax with an optional intege
 base and ordered fields, and enum-element bit sets with optional backing. It
 resolves the base before the fields and checks explicit field values with the
 expression dispatcher; implicit values start at zero and follow the previous
-value, including blanks. Unsupported expressions, invalid enum or bit-set
-operands, and range-form bit sets are uncovered rather than accepted. The
+value, including blanks. Unsupported expressions and invalid enum or bit-set operands are uncovered
+rather than accepted. The
 resolver produces anonymous enum members; a named declaration must construct
 members with its reserved named wrapper instead of wrapping this completed
 anonymous result. A selector through a distinct wrapper determines its operand
 type from that wrapper, not from the stored member symbol's original type.
+
+`retained_range_bit_set` constructs a bit set with a typed integer or rune
+element, inclusive signed 64-bit bounds and optional integer or integer-array
+backing. The only inverted bounds allowed describe an empty range. Identity
+includes the element, original inclusive bounds and backing; extent uses the
+selected target, including the backing when present. Without a backing, the
+range may contain at most 128 elements. A backing forbids negative lower bounds
+and must have at least as many bits as the range contains. The constructor borrows
+the artifact exclusively, uses its allocator, and records no type on failure.
+The resolver checks constant range bounds of the same integer or rune type,
+defaults untyped operands, and normalizes exclusive upper bounds to inclusive.
+Unsupported conversions, bounds outside signed 64-bit range, invalid or
+oversized ranges, and range bit-set value operations are uncovered. Calls are
+deterministic and cancellation is between calls.
 
 The retained type resolver constructs dynamic arrays with an element type.
 Their identity is structural in that element and distinct from slice identity.

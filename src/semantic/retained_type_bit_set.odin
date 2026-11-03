@@ -1,7 +1,120 @@
 package semantic
 
 import "../target"
+import "../syntax"
 import "core:mem"
+
+@(private="package", require_results)
+retained_range_bit_set :: proc(artifact: Artifact, element, backing: Type_ID, lower, upper: i64, description: target.Description) -> (Type_ID, Error) {
+	data, error := artifact_writable(artifact)
+	if error != .None {return 0, error}
+	value_class, class_error := retained_value_class(artifact, element)
+	if class_error != .None || value_class != .Integer {return 0, .Invalid_Type}
+	basic, basic_error := retained_underlying_basic(artifact, element)
+	if basic_error != .None || basic.typed == .Invalid {return 0, .Invalid_Type}
+	count: u64
+	if upper < lower {
+		if upper == max(i64) || upper + 1 != lower {return 0, .Invalid_Value}
+	} else {
+		difference: u64
+		if lower >= 0 {
+			difference = u64(upper) - u64(lower)
+		} else if upper < 0 {
+			difference = u64(-(lower + 1)) - u64(-(upper + 1))
+		} else {
+			negative := u64(-(lower + 1)) + 1
+			if u64(upper) > max(u64) - negative {return 0, .Overflow}
+			difference = u64(upper) + negative
+		}
+		if difference == max(u64) {return 0, .Overflow}
+		count = difference + 1
+	}
+	if backing == 0 {
+		if count > 128 {return 0, .Too_Small}
+	} else {
+		if lower < 0 {return 0, .Invalid_Value}
+		cover, cover_error := retained_bit_set_backing(artifact, backing, description)
+		if cover_error != .None {return 0, cover_error}
+		if count > cover {return 0, .Too_Small}
+	}
+	return append_type(data, Type_Info{
+		kind = .Bit_Set, elem_a = element, elem_b = backing, count = count,
+		retained_bit_set = true, retained_bit_set_range = true,
+		retained_bit_set_lower = lower, retained_bit_set_upper = upper,
+	})
+}
+
+@(private="package", require_results)
+retained_bit_set_range :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> (Type_ID, i64, i64, Error) {
+	node, error := retained_check_node(input, report)
+	if error != .None {return 0, 0, 0, error}
+	if node.kind != .Range_Expression {return 0, 0, 0, .Invalid_Value}
+	left, left_error := syntax.first_child(input.tree, input.node)
+	if left_error != .None || left == 0 {return 0, 0, 0, .Invalid_Value}
+	operator, operator_error := syntax.next_sibling(input.tree, left)
+	if operator_error != .None || operator == 0 {return 0, 0, 0, .Invalid_Value}
+	right, right_error := syntax.next_sibling(input.tree, operator)
+	if right_error != .None || right == 0 {return 0, 0, 0, .Invalid_Value}
+	after, after_error := syntax.next_sibling(input.tree, right)
+	op_node, op_error := syntax.node(input.tree, operator)
+	if after_error != .None || after != 0 || op_error != .None || op_node.kind != .Operator ||
+	   u64(op_node.tokens.end) != u64(op_node.tokens.start) + 1 {return 0, 0, 0, .Invalid_Value}
+	token, token_error := syntax.token(input.tree, op_node.tokens.start)
+	if token_error != .None {return 0, 0, 0, .Invalid_Value}
+	if token.kind != .Range_Full && token.kind != .Range_Half {
+		return 0, 0, 0, retained_uncovered_node(input, report)
+	}
+	left_input := input
+	left_input.node, left_input.expected_type = left, 0
+	lhs, lhs_error := check_retained_expression(left_input, report)
+	if lhs_error != .None {return 0, 0, 0, lhs_error}
+	right_input := input
+	right_input.node, right_input.expected_type = right, 0
+	rhs, rhs_error := check_retained_expression(right_input, report)
+	if rhs_error != .None {return 0, 0, 0, rhs_error}
+	if lhs.mode != .Constant || rhs.mode != .Constant || lhs.exact == 0 || rhs.exact == 0 {
+		return 0, 0, 0, retained_uncovered_node(input, report)
+	}
+	data := (^Retained_Checker_Data)(input.checker)
+	equal, equal_error := types_equal(data.artifact, lhs.type, rhs.type)
+	if equal_error != .None {return 0, 0, 0, equal_error}
+	if !equal {return 0, 0, 0, retained_uncovered_node(input, report)}
+	class, class_error := retained_value_class(data.artifact, lhs.type)
+	if class_error == .Invalid_Kind || class_error == .Invalid_Type {
+		return 0, 0, 0, retained_uncovered_node(input, report)
+	}
+	if class_error != .None {return 0, 0, 0, class_error}
+	if class != .Integer {return 0, 0, 0, retained_uncovered_node(input, report)}
+	element, default_error := retained_default_type(data.artifact, lhs.type)
+	if default_error != .None {return 0, 0, 0, default_error}
+	basic, basic_error := retained_underlying_basic(data.artifact, element)
+	if basic_error != .None {return 0, 0, 0, basic_error}
+	destination, destination_error := retained_exact_destination(input.description, basic.typed)
+	if destination_error != .None {return 0, 0, 0, destination_error}
+	bounds: [2]i64
+	for operand, i in ([2]Retained_Operand{lhs, rhs}) {
+		if u64(operand.exact) > u64(len(data.values)) {return 0, 0, 0, .Invalid_Constant}
+		value := data.values[int(operand.exact) - 1].value
+		if value.kind != .Integer {return 0, 0, 0, retained_uncovered_node(input, report)}
+		_, conversion_error := retained_convert_exact(input, value, destination, false)
+		if conversion_error == .Invalid_Value || conversion_error == .Invalid_Kind ||
+		   conversion_error == .Overflow || conversion_error == .Truncates {
+			return 0, 0, 0, retained_uncovered_node(input, report)
+		}
+		if conversion_error != .None {return 0, 0, 0, conversion_error}
+		number, number_error := const_to_integer(value.components[0].text, true, 64, input.description, input.scratch)
+		if number_error == .Overflow || number_error == .Invalid_Value || number_error == .Truncates {
+			return 0, 0, 0, retained_uncovered_node(input, report)
+		}
+		if number_error != .None {return 0, 0, 0, number_error}
+		bounds[i] = i64(number)
+	}
+	if bounds[0] > bounds[1] || token.kind == .Range_Half && bounds[1] == min(i64) {
+		return 0, 0, 0, retained_uncovered_node(input, report)
+	}
+	if token.kind == .Range_Half {bounds[1] -= 1}
+	return element, bounds[0], bounds[1], .None
+}
 
 @(private="package", require_results)
 retained_bit_set_backing :: proc(artifact: Artifact, id: Type_ID, description: target.Description) -> (u64, Error) {

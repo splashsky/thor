@@ -1,6 +1,14 @@
 {
   "cases": [
     {
+      "id": "m3_retained_range_bit_set",
+      "category": "type_acceptance",
+      "path": "cases/m3_retained_range_bit_set",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3_retained_enumerated_array",
       "category": "type_acceptance",
       "path": "cases/m3_retained_enumerated_array",

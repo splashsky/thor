@@ -103,7 +103,10 @@ identity compares its integer base, ordered members and values, and the raw
 indices of its extrema, including blank entries in index counting. Completed
 enum members can be copied into checker-owned exact values for expression
 checking. Enum-element bit sets preserve the element and optional backing
-type, with widths computed from the member bounds and supplied target. The
+type, with widths computed from the member bounds and supplied target. Integer
+and rune range bit sets retain their element type, inclusive bounds and backing.
+Enumerated arrays retain their enum index type, inclusive named-value extent
+and sparse flag; ordinary forms require a contiguous enumeration. The
 type-expression resolver builds anonymous enums and their bit sets; named
 declarations construct enum members with the reserved nominal wrapper, rather
 than wrapping an already completed anonymous result.
@@ -127,10 +130,12 @@ SIMD vectors retain their typed element and power-of-two count separately
 from ordinary arrays; element and count determine identity. Their size is
 the product of those values, and alignment is the next power of two of that
 size capped by the explicitly supplied target's SIMD alignment.
-Fixed and slice SOA records retain their original struct or short-array
+Fixed, slice and dynamic SOA records retain their original struct or short-array
 element, form and count; their synthesized field storage determines extent.
 SOA identity remains separate from an ordinary struct of the same fields.
-Member selection and dynamic and SOA-pointer forms remain separate work.
+SOA pointers retain their pointee identity and use the explicit target layout.
+Fixed-capacity dynamic arrays retain their element and capacity and model
+their inline storage and length using target data.
 Unpacked result-value tuples are artifact-owned ordered type lists with optional
 element names, queried by count and index; structural identity compares
 ordered element types, and target-explicit layout provides their extent.
