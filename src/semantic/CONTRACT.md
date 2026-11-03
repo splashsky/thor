@@ -876,11 +876,16 @@ bound's type using the exact-value engine. Untyped endpoints must be constant.
 Matching numeric basic types,
 including distinct types, and matching complete enums are covered. Constant
 endpoints must satisfy `<` for half-open or `<=` for closed ranges.
+Invalid constant bounds record `Invalid interval range` at the operator's
+starting point and return a zeroed range with both operand modes invalid;
+without a diagnostic
+sink they fail closed, and diagnostic-buffer failures propagate. Consumers
+must check operand modes before using a successful result.
 `is_for_loop` distinguishes the reference's interval contexts, but the
 covered numeric and enum types are valid in both; pointer intervals remain
 uncovered. `require_constants` requires both endpoints to be constant, without
 computing an iteration count. Unsupported bounds, conversions, categories and
-diagnostics fail closed, and syntax or resource failures propagate. It borrows
+other diagnostics fail closed, and syntax or resource failures propagate. It borrows
 the input only for the call, uses scratch for exact comparison and retains no
 source storage. Operand handles have the lifetime of their artifact or checker.
 Range nodes are not scalar operands; statement, switch and literal consumers

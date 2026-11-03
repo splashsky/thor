@@ -499,6 +499,15 @@
       "diagnostic_severity": "error"
     },
     {
+      "id": "m3expr_invalid_range",
+      "category": "expression_rejection",
+      "path": "cases/m3expr_invalid_range",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-json-errors"],
+      "diagnostic_contains": "Invalid interval range"
+    },
+    {
       "id": "m3_struct_type_flags",
       "category": "type_acceptance",
       "path": "cases/m3_struct_type_flags",

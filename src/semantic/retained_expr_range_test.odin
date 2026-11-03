@@ -1,20 +1,22 @@
 package semantic
 
+import "../diagnostic"
 import "../source"
 import "../syntax"
 import "../target"
 import "core:testing"
 
-// Reference: for_range_clean and switch_ranges_values.
+// Reference: for_range_clean, switch_ranges_values and m3expr_invalid_range.
 @(test)
 retained_range_checks_endpoints_and_operator :: proc(t: ^testing.T) {
 	for example in ([?]struct {
 		half, untyped_left, untyped_right, runtime_left, boolean, mismatch, equal, constants, covered: bool,
-		enum_case, float_case, missing_left: bool,
+		enum_case, float_case, missing_left, invalid_bounds, reverse: bool,
 	}{
 		{half = true, untyped_left = true, untyped_right = true, constants = true, covered = true},
 		{untyped_left = true, untyped_right = true, equal = true, constants = true, covered = true},
-		{half = true, untyped_left = true, untyped_right = true, equal = true, constants = true},
+		{half = true, untyped_left = true, untyped_right = true, equal = true, constants = true, invalid_bounds = true},
+		{untyped_left = true, untyped_right = true, reverse = true, constants = true, invalid_bounds = true},
 		{half = true, untyped_left = true, constants = true, covered = true},
 		{half = true, untyped_right = true, constants = true, covered = true},
 		{half = true, runtime_left = true, covered = true},
@@ -65,6 +67,7 @@ retained_range_checks_endpoints_and_operator :: proc(t: ^testing.T) {
 		expected_type := integer
 		first_value := exact_test_int("1")
 		last_value := exact_test_int("1" if example.equal else "3")
+		if example.reverse {first_value, last_value = last_value, first_value}
 		if example.float_case {
 			expected_type = floating
 			untyped, _ = retained_untyped_basic(artifact, .Float)
@@ -99,12 +102,33 @@ retained_range_checks_endpoints_and_operator :: proc(t: ^testing.T) {
 		_, upper_binding := retained_universe_add(data, "b", .Constant, upper)
 		if !testing.expect_value(t, lower_binding, Error.None) ||
 		   !testing.expect_value(t, upper_binding, Error.None) {return}
+		messages: [1]diagnostic.Message
+		text_buffer: [128]u8
+		sink := Retained_Diagnostic_Sink{messages = messages[:], text = text_buffer[:]}
 		input := Retained_Check_Input{
 			checker = checker, tree = tree, scope = scope, node = 2, snapshot = snapshot,
-			description = description, scratch = context.allocator,
+			description = description, scratch = context.allocator, diagnostics = &sink,
 		}
 		report: Uncovered_Report
 		result, error := retained_check_range(input, &report, true, example.constants)
+		if example.invalid_bounds {
+			testing.expect_value(t, error, Error.None)
+			testing.expect_value(t, result.lower.mode, Addressing_Mode.Invalid)
+			testing.expect_value(t, result.upper.mode, Addressing_Mode.Invalid)
+			if testing.expect_value(t, sink.message_count, 1) {
+				testing.expect_value(t, messages[0].severity, diagnostic.Severity.Error)
+				testing.expect_value(t, messages[0].primary, source.Span{1, 1, 1})
+				testing.expect_value(t, messages[0].message, "Invalid interval range")
+			}
+			input.diagnostics = nil
+			_, missing_sink := retained_check_range(input, &report, true, example.constants)
+			testing.expect_value(t, missing_sink, Error.Uncovered_Construct)
+			sink.message_count, sink.text_count, sink.messages = 0, 0, messages[:0]
+			input.diagnostics = &sink
+			_, exhausted := retained_check_range(input, &report, true, example.constants)
+			testing.expect_value(t, exhausted, Error.Exhausted)
+			continue
+		}
 		if !example.covered {
 			testing.expect_value(t, error, Error.Uncovered_Construct)
 			if example.missing_left {

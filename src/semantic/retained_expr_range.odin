@@ -1,5 +1,6 @@
 package semantic
 
+import "../diagnostic"
 import "../syntax"
 
 @(private="package")
@@ -119,7 +120,17 @@ retained_check_range :: proc(input: Retained_Check_Input, report: ^Uncovered_Rep
 		                                     data.values[int(upper.exact) - 1].value, input.scratch)
 		if compare_error == .Invalid_Kind {return {}, retained_uncovered_node(input, report)}
 		if compare_error != .None {return {}, compare_error}
-		if !valid {return {}, retained_uncovered_node(input, report)}
+		if !valid {
+			if input.diagnostics == nil {return {}, retained_uncovered_node(input, report)}
+			point := operator_node.span
+			point.end = point.start
+			record_error := retained_record_diagnostic(input.diagnostics, diagnostic.Message{
+				code = "SEM010", severity = .Error, primary = point,
+				message = "Invalid interval range",
+			})
+			if record_error != .None {return {}, record_error}
+			return {}, .None
+		}
 	}
 	return {lower, upper, operator.kind == .Range_Half}, .None
 }
