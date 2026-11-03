@@ -460,7 +460,7 @@
       "compile_exit": 1,
       "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
       "diagnostic_contains": "Expected a string value for 'tag'",
-      "diagnostic_position": {"offset": 13, "line": 2, "column": 3},
+      "diagnostic_position": {"offset": 12, "line": 2, "column": 3},
       "diagnostic_severity": "error"
     },
     {
@@ -471,7 +471,7 @@
       "compile_exit": 1,
       "flags": ["-no-entry-point", "-thread-count:1", "-json-errors"],
       "diagnostic_contains": "Expected a string value for 'tag'",
-      "diagnostic_position": {"offset": 13, "line": 2, "column": 3},
+      "diagnostic_position": {"offset": 12, "line": 2, "column": 3},
       "diagnostic_severity": "error"
     },
     {
