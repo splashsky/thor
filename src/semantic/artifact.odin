@@ -54,10 +54,10 @@ Type_Info :: struct {
 	bits:     u16,
 	signed:   bool,
 	count:    u64,
-	// Matrix dimensions. Row and column counts for `.Matrix`;
-	// zero for every other kind.
+	// Matrix dimensions and layout order for `.Matrix`.
 	rows:     u64,
 	cols:     u64,
+	matrix_row_major: bool,
 	members:  Scope_ID,
 	params:   Scope_ID,
 	results:  Scope_ID,
@@ -77,6 +77,7 @@ Type_Info :: struct {
 	retained_proc: bool,
 	retained_enum: bool,
 	retained_bit_set: bool,
+	retained_matrix: bool,
 	enum_complete: bool,
 	enum_base_size: u16,
 	enum_next_index: u32,

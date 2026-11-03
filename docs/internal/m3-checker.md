@@ -113,6 +113,11 @@ checks capacity, field widths and endian varieties. Retained syntax resolution
 checks field types and widths in order with earlier fields shadowing outer
 names. Bit-field selectors and `using` promotion remain uncovered until the
 field-selection seam represents both byte and bit offsets.
+Matrices retain their element, dimensions and row/column-major identity.
+Dimension expressions are checked in order and the fixed matrix is constructed
+only when both are positive and their product is at most 64. Supported element
+types are typed integers, floats and complex numbers. Layout is unpadded and
+uses the explicitly supplied target's SIMD alignment cap.
 Retained ordinary procedure signatures compare their selected convention and
 ordered parameter and result types, independent of names and without a fixed
 signature length. Resolution enters the signature scope incrementally so
@@ -191,7 +196,7 @@ type-expression node using the input's file scope and returns a `Type_ID`.
 It currently resolves already-bound type names through pointer, multi-pointer,
 slice, dynamic array, map, named-field struct with packing/raw-union/alignment tags,
 union nil policies,
-ordinary procedure signature, anonymous enum,
+ordinary procedure signature, supported matrix forms, anonymous enum,
 enum-element bit set, supported bit-field syntax, type-region and
 parenthesized wrappers. Fixed arrays use the retained expression checker for
 the count before resolving the element and reuse checker-owned exact values.

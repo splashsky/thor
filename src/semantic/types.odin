@@ -422,7 +422,8 @@ shape_equal :: proc "contextless" (data: ^Artifact_Data, a, b: Type_ID) -> bool 
 	case .Array:
 		return a_info.count == b_info.count && shape_equal(data, a_info.elem_a, b_info.elem_a)
 	case .Matrix:
-		return a_info.rows == b_info.rows && a_info.cols == b_info.cols && shape_equal(data, a_info.elem_a, b_info.elem_a)
+		return a_info.rows == b_info.rows && a_info.cols == b_info.cols &&
+		       a_info.matrix_row_major == b_info.matrix_row_major && shape_equal(data, a_info.elem_a, b_info.elem_a)
 	case .Map:
 		return shape_equal(data, a_info.elem_a, b_info.elem_a) && shape_equal(data, a_info.elem_b, b_info.elem_b)
 	case .Proc:
@@ -547,7 +548,8 @@ equal_infos :: proc "contextless" (data: ^Artifact_Data, a_id, b_id: Type_ID, a,
 	case .Array:
 		return a.count == b.count && operands_equal(data, a.elem_a, b.elem_a)
 	case .Matrix:
-		return a.rows == b.rows && a.cols == b.cols && operands_equal(data, a.elem_a, b.elem_a)
+		return a.rows == b.rows && a.cols == b.cols &&
+		       a.matrix_row_major == b.matrix_row_major && operands_equal(data, a.elem_a, b.elem_a)
 	case .Map:
 		return operands_equal(data, a.elem_a, b.elem_a) && operands_equal(data, a.elem_b, b.elem_b)
 	case .Struct:
@@ -682,6 +684,7 @@ validate_types :: proc "contextless" (data: ^Artifact_Data) -> Error {
 				return .Dangling_Reference
 			}
 		case .Matrix:
+			if info.retained_matrix {return .Invalid_Kind}
 			if info.elem_a == 0 || u64(info.elem_a) >= id || u64(info.elem_a) > u64(len(data.types)) {
 				return .Dangling_Reference
 			}

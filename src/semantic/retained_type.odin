@@ -20,6 +20,8 @@ Retained_Type_Frame :: struct {
 	raw_union: bool,
 	alignment: u64,
 	count: u64,
+	columns: u64,
+	row_major: bool,
 }
 
 @(private="package", require_results)
@@ -59,6 +61,22 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 			case .Slice_Type: result, error = artifact_slice(data.artifact, result)
 			case .Dynamic_Array_Type: result, error = retained_dynamic_array(data.artifact, result)
 			case .Array_Type: result, error = artifact_array(data.artifact, result, frame.count)
+			case .Matrix_Type:
+				result, error = retained_matrix_type(data.artifact, result, frame.count, frame.columns, false)
+				if error == .Invalid_Kind || error == .Invalid_Value || error == .Invalid_Type {
+					uncovered := input
+					uncovered.node = frame.node
+					return 0, retained_uncovered_node(uncovered, report)
+				}
+			case .Type_Directive:
+				info, info_error := type_info(data.artifact, result)
+				if info_error != .None {return 0, info_error}
+				if info.kind != .Matrix || !info.retained_matrix {
+					uncovered := input
+					uncovered.node = frame.node
+					return 0, retained_uncovered_node(uncovered, report)
+				}
+				result, error = retained_matrix_type(data.artifact, info.elem_a, info.rows, info.cols, frame.row_major)
 			case .Enum_Type:
 				enum_input := input
 				enum_input.node = frame.node
@@ -211,6 +229,52 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 			if len(frames) == max(int) {return 0, .Too_Large}
 			if reserve(&frames, len(frames) + 1) != nil {return 0, .Allocation_Failed}
 			append(&frames, Retained_Type_Frame{kind = node.kind})
+			current = element
+		case .Type_Directive:
+			hash, hash_error := syntax.first_child(input.tree, current)
+			if hash_error != .None || hash == 0 {return 0, .Invalid_Value}
+			hash_node, hash_node_error := syntax.node(input.tree, hash)
+			name, name_error := syntax.next_sibling(input.tree, hash)
+			if hash_node_error != .None || hash_node.kind != .Operator || name_error != .None || name == 0 {
+				return 0, .Invalid_Value
+			}
+			name_node, name_node_error := syntax.node(input.tree, name)
+			value, value_error := syntax.next_sibling(input.tree, name)
+			if name_node_error != .None || name_node.kind != .Name || value_error != .None || value == 0 ||
+			   name_node.span.end < name_node.span.start || name_node.span.end > u64(len(view.text)) {
+				return 0, .Invalid_Value
+			}
+			next, next_error := syntax.next_sibling(input.tree, value)
+			if next_error != .None || next != 0 {return 0, .Invalid_Value}
+			spelling := view.text[int(name_node.span.start):int(name_node.span.end)]
+			if spelling != "row_major" && spelling != "column_major" {
+				uncovered := input
+				uncovered.node = current
+				return 0, retained_uncovered_node(uncovered, report)
+			}
+			if len(frames) == max(int) {return 0, .Too_Large}
+			if reserve(&frames, len(frames) + 1) != nil {return 0, .Allocation_Failed}
+			append(&frames, Retained_Type_Frame{kind = .Type_Directive, node = current, row_major = spelling == "row_major"})
+			current = value
+		case .Matrix_Type:
+			operator, operator_error := syntax.first_child(input.tree, current)
+			if operator_error != .None || operator == 0 {return 0, .Invalid_Value}
+			operator_node, operator_node_error := syntax.node(input.tree, operator)
+			parameters, parameters_error := syntax.next_sibling(input.tree, operator)
+			if operator_node_error != .None || operator_node.kind != .Operator || parameters_error != .None || parameters == 0 {
+				return 0, .Invalid_Value
+			}
+			parameters_node, parameters_node_error := syntax.node(input.tree, parameters)
+			element, element_error := syntax.next_sibling(input.tree, parameters)
+			if parameters_node_error != .None || parameters_node.kind != .Type_Parameters ||
+			   element_error != .None || element == 0 {return 0, .Invalid_Value}
+			next, next_error := syntax.next_sibling(input.tree, element)
+			if next_error != .None || next != 0 {return 0, .Invalid_Value}
+			rows, columns, dimension_error := retained_matrix_dimensions(input, parameters, report)
+			if dimension_error != .None {return 0, dimension_error}
+			if len(frames) == max(int) {return 0, .Too_Large}
+			if reserve(&frames, len(frames) + 1) != nil {return 0, .Allocation_Failed}
+			append(&frames, Retained_Type_Frame{kind = .Matrix_Type, node = current, count = rows, columns = columns})
 			current = element
 		case .Array_Type:
 			parameters, parameters_error := syntax.first_child(input.tree, current)

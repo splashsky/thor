@@ -1659,6 +1659,11 @@ extent_rec :: proc "contextless" (data: ^Artifact_Data, id: Type_ID, description
 		if elem_error != .None {
 			return 0, 0, elem_error
 		}
+		if info.retained_matrix {
+			limit := u64(description.layout.max_simd_align)
+			if limit == 0 {return 0, 0, .Invalid_Kind}
+			elem_align = min(elem_align, limit)
+		}
 		if info.rows != 0 && elem_size > max(u64) / info.rows {
 			return 0, 0, .Overflow
 		}

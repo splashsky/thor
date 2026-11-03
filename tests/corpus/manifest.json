@@ -1,6 +1,41 @@
 {
   "cases": [
     {
+      "id": "m3_retained_matrix",
+      "category": "type_acceptance",
+      "path": "cases/m3_retained_matrix",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3_retained_matrix_zero",
+      "category": "type_rejection",
+      "path": "cases/m3_retained_matrix_zero",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Invalid matrix row count, expected 1+ rows"
+    },
+    {
+      "id": "m3_retained_matrix_limit",
+      "category": "type_rejection",
+      "path": "cases/m3_retained_matrix_limit",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Matrix types are limited to a maximum of 64 elements"
+    },
+    {
+      "id": "m3_retained_matrix_element",
+      "category": "type_rejection",
+      "path": "cases/m3_retained_matrix_element",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Matrix elements types are limited to integers, floats, and complex"
+    },
+    {
       "id": "m3_retained_bit_field",
       "category": "type_acceptance",
       "path": "cases/m3_retained_bit_field",

@@ -608,6 +608,24 @@ Legacy publication rejects retained dynamic arrays. Composite layout uses
 the supplied target's integer and pointer sizes for slices, dynamic arrays,
 and maps; scalar and procedure extents use the target's basic layout table.
 
+`retained_matrix_type` constructs a matrix with typed integer, float, or
+complex elements, including named types over those basics. Row and column
+counts must both be positive and their product at most 64. Identity includes
+element identity, both dimensions, and row-major versus column-major order;
+the default is column-major. Size is the product of the dimensions and element
+size, with no row or column padding. Alignment is the element alignment
+clamped to the supplied target's maximum SIMD alignment. The constructor
+borrows its artifact and element handle, allocates from the artifact allocator,
+and appends no type on failure. Extent queries borrow the target description;
+no layout is inferred from the host. Calls are deterministic and cancellation
+is between calls. Legacy publication rejects retained matrices.
+
+The retained type resolver evaluates both dimension expressions in order
+before resolving the element and handles `#row_major` and `#column_major`
+directives, including nested directives where the outermost determines order.
+Invalid dimensions, unsupported element types, and polymorphic dimensions or
+elements are reported as uncovered instead of successful checking.
+
 For fixed arrays the retained resolver checks the count expression before the
 element type and constructs an array only for a covered constant count. It
 uses the checker-owned exact value and the artifact's operand type; unsupported
@@ -860,11 +878,11 @@ aliases stay transparent; procedure signatures instead compare
 structurally over parameter/result shapes plus the normalized calling
 convention, so separately declared identical signatures are mutually
 assignable and comparable. Named procedure types render nominally
-with structural fallback. Matrix `matrix[R, C]T` types mint beside
-arrays with element, row-count, and column-count equality, always
-structural rendering (`matrix[2, 2]f32`, never nominal), row-major
-extents of rows times columns times the element extent, and
-element substitution that preserves both dimensions. Multi-pointer `[^]T` types
+with structural fallback. Legacy matrix `matrix[R, C]T` types mint beside
+arrays with element and dimension equality, structural rendering
+(`matrix[2, 2]f32`, never nominal), unpadded extents of rows times columns
+times the element extent, and element substitution that preserves both
+dimensions. Multi-pointer `[^]T` types
 mint beside pointers with element equality, pointer-sized extents,
 slice-like indexing, pointer-like nilability, and `[^]element`
 member rendering; dereferencing one is a driver-level error while
