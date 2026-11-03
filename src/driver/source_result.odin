@@ -3,6 +3,7 @@ package driver
 import "core:mem"
 
 import "../diagnostic"
+import "../platform"
 import "../source"
 
 Source_Owner :: distinct rawptr
@@ -16,6 +17,33 @@ Source_Result :: struct {
 	complete: bool,
 	tool_failure: string,
 	owner: Source_Owner,
+}
+
+Source_Read_Error :: enum {
+	None,
+	Out_Of_Memory,
+	Cannot_Read,
+}
+
+@(require_results)
+compose_source_file :: proc(fs: platform.File_System, path: string, allocator: mem.Allocator, config: Build_Config, package_suffix := "") -> (Source_Result, Source_Read_Error) {
+	if fs.read_file == nil {return {}, .Cannot_Read}
+	buffer: []u8
+	defer if buffer != nil {delete(buffer, allocator)}
+	capacity := 65536
+	for {
+		buffer = make([]u8, capacity, allocator)
+		if buffer == nil {return {}, .Out_Of_Memory}
+		size, error := fs.read_file(path, buffer)
+		if error == .None {
+			if size < 0 || size > len(buffer) {return {}, .Cannot_Read}
+			return compose_source(path, string(buffer[:size]), allocator, config, package_suffix), .None
+		}
+		if error != .Too_Large || capacity > max(int) / 2 {return {}, .Cannot_Read}
+		delete(buffer, allocator)
+		buffer = nil
+		capacity *= 2
+	}
 }
 
 @(require_results)

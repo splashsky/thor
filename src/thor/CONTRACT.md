@@ -1,7 +1,7 @@
 # thor command contract
 
 The `thor` component is the executable command surface. It owns
-argument parsing, file input, finding rendering, and process exit
+argument parsing, finding rendering, and process exit
 codes. It performs no language analysis of its own: checking
 runs through the driver composition entry points, and rendering
 reuses `diagnostic` message data.
@@ -14,8 +14,8 @@ reuses `diagnostic` message data.
   before parsing, and are released before process exit.
 - Inject the `platform` filesystem and environment into the driver package
   composition entry, together with the configured suffix, library root,
-  host-default target and collection flags. File input is read through the
-  filesystem and passed to the driver's source composition entry. The command
+  host-default target and collection flags. File input is acquired by the
+  driver's source composition entry through the injected filesystem. The command
   retains each owned result only through rendering and then destroys it.
   The `version` command touches neither capability.
 - Resolve the tool host's operating-system and architecture

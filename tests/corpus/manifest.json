@@ -1,6 +1,14 @@
 {
   "cases": [
     {
+      "id": "m2_file_input",
+      "category": "package_loading",
+      "path": "cases/m2_file_input",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": []
+    },
+    {
       "id": "m2_for_missing_binding",
       "category": "statement_rejection",
       "path": "cases/m2_for_missing_binding",

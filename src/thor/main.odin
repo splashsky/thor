@@ -83,30 +83,14 @@ run :: proc(args: []string) -> int {
 		os.write_string(os.stderr, validation.tool_message if validation.tool_message != "" else "thor: check pipeline failed\n")
 		return EXIT_FAILURE
 	}
-	buffer: []u8
-	defer if buffer != nil {delete(buffer, context.allocator)}
-	capacity := 65536
-	size := 0
-	for {
-		buffer = make([]u8, capacity, context.allocator)
-		if buffer == nil {
-			os.write_string(os.stderr, "thor: out of memory reading input\n")
-			return EXIT_FAILURE
-		}
-		read_error: platform.File_Error
-		size, read_error = system.read_file(parsed.path, buffer)
-		if read_error == .None {break}
-		if read_error != .Too_Large || capacity > max(int) / 2 {
-			os.write_string(os.stderr, "thor: cannot read input\n")
-			return EXIT_FAILURE
-		}
-		delete(buffer, context.allocator)
-		buffer = nil
-		capacity *= 2
-	}
 	host_os, host_arch := host_build_words()
-	bundle := driver.compose_source(parsed.path, string(buffer[:size]), context.allocator, driver.Build_Config{host_os, host_arch})
+	bundle, read_error := driver.compose_source_file(system, parsed.path, context.allocator, driver.Build_Config{host_os, host_arch})
 	defer driver.destroy_source_result(&bundle)
+	if read_error != .None {
+		message := "thor: out of memory reading input\n" if read_error == .Out_Of_Memory else "thor: cannot read input\n"
+		os.write_string(os.stderr, message)
+		return EXIT_FAILURE
+	}
 	if bundle.tool_failure != "" {
 		os.write_string(os.stderr, "thor: check pipeline failed\n")
 		return EXIT_FAILURE

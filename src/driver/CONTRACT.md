@@ -70,6 +70,16 @@ imposing a fixed finding limit. Cancellation is between calls, and results are d
 for identical inputs. File parse findings use the same ownership and ordering
 policy as package composition.
 
+`compose_source_file` reads a named source through the injected `File_System`
+and then calls `compose_source`. It grows a caller-allocator byte buffer on
+`Too_Large` and releases it after the result has copied the source. It borrows
+the capability and path only for the call. A missing read callback, invalid
+returned byte count, platform failure, or representable-size exhaustion returns
+`Cannot_Read`; buffer allocation failure returns `Out_Of_Memory`. Both return
+an empty result. Composition failures remain in the returned `Source_Result`,
+which the caller destroys normally. Cancellation is between calls; identical
+filesystem responses and inputs produce identical results.
+
 Expression composition retains lexer/normalizer findings, whole-file syntax
 findings, and literal value findings as separate obligations.
 An expression leaf's normalized token refers to its authentic raw token through
