@@ -244,11 +244,12 @@ descent_statement :: proc(state: ^Descent, file_scope, in_procedure: bool) -> in
 			return descent_node(state, .Invalid, start, state.position)
 		}
 		child := descent_statement(state, file_scope, in_procedure)
-		if child != 0 && state.nodes[child - 1].kind == .Return_Statement {
+		target, _, _ := descent_policy_target(state, child, "")
+		if target != 0 && state.nodes[target - 1].kind == .Return_Statement {
 			descent_error(state, start, "Syntax Error: You cannot defer a return statement")
-		} else if child != 0 && state.nodes[child - 1].kind == .Defer_Statement {
+		} else if target != 0 && state.nodes[target - 1].kind == .Defer_Statement {
 			descent_error(state, start, "Syntax Error: You cannot defer a defer statement")
-		} else if child != 0 && state.nodes[child - 1].kind == .Empty_Statement {
+		} else if target != 0 && state.nodes[target - 1].kind == .Empty_Statement {
 			descent_error(state, start, "Syntax Error: Empty statement after defer (e.g. ';')")
 		}
 		children := [?]int{operator, child}

@@ -332,6 +332,7 @@ descent_parameters :: proc(state: ^Descent, result_list: bool, subject := "param
 		field_start := state.position
 		prefixes := descent_parameter_prefixes(state)
 		names, colon, name_count := 0, 0, 0
+		polymorphic_names := false
 		if named_fields || descent_parameter_names(state) {
 			named_fields = true
 			name_start := state.position
@@ -340,11 +341,15 @@ descent_parameters :: proc(state: ^Descent, result_list: bool, subject := "param
 				prefixed_start := state.position
 				name_prefix := descent_parameter_prefixes(state)
 				polymorphic := state.tokens[state.position].kind == .Dollar
+				if polymorphic {polymorphic_names = true}
 				current_style := 2 if polymorphic else 1
 				name := descent_parameter_name(state)
 				if result_list && polymorphic && name != 0 {
 					parts := [?]string{"Syntax Error: Expected a non-polymorphic identifier"}
 					span := state.tokens[state.nodes[name - 1].start].span
+					if state.nodes[name - 1].end > state.nodes[name - 1].start {
+						span.end = state.tokens[state.nodes[name - 1].end - 1].span.end
+					}
 					descent_message(state, span, parts[:])
 				}
 				if name_style != 0 && name_style != current_style && name != 0 {
@@ -382,6 +387,14 @@ descent_parameters :: proc(state: ^Descent, result_list: bool, subject := "param
 		if had_open && names == 0 && prefixes == 0 && state.tokens[state.position].kind == .Open_Brace {break}
 		if state.tokens[state.position].kind != .Assign {
 			type_node = descent_parameter_type(state)
+		}
+		if !result_list && !record && names != 0 && !polymorphic_names && type_node != 0 &&
+		   state.nodes[type_node - 1].kind == .Typeid_Specialization {
+			node := state.nodes[type_node - 1]
+			span := state.tokens[node.start].span
+			if node.end > node.start {span.end = state.tokens[node.end - 1].span.end}
+			parts := [?]string{"Syntax Error: Specialization of typeid is not allowed without polymorphic names"}
+			descent_message(state, span, parts[:])
 		}
 		if state.tokens[state.position].kind == .Assign {
 			equals = descent_node(state, .Operator, state.position, state.position + 1)

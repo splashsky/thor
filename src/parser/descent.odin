@@ -149,6 +149,7 @@ descent_next_statement :: proc(state: ^Descent) {
 
 @(private="package")
 descent_separator :: proc(state: ^Descent) {
+	if state.halted || state.capacity_exceeded {return}
 	token := state.tokens[state.position]
 	if token.kind == .Semicolon {
 		descent_advance(state)
@@ -324,6 +325,7 @@ descent_subscript :: proc(state: ^Descent, base: int) -> int {
 @(private="package", require_results)
 descent_postfix :: proc(state: ^Descent, initial: int, lhs := false) -> int {
 	left := initial
+	is_lhs := lhs
 	for left != 0 && !state.halted && !state.capacity_exceeded {
 		start := state.nodes[left - 1].start
 		kind := state.tokens[state.position].kind
@@ -333,7 +335,7 @@ descent_postfix :: proc(state: ^Descent, initial: int, lhs := false) -> int {
 		case .Open_Bracket:
 			left = descent_subscript(state, left)
 		case .Open_Brace:
-			if lhs || state.expression_level < 0 || !descent_literal_type(state, left) {return left}
+			if is_lhs || state.expression_level < 0 || !descent_literal_type(state, left) {return left}
 			left = descent_composite(state, left)
 		case .Dot, .Arrow:
 			operator := descent_node(state, .Operator, state.position, state.position + 1)
@@ -379,6 +381,7 @@ descent_postfix :: proc(state: ^Descent, initial: int, lhs := false) -> int {
 		case:
 			return left
 		}
+		is_lhs = false
 	}
 	return left
 }

@@ -140,7 +140,7 @@ descent_aggregate_fields :: proc(state: ^Descent, aggregate: syntax.Kind) -> int
 				value = descent_expression(state, 1)
 				descent_error(state, state.position, "Syntax Error: Default parameters are only allowed for procedures")
 			}
-			if is_import_string(state.tokens[state.position].kind) {
+			if names != 0 && is_import_string(state.tokens[state.position].kind) {
 				tag = descent_node(state, .Literal_Expression, state.position, state.position + 1)
 				descent_advance(state)
 			}

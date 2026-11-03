@@ -973,3 +973,28 @@ descent_checks_field_list_modes_and_type_separators :: proc(t: ^testing.T) {
 		source.destroy_snapshot(&fixture.snapshot)
 	}
 }
+
+@(test)
+descent_recovers_postfix_and_nested_defer :: proc(t: ^testing.T) {
+	Example :: struct {text, message: string}
+	for example in ([?]Example{
+		{"package p\nf :: proc() { defer #bounds_check return }\n", "Syntax Error: You cannot defer a return statement"},
+		{"package p\nf :: proc(T: typeid/int) {}\n", "Syntax Error: Specialization of typeid is not allowed without polymorphic names"},
+		{"package p\nf :: proc() { g() {} }\n", ""},
+	}) {
+		fixture: Outline_Fixture
+		if make_outline(t, example.text, &fixture) {
+			messages: [8]diagnostic.Message
+			message_text: [2048]u8
+			nodes: [128]Descent_Node
+			state := Descent{snapshot = fixture.snapshot, tokens = fixture.tokens[:fixture.input.token_count], messages = messages[:], text = message_text[:], nodes = nodes[:]}
+			_ = descent_file(&state)
+			found := state.message_count == 0 && example.message == ""
+			for message in messages[:state.message_count] {
+				if message.message == example.message {found = true}
+			}
+			testing.expectf(t, found, "missing %q for %q", example.message, example.text)
+		}
+		source.destroy_snapshot(&fixture.snapshot)
+	}
+}
