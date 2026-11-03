@@ -1,0 +1,24 @@
+package semantic
+
+@(private="package")
+Retained_Builtin_Handler :: #type proc(input: Retained_Check_Input, id: Builtin_ID, report: ^Uncovered_Report) -> (Retained_Operand, Error)
+
+@(private="package")
+Retained_Builtin_Entry :: struct {
+	id: Builtin_ID,
+	handler: Retained_Builtin_Handler,
+}
+
+@(private="package")
+RETAINED_BUILTINS :: [?]Retained_Builtin_Entry{{}}
+
+@(require_results)
+check_retained_builtin :: proc(input: Retained_Check_Input, id: Builtin_ID, report: ^Uncovered_Report) -> (Retained_Operand, Error) {
+	_, error := retained_check_node(input, report)
+	if error != .None {return {}, error}
+	if id == 0 {return {}, .Invalid_Value}
+	for entry in RETAINED_BUILTINS {
+		if entry.id == id {return entry.handler(input, id, report)}
+	}
+	return {}, retained_uncovered_builtin(input, id, report)
+}

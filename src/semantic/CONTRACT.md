@@ -184,6 +184,7 @@ slice. Node IDs are meaningful only with that file's tree. File tags, the
 package clause, and empty items have no bindings; other direct file items are
 counted as uncovered, with the first kind and node/span returned. This count
 describes collection only, not type, expression, body, or package checking.
+`uncovered_kinds` additionally counts those collection events by syntax kind.
 The caller supplies a clean whole-file tree constructed from the same snapshot,
 the owning package scope, and its child file scope. The artifact owns copied
 names; the call borrows the snapshot, tree, and output for the call and retains
@@ -232,6 +233,43 @@ target scope for a recorded import, `Unresolved` for another import entity, or
 an error for an invalid/non-import symbol. Both calls borrow inputs for the
 call, retain no external storage, are deterministic, and allow cancellation
 between calls.
+
+`Retained_Type_Kind` names the categories of the graph checker's `Type_ID`
+handles, including the composite and basic categories. It is a vocabulary,
+not a constructor, layout, identity comparison, or a claim that the older
+`Type_Kind` represents every category. `Retained_Operand` carries an
+`Addressing_Mode`, artifact-scoped type and symbol IDs, a checker-scoped exact
+ID, a stable builtin ID, and a node reference. Zero IDs denote absent information.
+Its node ID is scoped to the originating tree and its span has that tree's
+source file identity. The caller retains the artifact, checker, tree, and
+source as needed to interpret the handles; the value owns no storage.
+
+`Retained_Check_Input` supplies the checker, scope, tree and node, its matching
+snapshot, an explicit target description, literal readers, and scratch
+allocator. The caller supplies the target selected for this compilation and
+validates it before layout-dependent use. `check_retained_expression` and
+`check_retained_statement` dispatch by node kind. `check_retained_builtin`
+dispatches by a nonzero `Builtin_ID` assigned consistently to a resolved
+builtin entity; the ID's meaning is stable across checker sessions, and spelling
+alone does not establish such an ID.
+Unhandled dispatch returns `Uncovered_Construct`, not a source diagnostic or
+successful checking. `retained_is_expression` and `retained_is_statement`
+classify the kinds dispatched by their respective entries.
+
+`Uncovered_Report` belongs to the caller. For each uncovered syntax dispatch,
+it records a count and the first span by kind, plus a total. For each uncovered
+builtin dispatch it records the ID, count and first span in caller-provided
+`builtins` storage, in first-observed order, plus a total. A new ID without
+capacity returns `Exhausted` without recording it; count overflow returns
+`Too_Large`. An uncovered event returns `Uncovered_Construct` after recording.
+All handles, callbacks, buffers and report storage are borrowed for a call;
+no tree or source pointer is retained. The report's spans and IDs remain
+values after the call, but interpreting IDs requires their owners. A caller
+must stop compilation on an uncovered event; a development probe may continue
+solely to count events. The calls are deterministic for the same inputs and
+report state and allow cancellation between calls. Handler implementations
+may allocate through the supplied checker and scratch allocators and report
+failures as `Error`; an uncovered event is a tool failure, not a language error.
 
 Types build structural identity over fresh IDs with no interning.
 `type_identity` resolves transparent aliases to canonical IDs while

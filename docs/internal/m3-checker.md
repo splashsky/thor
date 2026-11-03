@@ -118,3 +118,10 @@ run the selected `driver.graph_declaration_coverage` test with
 collection diagnostics, resolved import bindings, literal initializers evaluated with the exact
 engine, and the first uncovered item per file, and fails loudly: it is not a
 complete checker and cannot authorize compilation.
+
+The probe also reports collection events by kind and a separate dispatch
+inventory over every expression and statement node in the selected files,
+including inactive branches. The inventory is not a semantic traversal or
+proof that a construct must be checked. Builtin counts include only calls
+actually dispatched with a resolved builtin ID; an unresolved callee is not
+classified by spelling. Counts of zero therefore do not imply builtin coverage.

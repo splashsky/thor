@@ -16,6 +16,7 @@ Collection_Result :: struct {
 	uncovered: int,
 	first: syntax.Node_Ref,
 	first_kind: syntax.Kind,
+	uncovered_kinds: [int(syntax.Kind.Invalid) + 1]u64,
 }
 
 Text_Literal_Reader :: struct {
@@ -201,6 +202,7 @@ collect_file_declarations :: proc(artifact: Artifact, package_scope, file_scope:
 				result.first_kind = node.kind
 			}
 			result.uncovered += 1
+			result.uncovered_kinds[int(node.kind)] += 1
 		}
 		item, item_error = syntax.next_sibling(tree, item)
 		if item_error != .None {return result, .Invalid_Value}

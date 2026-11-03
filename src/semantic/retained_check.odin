@@ -1,0 +1,85 @@
+package semantic
+
+import "../source"
+import "../syntax"
+import "../target"
+import "core:mem"
+
+Retained_Check_Input :: struct {
+	checker: Retained_Checker,
+	tree: syntax.Tree,
+	scope: Scope_ID,
+	node: syntax.Node_ID,
+	snapshot: source.Snapshot,
+	description: target.Description,
+	number_reader: Number_Literal_Reader,
+	text_reader: Text_Literal_Reader,
+	scratch: mem.Allocator,
+}
+
+Builtin_Uncovered :: struct {
+	id: Builtin_ID,
+	count: u64,
+	first: source.Span,
+}
+
+Uncovered_Report :: struct {
+	node_counts: [int(syntax.Kind.Invalid) + 1]u64,
+	node_first: [int(syntax.Kind.Invalid) + 1]source.Span,
+	node_total: u64,
+	builtins: []Builtin_Uncovered,
+	builtin_count: int,
+	builtin_total: u64,
+}
+
+@(private="package", require_results)
+retained_check_node :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> (syntax.Node, Error) {
+	if input.checker == nil || report == nil {return {}, .Invalid_Value}
+	data := (^Retained_Checker_Data)(input.checker)
+	artifact, artifact_error := artifact_data(data.artifact)
+	if artifact_error != .None {return {}, artifact_error}
+	if input.scope == 0 || u64(input.scope) > u64(len(artifact.scopes)) {return {}, .Invalid_Scope}
+	if input.scratch.procedure == nil {return {}, .Invalid_Allocator}
+	view, source_error := source.view(input.snapshot)
+	root, root_error := syntax.node(input.tree, 1)
+	if source_error != .None || root_error != .None || root.kind != .File ||
+	   root.span.file != view.file || root.span.start != 0 || root.span.end != u64(len(view.text)) {
+		return {}, .Invalid_Value
+	}
+	node, node_error := syntax.node(input.tree, input.node)
+	if node_error != .None {return {}, .Invalid_Value}
+	return node, .None
+}
+
+@(private="package", require_results)
+retained_uncovered_node :: proc(input: Retained_Check_Input, report: ^Uncovered_Report) -> Error {
+	node, error := retained_check_node(input, report)
+	if error != .None {return error}
+	index := int(node.kind)
+	if index < 0 || index >= len(report.node_counts) {return .Invalid_Value}
+	if report.node_total == max(u64) || report.node_counts[index] == max(u64) {return .Too_Large}
+	if report.node_counts[index] == 0 {report.node_first[index] = node.span}
+	report.node_counts[index] += 1
+	report.node_total += 1
+	return .Uncovered_Construct
+}
+
+@(private="package", require_results)
+retained_uncovered_builtin :: proc(input: Retained_Check_Input, id: Builtin_ID, report: ^Uncovered_Report) -> Error {
+	node, error := retained_check_node(input, report)
+	if error != .None {return error}
+	if id == 0 || report.builtin_count < 0 || report.builtin_count > len(report.builtins) {return .Invalid_Value}
+	if report.builtin_total == max(u64) {return .Too_Large}
+	for &entry in report.builtins[:report.builtin_count] {
+		if entry.id != id {continue}
+		if entry.count == max(u64) {return .Too_Large}
+		entry.count += 1
+		report.builtin_total += 1
+		return .Uncovered_Construct
+	}
+	if report.builtin_count == len(report.builtins) {return .Exhausted}
+	report.builtins[report.builtin_count] = {id, 1, node.span}
+	report.builtin_count += 1
+	report.builtin_total += 1
+	return .Uncovered_Construct
+}

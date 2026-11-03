@@ -202,4 +202,5 @@ Error :: enum {
 	Truncates,
 	Too_Small,
 	Negative_Count,
+	Uncovered_Construct,
 }

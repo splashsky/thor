@@ -33,6 +33,9 @@ graph_declaration_coverage :: proc(t: ^testing.T) {
 		input := string(input_storage[:input_size])
 		suffix := string(suffix_storage[:suffix_size])
 		config := Build_Config{string(os_storage[:os_size]), string(arch_storage[:arch_size])}
+		description, description_ok := check_description_for_config(config)
+		if !testing.expect(t, description_ok) {return}
+		_ = description
 		graph := graph_create(fs, context.allocator)
 		defer graph_free(&graph)
 		budget := diagnostic.Budget{limit = 36}
@@ -67,6 +70,19 @@ graph_declaration_coverage :: proc(t: ^testing.T) {
 			if !testing.expect_value(t, scope_error, semantic.Error.None) {return}
 		}
 		first_counts: [int(syntax.Kind.Invalid) + 1]int
+		collection_counts: [int(syntax.Kind.Invalid) + 1]u64
+		node_capacity := 0
+		for file in graph.files[:graph.file_count] {
+			if file.unit.excluded || file.unit.front_parsed == nil {continue}
+			length := len((^Parsed_Unit_Data)(file.unit.front_parsed).file_nodes)
+			if length > max(int) - node_capacity {testing.expect(t, false); return}
+			node_capacity += length
+		}
+		builtin_entries := make([]semantic.Builtin_Uncovered, node_capacity, context.allocator)
+		defer delete(builtin_entries)
+		if !testing.expect_value(t, len(builtin_entries), node_capacity) {return}
+		dispatch_report := semantic.Uncovered_Report{builtins = builtin_entries}
+		_ = &dispatch_report
 		first_path := ""
 		first_span: source.Span
 		first_position: source.Position
@@ -112,6 +128,37 @@ graph_declaration_coverage :: proc(t: ^testing.T) {
 			}
 			names += result.count
 			uncovered += result.uncovered
+			for kind_count, i in result.uncovered_kinds {
+				if kind_count > max(u64) - collection_counts[i] {
+					delete(collected)
+					syntax.destroy_tree(&tree)
+					testing.expect(t, false)
+					return
+				}
+				collection_counts[i] += kind_count
+			}
+			when #config(THOR_M3_COVERAGE, false) {
+				for node, i in nodes {
+					input := semantic.Retained_Check_Input{
+						checker = checker, tree = tree, scope = file_scope, node = syntax.Node_ID(i + 1),
+						snapshot = unit.snapshot, description = description,
+						number_reader = {user_data = unit, decode = graph_decode_number_literal},
+						text_reader = reader, scratch = context.allocator,
+					}
+					dispatch_error := semantic.Error.None
+					if semantic.retained_is_expression(node.kind) {
+						_, dispatch_error = semantic.check_retained_expression(input, &dispatch_report)
+					} else if semantic.retained_is_statement(node.kind) {
+						dispatch_error = semantic.check_retained_statement(input, &dispatch_report)
+					}
+					if dispatch_error != .None && dispatch_error != .Uncovered_Construct {
+						delete(collected)
+						syntax.destroy_tree(&tree)
+						testing.expect_value(t, dispatch_error, semantic.Error.None)
+						return
+					}
+				}
+			}
 			view, view_error := source.view(unit.snapshot)
 			if !testing.expect_value(t, view_error, source.Error.None) ||
 			   !testing.expect(t, grow_buffer(&digits, max(1, len(view.text)), context.allocator)) ||
@@ -153,6 +200,7 @@ graph_declaration_coverage :: proc(t: ^testing.T) {
 				if declaration.declaration == previous {continue}
 				previous = declaration.declaration
 				uncovered += 1
+				collection_counts[int(syntax.Kind.Value_Declaration)] += 1
 				node, node_error := syntax.node(tree, declaration.declaration)
 				if node_error != .None {
 					delete(collected)
@@ -239,6 +287,30 @@ graph_declaration_coverage :: proc(t: ^testing.T) {
 			testing.expect(t, first_path != "" && first_span.start > 0 && first_position.line > 0)
 		} else {
 			testing.expectf(t, false, "collection coverage: packages=%d files=%d names=%d imports=%d exact_literals=%d diagnostics=%d uncovered=%d first=%v %s:%d:%d offset=%d", graph.package_count, selected, names, imports, constants, count, uncovered, first_kind, first_path, first_position.line, first_position.column, first_span.start)
+			for kind_count, i in collection_counts {
+				if kind_count != 0 {testing.expectf(t, false, "collection uncovered kind: %v %d", syntax.Kind(i), kind_count)}
+			}
+			testing.expectf(t, false, "dispatch inventory: uncovered_nodes=%d builtin_calls=%d builtin_ids=%d", dispatch_report.node_total, dispatch_report.builtin_total, dispatch_report.builtin_count)
+			for kind_count, i in dispatch_report.node_counts {
+				if kind_count == 0 {continue}
+				span := dispatch_report.node_first[i]
+				index := int(span.file) - 1
+				if !testing.expect(t, index >= 0 && index < graph.file_count) {return}
+				snapshot := graph.files[index].unit.snapshot
+				view, view_error := source.view(snapshot)
+				position, position_error := source.locate(snapshot, span.start)
+				if !testing.expect(t, view_error == .None && position_error == .None) {return}
+				testing.expectf(t, false, "dispatch uncovered kind: %v %d first=%s:%d:%d", syntax.Kind(i), kind_count, view.name, position.line, position.column)
+			}
+			for item in dispatch_report.builtins[:dispatch_report.builtin_count] {
+				index := int(item.first.file) - 1
+				if !testing.expect(t, index >= 0 && index < graph.file_count) {return}
+				snapshot := graph.files[index].unit.snapshot
+				view, view_error := source.view(snapshot)
+				position, position_error := source.locate(snapshot, item.first.start)
+				if !testing.expect(t, view_error == .None && position_error == .None) {return}
+				testing.expectf(t, false, "builtin uncovered id: %d %d first=%s:%d:%d", item.id, item.count, view.name, position.line, position.column)
+			}
 			for _ in 0..<len(first_counts) {
 				best, frequency := 0, 0
 				for candidate, i in first_counts {
