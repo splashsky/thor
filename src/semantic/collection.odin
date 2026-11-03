@@ -17,8 +17,13 @@ Collection_Result :: struct {
 	first_kind: syntax.Kind,
 }
 
+Text_Literal_Reader :: struct {
+	user_data: rawptr,
+	decode: proc(user_data: rawptr, token: syntax.Token, output: []u8) -> (text: string, is_string: bool, error: Error),
+}
+
 @(private="package", require_results)
-private_declaration :: proc(tree: syntax.Tree, item: syntax.Node_ID, text: string) -> (syntax.Node_ID, bool, Error) {
+private_declaration :: proc(tree: syntax.Tree, item: syntax.Node_ID, text: string, reader: Text_Literal_Reader, file_private: ^bool) -> (syntax.Node_ID, bool, Error) {
 	list, list_error := syntax.first_child(tree, item)
 	if list_error != .None || list == 0 {return 0, false, .Invalid_Value}
 	declaration, declaration_error := syntax.next_sibling(tree, list)
@@ -47,6 +52,7 @@ private_declaration :: proc(tree: syntax.Tree, item: syntax.Node_ID, text: strin
 	if next != 0 {return 0, false, .None}
 	value, value_error := syntax.node(tree, attribute)
 	if value_error != .None {return 0, false, .Invalid_Value}
+	argument := syntax.Node_ID(0)
 	if value.kind == .Attribute_Argument_List {
 		entry, entry_error := syntax.first_child(tree, attribute)
 		if entry_error != .None {return 0, false, .Invalid_Value}
@@ -60,7 +66,13 @@ private_declaration :: proc(tree: syntax.Tree, item: syntax.Node_ID, text: strin
 		if name_error != .None || name == 0 {return 0, false, .Invalid_Value}
 		next, next_error = syntax.next_sibling(tree, name)
 		if next_error != .None {return 0, false, .Invalid_Value}
-		if next != 0 {return 0, false, .None}
+		if next != 0 {
+			argument, next_error = syntax.next_sibling(tree, next)
+			if next_error != .None || argument == 0 {return 0, false, .Invalid_Value}
+			next, next_error = syntax.next_sibling(tree, argument)
+			if next_error != .None {return 0, false, .Invalid_Value}
+			if next != 0 {return 0, false, .None}
+		}
 		value, value_error = syntax.node(tree, name)
 		if value_error != .None {return 0, false, .Invalid_Value}
 	}
@@ -69,11 +81,35 @@ private_declaration :: proc(tree: syntax.Tree, item: syntax.Node_ID, text: strin
 		return 0, false, .Invalid_Value
 	}
 	if text[int(value.span.start):int(value.span.end)] != "private" {return 0, false, .None}
+	if argument != 0 {
+		if reader.decode == nil {return 0, false, .None}
+		region, region_error := syntax.node(tree, argument)
+		if region_error != .None {return 0, false, .Invalid_Value}
+		if region.kind != .Value_Region {return 0, false, .None}
+		expression, expression_error := syntax.first_child(tree, argument)
+		if expression_error != .None || expression == 0 {return 0, false, .Invalid_Value}
+		next, next_error = syntax.next_sibling(tree, expression)
+		if next_error != .None {return 0, false, .Invalid_Value}
+		expression_node, node_error := syntax.node(tree, expression)
+		if node_error != .None {return 0, false, .Invalid_Value}
+		if next != 0 || expression_node.kind != .Literal_Expression ||
+		   u64(expression_node.tokens.end) != u64(expression_node.tokens.start) + 1 {
+			return 0, false, .None
+		}
+		token, token_error := syntax.token(tree, expression_node.tokens.start)
+		if token_error != .None {return 0, false, .Invalid_Value}
+		buffer: [7]u8
+		decoded, is_string, decode_error := reader.decode(reader.user_data, token, buffer[:])
+		if decode_error == .Too_Small {return 0, false, .None}
+		if decode_error != .None {return 0, false, decode_error}
+		if !is_string || (decoded != "file" && decoded != "package") {return 0, false, .None}
+		file_private^ = decoded == "file"
+	}
 	return declaration, true, .None
 }
 
 @(require_results)
-collect_file_declarations :: proc(artifact: Artifact, package_scope, file_scope: Scope_ID, snapshot: source.Snapshot, tree: syntax.Tree, declarations: []Collected_Declaration) -> (result: Collection_Result, error: Error) {
+collect_file_declarations :: proc(artifact: Artifact, package_scope, file_scope: Scope_ID, snapshot: source.Snapshot, tree: syntax.Tree, declarations: []Collected_Declaration, reader := Text_Literal_Reader{}) -> (result: Collection_Result, error: Error) {
 	data, data_error := artifact_writable(artifact)
 	if data_error != .None {return {}, data_error}
 	if package_scope == 0 || u64(package_scope) > u64(len(data.scopes)) ||
@@ -96,9 +132,10 @@ collect_file_declarations :: proc(artifact: Artifact, package_scope, file_scope:
 		if node_error != .None {return result, .Invalid_Value}
 		declaration := item
 		private := false
+		file_private := false
 		if node.kind == .Attributed_Declaration {
 			matched: bool
-			declaration, matched, error = private_declaration(tree, item, view.text)
+			declaration, matched, error = private_declaration(tree, item, view.text, reader, &file_private)
 			if error != .None {return result, error}
 			if matched {
 				node, node_error = syntax.node(tree, declaration)
@@ -144,7 +181,8 @@ collect_file_declarations :: proc(artifact: Artifact, package_scope, file_scope:
 						return result, .Invalid_Value
 					}
 					name := view.text[int(part.span.start):int(part.span.end)]
-					symbol, symbol_error := artifact_symbol(artifact, name, package_scope, kind, 0, private, part.span)
+					scope := file_scope if file_private else package_scope
+					symbol, symbol_error := artifact_symbol(artifact, name, scope, kind, 0, private, part.span)
 					if symbol_error != .None {return result, symbol_error}
 					declarations[result.count] = {symbol, view.file, declaration, value_index}
 					result.count += 1

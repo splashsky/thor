@@ -165,9 +165,17 @@ rejects invalid or non-package scopes, and is deterministic. Cancellation is
 between calls.
 
 `collect_file_declarations` records direct file value names without attributes,
-or with a single bare `private` attribute, in the package scope without
-resolving their types or values. The latter are package-private and are not
-exported. Other attributes are uncovered. Initializer syntax
+or with a single `private` attribute, without resolving their types or values.
+A bare attribute or the string value `"package"` makes names package-private;
+the string value `"file"` places them in the file scope. Other attributes and
+non-literal or unrecognized values are uncovered. The optional
+`Text_Literal_Reader` decodes a normalized token using its authentic raw token;
+without it, valued attributes are uncovered. Its callback borrows the token,
+user data and caller-owned output only for the call, allocates and retains
+nothing, and returns decoded text in that buffer or `is_string=false`.
+`Too_Small` means the output cannot hold the full text; collection treats it
+as uncovered, while other callback errors fail the call. The reader is
+deterministic and cancellation is between calls. Initializer syntax
 sets provisional constant versus variable kind; resolution may subsequently
 assign a more specific kind. The result records each symbol, source file ID,
 declaration node ID, and zero-based name/value ordinal in the caller's output

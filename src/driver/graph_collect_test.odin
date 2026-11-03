@@ -27,7 +27,8 @@ graph_collection_records_file_declarations_and_redeclarations :: proc(t: ^testin
 		nodes := (^Parsed_Unit_Data)(bundle.front_parsed).file_nodes
 		tree, tree_error := syntax.create_tree(bundle.snapshot, bundle.front_input[:bundle.front_input_count], nodes, context.allocator)
 		if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
-		result, error := semantic.collect_file_declarations(artifact, pkg, files[i], bundle.snapshot, tree, collected[at:])
+		reader := semantic.Text_Literal_Reader{user_data = bundle, decode = graph_decode_text_literal}
+		result, error := semantic.collect_file_declarations(artifact, pkg, files[i], bundle.snapshot, tree, collected[at:], reader)
 		syntax.destroy_tree(&tree)
 		testing.expect_value(t, error, semantic.Error.None)
 		testing.expect_value(t, result.uncovered, 0)
@@ -106,6 +107,75 @@ graph_collection_records_package_private_names :: proc(t: ^testing.T) {
 	_, plain_exported, plain_error := semantic.lookup_package_member(artifact, pkg, "plain")
 	testing.expect_value(t, plain_error, semantic.Error.None)
 	testing.expect_value(t, plain_exported, true)
+}
+
+@(test)
+graph_collection_records_file_private_names :: proc(t: ^testing.T) {
+	first := check_text("a.odin", "package p\n@(private=\"fi\\x6ce\") secret :: 42\n@(private=\"package\") shared :: 1\n", context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 1, keep_parsed = true)
+	defer check_free(&first)
+	second := check_text("b.odin", "package p\nsecret :: 7\n", context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, file_id = 2, keep_parsed = true)
+	defer check_free(&second)
+	artifact, artifact_error := semantic.create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, semantic.Error.None) {return}
+	defer semantic.destroy_artifact(&artifact)
+	pkg, _ := semantic.artifact_scope(artifact, 0, .Package)
+	files: [2]semantic.Scope_ID
+	files[0], _ = semantic.artifact_scope(artifact, pkg, .File)
+	files[1], _ = semantic.artifact_scope(artifact, pkg, .File)
+	bundles := [?]^Check_Bundle{&first, &second}
+	collected: [3]semantic.Collected_Declaration
+	at := 0
+	for bundle, i in bundles {
+		if !testing.expect(t, bundle.front_parsed != nil) {return}
+		nodes := (^Parsed_Unit_Data)(bundle.front_parsed).file_nodes
+		tree, tree_error := syntax.create_tree(bundle.snapshot, bundle.front_input[:bundle.front_input_count], nodes, context.allocator)
+		if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+		reader := semantic.Text_Literal_Reader{user_data = bundle, decode = graph_decode_text_literal}
+		result, error := semantic.collect_file_declarations(artifact, pkg, files[i], bundle.snapshot, tree, collected[at:], reader)
+		syntax.destroy_tree(&tree)
+		testing.expect_value(t, error, semantic.Error.None)
+		testing.expect_value(t, result.uncovered, 0)
+		at += result.count
+	}
+	if !testing.expect_value(t, at, 3) {return}
+	local, local_error := semantic.lookup_name(artifact, files[0], "secret")
+	other, other_error := semantic.lookup_name(artifact, files[1], "secret")
+	testing.expect_value(t, local_error, semantic.Error.None)
+	testing.expect_value(t, other_error, semantic.Error.None)
+	testing.expect_value(t, local, collected[0].symbol)
+	testing.expect_value(t, other, collected[2].symbol)
+	shared, exported, shared_error := semantic.lookup_package_member(artifact, pkg, "shared")
+	testing.expect_value(t, shared_error, semantic.Error.None)
+	testing.expect_value(t, shared, collected[1].symbol)
+	testing.expect_value(t, exported, false)
+	messages: [2]diagnostic.Message
+	labels: [2]diagnostic.Label
+	text: [128]u8
+	count, check_error := semantic.validate_names(artifact, messages[:], labels[:], text[:])
+	testing.expect_value(t, check_error, semantic.Error.None)
+	testing.expect_value(t, count, 0)
+}
+
+@(test)
+graph_collection_leaves_unrecognized_private_values_uncovered :: proc(t: ^testing.T) {
+	bundle := check_text("input.odin", "package p\n@(private=\"longer-than-seven\") a :: 1\n@(private=1) b :: 2\n", context.allocator, Build_Config{"windows", "amd64"}, inspect_package = true, keep_parsed = true)
+	defer check_free(&bundle)
+	if !testing.expect(t, bundle.front_parsed != nil) {return}
+	nodes := (^Parsed_Unit_Data)(bundle.front_parsed).file_nodes
+	tree, tree_error := syntax.create_tree(bundle.snapshot, bundle.front_input[:bundle.front_input_count], nodes, context.allocator)
+	if !testing.expect_value(t, tree_error, syntax.Error.None) {return}
+	defer syntax.destroy_tree(&tree)
+	artifact, artifact_error := semantic.create_artifact(context.allocator)
+	if !testing.expect_value(t, artifact_error, semantic.Error.None) {return}
+	defer semantic.destroy_artifact(&artifact)
+	pkg, _ := semantic.artifact_scope(artifact, 0, .Package)
+	file, _ := semantic.artifact_scope(artifact, pkg, .File)
+	reader := semantic.Text_Literal_Reader{user_data = &bundle, decode = graph_decode_text_literal}
+	collected: [2]semantic.Collected_Declaration
+	result, error := semantic.collect_file_declarations(artifact, pkg, file, bundle.snapshot, tree, collected[:], reader)
+	testing.expect_value(t, error, semantic.Error.None)
+	testing.expect_value(t, result.count, 0)
+	testing.expect_value(t, result.uncovered, 2)
 }
 
 @(test)

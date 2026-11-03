@@ -92,7 +92,8 @@ graph_declaration_coverage :: proc(t: ^testing.T) {
 				testing.expect(t, false)
 				return
 			}
-			result, collect_error := semantic.collect_file_declarations(artifact, packages[file.package_index], file_scope, unit.snapshot, tree, collected)
+			reader := semantic.Text_Literal_Reader{user_data = unit, decode = graph_decode_text_literal}
+			result, collect_error := semantic.collect_file_declarations(artifact, packages[file.package_index], file_scope, unit.snapshot, tree, collected, reader)
 			if collect_error != .None {
 				delete(collected)
 				syntax.destroy_tree(&tree)
