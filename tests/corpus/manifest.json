@@ -1,6 +1,41 @@
 {
   "cases": [
     {
+      "id": "m3_retained_simd",
+      "category": "type_acceptance",
+      "path": "cases/m3_retained_simd",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
+      "id": "m3_retained_simd_count",
+      "category": "type_rejection",
+      "path": "cases/m3_retained_simd_count",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Invalid length for #simd, expected a power of two length"
+    },
+    {
+      "id": "m3_retained_simd_limit",
+      "category": "type_rejection",
+      "path": "cases/m3_retained_simd_limit",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "#simd support a maximum element count of 64"
+    },
+    {
+      "id": "m3_retained_simd_element",
+      "category": "type_rejection",
+      "path": "cases/m3_retained_simd_element",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Invalid element type for #simd"
+    },
+    {
       "id": "m3_retained_matrix",
       "category": "type_acceptance",
       "path": "cases/m3_retained_matrix",

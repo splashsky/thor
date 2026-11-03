@@ -111,6 +111,7 @@ Type_Kind :: enum {
 	Basic,
 	Dynamic_Array,
 	Bit_Field,
+	SIMD,
 }
 
 // Validated layout policy for one struct or union. Plain is default;

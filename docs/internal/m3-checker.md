@@ -118,6 +118,10 @@ Dimension expressions are checked in order and the fixed matrix is constructed
 only when both are positive and their product is at most 64. Supported element
 types are typed integers, floats and complex numbers. Layout is unpadded and
 uses the explicitly supplied target's SIMD alignment cap.
+SIMD vectors retain their typed element and power-of-two count separately
+from ordinary arrays; element and count determine identity. Their size is
+the product of those values, and alignment is the next power of two of that
+size capped by the explicitly supplied target's SIMD alignment.
 Retained ordinary procedure signatures compare their selected convention and
 ordered parameter and result types, independent of names and without a fixed
 signature length. Resolution enters the signature scope incrementally so

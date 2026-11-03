@@ -674,7 +674,7 @@ check_slice :: proc(artifact: Artifact, base: Operand, low, high: Maybe(Operand)
 		}
 	}
 	switch indexed.kind {
-	case .Basic, .Dynamic_Array, .Bit_Field:
+	case .Basic, .Dynamic_Array, .Bit_Field, .SIMD:
 		return {}, state.diagnostics, .Invalid_Kind
 	case .Array:
 		sliced, sliced_error := artifact_slice(artifact, indexed.elem)
@@ -1865,7 +1865,7 @@ compose_slice_order :: proc(state: ^name_check_state, low, high: string) -> (str
 @(private="package", require_results)
 key_domain_name :: proc(artifact: Artifact, info: Type_Info, description: target.Description) -> string {
 	switch info.kind {
-	case .Basic, .Dynamic_Array, .Bit_Field:
+	case .Basic, .Dynamic_Array, .Bit_Field, .SIMD:
 		return "the operand type"
 	case .Integer:
 		width, width_error := integer_width(info, description)

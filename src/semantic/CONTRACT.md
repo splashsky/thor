@@ -620,6 +620,22 @@ and appends no type on failure. Extent queries borrow the target description;
 no layout is inferred from the host. Calls are deterministic and cancellation
 is between calls. Legacy publication rejects retained matrices.
 
+`Type_Kind.SIMD` represents a retained vector distinct from an array.
+`retained_simd_type` constructs one from a typed boolean, integer other than
+a 128-bit integer, float, or raw pointer element with no explicit endianness;
+named types over those basics are accepted. The element count must be a power
+of two from 1 through 64. Identity compares the element and count. `type_extent`
+returns count times element size and aligns to the next power of two of that
+size, clamped to the injected target's maximum SIMD alignment. A missing target
+extent or SIMD alignment fails closed. The constructor borrows its artifact and
+element handle, allocates from the artifact allocator and appends no type on
+failure. Calls are deterministic and cancellation is between calls. Legacy
+publication and legacy consumers reject this type.
+
+The retained type resolver accepts fixed-array `#simd` syntax, including
+repeated `#simd` directives. Invalid lengths, elements, and unsupported
+polymorphic and other directive forms remain uncovered instead of accepted.
+
 The retained type resolver evaluates both dimension expressions in order
 before resolving the element and handles `#row_major` and `#column_major`
 directives, including nested directives where the outermost determines order.

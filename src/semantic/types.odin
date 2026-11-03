@@ -419,7 +419,7 @@ shape_equal :: proc "contextless" (data: ^Artifact_Data, a, b: Type_ID) -> bool 
 		return a_info.bits == b_info.bits
 	case .Pointer, .Multi_Pointer, .Slice, .Dynamic_Array:
 		return shape_equal(data, a_info.elem_a, b_info.elem_a)
-	case .Array:
+	case .Array, .SIMD:
 		return a_info.count == b_info.count && shape_equal(data, a_info.elem_a, b_info.elem_a)
 	case .Matrix:
 		return a_info.rows == b_info.rows && a_info.cols == b_info.cols &&
@@ -545,7 +545,7 @@ equal_infos :: proc "contextless" (data: ^Artifact_Data, a_id, b_id: Type_ID, a,
 		return a.elem_a == b.elem_a
 	case .Pointer, .Multi_Pointer, .Slice, .Dynamic_Array:
 		return operands_equal(data, a.elem_a, b.elem_a)
-	case .Array:
+	case .Array, .SIMD:
 		return a.count == b.count && operands_equal(data, a.elem_a, b.elem_a)
 	case .Matrix:
 		return a.rows == b.rows && a.cols == b.cols &&
@@ -625,7 +625,7 @@ validate_types :: proc "contextless" (data: ^Artifact_Data) -> Error {
 			}
 		}
 		switch info.kind {
-		case .Basic, .Dynamic_Array, .Bit_Field:
+		case .Basic, .Dynamic_Array, .Bit_Field, .SIMD:
 			return .Invalid_Kind
 		case .Boolean:
 			if info.elem_a != 0 || info.elem_b != 0 || info.count != 0 {

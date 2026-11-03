@@ -120,7 +120,7 @@ check_cast :: proc(artifact: Artifact, goal: Type_ID, value: Operand, spelling: 
 		}
 	}
 	switch info.kind {
-	case .Basic, .Dynamic_Array, .Bit_Field:
+	case .Basic, .Dynamic_Array, .Bit_Field, .SIMD:
 		return {}, state.diagnostics, .Invalid_Kind
 	case .Integer:
 		return cast_to_integer(artifact, goal, info.signed, info.bits, side, target_name, shown, Cast_Note_Rule{mode = .Integer, signed = info.signed, bits = info.bits}, span, description, scratch, &state)
@@ -189,7 +189,7 @@ cast_distinct :: proc(artifact: Artifact, goal, canonical: Type_ID, side: Side, 
 		return {}, state.diagnostics, base_error
 	}
 	switch base_info.kind {
-	case .Basic, .Dynamic_Array, .Bit_Field:
+	case .Basic, .Dynamic_Array, .Bit_Field, .SIMD:
 		return {}, state.diagnostics, .Invalid_Kind
 	case .Integer:
 		return cast_to_integer(artifact, goal, base_info.signed, base_info.bits, side, target_name, shown, Cast_Note_Rule{mode = .Integer, signed = base_info.signed, bits = base_info.bits}, span, description, scratch, state)
@@ -779,7 +779,7 @@ transmute_size :: proc(artifact: Artifact, id: Type_ID, description: target.Desc
 			return 0, .Invalid_Type
 		}
 		return u64(size), .None
-	case .Dynamic_Array, .Bit_Field, .Proc, .Void, .Invalid:
+	case .Dynamic_Array, .Bit_Field, .SIMD, .Proc, .Void, .Invalid:
 		return 0, .Invalid_Kind
 	case .Boolean, .Integer, .Float, .Alias, .Distinct, .Poly, .Pointer, .Multi_Pointer, .Array, .Matrix, .Struct, .Union, .Enum, .Bit_Set:
 		size, _, extent_error := type_extent(artifact, canonical, description)
@@ -804,7 +804,7 @@ target_spelling :: proc(artifact: Artifact, goal: Type_ID, description: target.D
 		return "the operand type"
 	}
 	switch info.kind {
-	case .Basic, .Dynamic_Array, .Bit_Field:
+	case .Basic, .Dynamic_Array, .Bit_Field, .SIMD:
 		return "the operand type"
 	case .Integer:
 		if info.bits == UINTPTR_BITS {

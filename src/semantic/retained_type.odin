@@ -22,6 +22,7 @@ Retained_Type_Frame :: struct {
 	count: u64,
 	columns: u64,
 	row_major: bool,
+	simd: bool,
 }
 
 @(private="package", require_results)
@@ -71,12 +72,27 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 			case .Type_Directive:
 				info, info_error := type_info(data.artifact, result)
 				if info_error != .None {return 0, info_error}
-				if info.kind != .Matrix || !info.retained_matrix {
-					uncovered := input
-					uncovered.node = frame.node
-					return 0, retained_uncovered_node(uncovered, report)
+				if frame.simd {
+					if info.kind == .Array {
+						result, error = retained_simd_type(data.artifact, info.elem_a, info.count)
+						if error == .Invalid_Kind || error == .Invalid_Value || error == .Invalid_Type {
+							uncovered := input
+							uncovered.node = frame.node
+							return 0, retained_uncovered_node(uncovered, report)
+						}
+					} else if info.kind != .SIMD {
+						uncovered := input
+						uncovered.node = frame.node
+						return 0, retained_uncovered_node(uncovered, report)
+					}
+				} else {
+					if info.kind != .Matrix || !info.retained_matrix {
+						uncovered := input
+						uncovered.node = frame.node
+						return 0, retained_uncovered_node(uncovered, report)
+					}
+					result, error = retained_matrix_type(data.artifact, info.elem_a, info.rows, info.cols, frame.row_major)
 				}
-				result, error = retained_matrix_type(data.artifact, info.elem_a, info.rows, info.cols, frame.row_major)
 			case .Enum_Type:
 				enum_input := input
 				enum_input.node = frame.node
@@ -247,14 +263,17 @@ retained_resolve_type :: proc(original: Retained_Check_Input, report: ^Uncovered
 			next, next_error := syntax.next_sibling(input.tree, value)
 			if next_error != .None || next != 0 {return 0, .Invalid_Value}
 			spelling := view.text[int(name_node.span.start):int(name_node.span.end)]
-			if spelling != "row_major" && spelling != "column_major" {
+			if spelling != "row_major" && spelling != "column_major" && spelling != "simd" {
 				uncovered := input
 				uncovered.node = current
 				return 0, retained_uncovered_node(uncovered, report)
 			}
 			if len(frames) == max(int) {return 0, .Too_Large}
 			if reserve(&frames, len(frames) + 1) != nil {return 0, .Allocation_Failed}
-			append(&frames, Retained_Type_Frame{kind = .Type_Directive, node = current, row_major = spelling == "row_major"})
+			append(&frames, Retained_Type_Frame{
+				kind = .Type_Directive, node = current,
+				row_major = spelling == "row_major", simd = spelling == "simd",
+			})
 			current = value
 		case .Matrix_Type:
 			operator, operator_error := syntax.first_child(input.tree, current)
