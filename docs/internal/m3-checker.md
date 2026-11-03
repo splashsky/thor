@@ -195,8 +195,11 @@ signature, body, attribute, context, or effect correctness; procedure resolution
 remains uncovered until those obligations are checked.
 The reserved-entry precheck handles collected constants and variables in the
 explicit initial package, including file-private members and no-entry-point
-builds. Procedure entry signatures and other entity kinds still require
-checking; the separate missing-entry check does not validate them.
+builds. A separate signature seam checks resolved package/file-scope
+procedures named `main`, using explicitly supplied runtime and bedrock policy.
+It covers ordinary signatures with basic parameter/result types and fails
+closed for unsupported rendering or local procedures. These seams are not
+yet composed into a whole-graph retained check.
 
 ## Ownership and composition
 

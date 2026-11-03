@@ -465,6 +465,25 @@ diagnostic storage; a missing or exhausted sink fails without recording a
 partial finding. No allocation or I/O occurs, no diagnostic is retained by the
 checker, and calls are deterministic and cancellable between entities.
 
+`retained_check_entry_signature` checks a fully resolved procedure entity and
+its supplied signature, which the caller must establish belongs to that
+entity. The caller supplies the declaration node, diagnostic sink, scratch
+allocator, no-entry-point option, and explicit runtime-package and bedrock
+booleans. A package or file scope `main` in any non-runtime package must have
+no parameters or results and the default calling convention; bedrock also
+accepts `contextless`. Shape errors take precedence over convention errors.
+Errors append one point diagnostic at the name and return false without a
+tool error. No-entry-point, runtime-package, and non-`main` procedures return
+true without a finding. Diagnostic signature rendering supports basic
+parameter and result types, up to 32 of each, with ordinary parameter policy;
+other signatures and local `main` procedures return `Uncovered_Construct`
+and record the input node in the report. An absent diagnostic sink for an
+error also fails uncovered. The call borrows all inputs for its duration,
+copies diagnostic text into the caller's sink, uses only caller scratch,
+does no I/O, and is deterministic; cancellation is between calls. Allocation,
+invalid handles, and capacity failures are returned and do not record a
+partial diagnostic.
+
 `retained_register_lexical_operand` records a named variable symbol, its
 already assigned artifact-owned type, and its addressing mode in checker-owned
 storage. The symbol must belong to a procedure, block, or nested scope; mode

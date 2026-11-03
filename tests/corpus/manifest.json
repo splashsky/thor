@@ -1,6 +1,58 @@
 {
   "cases": [
     {
+      "id": "m3decl_entry_signature",
+      "category": "checker_entry",
+      "path": "cases/m3decl_entry_signature",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Procedure type of 'main' was expected to be 'proc()', got proc(int)",
+      "diagnostic_position": {"offset": 13, "line": 2, "column": 1},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3decl_entry_signature_no_entry",
+      "category": "checker_entry",
+      "path": "cases/m3decl_entry_signature",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-no-entry-point", "-thread-count:1"]
+    },
+    {
+      "id": "m3decl_entry_signature_both",
+      "category": "checker_entry",
+      "path": "cases/m3decl_entry_signature_both",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Procedure type of 'main' was expected to be 'proc()', got proc \"cdecl\" (int) -> int",
+      "diagnostic_position": {"offset": 13, "line": 2, "column": 1},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3decl_entry_calling_convention",
+      "category": "checker_entry",
+      "path": "cases/m3decl_entry_calling_convention",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Procedure 'main' cannot have a custom calling convention",
+      "diagnostic_position": {"offset": 13, "line": 2, "column": 1},
+      "diagnostic_severity": "error"
+    },
+    {
+      "id": "m3decl_entry_calling_convention_bedrock",
+      "category": "checker_entry",
+      "path": "cases/m3decl_entry_calling_convention",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-bedrock", "-thread-count:1", "-json-errors"],
+      "diagnostic_contains": "Procedure 'main' cannot have a custom calling convention beyond \"odin\" and \"contextless\" with '-bedrock'",
+      "diagnostic_position": {"offset": 13, "line": 2, "column": 1},
+      "diagnostic_severity": "error"
+    },
+    {
       "id": "m3decl_reserved_entry",
       "category": "checker_entry",
       "path": "cases/m3decl_reserved_entry",
