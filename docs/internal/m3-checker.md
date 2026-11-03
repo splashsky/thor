@@ -115,6 +115,6 @@ default mode checks a synthetic graph. Set
 `THOR_M3_ARCH` in the environment and
 run the selected `driver.graph_declaration_coverage` test with
 `-define:THOR_M3_COVERAGE=true`. It retains the whole selected graph, reports
-collection diagnostics, numeric literal initializers evaluated with the exact
+collection diagnostics, literal initializers evaluated with the exact
 engine, and the first uncovered item per file, and fails loudly: it is not a
 complete checker and cannot authorize compilation.

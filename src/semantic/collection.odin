@@ -2,6 +2,7 @@ package semantic
 
 import "../source"
 import "../syntax"
+import "../literal"
 
 Collected_Declaration :: struct {
 	symbol: Symbol_ID,
@@ -19,7 +20,7 @@ Collection_Result :: struct {
 
 Text_Literal_Reader :: struct {
 	user_data: rawptr,
-	decode: proc(user_data: rawptr, token: syntax.Token, output: []u8) -> (text: string, is_string: bool, error: Error),
+	decode: proc(user_data: rawptr, token: syntax.Token, output: []u8) -> (result: literal.Text_Result, is_text: bool, error: Error),
 }
 
 @(private="package", require_results)
@@ -99,11 +100,14 @@ private_declaration :: proc(tree: syntax.Tree, item: syntax.Node_ID, text: strin
 		token, token_error := syntax.token(tree, expression_node.tokens.start)
 		if token_error != .None {return 0, false, .Invalid_Value}
 		buffer: [7]u8
-		decoded, is_string, decode_error := reader.decode(reader.user_data, token, buffer[:])
+		decoded, is_text, decode_error := reader.decode(reader.user_data, token, buffer[:])
 		if decode_error == .Too_Small {return 0, false, .None}
 		if decode_error != .None {return 0, false, decode_error}
-		if !is_string || (decoded != "file" && decoded != "package") {return 0, false, .None}
-		file_private^ = decoded == "file"
+		if !is_text || token.kind == .Rune {return 0, false, .None}
+		if decoded.has_errors || decoded.byte_count < 0 || decoded.byte_count > len(buffer) {return 0, false, .Invalid_Value}
+		decoded_text := string(buffer[:decoded.byte_count])
+		if decoded_text != "file" && decoded_text != "package" {return 0, false, .None}
+		file_private^ = decoded_text == "file"
 	}
 	return declaration, true, .None
 }

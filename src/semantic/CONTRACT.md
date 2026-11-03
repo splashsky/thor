@@ -172,7 +172,8 @@ non-literal or unrecognized values are uncovered. The optional
 `Text_Literal_Reader` decodes a normalized token using its authentic raw token;
 without it, valued attributes are uncovered. Its callback borrows the token,
 user data and caller-owned output only for the call, allocates and retains
-nothing, and returns decoded text in that buffer or `is_string=false`.
+nothing, and returns decoded text or rune data in that buffer, or
+`is_text=false` for other tokens.
 `Too_Small` means the output cannot hold the full text; collection treats it
 as uncovered, while other callback errors fail the call. The reader is
 deterministic and cancellation is between calls. Initializer syntax
@@ -196,15 +197,16 @@ symbols. Creation borrows a writable artifact, which must outlive the checker;
 the checker allocates with its supplied allocator and its destruction frees all
 owned values and zeros the handle. Never forge handles or use aliases after
 destruction. `Exact_ID` is nonzero and scoped to that checker.
-`resolve_numeric_declaration` requires a clean file tree from the same live
-snapshot and evaluates an untyped numeric literal
+`resolve_literal_declaration` requires a clean file tree from the same live
+snapshot and evaluates an untyped numeric, string, or rune literal
 initializer on demand through the exact-value engine. It returns `covered=false`
 without a value for other expressions or declared types; this is not a complete
 declaration check. Numeric decoding is injected through `Number_Literal_Reader`
 using authentic raw tokens. The callback borrows its context, normalized token
 and output buffer only for the call, allocates and retains nothing, returns
 digit slices in that buffer, and distinguishes nonnumeric tokens and capacity
-or input errors. The caller supplies distinct digit and exact-output buffers
+or input errors. Text decoding uses the reader above. The caller supplies
+distinct literal-decoding and exact-output buffers
 and a scratch allocator; insufficient buffers return `Too_Small`. Inputs are
 borrowed only for the call. Exact results copy their text into checker-owned
 storage and survive input destruction or buffer reuse. Resolution allocates

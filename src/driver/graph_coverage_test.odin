@@ -127,7 +127,7 @@ graph_declaration_coverage :: proc(t: ^testing.T) {
 				}
 				if kind != .Constant {continue}
 				for {
-					_, covered, resolve_error := semantic.resolve_numeric_declaration(checker, unit.snapshot, tree, declaration, number_reader, digits, exact_output, context.allocator)
+					_, covered, resolve_error := semantic.resolve_literal_declaration(checker, unit.snapshot, tree, declaration, number_reader, reader, digits, exact_output, context.allocator)
 					if resolve_error == .Too_Small && len(exact_output) <= max(int) / 2 &&
 					   grow_buffer(&exact_output, max(1, len(exact_output) * 2), context.allocator) {
 						continue

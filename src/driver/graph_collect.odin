@@ -5,24 +5,24 @@ import "../semantic"
 import "../syntax"
 
 @(private="package")
-graph_decode_text_literal :: proc(user_data: rawptr, token: syntax.Token, output: []u8) -> (string, bool, semantic.Error) {
+graph_decode_text_literal :: proc(user_data: rawptr, token: syntax.Token, output: []u8) -> (literal.Text_Result, bool, semantic.Error) {
 	bundle := (^Check_Bundle)(user_data)
 	if bundle == nil || token.synthetic || int(token.origin) >= bundle.front_raw_count {
-		return "", false, .Invalid_Value
+		return {}, false, .Invalid_Value
 	}
 	raw := bundle.front_raw[int(token.origin)]
 	if raw.kind != token.kind || raw.span != token.span {
-		return "", false, .Invalid_Value
+		return {}, false, .Invalid_Value
 	}
 	#partial switch raw.kind {
-	case .String, .Raw_String, .Multiline_String, .Multiline_Raw_String:
+	case .String, .Raw_String, .Multiline_String, .Multiline_Raw_String, .Rune:
 	case:
-		return "", false, .None
+		return {}, false, .None
 	}
 	decoded, error := literal.decode_text(bundle.snapshot, raw, output)
-	if error == .Insufficient_Buffer {return "", true, .Too_Small}
-	if error != .None || decoded.has_errors {return "", false, .Invalid_Value}
-	return string(output[:decoded.byte_count]), true, .None
+	if error == .Insufficient_Buffer {return {}, true, .Too_Small}
+	if error != .None || decoded.has_errors {return {}, false, .Invalid_Value}
+	return decoded, true, .None
 }
 
 @(private="package")

@@ -84,8 +84,8 @@ retained_store_exact :: proc(data: ^Retained_Checker_Data, symbol: Symbol_ID, va
 }
 
 @(require_results)
-resolve_numeric_declaration :: proc(checker: Retained_Checker, snapshot: source.Snapshot, tree: syntax.Tree, declaration: Collected_Declaration, reader: Number_Literal_Reader, digits, output: []u8, scratch: mem.Allocator) -> (id: Exact_ID, covered: bool, error: Error) {
-	if checker == nil || reader.decode == nil || scratch.procedure == nil {return 0, false, .Invalid_Value}
+resolve_literal_declaration :: proc(checker: Retained_Checker, snapshot: source.Snapshot, tree: syntax.Tree, declaration: Collected_Declaration, number_reader: Number_Literal_Reader, text_reader: Text_Literal_Reader, digits, output: []u8, scratch: mem.Allocator) -> (id: Exact_ID, covered: bool, error: Error) {
+	if checker == nil || number_reader.decode == nil || text_reader.decode == nil || scratch.procedure == nil {return 0, false, .Invalid_Value}
 	data := (^Retained_Checker_Data)(checker)
 	artifact, artifact_error := artifact_writable(data.artifact)
 	if artifact_error != .None {return 0, false, artifact_error}
@@ -155,15 +155,33 @@ resolve_numeric_declaration :: proc(checker: Retained_Checker, snapshot: source.
 	   token.span.end < token.span.start || token.span.end > u64(len(view.text)) {
 		return 0, false, .Invalid_Value
 	}
-	number, is_number, decode_error := reader.decode(reader.user_data, token, digits)
+	number, is_number, decode_error := number_reader.decode(number_reader.user_data, token, digits)
 	if decode_error != .None {return 0, false, decode_error}
-	if !is_number {return 0, false, .None}
-	has_decimal_point := false
-	for byte in view.text[int(token.span.start):int(token.span.end)] {
-		if byte == '.' {has_decimal_point = true; break}
+	value: Exact_Value
+	if is_number {
+		has_decimal_point := false
+		for byte in view.text[int(token.span.start):int(token.span.end)] {
+			if byte == '.' {has_decimal_point = true; break}
+		}
+		value, error = exact_number(number, has_decimal_point, output, scratch)
+		if error != .None {return 0, false, error}
+	} else {
+		decoded, is_text, text_error := text_reader.decode(text_reader.user_data, token, digits)
+		if text_error != .None {return 0, false, text_error}
+		if !is_text {return 0, false, .None}
+		if decoded.has_errors || decoded.byte_count < 0 || decoded.byte_count > len(digits) {
+			return 0, false, .Invalid_Value
+		}
+		#partial switch token.kind {
+		case .Rune:
+			value, error = exact_rune(decoded.rune_value, output)
+			if error != .None {return 0, false, error}
+		case .String, .Raw_String, .Multiline_String, .Multiline_Raw_String:
+			value = exact_string(string(digits[:decoded.byte_count]))
+		case:
+			return 0, false, .Invalid_Value
+		}
 	}
-	value, value_error := exact_number(number, has_decimal_point, output, scratch)
-	if value_error != .None {return 0, false, value_error}
 	if value.kind == .Invalid {return 0, false, .None}
 	if value.kind == .Complex || value.kind == .Quaternion {
 		component_count := 2 if value.kind == .Complex else 4
