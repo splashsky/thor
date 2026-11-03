@@ -321,7 +321,12 @@ descent_check_policy :: proc(state: ^Descent, name: int, spelling: string, value
 @(private="package", require_results)
 descent_directive_statement :: proc(state: ^Descent, file_scope, in_procedure: bool) -> int {
 	start := state.position
+	directive_token := state.position + 1
 	hash, name, spelling := descent_directive_prefix(state)
+	if state.halted {
+		children := [?]int{hash, name}
+		return descent_node(state, .Invalid, start, state.position, children[:])
+	}
 	if spelling == "unroll" {return descent_unroll(state, start, hash, name, file_scope, in_procedure)}
 	if spelling == "assert" || spelling == "panic" {
 		children := [?]int{hash, name}
@@ -372,6 +377,7 @@ descent_directive_statement :: proc(state: ^Descent, file_scope, in_procedure: b
 		return descent_node(state, node_kind, start, state.position, children[:])
 	}
 	token := state.tokens[start]
+	if name == 0 {spelling = descent_spelling(state, directive_token)}
 	parts := [?]string{"Syntax Error: Unknown tag directive used: '", spelling, "'"}
 	descent_message(state, {token.span.file, token.span.start, token.span.start}, parts[:])
 	descent_next_statement(state)

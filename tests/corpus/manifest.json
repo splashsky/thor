@@ -1,6 +1,15 @@
 {
   "cases": [
     {
+      "id": "recursive_directive_token_spelling",
+      "category": "package_loading",
+      "path": "cases/recursive_directive_token_spelling",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "Syntax Error: Unknown tag directive used: '1'"
+    },
+    {
       "id": "recursive_newline_after_text",
       "category": "package_loading",
       "path": "cases/recursive_newline_after_text",
