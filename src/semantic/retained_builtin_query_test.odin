@@ -147,6 +147,35 @@ retained_builtin_queries_check_literals_and_default_layout :: proc(t: ^testing.T
 	}
 }
 
+// Reference: m3builtin_queries.
+@(test)
+retained_builtin_resolved_call_folds_string_length :: proc(t: ^testing.T) {
+	f: Retained_Builtin_Test
+	defer retained_builtin_test_destroy(&f)
+	if !retained_builtin_test_make(t, &f, "L(\"a\\x00b\")", .String) {return}
+	universe, scope_error := artifact_scope(f.artifact, 0, .Universe)
+	if !testing.expect_value(t, scope_error, Error.None) {return}
+	description := target.windows_amd64()
+	if !testing.expect_value(t, retained_initialize_universe(f.checker, universe, description, {}), Error.None) {return}
+	data := (^Retained_Checker_Data)(f.checker)
+	_, binding_error := retained_universe_add(data, "L", .Builtin, {
+		mode = .Builtin, builtin = Builtin_ID(Builtin_Kind.Len),
+	})
+	if !testing.expect_value(t, binding_error, Error.None) {return}
+	input := retained_builtin_test_input(&f)
+	input.scope = universe
+	input.text_reader = {decode = retained_literal_test_text}
+	report: Uncovered_Report
+	result, error := check_retained_expression(input, &report)
+	if !testing.expect_value(t, error, Error.None) {return}
+	testing.expect_value(t, result.mode, Addressing_Mode.Constant)
+	if testing.expect(t, result.exact != 0) {
+		value := data.values[int(result.exact) - 1].value
+		testing.expect_value(t, value.components[0].text, "3")
+	}
+	testing.expect_value(t, report.builtin_total, u64(0))
+}
+
 // Reference: m3builtin_arity.
 @(test)
 retained_builtin_arity_names_the_written_callee :: proc(t: ^testing.T) {

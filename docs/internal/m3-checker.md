@@ -219,8 +219,13 @@ checker-owned exact integers. Runtime lengths and capacities retain the
 reference's contextual `int`/`uint` behavior. Arity diagnostics name the
 written callee, so builtin aliases are not replaced with the canonical name.
 Library-source frequency sampling for `base:runtime` and `core:fmt` found
-234 `len`, 163 `size_of`, 30 `align_of`, and 14 `cap` calls; the dispatch
-probe awaits builtin call routing and only counts resolved calls.
+234 `len`, 163 `size_of`, 30 `align_of`, and 14 `cap` calls. After builtin
+call routing was integrated, the `core:fmt` graph probe visited 27 packages
+and 203 files and reported 669 uncovered builtin dispatches across 16 IDs.
+The largest counts were `imag` 138, `real` 134, `max` 97,
+`type_info_of` 78, `min` 55, `jmag` 48, `kmag` 48, and `abs` 32.
+The probe checks syntax nodes independently with incomplete declaration
+context; these counts do not measure total call frequency or coverage.
 
 Runtime C-string lengths also require the reference's runtime dependency
 edges; these remain uncovered until the checker records those dependencies.
