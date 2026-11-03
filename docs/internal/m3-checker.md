@@ -288,6 +288,9 @@ diagnostics and runtime strings remain uncovered.
 constant selection order, including reversed bounds.
 `swizzle` covers fixed arrays, constant integer indices, result type hints and
 array swizzle addressing modes; SIMD and other operand domains remain uncovered.
+`offset_of` covers direct and non-pointer-promoted struct fields for its
+type-and-field and value-selector forms; missing/indirect field diagnostics
+and other operand domains remain uncovered.
 `abs` covers represented basic integer and floating values and rejects basic
 nonnumeric values. Overflow diagnostics and complex/quaternion magnitude
 handling remain uncovered.

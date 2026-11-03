@@ -733,6 +733,11 @@ precedence, otherwise a new array type is owned by the artifact. Variable
 arrays produce swizzle-variable operands and other values produce swizzle-value
 operands. SIMD, unrepresented array/operand forms and other diagnostics fail
 closed. Inputs and failure behavior follow the builtin dispatch contract.
+The retained `offset_of` handler accepts a struct type and field name or a
+value selector on a struct or single pointer to one. It resolves direct and
+promoted non-pointer fields with the selected target layout and produces a
+typed `uintptr` constant in bytes. Promoted pointer fields, missing fields,
+unsupported selectors and other unrepresented diagnostics fail closed.
 The retained `abs` handler preserves the type of represented basic integer and
 floating values and folds constants through the exact-value engine. Typed
 constant results are checked for representability; failures whose diagnostic

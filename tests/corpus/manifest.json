@@ -1,6 +1,23 @@
 {
   "cases": [
     {
+      "id": "m3builtin_offset_indirect",
+      "category": "type_rejection",
+      "path": "cases/m3builtin_offset_indirect",
+      "mode": "check",
+      "compile_exit": 1,
+      "flags": ["-thread-count:1"],
+      "diagnostic_contains": "is embedded via a pointer"
+    },
+    {
+      "id": "m3builtin_offset_of",
+      "category": "type_acceptance",
+      "path": "cases/m3builtin_offset_of",
+      "mode": "check",
+      "compile_exit": 0,
+      "flags": ["-thread-count:1"]
+    },
+    {
       "id": "m3builtin_swizzle_nonconstant",
       "category": "type_rejection",
       "path": "cases/m3builtin_swizzle_nonconstant",

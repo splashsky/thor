@@ -1,0 +1,94 @@
+package semantic
+
+import "../syntax"
+import "../target"
+import "core:testing"
+
+@(private="package")
+retained_builtin_offset_test_make :: proc(t: ^testing.T, f: ^Retained_Builtin_Test, selector: bool) -> bool {
+	text := "L(x.y)" if selector else "L(x,y)"
+	if !retained_builtin_test_make(t, f, text, .Identifier) {return false}
+	syntax.destroy_tree(&f.tree)
+	separator: type_of((syntax.Token{}).kind) = .Comma
+	if selector {separator = .Dot}
+	tokens := [7]syntax.Token{
+		{kind = .Identifier, span = {1, 0, 1}},
+		{kind = .Open_Paren, span = {1, 1, 2}, origin = 1},
+		{kind = .Identifier, span = {1, 2, 3}, origin = 2},
+		{kind = separator, span = {1, 3, 4}, origin = 3},
+		{kind = .Identifier, span = {1, 4, 5}, origin = 4},
+		{kind = .Close_Paren, span = {1, 5, 6}, origin = 5},
+		{kind = .EOF, span = {1, 6, 6}, origin = 6},
+	}
+	nodes := [8]syntax.Node{
+		{kind = .File, span = {1, 0, 6}, tokens = {0, 7}},
+		{kind = .Call_Expression, parent = 1, span = {1, 0, 6}, tokens = {0, 6}},
+		{kind = .Identifier_Expression, parent = 2, span = {1, 0, 1}, tokens = {0, 1}},
+		{kind = .Argument_List, parent = 2, span = {1, 1, 6}, tokens = {1, 6}},
+		{kind = .Selector_Expression, parent = 4, span = {1, 2, 5}, tokens = {2, 5}},
+		{kind = .Identifier_Expression, parent = 5, span = {1, 2, 3}, tokens = {2, 3}},
+		{kind = .Operator, parent = 5, span = {1, 3, 4}, tokens = {3, 4}},
+		{kind = .Name, parent = 5, span = {1, 4, 5}, tokens = {4, 5}},
+	}
+	node_count := 8
+	if !selector {
+		nodes[4] = {kind = .Identifier_Expression, parent = 4, span = {1, 2, 3}, tokens = {2, 3}}
+		nodes[5] = {kind = .Identifier_Expression, parent = 4, span = {1, 4, 5}, tokens = {4, 5}}
+		node_count = 6
+	}
+	tree, tree_error := syntax.create_tree(f.snapshot, tokens[:], nodes[:node_count], context.allocator)
+	if !testing.expect_value(t, tree_error, syntax.Error.None) {return false}
+	f.tree = tree
+	universe, scope_error := artifact_scope(f.artifact, 0, .Universe)
+	if !testing.expect_value(t, scope_error, Error.None) {return false}
+	if !testing.expect_value(t, retained_initialize_universe(f.checker, universe, target.windows_amd64(), {}), Error.None) {return false}
+	f.scope = universe
+	return true
+}
+
+// Reference: m3builtin_offset_of and m3builtin_offset_indirect.
+@(test)
+retained_builtin_offsets_promoted_fields :: proc(t: ^testing.T) {
+	for example in ([?]struct {selector, indirect: bool}{{false, false}, {true, false}, {false, true}}) {
+		f: Retained_Builtin_Test
+		if !retained_builtin_offset_test_make(t, &f, example.selector) {retained_builtin_test_destroy(&f); return}
+		data := (^Retained_Checker_Data)(f.checker)
+		u8_type, _ := retained_typed_basic(f.artifact, .U8)
+		u32_type, _ := retained_typed_basic(f.artifact, .U32)
+		u64_type, _ := retained_typed_basic(f.artifact, .U64)
+		inner_scope, _ := artifact_scope(f.artifact, 0, .Block)
+		_, _ = artifact_symbol(f.artifact, "a", inner_scope, .Variable, u8_type, false, {})
+		_, _ = artifact_symbol(f.artifact, "y", inner_scope, .Variable, u32_type, false, {})
+		inner, _ := retained_struct_type(f.artifact, inner_scope)
+		field_type := inner
+		if example.indirect {field_type, _ = artifact_pointer(f.artifact, inner)}
+		outer_scope, _ := artifact_scope(f.artifact, 0, .Block)
+		_, _ = artifact_symbol(f.artifact, "pad", outer_scope, .Variable, u64_type, false, {})
+		carrier, _ := artifact_symbol(f.artifact, "inner", outer_scope, .Variable, field_type, false, {})
+		if !testing.expect_value(t, retained_struct_add_using(f.artifact, outer_scope, carrier, {}), Error.None) {
+			retained_builtin_test_destroy(&f)
+			return
+		}
+		outer, _ := retained_struct_type(f.artifact, outer_scope)
+		named, _ := artifact_distinct(f.artifact, outer)
+		if example.selector {
+			pointer, _ := artifact_pointer(f.artifact, named)
+			_, _ = retained_universe_add(data, "x", .Variable, {mode = .Variable, type = pointer})
+		} else {
+			_, _ = retained_universe_add(data, "x", .Type_Name, {mode = .Type, type = named})
+		}
+		entries: [1]Builtin_Uncovered
+		report := Uncovered_Report{builtins = entries[:]}
+		result, error := check_retained_builtin(retained_builtin_test_input(&f), Builtin_ID(Builtin_Kind.Offset_Of), &report)
+		if example.indirect {
+			testing.expect_value(t, error, Error.Uncovered_Construct)
+		} else if testing.expect_value(t, error, Error.None) {
+			testing.expect_value(t, result.mode, Addressing_Mode.Constant)
+			basic, basic_error := retained_basic_info(f.artifact, result.type)
+			testing.expect_value(t, basic_error, Error.None)
+			testing.expect_value(t, basic.typed, target.Basic_Kind.Uintptr)
+			testing.expect_value(t, data.values[int(result.exact) - 1].value.components[0].text, "12")
+		}
+		retained_builtin_test_destroy(&f)
+	}
+}
